@@ -30,6 +30,7 @@ pub fn dim_names(k: SectionKind) -> &'static [&'static str] {
         SectionKind::BarraRedonda => &["diâmetro"],
         SectionKind::BarraQuadrada => &["lado"],
         SectionKind::PerfilT => &["altura", "aba", "alma", "mesa"],
+        SectionKind::PerfilUe | SectionKind::PerfilZe => &["altura", "aba", "enrijecedor", "espessura"],
     }
 }
 
@@ -45,6 +46,8 @@ pub fn kind_label(k: SectionKind) -> &'static str {
         SectionKind::BarraRedonda => "Barra redonda",
         SectionKind::BarraQuadrada => "Barra quadrada",
         SectionKind::PerfilT => "Perfil T",
+        SectionKind::PerfilUe => "Perfil U enrijecido",
+        SectionKind::PerfilZe => "Perfil Z enrijecido",
     }
 }
 
@@ -56,10 +59,11 @@ pub fn norm_of(k: SectionKind) -> &'static str {
         SectionKind::PerfilI | SectionKind::PerfilU | SectionKind::PerfilT => "Perfis laminados",
         SectionKind::Cantoneira => "Cantoneiras",
         SectionKind::BarraChata | SectionKind::BarraRedonda | SectionKind::BarraQuadrada => "Barras",
+        SectionKind::PerfilUe | SectionKind::PerfilZe => "Perfis dobrados a frio",
     }
 }
 
-pub const KINDS: [SectionKind; 10] = [
+pub const KINDS: [SectionKind; 12] = [
     SectionKind::TuboQuadrado,
     SectionKind::TuboRetangular,
     SectionKind::TuboRedondo,
@@ -70,6 +74,8 @@ pub const KINDS: [SectionKind; 10] = [
     SectionKind::BarraRedonda,
     SectionKind::BarraQuadrada,
     SectionKind::PerfilT,
+    SectionKind::PerfilUe,
+    SectionKind::PerfilZe,
 ];
 
 /// Biblioteca de fábrica (medidas comerciais usuais, em mm).
@@ -142,6 +148,26 @@ pub fn section(kind: SectionKind, d: &[f64]) -> Result<(Vec<Loop2>, f64, f64, [f
             let a_f = b * tf;
             let cy = (a_w * (-y + (h - tf) / 2.) + a_f * (y - tf / 2.)) / (a_w + a_f);
             (vec![poly(&p)], b, h, [0., cy])
+        }
+        SectionKind::PerfilUe | SectionKind::PerfilZe => {
+            let (h, b, c, t) = (d[0], d[1], d[2], d[3]);
+            // raio interno das dobras: a quinta cota, se houver (0 = canto vivo por dentro); senão a espessura
+            let ri = d.get(4).copied().filter(|r| *r >= 0.).unwrap_or(t);
+            if c < ri + t || b < 2. * (ri + t) || h < 2. * (ri + t) {
+                return Err(format!("{}: aba, altura e enrijecedor precisam passar do raio interno mais a espessura", kind_label(kind)));
+            }
+            let (x, y, m) = (b / 2., h / 2., t / 2.);
+            // linha de esqueleto (meio da chapa), do enrijecedor de baixo ao de cima
+            let (esq, w) = if kind == SectionKind::PerfilUe {
+                // alma à esquerda, abas para a direita, enrijecedores voltados para dentro
+                (vec![[x - m, -y + c], [x - m, -y + m], [-x + m, -y + m], [-x + m, y - m], [x - m, y - m], [x - m, y - c]], b)
+            } else {
+                // alma no meio; aba de baixo para a esquerda e a de cima para a direita (largura 2b − t)
+                (vec![[-(b - t), -y + c], [-(b - t), -y + m], [0., -y + m], [0., y - m], [b - t, y - m], [b - t, y - c]], 2. * b - t)
+            };
+            let lp = dobrado(&esq, t, ri);
+            let cen = centroide(&lp);
+            (vec![lp], w, h, cen)
         }
         SectionKind::Cantoneira => {
             let (a, b, t) = (d[0], d[1], d[2]);
@@ -226,6 +252,9 @@ pub fn dimension_marks(kind: SectionKind, d: &[f64]) -> Vec<Cota> {
         SectionKind::PerfilU => vec![vert(0, d[0]), horiz(1, d[1]), seg(2, [-x, 0.], [-x + d[2], 0.]), seg(3, [x, -y], [x, -y + d[3]])],
         SectionKind::PerfilT => vec![vert(0, d[0]), horiz(1, d[1]), seg(2, [-d[2] / 2., 0.], [d[2] / 2., 0.]), seg(3, [x, y - d[3]], [x, y])],
         SectionKind::Cantoneira => vec![vert(0, d[0]), horiz(1, d[1]), seg(2, [x, -y], [x, -y + d[2]])],
+        SectionKind::PerfilUe => vec![vert(0, d[0]), horiz(1, d[1]), seg(2, [x, -y], [x, -y + d[2]]), seg(3, [-x, 0.], [-x + d[3], 0.])],
+        // a aba vai da face de fora da alma à ponta (a caixa tem 2b − t)
+        SectionKind::PerfilZe => vec![vert(0, d[0]), seg(1, [-d[3] / 2., y], [x, y]), seg(2, [-x, -y], [-x, -y + d[2]]), seg(3, [-d[3] / 2., 0.], [d[3] / 2., 0.])],
     }
 }
 
@@ -297,6 +326,133 @@ pub fn wall(k: SectionKind, d: &[f64]) -> f64 {
         SectionKind::Cantoneira => at(2),
         SectionKind::BarraChata => at(1),
         SectionKind::BarraRedonda | SectionKind::BarraQuadrada => 0.,
+        SectionKind::PerfilUe | SectionKind::PerfilZe => at(3),
+    }
+}
+
+/// Contorno de um perfil dobrado a frio: a linha de esqueleto `esq` (meio da chapa, cantos de 90°)
+/// engrossada em `t`, com as dobras em arco (raio interno `ri`, externo `ri + t`, mesmo centro).
+pub fn dobrado(esq: &[[f64; 2]], t: f64, ri: f64) -> Loop2 {
+    let n = esq.len();
+    let unit = |a: [f64; 2], b: [f64; 2]| {
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        let l = dx.hypot(dy);
+        [dx / l, dy / l]
+    };
+    let dirs: Vec<[f64; 2]> = (0..n - 1).map(|i| unit(esq[i], esq[i + 1])).collect();
+    // normal à esquerda de cada trecho
+    let nor: Vec<[f64; 2]> = dirs.iter().map(|u| [-u[1], u[0]]).collect();
+    let rm = ri + t / 2.;
+    let add = |p: [f64; 2], v: [f64; 2], k: f64| [p[0] + v[0] * k, p[1] + v[1] * k];
+    // um lado (o = +t/2 à esquerda, −t/2 à direita): pontos e arcos do início ao fim
+    let lado = |o: f64| -> Vec<Seg2> {
+        let mut segs = vec![];
+        let mut cur = add(esq[0], nor[0], o);
+        for k in 1..n - 1 {
+            let (u0, u1) = (dirs[k - 1], dirs[k]);
+            let (n0, n1) = (nor[k - 1], nor[k]);
+            // curva à esquerda: o centro da dobra fica à esquerda
+            let s = if u0[0] * u1[1] - u0[1] * u1[0] > 0. { 1. } else { -1. };
+            let c = add(esq[k], [n0[0] + n1[0], n0[1] + n1[1]], s * rm);
+            let r = rm - s * o;
+            let t1 = add(c, n0, -s * r);
+            let t2 = add(c, n1, -s * r);
+            segs.push(Seg2::Line(cur, t1));
+            if r > 1e-9 {
+                let h = std::f64::consts::FRAC_1_SQRT_2;
+                let mid = add(c, [(n0[0] + n1[0]) * h, (n0[1] + n1[1]) * h], -s * r);
+                segs.push(Seg2::Arc(t1, mid, t2));
+            }
+            cur = t2;
+        }
+        segs.push(Seg2::Line(cur, add(esq[n - 1], nor[n - 2], o)));
+        segs
+    };
+    let mut out = lado(t / 2.);
+    let volta: Vec<Seg2> = lado(-t / 2.)
+        .into_iter()
+        .rev()
+        .map(|s| match s {
+            Seg2::Line(a, b) => Seg2::Line(b, a),
+            Seg2::Arc(a, m, b) => Seg2::Arc(b, m, a),
+            s => s,
+        })
+        .collect();
+    // ponta de cima: do lado esquerdo para o direito
+    let fim_e = add(esq[n - 1], nor[n - 2], t / 2.);
+    let fim_d = add(esq[n - 1], nor[n - 2], -t / 2.);
+    out.push(Seg2::Line(fim_e, fim_d));
+    out.extend(volta);
+    let ini_d = add(esq[0], nor[0], -t / 2.);
+    let ini_e = add(esq[0], nor[0], t / 2.);
+    out.push(Seg2::Line(ini_d, ini_e));
+    out
+}
+
+/// Centro e raio do arco por três pontos e o ângulo varrido (com sinal, anti-horário positivo).
+fn arco(a: [f64; 2], m: [f64; 2], b: [f64; 2]) -> Option<([f64; 2], f64, f64, f64)> {
+    let d = 2. * (a[0] * (m[1] - b[1]) + m[0] * (b[1] - a[1]) + b[0] * (a[1] - m[1]));
+    if d.abs() < 1e-12 {
+        return None;
+    }
+    let q = |p: [f64; 2]| p[0] * p[0] + p[1] * p[1];
+    let cx = (q(a) * (m[1] - b[1]) + q(m) * (b[1] - a[1]) + q(b) * (a[1] - m[1])) / d;
+    let cy = (q(a) * (b[0] - m[0]) + q(m) * (a[0] - b[0]) + q(b) * (m[0] - a[0])) / d;
+    let ang = |p: [f64; 2]| (p[1] - cy).atan2(p[0] - cx);
+    let tau = std::f64::consts::TAU;
+    let norm = |v: f64| v.rem_euclid(tau);
+    let (a0, am, a1) = (ang(a), ang(m), ang(b));
+    // sentido: anti-horário se o meio estiver entre o início e o fim no anti-horário
+    let ccw = norm(am - a0) < norm(a1 - a0);
+    let sweep = if ccw { norm(a1 - a0) } else { -norm(a0 - a1) };
+    Some(([cx, cy], (a[0] - cx).hypot(a[1] - cy), a0, sweep))
+}
+
+/// Área com sinal de um laço (retas, arcos e círculos), pelo teorema de Green; e os momentos
+/// estáticos (Sx, Sy) para o centróide.
+pub fn area_e_momentos(l: &Loop2) -> Option<(f64, f64, f64)> {
+    let (mut a, mut mx, mut my) = (0., 0., 0.);
+    let reta = |p: [f64; 2], q: [f64; 2], a: &mut f64, mx: &mut f64, my: &mut f64| {
+        let cr = p[0] * q[1] - q[0] * p[1];
+        *a += cr / 2.;
+        *mx += (p[0] + q[0]) * cr / 6.;
+        *my += (p[1] + q[1]) * cr / 6.;
+    };
+    for s in l {
+        match s {
+            Seg2::Line(p, q) => reta(*p, *q, &mut a, &mut mx, &mut my),
+            Seg2::Arc(p, m, q) => {
+                // o arco vira 64 cordas: a área fica exata pela correção do segmento circular e o
+                // centróide pelas cordas (diferença desprezível)
+                let (c, r, a0, sw) = arco(*p, *m, *q)?;
+                let n = 64;
+                let pt = |i: usize| {
+                    let t = a0 + sw * i as f64 / n as f64;
+                    [c[0] + r * t.cos(), c[1] + r * t.sin()]
+                };
+                for i in 0..n {
+                    reta(pt(i), pt(i + 1), &mut a, &mut mx, &mut my);
+                }
+                // o que as cordas deixam de fora (segmentos circulares)
+                let dt = sw / n as f64;
+                a += n as f64 * r * r / 2. * (dt - dt.sin());
+            }
+            Seg2::Circle(c, r) => {
+                let ar = std::f64::consts::PI * r * r;
+                a += ar;
+                mx += ar * c[0];
+                my += ar * c[1];
+            }
+            _ => return None,
+        }
+    }
+    Some((a, mx, my))
+}
+
+fn centroide(l: &Loop2) -> [f64; 2] {
+    match area_e_momentos(l) {
+        Some((a, mx, my)) if a.abs() > 1e-12 => [mx / a, my / a],
+        _ => [0., 0.],
     }
 }
 

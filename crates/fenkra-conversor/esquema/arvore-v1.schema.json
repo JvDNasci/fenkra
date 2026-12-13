@@ -377,7 +377,7 @@
           "properties": {
             "tipo": { "const": "membro" },
             "caminhos": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/curva" } },
-            "secao": { "enum": ["tubo_quadrado", "tubo_retangular", "tubo_redondo", "perfil_i", "perfil_u", "cantoneira", "barra_chata", "barra_redonda", "barra_quadrada", "perfil_t"] },
+            "secao": { "enum": ["tubo_quadrado", "tubo_retangular", "tubo_redondo", "perfil_i", "perfil_u", "cantoneira", "barra_chata", "barra_redonda", "barra_quadrada", "perfil_t", "perfil_ue", "perfil_ze"] },
             "cotas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/expressao" } },
             "familia": { "type": "string" },
             "designacao": { "type": "string" },

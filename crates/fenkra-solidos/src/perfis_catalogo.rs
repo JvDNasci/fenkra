@@ -141,6 +141,7 @@ pub fn linhas() -> Vec<Linha> {
         c("C10x15.3", [10.0, 2.60, 0.240, 0.436], 4.48, 15.3),
         c("C12x20.7", [12.0, 2.94, 0.282, 0.501], 6.09, 20.7),
     ]);
+    v.extend(dobrados_nbr6355());
     // Laminados W nacionais e HP: tabela de bitolas do folder da Gerdau, lida por script
     v.extend(gerdau());
     let u = |des: &str, d: [f64; 4], a: f64, m: f64| mm("Gerdau / Aço Brasil", "Perfil U (nacional)", PerfilU, des, &d, a, m, NBR);
@@ -349,6 +350,59 @@ fn tubos_en() -> Vec<Linha> {
     v
 }
 
+/// Família do U enrijecido e do Z enrijecido dobrados a frio (NBR 6355).
+pub const FAMILIA_UE: &str = "Perfil Ue (NBR 6355)";
+pub const FAMILIA_ZE: &str = "Perfil Ze (NBR 6355)";
+const NBR6355: (&str, &str) = ("ABNT NBR 6355, perfis estruturais de aço formados a frio (cotas nominais h x b x c x t, raio interno = t)", "2012");
+/// Tabela de perfis do programa de cálculo de pórticos usado no escritório: confere área e massa
+/// das quatro seções da cobertura de teste (13/11/2026).
+const TABELA_CALCULO: &str = "tabela de perfis dobrados do programa de cálculo estrutural do escritório (Ue 50x25x10x2, 80x40x15x1,6, 80x50x20x1,6 e 150x75x15x3)";
+
+/// Ue e Ze da NBR 6355. A área publicada é a da seção com raio interno igual à espessura (a mesma
+/// que o Fenkra desenha); a massa, área × 7,85 g/cm³. As quatro da tabela do programa de cálculo
+/// conferem nela (área a 1 %) e ficam com duas fontes.
+fn dobrados_nbr6355() -> Vec<Linha> {
+    use SectionKind::{PerfilUe, PerfilZe};
+    // (h, b, c, t, área cm²)
+    const UE: [(f64, f64, f64, f64, f64); 14] = [
+        (50., 25., 10., 2.0, 2.14),
+        (75., 40., 15., 2.0, 3.44),
+        (80., 40., 15., 1.6, 2.87),
+        (80., 50., 20., 1.6, 3.35),
+        (100., 50., 17., 2.0, 4.42),
+        (100., 50., 17., 2.25, 4.93),
+        (100., 50., 17., 3.0, 6.43),
+        (127., 50., 17., 2.0, 4.96),
+        (127., 50., 17., 3.0, 7.24),
+        (150., 60., 20., 2.0, 5.94),
+        (150., 60., 20., 3.0, 8.71),
+        (150., 75., 15., 3.0, 9.31),
+        (200., 75., 25., 2.0, 7.74),
+        (200., 75., 25., 3.0, 11.41),
+    ];
+    const ZE: [(f64, f64, f64, f64, f64); 4] = [(100., 50., 17., 2.0, 4.42), (150., 60., 20., 2.0, 5.94), (200., 75., 25., 2.0, 7.74), (200., 75., 25., 3.0, 11.41)];
+    // as quatro da tabela do programa de cálculo: (designação, área cm²)
+    const CONFERIDAS: [(&str, f64); 4] = [("Ue 50x25x10x2", 2.13), ("Ue 80x40x15x1,6", 2.87), ("Ue 80x50x20x1,6", 3.35), ("Ue 150x75x15x3", 9.30)];
+    let num = |v: f64| {
+        let t = format!("{v}");
+        t.replace('.', ",")
+    };
+    let mut v = vec![];
+    for (fam, kind, pref, tab) in [(FAMILIA_UE, PerfilUe, "Ue", &UE[..]), (FAMILIA_ZE, PerfilZe, "Ze", &ZE[..])] {
+        for &(h, b, c, t, a) in tab {
+            let des = format!("{pref} {}x{}x{}x{}", num(h), num(b), num(c), num(t));
+            let mut l = mm("NBR 6355", fam, kind, &des, &[h, b, c, t], a, r2(a * DENSIDADE_ACO / 10.), NBR6355);
+            if let Some((_, a2)) = CONFERIDAS.iter().find(|(d, _)| *d == des) {
+                debug_assert!((a2 - a).abs() / a2 < 0.01);
+                l.nivel = Nivel::DuasFontes;
+                l.fonte2 = Some(TABELA_CALCULO);
+            }
+            v.push(l);
+        }
+    }
+    v
+}
+
 /// Famílias do catálogo no formato da cascata de escolha (uma por `familia`, no grupo da norma).
 pub fn familias() -> Vec<Family> {
     let mut out: Vec<Family> = vec![];
@@ -371,20 +425,12 @@ pub fn massa_linear(familia: &str, designacao: &str) -> Option<f64> {
     buscar(familia, designacao).map(|l| l.massa_kg_m)
 }
 
-/// Área (cm²) da seção que o Fenkra desenha (laços de segmentos retos e círculos; furos subtraem).
+/// Área (cm²) da seção que o Fenkra desenha (laços de retas, arcos e círculos; furos subtraem).
 pub fn area_da_secao_cm2(kind: SectionKind, d: &[f64]) -> Option<f64> {
-    use fenkra_kernel::Seg2;
     let (loops, ..) = structural::section(kind, d).ok()?;
     let mut total = 0.;
     for (i, l) in loops.iter().enumerate() {
-        let mut a = 0.;
-        for s in l {
-            match s {
-                Seg2::Line(p, q) => a += (p[0] * q[1] - q[0] * p[1]) / 2.,
-                Seg2::Circle(_, r) => a += std::f64::consts::PI * r * r,
-                _ => return None,
-            }
-        }
+        let (a, ..) = structural::area_e_momentos(l)?;
         // o primeiro laço é o contorno, os demais são furos
         total += if i == 0 { a.abs() } else { -a.abs() };
     }
@@ -558,6 +604,56 @@ mod tests {
         }
         let l = buscar(FAMILIA_W_NAC, "W360x51").unwrap();
         assert_eq!((l.dims.clone(), l.area_cm2), (vec![355., 171., 7.2, 11.6], 64.8));
+    }
+
+    /// Ue da NBR 6355: a seção desenhada (raio interno = t) bate com a tabela do programa de cálculo
+    /// a 3 % (critério do teste da cobertura): Ue 80x50x20x1,6 = 3,35 cm² e Ue 150x75x15x3 = 9,30 cm².
+    #[test]
+    fn ue_nbr6355_area_confere_com_a_tabela_de_calculo() {
+        for (des, a, kgm) in [("Ue 80x50x20x1,6", 3.35, 2.63), ("Ue 150x75x15x3", 9.30, 7.30), ("Ue 80x40x15x1,6", 2.87, 2.25), ("Ue 50x25x10x2", 2.13, 1.675)] {
+            let l = buscar(FAMILIA_UE, des).unwrap_or_else(|| panic!("falta {des}"));
+            let calc = area_da_secao_cm2(l.kind, &l.dims).unwrap();
+            assert!((calc - a).abs() / a <= 0.03, "{des}: desenhada {calc:.3} cm² contra {a}");
+            assert!((calc - a).abs() / a <= 0.01, "{des}: desenhada {calc:.3} cm² contra {a} (1 %)");
+            assert!((l.massa_kg_m - kgm).abs() / kgm <= 0.01, "{des}: {} kg/m contra {kgm}", l.massa_kg_m);
+            assert_eq!(l.nivel, Nivel::DuasFontes);
+        }
+        // as cotas: altura, aba, enrijecedor, espessura; a caixa é h × b (Ue) e h × (2b − t) (Ze)
+        let (_, w, h, c) = structural::section(SectionKind::PerfilUe, &[150., 75., 15., 3.]).unwrap();
+        assert_eq!((w, h), (75., 150.));
+        assert!(c[0] < 0. && c[1].abs() < 1e-9, "centróide do Ue do lado da alma: {c:?}");
+        let (_, w, h, c) = structural::section(SectionKind::PerfilZe, &[200., 75., 25., 3.]).unwrap();
+        assert_eq!((w, h), (147., 200.));
+        assert!(c[0].abs() < 1e-6 && c[1].abs() < 1e-6, "Z é simétrico pelo centro: {c:?}");
+        // o Ze tem a mesma área do Ue de mesmas cotas
+        let (ue, ze) = (area_da_secao_cm2(SectionKind::PerfilUe, &[200., 75., 25., 3.]).unwrap(), area_da_secao_cm2(SectionKind::PerfilZe, &[200., 75., 25., 3.]).unwrap());
+        assert!((ue - ze).abs() < 1e-6, "{ue} {ze}");
+        // raio interno 0 (quinta cota): canto vivo por dentro, área maior
+        let vivo = area_da_secao_cm2(SectionKind::PerfilUe, &[80., 50., 20., 1.6, 0.]).unwrap();
+        assert!(vivo > 3.35, "{vivo}");
+        // enrijecedor que não cabe na dobra é recusado
+        assert!(structural::section(SectionKind::PerfilUe, &[80., 50., 3., 1.6]).is_err());
+    }
+
+    /// Ue e Ze: sólido de 1 m válido, volume = área desenhada × 1 m e caixa h × largura × 1000.
+    #[test]
+    fn solido_do_ue_e_do_ze() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        use fenkra_kernel::{Frame, Shape};
+        for (kind, d, larg) in [(SectionKind::PerfilUe, [80., 50., 20., 1.6], 50.), (SectionKind::PerfilUe, [150., 75., 15., 3.], 75.), (SectionKind::PerfilZe, [200., 75., 25., 2.], 148.)] {
+            let (loops, ..) = structural::section(kind, &d).unwrap();
+            let fr = Frame { origin: [0., 0., 0.], x: [1., 0., 0.], normal: [0., 0., 1.] };
+            let sol = Shape::face(&fr, &loops).unwrap().extrude([0., 0., 1.], 1000., 0.).unwrap();
+            assert!(sol.is_valid(), "{kind:?} {d:?}");
+            let a = area_da_secao_cm2(kind, &d).unwrap();
+            let vol = sol.mass().volume;
+            assert!((vol - a * 100. * 1000.).abs() / vol < 1e-3, "{kind:?} {d:?}: volume {vol} contra {}", a * 1e5);
+            let (lo, hi) = sol.bbox().unwrap();
+            let ext = [hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]];
+            assert!((ext[0] - larg).abs() < 0.1 && (ext[1] - d[0]).abs() < 0.1 && (ext[2] - 1000.).abs() < 0.1, "{kind:?}: {ext:?}");
+        }
     }
 
     /// B27: sólido de 1 m extrudado da seção de cada família nova: válido, volume igual à área da seção

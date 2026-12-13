@@ -42,6 +42,8 @@ fn secao(k: SectionKind) -> Secao {
         SectionKind::BarraRedonda => Secao::BarraRedonda,
         SectionKind::BarraQuadrada => Secao::BarraQuadrada,
         SectionKind::PerfilT => Secao::PerfilT,
+        SectionKind::PerfilUe => Secao::PerfilUe,
+        SectionKind::PerfilZe => Secao::PerfilZe,
     }
 }
 

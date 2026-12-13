@@ -109,6 +109,10 @@ pub fn perfil_ifc(kind: SectionKind, d: &[f64], nome: &str) -> Option<String> {
     if d.len() < need || d.iter().take(need).any(|v| !(*v > 0.)) {
         return None;
     }
+    // o Z enrijecido não tem seção paramétrica no IFC (a do Z não tem enrijecedor): vai só a forma
+    if kind == SectionKind::PerfilZe {
+        return None;
+    }
     let n = codificar(nome);
     let r = real;
     Some(match kind {
@@ -124,6 +128,12 @@ pub fn perfil_ifc(kind: SectionKind, d: &[f64], nome: &str) -> Option<String> {
         SectionKind::BarraChata => format!("IFCRECTANGLEPROFILEDEF(.AREA.,'{n}',$,{},{})", r(d[0]), r(d[1])),
         SectionKind::BarraQuadrada => format!("IFCRECTANGLEPROFILEDEF(.AREA.,'{n}',$,{},{})", r(d[0]), r(d[0])),
         SectionKind::BarraRedonda => format!("IFCCIRCLEPROFILEDEF(.AREA.,'{n}',$,{})", r(d[0] / 2.)),
+        // U enrijecido = o C do IFC: altura, largura, espessura, enrijecedor (girth) e raio interno
+        SectionKind::PerfilUe => {
+            let ri = d.get(4).copied().filter(|v| *v >= 0.).unwrap_or(d[3]);
+            format!("IFCCSHAPEPROFILEDEF(.AREA.,'{n}',$,{},{},{},{},{})", r(d[0]), r(d[1]), r(d[3]), r(d[2]), r(ri))
+        }
+        SectionKind::PerfilZe => return None,
     })
 }
 
@@ -314,6 +324,10 @@ mod testes {
         let t = perfil_ifc(SectionKind::TuboRedondo, &[48.3, 3.2], "Tubo").unwrap();
         assert!(t.starts_with("IFCCIRCLEHOLLOWPROFILEDEF(.AREA.,'Tubo',$,24.15,3.2)"), "{t}");
         assert!(perfil_ifc(SectionKind::Cantoneira, &[50., 0.], "L").is_none());
+        // Ue: altura, aba, espessura, enrijecedor e raio interno (= t quando não vem)
+        let ue = perfil_ifc(SectionKind::PerfilUe, &[150., 75., 15., 3.], "Ue 150x75x15x3").unwrap();
+        assert_eq!(ue, "IFCCSHAPEPROFILEDEF(.AREA.,'Ue 150x75x15x3',$,150.,75.,3.,15.,3.)");
+        assert!(perfil_ifc(SectionKind::PerfilZe, &[150., 60., 20., 2.], "Ze").is_none());
     }
 
     #[test]

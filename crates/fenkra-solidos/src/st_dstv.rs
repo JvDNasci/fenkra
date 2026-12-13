@@ -33,6 +33,9 @@ pub fn codigo_dstv(k: SectionKind) -> &'static str {
         SectionKind::TuboQuadrado | SectionKind::TuboRetangular => "M",
         SectionKind::PerfilT => "T",
         SectionKind::BarraQuadrada => "SO",
+        // U enrijecido dobrado = C; o Z enrijecido não tem código próprio
+        SectionKind::PerfilUe => "C",
+        SectionKind::PerfilZe => "SO",
     }
 }
 
@@ -48,6 +51,8 @@ pub fn cotas_dstv(k: SectionKind, d: &[f64]) -> [f64; 4] {
         SectionKind::TuboRetangular => [g(1), g(0), g(2), g(2)],
         SectionKind::TuboRedondo => [g(0), g(0), g(1), g(1)],
         SectionKind::BarraRedonda | SectionKind::BarraQuadrada => [g(0), g(0), 0., 0.],
+        // altura, aba, enrijecedor, espessura: a chapa tem a mesma espessura na aba e na alma
+        SectionKind::PerfilUe | SectionKind::PerfilZe => [g(0), g(1), g(3), g(3)],
         // chapa: largura, 0, 0, espessura
         SectionKind::BarraChata => [g(0), 0., 0., g(1)],
     }

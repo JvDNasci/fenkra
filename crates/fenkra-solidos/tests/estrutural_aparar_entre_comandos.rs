@@ -219,3 +219,34 @@ fn abel_inteiro_nenhuma_peca_some_nem_cresce() {
     // a U 150 nunca cresce além do eixo
     assert!(comprimentos(&cl, ids[3])[0] <= 2500. + 1., "{cl:?}");
 }
+
+/// Cobertura do Abel com os perfis Ue de verdade (NBR 6355, raio interno = t), eixo a eixo: a massa
+/// fica a 2 % dos 78,91 kg da tabela do programa de cálculo. Com `Aparar`, as 18 peças continuam
+/// na lista e a massa só cai (as pontas param nas faces).
+#[test]
+fn abel_com_ue_massa_perto_da_tabela_de_calculo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let ue: [[f64; 4]; 4] = [[80., 50., 20., 1.6], [80., 40., 15., 1.6], [50., 25., 10., 2.], [150., 75., 15., 3.]];
+    let massa = |canto: CornerMode| {
+        let mut d = Document::new("abel_ue");
+        for ((des, _, pecas), dims) in ABEL.iter().zip(&ue) {
+            let ls: Vec<_> = pecas.iter().map(|(a, b)| (no(a), no(b))).collect();
+            membro(&mut d, &ls, des, SectionKind::PerfilUe, dims, canto);
+        }
+        // sem canto, o aviso de ponta no meio de outro membro é esperado; erro, nunca
+        if canto == CornerMode::Aparar {
+            sem_falha(&d);
+        }
+        assert!(recompute(&d).status.values().all(|s| !matches!(s, Status::Error(_))));
+        let cl = cut_list(&d);
+        assert_eq!(cl.iter().map(|r| r.count).sum::<usize>(), 18, "{canto:?}: {cl:?}");
+        let v: f64 = recompute(&d).bodies.iter().map(|b| b.mass.volume).sum();
+        v * 7.85e-6
+    };
+    let eixo = massa(CornerMode::Nenhum);
+    assert!((eixo - 78.91).abs() / 78.91 <= 0.02, "massa eixo a eixo {eixo:.2} kg");
+    let aparado = massa(CornerMode::Aparar);
+    assert!(aparado < eixo && aparado > 0.9 * eixo, "massa aparada {aparado:.2} kg contra {eixo:.2}");
+}

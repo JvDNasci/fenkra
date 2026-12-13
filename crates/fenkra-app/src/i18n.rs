@@ -3657,6 +3657,10 @@ static TABLE: &[(&str, &str)] = &[
     ("Normal do plano", "Plane normal"),
     ("A superfície anda na direção normal de um plano", "The surface moves along a plane's normal"),
     ("As paredes das bordas saem paralelas à direção: com o eixo Z, paredes verticais.", "The edge walls come out parallel to the direction: with the Z axis, vertical walls."),
+    ("Perfil U enrijecido", "Lipped channel"),
+    ("Perfil Z enrijecido", "Lipped Z section"),
+    ("Perfis dobrados a frio", "Cold-formed sections"),
+    ("enrijecedor", "lip"),
 ];
 
 #[cfg(test)]

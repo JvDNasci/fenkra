@@ -267,6 +267,12 @@ mod tests {
                     // círculos viram polígonos de 48 lados: perde menos de 0,2 % da área
                     SectionKind::TuboRedondo => std::f64::consts::PI * ((d[0] / 2.).powi(2) - (d[0] / 2. - d[1]).powi(2)),
                     SectionKind::BarraRedonda => std::f64::consts::PI * (d[0] / 2.).powi(2),
+                    // dobrados: pela linha de esqueleto, com dobras de raio interno = t
+                    SectionKind::PerfilUe | SectionKind::PerfilZe => {
+                        let (h, b, c, t) = (d[0], d[1], d[2], d[3]);
+                        let k = 2. * t;
+                        t * (h - 2. * k + 2. * (b - 2. * k) + 2. * (c - k) + 2. * std::f64::consts::PI * 1.5 * t)
+                    }
                 };
                 assert!((desenhada - esperada).abs() <= 0.005 * esperada, "{} {n}: desenhada {desenhada} contra {esperada}", fam.name);
             }

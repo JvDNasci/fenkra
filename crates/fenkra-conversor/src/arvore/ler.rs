@@ -405,6 +405,8 @@ pub(super) fn secao(s: Secao) -> SectionKind {
         Secao::BarraRedonda => SectionKind::BarraRedonda,
         Secao::BarraQuadrada => SectionKind::BarraQuadrada,
         Secao::PerfilT => SectionKind::PerfilT,
+        Secao::PerfilUe => SectionKind::PerfilUe,
+        Secao::PerfilZe => SectionKind::PerfilZe,
     }
 }
 

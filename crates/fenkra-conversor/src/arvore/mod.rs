@@ -182,6 +182,8 @@ pub enum Secao {
     BarraRedonda,
     BarraQuadrada,
     PerfilT,
+    PerfilUe,
+    PerfilZe,
 }
 
 /// Canto entre membros. A dobra de tubo no nó depende de regras por canto e fica fora da versão 1.

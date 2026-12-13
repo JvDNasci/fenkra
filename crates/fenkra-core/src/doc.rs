@@ -2044,6 +2044,11 @@ pub enum SectionKind {
     BarraRedonda,
     BarraQuadrada,
     PerfilT,
+    /// U enrijecido dobrado a frio (NBR 6355): altura, aba, enrijecedor, espessura e, opcional, o
+    /// raio interno das dobras (vazio = a espessura)
+    PerfilUe,
+    /// Z enrijecido dobrado a frio (NBR 6355), com as mesmas cotas do Ue
+    PerfilZe,
 }
 
 /// Tratamento dos cantos onde dois membros se encontram.
