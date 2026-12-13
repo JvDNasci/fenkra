@@ -7222,6 +7222,10 @@ impl Ctx<'_> {
                         return Err(e.clone());
                     }
                     let mut sh = self.member_shape(g)?;
+                    // Meio-espaço que cobre o membro inteiro. O tamanho do modelo (`size_hint`) vem
+                    // dos corpos já calculados: no primeiro comando de membro ele é 1000 mm e o
+                    // meio-espaço cortava o pilar de 3000 mm em 1000 mm.
+                    let grande = self.size_hint().max(2. * (geo3d::dist(g.start, g.end) + g.ext.0 + g.ext.1 + diag(g)));
                     // B574: encaixes de corte normal à parede, por ponta (todos os vizinhos de uma
                     // ponta entram juntos na mesma curva)
                     let mut normais: Vec<&JuntaDoCanto> = vec![];
@@ -7235,14 +7239,23 @@ impl Ctx<'_> {
                             CornerMode::Nenhum | CornerMode::Dobra => {}
                             CornerMode::MeiaEsquadria => {
                                 let n = geo3d::unit(geo3d::sub(*di, *dj)).ok_or("membros colineares não fazem meia-esquadria")?;
-                                sh = sh.boolean(&half_space(geo3d::add(*p, geo3d::mul(n, gap / 2.)), n, self.size_hint())?, fenkra_kernel::Bool::Common).map_err(k)?;
+                                sh = sh.boolean(&half_space(geo3d::add(*p, geo3d::mul(n, gap / 2.)), n, grande)?, fenkra_kernel::Bool::Common).map_err(k)?;
                             }
                             CornerMode::Aparar | CornerMode::Encaixe if *first => {
                                 // o membro 1 vai até a face de fora do membro 2: o alcance real da seção do
                                 // membro 2 no sentido de saída (B492; antes valia a maior meia-cota e o
                                 // tubo retangular de pé passava da face)
                                 let hj = alcance_da_secao(og, geo3d::mul(*di, -1.));
-                                sh = sh.boolean(&half_space(geo3d::sub(*p, geo3d::mul(*di, hj)), *di, self.size_hint())?, fenkra_kernel::Bool::Common).map_err(k)?;
+                                sh = sh.boolean(&half_space(geo3d::sub(*p, geo3d::mul(*di, hj)), *di, grande)?, fenkra_kernel::Bool::Common).map_err(k)?;
+                            }
+                            // Aparar entre membros retos: o membro 2 para no plano da face do membro 1
+                            // que olha para ele (paralela ao eixo do membro 1, no alcance da seção).
+                            // Antes ia pelo corte com as faces estendidas do membro 1; com perfis
+                            // abertos (I, U) o corte não separava a sobra e o membro saía inteiro,
+                            // com as sobras das duas pontas (U 150 de 2500 com 2837 mm).
+                            CornerMode::Aparar if g.straight && og.straight && aparo_plano(og, *di).is_some() => {
+                                let (u, h) = aparo_plano(og, *di).unwrap_or(([0., 0., 1.], 0.));
+                                sh = sh.boolean(&half_space(geo3d::add(*p, geo3d::mul(u, h + gap)), u, grande)?, fenkra_kernel::Bool::Common).map_err(k)?;
                             }
                             CornerMode::Aparar | CornerMode::Encaixe => {
                                 // o membro 2 para no membro 1 (plano da face ou contorno, com folga)
@@ -8889,6 +8902,17 @@ fn alcance_da_secao(g: &MemberGeom, dir: V3) -> f64 {
     let loops = structural::shifted(&g.loops, g.shift);
     let (dx, dy) = (geo3d::dot(dir, g.x), geo3d::dot(dir, g.y));
     loops_points(&loops).iter().flatten().map(|p| dx * p[0] + dy * p[1]).fold(0., f64::max)
+}
+
+/// Plano de aparo do membro que chega (`di`: direção para dentro dele, a partir do canto) na face do
+/// membro reto `og`: (normal do plano, distância do eixo de `og` até a face). A normal é a parte de
+/// `di` perpendicular ao eixo de `og`; `None` quando os dois são quase colineares.
+fn aparo_plano(og: &MemberGeom, di: V3) -> Option<(V3, f64)> {
+    let u = geo3d::unit(geo3d::sub(di, geo3d::mul(og.z, geo3d::dot(di, og.z))))?;
+    if geo3d::dot(di, u) < 0.05 {
+        return None;
+    }
+    Some((u, alcance_da_secao(og, u)))
 }
 
 fn half_space(p: V3, n: V3, big: f64) -> Result<Shape, String> {
