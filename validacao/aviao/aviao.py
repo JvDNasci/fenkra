@@ -219,7 +219,7 @@ CAPO = [(340, 350, 222, -300, 2.8), (354, 385, 256, -339, 2.85), (384, 412, 284,
         (700, 451, 332, -434, 3.0), (1000, 459, 353, -455, 3.0), (1450, 465, 375, -470, 3.0)]
 #        y     meia larg  topo
 DOMO = [(2940, 392, 500), (3060, 390, 660), (3200, 386, 850), (3350, 381, 1030), (3500, 374, 1160), (3660, 366, 1224), (3850, 357, 1238),
-        (4080, 345, 1196), (4400, 322, 1040), (4800, 285, 835), (5200, 240, 650), (5600, 190, 485), (5950, 145, 360), (6250, 110, 270)]
+        (4080, 345, 1196), (4400, 322, 1040), (4800, 285, 835), (5200, 240, 650), (5600, 186, 462), (5900, 128, 332), (6250, 50, 215)]
 NF = 28
 
 
@@ -615,8 +615,8 @@ def barra(lado):
         p.ext(p.poli(p.plano("XY", "-133"), m(45, 35)), "8", nome=f"sapata {i + 1}")
         p.ext(p.poli(p.plano("XY", zb), m(7, 24)), "154", nome=f"suporte {i + 1}")
         p.ext(p.circ(p.plano("XY", "-133"), (f"LP*{f}", yb, "8")), "30", nome=f"pino {i + 1}", cor=METAL, acab="MetalEscovado")
-    a = p.ext(p.circ(p.plano("XY", zb), ("LP*0.055", yb, "8")), "42", rev=True, nome="haste do bico", cor=METAL, acab="MetalEscovado")
-    b = p.ext(p.circ(p.plano("XY", zb + "-38"), ("LP*0.055", yb, "13")), "24", rev=True, nome="bico", cor=AMARELO, acab="Acetinado")
+    a = p.ext(p.circ(p.plano("XY", zb), ("LP*0.055", yb, "8")), "42", rev=True, nome="haste do bico")
+    b = p.ext(p.circ(p.plano("XY", zb + "-38"), ("LP*0.055", yb, "13")), "24", rev=True, nome="bico")
     p.linear([a, b], "X", "round(LP*0.785/280)+1", "LP*0.785/round(LP*0.785/280)", "bicos")
     if lado == "d":
         p.simetria()
