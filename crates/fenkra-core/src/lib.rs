@@ -23,6 +23,7 @@ pub mod estilo_chapa;
 pub mod estudo;
 pub mod expr;
 pub mod formato;
+pub mod ligacao;
 pub mod macros;
 pub mod malha;
 pub mod materiais;
@@ -67,6 +68,7 @@ pub mod subd_vinculo;
 pub mod trabalho;
 
 pub use doc::*;
+pub use ligacao::{Fixacao, Ligacao, PontaRef, TipoLigacao};
 pub use campo_dados::DadosCampo;
 pub use arvore_soltura::RecusaSoltura;
 pub use edicao_direta::{DirectEdit, OpDireta};

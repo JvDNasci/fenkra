@@ -2621,7 +2621,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         let (faces_r, keys_r, regras_f) = crate::selecao_regras::faces_com_regra(&self.picks, &faces, &face_keys);
         let seed = match c {
             Cmd::Rib | Cmd::Slot | Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints => self.seed(true),
-            Cmd::StMember | Cmd::StPlate | Cmd::StGusset => self.seed(true),
+            Cmd::StMember | Cmd::StPlate | Cmd::StGusset | Cmd::StLigacao => self.seed(true),
             Cmd::SplitBody | Cmd::ThickSurface | Cmd::CloseSurface | Cmd::SewSurface | Cmd::BoundaryFill => self.seed(true),
             Cmd::Geo(k) => {
                 let mut s = self.seed(true);
@@ -2804,6 +2804,17 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 } else {
                     FeatureKind::StructGusset(StructGusset::novo(at, "80", "6", "10"))
                 }))
+            }
+            Cmd::StLigacao => {
+                let ponto = seed.points.iter().find_map(|p| match p {
+                    PointRef::Fixed(q) => Some(*q),
+                    _ => None,
+                });
+                let Some(l) = crate::st_ligacao_ui::nova(&d, ponto.or_else(|| faces.first().copied())) else {
+                    self.toast("Crie os membros estruturais antes: a ligação se prende a eles", true);
+                    return;
+                };
+                Sel::Feature(d.add_feature(FeatureKind::StructLigacao(l)))
             }
             Cmd::SmParams => {
                 if d.sheet.is_none() {
@@ -8567,6 +8578,7 @@ pub enum Cmd {
     // ---- estrutural
     StMember,
     StPlate,
+    StLigacao,
     StGusset,
     /// cordão de solda por conjuntos de faces (B285)
     StWeld,

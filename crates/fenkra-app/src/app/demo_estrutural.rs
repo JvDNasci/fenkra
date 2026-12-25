@@ -5,6 +5,8 @@
 //!   aberto quando `FENKRA_EDITAR=Membro`.
 //! * `FENKRA_DEMO_DWG_TUBO=<v|canto|dobradeira>`: desenho de um tubo dobrado com a vista do tubo reto, a tabela
 //!   de dobras e a lista de corte (B331).
+//! * `FENKRA_DEMO_LIGACAO=<base|emenda|porta>`: os exemplos das ligações (B628); com `FENKRA_EDITAR=<nome>`
+//!   abre o assistente.
 //! * `FENKRA_DEMO_SOLDA=<cosmetico|solido|intermitente>`: tubo contra placa com o cordão de filete; com
 //!   `FENKRA_DEMO_TOCHA=1`, um tubo vizinho e o teste de acessibilidade da tocha ligado (B174)
 //!   (B285); com `FENKRA_EDITAR=Cordão` abre o painel do cordão.
@@ -168,6 +170,11 @@ impl App {
                 r.visible = false;
             }
             self.load_doc(d, None, None);
+            self.settings.bench = crate::settings::Bench::Estrutural;
+            self.started = true;
+        }
+        if let Ok(v) = std::env::var("FENKRA_DEMO_LIGACAO") {
+            self.load_doc(crate::st_ligacao_ui::exemplo(&v), None, None);
             self.settings.bench = crate::settings::Bench::Estrutural;
             self.started = true;
         }

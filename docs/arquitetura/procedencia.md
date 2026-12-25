@@ -322,3 +322,12 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf (lido só pelo resumo da busca).
 - Família `pino_colar_ilustrativo`: medidas do Fenkra, **sem fonte**, para mostrar o colar que a HL18 não traz.
 - Método (arco na guia, caminho reto sobre a face, normal por ponto): geometria conhecida, escrita por nós.
+
+## Assistente de ligações (B628, 25/12)
+- Nenhuma fonte nova foi consultada. Resistências pelas funções de `st_ligacoes.rs` (NBR 8800, já registradas no B135).
+  Distâncias mínimas (1,25·d à borda, 2,7·d entre furos), folga de furo de 1,5 mm e perna mínima de filete por
+  espessura: conhecimento geral da NBR 8800, **sem conferência em fonte nesta entrega**.
+- Parafusos, porcas e arruelas: famílias ISO 4017, ISO 4014, ISO 4032 e ISO 7089 já existentes na biblioteca.
+- Dobradiças: **medidas de exemplo, editáveis**, escritas para o desenho; não são tabela de fabricante nem norma.
+- Regras de arranjo sugeridas (tamanho do parafuso pela altura do perfil, chumbador embutido 20·d, furo de chumbador
+  d + 6, espessura de chapa em função do parafuso) são escolhas práticas do programa, não norma.

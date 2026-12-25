@@ -514,6 +514,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("st_escada", "Escada", "Escada e guarda-corpo", "Gera escada de degraus, descansos e guarda-corpo de plataforma por parâmetros e confere os itens do Anexo III da NR-12.", Cmd(C::StAcesso))),
         ],
         Group::StLigacoes => vec![
+            One(it("st_assistente", "Ligações", "Assistente de ligações", "Placa de base com chumbadores, emenda, placa de topo, cantoneira ou dobradiça, presas aos membros, com parafusos, porcas, arruelas e solda.", Cmd(C::StLigacao))),
             Family("st_ligacao", vec![
                 it("st_placa", "Placa", "Placa de extremidade", "Fecha a ponta do membro mais perto do vértice selecionado (base de fixação).", Cmd(C::StPlate)),
                 it("st_reforco", "Reforço", "Chapa de reforço", "Chapa triangular ou com chanfro de alívio no encontro de dois membros.", Cmd(C::StGusset)),

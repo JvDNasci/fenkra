@@ -6,7 +6,7 @@ use super::*;
 use crate::ErroConv;
 use fenkra_core::formato::{aviso_futuro, preparar, Tipo};
 use fenkra_core::sketch::{Constraint, Curve, Kind, SkCurve, SkPoint, SketchPos, SplineTan};
-use fenkra_core::{Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
+use fenkra_core::{Fixacao, Ligacao, PontaRef, TipoLigacao, Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
 use std::collections::HashMap;
 
 /// Documento remontado e o que a reancoragem achou.
@@ -346,6 +346,33 @@ impl<'a> Tabela<'a> {
                 },
                 holes: furos.as_ref().map(|f| PlateHoles { diameter: f.diametro.clone(), edge: f.borda.clone() }),
             }),
+            Comando::Ligacao { ligacao, membro, trecho, fim, outro, trecho_outro, fim_outro, soldado, opcoes } => {
+                let tipo = match ligacao.as_str() {
+                    "placa_de_base" => TipoLigacao::PlacaDeBase,
+                    "emenda" => TipoLigacao::Emenda,
+                    "placa_de_topo" => TipoLigacao::PlacaDeTopo,
+                    "cantoneira" => TipoLigacao::Cantoneira,
+                    "dobradica" => TipoLigacao::Dobradica,
+                    t => return Err(ErroConv::Leitura(format!("ligação '{t}' não existe: use placa_de_base, emenda, placa_de_topo, cantoneira ou dobradica"))),
+                };
+                let mut campos = serde_json::to_value(Ligacao::default()).map_err(|e| ErroConv::Leitura(e.to_string()))?;
+                for (k, v) in opcoes {
+                    let Some(campo) = campos.get_mut(k.as_str()).filter(|_| !["tipo", "fixacao", "a", "b"].contains(&k.as_str())) else {
+                        return Err(ErroConv::Leitura(format!("opção de ligação desconhecida: '{k}'")));
+                    };
+                    // campo de texto aceita número
+                    *campo = match v {
+                        serde_json::Value::Number(n) if campo.is_string() => serde_json::Value::String(n.to_string()),
+                        v => v.clone(),
+                    };
+                }
+                let mut l: Ligacao = serde_json::from_value(campos).map_err(|e| ErroConv::Leitura(format!("opções da ligação: {e}")))?;
+                l.tipo = tipo;
+                l.fixacao = if *soldado { Fixacao::Soldado } else { Fixacao::Parafusado };
+                l.a = PontaRef { membro: self.achar(membro)?, trecho: *trecho, fim: *fim };
+                l.b = outro.as_ref().map(|o| self.achar(o).map(|id| PontaRef { membro: id, trecho: *trecho_outro, fim: *fim_outro })).transpose()?;
+                FeatureKind::StructLigacao(l)
+            }
             Comando::Solda { faces1, faces2, perna, formato, solido, comprimento, passo, vao, alternado, tangentes, material, folga_max } => {
                 if faces1.is_empty() || faces2.is_empty() {
                     return Err(ErroConv::Leitura("a solda pede ao menos uma face em `faces1` e outra em `faces2`".into()));

@@ -410,6 +410,23 @@
         },
         {
           "type": "object",
+          "required": ["tipo", "ligacao", "membro"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "ligacao" },
+            "ligacao": { "enum": ["placa_de_base", "emenda", "placa_de_topo", "cantoneira", "dobradica"] },
+            "membro": { "type": "string" },
+            "trecho": { "type": "integer" },
+            "fim": { "type": "boolean" },
+            "outro": { "type": "string" },
+            "trecho_outro": { "type": "integer" },
+            "fim_outro": { "type": "boolean" },
+            "soldado": { "type": "boolean" },
+            "opcoes": { "type": "object" }
+          }
+        },
+        {
+          "type": "object",
           "required": ["tipo", "faces1", "faces2", "perna"],
           "additionalProperties": false,
           "properties": {

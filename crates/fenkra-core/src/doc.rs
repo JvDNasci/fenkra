@@ -2001,6 +2001,8 @@ pub enum FeatureKind {
     StructGusset(StructGusset),
     /// Estrutural: cordão de solda entre dois conjuntos de faces (cosmético ou sólido).
     StructWeld(StructWeld),
+    /// B628: ligação pronta (placa, parafusos, solda, dobradiça) presa à ponta dos membros.
+    StructLigacao(crate::ligacao::Ligacao),
     /// B148: recurso de plástico (boss, snap-fit, grelha, lip) seguindo a regra plástica da peça.
     Plastico(crate::recurso_plastico::RecursoPlastico),
 }
@@ -3412,6 +3414,7 @@ impl FeatureKind {
             StructPlate(_) => "Placa",
             StructGusset(_) => "Reforço",
             StructWeld(_) => "Cordão de solda",
+            StructLigacao(l) => l.tipo.rotulo(),
             MoveBody(m) => match m.xf {
                 BodyXf::Translate { .. } => "Translação",
                 BodyXf::Rotate { .. } => "Rotação",
@@ -3477,6 +3480,7 @@ impl FeatureKind {
             StructPlate(_) => "▬",
             StructGusset(_) => "◺",
             StructWeld(_) => "≋",
+            StructLigacao(_) => "⊞",
         }
     }
 
@@ -3830,6 +3834,7 @@ impl FeatureKind {
                     exprs(&mut q[1])
                 }
             }
+            StructLigacao(l) => l.walk(ids, exprs),
             StructWeld(w) => {
                 if let Some(p) = &mut w.end_plane {
                     p.walk(ids)

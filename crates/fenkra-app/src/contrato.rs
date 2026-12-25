@@ -588,6 +588,7 @@ fn declaradas(alvo: Alvo) -> Vec<Entrada> {
             // de comandos à parte
             FeatureKind::StructPlate(p) => vec![face_opcional("face", n_ponto(&p.at))],
             FeatureKind::StructWeld(w) => vec![lista_de_faces("faces", w.faces.len())],
+            FeatureKind::StructLigacao(_) => vec![face_opcional("face", 1)],
             FeatureKind::SmCornerRelief(c) => vec![face_opcional("face", n_ponto(&c.at))],
             FeatureKind::SmCornerClose(c) => vec![face_opcional("face", n_ponto(&c.at))],
             FeatureKind::SmConvert(c) if c.solido => vec![lista_de_faces("faces", c.open_faces.len())],

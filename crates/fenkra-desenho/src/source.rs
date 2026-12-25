@@ -1085,13 +1085,15 @@ pub(crate) fn itens_da_peca(doc: &Document) -> Vec<ItemDaPeca> {
         })
         .collect();
     let mut n = out.iter().map(|r| r.item).max().unwrap_or(0);
-    for g in fenkra_solidos::structural_groups(doc).into_iter().filter(|g| matches!(g.signature.kind, StructItem::Plate | StructItem::Gusset)) {
+    for g in fenkra_solidos::structural_groups(doc).into_iter().filter(|g| matches!(g.signature.kind, StructItem::Plate | StructItem::Gusset | StructItem::Fixador)) {
         n += 1;
         // chapa leva as medidas: as duas maiores e a espessura
         let mut lados = [0, 1, 2].map(|k| (g.signature.bbox[k + 3] - g.signature.bbox[k]) as f64 / 10.);
         lados.sort_by(|a, b| b.total_cmp(a));
         let medida = lados.map(crate::medida_curta).join("x");
-        out.push(ItemDaPeca { item: n, nome: format!("{} {medida}", g.name), quantidade: g.members.len(), barra: None, membro: g.members.first().map(|m| (m.feature, m.index)) });
+        // o nome do fixador já diz o tamanho
+        let nome = if g.signature.kind == StructItem::Fixador { g.name.clone() } else { format!("{} {medida}", g.name) };
+        out.push(ItemDaPeca { item: n, nome, quantidade: g.members.len(), barra: None, membro: g.members.first().map(|m| (m.feature, m.index)) });
     }
     out
 }

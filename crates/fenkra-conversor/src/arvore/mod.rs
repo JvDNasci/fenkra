@@ -701,6 +701,30 @@ pub enum Comando {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         furos: Option<FurosPlaca>,
     },
+    /// estrutural: ligação pronta (placa, parafusos, solda, dobradiça) presa à ponta dos membros
+    Ligacao {
+        /// placa_de_base, emenda, placa_de_topo, cantoneira ou dobradica
+        ligacao: String,
+        /// id do item `membro` principal
+        membro: String,
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        trecho: u32,
+        /// ponta final da linha do membro (falso = inicial)
+        #[serde(default, skip_serializing_if = "falso")]
+        fim: bool,
+        /// id do segundo membro
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        outro: Option<String>,
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        trecho_outro: u32,
+        #[serde(default, skip_serializing_if = "falso")]
+        fim_outro: bool,
+        #[serde(default, skip_serializing_if = "falso")]
+        soldado: bool,
+        /// os demais campos da ligação (espessura, parafuso, nervuras, n, v, m...); vazio = sugerido
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        opcoes: std::collections::BTreeMap<String, serde_json::Value>,
+    },
     /// estrutural: cordão de solda entre dois conjuntos de faces
     Solda {
         /// um ponto sobre cada face do primeiro conjunto
