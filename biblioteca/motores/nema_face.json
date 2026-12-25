@@ -1,0 +1,155 @@
+{
+ "id": "nema_face",
+ "nome": "Motor elétrico NEMA com face C",
+ "norma": "NEMA MG 1 (face C)",
+ "revisao": "tabelas públicas colhidas em 2026",
+ "versao": 1,
+ "gerador": "motor_face",
+ "nivel": "C",
+ "licenca": "CC BY 4.0 (dados)",
+ "fontes": [
+  {
+   "rotulo": "Engineering ToolBox — Electrical Motors, Frame Dimensions",
+   "url": "https://www.engineeringtoolbox.com/nema-electrical-motor-frame-dimensions-d_1504.html"
+  },
+  {
+   "rotulo": "USA Roller Chain — Electric Motor Frame Dimensions",
+   "url": "https://usarollerchain.com/pages/electric-motor-dimensions-chart"
+  },
+  {
+   "rotulo": "Texas Belting — Speed Reducers, faces NEMA C (AK e AJ)",
+   "url": "https://texasbelting.com/pages/speed-reducers"
+  },
+  {
+   "rotulo": "pumps.org — NEMA Motor Frame Size Dimensions (furos BF)",
+   "url": "https://datatool.pumps.org/piping-materials-iv/motor-frame-dimension-ref-tool"
+  }
+ ],
+ "campos": [
+  "D",
+  "U",
+  "NW",
+  "AJ",
+  "AK",
+  "BF"
+ ],
+ "tamanhos": [
+  {
+   "designacao": "56C",
+   "d_nominal": 15.875,
+   "valores": {
+    "D": 88.9,
+    "U": 15.875,
+    "NW": 47.625,
+    "AJ": 149.225,
+    "AK": 114.3,
+    "BF": 9.525
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    200.0,
+    220.0,
+    250.0,
+    280.0
+   ],
+   "nota": "D, U e N-W: Engineering ToolBox e USA Roller Chain. AJ e AK: USA Roller Chain e Texas Belting. BF: USA Roller Chain e pumps.org. Carcaça e altura do ressalto simplificadas."
+  },
+  {
+   "designacao": "143TC",
+   "d_nominal": 22.225,
+   "valores": {
+    "D": 88.9,
+    "U": 22.225,
+    "NW": 57.15,
+    "AJ": 149.225,
+    "AK": 114.3,
+    "BF": 9.525
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    250.0,
+    280.0,
+    300.0,
+    320.0
+   ],
+   "nota": "D, U e N-W: Engineering ToolBox e USA Roller Chain. AJ e AK: USA Roller Chain e Texas Belting. BF: USA Roller Chain e pumps.org. Carcaça e altura do ressalto simplificadas."
+  },
+  {
+   "designacao": "145TC",
+   "d_nominal": 22.225,
+   "valores": {
+    "D": 88.9,
+    "U": 22.225,
+    "NW": 57.15,
+    "AJ": 149.225,
+    "AK": 114.3,
+    "BF": 9.525
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    250.0,
+    280.0,
+    300.0,
+    320.0
+   ],
+   "nota": "D, U e N-W: Engineering ToolBox e USA Roller Chain. AJ e AK: USA Roller Chain e Texas Belting. BF: USA Roller Chain e pumps.org. Carcaça e altura do ressalto simplificadas."
+  },
+  {
+   "designacao": "182TC",
+   "d_nominal": 28.575,
+   "valores": {
+    "D": 114.3,
+    "U": 28.575,
+    "NW": 69.85,
+    "AJ": 184.15,
+    "AK": 215.9,
+    "BF": 12.7
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    330.0,
+    360.0,
+    400.0
+   ],
+   "nota": "D, U e N-W: Engineering ToolBox e USA Roller Chain. AJ e AK: USA Roller Chain e Texas Belting. BF: USA Roller Chain e pumps.org. Carcaça e altura do ressalto simplificadas."
+  },
+  {
+   "designacao": "184TC",
+   "d_nominal": 28.575,
+   "valores": {
+    "D": 114.3,
+    "U": 28.575,
+    "NW": 69.85,
+    "AJ": 184.15,
+    "AK": 215.9,
+    "BF": 12.7
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    330.0,
+    360.0,
+    400.0
+   ],
+   "nota": "D, U e N-W: Engineering ToolBox e USA Roller Chain. AJ e AK: USA Roller Chain e Texas Belting. BF: USA Roller Chain e pumps.org. Carcaça e altura do ressalto simplificadas."
+  },
+  {
+   "designacao": "213TC",
+   "d_nominal": 34.925,
+   "valores": {
+    "D": 133.35,
+    "U": 34.925,
+    "NW": 85.725,
+    "AJ": 184.15,
+    "AK": 215.9,
+    "BF": 12.7
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    400.0,
+    450.0,
+    500.0
+   ],
+   "nota": "D, U e N-W: Engineering ToolBox e USA Roller Chain. AJ e AK: USA Roller Chain e Texas Belting. BF: USA Roller Chain e pumps.org. Carcaça e altura do ressalto simplificadas."
+  }
+ ]
+}

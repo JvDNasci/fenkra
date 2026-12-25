@@ -100,6 +100,14 @@ fn soltar_depois(d: &mut Document, item: Id, alvo: Id) -> Result<(), RecusaSoltu
     if item == alvo {
         return Err(RecusaSoltura::NaoAceita);
     }
+    // B490: membro arrastado para dentro de um coletor entra nele e herda a configuração
+    let e_membro = |d: &Document, id: Id| d.feature(id).is_some_and(|f| matches!(f.kind, fenkra_core::FeatureKind::StructMember(_)));
+    if e_membro(d, item) && e_membro(d, alvo) && crate::st_coletor_ui::coletor(d, alvo) {
+        return fenkra_solidos::st_coletor::incorporar(d, item, alvo).map_err(|e| match e {
+            fenkra_solidos::st_coletor::Recusa::Ordem(n) => RecusaSoltura::Ordem(n),
+            _ => RecusaSoltura::NaoAceita,
+        });
+    }
     let na_linha_do_tempo = d.feature(alvo).filter(|f| !d.is_free(f)).map(|f| (f.target, f.folder));
     if let Some((corpo, pasta_do_vizinho)) = na_linha_do_tempo {
         if d.reference(item).is_some() {

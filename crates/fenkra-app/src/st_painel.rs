@@ -38,13 +38,9 @@ pub fn buscar<'a>(fams: &'a [Family], busca: &str, limite: usize) -> Vec<(&'a Fa
     fams.iter().flat_map(|f| f.sizes.iter().enumerate().filter(|(_, (n, _))| casa(busca, f, n)).map(move |(i, _)| (f, i))).take(limite).collect()
 }
 
+/// Troca o perfil com todas as cotas da seção nova (a mesma regra da multiedição, B490).
 fn escolher(m: &mut StructMember, f: &Family, i: usize) {
-    m.family = f.name.clone();
-    m.kind = f.kind;
-    if let Some((n, d)) = f.sizes.get(i) {
-        m.designation = n.clone();
-        m.dims = d.iter().map(|v| fmt(*v)).collect();
-    }
+    fenkra_solidos::st_coletor::aplicar_perfil(m, f, i);
 }
 
 fn escala_da_familia(f: &Family) -> f64 {

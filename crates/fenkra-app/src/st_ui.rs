@@ -245,6 +245,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
         crate::st_dobra_ui::guardar(ctx, app.doc());
     }
     crate::st_dobra_ui::janela_regras(app, ctx);
+    crate::st_coletor_ui::janela(app, ctx);
     library(app, ctx);
     cut_list(app, ctx);
     crate::st_cantos_ui::window(app, ctx);

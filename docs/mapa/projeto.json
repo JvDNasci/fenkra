@@ -1,0 +1,10 @@
+{
+  "nome": "Fenkra",
+  "adaptador": "scripts/mapa/adaptador_fenkra.py",
+  "fontes": [
+    "crates/*/src/**/*.rs",
+    "crates/*/tests/**/*.rs",
+    "crates/fenkra-kernel/cpp/*",
+    "docs/arquitetura/adr/*.md"
+  ]
+}

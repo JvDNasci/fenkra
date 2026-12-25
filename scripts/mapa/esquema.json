@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mapa funcional",
+  "description": "Um programa em fichas ligadas. Cada dado diz de onde veio: do código (arquivo, linha e um trecho que tem de estar nela), escrito à mão, ou não encontrado.",
+  "type": "object",
+  "required": ["esquema", "projeto", "fontes", "avisos", "nos", "ligacoes"],
+  "additionalProperties": false,
+  "properties": {
+    "esquema": { "const": 1 },
+    "projeto": { "type": "string" },
+    "fontes": { "type": "string", "description": "assinatura dos arquivos lidos; mudou, o mapa está velho" },
+    "avisos": { "type": "array", "items": { "type": "string" }, "description": "o que o adaptador não entendeu" },
+    "nos": { "type": "array", "items": { "$ref": "#/$defs/no" } },
+    "ligacoes": { "type": "array", "items": { "$ref": "#/$defs/ligacao" } }
+  },
+  "$defs": {
+    "no": {
+      "type": "object",
+      "required": ["id", "tipo", "nome", "origem", "dados"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "description": "tipo:chave, estável" },
+        "tipo": { "enum": ["bancada", "comando", "campo", "entrada", "motor", "saida", "erro", "teste", "estilo", "decisao"] },
+        "nome": { "type": "string" },
+        "origem": { "$ref": "#/$defs/origem" },
+        "dados": { "type": "object", "additionalProperties": { "$ref": "#/$defs/dado" } }
+      }
+    },
+    "dado": {
+      "type": "object",
+      "required": ["valor", "origem"],
+      "additionalProperties": false,
+      "properties": { "valor": { "type": "string" }, "origem": { "$ref": "#/$defs/origem" } }
+    },
+    "origem": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["de", "arquivo", "linha", "ancora"],
+          "additionalProperties": false,
+          "properties": { "de": { "const": "codigo" }, "arquivo": { "type": "string" }, "linha": { "type": "integer" }, "ancora": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "required": ["de", "arquivo"],
+          "additionalProperties": false,
+          "properties": { "de": { "const": "mao" }, "arquivo": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "required": ["de", "motivo"],
+          "additionalProperties": false,
+          "properties": { "de": { "const": "nao_encontrado" }, "motivo": { "type": "string" } }
+        }
+      ]
+    },
+    "ligacao": {
+      "type": "object",
+      "required": ["de", "tipo", "para"],
+      "additionalProperties": false,
+      "properties": {
+        "de": { "type": "string" },
+        "tipo": { "enum": ["abre", "usa", "produz", "irmao", "testado_por", "decidido_em"] },
+        "para": { "type": "string" },
+        "nota": { "type": "string" }
+      }
+    }
+  }
+}

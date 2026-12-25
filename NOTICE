@@ -72,3 +72,6 @@ As fontes do Fenkra (Barlow, IBM Plex, JetBrains Mono) e as fontes embutidas do 
 sob as licenças listadas em THIRD-PARTY-LICENSES, seção 2.
 
 Os crates Rust e seus avisos de copyright estão em THIRD-PARTY-LICENSES, seções 3 e 4.
+
+Texturas embutidas (crates/fenkra-app/assets/texturas): mapas de cor Wood049, Metal009,
+MetalPlates006 e PaintedMetal001 do ambientCG (https://ambientcg.com), sob CC0 1.0, reduzidos a 512 px.

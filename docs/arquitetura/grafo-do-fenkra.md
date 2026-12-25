@@ -10,6 +10,9 @@ estável. Arquivos sem pasta: `fenkra-app/src/` (interface), `fenkra-solidos/src
 `fenkra-core/src/` (modelo, `doc.rs`), `fenkra-kernel/cpp/` (`*.inc`, `kernel.cpp`), todos em `crates/`.
 O grafo de código gerado por AST (graphify, sem LLM) fica em `crates/graphify-out/` (fora do git).
 
+Para achar um comando, a função que o calcula, os testes e os irmãos com a linha de hoje, use o
+[mapa funcional](mapa-funcional.md) (`python -I scripts/mapa/mapa.py ver "Filete"`): ele lê o código atual.
+
 Mantido pelo agente `arquiteto`: quem mudar um comando de forma que altere entradas, motor ou saídas
 atualiza o mapa da bancada em `comandos/` e o grafo 3 aqui.
 

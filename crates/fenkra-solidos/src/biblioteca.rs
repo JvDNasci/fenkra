@@ -69,6 +69,10 @@ pub enum TipoFixador {
     Anel,
     /// pino de cabeça com colar de fechamento (Hi-Lok e parentes); o L sai da pega: L = pega + sobra do colar
     PinoComColar,
+    /// motor de catálogo (B150): NEMA elétrico ou de passo; o L é o comprimento da carcaça
+    Motor,
+    /// anel de vedação de seção circular
+    Vedacao,
 }
 
 /// Geradores de geometria nomeados. Uma família escolhe o gerador pelo nome (`"gerador"` no JSON);
@@ -108,6 +112,12 @@ pub const GERADORES: &[(&str, TipoFixador)] = &[
     ("anel_externo", TipoFixador::Anel),
     ("anel_interno", TipoFixador::Anel),
     ("pino_colar", TipoFixador::PinoComColar),
+    // motores (B150)
+    ("motor_face", TipoFixador::Motor),
+    ("motor_pe", TipoFixador::Motor),
+    ("motor_passo", TipoFixador::Motor),
+    // vedações
+    ("anel_oring", TipoFixador::Vedacao),
 ];
 
 /// Campos que o gerador precisa, além dos do tipo.
@@ -129,6 +139,9 @@ pub fn campos_do_gerador(gerador: &str) -> &'static [&'static str] {
         "fixacao_flange" => &["FB", "MF", "TF", "UF"],
         "fixacao_munhao" => &["TD", "TK", "TL", "TM", "US"],
         "fixacao_garfo" => &["CD", "CB", "FL", "L", "MR", "UB"],
+        "motor_face" => &["D", "U", "NW", "AJ", "AK", "BF"],
+        "motor_pe" => &["D", "E", "F", "BA", "NW", "U"],
+        "motor_passo" => &["E", "S", "P", "U"],
         _ => &[],
     }
 }
@@ -154,6 +167,8 @@ impl TipoFixador {
             TipoFixador::Pino => "Pino",
             TipoFixador::Anel => "Anel de retenção",
             TipoFixador::PinoComColar => "Pino com colar",
+            TipoFixador::Motor => "Motor",
+            TipoFixador::Vedacao => "Anel de vedação",
         }
     }
 
@@ -165,7 +180,7 @@ impl TipoFixador {
     /// Tipos cuja peça muda de comprimento pela escolha da pessoa: o L do parafuso ou o curso do
     /// cilindro, sempre dentro da série da família.
     pub fn usa_comprimento(self) -> bool {
-        self.e_parafuso() || matches!(self, TipoFixador::CilindroPneumatico | TipoFixador::TrilhoLinear | TipoFixador::Rebite | TipoFixador::FusoEsferas | TipoFixador::Pino | TipoFixador::PinoComColar)
+        self.e_parafuso() || matches!(self, TipoFixador::CilindroPneumatico | TipoFixador::TrilhoLinear | TipoFixador::Rebite | TipoFixador::FusoEsferas | TipoFixador::Pino | TipoFixador::PinoComColar | TipoFixador::Motor)
     }
 
     /// Entra no furo como parafuso: corpo para dentro, cabeça para fora e L pela espessura (o rebite
@@ -205,6 +220,10 @@ impl TipoFixador {
             TipoFixador::Anel => &["s", "d3", "b"],
             // a sobra é o trecho do L além da pega (colar e ponta)
             TipoFixador::PinoComColar => &["dk", "k", "sobra"],
+            // as cotas vêm do gerador (face C, pés ou passo)
+            TipoFixador::Motor => &[],
+            // diâmetro interno e diâmetro da seção
+            TipoFixador::Vedacao => &["d1", "d2"],
         }
     }
 }
@@ -232,6 +251,9 @@ pub struct Tamanho {
     pub valores: BTreeMap<String, f64>,
     /// quantas fontes independentes trazem estes valores
     pub confirmado_por: u32,
+    /// Dado em disputa entre as fontes: o tamanho aparece, mas não gera peça; o texto diz o motivo.
+    #[serde(default)]
+    pub bloqueado: Option<String>,
     #[serde(default)]
     pub nota: Option<String>,
     /// Série de comprimentos L deste tamanho; vazia = vale a série da família.
@@ -437,7 +459,7 @@ impl Familia {
 
     /// Tamanhos cuja faixa de furo contém `d` (com folga `tol`), do menor para o maior.
     pub fn tamanhos_para_furo(&self, d: f64, tol: f64) -> Vec<&Tamanho> {
-        let mut v: Vec<&Tamanho> = self.tamanhos.iter().filter(|t| self.faixa_furo(t).is_some_and(|(a, b)| d >= a - tol && d <= b + tol)).collect();
+        let mut v: Vec<&Tamanho> = self.tamanhos.iter().filter(|t| t.bloqueado.is_none() && self.faixa_furo(t).is_some_and(|(a, b)| d >= a - tol && d <= b + tol)).collect();
         v.sort_by(|a, b| a.diametro_nominal().partial_cmp(&b.diametro_nominal()).unwrap_or(std::cmp::Ordering::Equal));
         v
     }
@@ -659,6 +681,10 @@ const PUBLICA: &[(&str, &str)] = &[
     ("hiwin_hgh.json", include_str!("../../../biblioteca/guias/hiwin_hgh.json")),
     ("din69051_porca.json", include_str!("../../../biblioteca/guias/din69051_porca.json")),
     ("din69051_fuso.json", include_str!("../../../biblioteca/guias/din69051_fuso.json")),
+    ("nema_face.json", include_str!("../../../biblioteca/motores/nema_face.json")),
+    ("nema_pe.json", include_str!("../../../biblioteca/motores/nema_pe.json")),
+    ("motor_passo.json", include_str!("../../../biblioteca/motores/motor_passo.json")),
+    ("as568.json", include_str!("../../../biblioteca/vedacoes/as568.json")),
     ("terminal_rotular_ilustrativo.json", include_str!("../../../biblioteca/articulacoes/terminal_rotular_ilustrativo.json")),
 ];
 
@@ -825,8 +851,8 @@ mod tests {
     #[test]
     fn todas_as_familias_carregam_e_validam() {
         let b = publica();
-        // 42 + o terminal rotular ilustrativo (B397) + as quatro fixações de cilindro (B45) + DIN 471, 472, 7, 94, ISO 8752 e HL18 (B63)
-        assert_eq!(b.familias.len(), 58);
+        // 42 + o terminal rotular ilustrativo (B397) + as quatro fixações de cilindro (B45) + DIN 471, 472, 7, 94, ISO 8752 e HL18 (B63) + as três famílias de motor (B150) + o O-ring AS568
+        assert_eq!(b.familias.len(), 62);
         b.validar().unwrap();
         for id in ["iso4762", "iso4017", "din933", "iso4032", "din934", "iso7089"] {
             let f = familia(id).unwrap_or_else(|| panic!("{id} ausente"));
@@ -1231,7 +1257,7 @@ mod tests {
         let usuario = Biblioteca::de_jsons(Camada::Usuario, &[("t.json", SINTETICA), ("iso.json", &include_str!("../../../biblioteca/fixadores/iso7089.json").replacen("\"versao\": 1", "\"versao\": 9", 1))]).unwrap();
         let m = Biblioteca::mesclar(&[usuario, publica]); // a ordem de entrada não importa
         assert_eq!(m.camada, Camada::Usuario);
-        assert_eq!(m.familias.len(), 59);
+        assert_eq!(m.familias.len(), 63);
         let a = m.familia("iso7089").unwrap();
         assert_eq!((a.camada, a.versao), (Camada::Usuario, 9));
         assert_eq!(m.familia("iso4762").unwrap().camada, Camada::Publica);

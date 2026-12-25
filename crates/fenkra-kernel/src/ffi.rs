@@ -398,6 +398,9 @@ pub mod bridge {
         fn set_deadline(segundos: f64);
         /// Teto de fios em vigor.
         fn mesh_threads() -> i32;
+        /// Booleana em vários fios, no pool do malhador.
+        fn set_parallel_boolean(on: bool);
+        fn parallel_boolean() -> bool;
         /// Algoritmo do malhador (só medição, B235): 0 padrão, 1 Delabella.
         fn set_mesh_algo(a: i32);
         fn mesh_algo() -> i32;

@@ -40,6 +40,9 @@ pub fn fixador_documento(familia_id: &str, tamanho: &str, comprimento: Option<f6
 /// Como [`fixador_documento`], para uma família já em mãos (de qualquer camada).
 pub fn gerar(fam: &Familia, tamanho: &str, comprimento: Option<f64>) -> Result<Document, String> {
     let t = fam.tamanho(tamanho).ok_or_else(|| format!("{}: tamanho {tamanho} não existe", fam.norma))?;
+    if let Some(motivo) = &t.bloqueado {
+        return Err(format!("{} {}: tamanho bloqueado até as fontes concordarem ({motivo})", fam.norma, t.designacao));
+    }
     let d = t.diametro_nominal().ok_or_else(|| format!("{}: designação inválida {}", fam.id, t.designacao))?;
     let curta = fam.norma.split(" (").next().unwrap_or(&fam.norma).to_string();
 
@@ -54,7 +57,7 @@ pub fn gerar(fam: &Familia, tamanho: &str, comprimento: Option<f64>) -> Result<D
             return Err(format!("{} {}: {nome} {c} fora de {} a {} mm", curta, t.designacao, minimo, maximo));
         }
         (format!("{curta} {}x{c}", t.designacao), Some(c))
-    } else if fam.tipo.e_parafuso() || matches!(fam.tipo, TipoFixador::Rebite | TipoFixador::Pino | TipoFixador::PinoComColar) {
+    } else if fam.tipo.e_parafuso() || matches!(fam.tipo, TipoFixador::Rebite | TipoFixador::Pino | TipoFixador::PinoComColar | TipoFixador::Motor) {
         let (minimo, maximo) = fam.limites_de_comprimento(t).ok_or("sem comprimentos para o tamanho")?;
         let l = match comprimento {
             Some(l) => l,
@@ -106,6 +109,10 @@ pub fn gerar(fam: &Familia, tamanho: &str, comprimento: Option<f64>) -> Result<D
         "pino_cilindrico" | "pino_elastico" | "cupilha" => crate::pinos_aneis::pino(&mut m, fam, t, l)?,
         "anel_externo" | "anel_interno" => crate::pinos_aneis::anel(&mut m, fam, t)?,
         "pino_colar" => crate::pinos_aneis::pino_colar(&mut m, fam, t, l)?,
+        "anel_oring" => crate::pinos_aneis::oring(&mut m, fam, t)?,
+        "motor_face" => crate::motores::face_c(&mut m, fam, t, l)?,
+        "motor_pe" => crate::motores::com_pes(&mut m, fam, t, l)?,
+        "motor_passo" => crate::motores::passo(&mut m, fam, t, l)?,
         g => return Err(format!("{}: gerador '{g}' sem geometria", fam.id)),
     }
     propriedades(&mut m.doc, fam, t);
@@ -167,10 +174,18 @@ fn publicacoes(m: &mut Montador, fam: &Familia) -> Result<(), String> {
         (_, TipoFixador::Pino) => ("-L", "0"),
         (_, TipoFixador::Anel) => ("-s", "0"),
         (_, TipoFixador::PinoComColar) => ("-L", "k"),
+        // motor: do fundo da carcaça à ponta do eixo
+        (_, TipoFixador::Motor) => ("-L", "eixo"),
+        // o anel apoia em z = 0 e ocupa a seção para baixo
+        (_, TipoFixador::Vedacao) => ("-d2", "0"),
     };
     let ponto0 = PointRef::Origin;
     m.publicar("Eixo", RefKind::LineDir { point: ponto0, dir: AxisRef::Origin(OriginAxis::Z), start: inicio.into(), end: fim.into() });
     m.publicar("Plano_apoio", RefKind::OffsetPlane { base: PlaneRef::Origin(OriginPlane::XY), offset: "0".into() });
+    if fam.gerador == "motor_pe" {
+        // o plano XZ tem a normal em -Y: +D é a face de baixo dos pés
+        m.publicar("Plano_base", RefKind::OffsetPlane { base: PlaneRef::Origin(OriginPlane::XZ), offset: "D".into() });
+    }
     if fam.tipo.usa_comprimento() {
         m.publicar("Ponta", RefKind::PointCoords { x: "0".into(), y: "0".into(), z: inicio.into(), frame: None });
     }
@@ -719,6 +734,10 @@ mod tests {
         }
         for f in biblioteca::familias() {
             for t in &f.tamanhos {
+                if t.bloqueado.is_some() {
+                    assert!(fixador_documento(&f.id, &t.designacao, None).is_err(), "{} {}", f.id, t.designacao);
+                    continue;
+                }
                 let doc = fixador_documento(&f.id, &t.designacao, None).unwrap_or_else(|e| panic!("{} {}: {e}", f.id, t.designacao));
                 let (v, _, hi) = medir(&doc);
                 assert!(v > 0. && hi[2] >= -1e-6, "{} {}", f.id, t.designacao);

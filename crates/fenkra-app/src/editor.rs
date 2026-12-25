@@ -890,6 +890,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
             let tex: Vec<String> = doc.textures.iter().map(|t| t.name.clone()).collect();
             appearance_opt(ui, "ap_peca", &mut doc.appearance, &tex);
             section(ui, "Texturas da peça");
+            crate::texturas_prontas::amostras(ui, doc);
             let mut del = None;
             for (i, t) in doc.textures.iter_mut().enumerate() {
                 ui.horizontal(|ui| {
