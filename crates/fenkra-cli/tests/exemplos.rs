@@ -91,6 +91,33 @@ fn textos_do_svg(dir: &Path, arquivo: &str) -> String {
     s
 }
 
+/// Todo balão tem linha numa lista; nenhum texto exportado traz o "?" de letra que a fonte não tem.
+fn baloes_e_letras(dir: &Path, det: &Value, base: &str) {
+    let itens: Vec<&str> = det["tabelas"].as_array().unwrap().iter().filter(|t| ["Lista de corte", "Lista de materiais"].contains(&t["tabela"].as_str().unwrap())).flat_map(|t| t["linhas"].as_array().unwrap()).map(|l| l[0].as_str().unwrap()).collect();
+    for b in det["baloes_itens"].as_array().unwrap() {
+        assert!(itens.contains(&b.as_str().unwrap()), "balão {b} sem linha na lista {itens:?}");
+    }
+    let pdf = std::fs::read(dir.join(format!("{base}.pdf"))).unwrap();
+    let pdf = String::from_utf8_lossy(&pdf);
+    for l in pdf.lines().filter(|l| l.ends_with("Tj ET")) {
+        assert!(!l.contains('?'), "PDF: {l}");
+    }
+    let svg = textos_do_svg(dir, &format!("{base}.svg"));
+    assert!(svg.lines().filter(|l| l.starts_with("<text")).all(|l| !l.contains('?')), "SVG com '?'");
+    let sem = |d: &fenkra_dxf::Desenho, o_que: &str| {
+        for i in &d.itens {
+            if let fenkra_dxf::Entidade::Texto { texto, .. } = &i.entidade {
+                assert!(!texto.contains('?'), "{o_que}: {texto}");
+            }
+        }
+    };
+    sem(&dxf(dir, &format!("{base}.dxf")), "DXF");
+    let dwg = dir.join(format!("{base}-prova.dwg"));
+    fenkra_conversor::dwg::de_dxf(&std::fs::read_to_string(dir.join(format!("{base}.dxf"))).unwrap(), &dwg).unwrap();
+    let volta = fenkra_conversor::dwg::para_dxf(&dwg).unwrap();
+    sem(&fenkra_dxf::ler(&volta).unwrap(), "DWG");
+}
+
 fn folha_limpa(det: &Value) {
     assert_eq!(det["conferencia"]["fora_da_folha"], 0, "{det}");
     assert_eq!(det["conferencia"]["sobrepostos"], json!([]), "{det}");
@@ -129,7 +156,8 @@ fn quadro_soldado() {
     perto(solda["comprimento_soldado_total"].as_f64().unwrap(), 400., 0.01, "total soldado");
     // duas colunas iguais de 520 (ponta longa) e a travessa de 840
     let corte = resposta(&r, "lista_de_corte");
-    let mut itens: Vec<(f64, u64)> = corte["linhas"].as_array().unwrap().iter().filter(|l| l["angulos"][0].as_f64() != Some(0.) || l["angulos"][1].as_f64() != Some(0.)).map(|l| (l["comprimento"].as_f64().unwrap(), l["quantidade"].as_u64().unwrap())).collect();
+    // os dois montantes (um é o outro virado) são uma linha só; a ponta longa é o que se corta
+    let mut itens: Vec<(f64, u64)> = corte["linhas"].as_array().unwrap().iter().map(|l| (l["ponta_longa"].as_f64().unwrap(), l["quantidade"].as_u64().unwrap())).collect();
     itens.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert_eq!(itens, [(520., 2), (840., 1)], "{corte}");
 
@@ -139,6 +167,7 @@ fn quadro_soldado() {
     tem_cota(det, 528.);
     assert_eq!(det["simbolos_de_solda"], 4, "{det}");
     assert!(det["baloes"].as_u64().unwrap() >= 3, "{det}");
+    baloes_e_letras(&dir, det, "quadro");
     let svg = textos_do_svg(&dir, "quadro.svg");
     for t in ["Lista de corte", "Lista de solda", "880", "528"] {
         assert!(svg.contains(t), "{t} não está no SVG");
@@ -178,7 +207,13 @@ fn suporte_de_chapa() {
     tem_cota(det, 108.);
     tem_cota(det, largura);
     let svg = textos_do_svg(&dir, "suporte.svg");
-    assert!(svg.contains("Tabela de dobras"));
+    assert!(svg.contains("Tabela de dobras") && svg.contains("P/ CIMA"));
+    // os furos vêm do esboço, não de um comando de furo: nada de tabela vazia, e sim cotas de posição
+    assert!(!svg.contains("Tabela de furos"));
+    for v in [29., 79., 15., 45.] {
+        tem_cota(det, v);
+    }
+    baloes_e_letras(&dir, det, "suporte");
 }
 
 #[test]
@@ -206,5 +241,6 @@ fn montagem_com_parafusos() {
     folha_limpa(det);
     tem_cota(det, 80.);
     assert!(det["baloes"].as_u64().unwrap() >= 2, "{det}");
+    baloes_e_letras(&dir, det, "uniao");
     assert!(textos_do_svg(&dir, "uniao.svg").contains("Lista de materiais"));
 }

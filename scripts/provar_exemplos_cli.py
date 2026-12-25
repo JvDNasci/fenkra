@@ -9,6 +9,7 @@ As contas dos valores esperados estão em exemplos/cli/README.md. Sai com códig
 import argparse
 import json
 import math
+import re
 import subprocess
 import sys
 import tempfile
@@ -123,6 +124,16 @@ def rodar(cli, nome, caso, pasta):
     conf = det["conferencia"]
     if conf["fora_da_folha"] or conf["sobrepostos"] or det["avisos"]:
         falhas.append(f"folha com problema: {conf} avisos {det['avisos']}")
+
+    itens = [l[0] for t in det["tabelas"] if t["tabela"] in ("Lista de corte", "Lista de materiais") for l in t["linhas"]]
+    for b in det.get("baloes_itens", []):
+        if b not in itens:
+            falhas.append(f"balão {b} sem linha na lista {itens}")
+    for ext, padrao in ((".pdf", r"\((.*)\) Tj ET"), (".svg", r"<text[^>]*>(.*)</text>"), (".dxf", r"(?m)^ *1\r?\n(.*)$")):
+        conteudo = (pasta / (caso["base"] + ext)).read_bytes().decode("latin-1")
+        ruins = [t for t in re.findall(padrao, conteudo) if "?" in t]
+        if ruins:
+            falhas.append(f"{ext} com letra trocada por '?': {ruins[:4]}")
 
     if "solda" in caso:
         s = ultimo["lista_de_solda"]

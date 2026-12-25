@@ -839,13 +839,13 @@ pub struct EixoDobra {
 }
 
 impl BendLine {
-    /// Rótulo para a planificação ("↑ 90° R2").
+    /// Rótulo para a planificação ("P/ CIMA 90° R2"): só texto, a fonte do PDF não tem setas.
     pub fn label(&self) -> String {
         let f = |v: f64| {
             let s = format!("{v:.1}");
             s.trim_end_matches('0').trim_end_matches('.').replace('.', ",")
         };
-        format!("{} {}° R{}", if self.up { "↑" } else { "↓" }, f(self.angle), f(self.radius))
+        format!("{} {}° R{}", if self.up { "P/ CIMA" } else { "P/ BAIXO" }, f(self.angle), f(self.radius))
     }
 }
 
@@ -9163,14 +9163,49 @@ pub fn structural_groups(doc: &Document) -> Vec<StructGroup> {
     group_members(&structural_members(doc))
 }
 
+/// Lista de corte com as barras iguais juntas e numeradas em sequência. Numa seção simétrica, a
+/// barra com pelo menos uma ponta reta é a mesma peça virada: (0°, 45°) e (45°, 0°) são uma linha só.
+/// Com as duas pontas inclinadas não se junta (trapézio e paralelogramo têm os mesmos ângulos).
+pub fn linhas_de_corte(doc: &Document) -> Vec<CutRow> {
+    use fenkra_core::SectionKind as S;
+    let simetrica = |id: Id| {
+        matches!(doc.feature(id).map(|f| &f.kind), Some(FeatureKind::StructMember(m)) if matches!(m.kind, S::TuboQuadrado | S::TuboRetangular | S::TuboRedondo | S::BarraChata | S::BarraRedonda | S::BarraQuadrada))
+    };
+    let mut out: Vec<CutRow> = vec![];
+    for r in cut_list(doc) {
+        let igual = out.iter_mut().find(|x| {
+            let (Some(a), Some(b), Some(c), Some(d)) = (x.angle1, x.angle2, r.angle1, r.angle2) else { return false };
+            let virada = (a - d).abs() < 0.05 && (b - c).abs() < 0.05;
+            let direta = (a - c).abs() < 0.05 && (b - d).abs() < 0.05;
+            x.tubo.is_none() && r.tubo.is_none() && !x.encaixe1 && !x.encaixe2 && !r.encaixe1 && !r.encaixe2
+                && simetrica(x.feature) && simetrica(r.feature)
+                && (direta || virada) && a.min(b) < 0.05
+                && x.designation == r.designation && x.material == r.material && x.bars == r.bars
+                && (x.length - r.length).abs() < 0.05 && (x.long - r.long).abs() < 0.15
+        });
+        match igual {
+            Some(x) => {
+                x.count += r.count;
+                x.members.extend(r.members);
+            }
+            None => out.push(r),
+        }
+    }
+    for (i, r) in out.iter_mut().filter(|r| r.item > 0).enumerate() {
+        r.item = i + 1;
+    }
+    out
+}
+
 /// Centro, no espaço da peça, do primeiro membro de cada item da lista de corte (âncora dos balões).
 pub fn item_centers(doc: &Document) -> Vec<(usize, V3)> {
     let groups = structural_groups(doc);
-    cut_list(doc)
+    linhas_de_corte(doc)
         .iter()
         .filter(|r| r.item > 0)
         .filter_map(|r| {
-            let g = groups.iter().find(|g| g.item == r.item)?;
+            let m = r.members.first()?;
+            let g = groups.iter().find(|g| g.members.iter().any(|x| (x.feature, x.index) == *m))?;
             let (lo, hi) = g.shape.bbox()?;
             let c = [0, 1, 2].map(|i| (lo[i] + hi[i]) / 2.);
             let f = &g.members.first()?.frame;

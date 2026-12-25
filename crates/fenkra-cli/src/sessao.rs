@@ -1018,7 +1018,7 @@ impl Sessao {
     /// ponta iguais, com quantidade, barras de matéria-prima e o ângulo de cada ponta.
     fn lista_de_corte(&mut self) -> Result<Value, ErroApi> {
         let doc = self.calcular()?.doc.clone();
-        let linhas = fenkra_solidos::cut_list(&doc);
+        let linhas = fenkra_solidos::linhas_de_corte(&doc);
         if linhas.is_empty() {
             return Err(ErroApi::novo("sem_membros", "a peça não tem membro estrutural; crie com criar_membro"));
         }

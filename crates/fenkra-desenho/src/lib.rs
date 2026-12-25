@@ -18,6 +18,12 @@ pub mod conjunto;
 pub mod corte;
 pub mod cotas;
 pub mod detalhar;
+pub mod geometria;
+
+/// Medida curta para nomes ("80" ou "4,5").
+pub(crate) fn medida_curta(v: f64) -> String {
+    fenkra_solidos::st_solda::num_curto(v)
+}
 pub mod esboco;
 pub mod esboco_editar;
 pub mod export;
