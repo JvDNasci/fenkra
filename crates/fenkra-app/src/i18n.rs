@@ -706,6 +706,8 @@ static TABLE: &[(&str, &str)] = &[
     ("Cianotipia Noturna", "Night Cyanotype"),
     ("Cianotipia Sépia", "Sepia Cyanotype"),
     ("Fênix", "Phoenix"),
+    ("Forja", "Forge"),
+    ("Prancheta Viva", "Vivid Drafting Board"),
     ("Esfera", "Sphere"),
     ("Espaçamento", "Spacing"),
     ("Espaçamento 2", "Spacing 2"),

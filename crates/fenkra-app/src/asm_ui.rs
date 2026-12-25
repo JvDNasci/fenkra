@@ -2852,7 +2852,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         app.toast(msg, erro);
     }
     let Some(st) = app.asm.as_mut() else {
-        ui.heading(tr("Montagem"));
+        crate::theme::titulo_de_painel(ui, tr("Montagem"), egui::TextStyle::Heading);
         ui.label(RichText::new(tr("Crie uma montagem nova ou abra uma existente pela árvore à esquerda.")).weak());
         return;
     };

@@ -4098,7 +4098,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let Some(edit) = app.sketch.as_mut() else { return };
     let id = edit.feature;
     let name = app.open.doc.feature(id).map(|f| f.name.clone()).unwrap_or_default();
-    ui.heading(format!("✏ {name}"));
+    crate::theme::titulo_de_painel(ui, &format!("✏ {name}"), egui::TextStyle::Heading);
     crate::sketch_painel::comando(app, ui);
     let Some(edit) = app.sketch.as_mut() else { return };
     ui.separator();
