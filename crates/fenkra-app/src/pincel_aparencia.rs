@@ -56,6 +56,8 @@ pub enum Resultado {
 pub struct Pincel {
     pub modo: Modo,
     pub amostra: Option<Amostra>,
+    /// B523: nível da cor escolhida na barra com uma face clicada
+    pub nivel: pg::Nivel,
     /// mensagem para o aviso da tela (texto, erro)
     pub aviso: Option<(String, bool)>,
 }
@@ -78,7 +80,7 @@ impl Amostra {
                 m.textura = Some(ap.texture.and_then(|i| d.textures.get(i as usize)).map(|t| t.name.clone()));
             }
         }
-        if pg::tem_face(a) {
+        if pg::tem_transparencia(a) {
             m.transparencia = Some(d.transparencia(id).unwrap_or(0));
         }
         let st = d.line_style(id).unwrap_or(pg::ESTILO_PADRAO);

@@ -30,6 +30,7 @@ mod editor;
 mod render;
 mod render_efeitos;
 mod textos_linhas;
+mod textos_aparencia;
 mod textos_acabamento;
 mod textos_render;
 mod textos_efeitos;
