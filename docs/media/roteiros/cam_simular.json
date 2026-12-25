@@ -22,14 +22,14 @@
     352
   ],
   "fps": 12,
-  "duracao": 5.0,
+  "duracao": 3.4,
   "animacoes": [
     {
       "campo": "/quadro",
       "de": 0,
       "ate": 1,
       "t0": 0.2,
-      "t1": 4.5
+      "t1": 3.0
     }
   ]
 }

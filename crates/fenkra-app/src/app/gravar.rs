@@ -108,6 +108,16 @@ impl App {
             }
             return;
         }
+        // B603: o escoamento grava pelo mesmo caminho, com o bocal de exemplo
+        if crate::escoamento_ui::CASOS_MIDIA.contains(&g.roteiro.caso.as_str()) {
+            self.load_doc(crate::escoamento_ui::bocal(), None, None);
+            self.started = true;
+            self.settings.animacoes = false;
+            if let Some(g) = self.gravador.as_mut() {
+                g.simulacao = true;
+            }
+            return;
+        }
         // B308: caso da bancada CAM
         if let Some(modo) = crate::cam_demo::caso(&g.roteiro.caso) {
             crate::cam_demo::abrir(self, modo);
@@ -199,7 +209,7 @@ impl App {
                         crate::cam_ui::calcular_agora(self, ctx);
                         g.fase = Fase::Aplicar;
                     } else if g.simulacao {
-                        if crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) {
+                        if crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) || crate::escoamento_ui::midia_pronta(self, &g.roteiro.caso) {
                             g.id = Some(Id(0));
                             g.base = Some(serde_json::json!({ "andamento": 0. }));
                             g.fase = Fase::Aplicar;
@@ -246,7 +256,9 @@ impl App {
                         eprintln!("gravar: {e}");
                         std::process::exit(3);
                     }
-                    crate::simulacao_ui::midia_quadro(v["andamento"].as_f64().unwrap_or(0.) as f32);
+                    let andamento = v["andamento"].as_f64().unwrap_or(0.) as f32;
+                    crate::simulacao_ui::midia_quadro(andamento);
+                    crate::escoamento_ui::midia_quadro(andamento);
                     self.scene_dirty = true;
                 } else if let (true, Some(base)) = (cota, g.base.clone()) {
                     let mut v = base;
@@ -404,7 +416,7 @@ mod testes {
                 continue;
             }
             // B159: a cena da simulação só tem o andamento, de 0 a 1
-            if crate::simulacao_ui::CASOS_MIDIA.contains(&r.caso.as_str()) {
+            if crate::simulacao_ui::CASOS_MIDIA.contains(&r.caso.as_str()) || crate::escoamento_ui::CASOS_MIDIA.contains(&r.caso.as_str()) {
                 let mut v = serde_json::json!({ "andamento": -1. });
                 r.aplicar(&mut v, 0.).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 assert_eq!(v["andamento"], 0.);

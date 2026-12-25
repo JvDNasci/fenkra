@@ -7776,7 +7776,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     style.mode = crate::render::DisplayMode::Sombreado;
                 }
                 // entrar ou sair de um modo de cena limpa refaz a cena
-                let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto();
+                let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto();
                 let id_limpa = egui::Id::new("cena_limpa");
                 if ctx.data(|d| d.get_temp::<bool>(id_limpa)) != Some(limpa) {
                     ctx.data_mut(|d| d.insert_temp(id_limpa, limpa));
@@ -7832,7 +7832,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let ink = if light_bg { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(150) };
 
             // rótulos dos planos
-            let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto();
+            let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto();
             if let (Some(r), true) = (&self.result, self.settings.filter.rotulos && !limpa) {
                 // só os planos visíveis agora (o resultado traz também os ocultos)
                 let d = &self.open.doc;
@@ -9772,7 +9772,7 @@ impl eframe::App for App {
             if let (Some(vp), Some(r), Some(rs)) = (self.viewport.as_mut(), scene_res, frame.wgpu_render_state()) {
                 // B601: na usinagem, simulação e render a cena é só a peça; a escolha gravada não muda
                 let mut filtro = self.settings.filter.clone();
-                if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() {
+                if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() {
                     filtro.sketches = false;
                     filtro.planos_origem = false;
                 }

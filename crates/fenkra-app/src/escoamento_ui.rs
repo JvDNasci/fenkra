@@ -81,6 +81,15 @@ struct Estado {
     so_desenho: bool,
     calcular_logo: bool,
     demo: u8,
+    /// gravação do GIF de ajuda
+    midia: Option<Midia>,
+}
+
+/// Quadro do GIF de ajuda: o comando e o andamento, de 0 a 1.
+#[derive(Clone, Copy)]
+struct Midia {
+    caso: &'static str,
+    t: f32,
 }
 
 impl Default for Estado {
@@ -102,6 +111,7 @@ impl Default for Estado {
             so_desenho: false,
             calcular_logo: false,
             demo: 0,
+            midia: None,
         }
     }
 }
@@ -256,7 +266,7 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
         if let Some(r) = &st.rodando {
             r.ctl.cancelar();
         }
-        *st = Estado { aberto: st.aberto, demo: st.demo, calcular_logo: st.calcular_logo, corte: st.corte, mapa: st.mapa, dono, ..Default::default() };
+        *st = Estado { aberto: st.aberto, demo: st.demo, calcular_logo: st.calcular_logo, corte: st.corte, mapa: st.mapa, midia: st.midia, dono, ..Default::default() };
         app.scene_dirty = true;
     }
     let estudo = app.open.doc.escoamento.clone();
@@ -345,9 +355,11 @@ fn iniciar(st: &mut Estado, e: &EstudoEscoamento, ctx: &egui::Context) {
     let ctl = Controle::default();
     let (tx, rx) = channel();
     let (c2, ctx) = (ctl.clone(), ctx.clone());
+    // no GIF, poucas linhas: lê melhor em 360 pontos e o arquivo fica pequeno
+    let quantas = if st.midia.is_some() { 26 } else if fora { 130 } else { 60 };
     std::thread::spawn(move || {
         let r = g.resolver(&p, &c2).map(|r| {
-            let l = r.linhas(if fora { 130 } else { 60 });
+            let l = r.linhas(quantas);
             (r, l)
         });
         let _ = tx.send(r);
@@ -629,6 +641,18 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         return;
     }
     atualizar(app, ctx, &mut st);
+    if st.midia.is_some() {
+        // gravação de GIF: só a cena, sem painel
+        if let (true, Some(e)) = (st.calcular_logo && !app.calculando(), app.open.doc.escoamento.clone()) {
+            if let Some(Ok(_)) = grade_atual(&st, &e) {
+                iniciar(&mut st, &e, ctx);
+                st.calcular_logo = st.rodando.is_none();
+            }
+        }
+        ST.with(|s| s.replace(st));
+        ctx.request_repaint();
+        return;
+    }
     let foto = |s: &Estado| (s.ver, s.mapa, s.corte, s.onde.to_bits(), s.em_dia());
     let foto_antes = foto(&st);
     let antes = app.open.doc.clone();
@@ -768,6 +792,70 @@ fn demo(app: &mut App, st: &mut Estado) {
     }
 }
 
+// ------------------------------------------------------------------ GIFs da dica
+
+/// Casos que a esteira de mídia grava: um por comando do escoamento.
+pub const CASOS_MIDIA: [&str; 3] = ["esc_estudo", "esc_calcular", "esc_resultado"];
+
+/// Prepara o caso no bocal de exemplo, com a grade mais leve e o cálculo de verdade, feito uma vez.
+/// Devolve se já dá para gravar; é chamado a cada quadro até dar.
+pub fn midia_pronta(app: &mut App, caso: &str) -> bool {
+    let Some(caso) = CASOS_MIDIA.into_iter().find(|c| *c == caso) else { return false };
+    if app.open.doc.escoamento.is_none() {
+        app.open.doc.escoamento = Some(EstudoEscoamento { grade: TamanhoElemento::Grosso, ..novo(true) });
+        ST.with(|s| {
+            let mut s = s.borrow_mut();
+            s.aberto = true;
+            s.calcular_logo = true;
+            s.midia = Some(Midia { caso, t: 0. });
+        });
+        return false;
+    }
+    ST.with(|s| s.borrow().em_dia())
+}
+
+pub fn midia_quadro(t: f32) {
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        let Some(m) = &mut s.midia else { return };
+        m.t = t;
+        let (caso, [de, _]) = (m.caso, m.linhas());
+        s.ver = t >= de;
+        s.corte = caso == "esc_resultado" && t >= 0.6;
+    });
+}
+
+impl Midia {
+    /// Quando as linhas começam a aparecer e quando estão inteiras.
+    fn linhas(&self) -> [f32; 2] {
+        match self.caso {
+            "esc_estudo" => [0.6, 0.95],
+            "esc_calcular" => [0.65, 0.95],
+            _ => [0.05, 0.5],
+        }
+    }
+}
+
+impl Estado {
+    /// Quantos pontos de uma linha de `n` a cena mostra. No GIF ela cresce; fora dele, todos.
+    fn pontos(&self, n: usize) -> usize {
+        let Some(m) = self.midia else { return n };
+        let [a, b] = m.linhas();
+        ((n as f32 * (m.t - a) / (b - a)) as usize).clamp(1, n)
+    }
+}
+
+/// Barra do cálculo, no GIF.
+fn midia_barra(m: Midia, ui: &egui::Ui, p: &egui::Painter, rect: Rect, cam: &Camera) {
+    if m.caso != "esc_calcular" || !(0.1..0.65).contains(&m.t) {
+        return;
+    }
+    let centro = cam.project(rect, Vec3::new(30., 0., -20.)).unwrap_or(rect.center());
+    let b = Rect::from_center_size(centro, egui::vec2(190., 14.));
+    p.rect_filled(b, 4., ui.visuals().extreme_bg_color);
+    p.rect_filled(Rect::from_min_size(b.min, egui::vec2(b.width() * (m.t - 0.1) / 0.55, b.height())), 4., crate::theme::accent(ui.visuals()));
+}
+
 fn v3(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)
 }
@@ -795,7 +883,7 @@ pub fn decorar(_r: &RecomputeResult, v: &egui::Visuals, s: &mut Scene) {
         }
         for l in &rod.linhas {
             // um trecho a cada dois pontos: meia célula de passo é mais do que a tela precisa
-            let n = l.pontos.len();
+            let n = st.pontos(l.pontos.len());
             for i in (0..n - 1).step_by(2) {
                 let j = (i + 2).min(n - 1);
                 let x = match st.mapa {
@@ -847,9 +935,16 @@ pub fn overlay(app: &App, ui: &egui::Ui, rect: Rect, cam: &Camera) {
         let p = ui.painter_at(rect);
         if let Some(rod) = st.rodada.as_ref().filter(|_| st.mostrando()) {
             if st.animar {
-                gotas(rod, ui, &p, rect, cam);
+                gotas(&st, rod, ui, &p, rect, cam);
             }
             return;
+        }
+        if let Some(m) = st.midia {
+            midia_barra(m, ui, &p, rect, cam);
+            // no estudo, as aberturas aparecem depois da peça; no resultado, a cena já começa calculada
+            if m.caso == "esc_resultado" || (m.caso == "esc_estudo" && m.t < 0.2) {
+                return;
+            }
         }
         let Some(e) = &app.open.doc.escoamento else { return };
         let Some(Ok(g)) = grade_atual(&st, e) else { return };
@@ -911,7 +1006,7 @@ fn na_linha(l: &Linha, t: f32) -> [f32; 3] {
     std::array::from_fn(|k| l.pontos[j - 1][k] + f * (l.pontos[j][k] - l.pontos[j - 1][k]))
 }
 
-fn gotas(rod: &Rodada, ui: &egui::Ui, p: &egui::Painter, rect: Rect, cam: &Camera) {
+fn gotas(st: &Estado, rod: &Rodada, ui: &egui::Ui, p: &egui::Painter, rect: Rect, cam: &Camera) {
     // a linha do meio leva três segundos para ser percorrida, qualquer que seja a velocidade real
     let mut totais: Vec<f32> = rod.linhas.iter().filter_map(|l| l.tempo.last().copied()).collect();
     if totais.is_empty() {
@@ -919,10 +1014,11 @@ fn gotas(rod: &Rodada, ui: &egui::Ui, p: &egui::Painter, rect: Rect, cam: &Camer
     }
     totais.sort_by(f32::total_cmp);
     let volta = totais[totais.len() / 2].max(1e-12);
-    let agora = (ui.input(|i| i.time) / 3.).fract() as f32;
+    // no GIF o relógio é o andamento do roteiro: a gravação não corre em tempo real
+    let agora = st.midia.map_or_else(|| (ui.input(|i| i.time) / 3.).fract() as f32, |m| m.t * 0.95);
     let (cor, borda, olho) = (ui.visuals().strong_text_color(), ui.visuals().extreme_bg_color, cam.eye());
     for (i, l) in rod.linhas.iter().enumerate() {
-        let fim = *l.tempo.last().expect("linha com pontos");
+        let fim = l.tempo[st.pontos(l.tempo.len()) - 1];
         // cada linha começa num instante diferente; a mais lenta mostra mais de uma gota
         let mut t = (agora + (i as f32 * 0.618_034).fract()).fract() * volta;
         while t < fim {
