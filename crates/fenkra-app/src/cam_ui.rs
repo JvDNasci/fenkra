@@ -1431,6 +1431,9 @@ mod tests {
 
     #[test]
     fn erro_clicado_leva_ao_ponto_e_a_linha() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         // peça de exemplo com o porta-ferramenta curto: bate no bolsão
         let p = crate::cam_demo::programa_com_erro();
         let x = p.graves().find(|x| x.codigo == fenkra_cam::Codigo::CaboNoMaterial).expect("tinha de bater");
