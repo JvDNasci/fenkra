@@ -434,6 +434,9 @@ fn stl_exportado_e_fechado_com_chanfro_angulo_e_passante() {
 
 #[test]
 fn arquivo_antigo_sem_os_campos_novos_abre_igual() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // o bloco `extra` de antes do B373 não tem unidade, folga em cima, chanfro nem ângulo
     let antigo = r#"{"thread_depth":"","thread_relief":"1.5","tip_offset":""}"#;
     let e: HoleExtra = serde_json::from_str(antigo).expect("o formato antigo continua abrindo");

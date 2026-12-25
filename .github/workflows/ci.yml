@@ -42,7 +42,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       # approx_constant: 1.5706 e 0.7071 são de propósito. absurd_extreme: limite de catraca que chegou a zero.
       - run: cargo clippy --workspace --all-targets -- -A clippy::approx_constant -A clippy::absurd_extreme_comparisons
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
 
   com-occt:
     name: Testes e corpus com OpenCASCADE
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Cache do OpenCASCADE
         id: occt
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: C:\vcpkg-fenkra\installed
           key: occt-${{ env.VCPKG_COMMIT }}-x64-windows-release
@@ -66,9 +66,24 @@ jobs:
           git clone https://github.com/microsoft/vcpkg.git C:/vcpkg-fenkra
           git -C C:/vcpkg-fenkra checkout "$VCPKG_COMMIT"
           C:/vcpkg-fenkra/bootstrap-vcpkg.bat -disableMetrics
-          C:/vcpkg-fenkra/vcpkg.exe install opencascade:x64-windows-release
+          # o servidor de um dos fontes às vezes recusa por excesso de acessos (429): espera e tenta de novo
+          for espera in 60 180 300 0; do
+            if C:/vcpkg-fenkra/vcpkg.exe install opencascade:x64-windows-release; then exit 0; fi
+            sleep "$espera"
+          done
+          exit 1
+      # grava já aqui: no fim do job, uma falha de teste jogaria fora a compilação longa
+      - name: Guardar o OpenCASCADE
+        if: steps.occt.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: C:\vcpkg-fenkra\installed
+          key: occt-${{ env.VCPKG_COMMIT }}-x64-windows-release
+      # sem ele o 3DM some da lista de formatos
+      - name: Baixar o openNURBS (versão fixada)
+        run: python -I scripts/baixar_opennurbs.py
       - uses: Swatinem/rust-cache@v2
-      - run: cargo test --workspace
+      - run: cargo test --workspace --no-fail-fast
       # o 3MF é escrito por nós: quem diz se ele vale é a lib3mf, o leitor de referência
       - name: Validar o 3MF com a lib3mf
         shell: bash

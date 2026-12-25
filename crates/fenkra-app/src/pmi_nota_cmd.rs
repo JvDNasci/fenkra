@@ -155,6 +155,9 @@ pub(crate) mod tests {
 
     #[test]
     fn ctrl_acumula_alvos_e_enter_cria_uma_seta_por_alvo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
         let mut app = app_com_placa();
         let (vol, lo, hi) = conferir(app.result.as_ref().unwrap());
@@ -197,6 +200,9 @@ pub(crate) mod tests {
 
     #[test]
     fn clique_simples_cria_a_nota_na_hora_e_o_comando_comeca_limpo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
         let mut app = app_com_placa();
         let antes = app.open.doc.pmi.len();

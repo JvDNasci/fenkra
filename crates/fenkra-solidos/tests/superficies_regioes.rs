@@ -64,6 +64,9 @@ fn pedaco<'a>(r: &'a RecomputeResult, id: Id, teste: impl Fn(&RegiaoNota) -> boo
 /// caixa envolvente conferem.
 #[test]
 fn superficies_regioes_duas_folhas_cruzadas() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     d.add_param("altura", "30", Unit::Comprimento).unwrap();
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "altura");
@@ -122,6 +125,9 @@ fn superficies_regioes_duas_folhas_cruzadas() {
 /// da metade não pode apagar a folha inteira.
 #[test]
 fn superficies_regioes_folha_que_passa_da_ferramenta_nao_some() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     d.add_param("altura", "30", Unit::Comprimento).unwrap();
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "altura");
@@ -142,6 +148,9 @@ fn superficies_regioes_folha_que_passa_da_ferramenta_nao_some() {
 /// A ferramenta anda para além do ponto guardado: a escolha segue o lado, não o ponto.
 #[test]
 fn superficies_regioes_escolha_segue_o_lado_quando_o_corte_anda() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "30");
     let plano = d.add_geometry(RefKind::OffsetPlane { base: PlaneRef::Origin(OriginPlane::YZ), offset: s("10") });
@@ -173,6 +182,9 @@ fn superficies_regioes_escolha_segue_o_lado_quando_o_corte_anda() {
 /// A ordem dos pedaços não é a escolha: manter o clicado vale para qualquer ordem do kernel.
 #[test]
 fn superficies_regioes_manter_so_os_clicados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "30");
     let id = d.add_geometry(corte(a, vec![SurfRef::Plane(PlaneRef::Origin(OriginPlane::YZ))], false, false));
@@ -192,6 +204,9 @@ fn superficies_regioes_manter_so_os_clicados() {
 /// Folha dobrada: duas faces antes do corte, mas o corte só separa dois pedaços, e não quatro.
 #[test]
 fn superficies_regioes_folha_dobrada_continua_inteira_de_cada_lado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [0., 0., 0.], "30");
     let b = folha(&mut d, [0., 0., 0.], [0., 40., 0.], "30");
@@ -208,6 +223,9 @@ fn superficies_regioes_folha_dobrada_continua_inteira_de_cada_lado() {
 /// Três cortes em cruz em uma folha: as ferramentas que se cruzam vão ao corte separadas.
 #[test]
 fn superficies_regioes_duas_ferramentas_que_se_cruzam() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "30");
     let id = d.add_geometry(corte(a, vec![SurfRef::Plane(PlaneRef::Origin(OriginPlane::YZ)), SurfRef::Plane(PlaneRef::Origin(OriginPlane::XY))], false, true));
@@ -225,6 +243,9 @@ fn superficies_regioes_duas_ferramentas_que_se_cruzam() {
 /// O pedaço marcado sumiu: a escolha não vai para outro pedaço, e a tela avisa.
 #[test]
 fn superficies_regioes_pedaco_que_sumiu_avisa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "30");
     let p1 = d.add_geometry(RefKind::OffsetPlane { base: PlaneRef::Origin(OriginPlane::YZ), offset: s("0") });
@@ -249,6 +270,9 @@ fn superficies_regioes_pedaco_que_sumiu_avisa() {
 /// Sem cruzar nada não há o que escolher.
 #[test]
 fn superficies_regioes_ferramenta_longe_e_erro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "30");
     let longe = d.add_geometry(RefKind::OffsetPlane { base: PlaneRef::Origin(OriginPlane::YZ), offset: s("500") });
@@ -260,6 +284,9 @@ fn superficies_regioes_ferramenta_longe_e_erro() {
 /// Ferramenta curta: sem prolongar não separa; prolongada, corta a folha inteira.
 #[test]
 fn superficies_regioes_prolongar_a_ferramenta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.], "30");
     let c = reta(&mut d, [0., -10., 0.], [0., 10., 0.]);

@@ -232,6 +232,9 @@ mod testes {
     /// Aceite do B303: mudar um parâmetro da peça move os nós vinculados e o sólido convertido.
     #[test]
     fn parametro_da_peca_move_os_nos_e_o_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("v");
         d.add_param("H", "40", Unit::Comprimento).unwrap();
         let g = Gaiola::caixa([0., 0., 50.], [100.; 3], [2, 2, 2]);
@@ -274,6 +277,9 @@ mod testes {
 
     #[test]
     fn face_que_sumiu_tambem_vira_erro() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("v");
         let furo = caixa_com_altura(&mut d, "20");
         let r = recompute(&d);
@@ -305,6 +311,9 @@ mod testes {
     /// Lado de cima de uma caixa: o caminho da forma casa com a aresta e a face continua na forma.
     #[test]
     fn borda_casa_com_aresta_do_modelo_e_segue_a_altura() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("v");
         d.add_param("H", "20", Unit::Comprimento).unwrap();
         let caixa = caixa_com_altura(&mut d, "H");
@@ -359,6 +368,9 @@ mod testes {
 
     #[test]
     fn g2_em_face_curva_avisa_e_nao_finge() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("v");
         // cilindro em pé de raio 50: a reta de referência corre na geratriz
         let cil = d.add_feature(FeatureKind::Primitive(Primitive { kind: PrimKind::Cilindro, plane: PlaneRef::Origin(OriginPlane::XY), a: s("50"), b: s("80"), c: s("0"), d: s("0"), op: BoolOp::Add }));

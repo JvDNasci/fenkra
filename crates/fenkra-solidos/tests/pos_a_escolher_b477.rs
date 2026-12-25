@@ -37,6 +37,9 @@ fn casca_e_saida_sem_face_esperam_sem_erro() {
 
 #[test]
 fn face_que_nao_existe_de_verdade_segue_erro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = bloco();
     let id = d.add_feature(rosca([500., 500., 500.]));
     let r = recompute(&d);

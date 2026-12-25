@@ -52,6 +52,9 @@ fn dobra(sketch: Option<Id>) -> SmBend {
 
 #[test]
 fn aba_curva_e_joggle_entram_no_mapa_e_no_dxf() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, _) = chapa_base();
     let edge = vec![[100., 0., 2.], [100., 25., 2.], [100., 50., 2.]];
     let aba = d.add_feature(FeatureKind::SmCurveFlange(SmCurveFlange { edge, length: s("10"), flip: false, angle: s("90"), radius: None, side: 0, edge_key: None, so_aresta: false, reta: None }));
@@ -81,6 +84,9 @@ fn aba_curva_e_joggle_entram_no_mapa_e_no_dxf() {
 
 #[test]
 fn dobra_em_spline_levanta_parede_e_guarda_a_linha_curva() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, _) = chapa_base();
     let v0 = volume(&recalcula(&d, false));
     let sk = sk_spline(&mut d, &[[50., 0.], [62., 25.], [50., 50.]]);
@@ -115,6 +121,9 @@ fn dobra_em_curva_que_nao_divide_a_chapa_recusa() {
 
 #[test]
 fn cadeia_da_aba_curva_nasce_do_brep_quando_a_chapa_muda() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, sk) = chapa_base();
     let edge = vec![[100., 0., 2.], [100., 25., 2.], [100., 50., 2.]];
     let aba = d.add_feature(FeatureKind::SmCurveFlange(SmCurveFlange { edge, length: s("10"), flip: false, angle: s("90"), radius: None, side: 0, edge_key: None, so_aresta: false, reta: None }));

@@ -22,6 +22,9 @@ fn caixa(lista: Vec<EspessuraFace>) -> (Document, Id) {
 
 #[test]
 fn fundo_mais_grosso_tira_menos_material_na_conta_certa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (d, _) = caixa(vec![]);
     let r = recompute(&d);
     let geral = r.bodies[0].mass.volume;
@@ -38,6 +41,9 @@ fn fundo_mais_grosso_tira_menos_material_na_conta_certa() {
 
 #[test]
 fn espessura_por_face_precisa_de_face_aberta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, id) = caixa(vec![EspessuraFace { ponto: [30., 20., 0.], valor: s("6") }]);
     let FeatureKind::Shell(c) = &mut d.feature_mut(id).unwrap().kind else { panic!() };
     c.faces.clear();

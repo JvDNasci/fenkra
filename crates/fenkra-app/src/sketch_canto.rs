@@ -509,6 +509,9 @@ pub(crate) mod tests {
 
     #[test]
     fn filetes_seguidos_e_chanfro_de_duas_medidas_viram_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut sk, p, _) = retangulo();
         let mut al = ids();
         let pedido = Pedido::filete(Some(5.));

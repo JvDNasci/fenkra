@@ -56,6 +56,9 @@ fn pasta_expande_em_profundidade_e_ignora_o_que_nao_le() {
 
 #[test]
 fn simular_nao_grava_nada_e_diz_o_que_vai_acontecer() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("simula"), pasta("simula saida"));
     step(&dir.join("a.step"), 10.);
     std::fs::write(saida.join("a.stl"), "antigo").unwrap();
@@ -71,6 +74,9 @@ fn simular_nao_grava_nada_e_diz_o_que_vai_acontecer() {
 
 #[test]
 fn politica_de_arquivo_existente_vale_na_execucao() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("politica"), pasta("politica saida"));
     step(&dir.join("a.step"), 10.);
     let entradas = vec![EntradaLote::de_arquivo(&dir.join("a.step"))];
@@ -98,6 +104,9 @@ fn politica_de_arquivo_existente_vale_na_execucao() {
 
 #[test]
 fn dois_itens_no_mesmo_destino_nao_se_atropelam() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("colisao"), pasta("colisao saida"));
     std::fs::create_dir_all(dir.join("x")).unwrap();
     step(&dir.join("a.step"), 10.);
@@ -112,6 +121,9 @@ fn dois_itens_no_mesmo_destino_nao_se_atropelam() {
 
 #[test]
 fn regra_com_pn_e_revisao_nomeia_a_saida() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("regra"), pasta("regra saida"));
     step(&dir.join("placa.step"), 10.);
     let e = EntradaLote { caminho: dir.join("placa.step"), nome: "Placa".into(), pn: "FK-0002".into(), rev: "B".into() };
@@ -123,6 +135,9 @@ fn regra_com_pn_e_revisao_nomeia_a_saida() {
 
 #[test]
 fn obj_leva_o_mtl_junto_quando_a_peca_tem_cor() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("mtl"), pasta("mtl saida"));
     let forma = Shape::box_tool([0., 0., 0.], [1., 0., 0.], [0., 0., 1.], [10.; 3]).unwrap();
     let mut m = ModeloNeutro::de_forma(Formato::Step, "Peça", forma);
@@ -137,6 +152,9 @@ fn obj_leva_o_mtl_junto_quando_a_peca_tem_cor() {
 
 #[test]
 fn erro_num_item_nao_para_os_outros_nem_deixa_sobra() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("erro"), pasta("erro saida"));
     step(&dir.join("bom.step"), 10.);
     std::fs::write(dir.join("ruim.step"), "ISO-10303-21;\nlixo").unwrap();
@@ -151,6 +169,9 @@ fn erro_num_item_nao_para_os_outros_nem_deixa_sobra() {
 
 #[test]
 fn estouro_de_tempo_nao_toca_no_arquivo_antigo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("tempo"), pasta("tempo saida"));
     step(&dir.join("a.step"), 10.);
     std::fs::write(saida.join("a.stl"), "antigo").unwrap();
@@ -176,6 +197,9 @@ fn estouro_de_tempo_nao_toca_no_arquivo_antigo() {
 
 #[test]
 fn cancelar_para_o_resto_do_lote() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("cancela"), pasta("cancela saida"));
     let mut entradas = vec![];
     for n in ["a", "b", "c"] {
@@ -218,6 +242,9 @@ fn peca() -> Document {
 
 #[test]
 fn peca_do_fenkra_entra_no_lote_com_a_forma_recalculada() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("peca"), pasta("peca saida"));
     std::fs::write(dir.join("disco.fkp"), peca().to_json()).unwrap();
     let e = EntradaLote { caminho: dir.join("disco.fkp"), nome: "Disco".into(), pn: "FK-0007".into(), rev: "A".into() };
@@ -234,6 +261,9 @@ fn peca_do_fenkra_entra_no_lote_com_a_forma_recalculada() {
 
 #[test]
 fn arquivo_sem_receita_nao_vira_arvore() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (dir, saida) = (pasta("receita"), pasta("receita saida"));
     step(&dir.join("a.step"), 10.);
     let itens = simular(&[EntradaLote::de_arquivo(&dir.join("a.step"))], &plano(&saida, &[Formato::Arvore], SeExistir::Pular), &Registro::default());

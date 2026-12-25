@@ -160,6 +160,9 @@ mod testes {
 
     #[test]
     fn pagina_do_fkv_embute_o_pacote_e_recusa_lixo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use fenkra_core::{BoolOp, Document, FeatureKind, OriginPlane, PlaneRef, PrimKind, Primitive};
         let s = |x: &str| x.to_string();
         let mut doc = Document::new("Placa b365");

@@ -1432,6 +1432,9 @@ mod testes {
     /// como as de referência, e o deslocamento consome (oculta) a forma como faz com elas.
     #[test]
     fn concluir_converte_e_a_forma_aberta_vira_superficie_comum() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut app = App::new(&eframe::CreationContext::_new_kittest(egui::Context::default()));
         let id = criar_feature(&mut app, Gaiola::plano([0.; 3], [60., 60.], [2, 2]));
         app.conclude_session();

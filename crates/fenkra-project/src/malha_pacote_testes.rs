@@ -103,6 +103,9 @@ fn abrir_pacote_noutra_pasta(nome: &str, corpo: bool) {
 
 #[test]
 fn malha_brep_e_textura_relativas_abrem_do_pacote_em_outra_pasta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     abrir_pacote_noutra_pasta("brep", false);
 }
 
@@ -113,6 +116,9 @@ fn corpo_de_malha_relativo_abre_do_pacote_em_outra_pasta() {
 
 #[test]
 fn caminho_absoluto_antigo_continua_abrindo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = pasta("absoluto");
     let stl = d.join("bloco.stl");
     std::fs::write(&stl, stl_caixa([10., 20., 30.])).unwrap();

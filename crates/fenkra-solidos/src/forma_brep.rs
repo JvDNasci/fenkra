@@ -312,6 +312,9 @@ mod testes {
 
     #[test]
     fn caixa_em_g0_vira_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         let (d, id) = doc_com(g.clone(), 0);
         let r = confere(&d, id, &g, 0.5);
@@ -320,6 +323,9 @@ mod testes {
 
     #[test]
     fn caixa_em_g1_vira_solido_com_uma_face_por_no_irregular() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         let (d, id) = doc_com(g.clone(), 1);
         let r = confere(&d, id, &g, 0.05);
@@ -332,6 +338,9 @@ mod testes {
 
     #[test]
     fn caixa_em_g2_vira_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         let (d, id) = doc_com(g.clone(), 2);
         let r = confere(&d, id, &g, 0.1);
@@ -363,6 +372,9 @@ mod testes {
 
     #[test]
     fn g1_nao_quebra_a_tangente_nas_juntas_e_g0_quebra_um_pouco() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         let angulo = |k: u8| {
             let (d, _) = doc_com(g.clone(), k);
@@ -376,6 +388,9 @@ mod testes {
 
     #[test]
     fn esfera_de_quadrilateros_fica_dentro_da_tolerancia() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = Gaiola::esfera([0.; 3], 50., 2);
         let (d, id) = doc_com(g.clone(), 1);
         confere(&d, id, &g, 0.05);
@@ -383,6 +398,9 @@ mod testes {
 
     #[test]
     fn malha_regular_nao_tem_desvio() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut g = Gaiola::default();
         let (n, m) = (8u32, 6u32);
         let mut ids = vec![];
@@ -406,6 +424,9 @@ mod testes {
 
     #[test]
     fn valencias_tres_cinco_e_oito() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         for lados in [5u32, 8] {
             let g = Gaiola::cilindro([0.; 3], 40., 60., lados, 2);
             let (d, id) = doc_com(g.clone(), 1);
@@ -417,6 +438,9 @@ mod testes {
 
     #[test]
     fn folha_aberta_vira_superficie() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut g = Gaiola::plano([0.; 3], [100., 100.], [4, 4]);
         for n in &mut g.nos {
             n.p[2] = (n.p[0] * 0.05).sin() * 8.;
@@ -433,6 +457,9 @@ mod testes {
 
     #[test]
     fn vinco_cheio_da_aresta_viva_no_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut g = caixa_lisa();
         for (a, b) in g.arestas() {
             if g.pos(a).unwrap()[2] > 49. && g.pos(b).unwrap()[2] > 49. {
@@ -445,6 +472,9 @@ mod testes {
 
     #[test]
     fn solido_aceita_filete_casca_e_booleana() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         for continuidade in [0u8, 1] {
             // booleana: corta com uma caixa
@@ -483,6 +513,9 @@ mod testes {
 
     #[test]
     fn editar_um_no_refaz_a_conversao_e_os_filhos() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         let (mut d, id) = doc_com(g, 1);
         let s = |x: &str| x.to_string();
@@ -513,6 +546,9 @@ mod testes {
 
     #[test]
     fn faces_tem_o_nome_da_face_da_gaiola() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let g = caixa_lisa();
         let (d, _) = doc_com(g.clone(), 1);
         let r = recompute(&d);

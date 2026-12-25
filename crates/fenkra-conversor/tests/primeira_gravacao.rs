@@ -11,6 +11,9 @@ fn em(x: f64) -> [f64; 12] {
 
 #[test]
 fn primeira_gravacao_do_processo_leva_nomes_camadas_e_definicao_unica() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let caixa = Shape::box_tool([0., 0., 0.], [1., 0., 0.], [0., 0., 1.], [10., 10., 40.]).unwrap();
     let pino = ProdutoXde { nome: "Pino".into(), forma: Some(caixa), camadas: vec!["Fixação".into()], ..Default::default() };
     let topo = ProdutoXde {

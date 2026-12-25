@@ -47,6 +47,9 @@ fn ele(kind: SectionKind, dims: &[&str], angulo_graus: f64, folga: &str) -> (Doc
 
 #[test]
 fn retangular_sobre_retangular_toca_a_face_do_hospedeiro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // 40x40x3 encostando de lado no 40x40x3: o corte é uma reta a 20 mm do eixo (meia seção)
     let (d, f) = ele(SectionKind::TuboQuadrado, &["40", "3"], 90., "0");
     let r = encaixes_da_estrutura(&d, &Opcoes::default());
@@ -65,6 +68,9 @@ fn retangular_sobre_retangular_toca_a_face_do_hospedeiro() {
 
 #[test]
 fn redondo_com_chanfro_bate_com_o_solido_do_kernel() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // sem folga, o corte com chanfro é a curva que o kernel faz: o ponto mais próximo do nó bate
     let (d, f) = ele(SectionKind::TuboRedondo, &["33.7", "2.6"], 90., "0");
     let opc = Opcoes { perpendicular: false, ..Default::default() };

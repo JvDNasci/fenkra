@@ -308,6 +308,9 @@ mod testes {
     /// volume: a mídia mostra o campo fazendo efeito.
     #[test]
     fn cada_roteiro_recalcula_nos_extremos_e_muda_o_volume() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let roteiros = midia::ler_roteiros(&midia::pasta_docs().join("roteiros")).expect("roteiros");
         let mut falhas = vec![];
         for (_, r) in roteiros {

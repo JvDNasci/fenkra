@@ -71,6 +71,9 @@ fn ida_e_volta(dir: &Path, f: Formato) -> Importado {
 
 #[test]
 fn esboco_volta_e_gera_o_mesmo_solido_no_mesmo_lugar() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("solido");
     for f in [Formato::Dxf, Formato::Svg] {
         let i = ida_e_volta(&dir, f);
@@ -113,6 +116,9 @@ fn construcao_fica_de_fora_e_documento_sem_esboco_explica() {
 
 #[test]
 fn dxf_e_svg_convertem_entre_si() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("cruzado");
     let r = Registro::default();
     let (a, b, c) = (dir.join("a.dxf"), dir.join("b.svg"), dir.join("c.dxf"));
@@ -125,6 +131,9 @@ fn dxf_e_svg_convertem_entre_si() {
 
 #[test]
 fn svg_de_fora_entra_com_texto_no_relatorio() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("fora");
     let a = dir.join("logo.svg");
     std::fs::write(&a, r#"<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="20mm" viewBox="0 0 40 20"><g id="Corte"><rect x="0" y="0" width="40" height="20"/><circle cx="20" cy="10" r="5"/></g><text x="1" y="1">oi</text></svg>"#).unwrap();
@@ -146,6 +155,9 @@ fn obra() -> ModeloNeutro {
 
 #[test]
 fn ifc_volta_com_volume_caixa_nomes_e_cor_em_qualquer_unidade() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("ifc");
     for unidade in [UnidadeSaida::Milimetro, UnidadeSaida::Metro, UnidadeSaida::Polegada] {
         let a = dir.join("obra.ifc");
@@ -166,6 +178,9 @@ fn ifc_volta_com_volume_caixa_nomes_e_cor_em_qualquer_unidade() {
 
 #[test]
 fn ifc_nao_vira_step_nem_step_vira_ifc() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("esquema");
     let r = Registro::default();
     let (ifc, step) = (dir.join("a.ifc"), dir.join("a.step"));

@@ -56,6 +56,9 @@ fn confere(a: MassProps, b: MassProps) {
 
 #[test]
 fn ida_e_volta_pelo_filho_preserva_massa_em_cada_esquema() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("ida");
     let origem = dir.join("origem com espaço.step");
     Registro::default().gravar(&modelo(), &origem, &OpcoesExportar::default()).unwrap();
@@ -76,6 +79,9 @@ fn ida_e_volta_pelo_filho_preserva_massa_em_cada_esquema() {
 
 #[test]
 fn importar_pelo_filho_entrega_documento_relatorio_e_miniatura() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("importa");
     let arquivo = dir.join("peça de fora.step");
     Registro::default().gravar(&modelo(), &arquivo, &OpcoesExportar::default()).unwrap();
@@ -97,6 +103,9 @@ fn importar_pelo_filho_entrega_documento_relatorio_e_miniatura() {
 
 #[test]
 fn arvore_com_montagem_atravessa_o_filho_e_recalcula() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     use fenkra_conversor::arvore::{exportar_peca, gravar_em_pasta, Componente, Montagem};
     let dir = pasta("arvore");
     let d = fenkra_solidos::example_document();
@@ -159,6 +168,9 @@ fn cancelar_encerra_o_filho_sem_esperar_o_limite() {
 
 #[test]
 fn arquivo_truncado_ou_inexistente_nao_derruba_quem_chamou() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("truncado");
     let inteiro = dir.join("inteiro.step");
     Registro::default().gravar(&modelo(), &inteiro, &OpcoesExportar::default()).unwrap();
@@ -175,6 +187,9 @@ fn arquivo_truncado_ou_inexistente_nao_derruba_quem_chamou() {
 /// B213: o lote roda cada item no filho de verdade. Arquivo que derruba ou trava custa um item.
 #[test]
 fn lote_roda_no_filho_e_item_sem_tempo_nao_deixa_arquivo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     use fenkra_conversor::lote::{executar, simular, EntradaLote, PerfilSaida, PlanoLote, SeExistir};
     let dir = pasta("lote");
     let saida = dir.join("saida");

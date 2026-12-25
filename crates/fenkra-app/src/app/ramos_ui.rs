@@ -454,6 +454,9 @@ mod tests {
     /// é aprovado, mescla e a principal passa a ter o volume novo.
     #[test]
     fn gancho_real_barra_ramo_quebrado_e_deixa_entrar_o_sao() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let raiz = std::env::temp_dir().join(format!("plm6_ramos_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&raiz);
         let mut p = fenkra_project::Project::create(&raiz, "Teste").unwrap();
@@ -488,6 +491,9 @@ mod tests {
 
     #[test]
     fn verificacao_aceita_documento_sao_e_barra_o_quebrado() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("Placa");
         caixa(&mut d, "40");
         assert!(verificar_recalculo(&d).is_empty(), "{:?}", verificar_recalculo(&d));

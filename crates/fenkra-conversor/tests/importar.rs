@@ -73,6 +73,9 @@ fn perto(a: f64, b: f64) -> bool {
 
 #[test]
 fn montagem_vira_corpos_nomeados_e_coloridos_no_lugar_certo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("montagem");
     let arquivo = dir.join("conjunto de teste.step");
     gravar(&montagem(), &arquivo, OpcoesExportar::default());
@@ -108,6 +111,9 @@ fn montagem_vira_corpos_nomeados_e_coloridos_no_lugar_certo() {
 
 #[test]
 fn documento_importado_sobrevive_ao_json_e_abre_sem_o_arquivo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("json");
     let arquivo = dir.join("peça.step");
     gravar(&montagem(), &arquivo, OpcoesExportar::default());
@@ -120,6 +126,9 @@ fn documento_importado_sobrevive_ao_json_e_abre_sem_o_arquivo() {
 
 #[test]
 fn brep_entra_com_o_que_falta_no_relatorio() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("brep");
     let arquivo = dir.join("bloco com espaço.brep");
     std::fs::write(&arquivo, caixa([10., 20., 30.]).to_brep().unwrap()).unwrap();
@@ -135,6 +144,9 @@ fn brep_entra_com_o_que_falta_no_relatorio() {
 
 #[test]
 fn step_renomeado_entra_e_avisa_e_lixo_e_recusado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("renomeado");
     let certo = dir.join("a.step");
     gravar(&montagem(), &certo, OpcoesExportar::default());
@@ -151,6 +163,9 @@ fn step_renomeado_entra_e_avisa_e_lixo_e_recusado() {
 
 #[test]
 fn unidade_suspeita_avisa_e_trocar_a_unidade_corrige_a_escala() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("unidade");
     let arquivo = dir.join("metros.step");
     // peça de 2 m modelada como 2 "mm": o caso clássico de arquivo com unidade trocada
@@ -171,6 +186,9 @@ fn unidade_suspeita_avisa_e_trocar_a_unidade_corrige_a_escala() {
 
 #[test]
 fn step_em_polegadas_mantem_a_medida_e_declara_a_unidade() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("pol");
     let arquivo = dir.join("pol.step");
     let m = ModeloNeutro::de_forma(Formato::Step, "Bloco", caixa([25.4, 25.4, 25.4]));
@@ -187,6 +205,9 @@ fn superficie_aberta() -> Shape {
 
 #[test]
 fn casca_aberta_aparece_no_relatorio_e_o_documento_recalcula() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("aberta");
     let arquivo = dir.join("casca.brep");
     std::fs::write(&arquivo, superficie_aberta().to_brep().unwrap()).unwrap();
@@ -205,6 +226,9 @@ fn casca_aberta_aparece_no_relatorio_e_o_documento_recalcula() {
 
 #[test]
 fn peca_multicorpo_vira_um_corpo_por_solido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("multi");
     let arquivo = dir.join("multi.step");
     let duas = caixa([1., 1., 1.]).compound(&caixa([2., 2., 2.]).com_matriz(&em(10., 0.)).unwrap());
@@ -217,6 +241,9 @@ fn peca_multicorpo_vira_um_corpo_por_solido() {
 
 #[test]
 fn gravar_recusa_extensao_desconhecida() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("ext");
     let e = Registro::default().gravar(&montagem(), &dir.join("a.xyz"), &OpcoesExportar::default()).unwrap_err();
     assert!(matches!(e, ErroConv::Formato(_)));
@@ -249,6 +276,9 @@ fn composto(formas: Vec<Shape>) -> Shape {
 
 #[test]
 fn reparo_em_niveis_mostra_antes_e_depois_e_lista_o_que_sobrou() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("niveis");
     let arquivo = dir.join("faces.brep");
     std::fs::write(&arquivo, composto(faces_de_cubo()).to_brep().unwrap()).unwrap();
@@ -271,6 +301,9 @@ fn reparo_em_niveis_mostra_antes_e_depois_e_lista_o_que_sobrou() {
 
 #[test]
 fn agressivo_fecha_a_folga_que_o_padrao_recusa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("folga");
     let arquivo = dir.join("folga.brep");
     // a tampa flutua 0,05 mm acima das paredes: maior que a tolerância e menor que 100 vezes ela
@@ -293,6 +326,9 @@ fn agressivo_fecha_a_folga_que_o_padrao_recusa() {
 
 #[test]
 fn relatorio_fica_embutido_no_documento_e_sobrevive_ao_arquivo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("embutido");
     let arquivo = dir.join("peça.step");
     gravar(&montagem(), &arquivo, OpcoesExportar::default());
@@ -305,6 +341,9 @@ fn relatorio_fica_embutido_no_documento_e_sobrevive_ao_arquivo() {
 
 #[test]
 fn iges_de_faces_entra_como_superficie_e_a_costura_faz_o_solido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("iges faces");
     let arquivo = dir.join("bloco ç.igs");
     let m = ModeloNeutro::de_forma(Formato::Step, "Bloco", caixa([10., 20., 30.]));
@@ -326,6 +365,9 @@ fn iges_de_faces_entra_como_superficie_e_a_costura_faz_o_solido() {
 
 #[test]
 fn iges_aberto_fica_como_referencia_e_avisa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("iges aberto");
     let arquivo = dir.join("casca.igs");
     let m = ModeloNeutro::de_forma(Formato::Step, "Casca", superficie_aberta());
@@ -340,6 +382,9 @@ fn iges_aberto_fica_como_referencia_e_avisa() {
 
 #[test]
 fn iges_brep_mantem_o_solido_a_unidade_e_varias_pecas() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("iges brep");
     let arquivo = dir.join("montagem.iges");
     gravar(&montagem(), &arquivo, OpcoesExportar { unidade: UnidadeSaida::Polegada, ..Default::default() });
@@ -353,6 +398,9 @@ fn iges_brep_mantem_o_solido_a_unidade_e_varias_pecas() {
 
 #[test]
 fn iges_renomeado_e_reconhecido_pelo_conteudo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("iges nome");
     let certo = dir.join("a.igs");
     gravar(&ModeloNeutro::de_forma(Formato::Step, "A", caixa([1., 2., 3.])), &certo, OpcoesExportar::default());
@@ -365,6 +413,9 @@ fn iges_renomeado_e_reconhecido_pelo_conteudo() {
 
 #[test]
 fn documento_aberto_vai_para_iges_nos_dois_modos_e_volta_com_a_mesma_massa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("doc iges");
     let origem = dir.join("bloco.brep");
     std::fs::write(&origem, caixa([10., 20., 30.]).to_brep().unwrap()).unwrap();
@@ -382,6 +433,9 @@ fn documento_aberto_vai_para_iges_nos_dois_modos_e_volta_com_a_mesma_massa() {
 
 #[test]
 fn iges_com_cota_lista_a_entidade_que_ficou_de_fora() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("iges cota");
     let arquivo = dir.join("cota.igs");
     std::fs::write(&arquivo, iges_com_nota()).unwrap();

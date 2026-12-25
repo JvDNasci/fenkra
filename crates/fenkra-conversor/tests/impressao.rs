@@ -45,6 +45,9 @@ fn texto_do_modelo(a: &std::path::Path) -> String {
 
 #[test]
 fn varios_corpos_ficam_na_mesa_sem_encostar_e_o_arquivo_volta_com_eles() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = dois_corpos();
     let o = OpcoesImpressao::default();
     let p = planejar(&d, &o, &HashMap::new()).unwrap();
@@ -99,6 +102,9 @@ fn metadados_miniatura_e_tesselacao_chegam_no_pacote() {
 
 #[test]
 fn tesselacao_configuravel_muda_a_quantidade_de_triangulos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("Cilindro");
     d.add_feature(FeatureKind::Primitive(Primitive { kind: PrimKind::Cilindro, plane: PlaneRef::Origin(OriginPlane::XY), a: "20".into(), b: "40".into(), c: "0".into(), d: "0".into(), op: BoolOp::Add }));
     let grossa = planejar(&d, &OpcoesImpressao { desvio: 0.5, angulo: 40., ..Default::default() }, &HashMap::new()).unwrap();
@@ -110,6 +116,9 @@ fn tesselacao_configuravel_muda_a_quantidade_de_triangulos() {
 
 #[test]
 fn cor_por_face_vai_por_material_num_objeto_so_e_continua_fechado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("Duas cores");
     caixa_brep(&mut d, "20", Some([200, 30, 30]));
     d.add_feature(FeatureKind::Primitive(Primitive { kind: PrimKind::Cilindro, plane: PlaneRef::Origin(OriginPlane::XY), a: "5".into(), b: "40".into(), c: "0".into(), d: "0".into(), op: BoolOp::Add }));

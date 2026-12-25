@@ -69,6 +69,9 @@ fn perto(a: f64, b: f64, tol: f64) -> bool {
 
 #[test]
 fn cada_camada_vira_um_sketch_e_o_contorno_faz_o_solido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let i = importar(&placa(Unidade::Milimetro), "camadas", &OpcoesImportar::default());
     let r = &i.relatorio;
     assert_eq!(r.formato, "DXF");
@@ -96,6 +99,9 @@ fn camadas_desligadas_juntam_tudo_em_um_sketch() {
 
 #[test]
 fn polegada_declarada_vira_milimetro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let i = importar(&placa(Unidade::Polegada), "pol", &OpcoesImportar::default());
     assert_eq!(i.relatorio.escala, 25.4);
     assert_eq!(i.relatorio.unidades, "polegada");
@@ -105,6 +111,9 @@ fn polegada_declarada_vira_milimetro() {
 
 #[test]
 fn sem_unidade_avisa_e_a_escolha_da_pessoa_vale() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = placa(Unidade::SemUnidade);
     let i = importar(&d, "sem", &OpcoesImportar::default());
     assert!(i.relatorio.texto_pt().contains("não declara a unidade"), "{}", i.relatorio.texto_pt());
@@ -117,6 +126,9 @@ fn sem_unidade_avisa_e_a_escolha_da_pessoa_vale() {
 
 #[test]
 fn unidade_escolhida_passa_na_frente_da_declarada() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let i = importar(&placa(Unidade::Polegada), "troca", &OpcoesImportar { unidade: UnidadeArquivo::Milimetro, ..Default::default() });
     let (_, m) = extrudar(&i.doc, sketch(&i.doc, "Contorno"), "10");
     assert!(perto(m[0], 100., 1e-6), "{m:?}");
@@ -124,6 +136,9 @@ fn unidade_escolhida_passa_na_frente_da_declarada() {
 
 #[test]
 fn folga_dentro_da_tolerancia_fecha_o_laco_e_avisa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = Desenho {
         unidade: Unidade::Milimetro,
         itens: vec![
@@ -142,6 +157,9 @@ fn folga_dentro_da_tolerancia_fecha_o_laco_e_avisa() {
 
 #[test]
 fn rasgo_de_polilinha_com_bojo_fecha_com_arcos_exatos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // rasgo 40 x 20: dois meios círculos por bojo, nos dois sentidos de percurso
     for (nome, sinal, p) in [("anti", 1., [[0., 0.], [40., 0.], [40., 20.], [0., 20.]]), ("hor", -1., [[0., 20.], [40., 20.], [40., 0.], [0., 0.]])] {
         let v = vec![Vertice { p: p[0], bojo: 0. }, Vertice { p: p[1], bojo: sinal }, Vertice { p: p[2], bojo: 0. }, Vertice { p: p[3], bojo: sinal }];
@@ -157,6 +175,9 @@ fn rasgo_de_polilinha_com_bojo_fecha_com_arcos_exatos() {
 
 #[test]
 fn arco_e_linhas_em_entidades_separadas_fecham_um_perfil() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = Desenho {
         unidade: Unidade::Milimetro,
         itens: vec![
@@ -172,6 +193,9 @@ fn arco_e_linhas_em_entidades_separadas_fecham_um_perfil() {
 
 #[test]
 fn elipse_e_spline_chegam_como_curvas_de_verdade() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = Desenho {
         unidade: Unidade::Milimetro,
         itens: vec![
@@ -213,6 +237,9 @@ fn arquivo_so_com_texto_explica_e_formato_vem_do_conteudo() {
 
 #[test]
 fn documento_do_dxf_sobrevive_ao_json_com_o_relatorio() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let i = importar(&placa(Unidade::Milimetro), "json", &OpcoesImportar::default());
     let doc = Document::from_json(&i.doc.to_json()).unwrap();
     let (v, _) = extrudar(&doc, sketch(&doc, "Contorno"), "10");

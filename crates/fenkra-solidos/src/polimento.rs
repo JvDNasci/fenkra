@@ -200,6 +200,9 @@ mod tests {
 
     #[test]
     fn malha_de_tela_afina_sem_tocar_no_resultado_de_trabalho() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = esfera("40");
         let mut c = cache();
         let antes = recompute_cached(&d, &mut c);
@@ -222,6 +225,9 @@ mod tests {
 
     #[test]
     fn editar_nao_tessela_e_a_vista_pede_de_novo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = esfera("40");
         let mut c = cache();
         c.polir.alvo = Some(alvo());
@@ -258,6 +264,9 @@ mod tests {
 
     #[test]
     fn teto_segura_a_malha_de_tela() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = esfera("40");
         let mut c = cache();
         c.polir.alvo = Some(Polimento { desvio_mm: 0.002, angulo_graus: 5., curvatura: false, teto_triangulos: 3000 });
@@ -270,6 +279,9 @@ mod tests {
 
     #[test]
     fn superficie_de_referencia_ganha_malha_de_tela_e_curvatura_refinada() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("painel");
         let mut secoes = vec![];
         for i in 0..4 {
@@ -293,6 +305,9 @@ mod tests {
 
     #[test]
     fn superficie_interrompida_nao_fica_quebrada_no_cache() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("cancelado");
         let sup = d.add_geometry(RefKind::SurfSphere { center: PointRef::Fixed([0., 0., 0.]), radius: s("15") });
         let mut c = cache();

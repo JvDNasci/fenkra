@@ -298,6 +298,9 @@ mod testes_caixas {
 
     #[test]
     fn caixas_nao_mudam_o_que_a_selecao_acha() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = fenkra_solidos::recompute(&fenkra_solidos::example_document());
         let d = fenkra_solidos::example_document();
         let cx: Vec<_> = r.bodies.iter().filter_map(|b| fenkra_montagem::lod::caixa_de(&b.mesh)).collect();

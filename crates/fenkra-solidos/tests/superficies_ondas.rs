@@ -70,6 +70,9 @@ fn desvio_na_juncao(d: &Document, r: &RecomputeResult, fill: Id, faces: &[Id], a
 
 #[test]
 fn preenchimento_g1_entre_quatro_faces_curvas() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let (faces, arcos) = buraco_em_esfera(&mut d);
     let curvas: Vec<CurveRef> = arcos.iter().map(|a| CurveRef::Ref(*a)).collect();
@@ -112,6 +115,9 @@ fn g1_sem_face_de_apoio_nao_escolhe_em_silencio() {
 
 #[test]
 fn contorno_aberto_conta_pontas_e_folga_fecha_pela_tolerancia() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let p = |x: f64, y: f64| PointRef::Fixed([x, y, 0.]);
     // a última linha para 0,05 mm antes de fechar
@@ -136,6 +142,9 @@ fn contorno_aberto_conta_pontas_e_folga_fecha_pela_tolerancia() {
 
 #[test]
 fn ponto_de_passagem_prende_a_superficie() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let p = |x: f64, y: f64| PointRef::Fixed([x, y, 0.]);
     let lados: Vec<CurveRef> = [(0., 0., 10., 0.), (10., 0., 10., 10.), (10., 10., 0., 10.), (0., 10., 0., 0.)]
@@ -160,6 +169,9 @@ fn sketch_quadrado(d: &mut Document) -> (Id, [Id; 4]) {
 
 #[test]
 fn juntar_e_preencher_linhas_de_sketch() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let (sk, linhas) = sketch_quadrado(&mut d);
     let curvas: Vec<CurveRef> = linhas.iter().map(|l| CurveRef::SketchCurve { sketch: sk, curve: *l }).collect();
@@ -175,6 +187,9 @@ fn juntar_e_preencher_linhas_de_sketch() {
 
 #[test]
 fn juntar_faces_e_curvas_relata_dominios_bordas_e_folga() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let l = |d: &mut Document, a: [f64; 3], b: [f64; 3]| d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed(a), b: PointRef::Fixed(b), start: s("0"), end: s("0") });
     let (c1, c2) = (l(&mut d, [0., 0., 0.], [10., 0., 0.]), l(&mut d, [10., 0., 0.], [20., 0., 0.]));
@@ -214,6 +229,9 @@ fn extrair(d: &mut Document, face: [f64; 3], prop: Propagation, complement: bool
 
 #[test]
 fn extrair_refaz_a_propagacao_e_conta_as_faces() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     caixa_arredondada(&mut d);
     let r = recompute(&d);
@@ -238,6 +256,9 @@ fn extrair_refaz_a_propagacao_e_conta_as_faces() {
 
 #[test]
 fn extrair_avisa_quando_a_contagem_muda() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     caixa_arredondada(&mut d);
     let r = recompute(&d);
@@ -249,6 +270,9 @@ fn extrair_avisa_quando_a_contagem_muda() {
 
 #[test]
 fn contorno_propaga_por_aresta_tangente_e_laco() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     // sketch-L extrudado não entra aqui: uma superfície plana quadrada tem 4 arestas e 4 cantos
     let p = |x: f64, y: f64| PointRef::Fixed([x, y, 0.]);
@@ -283,6 +307,9 @@ fn muda_altura(d: &mut Document, id: Id, altura: &str) {
 
 #[test]
 fn plano_de_face_acompanha_e_cai_em_erro_quando_a_face_some() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let cx = caixa(&mut d, "30");
     let r = recompute(&d);
@@ -324,6 +351,9 @@ fn plano_na_curva_por_ponto_contido_ou_projetado() {
 
 #[test]
 fn eixo_de_cilindro_aresta_e_planos_acompanha_o_modelo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let mut data = SketchData::default();
     let mut al = || d.alloc();
@@ -357,6 +387,9 @@ fn eixo_de_cilindro_aresta_e_planos_acompanha_o_modelo() {
 
 #[test]
 fn ponto_em_vertice_e_aresta_seguem_a_chave() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let cx = caixa(&mut d, "30");
     let r = recompute(&d);
@@ -395,6 +428,9 @@ fn caixa_de(d: &Document, id: Id) -> ([f64; 3], [f64; 3]) {
 
 #[test]
 fn superficie_extrudada_ate_elemento_dos_dois_lados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let l = d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([0., 0., 0.]), b: PointRef::Fixed([20., 0., 0.]), start: s("0"), end: s("0") });
     let (alto, baixo) = (plano_z(&mut d, "12"), plano_z(&mut d, "-7"));
@@ -412,6 +448,9 @@ fn superficie_extrudada_ate_elemento_dos_dois_lados() {
 
 #[test]
 fn superficie_de_revolucao_com_dois_angulos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let l = d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([10., 0., 0.]), b: PointRef::Fixed([10., 0., 20.]), start: s("0"), end: s("0") });
     let rv = d.add_geometry(RefKind::SurfRevolve { curve: CurveRef::Ref(l), axis: AxisRef::Origin(OriginAxis::Z), angle: s("90"), angle2: s("30"), mais: vec![] });
@@ -435,6 +474,9 @@ fn extrapolar(d: &mut Document, f: Id, edges: Vec<CurveRef>, len: &str, until: O
 
 #[test]
 fn extrapolar_pela_borda_clicada_estende_apara_e_vai_ate_elemento() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let f = faixa(&mut d);
     let mais = extrapolar(&mut d, f, vec![borda_de_cima()], "10", None, false);
@@ -466,6 +508,9 @@ fn tampa(r: &RecomputeResult) -> ([f64; 3], FaceKey) {
 
 #[test]
 fn extrair_e_face_de_entrada_seguem_dono_e_papel() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let cx = caixa(&mut d, "30");
     let r = recompute(&d);
@@ -495,6 +540,9 @@ fn extrair_e_face_de_entrada_seguem_dono_e_papel() {
 
 #[test]
 fn intersecao_escolhe_por_ancora_e_numero_fora_da_lista_e_erro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     // o cilindro cortado pelo plano do eixo dá duas retas, em x = 10 e x = −10
     let cil = d.add_geometry(RefKind::SurfCylinder { point: PointRef::Origin, dir: AxisRef::Origin(OriginAxis::Z), radius: s("10"), start: s("0"), end: s("30") });
@@ -510,6 +558,9 @@ fn intersecao_escolhe_por_ancora_e_numero_fora_da_lista_e_erro() {
 
 #[test]
 fn dividir_tem_lado_por_elemento_e_avisa_quem_nao_cortou() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let f = faixa(&mut d);
     let (z1, z2, longe) = (plano_z(&mut d, "10"), plano_z(&mut d, "20"), plano_z(&mut d, "500"));
@@ -525,6 +576,9 @@ fn dividir_tem_lado_por_elemento_e_avisa_quem_nao_cortou() {
 
 #[test]
 fn projecao_parcial_informa_n_de_m_pontos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let f = faixa(&mut d);
     // a curva vai além da faixa: parte dos pontos segue reto sem encontrar nada
@@ -538,6 +592,9 @@ fn projecao_parcial_informa_n_de_m_pontos() {
 
 #[test]
 fn filete_de_aresta_de_superficie_nao_troca_de_aresta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let a = faixa(&mut d);
     let l = d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([20., 0., 0.]), b: PointRef::Fixed([20., 20., 0.]), start: s("0"), end: s("0") });
@@ -598,6 +655,9 @@ fn aresta_de_cima(r: &RecomputeResult, z: f64) -> CurveRef {
 /// B21: a propagação da aresta extraída fica no elemento e o recálculo a refaz no modelo novo.
 #[test]
 fn extrair_aresta_refaz_a_propagacao_e_conta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let ex = rasgo(&mut d, "10");
     let r = recompute(&d);

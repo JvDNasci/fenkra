@@ -144,6 +144,9 @@ fn vao_e_interferencia(m: &MemberSolid, raio: f64, n: usize) -> (f64, f64, f64, 
 
 #[test]
 fn t_redondo_a_45_e_60_mantem_a_espessura_da_parede_na_borda() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     for graus in [45., 60.] {
         let (d, h, b) = t_doc(REDONDO_88, REDONDO_60, graus, normal());
         let st = status_de(&d, b);
@@ -179,6 +182,9 @@ fn t_redondo_a_45_e_60_mantem_a_espessura_da_parede_na_borda() {
 
 #[test]
 fn a_booleana_deixa_ponta_fina_e_o_corte_normal_nao() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (d, _, b) = t_doc(REDONDO_88, REDONDO_60, 45., FitOptions::default());
     let mb = sol(&d, b);
     let (_, _, esp_bool, _) = vao_e_interferencia(&mb, 88.9 / 2., 48);
@@ -192,6 +198,9 @@ fn a_booleana_deixa_ponta_fina_e_o_corte_normal_nao() {
 
 #[test]
 fn referencias_de_parede_e_de_face_mudam_a_curva_e_a_validacao_confere_com_o_kernel() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let sb = Secao::Redonda { d: 60.3, t: 3.6 };
     let sh = Secao::Redonda { d: 88.9, t: 4. };
     let mut zs = vec![];
@@ -303,6 +312,9 @@ fn no_de_tres(fit: FitOptions, com_segundo: bool) -> (Document, Id) {
 
 #[test]
 fn no_com_dois_tubos_recebendo_corta_pelos_dois_sem_interferir_em_nenhum() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (d1, b1) = no_de_tres(normal(), false);
     let (d2, b2) = no_de_tres(normal(), true);
     for (d, b) in [(&d1, b1), (&d2, b2)] {
@@ -335,6 +347,9 @@ fn no_com_dois_tubos_recebendo_corta_pelos_dois_sem_interferir_em_nenhum() {
 
 #[test]
 fn barra_macica_cai_na_booleana_com_aviso_e_arquivo_antigo_nao_traz_o_campo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (d, _, b) = t_doc(REDONDO_88, (SectionKind::BarraRedonda, &["30"]), 45., normal());
     let st = status_de(&d, b);
     match &st {
@@ -355,6 +370,9 @@ fn barra_macica_cai_na_booleana_com_aviso_e_arquivo_antigo_nao_traz_o_campo() {
 
 #[test]
 fn gabarito_planificado_da_boca_de_lobo_sai_na_lista_de_corte_e_bate_com_o_solido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (d, _, b) = t_doc(REDONDO_88, REDONDO_60, 45., normal());
     let m = sol(&d, b);
     // lista de corte: a ponta 1 aparece como encaixe
@@ -382,6 +400,9 @@ fn gabarito_planificado_da_boca_de_lobo_sai_na_lista_de_corte_e_bate_com_o_solid
 
 #[test]
 fn canto_em_l_recebe_o_corte_normal_pelo_painel_de_cantos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // L de dois trechos no mesmo comando, canto de encaixe a 45°
     let mut d = Document::new("l");
     let l1 = linha(&mut d, [0., 0., 0.], [0., 0., 500.]);
@@ -415,6 +436,9 @@ fn canto_em_l_recebe_o_corte_normal_pelo_painel_de_cantos() {
 
 #[test]
 fn t_quadrado_e_retangular_mantem_a_espessura_e_fecha_com_o_volume() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     for (nome, br, b, h, t) in [("quadrado 40x3", QUADRADO_40, 40., 40., 3.), ("retangular 60x30x3", RETANGULAR_60X30, 60., 30., 3.)] {
         for graus in [45., 60.] {
             let (d, hs, bs) = t_doc(REDONDO_88, br, graus, normal());

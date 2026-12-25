@@ -89,6 +89,9 @@ mod tests {
 
     #[test]
     fn cordao_segue_a_aresta_marcada_e_a_perna_da_anotacao() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = peca();
         let m = &r.bodies[0].mesh;
         let mid = [m.edge_mids[0] as f64, m.edge_mids[1] as f64, m.edge_mids[2] as f64];
@@ -107,6 +110,9 @@ mod tests {
 
     #[test]
     fn cordao_escondido_ou_sem_medida_nao_aparece_e_nao_toca_no_modelo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = peca();
         let m = &r.bodies[0].mesh;
         let mid = [m.edge_mids[0] as f64, m.edge_mids[1] as f64, m.edge_mids[2] as f64];

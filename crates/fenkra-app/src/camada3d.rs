@@ -258,6 +258,9 @@ mod tests {
 
     #[test]
     fn sobreposicao_pinta_o_acrescentado_com_a_cor_do_papel_no_tema() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let c = sobreposicao_de(&caixa("40"), &caixa("60"), "v1", "v2");
         let adicionado = c.camadas.iter().find(|x| x.papel == Papel::Adicionado).unwrap();
         assert!(!adicionado.tris.is_empty(), "a ponta nova existe só na versão nova");
@@ -274,6 +277,9 @@ mod tests {
 
     #[test]
     fn lado_a_lado_afasta_a_principal_e_o_ramo_e_reforca_a_feature_em_conflito() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let nossa = caixa("40");
         let deles = caixa("60");
         let id_caixa = nossa.features[0].id.0;

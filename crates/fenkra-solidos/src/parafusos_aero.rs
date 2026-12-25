@@ -94,6 +94,9 @@ mod tests {
 
     #[test]
     fn ms21250_04_tem_flange_12_pontos_e_haste() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let t = tamanho("ms21250", "MS21250-04").unwrap();
         let l = t.comprimentos[3];
         let doc = fixador_documento("ms21250", "MS21250-04", Some(l)).unwrap();
@@ -110,6 +113,9 @@ mod tests {
 
     #[test]
     fn ms20392_3_c15_tem_furo_de_cupilha_na_haste() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let f = familia("ms20392").unwrap();
         let t = tamanho("ms20392", "MS20392-3").unwrap();
         // MS20392-3C15: G = 15/32 pol e L = G + 0,203 pol (folha: 0,672)
@@ -180,6 +186,9 @@ mod tests {
 
     #[test]
     fn ms20004_ms20073_e_ms20002_geram_o_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // MS20004-10 (1/4-28, pega 5/8): cabeça cilíndrica Ø0,433 × 0,250 com sextavado interno de 0,189 pol
         let t = tamanho("ms20004", "MS20004").unwrap();
         let l = *t.comprimentos.iter().find(|l| (*l / POL - 1.125).abs() < 1e-3).unwrap();

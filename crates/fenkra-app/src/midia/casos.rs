@@ -198,6 +198,9 @@ mod testes {
 
     #[test]
     fn todo_caso_de_cota_monta_a_peca_e_as_anotacoes() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         for c in CASOS_PMI {
             let (d, lista) = montar_pmi(c).unwrap_or_else(|| panic!("{c} não monta"));
             assert!(!lista.is_empty(), "{c}: sem anotação");

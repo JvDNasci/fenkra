@@ -135,6 +135,9 @@ fn desenho(dir: &Path) -> PathBuf {
 
 #[test]
 fn peca_vira_pacote_e_volta_conferido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let doc = placa();
     let r = fenkra_solidos::recompute(&doc);
     let vol: f64 = r.bodies.iter().map(|b| b.mass.volume).sum();
@@ -170,6 +173,9 @@ fn peca_vira_pacote_e_volta_conferido() {
 
 #[test]
 fn montagem_tem_ids_estaveis_estados_e_massa_somada() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("montagem");
     let f = corpus(&dir, 3, false);
     let p = de_arquivo(&f, &Opcoes::default()).unwrap();
@@ -215,6 +221,9 @@ fn desenho_vira_folhas_vetoriais() {
 
 #[test]
 fn tamanho_do_pacote_de_cem_pecas() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("cem");
     let compartilhada = de_arquivo(&corpus(&dir, 100, false), &Opcoes::default()).unwrap();
     let distintas = de_arquivo(&corpus(&dir, 100, true), &Opcoes::default()).unwrap();
@@ -229,6 +238,9 @@ fn tamanho_do_pacote_de_cem_pecas() {
 
 #[test]
 fn decimar_reduz_a_malha_e_tira_os_pontos_exatos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let doc = placa();
     let cheio = de_peca(&doc, &Opcoes::default()).unwrap();
     let leve = de_peca(&doc, &Opcoes { decimar: Some(0.4), capturas: false, ..Default::default() }).unwrap();
@@ -241,6 +253,9 @@ fn decimar_reduz_a_malha_e_tira_os_pontos_exatos() {
 
 #[test]
 fn pagina_e_autocontida_e_sem_rede() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let p = de_peca(&placa(), &Opcoes::default()).unwrap();
     let h = pagina_html(Some(&p.bytes().unwrap()));
     assert!(h.contains("THREE") && h.contains("fkv-dados"));
@@ -298,6 +313,9 @@ fn analise_da_montagem_traz_interferencias_e_folgas_ja_calculadas() {
 /// B339: a página do PLM leva o pacote novo, o antigo (comparação) e o estado do documento.
 #[test]
 fn pagina_do_plm_embute_os_dois_pacotes_e_o_estado_sem_fechar_a_marca() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let nova = de_peca(&placa(), &Opcoes::default()).unwrap().bytes().unwrap();
     let mut d = placa();
     d.params.iter_mut().find(|p| p.name == "esp").unwrap().expr = "12".into();
@@ -338,6 +356,9 @@ fn nomes_na_arvore(p: &Pacote) -> Vec<String> {
 
 #[test]
 fn esqueleto_fica_de_fora_sem_aviso() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("esqueleto");
     let mut mestre = Document::new("MESTRE Desenho mestre");
     mestre.add_param("EE", "1050", fenkra_core::Unit::Comprimento).unwrap();
@@ -350,6 +371,9 @@ fn esqueleto_fica_de_fora_sem_aviso() {
 
 #[test]
 fn peca_com_comando_em_erro_vira_aviso_e_o_pacote_sai() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("comando_erro");
     let mut ruim = Document::new("Ruim");
     ruim.add_feature(fenkra_core::FeatureKind::Extrude(fenkra_core::Extrude {
@@ -374,6 +398,9 @@ fn peca_com_comando_em_erro_vira_aviso_e_o_pacote_sai() {
 
 #[test]
 fn arquivo_sumido_vira_aviso_em_qualquer_nivel() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("sumido");
     std::fs::write(dir.join("placa.fkp"), placa().to_json()).unwrap();
     let mut sub = Assembly::new("Sub");

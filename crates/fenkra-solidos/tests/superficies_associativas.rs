@@ -15,6 +15,9 @@ fn ok(r: &RecomputeResult, id: Id) {
 
 #[test]
 fn centro_eixo_de_aresta_circular_e_ponto_na_face_acompanham_o_modelo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("t");
     let mut data = SketchData::default();
     let mut al = || d.alloc();
