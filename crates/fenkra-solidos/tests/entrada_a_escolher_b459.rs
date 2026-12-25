@@ -20,6 +20,9 @@ fn bloco_com_extrusao(perfil: Id) -> (Document, Id, Id) {
 
 #[test]
 fn extrusao_sem_perfil_espera_sem_erro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // o marcador de sketch "a escolher" que o painel põe no comando novo
     let a_escolher = Id(u64::MAX - 16);
     assert!(a_escolher.a_escolher());

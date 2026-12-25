@@ -257,6 +257,9 @@ mod tests {
 
     #[test]
     fn copias_da_mesma_peca_dividem_a_malha() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (a, dir) = grade("copias", 12);
         let mut cache = PartCache::default();
         let mut erros = vec![];
@@ -277,6 +280,9 @@ mod tests {
 
     #[test]
     fn niveis_grossos_cortam_triangulos_sem_mudar_faces_nem_caixa() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (a, dir) = grade("niveis", 2);
         let mut cache = PartCache::com_niveis();
         let c = compor(&a, Some(&dir), &mut cache, &mut vec![], None).unwrap();
@@ -345,6 +351,9 @@ mod tests {
 
     #[test]
     fn subconjunto_repetido_tambem_divide_a_malha() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (sub, dir) = grade("sub", 2);
         std::fs::write(dir.join("sub.fka"), sub.to_json()).unwrap();
         let mut a = Assembly::new("topo");

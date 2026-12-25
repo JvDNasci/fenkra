@@ -59,6 +59,9 @@ fn caixa_do_step(b: &[u8]) -> ([f64; 3], [f64; 3]) {
 
 #[test]
 fn pacote_com_step_pdf_dxf_bom_e_aviso_de_mudanca() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = pasta("kart");
     let mut p = Project::create(&d, "Kart").unwrap();
     let placa = caixa("Placa", "80", "20", "5");

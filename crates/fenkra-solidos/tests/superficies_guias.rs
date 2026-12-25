@@ -65,6 +65,9 @@ fn com_guias(d: &mut Document, guias: usize) -> (Id, Vec<CurveRef>) {
 
 #[test]
 fn loft_toca_as_duas_guias_e_as_secoes() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("guias");
     let (id, _) = com_guias(&mut d, 2);
     let r = recompute(&d);
@@ -82,6 +85,9 @@ fn loft_toca_as_duas_guias_e_as_secoes() {
 
 #[test]
 fn loft_com_uma_guia_desloca_as_secoes_junto() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("guia");
     let (id, _) = com_guias(&mut d, 1);
     let r = recompute(&d);
@@ -93,6 +99,9 @@ fn loft_com_uma_guia_desloca_as_secoes_junto() {
 
 #[test]
 fn loft_com_tres_guias_e_tres_secoes() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("grade");
     let sec = |d: &mut Document, z: f64, y: f64| curva(d, &[[0., y, z], [20., y + 4., z], [40., y, z]]);
     let (s1, s2, s3) = (sec(&mut d, 0., 0.), sec(&mut d, 30., 5.), sec(&mut d, 60., 0.));
@@ -127,6 +136,9 @@ fn folha(d: &mut Document, y0: f64, y1: f64, z: f64) -> Id {
 
 #[test]
 fn regrada_nas_tres_direcoes() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("regrada");
     let f = folha(&mut d, -40., 0., 0.);
     let borda = reta(&mut d, [0., 0., 0.], [40., 0., 0.]);
@@ -160,6 +172,9 @@ fn check(d: &mut Document, mode: CheckMode, a: SurfRef, b: SurfRef, curve: Curve
 
 #[test]
 fn conexao_mede_folga_e_angulo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("conexao");
     let a = folha(&mut d, -40., 0., 0.);
     // a segunda começa 0,5 mm adiante e 3 mm acima, inclinada não: só folga
@@ -177,6 +192,9 @@ fn conexao_mede_folga_e_angulo() {
 
 #[test]
 fn conexao_em_angulo_conhecido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("dobra");
     let a = folha(&mut d, -40., 0., 0.);
     // sobe 30° a partir da borda
@@ -195,6 +213,9 @@ fn conexao_em_angulo_conhecido() {
 
 #[test]
 fn conexao_mede_salto_de_curvatura_entre_plano_e_cilindro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("salto");
     let cil = d.add_geometry(RefKind::SurfCylinder { point: fx([0., 0., 20.]), dir: AxisRef::Origin(OriginAxis::X), radius: t("20"), start: t("0"), end: t("40") });
     // plano tangente ao cilindro no ponto mais baixo: a junção é uma geratriz, não uma borda; corta-se a
@@ -212,6 +233,9 @@ fn conexao_mede_salto_de_curvatura_entre_plano_e_cilindro() {
 
 #[test]
 fn desvio_entre_folhas_paralelas_e_a_distancia() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("desvio");
     let a = folha(&mut d, -20., 20., 0.);
     let b = folha(&mut d, -20., 20., 3.);
@@ -226,6 +250,9 @@ fn desvio_entre_folhas_paralelas_e_a_distancia() {
 
 #[test]
 fn curvatura_da_malha_nao_depende_da_malha() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // a mesma superfície, em duas qualidades: o raio medido é o mesmo
     let mut d = Document::new("curvatura");
     let id = d.add_geometry(RefKind::SurfCylinder { point: fx([0.; 3]), dir: AxisRef::Origin(OriginAxis::Z), radius: t("25"), start: t("0"), end: t("30") });
@@ -253,6 +280,9 @@ fn pente_pela_arvore() {
 
 #[test]
 fn loft_nao_muda_sem_opcoes() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // as opções vazias seguem pelo caminho do kernel
     assert!(loft::setas_de_tangencia(&[]).is_none());
     let mut d = Document::new("simples");
@@ -324,6 +354,9 @@ fn torcao(d: &Document, id: Id, fc: f64) -> f64 {
 /// Aceite do B290: círculo e quadrado sem torção depois de mover um conector, com a área conferida.
 #[test]
 fn conector_desfaz_a_torcao_com_area_conferida() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // fração 0 do círculo é o ponto em 0°, e o canto do quadrado está em 45°: entra torcida
     let (d, id) = circulo_e_quadrado(0.);
     let r = recompute(&d);
@@ -350,6 +383,9 @@ fn conector_desfaz_a_torcao_com_area_conferida() {
 
 #[test]
 fn varios_conectores_na_mesma_ordem_e_cruzados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, id) = circulo_e_quadrado(0.125);
     let kind = |d: &mut Document| match &mut d.references.iter_mut().find(|r| r.id == id).unwrap().kind {
         RefKind::SurfLoft { opts, .. } => opts.connectors = vec![vec![0.125, 0.], vec![0.625, 0.5]],
@@ -368,6 +404,9 @@ fn varios_conectores_na_mesma_ordem_e_cruzados() {
 
 #[test]
 fn inverter_a_secao_torce_e_tangencia_estufa_a_ponta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, id) = circulo_e_quadrado(0.125);
     // menor distância do eixo a meia altura: a seção invertida leva cada ponto para o lado oposto
     let cintura = |r: &RecomputeResult| {
@@ -402,6 +441,9 @@ fn inverter_a_secao_torce_e_tangencia_estufa_a_ponta() {
 
 #[test]
 fn isocurvas_saem_na_nota_e_seguem_a_densidade() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (mut d, id) = circulo_e_quadrado(0.125);
     if let RefKind::SurfLoft { opts, .. } = &mut d.references.iter_mut().find(|r| r.id == id).unwrap().kind {
         opts.iso = 3;
@@ -427,6 +469,9 @@ fn duas_folhas(d: &mut Document) -> (Id, Id) {
 /// às duas superfícies.
 #[test]
 fn concordancia_pela_aresta_clicada_fica_tangente() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("blend");
     let (a, b) = duas_folhas(&mut d);
     let borda = |x: f64, z: f64| CurveRef::Edge(vec![[x, 0., z], [x, 40., z]]);
@@ -448,6 +493,9 @@ fn concordancia_pela_aresta_clicada_fica_tangente() {
 
 #[test]
 fn tensao_por_lado_muda_so_aquele_lado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("tensao");
     let (a, b) = duas_folhas(&mut d);
     let borda = |x: f64, z: f64| CurveRef::Edge(vec![[x, 0., z], [x, 40., z]]);
@@ -462,6 +510,9 @@ fn tensao_por_lado_muda_so_aquele_lado() {
 
 #[test]
 fn conectar_mostra_as_bordas_e_aceita_troca() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("conectar");
     let (a, b) = duas_folhas(&mut d);
     let id = d.add_geometry(RefKind::SurfConnect { a: SurfRef::Ref(a), b: SurfRef::Ref(b), cont: Continuity::G0, tension: t("1"), tension2: None, near: [None; 2] });

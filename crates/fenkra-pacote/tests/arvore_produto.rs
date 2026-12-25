@@ -50,6 +50,9 @@ fn mostrar(nome: &str, m: &Miniatura) {
 
 #[test]
 fn arvore_do_kart_com_miniaturas_pn_e_estado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = pasta("kart");
     let mut p = Project::create(&d, "Kart").unwrap();
     // peças: placa larga e baixa, pino alto e fino

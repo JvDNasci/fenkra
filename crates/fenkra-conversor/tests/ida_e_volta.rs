@@ -296,6 +296,9 @@ fn relatorio() -> String {
 /// Sem esse teste a página ficaria velha. `FENKRA_ATUALIZAR_IDA_E_VOLTA=1` regrava.
 #[test]
 fn cada_formato_vai_e_volta_e_o_relatorio_publicado_sai_daqui() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let gerado = relatorio();
     // sem o openNURBS a linha do 3DM sai diferente: as outras foram conferidas, a página publicada não
     if !fenkra_3dm::disponivel() {

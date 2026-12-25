@@ -142,6 +142,9 @@ fn onde_usado_acha_quem_usa_por_link_e_a_montagem() {
 
 #[test]
 fn salvar_como_copia_a_peca_linkada_e_os_recursos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let c = montar("sc-copia");
     let dest = c.d.join("v2/conj.fka");
     let mut plano = PlanoSalvarComo::planejar(&c.conj, None, &dest, ModoSalvarComo::CopiaAbrir).unwrap();
@@ -183,6 +186,9 @@ fn salvar_como_copia_a_peca_linkada_e_os_recursos() {
 
 #[test]
 fn salvar_como_mantendo_aponta_para_a_peca_linkada_original() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let c = montar("sc-manter");
     let dest = c.d.join("outra/pasta/placa.fkp");
     let plano = PlanoSalvarComo::planejar(&c.placa, None, &dest, ModoSalvarComo::CopiaContinuar).unwrap();
@@ -209,6 +215,9 @@ fn salvar_como_mantendo_aponta_para_a_peca_linkada_original() {
 
 #[test]
 fn pacote_inclui_a_peca_linkada_e_os_recursos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let c = montar("pacote");
     let destino = c.d.join("_pacote");
     let res = empacotar(&c.conj, &destino, &OpcoesPacote { incluir_desenhos: false, ..Default::default() }).unwrap();

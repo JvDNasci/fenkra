@@ -20,6 +20,9 @@ fn caixa_do_corpo(r: &RecomputeResult) -> ([f64; 3], [f64; 3]) {
 
 #[test]
 fn conexao_entre_filete_e_face_plana_e_g1_com_salto_do_raio() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("filete");
     d.add_feature(FeatureKind::Primitive(Primitive { kind: PrimKind::Caixa, plane: PlaneRef::Origin(OriginPlane::XY), a: s("40"), b: s("40"), c: s("40"), d: s("0"), op: BoolOp::Add }));
     let fil = d.add_feature(FeatureKind::Fillet(EdgeOp { value: s("5"), edges: EdgeSel::AllOfBody, mode: Default::default(), prop: Default::default(), keys: vec![], extra: Default::default() }));

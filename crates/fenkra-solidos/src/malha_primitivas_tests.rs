@@ -73,6 +73,9 @@ fn perto(a: [f64; 3], b: [f64; 3], tol: f64) -> bool {
 
 #[test]
 fn caixa_com_furo_vira_planos_e_cilindro_com_volume_exato() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("caixa");
     prim(&mut d, PrimKind::Caixa, "60", "40", "20", "0", BoolOp::Add);
     let (orig, m) = malha_de(&d);
@@ -104,6 +107,9 @@ fn caixa_com_furo_vira_planos_e_cilindro_com_volume_exato() {
 
 #[test]
 fn facetado_costura_e_funde_as_faces_coplanares() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("caixa");
     prim(&mut d, PrimKind::Caixa, "30", "20", "10", "0", BoolOp::Add);
     let (orig, m) = malha_de(&d);
@@ -119,6 +125,9 @@ fn facetado_costura_e_funde_as_faces_coplanares() {
 
 #[test]
 fn cilindro_esfera_cone_e_toro_sao_reconhecidos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let casos: [(PrimKind, [&str; 4], usize, f64); 4] = [
         (PrimKind::Cilindro, ["10", "30", "0", "0"], 1, PI * 100. * 30.),
         (PrimKind::Esfera, ["12", "0", "0", "0"], 3, 4. / 3. * PI * 12f64.powi(3)),
@@ -146,6 +155,9 @@ fn cilindro_esfera_cone_e_toro_sao_reconhecidos() {
 
 #[test]
 fn caixa_arredondada_tem_filetes_cilindricos_e_cantos_esfericos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("arredondada");
     prim(&mut d, PrimKind::Caixa, "40", "40", "40", "0", BoolOp::Add);
     d.add_feature(FeatureKind::Fillet(EdgeOp { value: s("5"), edges: EdgeSel::AllOfBody, mode: Default::default(), prop: Default::default(), keys: vec![], extra: Default::default() }));
@@ -162,6 +174,9 @@ fn caixa_arredondada_tem_filetes_cilindricos_e_cantos_esfericos() {
 
 #[test]
 fn placa_de_exemplo_com_furo_arredondado_fecha_com_as_curvas_que_costuram() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let m = crate::malha_primitivas::malha_de_exemplo();
     let tol = crate::malha_primitivas::tolerancia_automatica(&m);
     let rec = crate::malha_primitivas::reconhecer(&m, tol);
@@ -177,6 +192,9 @@ fn placa_de_exemplo_com_furo_arredondado_fecha_com_as_curvas_que_costuram() {
 
 #[test]
 fn malha_sem_primitiva_fica_triangular_e_ainda_fecha() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // octaedro torto: nenhuma face cabe com outra
     let pos = vec![[0., 0., 10.], [7., 1., 0.], [-1., 6., 1.], [-8., -1., 0.], [2., -7., -1.], [0.5, 0.3, -11.]];
     let tris = vec![[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [5, 2, 1], [5, 3, 2], [5, 4, 3], [5, 1, 4]];
@@ -189,6 +207,9 @@ fn malha_sem_primitiva_fica_triangular_e_ainda_fecha() {
 
 #[test]
 fn step_ap242_do_convertido_volta_igual() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = Document::new("cil");
     prim(&mut d, PrimKind::Cilindro, "10", "30", "0", "0", BoolOp::Add);
     let (_, m) = malha_de(&d);

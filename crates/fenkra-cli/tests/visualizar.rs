@@ -7,6 +7,9 @@ use fenkra_pacote::Pacote;
 
 #[test]
 fn gera_pacote_e_pagina_conferidos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = std::env::temp_dir().join(format!("fenkra_cli_vis_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

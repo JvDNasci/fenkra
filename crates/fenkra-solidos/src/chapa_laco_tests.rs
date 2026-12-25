@@ -226,6 +226,9 @@ fn laco_de_malha_acha_o_contorno_da_face_de_topo() {
 /// recálculo falha com o limite escrito, na aba de aresta e no laço.
 #[test]
 fn aba_com_valor_fora_da_faixa_vira_erro_com_o_limite() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     for (campo, valor, trecho) in [("angle", "0", "ângulo"), ("angle", "200", "180"), ("length", "-3", "comprimento"), ("radius", "0", "raio")] {
         let mut d = placa();
         let mut a = aba([100., 25., 2.], "0", "0", false);
@@ -257,6 +260,9 @@ fn aba_com_valor_fora_da_faixa_vira_erro_com_o_limite() {
 /// vermelho (antes o recálculo aceitava ângulo 200, raio 0 e comprimento negativo).
 #[test]
 fn aba_curva_com_valor_fora_da_faixa_vira_erro_com_o_limite() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let curva = |len: &str, ang: &str, raio: Option<&str>| {
         FeatureKind::SmCurveFlange(fenkra_core::SmCurveFlange { edge: vec![[100., 0., 2.], [100., 25., 2.], [100., 50., 2.]], length: s(len), flip: false, angle: s(ang), radius: raio.map(s), side: 0, edge_key: None, so_aresta: false, reta: None })
     };

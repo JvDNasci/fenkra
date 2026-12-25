@@ -294,6 +294,9 @@ mod tests {
 
     #[test]
     fn versoes_iguais_nao_tem_diferenca() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let m = malhas(&caixa("40"));
         let s = sobrepor(&refs(&m), &refs(&m), None);
         assert!(s.e_igual(), "{} removidos, {} adicionados", s.removido.len() / 9, s.adicionado.len() / 9);
@@ -305,6 +308,9 @@ mod tests {
     /// prolongamento das quatro laterais em cada ponta (2 x 10 x (2 x 20 + 2 x 5) = 1000 mm²).
     #[test]
     fn caixa_mais_comprida_remove_as_tampas_velhas_e_acrescenta_as_pontas() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (antes, depois) = (malhas(&caixa("40")), malhas(&caixa("60")));
         let s = sobrepor(&refs(&antes), &refs(&depois), None);
         let perto = |v: f64, alvo: f64| (v - alvo).abs() / alvo < 0.3;
@@ -325,6 +331,9 @@ mod tests {
 
     #[test]
     fn caixa_mais_curta_e_o_inverso() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (antes, depois) = (malhas(&caixa("60")), malhas(&caixa("40")));
         let s = sobrepor(&refs(&antes), &refs(&depois), None);
         let perto = |v: f64, alvo: f64| (v - alvo).abs() / alvo < 0.3;
@@ -339,6 +348,9 @@ mod tests {
 
     #[test]
     fn mesma_caixa_deslocada_aparece_nos_dois_lados() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let m = malhas(&caixa("40"));
         let deslocada: Vec<(Vec<f32>, Vec<u32>)> = m.iter().map(|(p, i)| (p.chunks_exact(3).flat_map(|v| [v[0] + 100., v[1], v[2]]).collect(), i.clone())).collect();
         let s = sobrepor(&refs(&m), &refs(&deslocada), None);
@@ -349,6 +361,9 @@ mod tests {
 
     #[test]
     fn mudanca_menor_que_a_tolerancia_nao_conta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let m = malhas(&caixa("40"));
         let quase: Vec<(Vec<f32>, Vec<u32>)> = m.iter().map(|(p, i)| (p.iter().map(|x| x + 0.001).collect(), i.clone())).collect();
         assert!(sobrepor(&refs(&m), &refs(&quase), None).e_igual());
@@ -358,6 +373,9 @@ mod tests {
 
     #[test]
     fn sem_malha_nao_quebra() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let vazio = sobrepor(&[], &[], None);
         assert!(vazio.e_igual() && vazio.triangulos_comuns == 0);
         let m = malhas(&caixa("40"));

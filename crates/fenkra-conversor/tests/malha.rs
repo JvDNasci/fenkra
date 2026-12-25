@@ -84,6 +84,9 @@ fn tem_cor(doc: &Document, c: [f32; 4]) -> bool {
 
 #[test]
 fn cada_formato_volta_com_volume_caixa_e_solidos_fechados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("volume");
     let m = montagem();
     for f in IDA_E_VOLTA {
@@ -102,6 +105,9 @@ fn cada_formato_volta_com_volume_caixa_e_solidos_fechados() {
 
 #[test]
 fn cor_chega_ao_corpo_em_quem_tem_cor() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("cor");
     let m = montagem();
     for f in IDA_E_VOLTA.into_iter().filter(|f| *f != Formato::Stl) {
@@ -112,6 +118,9 @@ fn cor_chega_ao_corpo_em_quem_tem_cor() {
 
 #[test]
 fn opcao_sem_cores_tira_a_cor_da_gravacao() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("sem cor");
     let saida = OpcoesExportar { cores: false, ..Default::default() };
     for f in [Formato::Tmf, Formato::Gltf, Formato::Collada] {
@@ -122,6 +131,9 @@ fn opcao_sem_cores_tira_a_cor_da_gravacao() {
 
 #[test]
 fn estrutura_de_montagem_atravessa_quem_tem_arvore_e_a_peca_repetida_fica_uma_so() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("arvore");
     for f in COM_ARVORE {
         let i = gravar_e_ler(&montagem(), f, &dir, OpcoesExportar::default(), OpcoesImportar::default());
@@ -134,6 +146,9 @@ fn estrutura_de_montagem_atravessa_quem_tem_arvore_e_a_peca_repetida_fica_uma_so
 
 #[test]
 fn formato_sem_arvore_chega_com_as_pecas_no_lugar() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("achatado");
     let i = gravar_e_ler(&montagem(), Formato::Obj, &dir, OpcoesExportar::default(), uma_peca());
     let nomes: Vec<&str> = i.doc.collectors.iter().map(|c| c.name.as_str()).collect();
@@ -144,6 +159,9 @@ fn formato_sem_arvore_chega_com_as_pecas_no_lugar() {
 
 #[test]
 fn unidade_declarada_mantem_a_medida_e_a_nao_declarada_avisa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("unidade");
     let polegada = OpcoesExportar { unidade: UnidadeSaida::Polegada, ..Default::default() };
     for f in [Formato::Tmf, Formato::Amf, Formato::Collada] {
@@ -166,6 +184,9 @@ fn unidade_declarada_mantem_a_medida_e_a_nao_declarada_avisa() {
 
 #[test]
 fn relatorio_diz_o_que_a_malha_nao_traz() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("relatorio");
     let i = gravar_e_ler(&montagem(), Formato::Obj, &dir, OpcoesExportar::default(), uma_peca());
     assert!(i.relatorio.nao_carrega.iter().any(|n| n.modelo.contains("Geometria exata")), "{:?}", i.relatorio.nao_carrega);
@@ -176,6 +197,9 @@ fn relatorio_diz_o_que_a_malha_nao_traz() {
 
 #[test]
 fn texto_e_binario_dao_o_mesmo_volume() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("texto");
     for binario in [false, true] {
         let saida = OpcoesExportar { malha: OpcoesMalha { binario, ..Default::default() }, ..Default::default() };
@@ -195,6 +219,9 @@ fn eixo() -> Document {
 /// do que o desvio permite.
 #[test]
 fn corpus_atravessa_cada_formato_dentro_do_desvio() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("corpus");
     let saida = OpcoesExportar { malha: OpcoesMalha { desvio: 0.02, angulo: 10., ..Default::default() }, ..Default::default() };
     for doc in [eixo(), chaveta_documento(25., 40.).unwrap(), fixador_documento("iso4032", "M8", None).unwrap()] {
@@ -245,6 +272,9 @@ fn malha_para_malha_nao_passa_pelo_solido_e_mantem_a_cor_por_vertice() {
 
 #[test]
 fn step_vira_malha_pela_conversao_e_malha_vira_step() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("cruzado");
     let r = Registro::default();
     let (step, glb, volta) = (dir.join("a.step"), dir.join("a.glb"), dir.join("b.step"));
@@ -258,6 +288,9 @@ fn step_vira_malha_pela_conversao_e_malha_vira_step() {
 
 #[test]
 fn usd_e_usdz_gravam_e_o_pacote_tem_a_cena_alinhada() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("usd");
     let r = Registro::default();
     let (usda, usdz) = (arquivo(&dir, Formato::Usda), arquivo(&dir, Formato::Usdz));
@@ -279,6 +312,9 @@ fn usd_e_usdz_gravam_e_o_pacote_tem_a_cena_alinhada() {
 
 #[test]
 fn obj_com_mtl_ao_lado_e_material_que_falta_vai_para_o_relatorio() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("mtl");
     let a = arquivo(&dir, Formato::Obj);
     Registro::default().gravar(&montagem(), &a, &OpcoesExportar::default()).unwrap();
@@ -305,6 +341,9 @@ fn caminho_para_fora_da_pasta_nao_e_lido() {
 
 #[test]
 fn arquivo_cortado_ou_trocado_devolve_erro_sem_derrubar() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("cortado");
     let saida = OpcoesExportar::default();
     for f in IDA_E_VOLTA {

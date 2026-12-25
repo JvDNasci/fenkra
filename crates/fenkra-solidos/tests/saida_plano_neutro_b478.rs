@@ -20,6 +20,9 @@ fn topo(d: &mut Document) -> PlaneRef {
 
 #[test]
 fn lateral_tangente_a_filete_avisa_a_causa_com_qualquer_plano_neutro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     for nome in ["XY", "YZ", "topo"] {
         let mut d = example_document();
         let n = match nome {
@@ -38,6 +41,9 @@ fn lateral_tangente_a_filete_avisa_a_causa_com_qualquer_plano_neutro() {
 /// para a base e ganha material.
 #[test]
 fn lateral_sem_filete_aceita_saida_com_neutro_no_topo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut base = example_document();
     base.features.pop();
     let r0 = recompute(&base);

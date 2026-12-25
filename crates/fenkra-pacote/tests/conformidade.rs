@@ -146,6 +146,9 @@ fn conferir_nos_dois(arquivos: &[PathBuf]) -> Option<Vec<Value>> {
 
 #[test]
 fn os_cinco_pacotes_novos_abrem_igual_nos_dois_leitores_e_voltam_iguais() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("cinco");
     let mut arquivos = vec![];
     for (nome, p) in os_cinco(&dir) {
@@ -187,6 +190,9 @@ fn pacotes_de_referencia_gravados_abrem_nos_dois_leitores() {
 
 #[test]
 fn passos_trazem_deslocamento_lista_e_baloes_calculados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("passos");
     let f = montagem(&dir);
     let p = de_arquivo(&f, &Opcoes { analise: false, ..Default::default() }).unwrap();
@@ -237,6 +243,9 @@ fn passos_trazem_deslocamento_lista_e_baloes_calculados() {
 
 #[test]
 fn meshopt_compacta_sem_perder_nada() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("meshopt");
     let f = montagem(&dir);
     let a = Assembly::from_json(&std::fs::read_to_string(&f).unwrap()).unwrap();

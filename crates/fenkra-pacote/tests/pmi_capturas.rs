@@ -82,6 +82,9 @@ fn aresta_longa_do_topo(r: &fenkra_solidos::RecomputeResult) -> [f64; 3] {
 
 #[test]
 fn pmi_e_capturas_chegam_ao_fkv_e_a_pagina() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let d = peca_com_pmi();
     let pacote = de_peca(&d, &Opcoes::default()).unwrap();
     let bytes = pacote.bytes().unwrap();
@@ -118,6 +121,9 @@ fn pmi_e_capturas_chegam_ao_fkv_e_a_pagina() {
 
 #[test]
 fn legenda_3d_chega_com_os_campos_preenchidos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let mut d = fenkra_solidos::example_document();
     let id = d.alloc();
     d.pmi.push(Pmi {
@@ -143,6 +149,9 @@ fn legenda_3d_chega_com_os_campos_preenchidos() {
 
 #[test]
 fn arquivo_de_peca_gravado_em_disco_chega_ao_pacote() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // o caminho do `fenkra-cli visualizar`: .fkp no disco -> pacote
     let d = peca_com_pmi();
     let dir = std::env::temp_dir().join(format!("fenkra_pmi_cap_{}", std::process::id()));
@@ -159,6 +168,9 @@ fn arquivo_de_peca_gravado_em_disco_chega_ao_pacote() {
 /// desliga `visivel`; massa e volume do pacote não mudam.
 #[test]
 fn solda_leva_o_cordao_ao_pacote_sem_mexer_no_modelo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     use fenkra_core::pmi::{WeldExtra, WeldKind};
     let mut d = fenkra_solidos::example_document();
     let r = fenkra_solidos::recompute(&d);

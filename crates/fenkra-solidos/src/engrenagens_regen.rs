@@ -244,6 +244,9 @@ mod tests {
     /// entradas novas (antes, a caixa continuava a dos 20 dentes).
     #[test]
     fn reta_muda_z_e_m_pelos_parametros() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let p = ParamEngrenagem { dentes: 20, modulo: 2., largura: 8., ..Default::default() };
         let mut doc = engrenagem_documento(&p).unwrap();
         let antes = medir(&doc);
@@ -265,6 +268,9 @@ mod tests {
     /// α e x também redesenham o flanco; a cremalheira acompanha L e a interna acompanha z.
     #[test]
     fn alfa_x_cremalheira_e_interna() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let p = ParamEngrenagem { dentes: 18, modulo: 2., largura: 6., ..Default::default() };
         let mut doc = engrenagem_documento(&p).unwrap();
         mudar(&mut doc, "alpha", "25");
@@ -288,6 +294,9 @@ mod tests {
     /// do gerador.
     #[test]
     fn helicoidal_beta_muda_quantidade_de_secoes() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let p = ParamEngrenagem { tipo: TipoEngrenagem::Helicoidal, dentes: 20, modulo: 2., largura: 12., angulo_helice: 5., ..Default::default() };
         let mut doc = engrenagem_documento(&p).unwrap();
         let secoes = |d: &Document| d.features.iter().filter(|f| f.name.starts_with("Secao_")).count();
@@ -304,6 +313,9 @@ mod tests {
     /// Entrada inválida não estraga a peça: o perfil gravado fica e o motivo aparece.
     #[test]
     fn entrada_invalida_mantem_perfil_e_avisa() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let p = ParamEngrenagem { dentes: 20, modulo: 2., largura: 8., ..Default::default() };
         let mut doc = engrenagem_documento(&p).unwrap();
         let antes = medir(&engrenagem_documento(&p).unwrap());

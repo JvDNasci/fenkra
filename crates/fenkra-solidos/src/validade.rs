@@ -82,6 +82,9 @@ mod tests {
 
     #[test]
     fn corpo_invalido_vira_aviso_no_comando_que_o_gerou_e_sai_pela_api() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = caixa();
         let ext = d.features.last().unwrap().id;
         let sk = d.features[0].id;
@@ -101,6 +104,9 @@ mod tests {
     /// seguinte o reaproveita, sem refazê-lo.
     #[test]
     fn conferencia_adiada_com_comando_aberto_e_feita_ao_reaproveitar() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = caixa();
         let ext = d.features.last().unwrap().id;
         let mut cache = crate::Cache::default();

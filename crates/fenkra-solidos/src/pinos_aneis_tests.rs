@@ -64,6 +64,9 @@ fn cotas_dos_aneis_batem_com_as_fontes() {
 
 #[test]
 fn anel_externo_din471_d30_tem_coroa_de_27_9_a_34_9() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let doc = fixador_documento("din471", "Ø30", None).unwrap();
     let (vol, lo, hi) = medir(&doc);
     let (s, d3, b) = (1.5, 27.9, 3.5);
@@ -77,6 +80,9 @@ fn anel_externo_din471_d30_tem_coroa_de_27_9_a_34_9() {
 
 #[test]
 fn anel_interno_din472_d50_tem_o_externo_igual_ao_livre() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let doc = fixador_documento("din472", "Ø50", None).unwrap();
     let (vol, lo, hi) = medir(&doc);
     let (s, d3, b) = (2., 54.2, 4.6);
@@ -89,6 +95,9 @@ fn anel_interno_din472_d50_tem_o_externo_igual_ao_livre() {
 
 #[test]
 fn pino_cilindrico_din7_d6_x20() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     assert!((v("din7", "Ø6", "c") - 0.9).abs() < 1e-9 && tamanho("din7", "Ø6").unwrap().confirmado_por == 3);
     let doc = fixador_documento("din7", "Ø6", Some(20.)).unwrap();
     let (vol, lo, hi) = medir(&doc);
@@ -100,6 +109,9 @@ fn pino_cilindrico_din7_d6_x20() {
 
 #[test]
 fn pino_elastico_iso8752_d6_e_um_tubo_de_parede_1_2() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let f = familia("iso8752").unwrap();
     let t = f.tamanho("Ø6").unwrap();
     // três fontes concordam; a série de comprimentos da SPIROL vai de 14 a 70 mm
@@ -115,6 +127,9 @@ fn pino_elastico_iso8752_d6_e_um_tubo_de_parede_1_2() {
 
 #[test]
 fn cupilha_din94_d3_2_tem_hastes_e_olho() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let t = tamanho("din94", "Ø3,2").unwrap();
     assert_eq!((t.valor("dmax"), t.valor("cmax"), t.valor("b")), (Some(2.9), Some(5.8), Some(6.4)));
     assert_eq!(t.confirmado_por, 2);
@@ -131,6 +146,9 @@ fn cupilha_din94_d3_2_tem_hastes_e_olho() {
 
 #[test]
 fn hi_lok_hl18pb5_tem_l_pela_pega() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let f = familia("hl18").unwrap();
     let t = f.tamanho("HL18PB5").unwrap();
     // -3: pega 3/16 pol, L 0,500 pol; -14: pega 14/16 pol, L 1,187 pol (listas de distribuidor)
@@ -155,6 +173,9 @@ fn hi_lok_hl18pb5_tem_l_pela_pega() {
 
 #[test]
 fn colar_entra_abaixo_da_pega_maxima() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     // família de usuário (medidas nossas) com colar: Dc e hc entram no sólido
     let json = r#"{"id":"pc_teste","nome":"Pino com colar de teste","norma":"Teste B63","revisao":"1","gerador":"pino_colar","tipo":"pino_com_colar",
       "nivel":"A","licenca":"CC BY 4.0 (dados)","ilustrativo":true,

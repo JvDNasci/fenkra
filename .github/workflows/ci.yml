@@ -79,6 +79,9 @@ jobs:
         with:
           path: C:\vcpkg-fenkra\installed
           key: occt-${{ env.VCPKG_COMMIT }}-x64-windows-release
+      # sem ele o 3DM some da lista de formatos
+      - name: Baixar o openNURBS (versão fixada)
+        run: python -I scripts/baixar_opennurbs.py
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace --no-fail-fast
       # o 3MF é escrito por nós: quem diz se ele vale é a lib3mf, o leitor de referência

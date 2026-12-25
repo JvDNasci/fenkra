@@ -62,6 +62,9 @@ fn peca_de(a: &Assembly, nome: &str) -> String {
 
 #[test]
 fn peca_repetida_vira_um_documento_e_n_componentes() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("uma");
     let (_, i) = importado(&dir);
     let c = i.conjunto.as_ref().expect("conjunto");
@@ -97,6 +100,9 @@ fn peca_repetida_vira_um_documento_e_n_componentes() {
 
 #[test]
 fn cada_peca_recalcula_e_a_cor_vem_do_produto() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("peca");
     let (_, i) = importado(&dir);
     let c = i.conjunto.unwrap();
@@ -112,6 +118,9 @@ fn cada_peca_recalcula_e_a_cor_vem_do_produto() {
 
 #[test]
 fn step_com_uma_peca_embrulhada_continua_um_documento() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("embrulho");
     let arquivo = dir.join("um.step");
     let so = ProdutoXde { nome: "Só".into(), forma: Some(caixa([1., 2., 3.])), ..Default::default() };
@@ -123,6 +132,9 @@ fn step_com_uma_peca_embrulhada_continua_um_documento() {
 
 #[test]
 fn pn_pelo_motor_uma_vez_por_peca_e_a_montagem_acha_as_pecas_no_projeto() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("pn");
     let (arquivo, i) = importado(&dir);
     let mut c = i.conjunto.unwrap();
@@ -170,6 +182,9 @@ fn refeito(dir: &std::path::Path) -> ModeloNeutro {
 
 #[test]
 fn exportar_com_estrutura_devolve_produtos_e_instancias() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("estrutura");
     let m = refeito(&dir);
     let saida = dir.join("volta.step");
@@ -187,6 +202,9 @@ fn exportar_com_estrutura_devolve_produtos_e_instancias() {
 
 #[test]
 fn exportar_achatada_grava_um_produto_com_tudo_no_lugar() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let dir = pasta("achatada");
     let m = refeito(&dir);
     let o = OpcoesExportar { estrutura: Estrutura::Achatada, ..Default::default() };
