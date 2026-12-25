@@ -7,6 +7,10 @@
 
 /// (rótulo, dica em português, dica em inglês)
 pub static CAMPOS: &[(&str, &str, &str)] = &[
+    ("Altura da letra", "Altura da letra maiúscula do texto, em mm. Maior que zero; abaixo de 2 mm a gravação costuma não ficar legível.", "Height of the capital letters, in mm. Above zero; below 2 mm engraving is usually not legible."),
+    ("Posição U do texto", "Onde fica o centro do texto na horizontal do plano do sketch, em mm a partir da origem dele.", "Where the text center sits along the horizontal of the sketch plane, in mm from its origin."),
+    ("Posição V do texto", "Onde fica o centro do texto na vertical do plano do sketch, em mm a partir da origem dele.", "Where the text center sits along the vertical of the sketch plane, in mm from its origin."),
+    ("Giro do texto", "Giro do texto em volta do centro dele, em graus, no sentido anti-horário visto de frente.", "Rotation of the text around its center, in degrees, counterclockwise seen from the front."),
     ("Raio na guia 1", "Raio de curvatura da seção na guia 1. O ρ de cada seção é calculado para dar exatamente esse raio (G2 com a superfície vizinha). Maior que zero.", "Curvature radius of the section at guide 1. Each section's ρ is computed to give exactly this radius (G2 with the neighboring surface). Above zero."),
     ("Raio da boca menor", "Raio interno da boca menor do tronco, no plano do centro. Maior que zero; a boca maior precisa passar dele.", "Inner radius of the frustum's smaller mouth, in the center plane. Greater than zero; the larger mouth must exceed it."),
     ("Raio da boca maior", "Raio interno da boca maior. Precisa passar o da boca menor; igual a ele seria um cilindro, que se faz com a dobra comum. O semiângulo do cone sai da diferença dos raios e da altura.", "Inner radius of the larger mouth. It must exceed the smaller one; equal would be a cylinder, made with the plain bend. The cone half-angle comes from the radius difference and the height."),

@@ -2691,6 +2691,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     op: if c == Cmd::Groove { BoolOp::Cut } else { BoolOp::Add },
                     thin: None,
                     angle2: None,
+                    regioes: vec![],
                 })))
             }
             Cmd::Rib | Cmd::Slot => {

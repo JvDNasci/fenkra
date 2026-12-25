@@ -4271,6 +4271,43 @@ pub struct ExtrudeEnds {
     /// B493: regiões do esboço escolhidas; vazio = o perfil inteiro (contorno interno vira furo)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regioes: Vec<RegiaoEsboco>,
+    /// B616: texto que faz o papel do perfil (o sketch dá só o plano)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub texto: Option<TextoPerfil>,
+}
+
+/// B616: texto gravado (corte) ou em relevo (adição).
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct TextoPerfil {
+    pub texto: String,
+    /// "plex", "plex_negrito", "barlow" ou "mono"
+    #[serde(default = "fonte_padrao")]
+    pub fonte: String,
+    /// altura da letra maiúscula, em mm (aceita variável)
+    #[serde(default = "altura_padrao")]
+    pub altura: String,
+    /// centro do texto nas coordenadas do plano do sketch
+    #[serde(default = "zero")]
+    pub u: String,
+    #[serde(default = "zero")]
+    pub v: String,
+    /// giro em graus, anti-horário
+    #[serde(default = "zero")]
+    pub angulo: String,
+}
+
+impl Default for TextoPerfil {
+    fn default() -> Self {
+        TextoPerfil { texto: "Fenkra".into(), fonte: fonte_padrao(), altura: altura_padrao(), u: zero(), v: zero(), angulo: zero() }
+    }
+}
+
+fn fonte_padrao() -> String {
+    "plex".into()
+}
+
+fn altura_padrao() -> String {
+    "10".into()
 }
 
 /// B493: uma região fechada do esboço, onde os contornos se cruzam ou se encaixam.
@@ -4301,6 +4338,9 @@ pub struct Revolve {
     /// segundo ângulo (para o outro lado do plano do sketch)
     #[serde(default)]
     pub angle2: Option<String>,
+    /// B493: regiões do esboço escolhidas; vazio = o perfil inteiro
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regioes: Vec<RegiaoEsboco>,
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -4525,6 +4565,9 @@ pub struct EdgeOp {
 pub struct EdgeExtra {
     /// inverter por aresta (paralelo a `EdgeSel::Edges`): a 1ª medida passa para a outra face.
     /// Vazio ou mais curto que a lista = sem inversão nas que faltam.
+    /// B494: filete constante que contorna ressaltos e furos no caminho em vez de falhar ou engoli-los
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub manter: bool,
     #[serde(default)]
     pub flips: Vec<bool>,
     /// filete parcial: início e fim, em mm contados desde o começo da aresta; só as arestas

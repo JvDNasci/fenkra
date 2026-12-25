@@ -297,7 +297,7 @@ fn arquivo_com_filete(ponto: [f64; 3]) -> Arquivo {
         suprimir_se: String::new(),
         oculto: false,
         cor: None,
-        comando: Comando::Filete { raio: "3".into(), arestas: Arestas::Pontos(vec![ponto]) },
+        comando: Comando::Filete { raio: "3".into(), arestas: Arestas::Pontos(vec![ponto]), manter: false },
     });
     a
 }

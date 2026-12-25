@@ -247,6 +247,7 @@ pub mod bridge {
         /// Filete variável com pontos de controle: raio inicial, final e pares (posição 0 a 1, raio).
         fn fillet_var_t(s: &Shape, r0: f64, r1: f64, ctrl: &[f64], smooth: bool, mids: &[f64], tol: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         /// Edição direta: apaga as faces e as vizinhas se estendem (cura).
+        fn fillet_features(s: &Shape, mids: &[f64], r: f64, out: &mut Vec<f64>) -> Result<UniquePtr<Shape>>;
         fn defeature_t(s: &Shape, pts: &[f64], tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         /// Edição direta: desloca as faces pela distância ao longo da normal.
         fn face_offset_t(s: &Shape, pts: &[f64], value: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;

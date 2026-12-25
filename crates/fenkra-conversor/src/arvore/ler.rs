@@ -213,7 +213,7 @@ impl<'a> Tabela<'a> {
     fn comando(&self, d: &mut Document, id: &str, c: &Comando) -> Result<FeatureKind, ErroConv> {
         Ok(match c {
             Comando::Esboco(e) => FeatureKind::Sketch(self.esboco(d, id, e)?),
-            Comando::Extrusao { esboco, operacao: op, termino, inverter, saida, fina, direcao, regioes } => FeatureKind::Extrude(Extrude {
+            Comando::Extrusao { esboco, operacao: op, termino, inverter, saida, fina, direcao, regioes, texto } => FeatureKind::Extrude(Extrude {
                 sketch: self.achar(esboco)?,
                 op: operacao(*op),
                 extent: self.termino(termino)?,
@@ -222,9 +222,9 @@ impl<'a> Tabela<'a> {
                 thin: fina.as_ref().map(|f| f.espessura.clone()),
                 thin_side: fina.as_ref().map_or(0, |f| f.lado),
                 dir: direcao.as_ref().map(|x| self.eixo(x)).transpose()?,
-                ends: fenkra_core::ExtrudeEnds { regioes: regioes.iter().map(|p| fenkra_core::RegiaoEsboco { ponto: *p, curvas: vec![] }).collect(), ..Default::default() },
+                ends: fenkra_core::ExtrudeEnds { regioes: regioes.iter().map(|p| fenkra_core::RegiaoEsboco { ponto: *p, curvas: vec![] }).collect(), texto: texto.clone(), ..Default::default() },
             }),
-            Comando::Revolucao { esboco, eixo, angulo, angulo2, simetrico, operacao: op, fina } => FeatureKind::Revolve(Revolve {
+            Comando::Revolucao { esboco, eixo, angulo, angulo2, simetrico, operacao: op, fina, regioes } => FeatureKind::Revolve(Revolve {
                 sketch: self.achar(esboco)?,
                 axis: self.eixo(eixo)?,
                 angle: angulo.clone(),
@@ -233,29 +233,71 @@ impl<'a> Tabela<'a> {
                 thin: fina.as_ref().map(|f| f.espessura.clone()),
                 thin_side: fina.as_ref().map_or(0, |f| f.lado),
                 angle2: angulo2.clone(),
+                regioes: regioes.iter().map(|p| fenkra_core::RegiaoEsboco { ponto: *p, curvas: vec![] }).collect(),
             }),
-            Comando::Furo { esboco, forma, diametro, termino, inverter, rosca, ponta } => FeatureKind::Hole(Hole {
-                sketch: self.achar(esboco)?,
-                kind: match forma {
+            Comando::Furo { esboco, forma, diametro, termino, inverter, rosca, ponta, norma, tamanho, folga, cabeca } => {
+                let mut h = Hole {
+                    sketch: self.achar(esboco)?,
+                    kind: HoleKind::Simples,
+                    diameter: diametro.clone(),
+                    depth: self.termino(termino)?,
+                    thread: rosca.clone(),
+                    thread_modeled: false,
+                    standard: None,
+                    points: vec![],
+                    dir: None,
+                    reverse: *inverter,
+                    tip: ponta.clone(),
+                    taper: "0".into(),
+                    left_hand: false,
+                    extra: Default::default(),
+                };
+                if let Some(t) = tamanho {
+                    use fenkra_solidos::furo_norma as norm;
+                    let nome = norm::rosca_de(t).ok_or_else(|| erro(self.peca, format!("tamanho de rosca desconhecido: {t}")))?;
+                    let folga = folga.clone().unwrap_or_else(|| "normal".into());
+                    if !["fino", "normal", "folgado"].contains(&folga.as_str()) {
+                        return Err(erro(self.peca, format!("folga '{folga}' não existe: use fino, normal ou folgado")));
+                    }
+                    let sextavada = match cabeca.as_deref() {
+                        None | Some("allen") => false,
+                        Some("sextavada") => true,
+                        Some(x) => return Err(erro(self.peca, format!("cabeça '{x}' não existe: use allen ou sextavada"))),
+                    };
+                    let e = norm::Escolha { norma: norma.clone().unwrap_or_else(|| "ISO métrica grossa".into()), tamanho: nome.into(), folga, sextavada };
+                    let tipo = match forma {
+                        FormaFuro::Simples => 0,
+                        FormaFuro::Rebaixado { .. } => 1,
+                        FormaFuro::Escareado { .. } => 2,
+                        FormaFuro::Contrafurado { .. } => 4,
+                    };
+                    norm::aplicar_norma(&mut h, &e, tipo, rosca.is_some());
+                } else if norma.is_some() || folga.is_some() || cabeca.is_some() {
+                    return Err(erro(self.peca, "norma, folga e cabeça pedem o campo tamanho (ex.: \"M6\")".to_string()));
+                }
+                // o que veio escrito vale mais que a sugestão
+                let ou = |novo: &String, antes: Option<&String>| if novo.is_empty() { antes.cloned().unwrap_or_default() } else { novo.clone() };
+                let (d0, p0, a0) = match &h.kind {
+                    HoleKind::Rebaixado { diameter, depth } => (Some(diameter.clone()), Some(depth.clone()), None),
+                    HoleKind::Escareado { diameter, angle } => (Some(diameter.clone()), None, Some(angle.clone())),
+                    HoleKind::Contrafurado { diameter, depth, angle } => (Some(diameter.clone()), Some(depth.clone()), Some(angle.clone())),
+                    HoleKind::Simples => (None, None, None),
+                };
+                h.kind = match forma {
                     FormaFuro::Simples => HoleKind::Simples,
-                    FormaFuro::Rebaixado { diametro, profundidade } => HoleKind::Rebaixado { diameter: diametro.clone(), depth: profundidade.clone() },
-                    FormaFuro::Escareado { diametro, angulo } => HoleKind::Escareado { diameter: diametro.clone(), angle: angulo.clone() },
-                    FormaFuro::Contrafurado { diametro, profundidade, angulo } => HoleKind::Contrafurado { diameter: diametro.clone(), depth: profundidade.clone(), angle: angulo.clone() },
-                },
-                diameter: diametro.clone(),
-                depth: self.termino(termino)?,
-                thread: rosca.clone(),
-                thread_modeled: false,
-                standard: None,
-                points: vec![],
-                dir: None,
-                reverse: *inverter,
-                tip: ponta.clone(),
-                taper: "0".into(),
-                left_hand: false,
-                extra: Default::default(),
-            }),
-            Comando::Filete { raio, arestas } => FeatureKind::Fillet(EdgeOp { extra: Default::default(), value: raio.clone(), edges: self.arestas(arestas)?, mode: EdgeMode::Constant, prop: Default::default(), keys: vec![] }),
+                    FormaFuro::Rebaixado { diametro, profundidade } => HoleKind::Rebaixado { diameter: ou(diametro, d0.as_ref()), depth: ou(profundidade, p0.as_ref()) },
+                    FormaFuro::Escareado { diametro, angulo } => HoleKind::Escareado { diameter: ou(diametro, d0.as_ref()), angle: ou(angulo, a0.as_ref()) },
+                    FormaFuro::Contrafurado { diametro, profundidade, angulo } => HoleKind::Contrafurado { diameter: ou(diametro, d0.as_ref()), depth: ou(profundidade, p0.as_ref()), angle: ou(angulo, a0.as_ref()) },
+                };
+                if !diametro.is_empty() {
+                    h.diameter = diametro.clone();
+                }
+                if h.diameter.is_empty() {
+                    return Err(erro(self.peca, "o furo precisa de diametro ou de tamanho".to_string()));
+                }
+                FeatureKind::Hole(h)
+            }
+            Comando::Filete { raio, arestas, manter } => FeatureKind::Fillet(EdgeOp { extra: fenkra_core::EdgeExtra { manter: *manter, ..Default::default() }, value: raio.clone(), edges: self.arestas(arestas)?, mode: EdgeMode::Constant, prop: Default::default(), keys: vec![] }),
             Comando::Chanfro { distancia, arestas } => FeatureKind::Chamfer(EdgeOp { extra: Default::default(), value: distancia.clone(), edges: self.arestas(arestas)?, mode: EdgeMode::Constant, prop: Default::default(), keys: vec![] }),
             Comando::Casca { faces, espessura, para_fora, fechada } => FeatureKind::Shell(Shell { espessuras: vec![], faces: faces.clone(), thickness: espessura.clone(), outward: *para_fora, face_keys: vec![], closed: *fechada, regras: vec![] }),
             Comando::Primitiva { forma, plano, a, b, c, d: dd, operacao: op } => {

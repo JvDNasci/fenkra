@@ -24,6 +24,7 @@ fn um(id: Id, fr: &Frame, es: &EvalSketch) -> SketchViz {
         construction: es.viz.iter().filter(|(cons, _)| *cons).flat_map(|(_, p)| pares(p)).collect(),
         points: es.points.iter().map(|p| to3d(fr, *p)).collect(),
         fill: vec![],
+        regioes: crate::regioes_esboco::para_exibir(fr, es),
         dof: es.report.dof,
         converged: es.report.converged,
         link_pts: vec![],
