@@ -1,0 +1,368 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! O servidor: aceita conexões deste computador, confere a senha e opera as pastas de projeto.
+
+use crate::nomes::{nome_valido, relativo_seguro, versao_valida};
+use crate::protocolo::{escrever, ler, Pedido, Resposta};
+use crate::senha::{self, Custo};
+use crate::usuarios::{self, Limite, Papel, Usuario};
+use crate::{PORTA, SEM_CIFRA};
+use fenkra_core::Document;
+use fenkra_project::colaboracao::Publicacao;
+use fenkra_project::trava::Trava;
+use fenkra_project::{Project, INDEX};
+use serde_json::{json, Value};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+pub const PASTA_PROJETOS: &str = "projetos";
+
+#[derive(Clone)]
+pub struct Config {
+    /// pasta com `usuarios.json`, `auditoria.jsonl` e `projetos/`
+    pub dados: PathBuf,
+    pub endereco: SocketAddr,
+    /// tamanho máximo de mensagem antes e depois de entrar
+    pub maximo_anonimo: usize,
+    pub maximo: usize,
+    pub conexoes: usize,
+    pub tentativas: u32,
+    pub bloqueio: Duration,
+    /// custo do hash de comparação para usuário que não existe
+    pub custo: Custo,
+}
+
+impl Config {
+    pub fn new(dados: impl Into<PathBuf>) -> Self {
+        Config {
+            dados: dados.into(),
+            endereco: SocketAddr::from((Ipv4Addr::LOCALHOST, PORTA)),
+            maximo_anonimo: 4096,
+            maximo: 32 * 1024 * 1024,
+            conexoes: 16,
+            tentativas: 5,
+            bloqueio: Duration::from_secs(300),
+            custo: Custo::default(),
+        }
+    }
+}
+
+struct Estado {
+    config: Config,
+    limite: Mutex<Limite>,
+    /// uma conferência de senha por vez: limita memória e processador gastos por quem tenta adivinhar
+    conferencia: Mutex<String>,
+    abertas: AtomicUsize,
+}
+
+pub struct Servidor {
+    listener: TcpListener,
+    estado: Arc<Estado>,
+}
+
+impl Servidor {
+    pub fn abrir(config: Config) -> Result<Servidor, String> {
+        if !config.endereco.ip().is_loopback() {
+            return Err(SEM_CIFRA.into());
+        }
+        std::fs::create_dir_all(config.dados.join(PASTA_PROJETOS)).map_err(|e| format!("não consegui usar a pasta de dados: {e}"))?;
+        if usuarios::ler(&config.dados)?.is_empty() {
+            return Err("nenhum usuário cadastrado: crie o primeiro com `fenkra-servidor usuario <dados> <nome> admin`".into());
+        }
+        let listener = TcpListener::bind(config.endereco).map_err(|e| format!("não consegui escutar em {}: {e}", config.endereco))?;
+        let falso = senha::gerar("senha que ninguem usa", config.custo)?;
+        let limite = Limite::new(config.tentativas, config.bloqueio);
+        let estado = Estado { config, limite: Mutex::new(limite), conferencia: Mutex::new(falso), abertas: AtomicUsize::new(0) };
+        Ok(Servidor { listener, estado: Arc::new(estado) })
+    }
+
+    pub fn endereco(&self) -> std::io::Result<SocketAddr> {
+        self.listener.local_addr()
+    }
+
+    /// Atende até o programa ser encerrado.
+    pub fn servir(self) {
+        for conexao in self.listener.incoming() {
+            let Ok(mut c) = conexao else { continue };
+            let estado = self.estado.clone();
+            if estado.abertas.fetch_add(1, Ordering::SeqCst) >= estado.config.conexoes {
+                estado.abertas.fetch_sub(1, Ordering::SeqCst);
+                let _ = c.set_write_timeout(Some(Duration::from_secs(2)));
+                let _ = escrever(&mut c, &erro("servidor cheio; tente de novo em instantes"));
+                continue;
+            }
+            std::thread::spawn(move || {
+                atender(&estado, c);
+                estado.abertas.fetch_sub(1, Ordering::SeqCst);
+            });
+        }
+    }
+}
+
+fn erro(mensagem: impl Into<String>) -> Resposta {
+    Resposta { ok: false, dados: Value::Null, erro: mensagem.into() }
+}
+
+fn atender(estado: &Estado, mut c: TcpStream) {
+    let prazo = Duration::from_secs(60);
+    if c.set_read_timeout(Some(prazo)).is_err() || c.set_write_timeout(Some(prazo)).is_err() {
+        return;
+    }
+    let mut quem: Option<Usuario> = None;
+    let mut erradas = 0;
+    loop {
+        let maximo = if quem.is_some() { estado.config.maximo } else { estado.config.maximo_anonimo };
+        let corpo = match ler(&mut c, maximo, prazo) {
+            Ok(b) => b,
+            Err(e) => {
+                if e.kind() == std::io::ErrorKind::InvalidData {
+                    let _ = escrever(&mut c, &erro(e.to_string()));
+                }
+                return;
+            }
+        };
+        // o erro do serde não é repassado: ele pode citar trechos do pedido
+        let Ok(pedido) = serde_json::from_slice::<Pedido>(&corpo) else {
+            let _ = escrever(&mut c, &erro("pedido inválido"));
+            return;
+        };
+        let resposta = match pedido {
+            Pedido::Entrar { usuario, senha } => match entrar(estado, &usuario, &senha) {
+                Ok(u) => {
+                    let dados = json!({ "usuario": u.nome });
+                    quem = Some(u);
+                    Resposta { ok: true, dados, erro: String::new() }
+                }
+                Err(e) => {
+                    quem = None;
+                    erradas += 1;
+                    erro(e)
+                }
+            },
+            p => match &quem {
+                None => erro("entre com usuário e senha primeiro"),
+                Some(u) => atender_pedido(&estado.config.dados, u, p),
+            },
+        };
+        if escrever(&mut c, &resposta).is_err() || erradas >= 3 {
+            return;
+        }
+    }
+}
+
+fn atender_pedido(dados: &Path, u: &Usuario, p: Pedido) -> Resposta {
+    let (operacao, alvo) = descrever(&p);
+    let r = executar(dados, u, p);
+    if let Err(e) = usuarios::auditar(dados, &u.nome, operacao, &alvo, r.is_ok()) {
+        eprintln!("aviso: não consegui gravar a auditoria: {e}");
+    }
+    match r {
+        Ok(dados) => Resposta { ok: true, dados, erro: String::new() },
+        Err(e) => erro(e),
+    }
+}
+
+fn entrar(estado: &Estado, nome: &str, senha_dada: &str) -> Result<Usuario, String> {
+    let falso = estado.conferencia.lock().unwrap_or_else(|e| e.into_inner());
+    let dados = &estado.config.dados;
+    let usuario = usuarios::ler(dados)?.into_iter().find(|u| u.nome.to_lowercase() == nome.to_lowercase());
+    // nomes que não existem dividem a mesma contagem e nunca aparecem na auditoria
+    let chave = usuario.as_ref().map(|u| u.nome.clone()).unwrap_or_else(|| "?".into());
+    let mut limite = estado.limite.lock().unwrap_or_else(|e| e.into_inner());
+    if !limite.permitido(&chave) {
+        return Err("muitas tentativas erradas; espere alguns minutos".into());
+    }
+    let confere = senha::conferir(senha_dada, usuario.as_ref().map_or(falso.as_str(), |u| u.senha.as_str()));
+    let r = match usuario {
+        Some(u) if confere => {
+            limite.acertou(&chave);
+            Ok(u)
+        }
+        _ => {
+            limite.falhou(&chave);
+            Err("usuário ou senha incorretos".to_string())
+        }
+    };
+    if let Err(e) = usuarios::auditar(dados, &chave, "entrar", "", r.is_ok()) {
+        eprintln!("aviso: não consegui gravar a auditoria: {e}");
+    }
+    r
+}
+
+/// Nome da operação e alvo para a auditoria (sem conteúdo nem comentário).
+fn descrever(p: &Pedido) -> (&'static str, String) {
+    use Pedido::*;
+    match p {
+        Entrar { .. } => ("entrar", String::new()),
+        Projetos => ("projetos", String::new()),
+        CriarProjeto { projeto } => ("criar_projeto", projeto.clone()),
+        Documentos { projeto } => ("documentos", projeto.clone()),
+        Historico { projeto, id } => ("historico", format!("{projeto}/{id}")),
+        Enviar { projeto, id, .. } => ("enviar", format!("{projeto}/{}", id.map_or("novo".into(), |i| i.to_string()))),
+        Baixar { projeto, id, .. } => ("baixar", format!("{projeto}/{id}")),
+        Reservar { projeto, id } => ("reservar", format!("{projeto}/{id}")),
+        Soltar { projeto, id, .. } => ("soltar", format!("{projeto}/{id}")),
+        Liberar { projeto, id, .. } => ("liberar", format!("{projeto}/{id}")),
+        Presenca { projeto, .. } => ("presenca", projeto.clone()),
+        SairPresenca { projeto, .. } => ("sair_presenca", projeto.clone()),
+    }
+}
+
+fn pasta(dados: &Path, u: &Usuario, projeto: &str) -> Result<PathBuf, String> {
+    nome_valido(projeto)?;
+    if !u.pode_ver(projeto) {
+        return Err("você não tem acesso a este projeto".into());
+    }
+    Ok(dados.join(PASTA_PROJETOS).join(projeto))
+}
+
+fn abrir(dados: &Path, u: &Usuario, projeto: &str) -> Result<Project, String> {
+    let raiz = pasta(dados, u, projeto)?;
+    if !raiz.join(INDEX).is_file() {
+        return Err("projeto não encontrado".into());
+    }
+    let mut p = Project::open(&raiz).map_err(|e| e.to_string())?;
+    if p.index.documents.iter().any(|d| !relativo_seguro(&d.file)) {
+        return Err("o índice deste projeto aponta para fora da pasta; o servidor não vai abri-lo".into());
+    }
+    p.autor = u.nome.clone();
+    p.papeis = match u.papel {
+        Papel::Leitor => vec![],
+        Papel::Projetista => vec!["projetista".into()],
+        Papel::Admin => vec!["projetista".into(), "aprovador".into()],
+    };
+    Ok(p)
+}
+
+fn pode_escrever(u: &Usuario) -> Result<(), String> {
+    match u.papel {
+        Papel::Leitor => Err("seu acesso é só de leitura".into()),
+        _ => Ok(()),
+    }
+}
+
+fn executar(dados: &Path, u: &Usuario, pedido: Pedido) -> Result<Value, String> {
+    let texto = |e: fenkra_project::ProjectError| e.to_string();
+    match pedido {
+        Pedido::Entrar { .. } => Err("a conexão já está autenticada".into()),
+        Pedido::Projetos => {
+            let mut nomes: Vec<String> = std::fs::read_dir(dados.join(PASTA_PROJETOS))
+                .map_err(|e| e.to_string())?
+                .flatten()
+                .filter(|e| e.path().join(INDEX).is_file())
+                .filter_map(|e| e.file_name().into_string().ok())
+                .filter(|n| u.pode_ver(n))
+                .collect();
+            nomes.sort();
+            Ok(json!(nomes))
+        }
+        Pedido::CriarProjeto { projeto } => {
+            pode_escrever(u)?;
+            let raiz = pasta(dados, u, &projeto)?;
+            let _t = Trava::obter(dados).map_err(|e| e.to_string())?;
+            if raiz.exists() {
+                return Err("já existe um projeto com este nome".into());
+            }
+            Project::create(&raiz, &projeto).map_err(texto)?;
+            Ok(json!({ "projeto": projeto }))
+        }
+        Pedido::Documentos { projeto } => {
+            let p = abrir(dados, u, &projeto)?;
+            let reservas = p.reservas().map_err(texto)?;
+            let lista: Vec<Value> = p
+                .index
+                .documents
+                .iter()
+                .map(|d| {
+                    json!({
+                        "id": d.id, "pn": d.pn, "nome": d.name, "estado": d.state.label(),
+                        "versao": d.versions.last().map(|v| v.hash.clone()),
+                        "revisao": d.current_revision().map(|r| r.label.clone()),
+                        "reservado_por": reservas.get(&d.id).map(|r| r.quem.clone()),
+                    })
+                })
+                .collect();
+            Ok(json!(lista))
+        }
+        Pedido::Historico { projeto, id } => {
+            let p = abrir(dados, u, &projeto)?;
+            let d = p.entry(id).map_err(texto)?;
+            Ok(json!({ "versoes": d.versions, "revisoes": d.revisions }))
+        }
+        Pedido::Enviar { projeto, id, base, conteudo, nota } => {
+            pode_escrever(u)?;
+            let doc = Document::from_json(&conteudo).map_err(|_| "o arquivo enviado não é uma peça do Fenkra".to_string())?;
+            let mut p = abrir(dados, u, &projeto)?;
+            match id {
+                Some(id) => {
+                    let base = base.ok_or("diga de qual versão você partiu (baixe o documento antes de enviar)")?;
+                    let r = p.publicar(id, &doc, &base, &nota).map_err(texto)?;
+                    Ok(match r {
+                        Publicacao::Gravada { id, hash } => json!({ "situacao": "gravada", "id": id, "versao": hash }),
+                        Publicacao::SemMudanca { id, hash } => json!({ "situacao": "sem_mudanca", "id": id, "versao": hash }),
+                        Publicacao::Conflito { autor, .. } => {
+                            return Err(format!(
+                                "conflito: {autor} enviou uma versão depois da que você baixou. Nada foi gravado e o seu arquivo continua com você; \
+                                 baixe a versão atual com outro nome, refaça a sua mudança nela e envie de novo"
+                            ))
+                        }
+                    })
+                }
+                None => {
+                    let _t = Trava::obter(&p.root).map_err(|e| e.to_string())?;
+                    p.recarregar().map_err(texto)?;
+                    if let Some(d) = p.index.documents.iter().find(|d| !doc.uid.esta_vazio() && d.uid == doc.uid.0) {
+                        return Err(format!("este documento já está no projeto com o número {}; baixe-o e envie como nova versão", d.id));
+                    }
+                    let id = p.add_document(doc).map_err(texto)?;
+                    let versao = p.entry(id).map_err(texto)?.versions.last().map(|v| v.hash.clone());
+                    Ok(json!({ "situacao": "gravada", "id": id, "versao": versao }))
+                }
+            }
+        }
+        Pedido::Baixar { projeto, id, versao } => {
+            let p = abrir(dados, u, &projeto)?;
+            let d = p.entry(id).map_err(texto)?;
+            let hash = versao.or_else(|| d.versions.last().map(|v| v.hash.clone())).ok_or("o documento não tem versão")?;
+            versao_valida(&hash)?;
+            if !d.versions.iter().any(|v| v.hash == hash) {
+                return Err("esta versão não é deste documento".into());
+            }
+            let conteudo = std::fs::read_to_string(p.root.join(".versoes").join(format!("{hash}.fkp"))).map_err(|e| format!("versão ilegível: {e}"))?;
+            Ok(json!({ "conteudo": conteudo, "versao": hash, "nome": d.name }))
+        }
+        Pedido::Reservar { projeto, id } => {
+            pode_escrever(u)?;
+            abrir(dados, u, &projeto)?.reservar(id).map_err(texto)?;
+            Ok(json!({ "reservado_por": u.nome }))
+        }
+        Pedido::Soltar { projeto, id, forcar } => {
+            pode_escrever(u)?;
+            if forcar && u.papel != Papel::Admin {
+                return Err("só o administrador solta a reserva de outra pessoa".into());
+            }
+            abrir(dados, u, &projeto)?.soltar_reserva(id, forcar).map_err(texto)?;
+            Ok(Value::Null)
+        }
+        Pedido::Liberar { projeto, id, comentario } => {
+            pode_escrever(u)?;
+            let letra = abrir(dados, u, &projeto)?.release(id, &comentario).map_err(texto)?;
+            Ok(json!({ "revisao": letra }))
+        }
+        // quem só lê também aparece: saber que alguém está olhando é o objetivo
+        Pedido::Presenca { projeto, id, estacao, ramo } => {
+            let p = abrir(dados, u, &projeto)?;
+            let lista = match id {
+                Some(id) => p.marcar_presenca(id, &estacao, &ramo).map_err(texto)?,
+                None => p.presentes(),
+            };
+            Ok(json!(lista))
+        }
+        Pedido::SairPresenca { projeto, estacao } => {
+            abrir(dados, u, &projeto)?.sair_presenca(&estacao).map_err(texto)?;
+            Ok(Value::Null)
+        }
+    }
+}

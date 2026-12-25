@@ -1582,6 +1582,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "fenkra-servidor"
+version = "0.1.0-alpha.44"
+dependencies = [
+ "blake3",
+ "fenkra-core",
+ "fenkra-project",
+ "getrandom 0.3.4",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fenkra-simulacao"
 version = "0.1.0-alpha.44"
 dependencies = [

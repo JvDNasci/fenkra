@@ -14,6 +14,7 @@
 //! - **Liberar revisão** marca a versão atual com uma letra e a congela (RF-GPR-011).
 
 pub mod arvore_produto;
+pub mod colaboracao;
 pub mod comparacao;
 pub mod copia_projeto;
 pub mod diario;
@@ -27,6 +28,7 @@ mod links_externos_testes;
 mod malha_pacote_testes;
 pub mod pacote;
 pub mod plano;
+pub mod presenca;
 pub mod pn;
 pub mod qualidade_modelo;
 pub mod qualidade_projeto;
@@ -36,6 +38,7 @@ pub mod relacoes;
 pub mod salvar_como;
 pub mod seguro;
 pub mod sobreposicao;
+pub mod trava;
 pub mod visualizacao;
 
 use fenkra_core::formato::{preparar, Tipo, APP_VERSION};
@@ -189,6 +192,19 @@ pub struct Project {
     /// papéis de quem opera (B265): decidem quais transições do ciclo estão liberadas. Numa estação
     /// local sem controle de acesso o usuário acumula os papéis padrão.
     pub papeis: Vec<String>,
+    /// resumo do índice como foi lido ou gravado por último: se o disco mudou, outra pessoa gravou
+    lido: std::sync::Mutex<String>,
+}
+
+fn resumo(s: &str) -> String {
+    blake3::hash(s.as_bytes()).to_hex().to_string()
+}
+
+/// Identidade do conteúdo de um documento. A versão do programa não entra: atualizar o Fenkra e
+/// salvar sem editar não cria versão nova nem "suja" uma revisão liberada.
+pub(crate) fn identidade(json: &str) -> String {
+    let sem_app: String = json.lines().filter(|l| !l.trim_start().starts_with("\"app_version\"")).collect::<Vec<_>>().join("\n");
+    blake3::hash(sem_app.as_bytes()).to_hex()[..16].to_string()
 }
 
 fn papeis_padrao() -> Vec<String> {
@@ -260,6 +276,7 @@ impl Project {
             aviso_formato: None,
             autor: autor_do_sistema(),
             papeis: papeis_padrao(),
+            lido: Default::default(),
         };
         p.save_index()?;
         Ok(p)
@@ -271,7 +288,7 @@ impl Project {
         let s = std::fs::read_to_string(root.join(INDEX))?;
         let prep = preparar(Tipo::Indice, &s)?;
         let aviso_formato = prep.aviso(Tipo::Indice);
-        Ok(Project { root: root.into(), index: serde_json::from_value(prep.valor)?, aviso_formato, autor: autor_do_sistema(), papeis: papeis_padrao() })
+        Ok(Project { root: root.into(), index: serde_json::from_value(prep.valor)?, aviso_formato, autor: autor_do_sistema(), papeis: papeis_padrao(), lido: resumo(&s).into() })
     }
 
     fn pode_gravar(&self) -> PResult<()> {
@@ -285,7 +302,37 @@ impl Project {
         self.pode_gravar()?;
         let mut index = self.index.clone();
         index.app_version = APP_VERSION.into();
-        gravar_atomico(&self.root.join(INDEX), serde_json::to_string_pretty(&index)?.as_bytes())?;
+        let _t = trava::Trava::obter(&self.root)?;
+        let caminho = self.root.join(INDEX);
+        let mut lido = self.lido.lock().unwrap_or_else(|e| e.into_inner());
+        if !lido.is_empty() && std::fs::read_to_string(&caminho).is_ok_and(|s| resumo(&s) != *lido) {
+            return Err(ProjectError::Recusado("outra pessoa gravou neste projeto; reabra o projeto e repita a alteração".into()));
+        }
+        let texto = serde_json::to_string_pretty(&index)?;
+        gravar_atomico(&caminho, texto.as_bytes())?;
+        *lido = resumo(&texto);
+        Ok(())
+    }
+
+    /// Executa uma alteração com o projeto travado e o índice em dia com o disco (B215).
+    pub(crate) fn exclusivo<T>(&mut self, f: impl FnOnce(&mut Self) -> PResult<T>) -> PResult<T> {
+        let t = trava::Trava::obter(&self.root)?;
+        if t.primeira() {
+            self.recarregar()?;
+        }
+        f(self)
+    }
+
+    /// Relê o índice se outra pessoa o gravou desde a última leitura.
+    pub fn recarregar(&mut self) -> PResult<()> {
+        let Ok(s) = std::fs::read_to_string(self.root.join(INDEX)) else { return Ok(()) };
+        if *self.lido.lock().unwrap_or_else(|e| e.into_inner()) == resumo(&s) {
+            return Ok(());
+        }
+        let novo = Project::open(&self.root)?;
+        self.index = novo.index;
+        self.aviso_formato = novo.aviso_formato;
+        self.lido = novo.lido;
         Ok(())
     }
 
@@ -413,7 +460,11 @@ impl Project {
 
     /// Como [`Project::add_document`], com o arquivo de trabalho (relativo à raiz) e a nota da primeira
     /// versão dados; `None` usa `pecas/<id>.fkp`. A cópia para o projeto (B445) guarda o nome do arquivo.
-    pub(crate) fn adicionar(&mut self, mut doc: Document, arquivo: Option<String>, nota: &str) -> PResult<u64> {
+    pub(crate) fn adicionar(&mut self, doc: Document, arquivo: Option<String>, nota: &str) -> PResult<u64> {
+        self.exclusivo(|p| p.adicionar_travado(doc, arquivo, nota))
+    }
+
+    fn adicionar_travado(&mut self, mut doc: Document, arquivo: Option<String>, nota: &str) -> PResult<u64> {
         self.pode_gravar()?;
         let consome_pn = doc.props.pn.is_empty();
         let mut seq_usada = 0;
@@ -466,7 +517,12 @@ impl Project {
 
     /// Como [`Project::save`], com um comentário livre gravado na versão nova (B25).
     pub fn save_comentado(&mut self, id: u64, doc: &Document, note: &str, comentario: &str) -> PResult<()> {
+        self.exclusivo(|p| p.save_travado(id, doc, note, comentario))
+    }
+
+    fn save_travado(&mut self, id: u64, doc: &Document, note: &str, comentario: &str) -> PResult<()> {
         self.pode_gravar()?;
+        self.conferir_reserva(id)?;
         let antes = self.entry(id)?.clone();
         match self.save_interno(id, doc, note, comentario) {
             Ok(()) => Ok(()),
@@ -499,10 +555,7 @@ impl Project {
         } else {
             doc.to_json()
         };
-        // a versão do programa não faz parte da identidade do conteúdo: atualizar o Fenkra e salvar
-        // sem editar não cria versão nova nem "suja" uma revisão liberada
-        let sem_app: String = json.lines().filter(|l| !l.trim_start().starts_with("\"app_version\"")).collect::<Vec<_>>().join("\n");
-        let hash = blake3::hash(sem_app.as_bytes()).to_hex()[..16].to_string();
+        let hash = identidade(&json);
         let vpath = self.root.join(VERSIONS).join(format!("{hash}.fkp"));
         if !vpath.exists() {
             gravar_atomico(&vpath, json.as_bytes())?;
@@ -546,7 +599,12 @@ impl Project {
     /// Restaura a versão `numero` (a partir de 1): o conteúdo antigo vira o documento de trabalho e
     /// uma versão **nova** aponta para ele. Nenhuma versão anterior é alterada ou apagada (B25).
     pub fn restaurar_versao(&mut self, id: u64, numero: usize, motivo: &str) -> PResult<()> {
+        self.exclusivo(|p| p.restaurar_travado(id, numero, motivo))
+    }
+
+    fn restaurar_travado(&mut self, id: u64, numero: usize, motivo: &str) -> PResult<()> {
         self.pode_gravar()?;
+        self.conferir_reserva(id)?;
         let antes = self.entry(id)?.clone();
         let alvo = antes.versions.get(numero.wrapping_sub(1)).cloned().ok_or(ProjectError::NotFound)?;
         if antes.versions.last().map(|v| v.hash == alvo.hash).unwrap_or(false) {
@@ -652,7 +710,12 @@ impl Project {
     /// da tabela, sem o papel exigido ou sem motivo (quando a regra pede) é recusada com a razão.
     /// Liberar não passa por aqui: [`Project::liberar`] confere a lista e cria a letra.
     pub fn transicionar(&mut self, id: u64, para: DocState, motivo: &str) -> PResult<()> {
+        self.exclusivo(|p| p.transicionar_travado(id, para, motivo))
+    }
+
+    fn transicionar_travado(&mut self, id: u64, para: DocState, motivo: &str) -> PResult<()> {
         self.pode_gravar()?;
+        self.conferir_reserva(id)?;
         if para == DocState::Liberado {
             return Err(ProjectError::Recusado("para liberar use Liberar revisão: ela roda a lista de conferência e cria a letra".into()));
         }
@@ -761,7 +824,12 @@ impl Project {
     /// a transição para `Liberado` precisa existir na tabela para o papel do usuário e a lista de
     /// conferência não pode ter falha (B265). A letra segue o esquema de revisão do ciclo.
     pub fn liberar(&mut self, id: u64, comment: &str, ext: &estados::Externos) -> PResult<String> {
+        self.exclusivo(|p| p.liberar_travado(id, comment, ext))
+    }
+
+    fn liberar_travado(&mut self, id: u64, comment: &str, ext: &estados::Externos) -> PResult<String> {
         self.pode_gravar()?;
+        self.conferir_reserva(id)?;
         if !self.entry(id)?.dirty_since_release() {
             return Err(ProjectError::NothingToRelease);
         }
