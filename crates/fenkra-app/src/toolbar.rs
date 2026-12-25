@@ -30,6 +30,8 @@ pub enum Act {
     Normal,
     Ortho,
     HiddenEnv,
+    /// B611: liga e desliga o corte 3D
+    Corte3d,
     /// B526: mostra ou esconde a origem (planos e eixos), gravado no documento
     Origem,
     Settings,
@@ -670,6 +672,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("ocultos", "Trocar espaço", "Trocar o espaço visível  (Shift+H)", "Mostra só os itens ocultos, para trazer de volta o que precisar. Clique de novo para voltar. Nada é apagado.", HiddenEnv)),
             One(it("aparencia", "Material", "Aplicar material", "Aplica um material pronto (cor e acabamento) à seleção: faces, comandos, corpos e superfícies.", MaterialMenu)),
             One(it("origem", "Origem", "Mostrar ou esconder a origem  (Alt+O)", "Liga ou desliga os três planos e os eixos da origem de uma vez. A escolha fica gravada no arquivo; esconder não apaga nada.", Origem)),
+            One(it("corte3d", "Corte 3D", "Corte 3D da vista  (Shift+X)", "Corta a peça ou a montagem por um plano arrastável, com a face tampada e hachurada, para ver e medir por dentro. A geometria não muda.", Corte3d)),
             One(it("ortho", "Ortogonal", "Projeção ortogonal  (O)", "Perspectiva ou projeção ortogonal (ideal para sketches).", Ortho)),
             One(it("render", "Render", "Render: imagem e filme", "Fotografa e filma a peça ou a montagem com luz de estúdio, materiais físicos e câmera. Sai em PNG, JPEG, GIF ou MP4.", Cmd(C::Render))),
         ],
@@ -754,6 +757,7 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::SkAutoDims => s.auto_dims,
         Act::HiddenEnv => st.hidden_env,
         Act::Origem => st.origem_oculta,
+        Act::Corte3d => crate::corte3d::aberto(),
         Act::Display(m) => s.display == m,
         Act::Verificar => crate::verificar_ui::aberto(),
         Act::Sim(crate::simulacao_ui::AcaoSim::Estudo) => crate::simulacao_ui::aberto(),

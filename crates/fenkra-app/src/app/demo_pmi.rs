@@ -87,7 +87,7 @@ impl App {
                 novo(d, PmiKind::TitleBlock { template: TITLE_TEMPLATE.into() }, vec![[60., 35., 8.]], [50., -60., 0.], "", "Legenda 1");
                 for k in 1..=3u64 {
                     let id = d.alloc();
-                    d.pmi_captures.push(PmiCapture { id, name: format!("Captura {k}"), view: fenkra_core::NamedView { name: String::new(), target: [0., 0., 5.], yaw: -0.5 * k as f64, pitch: 0.8, dist: 200., ortho: false }, shown: if k == 1 { vec![a] } else { vec![a, b] }, hidden: vec![], with_model: false });
+                    d.pmi_captures.push(PmiCapture { id, name: format!("Captura {k}"), view: fenkra_core::NamedView { name: String::new(), target: [0., 0., 5.], yaw: -0.5 * k as f64, pitch: 0.8, dist: 200., ortho: false, corte: None }, shown: if k == 1 { vec![a] } else { vec![a, b] }, hidden: vec![], with_model: false });
                 }
                 *self.multi.borrow_mut() = vec![a, b];
                 a

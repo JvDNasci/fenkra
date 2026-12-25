@@ -2366,7 +2366,7 @@ pub fn tree_section(app: &mut App, ui: &mut egui::Ui, com_pmi: bool, com_captura
         command(app, i);
     }
     if let Some((i, k)) = cap_act {
-        let view = app.camera_get().map(|c| fenkra_core::NamedView { name: String::new(), target: c.target, yaw: c.yaw, pitch: c.pitch, dist: c.dist, ortho: c.ortho });
+        let view = app.camera_get().map(|c| fenkra_core::NamedView { name: String::new(), target: c.target, yaw: c.yaw, pitch: c.pitch, dist: c.dist, ortho: c.ortho, corte: None });
         let shown: Vec<Id> = list(app).iter().filter(|p| p.visible).map(|p| p.id).collect();
         let hidden = hidden_now(app);
         match k {

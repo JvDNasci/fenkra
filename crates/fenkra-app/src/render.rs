@@ -240,7 +240,8 @@ struct MOut {
 @fragment fn fs_mesh(i: MOut) -> @location(0) vec4<f32> {
     // derivadas antes de qualquer desvio dependente do pixel (exigência de uniformidade do WGSL)
     let g = cross(dpdx(i.wp), dpdy(i.wp));
-    if (cortado(i.wp)) { discard; }
+    // B611: rugosidade + 2 marca a peça que não corta
+    if (i.mat.x < 1.5 && cortado(i.wp)) { discard; }
     return cor_da_face(i, g, true);
 }
 
@@ -272,7 +273,7 @@ fn cor_da_face(i: MOut, g: vec3<f32>, efeitos: bool) -> vec4<f32> {
 
     var base = i.col.rgb;
     if (i.mat.w > 0.5) { base = base * triplanar(i32(i.mat.w + 0.5) - 1, i.wp, normalize(i.n)); }
-    let rough = i.mat.x;
+    let rough = select(i.mat.x, i.mat.x - 2.0, i.mat.x > 1.5);
     let metal = i.mat.y;
     var alpha = i.mat.z * i.col.a;
 
@@ -425,6 +426,8 @@ struct LOut { @builtin(position) clip: vec4<f32>, @location(0) col: vec4<f32>, @
     var p = u.view_proj * vec4<f32>(v.pos, 1.0);
     p.z = p.z - u.params.w;  // arestas ≈ 1 px à frente das faces coincidentes, em qualquer distância
     o.clip = p; o.col = v.col; o.wp = v.pos;
+    // B611: vermelho + 2 marca a linha de peça que não corta: o ponto de teste vai para o lado visível
+    if (o.col.r > 1.5) { o.col.r = o.col.r - 2.0; o.wp = -u.secao.xyz * 1e9; }
     return o;
 }
 // ---------- cópias da montagem: a malha é a do protótipo e a posição vem por cópia (B125)
@@ -446,6 +449,7 @@ fn posto(i: IIn, p: vec4<f32>) -> vec3<f32> { return vec3<f32>(dot(i.m0, p), dot
     var p = u.view_proj * vec4<f32>(w, 1.0);
     p.z = p.z - u.params.w;
     o.clip = p; o.col = i.aresta; o.wp = w;
+    if (o.col.r > 1.5) { o.col.r = o.col.r - 2.0; o.wp = -u.secao.xyz * 1e9; }
     return o;
 }
 // ---------- B139: passadas só de profundidade (mapa de sombra e profundidade para a oclusão)
@@ -515,7 +519,7 @@ fn cor_do_chao() -> vec3<f32> {
 }
 // a profundidade da câmera respeita o corte da prévia, senão a parte cortada fecharia os cantos
 @fragment fn fs_corte(i: MOut) -> @location(0) vec4<f32> {
-    if (cortado(i.wp)) { discard; }
+    if (i.mat.x < 1.5 && cortado(i.wp)) { discard; }
     return empacotar(i.clip.z);
 }
 @fragment fn fs_line(i: LOut) -> @location(0) vec4<f32> {
@@ -975,6 +979,7 @@ pub struct Viewport {
     /// contagens de amostras que a placa aceita para cor e profundidade (sempre inclui 1)
     suportadas: Vec<u32>,
     wb: Buf,
+    tampa: Option<((wgpu::Buffer, u32), (wgpu::Buffer, u32))>,
     /// faixas das linhas (B599); `None` = placa sem armazenamento no vértice (linhas de 1 px)
     fitas: Option<crate::linhas::Fitas>,
     /// triângulos curvos da cena plana, para o contorno
@@ -998,6 +1003,8 @@ pub struct Viewport {
     pub bounds: Option<(Vec3, Vec3)>,
     /// a última cena passou do maior buffer que a placa aceita e ficou sem as faces
     pub cena_grande: bool,
+    /// quantas cenas já subiram (B611: a tampa do corte é refeita quando muda)
+    pub montagens: u64,
     /// cópias da montagem na placa (B125)
     pub inst: crate::instancias::Instanciador,
     /// último movimento de câmera (órbita, pan, zoom, animação) para "Simplificar ao girar"
@@ -1470,6 +1477,7 @@ impl Viewport {
             suportadas: amostras_suportadas(rs),
             ultimo_giro: None,
             wb: None,
+            tampa: None,
             ubuf,
             bind,
             textures,
@@ -1487,6 +1495,7 @@ impl Viewport {
             last: None,
             scene_gen: 0,
             cena_grande: false,
+            montagens: 0,
             inst,
             bounds: None,
             bgl,
@@ -1527,12 +1536,21 @@ impl Viewport {
         self.last = None;
     }
 
+    /// B611: faces e linhas da tampa do corte (vazias: sem tampa). Fora da cena para arrastar o plano
+    /// sem remontar o modelo.
+    pub fn set_tampa(&mut self, rs: &egui_wgpu::RenderState, faces: &[MeshVertex], linhas: &[LineVertex]) {
+        let mk = |data: &[u8]| rs.device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("tampa"), contents: data, usage: wgpu::BufferUsages::VERTEX });
+        self.tampa = (!faces.is_empty() && !linhas.is_empty()).then(|| ((mk(bytemuck::cast_slice(faces)), faces.len() as u32), (mk(bytemuck::cast_slice(linhas)), linhas.len() as u32)));
+        self.scene_gen += 1;
+    }
+
     pub fn set_scene(&mut self, rs: &egui_wgpu::RenderState, s: &Scene) {
         let dev = &rs.device;
         let mk = |data: &[u8], usage| dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: None, contents: data, usage });
         let lines = |v: &Vec<LineVertex>| (!v.is_empty()).then(|| (mk(bytemuck::cast_slice(v), wgpu::BufferUsages::VERTEX), v.len() as u32));
         // além do que a placa aceita, criar o buffer derruba o programa: a cena fica sem as faces e avisa
         let cabe = (std::mem::size_of_val(s.mesh.as_slice()) as u64) <= dev.limits().max_buffer_size;
+        self.montagens += 1;
         self.cena_grande = !cabe || self.inst.grande_demais;
         self.inst.definir(s.lotes.clone(), s.tangentes);
         self.vb = (!s.indices.is_empty() && cabe).then(|| {
@@ -1719,6 +1737,7 @@ impl Viewport {
             pass.draw(0..3, 0..1);
 
             let m = style.mode;
+            let tampa = style.secao.is_some() && !matches!(m, DisplayMode::Arame | DisplayMode::RaioX);
             let faces = !matches!(m, DisplayMode::Arame);
             let edges_always = matches!(m, DisplayMode::Arame | DisplayMode::RaioX);
             let edges = match m {
@@ -1754,6 +1773,15 @@ impl Viewport {
             if faces {
                 pass.set_pipeline(if m == DisplayMode::RaioX { &p.xray_i } else { mesh_i });
                 self.inst.faces(&mut pass);
+            }
+            // B611: a face cortada, tampada e hachurada
+            if let (true, Some((tris, linhas))) = (tampa, &self.tampa) {
+                pass.set_pipeline(&p.mesh);
+                pass.set_vertex_buffer(0, tris.0.slice(..));
+                pass.draw(0..tris.1, 0..1);
+                pass.set_pipeline(&p.line);
+                pass.set_vertex_buffer(0, linhas.0.slice(..));
+                pass.draw(0..linhas.1, 0..1);
             }
             if contato.is_some() {
                 pass.set_pipeline(&p.contato);

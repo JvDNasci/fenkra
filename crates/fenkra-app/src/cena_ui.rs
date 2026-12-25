@@ -54,7 +54,7 @@ pub fn fechar() {
 
 /// Vista salva com a câmera de agora.
 pub fn vista_de(nome: String, c: &Camera) -> NamedView {
-    NamedView { name: nome, target: c.target.to_array().map(|v| v as f64), yaw: c.yaw as f64, pitch: c.pitch as f64, dist: c.dist as f64, ortho: c.ortho }
+    NamedView { name: nome, target: c.target.to_array().map(|v| v as f64), yaw: c.yaw as f64, pitch: c.pitch as f64, dist: c.dist as f64, ortho: c.ortho, corte: None }
 }
 
 /// Câmera exata de uma vista salva (sem reenquadrar: a câmera da cena é a mesma das imagens de passo).

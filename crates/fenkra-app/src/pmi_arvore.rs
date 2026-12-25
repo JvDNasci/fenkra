@@ -44,7 +44,7 @@ pub fn criar_captura(app: &mut App, com_modelo: bool) {
         app.toast(tr("Abra uma vista para capturar").to_string(), true);
         return;
     };
-    let view = fenkra_core::NamedView { name: String::new(), target: c.target, yaw: c.yaw, pitch: c.pitch, dist: c.dist, ortho: c.ortho };
+    let view = fenkra_core::NamedView { name: String::new(), target: c.target, yaw: c.yaw, pitch: c.pitch, dist: c.dist, ortho: c.ortho, corte: None };
     let shown: Vec<Id> = crate::pmi_ui::list(app).iter().filter(|p| p.visible).map(|p| p.id).collect();
     let hidden = if com_modelo { crate::pmi_ui::oculto_agora(app) } else { vec![] };
     let id = Id(app.next_pmi_id());
