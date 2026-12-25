@@ -611,29 +611,91 @@ static TopTools_ListOfShape ferramentas(const TopoDS_Shape& s) {
     return l;
 }
 
-static std::unique_ptr<BRepAlgoAPI_BooleanOperation> rodar_booleana(const TopoDS_Shape& a, const TopoDS_Shape& b, uint8_t op) {
+// Resultado de uma booleana que pode ter rodado um sólido do corpo por vez: as operações ficam vivas
+// para o histórico de faces.
+struct Booleana {
+    std::vector<std::unique_ptr<BRepAlgoAPI_BooleanOperation>> ops;
+    TopoDS_Shape r;
+    bool por_solido = false;
+    TopTools_ListOfShape junto;
+    const TopoDS_Shape& Shape() const { return r; }
+    const TopTools_ListOfShape& Modified(const TopoDS_Shape& f) {
+        if (!por_solido) return ops.front()->Modified(f);
+        junto.Clear();
+        for (auto& op : ops)
+            for (const TopoDS_Shape& img : op->Modified(f)) junto.Append(img);
+        return junto;
+    }
+};
+
+static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op) {
     std::unique_ptr<BRepAlgoAPI_BooleanOperation> m;
     if (op == 0) m = std::make_unique<BRepAlgoAPI_Fuse>();
     else if (op == 1) m = std::make_unique<BRepAlgoAPI_Cut>();
     else m = std::make_unique<BRepAlgoAPI_Common>();
-    TopTools_ListOfShape args, tools = ferramentas(b);
+    TopTools_ListOfShape args;
     args.Append(a);
     m->SetArguments(args);
     m->SetTools(tools);
-    std::shared_lock<std::shared_mutex> trava;
-    if (parallel_boolean()) {
-        trava = enter_mesher();
-        m->SetRunParallel(Standard_True);
-    }
+    if (parallel_boolean()) m->SetRunParallel(Standard_True);
     m->Build(faixa_cancelavel());
     falhar_se_cancelado();
     if (m->HasErrors() || m->Shape().IsNull()) throw std::runtime_error("a operação booleana falhou");
     return m;
 }
 
+// B629: corte e comum de um corpo com vários sólidos rodam um sólido por vez. Num composto entregue
+// como um argumento só, o OCCT supõe que os sólidos não se cruzam e não calcula o encontro deles;
+// com tubos tangentes o resultado saía inválido. Entregar cada sólido como um argumento da mesma
+// operação calcularia justamente o encontro na linha de tangência e repartiria sólidos sobrepostos:
+// por vez, cada um é cortado sozinho e os vizinhos não entram na conta. A união continua com tudo
+// junto, porque ela precisa fundir os sólidos.
+static Booleana rodar_booleana(const TopoDS_Shape& a, const TopoDS_Shape& b, uint8_t op) {
+    Booleana res;
+    const TopTools_ListOfShape tools = ferramentas(b);
+    std::shared_lock<std::shared_mutex> trava;
+    if (parallel_boolean()) trava = enter_mesher();
+    TopTools_ListOfShape corpos;
+    if (op == 0 || a.IsNull() || !so_solidos(a, corpos) || corpos.Extent() < 2) {
+        res.ops.push_back(uma_booleana(a, tools, op));
+        res.r = res.ops.back()->Shape();
+        return res;
+    }
+    res.por_solido = true;
+    Bnd_Box alcance;
+    BRepBndLib::Add(b, alcance);
+    TopoDS_Compound c;
+    BRep_Builder bb;
+    bb.MakeCompound(c);
+    for (const TopoDS_Shape& corpo : corpos) {
+        Bnd_Box caixa;
+        BRepBndLib::Add(corpo, caixa);
+        if (caixa.IsOut(alcance)) {
+            // longe da ferramenta: no corte fica como está, no comum some
+            if (op == 1) bb.Add(c, corpo);
+            continue;
+        }
+        res.ops.push_back(uma_booleana(corpo, tools, op));
+        for (TopExp_Explorer e(res.ops.back()->Shape(), TopAbs_SOLID); e.More(); e.Next()) bb.Add(c, e.Current());
+    }
+    res.r = c;
+    return res;
+}
+
+// B629: no caminho de vários sólidos, resultado inválido a partir de um corpo válido é recusado (o
+// corpo fica como estava), em vez de seguir com volume e massa errados.
+static void recusar_invalido(const Booleana& m, const TopoDS_Shape& antes, const TopoDS_Shape& depois) {
+    if (!m.por_solido || BRepCheck_Analyzer(depois).IsValid() || !BRepCheck_Analyzer(antes).IsValid()) return;
+    throw std::runtime_error("o corte deixaria um sólido inválido e não foi aplicado: afaste a face do corte da linha em que os "
+                             "tubos se encostam, ou corte antes de criar as peças encostadas");
+}
+
 std::unique_ptr<Shape> boolean(const Shape& a, const Shape& b, uint8_t op) {
     return guard("booleana", [&] {
-        return wrap(unify(rodar_booleana(a.s, b.s, op)->Shape()));
+        const Booleana m = rodar_booleana(a.s, b.s, op);
+        const TopoDS_Shape u = unify(m.Shape());
+        recusar_invalido(m, a.s, u);
+        return wrap(u);
     });
 }
 
@@ -812,9 +874,9 @@ std::unique_ptr<Shape> edge_op_t(const char* what, const Shape& s, double v, rus
 std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
                                  rust::Vec<int32_t>& out_b) {
     return guard("booleana", [&] {
-        const std::unique_ptr<BRepAlgoAPI_BooleanOperation> m = rodar_booleana(a.s, b.s, op);
-        const TopoDS_Shape r = m->Shape();
-        auto modified = [&](const TopoDS_Shape& f) -> const TopTools_ListOfShape& { return m->Modified(f); };
+        Booleana m = rodar_booleana(a.s, b.s, op);
+        const TopoDS_Shape r = m.Shape();
+        auto modified = [&](const TopoDS_Shape& f) -> const TopTools_ListOfShape& { return m.Modified(f); };
         auto t1 = carry(a.s, to_vec(tags), r, modified, -1);
         // de qual face da ferramenta (índice na ordem de faces de `b`) vem cada face do resultado
         TopTools_IndexedMapOfShape bm;
@@ -830,6 +892,7 @@ std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rus
         auto tb2 = carry(r, tb1, u.Shape(), hist, -1);
         fill(out, t2);
         fill(out_b, tb2);
+        recusar_invalido(m, a.s, u.Shape());
         return wrap(u.Shape());
     });
 }
