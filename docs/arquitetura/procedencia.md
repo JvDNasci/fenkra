@@ -263,3 +263,17 @@ páginas citadas; ela depende de rede e deve ser rodada antes de uma versão pú
 | 2026-12-24 | Simulação estática (B159, B193, ADR 0116): propriedades mecânicas | "Material Properties Tables", MechaniCalc, https://mechanicalc.com/reference/material-properties-tables | tabela pública na web | só valores numéricos de catálogo; nada copiado | E, ν e escoamento de aços 1020, 1045, 4130, 4140, 304 e 316, alumínios 5052-H32, 6061-T6 e 7075-T6 e Ti-6Al-4V, arredondados para baixo na nossa tabela (`materiais.rs`). Os alumínios foram comparados com o resumo de busca de uma segunda tabela pública (Engineering Toolbox), sem abrir a página. **Sem conferência em fonte**: latão, cobre, bronze, zinco, magnésio, plásticos, elastômeros, concreto e madeira saem de conhecimento geral e estão marcados na interface como valor típico |
 | 2026-12-24 | Simulação estática (B159, ADR 0116): método | Resumo de busca do artigo do método de elementos finitos agregados (AgFEM), https://arxiv.org/abs/1709.09122; o texto do artigo não foi aberto | artigo científico público | só a ideia geral | Que a célula com pouco material deve seguir a vizinha boa. O resto é matemática clássica escrita com nossas palavras: hexaedro de 20 nós, integração de Gauss, gradiente conjugado, viga de Timoshenko, cilindro de Lamé e ajuste de Heywood para placa com furo (usados nos testes) |
 | 2026-12-25 | Bancada CAM 2.5D (B308, B171, ADR 0114) | Documentação pública do LinuxCNC (https://linuxcnc.org/docs/html/gcode/g-code.html: significado de G0 a G4, G17, G21, G90, G91.1, M3, M5, M6 e a tolerância entre os raios do arco) e a página pública de comandos do Grbl (https://github.com/gnea/grbl/wiki/Grbl-v1.1-Commands: códigos aceitos), lidas sem download. Deslocamento e booleana de polígonos pela biblioteca `clipper2-rust` 1.2.0 (BSL-1.0), que já estava no projeto. Avanço por dente, velocidade de corte e passe da biblioteca inicial são **valores de partida próprios e conservadores**, sem tabela copiada, e estão marcados assim na tela | documentação de software livre; código BSL-1.0 | só fatos sobre os códigos; nada copiado | `crates/fenkra-cam`, `fenkra-solidos/src/cam_geo.rs`; testes `crates/fenkra-cam/tests/programa.rs` com a conta à mão no comentário |
+
+## Render e filmagem (B157, B586), 25/12/2026
+
+Algoritmos conhecidos da literatura, escritos de memória e com nossas palavras; nenhum código foi
+copiado nem baixado. Conferidos por testes de resposta conhecida em `crates/fenkra-render/tests`.
+
+- Amostragem das normais visíveis GGX: Heitz, "Sampling the GGX Distribution of Visible Normals", 2018.
+- Refração em microfacetas: Walter e outros, 2007. Fresnel aproximado: Schlick, 1994.
+- Peso de múltipla importância: Veach, 1997. Cruzamento raio e triângulo: Möller e Trumbore, 1997.
+- Redução de ruído à-trous com paradas de borda: Dammertz e outros, 2010; Schied e outros, 2017.
+- Curva de tom: ajuste racional à curva ACES publicado por K. Narkowicz, 2015.
+- Cor por temperatura: aproximação cúbica do lugar de Planck (Kim e outros, 2002).
+- Posição do sol: fórmulas usuais de declinação e ângulo horário.
+- Sorteio: gerador PCG (O'Neill, 2014). GIF89a e LZW: especificação GIF89a (CompuServe, 1990).

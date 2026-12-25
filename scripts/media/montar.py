@@ -299,6 +299,10 @@ def em_dia(roteiro, m):
 def gerar_todos(exe, forcar):
     m = ler_manifesto()
     for r in roteiros():
+        # quadros gerados fora do app (ex.: crates/fenkra-render/examples/dica_render.rs)
+        if json.loads(r.read_text(encoding="utf-8")).get("externo"):
+            print(f"{r.stem}: externo; gere os quadros e use `montar {r.stem} <pasta>`")
+            continue
         if not forcar and em_dia(r, m):
             print(f"{r.stem}: em dia")
             continue

@@ -45,6 +45,8 @@ pub mod qualidade;
 pub mod regras;
 pub mod regra_plastica;
 pub mod recurso_plastico;
+pub mod linhas_cfg;
+pub mod render_cfg;
 pub mod requisitos;
 pub mod sketch;
 pub mod spline;

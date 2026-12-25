@@ -24,6 +24,7 @@ fenkra-cam = { path = "../fenkra-cam" }
 fenkra-kernel = { path = "../fenkra-kernel" }
 fenkra-conversor = { path = "../fenkra-conversor" }
 fenkra-malha = { path = "../fenkra-malha" }
+fenkra-render = { path = "../fenkra-render" }
 fenkra-solidos = { path = "../fenkra-solidos" }
 fenkra-simulacao = { path = "../fenkra-simulacao" }
 fenkra-project = { path = "../fenkra-project" }

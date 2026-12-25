@@ -590,6 +590,9 @@ pub struct Assembly {
     /// passos das instruções de montagem (B124)
     #[serde(default, skip_serializing_if = "instrucoes::Instrucoes::vazia")]
     pub instrucoes: instrucoes::Instrucoes,
+    /// ajustes do Render e da filmagem desta montagem (B157, B586); ausente = de fábrica
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render: Option<Box<fenkra_core::render_cfg::ConfigRender>>,
 }
 
 /// Qual configuração da peça um componente usa. O nome precisa existir na tabela da peça: se não
@@ -714,7 +717,7 @@ impl Assembly {
     }
 
     pub fn new(name: &str) -> Self {
-        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default() }
+        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
     }
 
     /// Configuração escolhida para o componente (vazio = a ativa da própria peça).

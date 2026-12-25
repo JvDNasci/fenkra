@@ -15,7 +15,7 @@ use std::collections::{HashMap, HashSet};
 
 const SKETCH: [f32; 4] = [0.35, 0.75, 1.0, 1.0];
 const CONSTR: [f32; 4] = [0.85, 0.6, 0.3, 0.8];
-const HILITE: [f32; 4] = [1.0, 0.85, 0.2, 1.0];
+pub(crate) const HILITE: [f32; 4] = [1.0, 0.85, 0.2, 1.0];
 
 pub struct SceneOpts<'a> {
     /// sketch em edição: suas linhas são desenhadas pelo editor, não pela cena
@@ -710,10 +710,11 @@ fn arestas_com_realce(edges: &mut Vec<LineVertex>, lines: &mut Vec<LineVertex>, 
     }
     let nseg = m.edges.len() / 6;
     for (e, [a, b]) in m.edge_faces.iter().enumerate() {
-        if !tangent && m.edge_smooth.get(e).is_some_and(|s| *s != 0) {
+        let suave = m.edge_smooth.get(e).is_some_and(|s| *s != 0);
+        if !tangent && suave {
             continue;
         }
-        let (dst, cor) = if realcada(*a) || realcada(*b) { (&mut *lines, HILITE) } else { (&mut *edges, col) };
+        let (dst, cor) = if realcada(*a) || realcada(*b) { (&mut *lines, HILITE) } else { (&mut *edges, if suave { marcada(col) } else { col }) };
         let s0 = m.edge_ranges[e] as usize;
         let s1 = m.edge_ranges.get(e + 1).map(|x| *x as usize).unwrap_or(nseg);
         for q in m.edges[s0 * 6..s1 * 6].chunks_exact(3) {
@@ -722,22 +723,28 @@ fn arestas_com_realce(edges: &mut Vec<LineVertex>, lines: &mut Vec<LineVertex>, 
     }
 }
 
+/// Aresta tangente: a opacidade leva a marca que o desenho em faixas lê (B599).
+fn marcada(c: [f32; 4]) -> [f32; 4] {
+    [c[0], c[1], c[2], c[3] + crate::linhas::MARCA_TANGENTE]
+}
+
 pub(crate) fn push_edges(dst: &mut Vec<LineVertex>, m: &fenkra_kernel::Mesh, tangent: bool, col: [f32; 4]) {
     let nseg = m.edges.len() / 6;
-    if tangent || m.edge_smooth.len() != m.edge_ranges.len() {
+    if m.edge_smooth.len() != m.edge_ranges.len() {
         for p in m.edges.chunks_exact(3) {
             dst.push(lv([p[0], p[1], p[2]], col));
         }
         return;
     }
     for (e, &sm) in m.edge_smooth.iter().enumerate() {
-        if sm != 0 {
+        if sm != 0 && !tangent {
             continue;
         }
+        let cor = if sm != 0 { marcada(col) } else { col };
         let s0 = m.edge_ranges[e] as usize;
         let s1 = m.edge_ranges.get(e + 1).map(|x| *x as usize).unwrap_or(nseg);
         for q in m.edges[s0 * 6..s1 * 6].chunks_exact(3) {
-            dst.push(lv([q[0], q[1], q[2]], col));
+            dst.push(lv([q[0], q[1], q[2]], cor));
         }
     }
 }

@@ -3054,6 +3054,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 crate::cam_ui::acionar(self, a);
                 return;
             }
+            Cmd::Render => {
+                crate::render_ui::abrir();
+                return;
+            }
             Cmd::Impressao => {
                 self.abrir_impressao();
                 return;
@@ -7789,6 +7793,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let size = [(rect.width() * ppp) as u32, (rect.height() * ppp) as u32];
                 crate::demo_polimento::giro(&ctx, vp);
                 let mut style = self.settings.style();
+                style.ppp = ui.ctx().pixels_per_point();
                 style.navegando = vp.navegando();
                 style.mapa = crate::sup_inclinacao::escala_do_mapa(&self.settings, &ctx.global_style().visuals).map(|e| e.gpu()).or_else(|| crate::sup_qualidade::mapa_das_listras(&self.settings));
                 // B06: corte de seção para ver a parede da casca aberta
@@ -8595,6 +8600,8 @@ pub enum Cmd {
     Impressao,
     /// bancada CAM (B308)
     Cam(crate::cam_ui::AcaoCam),
+    /// painel Render: imagem e filme
+    Render,
     /// comando sobre o corpo de malha
     Malha(crate::malha_ui::AcaoMalha),
     MeshImport,
@@ -9494,6 +9501,8 @@ impl eframe::App for App {
         self.painel_visualizacao(ctx, area);
         self.painel_impressao(ctx, area);
         crate::cam_ui::painel(self, ctx, area);
+        crate::render_ui::painel(self, ctx, area);
+        crate::linhas_ui::painel(self, ctx, area);
         self.painel_lote(ctx, area);
         crate::pmi_baloes_ui::janela(self, ctx, area);
         if let Some(id) = ctx.data(|m| m.get_temp::<Id>(egui::Id::unique("fenkra_props"))) {
@@ -9754,10 +9763,10 @@ impl eframe::App for App {
                     filter: &self.settings.filter,
                     hidden_env: self.hidden_env,
                     dark_edges: !matches!(self.settings.display, crate::render::DisplayMode::Arame) || lum(self.settings.bg_bottom) > 140.,
-                    tangent_edges: self.settings.tangent_edges || matches!(self.settings.display, crate::render::DisplayMode::Arame),
+                    tangent_edges: self.settings.tangent_edges || self.settings.linhas.tangentes != fenkra_core::linhas_cfg::ModoTangente::Oculta || matches!(self.settings.display, crate::render::DisplayMode::Arame),
                     hilite: self.hover_item.or(self.session.as_ref().map(|s| s.id)),
                     hilite_extra: &self.asm.as_ref().filter(|_| asm_view.is_some()).map_or(&self.st_cut_hi, |s| &s.multi).iter().chain(if asm_view.is_some() { &[][..] } else { &self.selecao_extra.visto[..] }).copied().collect::<Vec<Id>>(),
-                    line_w: self.settings.ref_line_width,
+                    line_w: self.settings.ref_line_width * self.settings.linhas.referencia.espessura,
                     line_dash: self.settings.ref_line_dash,
                     point_style: self.settings.point_style,
                     fantasma: crate::previa::da_sessao(self.session.as_ref().filter(|_| asm_view.is_none()), &ctx.global_style().visuals),
@@ -10239,6 +10248,7 @@ fn settings_page(ui: &mut egui::Ui, page: usize, s: &mut Settings) {
                 }
                 ui.checkbox(&mut s.edges_in_render, tr("arestas no semi-renderizado"));
                 ui.checkbox(&mut s.tangent_edges, tr("arestas de tangência (fim dos raios)"));
+                crate::linhas_ui::atalho(ui);
                 ui.checkbox(&mut s.ortho, tr("projeção ortogonal"));
                 graficos_ui(ui, s);
             }

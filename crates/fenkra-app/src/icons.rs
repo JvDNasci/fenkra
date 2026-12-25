@@ -129,7 +129,7 @@ modelos!(
     "linha_tangente", "macro", "mec_auto", "mec_simular", "mostrar", "multisecoes", "multisecoes_remover",
     "navegacao", "nervura", "nova_peca", "novo_projeto", "ocultar", "ocultos", "op_adicionar", "op_aparar",
     "op_contorno", "op_curar", "op_desaparar", "op_desmontar", "op_dividir", "op_extrapolar", "op_intersecao",
-    "op_juntar", "op_multi_extrair", "op_remover", "op_unir", "ortho", "padrao_circular", "padrao_linear",
+    "op_juntar", "op_multi_extrair", "op_remover", "op_unir", "ortho", "render", "padrao_circular", "padrao_linear",
     "padrao_pontos", "parametro", "pasta", "personalizar", "plano", "plano_2linhas", "plano_3pontos",
     "plano_angulo", "plano_curva", "plano_deslocado", "plano_equacao", "plano_medio", "plano_meio",
     "plano_normal_curva", "plano_paralelo_ponto", "plano_ponto_linha", "plano_ponto_normal", "plano_tangente",

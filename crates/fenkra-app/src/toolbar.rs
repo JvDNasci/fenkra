@@ -667,6 +667,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("aparencia", "Material", "Aplicar material", "Aplica um material pronto (cor e acabamento) à seleção: faces, comandos, corpos e superfícies.", MaterialMenu)),
             One(it("origem", "Origem", "Mostrar ou esconder a origem  (Alt+O)", "Liga ou desliga os três planos e os eixos da origem de uma vez. A escolha fica gravada no arquivo; esconder não apaga nada.", Origem)),
             One(it("ortho", "Ortogonal", "Projeção ortogonal  (O)", "Perspectiva ou projeção ortogonal (ideal para sketches).", Ortho)),
+            One(it("render", "Render", "Render: imagem e filme", "Fotografa e filma a peça ou a montagem com luz de estúdio, materiais físicos e câmera. Sai em PNG, JPEG, GIF ou MP4.", Cmd(C::Render))),
         ],
         // B520: o pincel de aparência abre a barra; os campos vêm de `propriedades_graficas::barra`
         Group::Propriedades => vec![One(it("pincel_aparencia", "Pincel", "Pincel de aparência", "Copia a aparência de um elemento para outros: clique no pincel, no elemento de origem e depois nos destinos. Duplo clique no pincel o mantém ligado; Esc desliga.", Pincel(false)))],
