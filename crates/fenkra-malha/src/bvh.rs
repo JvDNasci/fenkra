@@ -249,6 +249,33 @@ impl Bvh {
         saida
     }
 
+    /// O raio acerta algum triângulo? Para no primeiro: é o teste de sombra ou de visibilidade.
+    pub fn raio_toca(&self, o: V3, d: V3) -> bool {
+        if self.vazia() {
+            return false;
+        }
+        let inv = d.map(|v| 1. / v);
+        let mut pilha = vec![0u32];
+        while let Some(i) = pilha.pop() {
+            let no = &self.nos[i as usize];
+            if !no.caixa.raio(o, inv) {
+                continue;
+            }
+            match no.filhos {
+                Filhos::Folha { inicio, fim } => {
+                    if self.ordem[inicio as usize..fim as usize].iter().any(|&f| raio_triangulo(o, d, self.tris[f as usize]).is_some()) {
+                        return true;
+                    }
+                }
+                Filhos::Ramo { esquerda, direita } => {
+                    pilha.push(esquerda);
+                    pilha.push(direita);
+                }
+            }
+        }
+        false
+    }
+
     /// Primeiro triângulo que o raio acerta.
     pub fn raio(&self, o: V3, d: V3) -> Option<(f64, u32)> {
         self.raio_todos(o, d).first().copied()
