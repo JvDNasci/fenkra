@@ -839,7 +839,7 @@ fn responsabilidade(ui: &mut egui::Ui) {
 
 /// Painel livre da bancada. Chamado a cada quadro; também recolhe os cálculos.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
-    use crate::paineis::{self, Painel};
+    use crate::paineis::{self, Parte};
     let mut st = ST.with(|s| s.take());
     demo(app, &mut st);
     if !st.aberto || app.sem_peca_em_edicao() {
@@ -869,12 +869,36 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if recebe {
         crate::campos::inicio(ctx, 0x51_u64 << 32 | st.sel.unwrap_or(0) as u64, crate::campos::assinatura(&app.picks));
     }
-    let cfg = Painel { nome: "simulacao".into(), titulo: tr("Simulação").to_string(), padrao: paineis::abaixo_do_cubo(area, 380.), largura: 380., redimensiona: true };
-    let posicao = app.settings.painel(&cfg.nome, paineis::Encaixe::Livre);
+    let posicao = app.settings.painel("simulacao", paineis::Encaixe::Direita);
     let (mut pedido, mut exemplo, mut refinar, mut calcular, mut fechar) = (None, false, None, std::mem::take(&mut st.calcular_logo), false);
-    let altura = (area.height() - 190.).max(220.);
-    let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
-        egui::ScrollArea::vertical().max_height(altura).show(ui, |ui| {
+    let saida = paineis::mostrar_bancada(ctx, area, "simulacao", tr("Simulação").to_string(), posicao, |ui, parte| {
+        if parte == Parte::Rodape {
+            // B601: a ação principal fica fixa embaixo
+            if let Some(r) = &st.rodando {
+                ui.horizontal(|ui| {
+                    ui.add(egui::ProgressBar::new(r.ctl.fracao()).desired_width(220.).show_percentage());
+                    ui.label(format!("{:.0} s", r.inicio.elapsed().as_secs_f32()));
+                    if ui.button(tr("Cancelar")).on_hover_text(tr("Para a conta. O resultado anterior continua.")).clicked() {
+                        r.ctl.cancelar();
+                    }
+                });
+            } else {
+                let medido = st.medidas.as_ref().is_some_and(|m| st.vista.as_ref().is_some_and(|v| v.hash_corpo == m.0));
+                let pronto = estudo.is_some() && medido && st.vista.as_ref().is_some_and(|v| v.montado.as_ref().is_ok_and(|m| m.faltas.is_empty()));
+                ui.horizontal(|ui| {
+                    if estudo.is_some() {
+                        let r = ui.add_enabled_ui(pronto, |ui| crate::barra_comando::botao_principal(ui, tr("Calcular").to_string(), 140.)).inner;
+                        if r.on_hover_text(tr("Resolve o equilíbrio da peça. Você pode continuar trabalhando enquanto a conta roda.")).clicked() {
+                            calcular = true;
+                        }
+                    }
+                    if ui.button(tr("Fechar")).clicked() {
+                        fechar = true;
+                    }
+                });
+            }
+            return;
+        }
             let Some(e) = &mut estudo else {
                 primeiro_passo(ui, &mut pedido, &mut exemplo);
                 responsabilidade(ui);
@@ -907,33 +931,14 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             for f in &faltas {
                 ui.label(RichText::new(format!("✖ {}", sim::texto_da_falta(f))).small().color(crate::theme::st_err()));
             }
-            if let Some(r) = &st.rodando {
-                ui.horizontal(|ui| {
-                    ui.add(egui::ProgressBar::new(r.ctl.fracao()).desired_width(220.).show_percentage());
-                    ui.label(format!("{:.0} s", r.inicio.elapsed().as_secs_f32()));
-                    if ui.button(tr("Cancelar")).on_hover_text(tr("Para a conta. O resultado anterior continua.")).clicked() {
-                        r.ctl.cancelar();
-                    }
-                });
-            } else {
-                ui.horizontal(|ui| {
-                    if ui.add_enabled(pronto, egui::Button::new(RichText::new(tr("Calcular")).strong())).on_hover_text(tr("Resolve o equilíbrio da peça. Você pode continuar trabalhando enquanto a conta roda.")).clicked() {
-                        calcular = true;
-                    }
-                    if ui.button(tr("Fechar")).clicked() {
-                        fechar = true;
-                    }
-                });
-            }
             if let Some(m) = &st.erro {
                 ui.label(RichText::new(m).small().color(crate::theme::st_warn()));
             }
             painel_resultado(ui, &mut st, &mut refinar);
             responsabilidade(ui);
-        });
     });
     if let Some(m) = saida.movido {
-        app.settings.guardar_painel(&cfg.nome, m);
+        app.settings.guardar_painel("simulacao", m);
     }
     if recebe && crate::campos::fim(ctx) {
         app.picks.clear();

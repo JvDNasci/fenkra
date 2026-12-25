@@ -1066,7 +1066,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                 ui.vertical(|ui| {
                     let row = ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| body(ui)).response;
                     let (r, _) = ui.allocate_exact_size(egui::vec2(row.rect.width(), 12.), egui::Sense::hover());
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, &title, egui::FontId::proportional(10.5), ui.visuals().weak_text_color());
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, &title, egui::FontId::proportional(11.), ui.visuals().weak_text_color());
                 })
                 .response
             })

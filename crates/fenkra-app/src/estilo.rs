@@ -117,9 +117,22 @@ fn ajustado(base: Rgb, sobre: &[Rgb]) -> Traco {
             }
         }
     }
+    if melhor.0 < CONTRASTE_TRACO {
+        if let Some(t) = par_duplo(base, sobre) {
+            return t;
+        }
+    }
     let cor = melhor.1;
     let halo = if contraste(cor, BRANCO) >= contraste(cor, PRETO) { BRANCO } else { PRETO };
     Traco { cor, halo, duplo: melhor.0 < CONTRASTE_TRACO }
+}
+
+/// Sem cor única (fundo e peça de lados opostos): o tom mais perto do de base em que, sobre cada
+/// superfície, a cor ou o contorno dela alcançam o contraste.
+fn par_duplo(base: Rgb, sobre: &[Rgb]) -> Option<Traco> {
+    (0..=20).flat_map(|p| [PRETO, BRANCO].map(|alvo| mistura(base, alvo, p as f32 / 20.))).find_map(|cor| {
+        [BRANCO, PRETO].into_iter().find(|halo| contraste(cor, *halo) >= CONTRASTE_TRACO && sobre.iter().all(|s| contraste(cor, *s).max(contraste(*halo, *s)) >= CONTRASTE_TRACO)).map(|halo| Traco { cor, halo, duplo: true })
+    })
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -226,8 +239,8 @@ impl Paleta {
         let t = self.traco(e);
         let [r, g, b] = t.halo;
         match (e, t.duplo) {
-            (_, true) => Some((Color32::from_rgb(r, g, b), 2.)),
-            (Estado::Selecionado, false) => Some((Color32::from_rgba_unmultiplied(r, g, b, 150), 2.5)),
+            (_, true) => Some((cor32([r, g, b]), 2.)),
+            (Estado::Selecionado, false) => Some((crate::theme::cor_com_alfa([r, g, b], 150), 2.5)),
             _ => None,
         }
     }
@@ -242,7 +255,7 @@ pub struct Etiqueta {
 }
 
 pub fn etiqueta(def: &ThemeDef, papel: Rgb) -> Etiqueta {
-    let c = |x: Rgb, a: u8| Color32::from_rgba_unmultiplied(x[0], x[1], x[2], a);
+    let c = crate::theme::cor_com_alfa;
     // tema da pessoa com texto fraco sobre o campo: preto ou branco, o que ler
     let texto = if contraste(def.text, def.field) >= 4.5 {
         def.text
@@ -266,7 +279,7 @@ pub fn etiqueta_atual(papel: Rgb) -> Etiqueta {
 /// Luz do brilho do mouse: clareia o painel no escuro, destaque bem fraco no claro.
 pub fn luz(def: &ThemeDef) -> Color32 {
     let (c, a) = if def.dark { (mistura(def.panel, BRANCO, 0.6), 18) } else { (def.accent, 13) };
-    Color32::from_rgba_unmultiplied(c[0], c[1], c[2], if alto_contraste(def) { 0 } else { a })
+    crate::theme::cor_com_alfa(c, if alto_contraste(def) { 0 } else { a })
 }
 
 static CENA: RwLock<Option<Cena>> = RwLock::new(None);
@@ -286,7 +299,7 @@ pub fn atual() -> Paleta {
 }
 
 pub fn cor32(c: Rgb) -> Color32 {
-    Color32::from_rgb(c[0], c[1], c[2])
+    crate::theme::cor_de(c)
 }
 
 /// Cor de um papel para os vértices da cena 3D.

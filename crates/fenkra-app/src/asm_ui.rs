@@ -4264,7 +4264,7 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
     let mut open = true;
     let (mut fix, mut export) = (false, false);
     let mut custo = None;
-    crate::paineis::encaixado(ctx, "lista_pecas", tr("▦ Lista de peças"), &mut open, 460., |ui| {
+    crate::paineis::encaixado_com(ctx, "lista_pecas", tr("▦ Lista de peças"), &mut open, 460., crate::paineis::Opcoes { coluna: true, ..Default::default() }, |ui| {
         if crate::app::done_bar(ui) {
             st.bom_open = None;
         }

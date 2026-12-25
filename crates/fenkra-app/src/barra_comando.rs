@@ -33,7 +33,7 @@ pub fn principal(destaque: [u8; 3]) -> ([u8; 3], [u8; 3]) {
 pub fn botao_principal(ui: &mut egui::Ui, texto: String, largura: f32) -> egui::Response {
     let d = crate::theme::accent(ui.visuals());
     let (f, t) = principal([d.r(), d.g(), d.b()]);
-    let cor = |c: [u8; 3]| Color32::from_rgb(c[0], c[1], c[2]);
+    let cor = crate::theme::cor_de;
     ui.add(egui::Button::new(RichText::new(texto).strong().color(cor(t))).fill(cor(f)).min_size(egui::vec2(largura, 28.)))
 }
 

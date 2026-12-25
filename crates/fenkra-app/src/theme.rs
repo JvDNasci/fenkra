@@ -419,6 +419,8 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     ctx.set_visuals(v);
     // densidade: escala os espaçamentos a partir dos padrões do egui (não acumula entre trocas)
     let k = def.densidade.clamp(0.7, 1.4);
+    // o fator de fonte da acessibilidade, já aplicado, não se perde na troca de tema
+    let escala = ctx.global_style().text_styles.get(&egui::TextStyle::Body).map_or(1., |f| f.size / egui::Style::default().text_styles[&egui::TextStyle::Body].size);
     let base = egui::Style::default();
     let titulo = if def.fonte == Fonte::Padrao { egui::FontFamily::Proportional } else { egui::FontFamily::Name(TITULO.into()) };
     ctx.global_style_mut(|s| {
@@ -426,6 +428,12 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
         s.spacing.button_padding = base.spacing.button_padding * k;
         s.spacing.window_margin = egui::Margin::same((base.spacing.window_margin.left as f32 * k).round() as i8);
         s.spacing.menu_margin = egui::Margin::same((base.spacing.menu_margin.left as f32 * k).round() as i8);
+        // B601: escala única de letra (título, controle, auxiliar); nada abaixo de 11 px a 100%
+        for (ts, f) in s.text_styles.iter_mut() {
+            if let Some(t) = tamanho_de_letra(ts) {
+                f.size = t * escala;
+            }
+        }
         if let Some(h) = s.text_styles.get_mut(&egui::TextStyle::Heading) {
             h.family = titulo;
         }
@@ -438,6 +446,25 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     if mudou {
         REV.fetch_add(1, Ordering::Relaxed);
     }
+}
+
+/// Tamanho de cada papel de letra a 100%; o que não está aqui segue o padrão da biblioteca.
+pub fn tamanho_de_letra(t: &egui::TextStyle) -> Option<f32> {
+    match t {
+        egui::TextStyle::Heading => Some(16.),
+        egui::TextStyle::Small => Some(11.),
+        _ => None,
+    }
+}
+
+/// Cor de tela a partir de um papel calculado (`estilo`): a conversão mora no tema.
+pub fn cor_de(c: [u8; 3]) -> Color32 {
+    Color32::from_rgb(c[0], c[1], c[2])
+}
+
+/// O mesmo com opacidade (0 a 255).
+pub fn cor_com_alfa(c: [u8; 3], a: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(c[0], c[1], c[2], a)
 }
 
 /// Cor de destaque cheia do tema (botões ativos, ícones de cabeçalho); sem tema, a da seleção.

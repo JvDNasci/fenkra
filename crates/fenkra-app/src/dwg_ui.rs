@@ -770,6 +770,14 @@ fn style_px(s: Style, z: f32) -> f32 {
     (s.width() as f32 * z).clamp(0.6, 6.)
 }
 
+/// Faixa da esquerda que a árvore transparente ocupa sobre a folha.
+fn recuo_da_arvore(s: &crate::settings::Settings, largura_da_vista: f32) -> f32 {
+    if s.arvore_fechada || s.arvore_minimizada {
+        return 0.;
+    }
+    (s.arvore_desloc[0] + s.arvore_largura).clamp(0., largura_da_vista * 0.4)
+}
+
 /// Folha na tela.
 pub fn canvas(app: &mut App, root: &mut egui::Ui) {
     ensure(app);
@@ -818,8 +826,11 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
         let size = st.d.sheet(st.sheet).map(|s| s.size()).unwrap_or([420., 297.]);
         let (w, h) = (size[0] as f32, size[1] as f32);
         if st.origin.is_none() {
-            st.zoom = ((rect.width() - 40.) / w).min((rect.height() - 40.) / h).max(0.2);
-            st.origin = Some(rect.center().to_vec2() - Vec2::new(w, h) * st.zoom / 2.);
+            // B601: a árvore vai sobre a vista; a folha nasce ao lado dela, não por baixo
+            // embaixo ficam as abas de folha e a linha do zoom: a moldura não passa por cima delas
+            let livre = Rect::from_min_max(egui::pos2(rect.left() + recuo_da_arvore(&app.settings, rect.width()), rect.top()), egui::pos2(rect.right(), (rect.bottom() - 44.).max(rect.top() + 100.)));
+            st.zoom = ((livre.width() - 40.) / w).min((livre.height() - 40.) / h).max(0.2);
+            st.origin = Some(livre.center().to_vec2() - Vec2::new(w, h) * st.zoom / 2.);
         }
         // navegação: roda = zoom no cursor; botão do meio/direito = arrastar
         let hover = resp.hover_pos();

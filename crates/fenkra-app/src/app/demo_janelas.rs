@@ -8,10 +8,19 @@
 use super::*;
 
 impl App {
+    /// B608: fecha o filete ou o chanfro da demonstração, para a foto mostrar a peça pronta.
+    fn demo_concluir(&mut self, ctx: &egui::Context, nome: &str) {
+        static FEITO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        if nome.ends_with("_concluido") && self.session.is_some() && ctx.input(|i| i.time) > 5. && !FEITO.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            self.conclude_session();
+        }
+    }
+
     pub(super) fn demo_janela(&mut self, ctx: &egui::Context) {
         static FEITO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
         let Ok(nome) = std::env::var("FENKRA_DEMO_JANELA") else { return };
         self.demo_diagnostico_acao(ctx);
+        self.demo_concluir(ctx, &nome);
         // B440: controle visual, menu Janela e perfis do mouse (controle_visual.rs)
         if self.demo_b440(ctx, &nome) {
             return;
@@ -190,6 +199,20 @@ impl App {
                 self.start_session(f, false, None);
             }
             // B20: furo novo aberto, com o botão Aplicar e continuar na barra do comando
+            // B608: filete ou chanfro que o `demo_concluir` fecha depois, para a foto do resultado
+            "filete_concluido" | "chanfro_concluido" => {
+                let mut d = Document::new("Concluir");
+                let mut sk = fenkra_core::SketchData::default();
+                sk.add_rect(&mut || d.alloc(), [-20., -15.], [20., 15.], false);
+                let s = d.add_feature(FeatureKind::Sketch(fenkra_core::Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data: sk }));
+                d.add_feature(FeatureKind::Extrude(fenkra_core::Extrude { sketch: s, op: fenkra_core::BoolOp::Add, extent: fenkra_core::Extent::Blind("20".into()), reverse: false, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+                let snap = d.clone();
+                let op = fenkra_core::EdgeOp { value: "3".into(), edges: EdgeSel::Edges(vec![[0., -15., 20.]]), mode: EdgeMode::Constant, prop: Default::default(), keys: vec![], extra: EdgeExtra::default() };
+                let f = d.add_feature(if nome == "filete_concluido" { FeatureKind::Fillet(op) } else { FeatureKind::Chamfer(op) });
+                self.open.doc = d;
+                self.sent_doc = None;
+                self.start_session(f, true, Some(snap));
+            }
             "aplicar_continuar" => {
                 let mut d = Document::new("Aplicar e continuar");
                 let mut sk = fenkra_core::SketchData::default();

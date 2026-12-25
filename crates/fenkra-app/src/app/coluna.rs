@@ -385,6 +385,13 @@ impl App {
         let topo = Rect::from_min_size(area.min + desloc, egui::vec2(largura, LINHA));
         let regiao = Rect::from_min_max(topo.left_bottom() + egui::vec2(0., 2.), egui::pos2(topo.right(), area.bottom() - 6.));
         self.arvore.regiao = regiao;
+        // B601: sobre a folha 2D (linhas pretas no branco) a árvore precisa de fundo para ser lida
+        if self.settings.bench == crate::settings::Bench::Desenho && !self.settings.arvore_fechada {
+            let ocupado = self.arvore.conteudo.intersect(regiao);
+            if ocupado.is_positive() {
+                root.painter().rect_filled(ocupado.union(topo).expand(4.), 4., root.visuals().panel_fill.gamma_multiply(0.94));
+            }
+        }
         let (ponteiro, pinca) = ctx.input(|i| (i.pointer.latest_pos(), i.zoom_delta()));
         let zona = self.arvore.conteudo.intersect(regiao);
         let sobre = ponteiro.is_some_and(|p| zona.contains(p));

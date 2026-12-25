@@ -26,6 +26,8 @@ impl Cena {
     pub(super) fn nova() -> Cena {
         let ctx = egui::Context::default();
         let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
+        // os ajustes gravados da pessoa não podem mudar o idioma que os testes leem
+        app.settings.english = false;
         let e = crate::examples::all().into_iter().find(|e| e.name == "Placa paramétrica").expect("exemplo");
         app.load_doc_pub(e.doc, None);
         app.started = true;

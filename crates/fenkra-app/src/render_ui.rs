@@ -22,7 +22,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-const LARGURA: f32 = 330.;
 const LARGURA_PREVIA: f32 = 520.;
 
 /// Prévia do filme: quadros pequenos que vão chegando e tocam em laço.
@@ -592,7 +591,12 @@ fn imagem_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Est
         ui.selectable_value(&mut c.jpeg, true, "JPEG").on_hover_text(tr("Arquivo menor, sem transparência."));
         ui.add_enabled(!c.jpeg, egui::Checkbox::new(&mut c.fundo_transparente, tr("Fundo transparente"))).on_hover_text(tr("Sai só a peça e a sombra, para colar em outro fundo."));
     });
-    if ui.button(RichText::new(tr("Calcular imagem")).strong()).on_hover_text(tr("Calcula com a vista de agora. A prévia vai limpando e dá para pausar ou cancelar.")).clicked() {
+}
+
+/// B601: a ação principal do painel, no rodapé fixo.
+fn botao_calcular_imagem(app: &App, ui: &mut egui::Ui, c: &ConfigRender, st: &mut Estado) {
+    let (l, a) = render_cena::tamanho(c, c.lado, proporcao_da_vista(app));
+    if crate::barra_comando::botao_principal(ui, tr("Calcular imagem").to_string(), 160.).on_hover_text(tr("Calcula com a vista de agora. A prévia vai limpando e dá para pausar ou cancelar.")).clicked() {
         let m = modelo(app, c, st);
         if let Some(cena) = cena_de_agora(app, c, &m) {
             let (amostras, rebatidas) = c.qualidade.amostras();
@@ -815,7 +819,7 @@ fn sobre_a_vista(app: &App, ctx: &egui::Context, c: &mut ConfigRender, st: &mut 
                 ui.painter().line_segment([rect.center() + d * 9., rect.center() + d * 12.], traco);
             }
             ui.painter().circle(rect.center(), 8., cor, traco);
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, format!("{}", i + 1), egui::FontId::proportional(10.), v.strong_text_color());
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, format!("{}", i + 1), egui::FontId::proportional(11.), v.strong_text_color());
             if resp.dragged() || resp.clicked() {
                 st.luz = i;
                 let d = resp.drag_delta();
@@ -847,16 +851,23 @@ fn sobre_a_vista(app: &App, ctx: &egui::Context, c: &mut ConfigRender, st: &mut 
 
 /// Painel do comando Render, mais a prévia e o que se desenha sobre a vista.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
-    use crate::paineis::{self, Encaixe, Painel as Cfg};
+    use crate::paineis::{self, Encaixe};
     demo(app, ctx);
     let mut st = ST.with(|s| std::mem::take(&mut *s.borrow_mut()));
     if st.aberto {
         let mut c = render_cena::config(app);
-        let cfg = Cfg { nome: "render".into(), titulo: tr("Render").to_string(), padrao: paineis::abaixo_do_cubo(area, LARGURA), largura: LARGURA, redimensiona: false };
         let posicao = app.settings.painel("render", Encaixe::Direita);
         let mut fechar = false;
-        let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
-            egui::ScrollArea::vertical().max_height(area.height() - 90.).show(ui, |ui| {
+        let saida = paineis::mostrar_bancada(ctx, area, "render", tr("Render").to_string(), posicao, |ui, parte| {
+            if parte == paineis::Parte::Rodape {
+                ui.horizontal(|ui| {
+                    if !st.filme {
+                        botao_calcular_imagem(app, ui, &c, &mut st);
+                    }
+                    fechar = ui.button(tr("Fechar")).clicked();
+                });
+                return;
+            }
                 if app.result.as_ref().is_none_or(|r| r.bodies.is_empty()) && !app.in_asm() {
                     ui.label(tr("Ainda não há corpo para fotografar. Crie um esboço e uma extrusão, ou abra um exemplo, e volte aqui."));
                 }
@@ -880,8 +891,6 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 if let Some(m) = &st.mensagem {
                     ui.colored_label(crate::theme::st_warn(), m);
                 }
-            });
-            fechar = ui.button(tr("Fechar")).clicked();
         });
         if let Some(p) = saida.movido {
             app.settings.guardar_painel("render", p);
