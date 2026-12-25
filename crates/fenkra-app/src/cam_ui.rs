@@ -70,13 +70,15 @@ pub struct Reproducao {
     pub rapidos: bool,
     pub ferramenta: bool,
     pub comparar: bool,
+    /// só o caminho da operação escolhida
+    pub so_ela: bool,
     /// material no instante `em`; `None` = refazer pelo marco mais perto
     pub mapa: Option<(Mapa, (usize, f64))>,
 }
 
 impl Default for Reproducao {
     fn default() -> Self {
-        Reproducao { t: 0., tocando: false, velocidade: 16., parar: true, rapidos: true, ferramenta: true, comparar: false, mapa: None }
+        Reproducao { t: 0., tocando: false, velocidade: 16., parar: true, rapidos: true, ferramenta: true, comparar: false, so_ela: false, mapa: None }
     }
 }
 
@@ -96,6 +98,8 @@ pub struct Estado {
     falha: Option<String>,
     /// começar a reprodução quando o cálculo chegar
     tocar: bool,
+    /// a vista já foi ajustada para caber a ferramenta
+    enquadrado: bool,
     pub rep: Reproducao,
     /// desenvolvimento: valores à espera do cálculo, para a captura
     pub demo: Option<crate::cam_demo::Pose>,
@@ -503,6 +507,7 @@ fn cor_do_estado(e: EstadoOp, ui: &egui::Ui) -> (egui::Color32, &'static str, &'
 
 #[derive(Default)]
 struct PedidoOp {
+    nova: Option<AcaoCam>,
     usar_selecao: bool,
     furos_iguais: bool,
 }
@@ -516,6 +521,26 @@ fn alvo_escrito(g: &AlvoGeo, z0: &fenkra_cam::Montado) -> String {
     }
 }
 
+/// Botão que cria uma operação sem sair do painel.
+fn botao_nova(ui: &mut egui::Ui) -> Option<AcaoCam> {
+    let mut quer = None;
+    ui.menu_button(RichText::new(tr("+ Operação")).strong(), |ui| {
+        for (a, nome, dica) in [
+            (AcaoCam::Facear, "Faceamento", "Aplaina o topo do bloco. Não pede seleção."),
+            (AcaoCam::Bolsao, "Bolsão", "Esvazia um rebaixo. Escolha a face do fundo."),
+            (AcaoCam::Furar, "Furação", "Fura com broca. Escolha a parede do furo."),
+            (AcaoCam::Contorno, "Contorno", "Corta em volta da peça. Escolha a face com o contorno."),
+            (AcaoCam::Corte2d, "Corte 2D", "Laser ou plasma em chapa. Escolha a face da chapa."),
+        ] {
+            if ui.button(tr(nome)).on_hover_text(tr(dica)).clicked() {
+                quer = Some(a);
+                ui.close();
+            }
+        }
+    }).response.on_hover_text(tr("Acrescenta um corte à lista. O que estiver selecionado no 3D já entra."));
+    quer
+}
+
 fn operacoes(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, tem_selecao: bool, ped: &mut PedidoOp) -> bool {
     let mut m = false;
     if c.operacoes.is_empty() {
@@ -527,6 +552,8 @@ fn operacoes(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, t
         ] {
             ui.label(tr(t));
         }
+        ui.add_space(4.);
+        ped.nova = botao_nova(ui);
         return false;
     }
     fraco(ui, "A máquina faz as operações de cima para baixo.");
@@ -539,9 +566,6 @@ fn operacoes(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, t
             let erro = e.em_dia() && e.programa.as_ref().is_some_and(|p| p.graves().any(|x| x.op == Some(o.id)));
             let (cor, simbolo, dica) = if erro { (crate::theme::st_err(), "✖", "Tem erro grave: veja a lista na etapa G-code.") } else { (cor, simbolo, dica) };
             ui.label(RichText::new(simbolo).color(cor).strong()).on_hover_text(tr(dica));
-            if ui.selectable_label(e.op == Some(o.id), format!("{}  ·  T{} {}", o.nome, o.ferramenta.numero, o.ferramenta.nome)).clicked() {
-                e.op = if e.op == Some(o.id) { None } else { Some(o.id) };
-            }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if ui.small_button("✕").on_hover_text(tr("Apagar esta operação")).clicked() {
                     tirar = Some(i);
@@ -552,6 +576,13 @@ fn operacoes(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, t
                 if ui.add_enabled(i > 0, egui::Button::new("↑").small()).on_hover_text(tr("Fazer antes")).clicked() {
                     mover = Some((i, i - 1));
                 }
+                // o nome fica com o que sobra da linha e encurta com reticências
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    let nome = format!("{}  ·  T{} {}", o.nome, o.ferramenta.numero, o.ferramenta.nome);
+                    if ui.add(egui::Button::selectable(e.op == Some(o.id), nome.as_str()).truncate()).on_hover_text(nome.as_str()).clicked() {
+                        e.op = if e.op == Some(o.id) { None } else { Some(o.id) };
+                    }
+                });
             });
         });
     }
@@ -563,6 +594,7 @@ fn operacoes(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, t
         c.operacoes.swap(a, b);
         m = true;
     }
+    ped.nova = botao_nova(ui);
     ui.separator();
     let maq = c.maquina.clone();
     let Some(o) = c.operacoes.iter_mut().find(|o| Some(o.id) == e.op) else {
@@ -809,9 +841,51 @@ fn linha_do_tempo(ui: &mut egui::Ui, p: &Programa, t: f64) -> Option<f64> {
     resp.interact_pointer_pos().filter(|_| ir).map(|m| f64::from((m.x - r.left()) / r.width()).clamp(0., 1.) * total)
 }
 
-fn simulacao(ui: &mut egui::Ui, e: &mut Estado) -> bool {
+/// Corte dentro da peça, no alto do resultado. Devolve se a pessoa pediu para ver.
+fn destaque_da_invasao(ui: &mut egui::Ui, p: &Programa) -> bool {
+    let c = &p.comparacao;
+    if c.invasao <= 0. {
+        return false;
+    }
+    let cor = crate::theme::st_err();
+    egui::Frame::new().stroke(egui::Stroke::new(1.5, cor)).fill(cor.gamma_multiply(0.10)).inner_margin(8.).corner_radius(4.).show(ui, |ui| {
+        ui.set_width(ui.available_width());
+        ui.label(RichText::new(format!("✖ {}: {} mm³", tr("Cortou demais"), mm((c.invasao * 10.).round() / 10.))).strong().size(16.).color(cor));
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("{} {} mm.", tr("O corte entrou na peça até"), mm(c.invasao_max)));
+            ui.button(tr("Ver em cores")).on_hover_text(tr("Mostra o resultado final com o corte a mais pintado.")).clicked()
+        }).inner
+    }).inner
+}
+
+/// Que caminho aparece no 3D: a operação em destaque, só ela, e os rápidos.
+fn filtro_do_caminho(ui: &mut egui::Ui, ops: &[Operacao], e: &mut Estado) -> bool {
+    let antes = (e.op, e.rep.so_ela, e.rep.rapidos);
+    ui.horizontal(|ui| {
+        let dica = tr("Operação com o caminho em destaque no 3D. As outras ficam mais finas e apagadas.");
+        ui.label(tr("Caminho")).on_hover_text(dica);
+        let atual = ops.iter().find(|o| Some(o.id) == e.op).map_or(tr("Todas"), |o| o.nome.as_str());
+        egui::ComboBox::from_id_salt("cam_caminho").width(150.).truncate().selected_text(atual).show_ui(ui, |ui| {
+            ui.selectable_value(&mut e.op, None, tr("Todas"));
+            for o in ops.iter().filter(|o| o.ativa) {
+                ui.selectable_value(&mut e.op, Some(o.id), o.nome.as_str());
+            }
+        }).response.on_hover_text(dica);
+    });
+    ui.horizontal_wrapped(|ui| {
+        ui.add_enabled_ui(e.op.is_some(), |ui| marca(ui, "Só esta operação", &mut e.rep.so_ela, "Esconde o caminho das outras operações."));
+        marca(ui, "Rápidos", &mut e.rep.rapidos, "Mostra o caminho sem corte, em linha tracejada.");
+    });
+    antes != (e.op, e.rep.so_ela, e.rep.rapidos)
+}
+
+fn simulacao(ui: &mut egui::Ui, ops: &[Operacao], e: &mut Estado) -> bool {
     let Some(p) = e.programa.clone().filter(|_| e.em_dia()) else { return false };
     let mut m = false;
+    if destaque_da_invasao(ui, &p) {
+        e.ir(f64::MAX);
+        (e.rep.tocando, e.rep.comparar, m) = (false, true, true);
+    }
     if let Some(t) = linha_do_tempo(ui, &p, e.rep.t) {
         e.ir(t);
         (e.rep.tocando, e.rep.comparar, m) = (false, false, true);
@@ -865,9 +939,9 @@ fn simulacao(ui: &mut egui::Ui, e: &mut Estado) -> bool {
     }
     ui.horizontal_wrapped(|ui| {
         m |= marca(ui, "Parar na batida", &mut e.rep.parar, "A reprodução pausa no instante em que a ferramenta bate.");
-        m |= marca(ui, "Rápidos", &mut e.rep.rapidos, "Mostra o caminho sem corte, em linha tracejada.");
         m |= marca(ui, "Ferramenta", &mut e.rep.ferramenta, "Mostra a ferramenta, o cabo e o porta-ferramenta.");
     });
+    m |= filtro_do_caminho(ui, ops, e);
     ui.separator();
     ui.label(RichText::new(tr("Peça usinada × peça modelada")).strong());
     let c = &p.comparacao;
@@ -877,8 +951,8 @@ fn simulacao(ui: &mut egui::Ui, e: &mut Estado) -> bool {
         e.rep.tocando = false;
     }
     for (cor, nome, v, h, dica) in [
-        (crate::theme::st_warn(), "Sobrou", c.sobra, c.sobra_max, "Material que ficou sobre a peça: volume e maior altura. Canto de dentro sempre deixa um pouco, porque a fresa é redonda."),
         (crate::theme::st_err(), "Cortou demais", c.invasao, c.invasao_max, "Material tirado da peça: volume e maior profundidade. Tem de ser zero."),
+        (crate::theme::st_warn(), "Sobrou", c.sobra, c.sobra_max, "Material que ficou sobre a peça: volume e maior altura. Canto de dentro sempre deixa um pouco, porque a fresa é redonda."),
     ] {
         ui.horizontal(|ui| {
             ui.label(RichText::new("■").color(cor));
@@ -900,6 +974,29 @@ pub fn batida(p: &Programa, t: f64) -> Option<&Problema> {
     p.graves().find(|x| x.linha == Some(l))
 }
 
+/// Instante em que a ferramenta passa mais perto do lugar do problema, na linha dele. Sem lugar escrito
+/// na mensagem, o começo da linha.
+fn instante_do_problema(p: &Programa, x: &Problema) -> Option<f64> {
+    let l = x.linha?;
+    let s = &p.simulacao;
+    // um fio depois do começo: no próprio instante a linha em andamento ainda é a anterior
+    let ini = s.instante(l)? + 1e-6;
+    let n: Vec<f64> = x.args.iter().filter_map(|a| a.parse().ok()).collect();
+    let (&[px, py, pz], 3) = (n.as_slice(), x.args.len()) else { return Some(ini) };
+    let lugar = glam::DVec3::new(px, py, pz);
+    let mut melhor = (f64::MAX, ini);
+    for (i, q) in s.passos.iter().enumerate().filter(|(_, q)| q.linha == l) {
+        let (a, d) = (glam::DVec3::from(q.a), glam::DVec3::from(q.b) - glam::DVec3::from(q.a));
+        let k = if d.length_squared() > 0. { ((lugar - a).dot(d) / d.length_squared()).clamp(0., 1.) } else { 1. };
+        let dist = (a + d * k).distance(lugar);
+        if dist < melhor.0 {
+            let de = if i == 0 { 0. } else { s.passos[i - 1].fim };
+            melhor = (dist, (de + (q.fim - de) * k).max(de + 1e-6).min(q.fim));
+        }
+    }
+    Some(melhor.1)
+}
+
 /// Cinco linhas do programa em volta da atual.
 fn trecho_do_codigo(ui: &mut egui::Ui, p: &Programa, linha: u32) {
     let ini = (linha as usize).saturating_sub(3);
@@ -918,6 +1015,8 @@ enum PedidoG {
     Nada,
     Gravar,
     Ver(f64),
+    Comparar,
+    Redesenhar,
     IrPara(u32),
 }
 
@@ -928,6 +1027,9 @@ fn gcode(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, m: &m
         let (g, a) = (p.graves().count(), p.problemas.iter().filter(|x| !x.grave).count());
         let (cor, t) = if g > 0 { (crate::theme::st_err(), "Não dá para gravar: resolva os erros.") } else if a > 0 { (crate::theme::st_warn(), "Pode gravar. Leia os avisos.") } else { (crate::theme::st_ok(), "Nenhum erro encontrado.") };
         ui.label(RichText::new(tr(t)).strong().color(cor));
+        if destaque_da_invasao(ui, p) {
+            ped = PedidoG::Comparar;
+        }
         egui::ScrollArea::vertical().id_salt("cam_prob").max_height(200.).show(ui, |ui| {
             for x in &p.problemas {
                 let nome = x.op.and_then(|o| c.operacoes.iter().find(|y| y.id == o)).map_or(String::new(), |o| format!("{}: ", o.nome));
@@ -935,9 +1037,10 @@ fn gcode(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, m: &m
                 let (s, cor) = if x.grave { ("✖", crate::theme::st_err()) } else { ("⚠", crate::theme::st_warn()) };
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(s).color(cor).strong());
-                    let t = ui.add(egui::Label::new(format!("{nome}{}{linha}", x.mensagem(tr))).sense(egui::Sense::click())).on_hover_text(tr("Clique para ver o lugar na simulação ou abrir a operação."));
-                    if t.clicked() {
-                        ped = match (x.linha.and_then(|l| p.simulacao.instante(l)), x.op) {
+                    // sublinha com o mouse em cima, como um link, na cor do texto
+                    let t = RichText::new(format!("{nome}{}{linha}", x.mensagem(tr))).color(ui.visuals().text_color());
+                    if ui.link(t).on_hover_text(tr("Clique para ver o lugar na simulação ou abrir a operação.")).clicked() {
+                        ped = match (instante_do_problema(p, x), x.op) {
                             (Some(t), _) => PedidoG::Ver(t),
                             (None, Some(o)) => PedidoG::IrPara(o),
                             _ => PedidoG::Nada,
@@ -951,6 +1054,9 @@ fn gcode(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, m: &m
             if let Some(o) = c.operacoes.iter().find(|o| o.id == *id) {
                 ui.label(RichText::new(format!("• {}: {}", o.nome, tempo(*t))).small().weak());
             }
+        }
+        if filtro_do_caminho(ui, &c.operacoes, e) {
+            ped = PedidoG::Redesenhar;
         }
     }
     ui.add_space(4.);
@@ -1053,7 +1159,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                     cena |= antes != e.op;
                 }
                 Etapa::Simular => {
-                    cena |= simulacao(ui, e);
+                    cena |= simulacao(ui, &c.operacoes, e);
                     if !e.em_dia() {
                         ui.label(tr(if c.operacoes.is_empty() { "Ainda não há operação. Volte à etapa 2 e crie a primeira." } else { "Calcule para ver a ferramenta cortar." }));
                     }
@@ -1134,14 +1240,35 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         com(|e| e.falha = None);
         gravar(app, c);
     }
+    if let Some(a) = ped.nova {
+        nova_operacao(app, a);
+    }
+    // na primeira simulação a vista se ajusta para a ferramenta inteira caber
+    if com(|e| e.etapa == Etapa::Simular && e.em_dia() && !std::mem::replace(&mut e.enquadrado, true)) {
+        app.fit_now();
+    }
     match pedg {
         PedidoG::Nada => {}
         PedidoG::Gravar => gravar_arquivo(app),
-        PedidoG::Ver(t) => com(|e| {
+        PedidoG::Redesenhar => cena = true,
+        PedidoG::Comparar => com(|e| {
             e.etapa = Etapa::Simular;
-            e.ir(t);
-            (e.rep.tocando, e.rep.comparar, cena) = (false, false, true);
+            e.ir(f64::MAX);
+            (e.rep.tocando, e.rep.comparar, cena) = (false, true, true);
         }),
+        PedidoG::Ver(t) => {
+            let caixa = com(|e| {
+                e.etapa = Etapa::Simular;
+                e.enquadrado = true;
+                e.ir(t);
+                (e.rep.tocando, e.rep.comparar) = (false, false);
+                e.programa.as_ref().and_then(|p| crate::cam_cena::em_volta(p, t))
+            });
+            if let Some(b) = caixa {
+                app.enquadrar_caixa(b);
+            }
+            cena = true;
+        }
         PedidoG::IrPara(o) => com(|e| (e.etapa, e.op) = (Etapa::Operacoes, Some(o))),
     }
     if calc {
@@ -1150,6 +1277,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if fechar {
         com(|e| {
             e.aberto = false;
+            e.enquadrado = false;
             e.rep.tocando = false;
             if let Some(t) = &e.trabalho {
                 t.controle.cancelar();
@@ -1287,6 +1415,20 @@ mod tests {
         assert_eq!(ferramenta_para(&l, AcaoCam::Facear, None, m).diametro, 20.);
         assert!(ferramenta_para(&l, AcaoCam::Facear, None, m).corte.rpm >= m.rpm_min);
         assert_eq!(ferramenta_para(&l, AcaoCam::Corte2d, None, &l.maquinas[2]).tipo, TipoFerramenta::Feixe);
+    }
+
+    #[test]
+    fn erro_clicado_leva_ao_ponto_e_a_linha() {
+        // peça de exemplo com o porta-ferramenta curto: bate no bolsão
+        let p = crate::cam_demo::programa_com_erro();
+        let x = p.graves().find(|x| x.codigo == fenkra_cam::Codigo::CaboNoMaterial).expect("tinha de bater");
+        let t = instante_do_problema(&p, x).unwrap();
+        let (i, _) = p.simulacao.em(t);
+        assert_eq!(Some(p.simulacao.passos[i].linha), x.linha);
+        let q = p.simulacao.posicao(t).unwrap();
+        let quer: Vec<f64> = x.args.iter().map(|a| a.parse().unwrap()).collect();
+        assert!((0..3).all(|k| (q[k] - quer[k]).abs() < 0.02), "{q:?} x {quer:?}");
+        assert_eq!(batida(&p, t), Some(x), "a marca da batida aparece ali");
     }
 
     #[test]

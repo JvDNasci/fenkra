@@ -101,6 +101,9 @@ pub fn verificar(l: &Leitura, cx: &Contexto, mut mapa: Mapa, cancelado: &dyn Fn(
             if feixe {
                 continue;
             }
+            if mv.a[2] < mv.de[2] && mv.a[2] < m.bloco.min[2] - 1e-6 {
+                anota(&mut v, Codigo::RapidoNoMaterial, "Movimento rápido desce abaixo do fundo do bloco (Z {0}): a ferramenta pode bater na mesa.", &[mv.a[2]]);
+            }
             let p = Ponta::de(f);
             if mapa.toca(mv.de, mv.a, Ponta { raio: (p.raio - 0.01).max(0.01), ..p }, 0.) {
                 anota(&mut v, Codigo::RapidoNoMaterial, "Movimento rápido dentro do material em X {0} Y {1} Z {2}.", &mv.a);

@@ -48,7 +48,7 @@ pub fn na_cena(v: &Visuals, s: &mut Scene) {
         }
         if e.etapa == Etapa::Gcode && e.em_dia() {
             if let Some(p) = &e.programa {
-                caminho(p, f64::MAX, true, v, s);
+                caminho(p, f64::MAX, e, v, s);
             }
         }
     });
@@ -153,8 +153,40 @@ fn alvos(e: &Estado, v: &Visuals, s: &mut Scene) {
     }
 }
 
-/// Caminho até o instante `t`, com o que falta mais apagado. Rápido tracejado, corte cheio.
-fn caminho(p: &Programa, t: f64, rapidos: bool, v: &Visuals, s: &mut Scene) {
+/// Caixa em volta da ferramenta no instante `t`, no modelo, para levar a vista até lá.
+pub fn em_volta(p: &Programa, t: f64) -> Option<(glam::Vec3, glam::Vec3)> {
+    let c = glam::Vec3::from(f3(p.montado.quadro.para_modelo(p.simulacao.posicao(t)?)));
+    let b = p.montado.bloco.tamanho();
+    let r = glam::Vec3::splat((0.3 * b[0].max(b[1])).max(10.) as f32);
+    Some((c - r, c + r))
+}
+
+/// Caixa, no modelo, de tudo que a ferramenta ocupa no programa inteiro: é fixa, para a vista não pular.
+fn alcance(p: &Programa) -> Option<(glam::Vec3, glam::Vec3)> {
+    let mut c: Option<(glam::DVec3, glam::DVec3)> = None;
+    for x in &p.simulacao.passos {
+        let f = p.ferramentas.iter().find(|(i, _)| Some(*i) == x.op).map(|(_, f)| f);
+        let (r, h) = match f {
+            Some(f) if f.tipo == TipoFerramenta::Feixe => (6., p.montado.bloco.max[2].max(0.) + 22.),
+            Some(f) => (0.5 * f.suporte_diametro.max(f.diametro), f.balanco + SUPORTE),
+            None => (0., 0.),
+        };
+        for q in [x.a, x.b].map(glam::DVec3::from) {
+            let (lo, hi) = (q - glam::dvec3(r, r, 0.), q + glam::dvec3(r, r, h));
+            c = Some(c.map_or((lo, hi), |(a, b)| (a.min(lo), b.max(hi))));
+        }
+    }
+    let (a, b) = c?;
+    let q = |v: glam::DVec3| glam::Vec3::from(f3(p.montado.quadro.para_modelo(v.into())));
+    let (a, b) = (q(a), q(b));
+    Some((a.min(b), a.max(b)))
+}
+
+/// Caminho até o instante `t`, com o que falta mais apagado. Rápido tracejado, corte cheio. A operação
+/// escolhida sai mais grossa; as outras, finas e apagadas, ou fora da vista com o filtro ligado.
+fn caminho(p: &Programa, t: f64, e: &Estado, v: &Visuals, s: &mut Scene) {
+    // operação desligada ou apagada não está no programa: vale a vista de todas
+    let escolhida = e.op.filter(|o| p.assinaturas.iter().any(|a| a.0 == *o));
     let fundo = cor(v.extreme_bg_color);
     let (corte, rapido) = (cor(crate::theme::accent(v)), cor(crate::theme::st_warn()));
     let agora = p.simulacao.em(t).0;
@@ -162,12 +194,15 @@ fn caminho(p: &Programa, t: f64, rapidos: bool, v: &Visuals, s: &mut Scene) {
     let cada = passos.len() / TETO_CAMINHO + 1;
     let q = &p.montado.quadro;
     for (i, x) in passos.iter().enumerate().filter(|(i, x)| x.rapido || cada == 1 || i % cada == 0) {
-        if x.rapido && !rapidos {
+        let (outra, ela) = (escolhida.is_some_and(|o| x.op != Some(o)), escolhida.is_some() && x.op == escolhida);
+        if (x.rapido && !e.rep.rapidos) || (outra && e.rep.so_ela) {
             continue;
         }
         let c = if x.rapido { rapido } else { corte };
         let c = if i > agora { tinge(c, fundo, 0.45) } else { c };
-        push_wide(&mut s.wide, &[f3(q.para_modelo(x.a)), f3(q.para_modelo(x.b))], c, if x.rapido { 1.2 } else { 1.8 }, u8::from(x.rapido));
+        let c = if outra { tinge(c, fundo, 0.55) } else { c };
+        let largura = if x.rapido { 1.2 } else if ela { 2.8 } else if outra { 1.1 } else { 1.8 };
+        push_wide(&mut s.wide, &[f3(q.para_modelo(x.a)), f3(q.para_modelo(x.b))], c, largura, u8::from(x.rapido));
     }
 }
 
@@ -201,6 +236,9 @@ fn simulacao(p: &Programa, e: &mut Estado, v: &Visuals, s: &mut Scene) {
     s.overlay.clear();
     s.wide.clear();
     s.fill.clear();
+    if let Some(c) = alcance(p).filter(|_| e.rep.ferramenta) {
+        s.bounds = Some(s.bounds.map_or(c, |(a, b)| (a.min(c.0), b.max(c.1))));
+    }
     let q = &p.montado.quadro;
     let neutro = cor(crate::theme::papel_neutro());
     let usinado = tinge(neutro, cor(crate::theme::accent(v)), 0.45);
@@ -235,7 +273,7 @@ fn simulacao(p: &Programa, e: &mut Estado, v: &Visuals, s: &mut Scene) {
     if e.rep.comparar {
         return;
     }
-    caminho(p, e.rep.t, e.rep.rapidos, v, s);
+    caminho(p, e.rep.t, e, v, s);
     let bate = batida(p, e.rep.t).is_some();
     let Some(pos) = p.simulacao.posicao(e.rep.t) else { return };
     let op = p.simulacao.passos.get(p.simulacao.em(e.rep.t).0).or(p.simulacao.passos.last()).and_then(|x| x.op);
