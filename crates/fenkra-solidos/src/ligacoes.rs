@@ -370,3 +370,9 @@ fn furar_nas_listas(furos: &[(Id, usize, Furo)]) -> Result<(), String> {
     }
     Ok(())
 }
+
+/// Centros dos chumbadores de uma placa de base, na face da chapa (cotas do desenho, B614).
+pub fn chumbadores(doc: &Document, id: Id) -> Result<Vec<[f64; 3]>, String> {
+    let Some(FeatureKind::StructLigacao(l)) = doc.feature(id).map(|f| &f.kind) else { return Err("não é uma ligação".into()) };
+    Ok(contexto(doc)?.plano_da_ligacao(l)?.chumbadores.iter().map(|c| c.pos).collect())
+}

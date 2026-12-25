@@ -671,6 +671,7 @@ fn esboco_into(o: &mut Out, d: &Drawing, e: &crate::esboco::EsbocoDesenho, f: &d
             tol_b: 0.,
             opcoes: Default::default(),
             pmi: None,
+            alvos: vec![],
         };
         let mut texto = match c.tipo {
             DimKind::Radius => format!("R{}", d.num(c.valor)),
@@ -688,6 +689,8 @@ fn esboco_into(o: &mut Out, d: &Drawing, e: &crate::esboco::EsbocoDesenho, f: &d
 pub fn dim_items(d: &Drawing, dm: &Dim, m: &mut Models) -> Vec<Item> {
     let Some(v) = d.view(dm.view) else { return vec![] };
     let p = m.proj(d, v.id);
+    let atual = crate::pontos::viva(dm, &v.source, m).0;
+        let dm: &Dim = &atual;
     let Some((val, pts)) = dim_value(dm, v, &p) else { return vec![] };
     let mut o = Out::default();
     dim_into(&mut o, d, dm, v, &p, val, &pts);
@@ -864,6 +867,8 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
     for dm in &d.dims {
         let Some(v) = d.view(dm.view).filter(|v| v.sheet == sheet) else { continue };
         let p = m.proj(d, v.id);
+        let atual = crate::pontos::viva(dm, &v.source, m).0;
+        let dm: &Dim = &atual;
         let Some((val, pts)) = dim_value(dm, v, &p) else { continue };
         dim_into(&mut o, d, dm, v, &p, val, &pts);
     }

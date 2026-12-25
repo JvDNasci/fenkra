@@ -37,6 +37,14 @@ fn sem_args() -> Value {
     json!({ "type": "object", "additionalProperties": false, "properties": {} })
 }
 
+fn e_entre() -> Value {
+    json!({ "type": "array", "description": "cotas entre pontos por identificador, como eixo:Pilar A, chumbador:Base#1, furo:Furos#2, inicio:Viga#1, canto:Placa#3, ponto:Esboço 1#12", "items": { "type": "object", "properties": { "de": { "type": "string" }, "para": { "type": "string" }, "tipo": { "enum": ["horizontal", "vertical", "alinhada"] }, "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "planificada", "auxiliar"] } }, "required": ["de", "para"] } })
+}
+
+fn e_cotar() -> Value {
+    json!({ "type": "object", "additionalProperties": false, "properties": { "entre": e_entre(), "listar": { "type": "boolean", "description": "devolve os identificadores de pontos da peça, sem mudar a folha" } } })
+}
+
 fn objeto(propriedades: Value, exigidos: &[&str]) -> Value {
     json!({ "type": "object", "properties": propriedades, "required": exigidos })
 }
@@ -177,6 +185,7 @@ fn e_detalhar() -> Value {
         "corte": { "enum": ["vertical", "horizontal"] },
         "tabelas": { "type": "array", "items": { "enum": ["materiais", "corte", "solda", "dobras", "furos"] } },
         "cotas": { "type": "boolean" },
+        "entre": e_entre(),
         "solda": { "type": "boolean", "description": "símbolos de solda" },
         "baloes": { "type": "boolean" },
         "interromper": { "type": "boolean", "description": "encurta peça comprida (vista interrompida); a cota continua com o comprimento real" },
@@ -672,7 +681,7 @@ pub const FERRAMENTAS: [Ferramenta; 52] = [
     edicao("detalhar", "Detalhar", "Faz o desenho 2D inteiro de uma vez: folha e legenda, vistas em 1º diedro e isométrica, cotas, balões, símbolos de solda, tabelas (peças, corte, solda, dobras) e grava em `saida`. Devolve a escala, as cotas, as tabelas e a conferência de sobreposição.", "detalhar", e_detalhar, igual),
     edicao("criar_desenho", "Criar desenho", "Folha vazia para montar em passos: depois adicionar_vista, cotar, anotar_solda, balonar, adicionar_tabela e exportar_desenho.", "criar_desenho", e_criar_desenho, igual),
     edicao("adicionar_vista", "Adicionar vista", "Acrescenta uma vista à folha; a escala e a posição se ajustam.", "adicionar_vista", e_vista, igual),
-    edicao("cotar", "Cotar", "Cotas gerais e de furos nas vistas.", "cotar", sem_args, igual),
+    edicao("cotar", "Cotar", "Cotas gerais e de furos nas vistas. Com `entre`, cota entre pontos escolhidos por objeto (centro de furo ou chumbador, eixo ou ponta de perfil, canto de placa, ponto de esboço), que acompanha o modelo; `listar` mostra os identificadores.", "cotar", e_cotar, igual),
     edicao("anotar_solda", "Anotar solda", "Um símbolo de solda por cordão.", "anotar_solda", sem_args, igual),
     edicao("balonar", "Balonar", "Balões com o número de item da lista de corte ou de materiais.", "balonar", sem_args, igual),
     edicao("adicionar_tabela", "Adicionar tabela", "Tabela de materiais, corte, solda, dobras ou furos na folha.", "adicionar_tabela", e_tabela, igual),

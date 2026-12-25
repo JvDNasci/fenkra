@@ -773,8 +773,16 @@ impl Sessao {
                 pedido.vistas.push(v);
             }
             "cotar" => {
-                campos(args, &[])?;
-                pedido.cotas = true;
+                campos(args, &["entre", "listar"])?;
+                if args["listar"].as_bool() == Some(true) {
+                    return self.folha()?.pontos();
+                }
+                // sem `entre`, as cotas gerais e de furos; com ele, só as pedidas
+                if args["entre"].is_null() {
+                    pedido.cotas = true;
+                } else {
+                    pedido.entre.extend(desenho::entre(&args["entre"])?);
+                }
             }
             "anotar_solda" => {
                 campos(args, &[])?;
@@ -803,7 +811,7 @@ impl Sessao {
 
     /// O atalho: folha, vistas, cotas, balões, solda, tabelas e, com `saida`, os arquivos.
     fn detalhar(&mut self, args: &Value) -> Result<Value, ErroApi> {
-        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "interromper", "cotas_em", "versao_dwg"])?;
+        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "interromper", "cotas_em", "entre", "versao_dwg"])?;
         let versao = desenho::versao_dwg(&args["versao_dwg"])?;
         let origem = self.origem_do_desenho(args)?;
         let f = Folha::nova(origem, args, true)?;
