@@ -1,12 +1,12 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 147930,
+ "tokens_total_k": 148630,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
    "versao": "0.1.0-alpha.28 a .30",
    "tokens_k": 7180,
-   "pct": 4.9
+   "pct": 4.8
   },
   "1": {
    "titulo": "Onda 1 — bugs do design review",
@@ -18,19 +18,19 @@
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 21.9
+   "pct": 21.8
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 16.7
+   "pct": 16.6
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 70590,
-   "pct": 47.7
+   "tokens_k": 71290,
+   "pct": 48.0
   }
  },
  "itens": [
@@ -10317,6 +10317,22 @@
    "area": "Interface",
    "status": "em andamento",
    "pct": 0.3
+  },
+  {
+   "id": "B627",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Plataforma de acesso NR-12 do começo ao fim, pela interface e por MCP",
+   "oque": "Pedido do usuário em 25/12: projeto real que vem aí, estrutura metálica soldada com parafusos, desenho técnico caprichado, 2D amarrado ao 3D e cálculo das vigas para saber se precisa de reforço. Piloto com medidas de exemplo: plataforma com pilares, vigas, contraventamento, piso, escada, guarda-corpo com rodapé, chapas de base e chumbadores, ligações soldadas e parafusadas. Aceite: montada só por MCP e repetida pela interface; mudar altura, largura ou perfil atualiza 3D, soldas, parafusos, listas, cálculo e folhas sem refazer; esforços e flecha conferidos à mão; folhas de conjunto, soldados e peças com cotas, símbolos de solda, lista de materiais e carimbo; medidas da norma conferidas no texto oficial e mostradas como verificação, sem substituir o engenheiro.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 700,
+   "teste": "Auto + Visual",
+   "area": "Projeto",
+   "status": "em andamento",
+   "pct": 0.5
   }
  ]
 }
