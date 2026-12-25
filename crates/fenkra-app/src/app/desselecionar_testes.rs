@@ -126,6 +126,9 @@ fn arvore_e_clique_no_vazio_da_arvore_limpam_tudo() {
 
 #[test]
 fn arvore_e_outro_item_no_3d_so_o_novo_fica() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
     let mut c = Cena::nova();
     let antigo = c.selecionar_pela_arvore();

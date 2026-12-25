@@ -276,6 +276,9 @@ mod tests {
     /// pedida, e não o comando da face.
     #[test]
     fn seta_fica_a_frente_da_face_e_duplo_clique_abre_a_nota() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use crate::app::{App, Sel};
         use crate::picking::{Filter, Pick};
         use crate::pmi_nota_cmd::tests::{app_com_placa, conferir, SERIE};

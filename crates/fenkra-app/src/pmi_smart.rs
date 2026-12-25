@@ -166,6 +166,9 @@ mod tests_selecao_real {
 
     #[test]
     fn furo_do_flange_vira_diametro_e_dois_furos_viram_distancia_entre_eixos() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = exemplo("Flange");
         let furos: Vec<Pick> = faces(&r, TargetClass::FaceCilindrica).into_iter().filter(|p| crate::pmi_ui::pick_target(&r, p).is_some_and(|t| t.concave && (t.radius - 4.).abs() < 0.1)).collect();
         assert!(furos.len() >= 2, "o flange tem furação em círculo: {}", furos.len());
@@ -180,6 +183,9 @@ mod tests_selecao_real {
 
     #[test]
     fn faces_paralelas_dao_distancia_e_perpendiculares_dao_angulo_de_90() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = exemplo("Placa simples");
         let planas = faces(&r, TargetClass::FacePlana);
         let dir = |p: &Pick| crate::pmi_ui::pick_target(&r, p).unwrap().dir;
@@ -210,6 +216,9 @@ mod tests_selecao_real {
 
     #[test]
     fn tres_vertices_viram_angulo_e_repetidos_dizem_qual_clique_e_o_vertice() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = exemplo("Placa simples");
         let v = vertices(&r);
         assert!(v.len() >= 8);

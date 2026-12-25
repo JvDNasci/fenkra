@@ -4666,6 +4666,9 @@ mod tests {
 
     #[test]
     fn poligono_circunscrito_mede_o_apotema_e_vira_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut sk = SketchData::default();
         let cl = [snap([0., 0.]), snap([10., 0.])];
         build_shape(&mut sk, &mut ghost_ids(), Tool::Polygon, &cl, &Build { circunscrito: true, ..opts() });
@@ -4719,6 +4722,9 @@ mod tests {
 
     #[test]
     fn copiar_leva_as_restricoes_internas_e_cada_copia_vira_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut al = ids();
         let mut sk = SketchData::default();
         let (p, l) = sk.add_rect(&mut al, [0., 0.], [20., 10.], false);

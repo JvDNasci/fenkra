@@ -344,6 +344,9 @@ mod tests {
     /// Aceite: a concordância nasce de duas arestas clicadas, sem curva de Contorno no meio.
     #[test]
     fn concordancia_nasce_da_aresta_clicada_e_deduz_o_apoio() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut d, a, b, seed) = folhas_e_arestas();
         let antes = d.references.len();
         let k = crate::geo_ui::GeoKind::SurfBlend.make(&seed);
@@ -363,6 +366,9 @@ mod tests {
 
     #[test]
     fn conectar_aceita_a_aresta_e_guarda_a_borda() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut d, a, b, mut seed) = folhas_e_arestas();
         // troca a primeira borda pela de trás, em x = -40
         let r = fenkra_solidos::recompute(&d);

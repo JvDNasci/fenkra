@@ -209,6 +209,9 @@ mod tests {
 
     #[test]
     fn ida_e_volta_sem_mudar_nada_nao_pergunta_nem_suja() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("limpa");
         perto(b.volume(), 9000.);
         let a = b.a;
@@ -230,6 +233,9 @@ mod tests {
 
     #[test]
     fn voltar_da_peca_nao_rearma_o_inserir_peca_nem_a_biblioteca() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // B450: no teste com mouse, o Inserir peça voltava armado e um clique distraído punha mais uma cópia
         let mut b = Bancada::nova("rearma");
         let (a, f) = (b.a, b.arquivo("a.fkp"));
@@ -262,6 +268,9 @@ mod tests {
 
     #[test]
     fn biblioteca_fechada_no_x_nao_reabre_ao_voltar_da_peca() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // B458: o × só escondia o painel; na volta da peça ele reaparecia, porque o estado seguia vivo
         let mut b = Bancada::nova("biblioteca_x");
         let a = b.a;
@@ -318,6 +327,9 @@ mod tests {
 
     #[test]
     fn edicao_salva_aparece_na_montagem_ao_voltar() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("edicao");
         let a = b.a;
         b.abrir(a);
@@ -337,6 +349,9 @@ mod tests {
 
     #[test]
     fn alteracoes_por_salvar_nos_dois_documentos() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("dois");
         let (a, id_b) = (b.a, b.b);
         // a montagem fica por salvar antes de entrar
@@ -514,6 +529,9 @@ mod tests {
 
     #[test]
     fn subproduto_ativar_a_peca_editar_e_voltar_pelo_raiz_atualiza() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // B439: a mesma regra no subproduto: ativa o Sub, ativa a peça dele, edita a cota, salva e
         // volta direto ao raiz com 2 cliques nele
         let (mut b, s, c) = com_subproduto("sub_raiz");
@@ -546,6 +564,9 @@ mod tests {
 
     #[test]
     fn subproduto_voltar_um_nivel_por_vez_tambem_atualiza() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut b, s, c) = com_subproduto("sub_nivel");
         b.abrir(s);
         b.abrir(c);
@@ -566,6 +587,9 @@ mod tests {
 
     #[test]
     fn subproduto_com_mudanca_propria_pergunta_na_volta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut b, s, _) = com_subproduto("sub_sujo");
         b.abrir(s);
         b.st().asm.nodes[0].placement.origin[0] = 5.;
@@ -580,6 +604,9 @@ mod tests {
 
     #[test]
     fn peca_de_dentro_do_subproduto_ativa_pelo_caminho() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // 2 cliques na linha de C, dentro do Sub, na árvore do raiz
         let (mut b, s, c) = com_subproduto("sub_caminho");
         crate::asm_estrutura::ativar_caminho(&mut b.app, &[s, c]);
@@ -595,6 +622,9 @@ mod tests {
 
     #[test]
     fn produto_novo_abre_vazio_e_some_se_nada_entrar() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("produto_novo");
         let dir = b.dir.clone();
         crate::asm_ui::criar_produto_novo(&mut b.app, "Caixa", &dir);
@@ -661,6 +691,9 @@ mod tests {
 
     #[test]
     fn inserir_a_peca_aberta_com_alteracoes_por_salvar() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("inserir_suja");
         let antes = b.app.open.doc.clone();
         engrossar(&mut b.app.open.doc);
@@ -676,6 +709,9 @@ mod tests {
 
     #[test]
     fn inserir_a_peca_aberta_que_nunca_foi_salva() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("inserir_nova");
         std::env::set_var("FENKRA_DEMO_PASTA", &b.dir);
         b.app.load_doc_pub(bloco("Nunca salva", 5.), None);
@@ -688,6 +724,9 @@ mod tests {
 
     #[test]
     fn inserir_a_peca_salva_e_ela_segue_aberta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("inserir_salva");
         let mut est = crate::asm_inserir::Estado::novo(false, None);
         crate::asm_inserir::pegar_aberta(&mut b.app, &mut est).unwrap();
@@ -697,6 +736,9 @@ mod tests {
 
     #[test]
     fn documento_do_projeto_salvo_entra_nos_recentes_e_na_montagem() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut b = Bancada::nova("inserir_projeto");
         let mut p = fenkra_project::Project::create(&b.dir.join("proj"), "P").unwrap();
         let id = p.add_document(bloco("Do projeto", 5.)).unwrap();

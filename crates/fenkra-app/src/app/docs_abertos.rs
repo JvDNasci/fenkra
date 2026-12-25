@@ -1000,6 +1000,9 @@ mod tests {
     /// pela editada.
     #[test]
     fn duas_pecas_guardam_o_proprio_estado_ao_alternar() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let exemplos = crate::examples::all();
         let placa = exemplos[0].doc.clone();
         let flange = exemplos[1].doc.clone();

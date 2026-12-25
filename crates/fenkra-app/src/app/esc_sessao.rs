@@ -51,6 +51,9 @@ mod testes {
     /// Comando aberto com uma face selecionada: o primeiro Esc limpa só a seleção, o seguinte fecha.
     #[test]
     fn esc_com_selecao_limpa_a_selecao_e_o_seguinte_fecha_o_comando() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
         let ctx = egui::Context::default();
         let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));

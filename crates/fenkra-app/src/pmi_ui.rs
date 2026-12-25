@@ -2790,6 +2790,9 @@ mod tests {
 
     #[test]
     fn cursor_reconhece_furo_e_cilindro() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = exemplo("Flange");
         let t = alvos(&r);
         let nomes: Vec<String> = t.iter().map(PmiTarget::label).collect();
@@ -2810,6 +2813,9 @@ mod tests {
 
     #[test]
     fn cota_entre_faces_da_placa_mede_a_espessura() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let r = exemplo("Placa simples");
         let t = alvos(&r);
         let topo = *t.iter().find(|t| t.class == TargetClass::FacePlana && t.dir[2] > 0.99).unwrap();
@@ -2834,6 +2840,9 @@ mod tests {
 
     #[test]
     fn plano_de_anotacao_e_cota_de_lado() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // a cota que corre ao longo da normal do plano não aparece nele
         assert!(plane_hides([0., 0., 1.], &[[0., 0., 0.], [0., 0., 20.]]));
         assert!(!plane_hides([0., 0., 1.], &[[0., 0., 0.], [20., 0., 0.]]));
@@ -2874,6 +2883,9 @@ mod tests_b185_b186 {
 
     #[test]
     fn contagem_da_chamada_dos_furos_confere_com_a_geometria() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let e = crate::examples::all().into_iter().find(|e| e.name == "Placa paramétrica").unwrap();
         let r = fenkra_solidos::recompute(&e.doc);
         let mut conferidos = 0;

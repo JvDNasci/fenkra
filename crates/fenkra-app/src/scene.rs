@@ -774,6 +774,9 @@ mod testes_malha_de_tela {
 
     #[test]
     fn realce_nao_pinta_a_peca_e_acende_so_as_arestas() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = esfera("40");
         if let FeatureKind::Primitive(p) = &mut d.features[0].kind {
             (p.kind, p.a, p.b, p.c) = (PrimKind::Caixa, "10".into(), "20".into(), "30".into());
@@ -792,6 +795,9 @@ mod testes_malha_de_tela {
 
     #[test]
     fn cena_desenha_a_malha_de_tela_e_a_selecao_segue_na_de_trabalho() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = esfera("40");
         let r = polida(&d);
         let (trabalho, tela) = (r.bodies[0].mesh.indices.len(), r.exibicao[&r.bodies[0].collector].indices.len());
@@ -801,6 +807,9 @@ mod testes_malha_de_tela {
 
     #[test]
     fn previa_aberta_volta_a_malha_de_trabalho() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = esfera("40");
         let r = polida(&d);
         let f = crate::previa::Fantasma { id: fenkra_core::Id(u64::MAX), cor: [10, 20, 200], entrada: [200, 150, 10], erro: [200, 0, 0], retirada: [150, 0, 150], ferramenta: [0, 200, 200], neutro: [0, 200, 90], antes: &[] };
@@ -811,6 +820,9 @@ mod testes_malha_de_tela {
     /// cor de peça nas outras; sem a opção a cena é a de sempre. A linha de dobra é um arco convexo rente à face de baixo da caixa.
     #[test]
     fn mapa_de_deformacao_pinta_a_aba_por_vertice_com_as_cores_do_tema() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use fenkra_solidos::chapa_hidro::{analisar, Aba, Limites};
         let mut d = esfera("40");
         if let FeatureKind::Primitive(p) = &mut d.features[0].kind {
@@ -847,6 +859,9 @@ mod testes_malha_de_tela {
 
     #[test]
     fn mapa_manda_as_curvaturas_exatas_e_deixa_a_cor_para_o_pixel() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let d = esfera("40");
         let r = polida(&d);
         let e = EscalaCurvatura { tipo: TipoCurvatura::Maxima, raio: 40., paradas: PARADAS };

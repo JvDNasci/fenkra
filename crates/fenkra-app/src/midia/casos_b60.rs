@@ -364,6 +364,9 @@ mod testes {
 
     #[test]
     fn todo_caso_b60_monta_e_recalcula_sem_erro() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // junta as falhas de todos os casos numa mensagem só
         let mut falhas = vec![];
         for c in CASOS {

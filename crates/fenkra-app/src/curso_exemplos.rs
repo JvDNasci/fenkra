@@ -118,6 +118,9 @@ mod testes {
 
     #[test]
     fn superficies_de_exemplo_recalculam_e_dao_duas_superficies_para_juntar() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (d, _) = peca("Superfícies de exemplo").unwrap();
         let r = fenkra_solidos::recompute(&d);
         assert!(r.status.values().all(|s| !matches!(s, fenkra_solidos::Status::Error(_))), "{:?}", r.status);
