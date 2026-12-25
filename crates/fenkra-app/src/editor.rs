@@ -217,7 +217,8 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             (Ok(v), Some((a, b))) => *v < a - 1e-9 || *v > b + 1e-9,
             _ => false,
         };
-        let mut te = egui::TextEdit::singleline(s).desired_width(110.);
+        // B601: o campo cede largura para a unidade não sair do painel estreito
+        let mut te = egui::TextEdit::singleline(s).desired_width((ui.available_width() - 46.).clamp(48., 110.));
         if auto.is_some() {
             te = te.hint_text(tr("automático"));
         }

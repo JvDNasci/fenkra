@@ -714,6 +714,11 @@ mod tests {
         c.ghost.iter().any(|v| (0..3).all(|i| (v.col[i] - cor[i] as f32 / 255.).abs() < 1e-6))
     }
 
+    /// B608: a face escolhida é um contorno (véu leve por dentro): há traço opaco onde ela termina.
+    fn contorno_em(c: &Scene, onde: impl Fn(&[f32; 3]) -> bool) -> bool {
+        !c.wide.is_empty() && c.overlay.iter().filter(|v| v.col[3] == 1. && onde(&v.pos)).count() >= 8
+    }
+
     /// B06: a face aberta da casca sai na cor própria; se a casca falha, a mesma face sai na cor de erro.
     #[test]
     fn casca_mostra_a_face_aberta_e_a_regiao_do_erro() {
@@ -729,7 +734,7 @@ mod tests {
         let v = r.bodies[0].mass.volume;
         assert!(v < 40. * 40. * 20. * 0.5, "a casca tira material: {v}");
         let c = cena(&d, &r, casca, &base);
-        assert!(tem_cor(&c, [40, 50, 60]), "face aberta na cor de entrada");
+        assert!(contorno_em(&c, |p| (p[2] - 20.).abs() < 1e-3 && (p[0].abs() - 20.).abs() < 1e-3), "contorno da face aberta");
         assert!(tem_cor(&c, [10, 20, 30]), "paredes novas na cor da prévia");
         // expressão inválida: o cálculo falha e a face escolhida vira a marca do erro
         if let Some(FeatureKind::Shell(sh)) = d.feature_mut(casca).map(|f| &mut f.kind) {
@@ -1020,7 +1025,7 @@ mod tests {
         let r = recompute(&d);
         assert!(matches!(r.status.get(&th), Some(Status::Warning(w)) if w.contains('≠')), "{:?}", r.status.get(&th));
         let c = cena(&d, &r, th, &base);
-        assert!(tem_cor(&c, [40, 50, 60]), "a face escolhida realça");
+        assert!(contorno_em(&c, |p| p[2].abs() < 1e-3 || (p[2] - 30.).abs() < 1e-3), "contorno da face escolhida nas duas bordas");
         let h = r.roscas.iter().find(|x| x.feature == th).expect("posição da rosca");
         assert!((h.radius - 5.).abs() < 1e-6 && (h.len - 10.).abs() < 1e-6);
         assert!(c.overlay.len() > 200, "hélice e anéis");
@@ -1064,7 +1069,8 @@ mod tests {
         assert!(valido(r.status.get(&e)), "{:?}", r.status.get(&e));
         assert!((r.bodies[0].mass.volume - 40. * 40. * 25.).abs() < 1., "{}", r.bodies[0].mass.volume);
         let c = cena(&d, &r, e, &base);
-        assert!(tem_cor(&c, [10, 20, 30]) && tem_cor(&c, [40, 50, 60]));
+        assert!(tem_cor(&c, [10, 20, 30]), "o acréscimo no fantasma");
+        assert!(contorno_em(&c, |p| (p[2] - 20.).abs() < 1e-3), "contorno da face escolhida");
         assert!(c.bounds.is_some_and(|(_, hi)| (hi.z - 25.).abs() < 1e-3), "a prévia entra no enquadramento");
     }
 

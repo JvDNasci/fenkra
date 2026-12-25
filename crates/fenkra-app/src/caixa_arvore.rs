@@ -108,7 +108,9 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
             if let Some(p) = prefixo.and_then(|p| n.strip_prefix(&format!("{p} · ")).map(|r| r.to_string())) {
                 n = p;
             }
-            let w = (ui.available_width() - if ordenado { 88. } else { 52. }).max(40.);
+            // B601: a sobra dos botões segue o espaçamento do tema, para o ✖ não sair do painel
+            let botao = 18. + 2. * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+            let w = (ui.available_width() - botao * if ordenado { 4. } else { 2. }).max(40.);
             let vazio = c.vazio.as_ref() == Some(&items[i]);
             let txt = if vazio { RichText::new(n).weak() } else { RichText::new(n) };
             let r = ui.add_sized([w, 18.], egui::Label::new(txt).truncate().sense(egui::Sense::click())).on_hover_text(tr("Clique marca; Ctrl soma ou tira da marcação; Shift marca o intervalo; Del ou X tira os marcados."));

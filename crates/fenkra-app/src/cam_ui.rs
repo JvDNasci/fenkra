@@ -1116,15 +1116,14 @@ fn aviso(ui: &mut egui::Ui) {
 
 /// Painel da bancada.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
-    use crate::paineis::{self, Encaixe, Painel};
+    use crate::paineis::{self, Encaixe, Parte};
     receber(app, ctx);
     if !com(|e| e.aberto) || app.sem_peca_em_edicao() {
         return;
     }
     atualizar(app);
     reproduzir(app, ctx);
-    let cfg = Painel { nome: "cam".into(), titulo: tr("Usinagem").to_string(), padrao: paineis::abaixo_do_cubo(area, LARGURA), largura: LARGURA, redimensiona: true };
-    let posicao = app.settings.painel(&cfg.nome, Encaixe::Direita);
+    let posicao = app.settings.painel("cam", Encaixe::Direita);
     let mut c = cam_de(&app.open.doc);
     let lib = com(|e| e.biblioteca());
     let op = com(|e| e.op).and_then(|i| c.operacoes.iter().find(|o| o.id == i)).cloned();
@@ -1133,10 +1132,16 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let (mut mudou, mut fechar, mut calc, mut cena) = (false, false, false, false);
     let mut ped = PedidoOp::default();
     let mut pedg = PedidoG::Nada;
-    let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| com(|e| {
-        ui.horizontal_wrapped(|ui| {
+    let saida = paineis::mostrar_bancada(ctx, area, "cam", tr("Usinagem").to_string(), posicao, |ui, parte| com(|e| {
+        if parte == Parte::Corpo {
+        // B601: as quatro etapas numa linha, com a mesma largura
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.;
+            ui.spacing_mut().button_padding.x = 2.;
+            let w = (ui.available_width() - 6.) / ETAPAS.len() as f32;
             for (x, nome, dica) in ETAPAS {
-                if ui.selectable_label(e.etapa == x, tr(nome)).on_hover_text(tr(dica)).clicked() {
+                let b = egui::Button::selectable(e.etapa == x, RichText::new(tr(nome)).small()).min_size(egui::vec2(w, 26.));
+                if ui.add(b).on_hover_text(tr(dica)).clicked() {
                     e.etapa = x;
                     cena = true;
                 }
@@ -1147,7 +1152,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             ui.label(RichText::new(tr("Falta a peça")).strong());
             ui.label(tr("Modele ou abra uma peça sólida. A bancada lê as faces dela para criar os cortes."));
         } else {
-            egui::ScrollArea::vertical().id_salt(("cam", e.etapa as u8)).max_height((area.height() - 150.).max(200.)).show(ui, |ui| match e.etapa {
+            egui::ScrollArea::vertical().id_salt(("cam", e.etapa as u8)).max_height(f32::INFINITY).show(ui, |ui| match e.etapa {
                 Etapa::Preparo => {
                     let s = e.situacao.take();
                     mudou |= preparo(ui, &mut c, &lib, s.as_ref());
@@ -1169,7 +1174,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 Etapa::Gcode => pedg = gcode(ui, &mut c, e, &lib, &mut mudou),
             });
         }
-        ui.separator();
+        return;
+        }
         if let Some(x) = &e.lib_erro {
             ui.label(RichText::new(format!("{} {x}", tr("Biblioteca da pessoa não abriu; usando a de fábrica."))).small().color(crate::theme::st_warn()));
         }
@@ -1186,8 +1192,14 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             } else {
                 let ha = c.operacoes.iter().any(|o| o.ativa);
                 let rot = if e.programa.is_some() && !e.em_dia() { "Calcular de novo" } else { "Calcular" };
-                let b = egui::Button::new(if ha && !e.em_dia() { RichText::new(tr(rot)).strong() } else { RichText::new(tr(rot)) });
-                if ui.add_enabled(ha && !ocupado, b).on_hover_text(tr("Gera os caminhos, escreve o G-code, lê de volta e confere.")).on_disabled_hover_text(tr("Crie uma operação antes.")).clicked() {
+                let r = ui.add_enabled_ui(ha && !ocupado, |ui| {
+                    if e.em_dia() {
+                        ui.button(tr(rot))
+                    } else {
+                        crate::barra_comando::botao_principal(ui, tr(rot).to_string(), 140.)
+                    }
+                }).inner;
+                if r.on_hover_text(tr("Gera os caminhos, escreve o G-code, lê de volta e confere.")).on_disabled_hover_text(tr("Crie uma operação antes.")).clicked() {
                     calc = true;
                 }
             }

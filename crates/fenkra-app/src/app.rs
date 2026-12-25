@@ -7546,6 +7546,24 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
     }
 
+    /// B601: o que o comando aberto espera da pessoa, na faixa única; o filete e o chanfro falam de
+    /// arestas, a casca e afins de faces.
+    fn propor_instrucao(&self, ui: &egui::Ui) {
+        let Some(id) = self.session.as_ref().map(|x| x.id) else { return };
+        let Some(k) = self.open.doc.feature(id).map(|f| &f.kind) else { return };
+        let ctx = ui.ctx();
+        let texto = match k {
+            FeatureKind::Fillet(o) | FeatureKind::Chamfer(o) => match &o.edges {
+                EdgeSel::Edges(lista) => crate::faixa_instrucao::arestas(lista.len()),
+                _ => return,
+            },
+            k if crate::feat_ui::wants_faces(k) && !crate::entradas::clique_vai_para_plano(ctx, id, k) => crate::faixa_instrucao::faces(crate::feat_ui::face_marks(k).len()),
+            _ => return,
+        };
+        let cor = crate::theme::accent(ui.visuals());
+        crate::faixa_instrucao::propor(ctx, crate::faixa_instrucao::Prioridade::Instrucao, texto, Some(cor));
+    }
+
     /// Status em uma linha sobre o modelo, sem painel.
     fn viewport(&mut self, root: &mut egui::Ui, frame: &eframe::Frame) {
         let ctx = root.ctx().clone();
@@ -7559,8 +7577,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let rect = ui.max_rect();
             let resp = ui.allocate_rect(rect, egui::Sense::click_and_drag());
             let arvore_com_roda = self.arvore_com_roda;
+            self.propor_instrucao(ui);
             let Some(vp) = self.viewport.as_mut() else {
                 ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Viewport requer wgpu", egui::FontId::proportional(16.), Color32::WHITE);
+                crate::faixa_instrucao::mostrar(ui, rect);
                 return;
             };
 
@@ -7744,6 +7764,17 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let size = [(rect.width() * ppp) as u32, (rect.height() * ppp) as u32];
                 crate::demo_polimento::giro(&ctx, vp);
                 let mut style = self.settings.style();
+                // B601: o render mostra a peça sem as arestas pretas do desenho de trabalho
+                if crate::render_ui::aberto() && style.mode == crate::render::DisplayMode::SombreadoArestas {
+                    style.mode = crate::render::DisplayMode::Sombreado;
+                }
+                // entrar ou sair de um modo de cena limpa refaz a cena
+                let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto();
+                let id_limpa = egui::Id::new("cena_limpa");
+                if ctx.data(|d| d.get_temp::<bool>(id_limpa)) != Some(limpa) {
+                    ctx.data_mut(|d| d.insert_temp(id_limpa, limpa));
+                    self.scene_dirty = true;
+                }
                 style.ppp = ui.ctx().pixels_per_point();
                 style.navegando = vp.navegando();
                 style.mapa = crate::sup_inclinacao::escala_do_mapa(&self.settings, &ctx.global_style().visuals).map(|e| e.gpu()).or_else(|| crate::sup_qualidade::mapa_das_listras(&self.settings));
@@ -7769,6 +7800,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if let Some(e) = crate::cena_ui::no_estilo(&self.open.doc, &mut style, vp, rs) {
                     self.toasts.push((e, 0., true));
                 }
+                // B601: com as peças explodidas, a sombra projetada cai longe de quem a fez e parece
+                // um desenho solto na base; fica só a sombra de contato
+                if self.asm.as_ref().is_some_and(|a| self.settings.bench == crate::settings::Bench::Montagem && !a.live.offsets.is_empty()) {
+                    style.efeitos.sombra = false;
+                }
                 let tex = vp.render(rs, size, style);
                 crate::desempenho::marca("vp_render_cpu");
                 if let Some(m) = vp.aviso_efeitos.take() {
@@ -7789,7 +7825,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let ink = if light_bg { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(150) };
 
             // rótulos dos planos
-            if let (Some(r), true) = (&self.result, self.settings.filter.rotulos) {
+            let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto();
+            if let (Some(r), true) = (&self.result, self.settings.filter.rotulos && !limpa) {
                 // só os planos visíveis agora (o resultado traz também os ocultos)
                 let d = &self.open.doc;
                 let flt = &self.settings.filter;
@@ -8165,15 +8202,6 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     if let (Some(x), Some(st)) = (act, self.asm.as_mut()) {
                         st.ctx_act = Some(x);
                     }
-                }
-                // B601: uma faixa só, uma mensagem por vez; o filete e o chanfro falam de arestas
-                let cor = crate::theme::accent(ui.visuals());
-                if let Some(Some(FeatureKind::Fillet(o) | FeatureKind::Chamfer(o))) = edge_cmd.map(|id| self.open.doc.feature(id).map(|f| &f.kind)) {
-                    if let EdgeSel::Edges(list) = &o.edges {
-                        crate::faixa_instrucao::propor(&ctx, crate::faixa_instrucao::Prioridade::Instrucao, crate::faixa_instrucao::arestas(list.len()), Some(cor));
-                    }
-                } else if let Some(Some(k)) = face_cmd.map(|id| self.open.doc.feature(id).map(|f| f.kind.clone())) {
-                    crate::faixa_instrucao::propor(&ctx, crate::faixa_instrucao::Prioridade::Instrucao, crate::faixa_instrucao::faces(crate::feat_ui::face_marks(&k).len()), Some(cor));
                 }
                 let painter = ui.painter_at(rect);
                 for p in &self.picks {
@@ -9733,11 +9761,17 @@ impl eframe::App for App {
                 None => (&self.open.doc, self.result.as_ref()),
             };
             if let (Some(vp), Some(r), Some(rs)) = (self.viewport.as_mut(), scene_res, frame.wgpu_render_state()) {
+                // B601: na usinagem, simulação e render a cena é só a peça; a escolha gravada não muda
+                let mut filtro = self.settings.filter.clone();
+                if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() {
+                    filtro.sketches = false;
+                    filtro.planos_origem = false;
+                }
                 let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
                 let opts = scene::SceneOpts {
                     editing: self.sketch.as_ref().map(|e| e.feature),
                     sel: &self.sel,
-                    filter: &self.settings.filter,
+                    filter: &filtro,
                     hidden_env: self.hidden_env,
                     dark_edges: !matches!(self.settings.display, crate::render::DisplayMode::Arame) || lum(self.settings.bg_bottom) > 140.,
                     tangent_edges: self.settings.tangent_edges || self.settings.linhas.tangentes != fenkra_core::linhas_cfg::ModoTangente::Oculta || matches!(self.settings.display, crate::render::DisplayMode::Arame),

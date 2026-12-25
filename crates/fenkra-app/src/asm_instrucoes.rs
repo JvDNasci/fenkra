@@ -248,7 +248,7 @@ fn primeiro_passo(ui: &mut egui::Ui) {
     }
 }
 
-fn conteudo(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado, selecao: &[Id], acao: &mut Option<Acao>) -> bool {
+fn conteudo(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado, selecao: &[Id], acao: &mut Option<Acao>) {
     let n = st.asm.instrucoes.passos.len();
     if n > 0 {
         ui.horizontal(|ui| {
@@ -306,22 +306,19 @@ fn conteudo(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado, selecao: &[Id]
         }
     });
     if n == 0 {
-        return false;
+        return;
     }
     ui.separator();
     passo_ui(ui, st, e, selecao, acao);
-    ui.separator();
-    saida_ui(ui, e, st.file.is_some())
 }
 
 /// Painel das instruções.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
-    use crate::paineis::{self, Encaixe, Painel};
+    use crate::paineis::{self, Encaixe};
     if !app.in_asm() || !aberto() {
         return;
     }
     let cam = app.camera_get();
-    let largura = if app.gravando() { 330. } else { 380. };
     let posicao = app.settings.painel(PAINEL, Encaixe::Direita);
     let selecao = crate::asm_exibicao::selecao(app);
     let mut avisos: Vec<(String, bool)> = vec![];
@@ -345,12 +342,15 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             enquadra = true;
         }
         let (mut acao, mut fechar, mut exportar) = (None, false, false);
-        let cfg = Painel { nome: PAINEL.into(), titulo: tr("Instruções de montagem").to_string(), padrao: paineis::abaixo_do_cubo(area, largura), largura, redimensiona: true };
-        let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
-            fechar = crate::app::done_bar(ui);
-            egui::ScrollArea::vertical().max_height(area.height() * 0.75).auto_shrink([false, true]).show(ui, |ui| {
-                exportar = conteudo(ui, st, e, &selecao, &mut acao);
-            });
+        let saida = paineis::mostrar_bancada(ctx, area, PAINEL, tr("Instruções de montagem").to_string(), posicao, |ui, parte| match parte {
+            paineis::Parte::Corpo => conteudo(ui, st, e, &selecao, &mut acao),
+            paineis::Parte::Rodape => {
+                // B601: a ação principal fica fixa embaixo
+                ui.horizontal(|ui| {
+                    exportar = saida_ui(ui, e, st.file.is_some());
+                    fechar = ui.button(tr("✔ Concluir")).clicked();
+                });
+            }
         });
         if ctx.input(|i| i.pointer.any_pressed()) || !ctx.egui_wants_keyboard_input() {
             e.escrevendo = false;
@@ -405,7 +405,8 @@ fn saida_ui(ui: &mut egui::Ui, e: &mut Estado, salva: bool) -> bool {
     let mut pediu = false;
     ui.horizontal_wrapped(|ui| {
         pediu = ui
-            .add_enabled(salva, egui::Button::new(tr("💾 Exportar página…")))
+            .add_enabled_ui(salva, |ui| crate::barra_comando::botao_principal(ui, tr("💾 Exportar página…").to_string(), 160.))
+            .inner
             .on_hover_text(tr("Grava um arquivo .html só, com as figuras dentro. Abre em qualquer navegador, sem internet, e imprime em A4."))
             .on_disabled_hover_text(tr("Salve a montagem antes de exportar: as peças são lidas dos arquivos dela."))
             .clicked();

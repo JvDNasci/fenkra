@@ -511,7 +511,7 @@ fn andamento(ui: &mut egui::Ui, e: &mut Estado) {
 
 /// Painel livre de custos: a peça aberta, ou a montagem na bancada dela.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
-    use crate::paineis::{self, Painel};
+    use crate::paineis::{self, Parte};
     ST.with(|st| {
         let mut e = st.borrow_mut();
         // captura sem mouse: FENKRA_DEMO_CUSTOS abre o painel com o modelo de exemplo, sem ler o da pessoa
@@ -522,9 +522,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if !aberto() || (app.sem_peca_em_edicao() && !app.in_asm()) {
         return;
     }
-    let largura = if app.gravando() { 330. } else { 470. };
-    let cfg = Painel { nome: "custos".into(), titulo: tr("Custos").to_string(), padrao: paineis::abaixo_do_cubo(area, largura), largura, redimensiona: true };
-    let posicao = app.settings.painel(&cfg.nome, paineis::Encaixe::Livre);
+    let posicao = app.settings.painel("custos", paineis::Encaixe::Direita);
     let montagem = app.in_asm();
     let mut acao = None;
     let mut aviso: Option<(String, bool)> = None;
@@ -540,8 +538,18 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         }
         let c = e.custo();
         let mut fechar = false;
-        let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
-            fechar = crate::app::done_bar(ui);
+        let saida = paineis::mostrar_bancada(ctx, area, "custos", tr("Custos").to_string(), posicao, |ui, parte| {
+            if parte == Parte::Rodape {
+                ui.horizontal(|ui| {
+                    if crate::barra_comando::botao_principal(ui, tr("✔ Concluir").to_string(), 100.).clicked() {
+                        fechar = true;
+                    }
+                    if c.is_some() && ui.button(tr("💾 Exportar CSV…")).on_hover_text(tr("Grava a conta aberta numa planilha.")).clicked() {
+                        acao = Some(Acao::Csv);
+                    }
+                });
+                return;
+            }
             if let Some(x) = &e.erro {
                 ui.label(RichText::new(x).color(crate::theme::st_err()));
             }
@@ -549,12 +557,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 if ui.add(dv(&mut e.lote).range(1..=1_000_000).rotulo(tr("Lote")).dica(tr("Quantas unidades são feitas de uma vez. O preparo de cada processo se divide por elas. Exemplo: 10."))).changed() {
                     e.linhas = None;
                 }
-                if c.is_some() && ui.button(tr("💾 Exportar CSV…")).on_hover_text(tr("Grava a conta aberta numa planilha.")).clicked() {
-                    acao = Some(Acao::Csv);
-                }
                 andamento(ui, e);
             });
-            egui::ScrollArea::vertical().max_height((area.height() - 190.).max(160.)).show(ui, |ui| {
+            egui::ScrollArea::vertical().max_height(f32::INFINITY).show(ui, |ui| {
                 if let Some(c) = &c {
                     if c.usa_exemplo() {
                         aviso_exemplo(ui);
@@ -602,7 +607,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             if m.fechado {
                 e.aberto = false;
             }
-            app.settings.guardar_painel(&cfg.nome, paineis::Posicao { fechado: false, ..m });
+            app.settings.guardar_painel("custos", paineis::Posicao { fechado: false, ..m });
         }
         if let Some(a) = acao {
             aviso = executar(e, a, c.as_ref(), montagem);

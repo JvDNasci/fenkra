@@ -12,7 +12,7 @@ use glam::Vec3;
 const MAX_TRIANGULOS_DO_VEU: usize = 6000;
 
 fn com_alfa(c: Color32, a: f32) -> Color32 {
-    Color32::from_rgba_unmultiplied(c.r(), c.g(), c.b(), (a * 255.).round() as u8)
+    crate::theme::cor_com_alfa([c.r(), c.g(), c.b()], (a * 255.).round() as u8)
 }
 
 /// Linha do realce: o contorno de apoio por baixo, quando há, e o traço na cor do papel.

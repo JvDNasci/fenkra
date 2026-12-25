@@ -101,7 +101,7 @@ fn botao(c: &mut Cena, texto: &str) -> egui::Pos2 {
         .iter()
         .filter(|(_, n)| n.role() == egui::accesskit::Role::Button && n.label().is_some_and(|l| l.contains(texto)))
         .find_map(|(_, n)| n.bounds())
-        .unwrap_or_else(|| panic!("botão {texto} no painel"));
+        .unwrap_or_else(|| panic!("botão {texto} no painel; há {:?}", nos.iter().filter_map(|(_, n)| (n.role() == egui::accesskit::Role::Button).then(|| n.label())).collect::<Vec<_>>()));
     c.ctx.disable_accesskit();
     egui::pos2((r.x0 + r.x1) as f32 / 2., (r.y0 + r.y1) as f32 / 2.)
 }
@@ -212,7 +212,10 @@ fn painel_do_comando_sem_corte_em_1280_e_1920_nos_dois_idiomas() {
                     .iter()
                     .filter(|(_, n)| matches!(n.role(), Role::Button | Role::CheckBox | Role::RadioButton | Role::Label | Role::TextInput))
                     .filter_map(|(_, n)| n.bounds().map(|r| (r, n.label().or(n.value()).unwrap_or_default().to_string())))
-                    .filter(|(r, _)| r.x0 < borda - 4. && r.x1 > borda + 1.)
+                    // a barra de cima (abas de bancada) atravessa a coluna e não é do painel
+                    // o medidor de quadros fica sobre a vista, não no painel
+                    .filter(|(_, t)| !t.contains("quadros/s") && !t.contains("frames/s"))
+                    .filter(|(r, _)| r.y0 > 70. && r.x0 < borda - 4. && r.x1 > borda + 1.)
                     .map(|(r, t)| format!("{t} ({:.0}..{:.0})", r.x0, r.x1))
                     .collect();
                 assert!(cortados.is_empty(), "{familia} {largura} inglês={ingles}: passa de {borda}: {cortados:?}");

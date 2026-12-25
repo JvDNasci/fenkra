@@ -32,7 +32,7 @@ pub fn mostrar(app: &mut App, ui: &mut egui::Ui, rect: Rect, viewport: egui::Id)
     let onde = Rect::from_min_size((p + egui::vec2(20., 16.)).clamp(rect.min, rect.max - lado), lado);
     let d = crate::theme::accent(ui.visuals());
     let (f, t) = crate::barra_comando::principal([d.r(), d.g(), d.b()]);
-    let cor = |c: [u8; 3]| egui::Color32::from_rgb(c[0], c[1], c[2]);
+    let cor = crate::theme::cor_de;
     let botao = egui::Button::new(egui::RichText::new("✔").strong().color(cor(t))).fill(cor(f));
     if ui.put(onde, botao).on_hover_text(tr("Concluir")).clicked() {
         app.conclude_session();
