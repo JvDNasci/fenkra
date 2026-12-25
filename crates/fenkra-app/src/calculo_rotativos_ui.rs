@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Abas Rolamento, Engrenagem e Estriado do painel Cálculo de projeto (B111).
+//! Abas Rolamento, Engrenagem, Estriado e Corrente e correia do painel Cálculo de projeto (B111).
 //!
 //! As contas são de `fenkra_solidos::calculo_rotativos` (vida L10 e estriado) e de
 //! `fenkra_solidos::engrenagens_resistencia` (Lewis e Hertz). Os dados de capacidade do rolamento
@@ -25,6 +25,7 @@ pub struct EstadoRotativos {
     /// a camada já foi lida da pasta da montagem
     pub camada_lida: bool,
     pub estriado: EntradaEstriado,
+    pub laco: EntradaLaco,
     pub pinhao: ParamEngrenagem,
     pub dentes_coroa: u32,
     pub engrenagem: EntradaVerificacao,
@@ -37,6 +38,7 @@ impl Default for EstadoRotativos {
             camada: CamadaFabricante::default(),
             camada_lida: false,
             estriado: EntradaEstriado::default(),
+            laco: EntradaLaco::default(),
             pinhao: ParamEngrenagem { modulo: 2., dentes: 20, largura: 20., ..Default::default() },
             dentes_coroa: 40,
             engrenagem: EntradaVerificacao::default(),
@@ -241,6 +243,50 @@ pub fn aba_estriado(ui: &mut egui::Ui, e: &mut EstadoRotativos) {
                 saida(ui, "FS dos flancos", "Torque dos flancos dividido pelo exigido.", format!("{:.2}", r.fs_flancos), Some(cor_fs(r.fs_flancos, fs)));
                 saida(ui, "Cisalhamento no núcleo", "τ = 16·T / (π·d³).", format!("{:.1} MPa", r.tau_nucleo), None);
                 saida(ui, "FS do núcleo", "Cisalhamento admissível dividido pelo do núcleo.", format!("{:.2}", r.fs_nucleo), Some(cor_fs(r.fs_nucleo, fs)));
+            });
+            avisos(ui, &r.avisos);
+        }
+    }
+}
+
+/// Aba Corrente e correia sincronizadora: passos, distância entre eixos e abraçamento.
+pub fn aba_laco(ui: &mut egui::Ui, e: &mut EstadoRotativos) {
+    let s = &mut e.laco;
+    egui::Grid::new("calc_laco_in").num_columns(2).show(ui, |ui| {
+        ui.label(tr("Transmissão")).on_hover_text(tr("Corrente fecha com número par de elos; correia, com número inteiro de dentes."));
+        egui::ComboBox::from_id_salt("calc_laco_tipo").selected_text(tr(s.tipo.rotulo())).show_ui(ui, |ui| {
+            for t in [TipoLaco::Corrente, TipoLaco::Correia] {
+                if ui.selectable_label(s.tipo == t, tr(t.rotulo())).clicked() {
+                    s.tipo = t;
+                }
+            }
+        });
+        ui.end_row();
+        campo(ui, "Passo", "Distância entre dois dentes, do catálogo da corrente ou da correia. Exemplo: 12,7 mm.", &mut s.passo, 0.5..=200., " mm");
+        let mut z1 = s.z1 as f64;
+        campo(ui, "Dentes da roda motora", "Dentes da roda ou polia que move.", &mut z1, 6.0..=400., "");
+        s.z1 = z1.round() as u32;
+        let mut z2 = s.z2 as f64;
+        campo(ui, "Dentes da roda movida", "Dentes da roda ou polia movida.", &mut z2, 6.0..=1000., "");
+        s.z2 = z2.round() as u32;
+        campo(ui, "Distância entre eixos", "Distância pretendida; o resultado corrige para um número inteiro de passos.", &mut s.centros, 1.0..=1e5, " mm");
+        campo(ui, "Rotação", "Rotação da roda motora.", &mut s.rpm, 0.0..=1e6, " rpm");
+    });
+    match calcular_laco(&e.laco) {
+        Err(m) => {
+            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+        }
+        Ok(r) => {
+            ui.separator();
+            let corrente = e.laco.tipo == TipoLaco::Corrente;
+            egui::Grid::new("calc_laco_out").num_columns(2).show(ui, |ui| {
+                saida(ui, if corrente { "Elos" } else { "Dentes da correia" }, "Número inteiro de passos do laço fechado.", r.passos.to_string(), None);
+                saida(ui, "Comprimento", "Passos vezes o passo.", format!("{:.1} mm", r.comprimento), None);
+                saida(ui, "Distância corrigida", "Distância entre eixos que fecha com esse comprimento, sem folga nem esticador.", format!("{:.2} mm", r.centros), None);
+                saida(ui, "Primitivo da motora", "Diâmetro primitivo.", format!("{:.2} mm", r.d1), None);
+                saida(ui, "Primitivo da movida", "Diâmetro primitivo.", format!("{:.2} mm", r.d2), None);
+                saida(ui, "Abraçamento na menor", "Arco da roda menor coberto pelo laço.", format!("{:.0}°  ({:.1})", r.arco, r.dentes_engatados), None);
+                saida(ui, "Velocidade", "v = z1·p·n.", format!("{:.2} m/s", r.velocidade), None);
             });
             avisos(ui, &r.avisos);
         }

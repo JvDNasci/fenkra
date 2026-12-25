@@ -827,6 +827,9 @@ fn painel_saida(ui: &mut egui::Ui, app: &App, st: &Estado, l: &LaminadoDoc, pedi
             if ui.button(tr("DXF de cada camada")).on_hover_text(tr("Um arquivo por camada, em milímetros, com o corte plano, a direção da fibra e o ponto de começo.")).clicked() {
                 *pedido = Some(Saida::Gravar(Arquivo::Dxf));
             }
+            if ui.button(tr("Seção para o CalculiX")).on_hover_text(tr("Materiais, orientações e a pilha de cada zona, para incluir numa análise de casca. A malha e os conjuntos ZONA são seus.")).clicked() {
+                *pedido = Some(Saida::Gravar(Arquivo::Ccx));
+            }
         });
         let feito = comp::espessura_do_solido(&app.open.doc);
         let agora = st.rodada.as_ref().filter(|_| em_dia).map(|r| comp::espessura_inteira(&r.e, &r.r.pilha));
@@ -989,6 +992,7 @@ enum Arquivo {
     Pagina,
     Tabela,
     Dxf,
+    Ccx,
 }
 
 fn nome_de_arquivo(t: &str) -> String {
@@ -1041,6 +1045,13 @@ fn exportar(app: &mut App, st: &Estado, a: Arquivo) {
             Ok((n, fora)) => (format!("{n} DXF: {}. {}: {}", p.display(), tr("Sem corte plano"), fora.join(", ")), true),
             Err(e) => (format!("{}: {e}", p.display()), true),
         }),
+        Arquivo::Ccx => match fenkra_laminado::ccx::secoes(&rod.e, &rod.r) {
+            Ok(texto) => crate::dialogo_dono::novo().add_filter("CalculiX", &["inp"]).set_file_name(format!("{nome} - {}.inp", tr("laminado"))).save_file().map(|p| {
+                let r = std::fs::write(&p, &texto);
+                gravado(&p, r)
+            }),
+            Err(e) => Some((tr(e).to_string(), true)),
+        },
     };
     if let Some((t, ruim)) = msg {
         app.toast(t, ruim);

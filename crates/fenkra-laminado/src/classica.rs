@@ -331,6 +331,25 @@ mod testes {
         assert_eq!(criterio(&m, [0.; 3]).tsai_wu, Some(f64::INFINITY));
     }
 
+    /// Exemplo de livro-texto de compósitos (A. Kaw, *Mechanics of Composite Materials*): [0/30/−45] de
+    /// grafite/epóxi, E1 = 181 GPa, E2 = 10,3 GPa, ν12 = 0,28, G12 = 7,17 GPa, camadas de 5 mm, sem
+    /// simetria. Ordem das entradas: 11, 22, 12, 16, 26, 66.
+    #[test]
+    fn exemplo_de_livro_sem_simetria() {
+        let m = Material { e1: 181_000., e2: 10_300., g12: 7_170., nu12: 0.28, ..mat(5.) };
+        let r = Laminado { laminas: [0., 30., -45.].iter().map(|a| Lamina { material: m.clone(), angulo: *a }).collect() }.rigidez();
+        let seis = |q: M3| [q[0][0], q[1][1], q[0][1], q[0][2], q[1][2], q[2][2]];
+        for (matriz, esperado) in [
+            (r.a, [1.739e6, 4.533e5, 3.884e5, 5.663e4, -1.141e5, 4.525e5]),
+            (r.b, [-3.129e6, 1.158e6, 9.855e5, -1.072e6, -1.072e6, 9.855e5]),
+            (r.d, [3.343e7, 9.320e6, 6.461e6, -5.240e6, -5.596e6, 7.663e6]),
+        ] {
+            for (a, b) in seis(matriz).iter().zip(esperado) {
+                perto(*a, b, 1e-3 * b.abs());
+            }
+        }
+    }
+
     #[test]
     fn pilha_vazia_nao_tem_conta() {
         assert!(Laminado::default().rigidez().equivalente().is_none());

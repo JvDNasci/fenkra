@@ -26,6 +26,10 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Peças de fibra: camadas sobre um molde, corte, massa e livro de camadas.", "Fiber parts: layers on a mold, section, mass and layup book."),
     ("O laminado usa uma peça: abra uma peça primeiro.", "The laminate uses a part: open a part first."),
     ("O laminado ainda não está pronto: veja no painel o que falta.", "The laminate is not ready yet: see in the panel what is missing."),
+    ("Seção para o CalculiX", "Section for CalculiX"),
+    ("Materiais, orientações e a pilha de cada zona, para incluir numa análise de casca. A malha e os conjuntos ZONA são seus.", "Materials, orientations and the stack of each zone, to include in a shell analysis. The mesh and the ZONA sets are yours."),
+    ("laminado", "laminate"),
+    ("O molde não tem superfície.", "The mold has no surface."),
     // ---- começo
     ("Monte uma peça de fibra camada por camada sobre uma superfície.", "Build a fiber part layer by layer on a surface."),
     ("Clique a superfície do molde e veja para onde aponta o 0°.", "Click the mold surface and see where 0° points."),

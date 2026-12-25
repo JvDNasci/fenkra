@@ -13,6 +13,7 @@
 //! Unidades: mm, MPa, N/mm, graus na entrada, g/cm³ e gramas.
 
 pub mod acomoda;
+pub mod ccx;
 pub mod classica;
 pub mod livro;
 pub mod material;
