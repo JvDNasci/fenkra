@@ -5738,9 +5738,14 @@ impl Ctx<'_> {
                     }
                 } else {
                     let body = self.body(f.target).cloned();
-                    for p in &h.points {
+                    for (i, p) in h.points.iter().enumerate() {
                         let o = self.point(p, 0)?;
-                        match custom {
+                        // B621: cada centro da fileira traz a própria direção
+                        let propria = match h.extra.dirs.get(i) {
+                            Some(d) => Some(geo3d::unit(*d).ok_or_else(|| format!("direção nula no furo {}", i + 1))?),
+                            None => custom,
+                        };
+                        match propria {
                             Some(v) => seats.push((o, v)),
                             None => {
                                 // projetado na superfície mais perto, normal a ela, para dentro do material
@@ -5773,8 +5778,9 @@ impl Ctx<'_> {
                         }
                     }
                 }
-                // B15: centro e direção fixos clicados na peça passam a seguir a face ou a aresta de origem
-                if let Some((b, owners, roles)) = self.body_owned(f.target) {
+                // B15: centro e direção fixos clicados na peça passam a seguir a face ou a aresta de origem.
+                // Com direção por centro (B621) quem manda nos pontos é a fileira da montagem
+                if let Some((b, owners, roles)) = self.body_owned(f.target).filter(|_| h.extra.dirs.is_empty()) {
                     let pontos: Vec<Option<PointRef>> = h.points.iter().map(|p| fixos::ponto(b, owners, roles, p)).collect();
                     let dir = h.dir.as_ref().and_then(|a| fixos::eixo(b, owners, roles, a));
                     if dir.is_some() || pontos.iter().any(Option::is_some) {
@@ -5862,7 +5868,9 @@ impl Ctx<'_> {
                     if depth_broca <= 1e-9 {
                         return Err("o deslocamento da ponta anula a profundidade do furo".into());
                     }
-                    let mut t = Shape::hole_tool_ext(*o, *dir, d, depth_broca, shape, tip, taper).map_err(k)?;
+                    // B621: em fileira sobre face curva a costura fica longe dos pontos onde a boca encosta na face
+                    let costura = if h.extra.dirs.is_empty() { 0. } else { 45. };
+                    let mut t = Shape::hole_tool_costura(*o, *dir, d, depth_broca, shape, tip, taper, costura).map_err(k)?;
                     if let Some((c, ext)) = &cut {
                         t = t.clip_until(c, *o, *ext).map_err(k)?;
                     }

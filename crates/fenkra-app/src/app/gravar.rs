@@ -162,6 +162,18 @@ impl App {
                 self.request_recompute();
                 self.scene_dirty = true;
             }
+            ("painel_fileira", None) => {
+                let mut st = crate::asm_ui::AsmState::new(fenkra_montagem::Assembly::new("Painel"), Some(dir.join("painel.fka")));
+                crate::asm_fileira::demo(&mut st, "fileira_simples");
+                crate::asm_fileira::midia(&mut st, 0.);
+                self.asm = Some(st);
+                self.settings.bench = crate::settings::Bench::Montagem;
+            }
+            ("painel_fileira", Some(q)) => {
+                if let Some(st) = self.asm.as_mut() {
+                    crate::asm_fileira::midia(st, q);
+                }
+            }
             (_, None) => {
                 let mut st = crate::asm_ui::AsmState::new(fenkra_montagem::Assembly::new("Caixa"), Some(dir.join("caixa.fka")));
                 crate::asm_instrucoes::demo(&mut st, "instrucoes");

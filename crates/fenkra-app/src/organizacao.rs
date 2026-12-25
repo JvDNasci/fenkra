@@ -160,7 +160,7 @@ mod tests {
         let em = |g: Group| toolbar::entries(g).into_iter().flat_map(acoes).collect::<Vec<_>>();
         let bib = em(Group::Biblioteca);
         let estrutura = em(Group::Montagem);
-        for icone in ["asm_fixadores", "asm_conjunto", "asm_regras_cor", "asm_catalogo", "asm_engrenagens", "asm_chaveta", "asm_calculo"] {
+        for icone in ["asm_fixadores", "asm_conjunto", "asm_fileira", "asm_regras_cor", "asm_catalogo", "asm_engrenagens", "asm_chaveta", "asm_calculo"] {
             let i = toolbar::all_entries().into_iter().flat_map(|e| match e {
                 Entry::One(i) => vec![i],
                 Entry::Family(_, v) => v,

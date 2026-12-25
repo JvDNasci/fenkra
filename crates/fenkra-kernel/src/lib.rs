@@ -582,13 +582,18 @@ mod imp {
         }
         /// Furo com fundo em V (`tip` = ângulo da ponta; 0 = plano) e corpo cônico (`taper`, meio-ângulo).
         pub fn hole_tool_ext(origin: [f64; 3], dir: [f64; 3], diameter: f64, depth: f64, shape: HoleShape, tip: f64, taper: f64) -> KResult<Shape> {
+            Self::hole_tool_costura(origin, dir, diameter, depth, shape, tip, taper, 0.)
+        }
+        /// `hole_tool_ext` com a costura do escareado girada de `costura` graus em volta do eixo (B621).
+        #[allow(clippy::too_many_arguments)]
+        pub fn hole_tool_costura(origin: [f64; 3], dir: [f64; 3], diameter: f64, depth: f64, shape: HoleShape, tip: f64, taper: f64, costura: f64) -> KResult<Shape> {
             let (k, d2, p2, a3) = match shape {
                 HoleShape::Simple => (0, 0., 0., 0.),
                 HoleShape::Counterbore { diameter, depth } => (1, diameter, depth, 0.),
                 HoleShape::Countersink { diameter, angle } => (2, diameter, angle, 0.),
                 HoleShape::Counterdrill { diameter, depth, angle } => (3, diameter, depth, angle),
             };
-            b::hole_tool_ext(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], diameter, depth, k, d2, p2, a3, tip, taper).map(Shape).map_err(err)
+            b::hole_tool_ext(origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], diameter, depth, k, d2, p2, a3, tip, taper, costura).map(Shape).map_err(err)
         }
         /// Primeiro ponto onde a reta (p, d) cruza a forma: (ponto, parâmetro t).
         pub fn ray_hit(&self, p: [f64; 3], d: [f64; 3]) -> KResult<Option<([f64; 3], f64)>> {
@@ -1443,6 +1448,10 @@ mod imp {
             formas.iter().enumerate().map(|(i, s)| f(i, (*s).clone())).collect()
         }
         pub fn hole_tool_ext(_: [f64; 3], _: [f64; 3], _: f64, _: f64, _: HoleShape, _: f64, _: f64) -> KResult<Shape> {
+            no()
+        }
+        #[allow(clippy::too_many_arguments)]
+        pub fn hole_tool_costura(_: [f64; 3], _: [f64; 3], _: f64, _: f64, _: HoleShape, _: f64, _: f64, _: f64) -> KResult<Shape> {
             no()
         }
         pub fn ray_hit(&self, _: [f64; 3], _: [f64; 3]) -> KResult<Option<([f64; 3], f64)>> {

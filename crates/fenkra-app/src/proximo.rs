@@ -141,7 +141,7 @@ pub fn proximos(b: Bench, ultimo: Cmd) -> Vec<Act> {
         (Bench::Montagem, AsmInsert | AsmSubAsm | AsmNewPart) => &[AsmMate(M::Auto), AsmMate(M::Coincident), AsmInsert],
         (Bench::Montagem, AsmMate(_) | AsmFix | AsmRigid) => &[AsmMate(M::Auto), AsmSolve, AsmInterf],
         (Bench::Montagem, AsmSolve | AsmInterf) => &[AsmBom, AsmNumber, AsmFasteners],
-        (Bench::Montagem, AsmFasteners | AsmConjunto | AsmGears | AsmChaveta | AsmCatalogo) => &[AsmMate(M::Auto), AsmInterf, AsmBom],
+        (Bench::Montagem, AsmFasteners | AsmConjunto | AsmFileira | AsmGears | AsmChaveta | AsmCatalogo) => &[AsmMate(M::Auto), AsmInterf, AsmBom],
         (Bench::Montagem, AsmBom | AsmNumber) => &[Dwg(0), AsmInterf],
         (Bench::Desenho, Dwg(0) | Dwg(1)) => &[Dwg(10), Dwg(46)],
         (Bench::Desenho, Dwg(10..=12) | Dwg(15..=18)) => &[Dwg(46), Dwg(26), Dwg(13)],

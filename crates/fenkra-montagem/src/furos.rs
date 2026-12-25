@@ -51,6 +51,9 @@ pub enum EixoFuro {
     Sketch { sketch: Id, #[serde(default)] inverter: bool },
     /// ponto publicado pela geometria da montagem
     PontoDaMontagem { nome: String, d: V3 },
+    /// fileira de prendedores (B621): ela diz os eixos, o diâmetro, a boca e a profundidade em cada
+    /// peça, e os furos iguais de uma peça viram um comando só
+    Fileira { fileira: Id },
 }
 
 impl EixoFuro {
@@ -233,6 +236,7 @@ pub fn eixos(a: &Assembly, s: &SerieFuros, dir: Option<&Path>, cache: &mut PartC
             Some(fenkra_core::LinkedGeo::Point(p)) => (vec![(p, unit(*d))], Placement::default()),
             _ => return Err(format!("o ponto publicado {nome} sumiu da montagem")),
         },
+        EixoFuro::Fileira { fileira } => return a.fileira(*fileira).and_then(|f| f.eixos(a)).ok_or_else(|| "a fileira de prendedores sumiu".to_string()),
     };
     let Some(padrao) = &s.padrao else { return Ok(base) };
     let n = |e: &String| expr::eval_str(e, &vars).map_err(|_| format!("valor inválido no padrão: {e}"));
@@ -345,15 +349,20 @@ fn entrada(sh: &Shape, p: V3, d: V3) -> Option<f64> {
     }
 }
 
-/// Forma da peça sem os furos de série: a referência para saber o que o eixo cruza. Com eles, o
-/// eixo sempre cairia no vazio do próprio furo.
-fn forma_base(doc: &Document) -> Option<Shape> {
+/// Documento da peça sem os furos de série, e se havia algum.
+pub(crate) fn sem_recursos(doc: &Document) -> (Document, bool) {
     let mut d = doc.clone();
     let meus: HashSet<Id> = d.external.iter().filter(|e| e_recurso(e)).filter_map(|e| e.target).collect();
     d.features.retain(|f| !meus.contains(&f.id));
     d.rollback = d.rollback.min(d.features.len());
     d.external.retain(|e| !e_recurso(e));
-    fenkra_solidos::final_shape(&d)
+    (d, !meus.is_empty())
+}
+
+/// Forma da peça sem os furos de série: a referência para saber o que o eixo cruza. Com eles, o
+/// eixo sempre cairia no vazio do próprio furo.
+fn forma_base(doc: &Document) -> Option<Shape> {
+    fenkra_solidos::final_shape(&sem_recursos(doc).0)
 }
 
 /// Peças da montagem por arquivo.
@@ -384,6 +393,12 @@ fn recolher_isolados(a: &mut Assembly, dir: Option<&Path>, cache: &mut PartCache
         if let Some(f) = a.features.iter_mut().find(|f| f.id == *fid) {
             f.targets.retain(|t| t != comp);
             if let AsmFeatKind::Serie(s) = &mut f.kind {
+                // a fileira refaz os alvos dela a cada cálculo: precisa lembrar que esta peça saiu
+                if let EixoFuro::Fileira { fileira } = s.eixo {
+                    if let Some(fl) = a.fileiras.iter_mut().find(|x| x.id == fileira) {
+                        fl.sem_furo.push(*comp);
+                    }
+                }
                 s.pecas.retain(|p| p.comp != *comp);
                 s.gravados.retain(|g| g.comp != *comp);
             }
@@ -430,6 +445,11 @@ pub fn sincronizar(a: &mut Assembly, dir: Option<&Path>, arquivo: Option<&Path>,
         if f.suppressed || !s.gravar {
             continue;
         }
+        // painel da fileira aberto: as peças só mudam ao concluir
+        if matches!(&s.eixo, EixoFuro::Fileira { fileira } if a.fileira(*fileira).is_some_and(|x| x.em_edicao)) {
+            intocadas.insert(f.id);
+            continue;
+        }
         match eixos(a, s, dir, cache) {
             Ok(e) => por_serie.push((f.id, f.name.clone(), s.clone(), f.targets.clone(), e)),
             Err(e) => {
@@ -460,6 +480,26 @@ pub fn sincronizar(a: &mut Assembly, dir: Option<&Path>, arquivo: Option<&Path>,
         let mut base: Option<Option<Shape>> = None;
         let mut pedidos: Vec<Pedido> = vec![];
         for (fid, nome, s, alvos, eixos) in &por_serie {
+            if let EixoFuro::Fileira { fileira } = &s.eixo {
+                let Some(fl) = a.fileira(*fileira) else { continue };
+                for comp in alvos.iter().filter(|t| comps.contains(t)) {
+                    for (k, mut h) in fl.furos_da_peca(a, *comp).into_iter().enumerate() {
+                        // outra cópia do mesmo arquivo já pediu este furo
+                        let ja: Vec<V3> = pedidos.iter().filter(|x| x.comp != *comp).flat_map(|x| x.furo.points.iter()).filter_map(|p| if let PointRef::Fixed(q) = p { Some(*q) } else { None }).collect();
+                        if !ja.is_empty() {
+                            let fica: Vec<bool> = h.points.iter().map(|p| !matches!(p, PointRef::Fixed(q) if ja.iter().any(|j| norm(sub(*j, *q)) < 1e-6))).collect();
+                            let mut i = fica.iter();
+                            h.points.retain(|_| *i.next().unwrap());
+                            let mut i = fica.iter();
+                            h.extra.dirs.retain(|_| *i.next().unwrap());
+                        }
+                        if !h.points.is_empty() {
+                            pedidos.push(Pedido { serie: *fid, comp: *comp, chave: chave(*fid, *comp, k), nome: nome.clone(), furo: h });
+                        }
+                    }
+                }
+                continue;
+            }
             for comp in alvos.iter().filter(|t| comps.contains(t)) {
                 let Some(no) = a.node(*comp) else { continue };
                 let pl = no.placement;

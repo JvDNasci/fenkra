@@ -23,6 +23,7 @@ pub mod estrutura;
 pub mod conjuntos;
 pub mod fixadores;
 pub mod formas_disco;
+pub mod fileiras;
 pub mod furos;
 pub mod geometria;
 pub mod insercao;
@@ -545,6 +546,9 @@ pub struct Assembly {
     /// conjuntos de fixadores: comandos que mandam em várias pilhas (ver [`conjuntos`])
     #[serde(default)]
     pub conjuntos: Vec<conjuntos::ConjuntoFixadores>,
+    /// fileiras de prendedores sobre uma face (ver [`fileiras`])
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fileiras: Vec<fileiras::Fileira>,
     /// regras de diâmetro por cor; vazio usa as de fábrica
     #[serde(default)]
     pub regras_cor: Vec<conjuntos::RegraCor>,
@@ -614,6 +618,7 @@ impl Assembly {
             || self.rigid.iter().any(|g| g.id == id)
             || self.pmi.iter().any(|p| p.id == id)
             || self.features.iter().any(|f| f.id == id)
+            || self.fileiras.iter().any(|f| f.id == id)
     }
 
     /// Prepara as referências de uma restrição de movimento (engrenagem, cremalheira) com as
@@ -717,7 +722,7 @@ impl Assembly {
     }
 
     pub fn new(name: &str) -> Self {
-        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
+        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
     }
 
     /// Configuração escolhida para o componente (vazio = a ativa da própria peça).
@@ -782,6 +787,7 @@ impl Assembly {
             .or_else(|| self.joints.iter().find(|r| r.id == id).map(|r| r.name.clone()))
             .or_else(|| self.couplings.iter().find(|r| r.id == id).map(|r| r.name.clone()))
             .or_else(|| self.patterns.iter().find(|r| r.id == id).map(|r| r.name.clone()))
+            .or_else(|| self.fileiras.iter().find(|r| r.id == id).map(|r| r.nome.clone()))
             .unwrap_or_else(|| format!("#{}", id.0))
     }
 
@@ -797,6 +803,7 @@ impl Assembly {
                 || self.patterns.iter().any(|x| x.name == n)
                 || self.joints.iter().any(|x| x.name == n)
                 || self.couplings.iter().any(|x| x.name == n)
+                || self.fileiras.iter().any(|x| x.nome == n)
         };
         if !taken(base) {
             return base.to_string();
@@ -895,6 +902,7 @@ impl Assembly {
 
     /// Apaga um nó (filhos sobem um nível) ou uma restrição; restrições do componente vão junto.
     pub fn delete(&mut self, id: Id) {
+        self.apagar_na_fileira(id);
         self.instrucoes.lembrar_nomes(&self.nodes);
         self.features.retain(|f| f.id != id && !matches!(f.kind, AsmFeatKind::Cut { tool, .. } if tool == id));
         let posicao = self.node(id).map(|n| n.placement);

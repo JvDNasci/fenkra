@@ -1268,8 +1268,14 @@ std::unique_ptr<Shape> from_brep(rust::Str text) {
 // Furo completo: corpo cilíndrico (ou cônico, `taper` = meio-ângulo em graus), fundo plano ou em V
 // (`tip` = ângulo da ponta da broca; 0 = plano) e cabeça: 0 simples, 1 rebaixo (d2, p2),
 // 2 escareado (d2, ângulo p2), 3 contrafurado: rebaixo (d2, p2) com fundo cônico de ângulo a3.
+//
+// B621: o escareado de corpo reto sai de uma revolução só do perfil. A boca do cone fica exatamente no
+// ponto da face; em face curva esse círculo encosta nela em dois pontos, e a ferramenta feita por uniões
+// de cilindro, cone e tampa às vezes não cortava ou cortava errado, sem erro nenhum. A forma é a mesma.
+// `costura` gira (graus) a aresta de costura em volta do eixo: longe dos pontos de contato, o corte não
+// falha. Zero deixa a costura e o ponto médio das arestas onde sempre estiveram (referências antigas).
 std::unique_ptr<Shape> hole_tool_ext(double ox, double oy, double oz, double dx, double dy, double dz, double diameter, double depth,
-                                     uint8_t kind, double d2, double p2, double a3, double tip, double taper) {
+                                     uint8_t kind, double d2, double p2, double a3, double tip, double taper, double costura) {
     return guard("furo", [&] {
         if (diameter <= 0 || depth <= 0) throw std::runtime_error("diâmetro e profundidade devem ser positivos");
         gp_Dir d(dx, dy, dz);
@@ -1278,6 +1284,25 @@ std::unique_ptr<Shape> hole_tool_ext(double ox, double oy, double oz, double dx,
         gp_Pnt o(ox - d.X() * lead, oy - d.Y() * lead, oz - d.Z() * lead);
         gp_Ax2 ax(o, d);
         double r = diameter / 2;
+        const double h_cone = kind == 2 && d2 > diameter && p2 > 0 && p2 < 180 ? (d2 / 2 - r) / std::tan(p2 / 2 * M_PI / 180.0) : 0;
+        if (h_cone > 1e-6 && h_cone < depth - 1e-6 && std::abs(taper) <= 1e-9) {
+            const gp_Dir u = ax.XDirection().Rotated(ax.Axis(), costura * M_PI / 180.0);
+            auto q = [&](double raio, double z) { return gp_Pnt(top.XYZ() + u.XYZ() * raio + d.XYZ() * z); };
+            BRepBuilderAPI_MakePolygon perfil;
+            for (const gp_Pnt& p : {q(0, -lead), q(d2 / 2, -lead), q(d2 / 2, 0), q(r, h_cone), q(r, depth)}) perfil.Add(p);
+            double fim = depth;
+            if (tip > 1e-6 && tip < 179.9) {
+                fim += r / std::tan(tip / 2 * M_PI / 180.0);
+                perfil.Add(q(1e-4, fim));
+            }
+            perfil.Add(q(0, fim));
+            perfil.Close();
+            BRepPrimAPI_MakeRevol giro(BRepBuilderAPI_MakeFace(perfil.Wire(), Standard_True).Face(), ax.Axis());
+            if (!giro.IsDone() || giro.Shape().ShapeType() != TopAbs_SOLID) throw std::runtime_error("não foi possível montar a ferramenta do escareado");
+            TopoDS_Solid s = TopoDS::Solid(giro.Shape());
+            BRepLib::OrientClosedSolid(s);
+            return wrap(s);
+        }
         // corpo
         double r_bot = r;
         TopoDS_Shape tool;

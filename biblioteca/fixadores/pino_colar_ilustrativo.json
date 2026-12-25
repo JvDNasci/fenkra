@@ -1,0 +1,69 @@
+{
+ "id": "pino_colar_ilustrativo",
+ "nome": "Pino com colar (medidas ilustrativas, não normativas)",
+ "norma": "Fenkra ilustrativo (pino com colar)",
+ "revisao": "2026",
+ "versao": 1,
+ "gerador": "pino_colar",
+ "tipo": "pino_com_colar",
+ "nivel": "A",
+ "licenca": "LGPL-2.1-or-later (valores próprios do Fenkra)",
+ "ilustrativo": true,
+ "fontes": [
+  {
+   "rotulo": "Ficha pública de distribuidor do pino HL18 (só a existência do conjunto pino e colar; nenhuma medida vem daqui)",
+   "url": "https://military-fasteners.com/catalog/pdf/HL18PB5-3"
+  }
+ ],
+ "campos": ["dk", "k", "sobra", "Dc", "hc"],
+ "tamanhos": [
+  {
+   "designacao": "PC4",
+   "d_nominal": 4,
+   "valores": {
+    "dk": 7,
+    "k": 1.2,
+    "sobra": 7.5,
+    "Dc": 7,
+    "hc": 5
+   },
+   "confirmado_por": 0,
+   "furo_min": 4,
+   "furo_max": 4.1,
+   "comprimentos": [8.0, 8.5, 9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0, 12.5, 13.0, 13.5, 14.0, 14.5, 15.0, 15.5, 16.0, 16.5, 17.0, 17.5, 18.0, 18.5, 19.0, 19.5, 20.0, 20.5, 21.0, 21.5, 22.0, 22.5, 23.0, 23.5, 24.0, 24.5, 25.0, 25.5, 26.0, 26.5, 27.0, 27.5, 28.0, 28.5, 29.0, 29.5, 30.0, 30.5, 31.0, 31.5, 32.0, 32.5, 33.0, 33.5, 34.0, 34.5, 35.0, 35.5, 36.0, 36.5, 37.0, 37.5, 38.0, 38.5, 39.0, 39.5, 40.0],
+   "nota": "ILUSTRATIVO: valores escolhidos pelo Fenkra para dar forma coerente ao pino com colar (B621), sem fonte. Cabeça, colar, sobra, furo e série de comprimentos são fictícios. Troque pelas medidas do prendedor comprado antes de fabricar."
+  },
+  {
+   "designacao": "PC5",
+   "d_nominal": 5,
+   "valores": {
+    "dk": 8.5,
+    "k": 1.4,
+    "sobra": 8.5,
+    "Dc": 8.5,
+    "hc": 6
+   },
+   "confirmado_por": 0,
+   "furo_min": 5,
+   "furo_max": 5.1,
+   "comprimentos": [9.0, 9.5, 10.0, 10.5, 11.0, 11.5, 12.0, 12.5, 13.0, 13.5, 14.0, 14.5, 15.0, 15.5, 16.0, 16.5, 17.0, 17.5, 18.0, 18.5, 19.0, 19.5, 20.0, 20.5, 21.0, 21.5, 22.0, 22.5, 23.0, 23.5, 24.0, 24.5, 25.0, 25.5, 26.0, 26.5, 27.0, 27.5, 28.0, 28.5, 29.0, 29.5, 30.0, 30.5, 31.0, 31.5, 32.0, 32.5, 33.0, 33.5, 34.0, 34.5, 35.0, 35.5, 36.0, 36.5, 37.0, 37.5, 38.0, 38.5, 39.0, 39.5, 40.0],
+   "nota": "ILUSTRATIVO: valores escolhidos pelo Fenkra para dar forma coerente ao pino com colar (B621), sem fonte. Cabeça, colar, sobra, furo e série de comprimentos são fictícios. Troque pelas medidas do prendedor comprado antes de fabricar."
+  },
+  {
+   "designacao": "PC6",
+   "d_nominal": 6,
+   "valores": {
+    "dk": 10,
+    "k": 1.7,
+    "sobra": 9.5,
+    "Dc": 10,
+    "hc": 7
+   },
+   "confirmado_por": 0,
+   "furo_min": 6,
+   "furo_max": 6.1,
+   "comprimentos": [10.0, 10.5, 11.0, 11.5, 12.0, 12.5, 13.0, 13.5, 14.0, 14.5, 15.0, 15.5, 16.0, 16.5, 17.0, 17.5, 18.0, 18.5, 19.0, 19.5, 20.0, 20.5, 21.0, 21.5, 22.0, 22.5, 23.0, 23.5, 24.0, 24.5, 25.0, 25.5, 26.0, 26.5, 27.0, 27.5, 28.0, 28.5, 29.0, 29.5, 30.0, 30.5, 31.0, 31.5, 32.0, 32.5, 33.0, 33.5, 34.0, 34.5, 35.0, 35.5, 36.0, 36.5, 37.0, 37.5, 38.0, 38.5, 39.0, 39.5, 40.0],
+   "nota": "ILUSTRATIVO: valores escolhidos pelo Fenkra para dar forma coerente ao pino com colar (B621), sem fonte. Cabeça, colar, sobra, furo e série de comprimentos são fictícios. Troque pelas medidas do prendedor comprado antes de fabricar."
+  }
+ ]
+}

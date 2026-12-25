@@ -76,6 +76,16 @@ def desenhar(p, g):
     c.linha([(0, 0, 12), (0, 0, 17)], "B", trac=True)
     peca("asm_conjunto", c)
 
+    # fileira: chapa com duas linhas alternadas de prendedores e a borda que ela segue
+    c = Cena()
+    c.caixa(0, 0, 0, 34, 24, 4, "B")
+    for i in range(3):
+        c.cilindro(7 + 10 * i, 7, 2.9, 4, 7, "R")
+    for i in range(2):
+        c.cilindro(12 + 10 * i, 16, 2.9, 4, 7, "R")
+    c.linha([(0, 0, 4), (34, 0, 4)], "R")
+    peca("asm_fileira", c)
+
     c = Cena()
     for z in (0, 9):
         c.caixa(0, 0, z, 9, 16, z + 6, "B")

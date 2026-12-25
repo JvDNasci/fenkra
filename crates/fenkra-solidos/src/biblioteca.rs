@@ -685,6 +685,7 @@ const PUBLICA: &[(&str, &str)] = &[
     ("nema_pe.json", include_str!("../../../biblioteca/motores/nema_pe.json")),
     ("motor_passo.json", include_str!("../../../biblioteca/motores/motor_passo.json")),
     ("as568.json", include_str!("../../../biblioteca/vedacoes/as568.json")),
+    ("pino_colar_ilustrativo.json", include_str!("../../../biblioteca/fixadores/pino_colar_ilustrativo.json")),
     ("terminal_rotular_ilustrativo.json", include_str!("../../../biblioteca/articulacoes/terminal_rotular_ilustrativo.json")),
 ];
 
@@ -852,7 +853,8 @@ mod tests {
     fn todas_as_familias_carregam_e_validam() {
         let b = publica();
         // 42 + o terminal rotular ilustrativo (B397) + as quatro fixações de cilindro (B45) + DIN 471, 472, 7, 94, ISO 8752 e HL18 (B63) + as três famílias de motor (B150) + o O-ring AS568
-        assert_eq!(b.familias.len(), 62);
+        // e o pino com colar ilustrativo (B621)
+        assert_eq!(b.familias.len(), 63);
         b.validar().unwrap();
         for id in ["iso4762", "iso4017", "din933", "iso4032", "din934", "iso7089"] {
             let f = familia(id).unwrap_or_else(|| panic!("{id} ausente"));
@@ -1257,7 +1259,7 @@ mod tests {
         let usuario = Biblioteca::de_jsons(Camada::Usuario, &[("t.json", SINTETICA), ("iso.json", &include_str!("../../../biblioteca/fixadores/iso7089.json").replacen("\"versao\": 1", "\"versao\": 9", 1))]).unwrap();
         let m = Biblioteca::mesclar(&[usuario, publica]); // a ordem de entrada não importa
         assert_eq!(m.camada, Camada::Usuario);
-        assert_eq!(m.familias.len(), 63);
+        assert_eq!(m.familias.len(), 64);
         let a = m.familia("iso7089").unwrap();
         assert_eq!((a.camada, a.versao), (Camada::Usuario, 9));
         assert_eq!(m.familia("iso4762").unwrap().camada, Camada::Publica);

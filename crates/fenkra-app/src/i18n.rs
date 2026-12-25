@@ -156,6 +156,8 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_acabamento::TEXTOS,
             crate::textos_ajustes::TEXTOS,
             crate::textos_desenho_vistas::TEXTOS,
+            crate::textos_fileira::TEXTOS,
+            crate::textos_fileira::MOTOR,
         ];
         tabelas
             .iter()

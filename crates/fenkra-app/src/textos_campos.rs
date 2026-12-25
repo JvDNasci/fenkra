@@ -170,6 +170,13 @@ pub static CAMPOS: &[(&str, &str, &str)] = &[
     ("Sentido 1", "Direção do primeiro lado: 1 segue a seta da prévia; -1 inverte para o lado oposto.", "Direction of the first side: 1 follows the preview arrow; -1 reverses to the opposite side."),
     ("Sentido 2", "Direção do segundo lado: 1 segue a seta da prévia; -1 inverte para o lado oposto.", "Direction of the second side: 1 follows the preview arrow; -1 reverses to the opposite side."),
     ("Seções", "Número de seções intermediárias da transição. Inteiro de 1 a 50; mais seções acompanham melhor a curva.", "Number of intermediate sections of the transition. Integer 1 to 50; more sections follow the curve better."),
+    ("Passo da fileira", "Distância entre prendedores vizinhos, medida na guia. Maior que zero; o usual em chapa rebitada é de 4 a 8 diâmetros.", "Distance between neighboring fasteners, measured along the guide. Above zero; usual in riveted sheet is 4 to 8 diameters."),
+    ("Prendedores por linha", "Quantos em cada linha, igualmente espaçados. Inteiro a partir de 1; nas linhas alternadas, as pares têm um a menos.", "How many in each line, evenly spaced. Integer from 1; when staggered, every other line has one less."),
+    ("Distância da guia", "Da guia até o centro da primeira linha, medida sobre a face. Zero ou mais; perto demais da borda a fileira avisa.", "From the guide to the center of the first line, measured over the face. Zero or more; too close to the edge the row warns."),
+    ("Folga no início", "Trecho da guia sem prendedor no começo. Zero ou mais; as duas folgas juntas precisam caber na guia.", "Stretch of the guide without fasteners at the start. Zero or more; both gaps together must fit in the guide."),
+    ("Folga no fim", "Trecho da guia sem prendedor no fim. Zero ou mais; as duas folgas juntas precisam caber na guia.", "Stretch of the guide without fasteners at the end. Zero or more; both gaps together must fit in the guide."),
+    ("Número de linhas", "Quantas linhas paralelas à guia, para dentro da face. Inteiro de 1 a 50.", "How many lines parallel to the guide, into the face. Integer from 1 to 50."),
+    ("Distância entre linhas", "De centro a centro entre linhas vizinhas, medida sobre a face. Maior que zero.", "Center to center between neighboring lines, measured over the face. Above zero."),
     // roscas
     ("Passo", "Distância entre filetes vizinhos da rosca. Vem da norma (ex.: 1,5 em M10); maior que zero.", "Distance between neighboring thread crests. Comes from the standard (e.g. 1.5 for M10); above zero."),
     ("Passo (mm/volta)", "Avanço por volta completa da hélice. Maior que zero; passos grandes deixam a hélice mais esticada.", "Advance per full turn of the helix. Above zero; large pitches stretch the helix."),

@@ -173,7 +173,7 @@ rust::Vec<double> curva_deslocada(rust::Slice<const double> v, double nx, double
 std::unique_ptr<Shape> face_curva(rust::Slice<const double> v);
 std::unique_ptr<Shape> from_brep(rust::Str text);
 std::unique_ptr<Shape> hole_tool_ext(double ox, double oy, double oz, double dx, double dy, double dz, double diameter, double depth,
-                                     uint8_t kind, double d2, double p2, double a3, double tip, double taper);
+                                     uint8_t kind, double d2, double p2, double a3, double tip, double taper, double costura);
 rust::Vec<double> ray_hit(const Shape& s, double px, double py, double pz, double dx, double dy, double dz);
 rust::Vec<double> ray_hits(const Shape& s, double px, double py, double pz, double dx, double dy, double dz);
 bool same_face(const Shape& s, double ax, double ay, double az, double bx, double by, double bz);
