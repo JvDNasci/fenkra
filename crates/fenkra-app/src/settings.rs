@@ -546,6 +546,9 @@ pub struct Settings {
     pub tangent_edges: bool,
     /// linhas do 3D (B599)
     pub linhas: fenkra_core::linhas_cfg::EstiloLinhas,
+    /// B608: força do véu e do contorno da seleção no 3D (1 = padrão)
+    #[serde(default = "um")]
+    pub intensidade_selecao: f32,
     pub ortho: bool,
     pub filter: Filter,
     pub docks: Vec<(Group, Dock)>,
@@ -741,6 +744,7 @@ impl Default for Settings {
             edges_in_render: true,
             tangent_edges: false,
             linhas: Default::default(),
+            intensidade_selecao: 1.0,
             ortho: false,
             filter: Filter::default(),
             docks: Group::ALL.iter().map(|g| (*g, Dock::Direita)).collect(),
@@ -1172,4 +1176,8 @@ mod tests {
         g.escolher(PresetMalha::Personalizada);
         assert_eq!(g.qualidade(), QualidadeMalha::ALTA, "a Personalizada parte dos valores do ajuste anterior");
     }
+}
+
+fn um() -> f32 {
+    1.0
 }

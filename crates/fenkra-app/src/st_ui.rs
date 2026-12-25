@@ -461,7 +461,9 @@ fn ordenar(rows: &mut [fenkra_solidos::CutRow], col: usize, desc: bool) {
 }
 
 fn cut_list(app: &mut App, ctx: &egui::Context) {
-    if !app.st_cut_open {
+    // B601: editando um membro, a lista sai da frente e volta ao concluir
+    let editando = app.session.as_ref().is_some_and(|s| matches!(app.doc().feature(s.id).map(|f| &f.kind), Some(fenkra_core::FeatureKind::StructMember(_))));
+    if !app.st_cut_open || editando {
         if !app.st_cut_hi.is_empty() {
             app.st_cut_hi.clear();
             app.scene_dirty = true;

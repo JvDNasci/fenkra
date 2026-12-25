@@ -6970,7 +6970,7 @@ impl Ctx<'_> {
                     let aviso = chapa_aba_diag::diagnosticar(&pts, n, out, r, sp.t, ba + len).aviso(ba);
                     let a = ang.to_radians();
                     let alt = len + r + sp.t;
-                    let mut viz = previa_leve::PreviaViz { feature: f.id, arestas: vec![], valor: alt, chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![] };
+                    let mut viz = previa_leve::PreviaViz { feature: f.id, arestas: vec![], valor: alt, chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![], triangulos: vec![] };
                     let topo: Vec<V3> = (0..pts.len())
                         .map(|i| {
                             let tg = geo3d::unit(geo3d::sub(pts[(i + 1).min(pts.len() - 1)], pts[i.saturating_sub(1)])).unwrap_or(tan);

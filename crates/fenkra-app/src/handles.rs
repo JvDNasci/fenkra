@@ -507,10 +507,12 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
         }
     }
     let txt = if numeric { format!("{}°", fmt(ang)) } else { format!("🔒 {} = {}°", expr.trim(), fmt(ang)) };
-    let galley = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(estado.fonte())), Color32::WHITE);
-    let lr = Rect::from_min_size(tip + egui::vec2(14., -10.), galley.size() + egui::vec2(10., 6.));
-    painter.rect_filled(lr, 4., Color32::from_rgba_unmultiplied(20, 60, 110, 220));
-    painter.galley(lr.min + egui::vec2(5., 3.), galley, Color32::WHITE);
+    let e = crate::estilo::etiqueta_atual(crate::estilo::atual().selecao.cor);
+    let galley = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(estado.fonte())), e.texto);
+    let lr = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_min_size(tip + egui::vec2(14., -10.), galley.size() + egui::vec2(10., 6.)), rect);
+    painter.rect_filled(lr, 4., e.fundo);
+    painter.rect_stroke(lr, 4., Stroke::new(1., e.borda), egui::StrokeKind::Inside);
+    painter.galley(lr.min + egui::vec2(5., 3.), galley, e.texto);
 }
 
 /// Desenha e trata a alça do comando aberto. Chamado pela viewport fora do modo sketch.
@@ -834,10 +836,11 @@ fn linear_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
     // B228: a alça de raio escreve "R 3 mm", como a cota de raio do desenho
     let txt = if numeric && crate::sup_loft::sem_unidade(h.label) { format!("{} {}", tr(h.label), fmt(val)) } else if numeric && forma == vocab::Forma::Raio && h.label.starts_with("Raio") { format!("R {} mm", fmt(val)) } else if numeric { format!("{} {} mm", tr(h.label), fmt(val)) } else { format!("🔒 {} = {}", h.expr.trim(), fmt(val)) };
     let lp = st + n * 22. + d * 10.;
-    let galley = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(estado.fonte())), Color32::WHITE);
+    let e = crate::estilo::etiqueta_atual(crate::estilo::atual().selecao.cor);
+    let galley = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(estado.fonte())), e.texto);
     // B411: o rótulo não cobre os das alças da chapa, que já foram postos nesta passada
     let lr = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_min_size(lp, galley.size() + egui::vec2(10., 6.)), rect);
-    crate::chapa_manip_ui::pinta_rotulo(lr, Color32::from_rgba_unmultiplied(20, 60, 110, 220), Stroke::new(1., c), galley, Color32::WHITE);
+    crate::chapa_manip_ui::pinta_rotulo(lr, e.fundo, Stroke::new(1., c), galley, e.texto);
     // B246: com o valor que deixa a geometria inválida, a causa aparece junto da seta que o arrasta,
     // e a prévia anterior continua na tela
     if nth == 0 {

@@ -14,22 +14,23 @@ fn botao(pos: egui::Pos2, pressed: bool) -> egui::Event {
     egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }
 }
 
-struct Cena {
-    app: App,
-    ctx: egui::Context,
+pub(super) struct Cena {
+    pub(super) app: App,
+    pub(super) ctx: egui::Context,
     frame: eframe::Frame,
     t: f64,
+    pub(super) tela: egui::Vec2,
 }
 
 impl Cena {
-    fn nova() -> Cena {
+    pub(super) fn nova() -> Cena {
         let ctx = egui::Context::default();
         let mut app = App::new(&eframe::CreationContext::_new_kittest(ctx.clone()));
         let e = crate::examples::all().into_iter().find(|e| e.name == "Placa paramétrica").expect("exemplo");
         app.load_doc_pub(e.doc, None);
         app.started = true;
         app.result = Some(fenkra_solidos::recompute(&app.open.doc));
-        let mut c = Cena { app, ctx, frame: eframe::Frame::_new_kittest(), t: 0. };
+        let mut c = Cena { app, ctx, frame: eframe::Frame::_new_kittest(), t: 0., tela: egui::vec2(1280., 800.) };
         c.passo(vec![]);
         // a abertura (splash) só termina depois de ~2 s: pula o relógio para o app desenhar de fato
         // e o splash também espera o primeiro cálculo da peça, que roda em outra thread
@@ -47,15 +48,16 @@ impl Cena {
         c
     }
 
-    fn passo(&mut self, eventos: Vec<egui::Event>) {
+    pub(super) fn passo(&mut self, eventos: Vec<egui::Event>) -> egui::FullOutput {
         self.t += 0.1;
-        let raw = egui::RawInput { time: Some(self.t), screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280., 800.))), events: eventos, ..Default::default() };
+        let raw = egui::RawInput { time: Some(self.t), screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, self.tela)), events: eventos, ..Default::default() };
         let (app, frame) = (&mut self.app, &mut self.frame);
         let mut saida = self.ctx.run_ui(raw, |ui| eframe::App::ui(app, ui, frame));
         saida.textures_delta.clear();
+        saida
     }
 
-    fn clicar(&mut self, pos: egui::Pos2) {
+    pub(super) fn clicar(&mut self, pos: egui::Pos2) {
         self.passo(vec![egui::Event::PointerMoved(pos)]);
         self.passo(vec![botao(pos, true)]);
         self.passo(vec![botao(pos, false)]);

@@ -15,7 +15,10 @@ use fenkra_core::*;
 use crate::handles::vocab::Forma;
 
 pub(crate) const AXIS_COL: [Color32; 3] = [Color32::from_rgb(235, 80, 80), Color32::from_rgb(90, 200, 90), Color32::from_rgb(80, 140, 255)];
-const HOT: Color32 = Color32::from_rgb(255, 190, 40);
+/// A alça sob o mouse, na cor de seleção do tema (o laranja fica só para aviso).
+fn hot_cor() -> Color32 {
+    crate::estilo::atual().cor(crate::estilo::Estado::Selecionado)
+}
 /// comprimento das setas na tela (px)
 pub(crate) const ARM: f32 = 70.;
 
@@ -141,7 +144,7 @@ pub(crate) fn translate_alcas(ui: &mut egui::Ui, rect: Rect, cam: &Camera, salt:
         let hid = egui::Id::unique(("gizmo_plano", salt, k));
         let r = ui.interact(Forma::Plano.pega(q), hid, egui::Sense::drag());
         let hot = r.hovered() || r.dragged();
-        let col = if hot { HOT } else { AXIS_COL[3 - i - j].gamma_multiply(0.85) };
+        let col = if hot { hot_cor() } else { AXIS_COL[3 - i - j].gamma_multiply(0.85) };
         let quad = [c0 + sa[i].1 * ARM * 0.2 + sa[j].1 * ARM * 0.2, c0 + sa[i].1 * ARM * 0.4 + sa[j].1 * ARM * 0.2, c0 + sa[i].1 * ARM * 0.4 + sa[j].1 * ARM * 0.4, c0 + sa[i].1 * ARM * 0.2 + sa[j].1 * ARM * 0.4];
         painter.add(egui::Shape::convex_polygon(quad.to_vec(), col.gamma_multiply(0.45), Stroke::new(1.2, col)));
         if let Some((st, m)) = drag_state(ui, hid, &r, &vals) {
@@ -168,7 +171,7 @@ pub(crate) fn translate_alcas(ui: &mut egui::Ui, rect: Rect, cam: &Camera, salt:
         let sense = if locked[i] { egui::Sense::hover() } else { egui::Sense::drag() };
         let r = ui.interact(Forma::Seta.pega(tip), hid, sense);
         let hot = r.hovered() || r.dragged();
-        let col = if locked[i] { Color32::GRAY } else if hot { HOT } else { AXIS_COL[i] };
+        let col = if locked[i] { Color32::GRAY } else if hot { hot_cor() } else { AXIS_COL[i] };
         painter.line_segment([c0, tip], Stroke::new(2.5, col));
         Forma::Seta.pinta(&painter, tip, sa[i].1, col, if hot { 2.25 } else { 1.5 });
         if let Some((st, m)) = drag_state(ui, hid, &r, &vals) {
@@ -190,7 +193,7 @@ pub(crate) fn translate_alcas(ui: &mut egui::Ui, rect: Rect, cam: &Camera, salt:
         let hid = egui::Id::unique(("gizmo_esfera", salt));
         let r = ui.interact(Forma::Esfera.pega(c0), hid, egui::Sense::drag());
         let hot = r.hovered() || r.dragged();
-        let col = if hot { HOT } else { crate::theme::accent(ui.visuals()) };
+        let col = if hot { hot_cor() } else { crate::theme::accent(ui.visuals()) };
         Forma::Esfera.pinta(&painter, c0, Vec2::X, col, 1.5);
         let r = r.on_hover_text(crate::i18n::tr("arraste para mover o ponto no plano da tela"));
         if let Some((st, m)) = drag_state(ui, hid, &r, &vals) {
@@ -244,7 +247,7 @@ pub(crate) fn rotate_arc_col(ui: &mut egui::Ui, rect: Rect, cam: &Camera, salt: 
     let hid = egui::Id::unique(("gizmo_arco", salt));
     let r = ui.interact(Forma::Anel.pega(tip), hid, if locked { egui::Sense::hover() } else { egui::Sense::drag() });
     let hot = r.hovered() || r.dragged();
-    let col = if locked { Color32::GRAY } else if hot { HOT } else { base };
+    let col = if locked { Color32::GRAY } else if hot { hot_cor() } else { base };
     painter.add(egui::Shape::line(ring, Stroke::new(if hot { 2.4 } else { 1.6 }, col.gamma_multiply(if hot { 0.9 } else { 0.65 }))));
     let sweep: Vec<Pos2> = (0..=32).filter_map(|i| cam.project(rect, at(angle * i as f64 / 32.))).collect();
     painter.add(egui::Shape::line(sweep, Stroke::new(3., col)));
@@ -278,7 +281,7 @@ fn scale_handle(ui: &mut egui::Ui, rect: Rect, cam: &Camera, salt: u64, center: 
     let hid = egui::Id::unique(("gizmo_escala", salt));
     let r = ui.interact(Forma::Losango.pega(q), hid, if locked { egui::Sense::hover() } else { egui::Sense::drag() });
     let hot = r.hovered() || r.dragged();
-    let col = if locked { Color32::GRAY } else if hot { HOT } else { Color32::from_rgb(230, 160, 255) };
+    let col = if locked { Color32::GRAY } else if hot { hot_cor() } else { Color32::from_rgb(230, 160, 255) };
     painter.line_segment([c, q], Stroke::new(1.5, col));
     Forma::Losango.pinta(&painter, q, (q - c).normalized(), col, 1.5);
     painter.circle_stroke(c, 5., Stroke::new(1.5, col));
@@ -332,7 +335,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
                     let locked = num(dist).is_none();
                     let resp = ui.interact(Forma::Seta.pega(tip), hid, if locked { egui::Sense::hover() } else { egui::Sense::drag() });
                     let hot = resp.hovered() || resp.dragged();
-                    let col = if locked { Color32::GRAY } else if hot { HOT } else { AXIS_COL[0] };
+                    let col = if locked { Color32::GRAY } else if hot { hot_cor() } else { AXIS_COL[0] };
                     painter.line_segment([sb, tip], Stroke::new(1., col.gamma_multiply(0.6)));
                     arrow(&painter, tip, tip + sd * 40., col);
                     painter.circle_filled(tip, 5., col);
