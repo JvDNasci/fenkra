@@ -399,6 +399,9 @@ mod testes {
     /// Volume: (12·60 + 108·12 + (1 − π/4)·10²)·40.
     #[test]
     fn exemplo_calcula_e_o_apoio_devolve_a_forca() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let mut d = suporte();
         let r = calc(&d);
         assert_eq!(r.bodies.len(), 1);
@@ -419,6 +422,9 @@ mod testes {
     /// mudar nada mantém a identidade; tirar a peça de baixo da condição vira face perdida, com o nome.
     #[test]
     fn faces_sobrevivem_a_edicao_e_o_hash_acusa_a_mudanca() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let mut d = suporte();
         let r = calc(&d);
         d.estudos.push(estudo_de_exemplo(&r.bodies[0]));
@@ -446,6 +452,9 @@ mod testes {
 
     #[test]
     fn verificador_fala_uma_vez_de_cada_falta() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let d = suporte();
         let r = calc(&d);
         let mut e = Estudo::default();
@@ -461,6 +470,9 @@ mod testes {
     /// Sem chave, a face é a que passa pelo ponto; longe de tudo, está perdida.
     #[test]
     fn face_sem_chave_vai_pelo_ponto() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let r = calc(&suporte());
         let b = &r.bodies[0];
         for (j, _) in b.mesh.face_info.iter().enumerate() {
