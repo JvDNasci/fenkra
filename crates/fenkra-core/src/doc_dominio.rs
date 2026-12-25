@@ -64,7 +64,7 @@ impl Document {
     pub fn nome_no_sketch(&self, sketch: Id, item: Id) -> String {
         let n = self.dados_do_sketch(sketch).map_or(String::new(), |s| s.dominio(item).map_or_else(|| s.nome_curva(item), |d| d.nome.clone()));
         if n.is_empty() {
-            format!("{} · ⚠ #{}", self.name_of(sketch), item.0)
+            format!("{} · ⚠", self.name_of(sketch))
         } else {
             format!("{} · {n}", self.name_of(sketch))
         }

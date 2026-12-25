@@ -664,14 +664,14 @@ pub fn inputs_of(k: &RefKind) -> Seed {
 pub fn point_name(doc: &Document, p: &PointRef) -> String {
     match p {
         PointRef::Origin => "Origem".into(),
-        PointRef::Ref(id) => doc.reference(*id).map(|r| r.name.clone()).or_else(|| crate::slots::label(*id)).unwrap_or_else(|| format!("⚠ perdido #{}", id.0)),
+        PointRef::Ref(id) => doc.reference(*id).map(|r| r.name.clone()).or_else(|| crate::slots::label(*id)).unwrap_or_else(crate::ref_nome::perdida),
         // B577: nunca a coordenada no nome; ela se edita nos campos abaixo da caixa
         PointRef::Fixed(_) => tr("Ponto por coordenadas").to_string(),
         // B516: o vértice, o centro e o ponto na face pelo nome da aresta ou da face que eles seguem
         PointRef::Vertex { edge, .. } => format!("{} {}", tr("Vértice de"), crate::ref_nome::aresta(doc, edge)),
         PointRef::Center { edge, .. } => format!("{} {}", tr("Centro de"), crate::ref_nome::aresta(doc, edge)),
         PointRef::OnFace { key, .. } => format!("{} {}", tr("Ponto em"), crate::ref_nome::face(doc, key)),
-        PointRef::SketchPoint { sketch, point } => format!("{} · ponto #{}", doc.name_of(*sketch), point.0),
+        PointRef::SketchPoint { sketch, point } => crate::ref_nome::ponto_do_sketch(doc, *sketch, *point),
         PointRef::CurveVertex { curve, index } => format!("{} · {}", doc.name_of(*curve), match index {
             0 => "início".to_string(),
             1 if !matches!(doc.reference(*curve).map(|r| &r.kind), Some(RefKind::Polyline { .. } | RefKind::Spline { .. } | RefKind::SplineControl { .. })) => "fim".to_string(),
@@ -683,9 +683,10 @@ pub fn point_name(doc: &Document, p: &PointRef) -> String {
 pub fn curve_name(doc: &Document, c: &CurveRef) -> String {
     match c {
         CurveRef::Axis(a) => format!("Origem · eixo {a:?}"),
-        CurveRef::Ref(id) => doc.reference(*id).map(|r| r.name.clone()).or_else(|| crate::slots::label(*id)).unwrap_or_else(|| format!("⚠ perdida #{}", id.0)),
+        CurveRef::Ref(id) => doc.reference(*id).map(|r| r.name.clone()).or_else(|| crate::slots::label(*id)).unwrap_or_else(crate::ref_nome::perdida),
         CurveRef::SketchLine { sketch, entity } => doc.nome_no_sketch(*sketch, *entity),
-        CurveRef::Edge(p) => format!("Aresta ({} pontos)", p.len()),
+        // B577: polilinha antiga sem chave: o nome da aresta que passa pelo meio dela
+        CurveRef::Edge(p) => crate::ref_nome::campo_aresta_no_ponto(doc, p.get(p.len() / 2).copied().unwrap_or_default()),
         CurveRef::BodyEdge { key, .. } => crate::ref_nome::aresta(doc, key),
         CurveRef::SketchCurve { sketch, curve } => doc.nome_no_sketch(*sketch, *curve),
         CurveRef::Segment { curve, index } => format!("{} · trecho {}", doc.name_of(*curve), index + 1),
@@ -696,7 +697,7 @@ pub(crate) fn surf_name(doc: &Document, s: &SurfRef) -> String {
     match s {
         SurfRef::Plane(p) => plane_ref_name(doc, p),
         SurfRef::Face { key: Some(k), .. } => crate::ref_nome::face(doc, k),
-        SurfRef::Face { owner, .. } => format!("Face de {}", owner.map(|o| doc.name_of(o)).unwrap_or_default()),
+        SurfRef::Face { point, .. } => crate::ref_nome::campo_face_no_ponto(doc, *point),
         SurfRef::Ref(id) => crate::slots::label(*id).unwrap_or_else(|| doc.name_of(*id)),
     }
 }

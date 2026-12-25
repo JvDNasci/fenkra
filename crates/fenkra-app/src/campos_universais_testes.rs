@@ -80,6 +80,21 @@ fn ponto_por_coordenadas_nao_vira_nome() {
     assert!(!nome.chars().any(|c| c.is_ascii_digit()), "{nome}");
 }
 
+/// B577: ponto de sketch, referência perdida e aresta sem chave não mostram número interno nem contagem.
+#[test]
+fn rotulo_sem_numero_interno() {
+    use fenkra_core::{CurveRef, Document, FeatureKind, Id, PlaneRef, PointRef};
+    let mut d = Document::new("b577");
+    let sk = d.add_feature(FeatureKind::Sketch(Default::default()));
+    let nome = crate::geo_ui::point_name(&d, &PointRef::SketchPoint { sketch: sk, point: Id(987) });
+    let perdido = crate::geo_ui::point_name(&d, &PointRef::Ref(Id(4321)));
+    let plano = crate::scene::plane_ref_name(&d, &PlaneRef::Datum(Id(4321)));
+    let aresta = crate::geo_ui::curve_name(&d, &CurveRef::Edge(vec![[1.5, 2.5, 3.5], [4.5, 2.5, 3.5]]));
+    for t in [&nome, &perdido, &plano, &aresta] {
+        assert!(!t.contains('#') && !t.contains("987") && !t.contains("4321") && !t.contains("pontos)") && !t.contains("2.5"), "{t}");
+    }
+}
+
 fn quadro(ctx: &eframe::egui::Context, sel: u64, eventos: Vec<eframe::egui::Event>, f: impl FnOnce(&mut eframe::egui::Ui)) {
     use eframe::egui;
     let raw = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600., 600.))), events: eventos, ..Default::default() };

@@ -1019,6 +1019,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Ponto entre dois pontos", "Point between two points"),
     ("Ponto médio", "Midpoint"),
     ("Ponto por coordenadas", "Point by coordinates"),
+    ("referência perdida", "lost reference"),
     ("Face da web", "Web face"),
     ("Vértice do canto", "Corner vertex"),
     ("Encontro", "Joint edge"),

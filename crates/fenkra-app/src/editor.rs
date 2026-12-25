@@ -552,7 +552,7 @@ pub fn profile_text(doc: &Document, s: Id) -> RichText {
         .or_else(|| doc.reference(s).map(|r| format!("〰 {}", r.name)))
         .or_else(|| crate::slots::label(s))
         .or_else(|| doc.dominio(s).map(|_| doc.name_of(s)))
-        .unwrap_or_else(|| format!("⚠ perdido #{}", s.0));
+        .unwrap_or_else(crate::ref_nome::perdida);
     if crate::slots::is_unset(s) {
         RichText::new(name).color(Color32::from_rgb(255, 170, 60))
     } else {
