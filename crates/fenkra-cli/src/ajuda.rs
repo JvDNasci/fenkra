@@ -29,7 +29,7 @@ pub const AJUDAS: &[Linha] = &[
     ("filetar", "Arredonda arestas, dadas por pontos sobre elas.", "raio, arestas", r#"{"raio":"3","arestas":[[0,0,5]]}"#, "selecionar"),
     ("chanfrar", "Chanfra arestas.", "distancia, arestas", r#"{"distancia":"1","arestas":[[0,0,5]]}"#, "selecionar"),
     ("definir_chapa", "Espessura, raio e fator K da chapa.", "espessura, raio, fator_k, planificada", r#"{"espessura":"2","raio":"2","fator_k":"0.44"}"#, "adicionar tipo=parede_chapa"),
-    ("soldar", "Cordão de solda de filete entre duas faces que se encontram. Cada face é dada por um ponto sobre ela. Para cordão intermitente, informe comprimento e passo (ou vao).", "faces1, faces2, perna, formato (plano, convexo, concavo), comprimento, passo ou vao, alternado, tangentes, solido, material", r#"{"faces1":[[20,0,250]],"faces2":[[30,30,0]],"perna":"3"}"#, "lista_de_solda"),
+    ("soldar", "Cordão de solda de filete entre duas faces que se encontram. Cada face é dada por um ponto sobre ela. Para cordão intermitente, informe comprimento e passo (ou vao).", "faces1, faces2, perna, formato (plano, convexo, concavo), comprimento, passo ou vao, alternado, tangentes, solido, material, folga_max (mm, padrão 1)", r#"{"faces1":[[20,0,250]],"faces2":[[30,30,0]],"perna":"3"}"#, "lista_de_solda"),
     ("lista_de_solda", "Cordões com perna, comprimento total e comprimento soldado.", "", "{}", "detalhar"),
     ("lista_de_corte", "Itens estruturais agrupados, com comprimento e ângulos de corte.", "", "{}", "detalhar"),
     ("biblioteca", "Catálogo de fixadores e de perfis estruturais.", "busca, ou familia e tamanho; furo", r#"{"busca":"M8"}"#, "inserir_da_biblioteca"),

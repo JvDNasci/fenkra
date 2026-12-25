@@ -2503,6 +2503,9 @@ pub struct StructWeld {
     /// material do metal de adição (vazio = o da peça)
     #[serde(default)]
     pub material: String,
+    /// folga de montagem aceita entre os dois conjuntos (mm); vazio = 1 mm
+    #[serde(default)]
+    pub max_gap: String,
 }
 
 impl StructWeld {
@@ -2523,6 +2526,7 @@ impl StructWeld {
             end_plane: None,
             end_keep_front: false,
             material: String::new(),
+            max_gap: String::new(),
         }
     }
 

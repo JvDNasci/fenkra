@@ -424,7 +424,8 @@
             "vao": { "$ref": "#/$defs/expressao" },
             "alternado": { "type": "boolean" },
             "tangentes": { "type": "boolean" },
-            "material": { "type": "string" }
+            "material": { "type": "string" },
+            "folga_max": { "$ref": "#/$defs/expressao" }
           }
         },
         {
