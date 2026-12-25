@@ -132,8 +132,10 @@ pub fn mostrar(ctx: &egui::Context, pos: Pos2, opcoes: &[CKind]) -> (Option<CKin
             ui.horizontal(|ui| {
                 for k in opcoes {
                     let (icone, nome, _, dica) = Tool::Constr(*k).info();
-                    let img = egui::Image::new(crate::icons::get(icone)).fit_to_exact_size(egui::vec2(20., 20.));
-                    let r = ui.add(egui::Button::image(img).frame(false)).on_hover_text(format!("{}\n{}", tr(nome), tr(dica)));
+                    let (area, r) = ui.allocate_exact_size(egui::vec2(24., 24.), egui::Sense::click());
+                    crate::icons::pintar_em(ui, egui::Rect::from_center_size(area.center(), egui::vec2(20., 20.)), icone, r.id, r.hovered() || r.has_focus());
+                    r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr(nome)));
+                    let r = r.on_hover_text(format!("{}\n{}", tr(nome), tr(dica)));
                     if r.hovered() {
                         sobre = Some(*k);
                     }

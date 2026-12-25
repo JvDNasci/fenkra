@@ -13,6 +13,7 @@ mod por_teste;
 mod app;
 mod examples;
 mod theme;
+mod icone_anim;
 mod icons;
 mod settings;
 mod toolbar;

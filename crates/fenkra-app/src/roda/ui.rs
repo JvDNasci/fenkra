@@ -48,7 +48,7 @@ pub fn desenhar(ctx: &egui::Context, centro: Pos2, icones: &[String], pagina: us
             } else {
                 v.text_color()
             };
-            egui::Image::new(crate::icons::get(ic)).paint_at(ui, egui::Rect::from_center_size(pos - egui::vec2(0., 8.), egui::vec2(34., 34.)));
+            crate::icons::pintar_em(ui, egui::Rect::from_center_size(pos - egui::vec2(0., 8.), egui::vec2(34., 34.)), ic, egui::Id::new(("roda", i)), ativo);
             if let Some(it) = item(ic) {
                 p.text(pos + egui::vec2(0., 20.), egui::Align2::CENTER_TOP, tr(it.name), egui::FontId::proportional(11.), texto_cor);
             }

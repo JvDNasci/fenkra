@@ -283,9 +283,22 @@ pub fn theme_rev() -> u64 {
 /// Cores dos ícones do tema em uso: (base, resultado).
 pub fn icon_colors() -> ([u8; 3], [u8; 3]) {
     match current() {
-        Some(d) => (d.icone_base.unwrap_or(d.text), d.icone_resultado.unwrap_or(d.accent)),
+        Some(d) => cores_dos_icones(&d),
         None => ([225, 228, 234], [70, 140, 230]),
     }
+}
+
+/// Base e resultado do tema, garantidos legíveis (3:1) no painel e nas janelas.
+pub fn cores_dos_icones(d: &ThemeDef) -> ([u8; 3], [u8; 3]) {
+    let fundos = [d.panel, d.window];
+    (legivel(d.icone_base.unwrap_or(d.text), fundos), legivel(d.icone_resultado.unwrap_or(d.accent), fundos))
+}
+
+/// A cor do tema, clareada ou escurecida só o necessário para ter 3:1 nos dois fundos.
+fn legivel(cor: [u8; 3], fundos: [[u8; 3]; 2]) -> [u8; 3] {
+    let basta = |c| fundos.iter().all(|&f| crate::acessibilidade::contraste(c, f) >= 3.0);
+    let polo = if crate::acessibilidade::luminancia(fundos[0]) < 0.18 { [255; 3] } else { [0; 3] };
+    (0..=25).map(|i| mixa(cor, polo, i as f32 / 25.0)).find(|&c| basta(c)).unwrap_or(polo)
 }
 
 /// Cor da face da peça e das arestas definidas pelo tema (None = usa a do documento / padrão da cena).
@@ -603,6 +616,23 @@ mod tests {
         let res = t.icone_resultado.expect("resultado");
         assert!(lum(base) > lum(res) * 1.5, "base perto demais do resultado");
         assert!(contraste(base, t.panel) >= 2.2, "base some no fundo");
+    }
+
+    #[test]
+    fn icones_tem_contraste_no_painel_em_todo_tema() {
+        let antigo: ThemeDef = serde_json::from_str(
+            r#"{"name":"Meu","dark":true,"panel":[20,20,20],"window":[30,30,30],"field":[7,8,9],"text":[90,90,90],"accent":[40,40,120],"band_a":[0,0,0],"band_b":[0,0,0],"bg_top":[0,0,0],"bg_bottom":[0,0,0]}"#,
+        )
+        .unwrap();
+        for t in builtin().into_iter().chain([antigo]) {
+            let (base, res) = cores_dos_icones(&t);
+            for (nome, c) in [("base", base), ("resultado", res)] {
+                for f in [t.panel, t.window] {
+                    let r = contraste(c, f);
+                    assert!(r >= 3.0, "{}: ícone ({nome}) com contraste {r:.2}", t.name);
+                }
+            }
+        }
     }
 
     #[test]

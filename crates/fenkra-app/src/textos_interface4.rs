@@ -2,6 +2,10 @@
 //! Traduções da bancada Interface, leva s6 (vocabulário das alças e o que vier nos itens seguintes).
 
 pub static TEXTOS: &[(&str, &str)] = &[
+    // B595: ícones animados
+    ("Animar ícones", "Animate icons"),
+    ("Ao passar o mouse ou chegar pelo teclado, o desenho do comando se move uma vez.", "On hover or keyboard focus, the command drawing moves once."),
+    ("parar os ícones quando o Windows pedir menos movimento", "stop icon motion when Windows asks for less movement"),
     // B366: painéis em outro monitor
     ("Voltar para a janela principal", "Back to the main window"),
     ("O painel volta a flutuar sobre a vista; arrastar esta janela de volta para a principal faz o mesmo", "The panel floats over the view again; dragging this window back onto the main one does the same"),

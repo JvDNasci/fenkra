@@ -9,6 +9,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::Arc;
 use crate::i18n::tr;
+use crate::icone_anim;
 use crate::theme;
 
 /// Ícones já pintados com a paleta do tema atual, por nome.
@@ -81,6 +82,56 @@ pub fn get(name: &str) -> ImageSource<'static> {
         }
         p.fonte(name)
     }).unwrap_or_else(|| antigo(name))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Camada {
+    Base,
+    Res,
+}
+
+/// Só os caminhos de uma das duas cores, para mover a ação sem mexer na peça.
+fn camada(modelo: &str, qual: Camada) -> String {
+    let fora = match qual {
+        Camada::Base => "RES",
+        Camada::Res => "BASE",
+    };
+    let cabeca = modelo.find("<path").unwrap_or(modelo.len());
+    let mut s = modelo[..cabeca].to_owned();
+    for trecho in modelo[cabeca..].trim_end().trim_end_matches("</svg>").split_inclusive("/>") {
+        if !trecho.contains(fora) {
+            s.push_str(trecho);
+        }
+    }
+    s.push_str("</svg>");
+    s
+}
+
+/// Textura de uma camada no tamanho pedido. O egui guarda uma por URI e tamanho; só os ícones por
+/// onde o mouse passou chegam a ter camadas.
+fn textura(ctx: &egui::Context, nome: &str, qual: Camada, lado: egui::Vec2) -> Option<egui::TextureId> {
+    let (base, res) = theme::icon_colors();
+    let sufixo = if qual == Camada::Base { "base" } else { "res" };
+    let endereco = format!("bytes://icons2/{}-{}-{sufixo}/{nome}.svg", hex(base), hex(res));
+    let svg = pintar(&camada(modelo(nome)?, qual), base, res);
+    let imagem = egui::Image::new(ImageSource::Bytes { uri: Cow::Owned(endereco), bytes: egui::load::Bytes::Shared(Arc::from(svg.into_bytes())) });
+    match imagem.load_for_size(ctx, lado) {
+        Ok(egui::load::TexturePoll::Ready { texture }) => Some(texture.id),
+        _ => None,
+    }
+}
+
+/// Desenha o ícone em `rect`; com o mouse em cima ou o foco do teclado, a ação se move uma vez.
+pub fn pintar_em(ui: &egui::Ui, rect: egui::Rect, nome: &str, id: egui::Id, engajado: bool) {
+    if let Some(t) = icone_anim::progresso(ui.ctx(), id, engajado) {
+        let lado = rect.size();
+        if let (Some(b), Some(r)) = (textura(ui.ctx(), nome, Camada::Base, lado), textura(ui.ctx(), nome, Camada::Res, lado)) {
+            icone_anim::pintar_camada(ui, b, rect, icone_anim::PARADO);
+            icone_anim::pintar_camada(ui, r, rect, icone_anim::quadro(icone_anim::movimento(nome), t));
+            return;
+        }
+    }
+    egui::Image::new(get(nome)).paint_at(ui, rect);
 }
 
 macro_rules! modelos {
@@ -566,7 +617,7 @@ pub fn tool_button(ui: &mut egui::Ui, icon: &str, label: &str, size: f32, show_l
         };
         ui.painter().rect_filled(rect, 6., fill);
         let icon_rect = egui::Rect::from_center_size(egui::pos2(rect.center().x, rect.top() + 3. + size / 2.), egui::vec2(size, size));
-        egui::Image::new(get(icon)).paint_at(ui, icon_rect);
+        pintar_em(ui, icon_rect, icon, resp.id, resp.hovered() || resp.has_focus());
         // o passo atual do curso aponta este comando (B297)
         if let Some(d) = crate::curso_ui::destaque(ui.ctx()) {
             if d.icone == icon {
@@ -684,6 +735,22 @@ mod tests {
                 _ => panic!("{nome}: SVG inválido"),
             }
         }
+    }
+
+    #[test]
+    fn todo_svg_da_pasta_esta_no_programa_e_se_separa_em_duas_camadas() {
+        let pasta = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/icons2");
+        let mut quantos = 0;
+        for arquivo in std::fs::read_dir(pasta).expect("assets/icons2") {
+            let nome = arquivo.expect("arquivo").file_name().to_string_lossy().trim_end_matches(".svg").to_owned();
+            let svg = modelo(&nome).unwrap_or_else(|| panic!("{nome} fora da lista de modelos"));
+            let (base, res) = (camada(svg, Camada::Base), camada(svg, Camada::Res));
+            assert!(base.contains("BASE") && !base.contains("RES"), "{nome}: camada da peça");
+            assert!(res.contains("RES") && !res.contains("BASE"), "{nome}: camada da ação");
+            assert!(base.ends_with("</svg>") && res.starts_with("<svg"), "{nome}");
+            quantos += 1;
+        }
+        assert!(quantos >= 472, "{quantos}");
     }
 
     #[test]

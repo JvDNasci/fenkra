@@ -277,3 +277,4 @@ copiado nem baixado. Conferidos por testes de resposta conhecida em `crates/fenk
 - Cor por temperatura: aproximação cúbica do lugar de Planck (Kim e outros, 2002).
 - Posição do sol: fórmulas usuais de declinação e ângulo horário.
 - Sorteio: gerador PCG (O'Neill, 2014). GIF89a e LZW: especificação GIF89a (CompuServe, 1990).
+| 2026-12-25 | Interface: geometria e acabamento dos ícones e movimento ao passar o mouse (B595) | Referência de estilo: uma prancha de ícones gerada por IA de imagem a partir de desenhos do próprio Fenkra (a pedido do autor), usada só como inspiração de traço e preenchimento. Os 472 SVGs finais são vetores próprios, calculados por código (projeção isométrica 2:1 e linhas ocultas em `scripts/icones2/iso.py`). Nenhum ícone de terceiros foi aberto ou copiado | imagem de referência gerada | desenho final próprio, sem cópia | `scripts/gerar_icones2.py`, `scripts/icones2/`, `icone_anim.rs` |
