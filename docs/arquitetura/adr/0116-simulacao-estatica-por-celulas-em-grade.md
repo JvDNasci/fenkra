@@ -42,13 +42,15 @@ Aço, E = 200 GPa, ν = 0,3. Erro contra a conta à mão, do elemento maior para
 | Barra tracionada, alongamento | 0,0500 mm | 10 / 5 / 2,5 | −0,46 / −0,35 / −0,31 % |
 | Viga engastada, flecha | 2,0156 mm | 20 / 10 / 5 / 3,4 | −1,69 / −0,80 / −0,56 / −0,51 % |
 | Viga engastada, tensão no meio do vão | 150 MPa | 10 / 5 / 3,4 | menor que 0,01 % |
-| Placa com furo Ø10, pico na borda | 303,2 MPa (Kt 3,03) | 8 / 4 / 2,8 / 2 | −17,5 / −4,2 / −0,7 / +0,9 % |
+| Placa com furo Ø10, pico na borda | 303,2 MPa (Kt 3,03) | 8 / 4 / 2,8 / 2 | −17,8 / −4,3 / −3,6 / +1,2 % |
 | Tubo com pressão, média na parede interna | 32,19 MPa | 8 / 5 / 3,5 | +0,13 / +0,19 / +0,22 % |
 | Peso próprio, alongamento | 1,9245e-4 mm | 25 | −0,36 % |
 
 As reações fecham com as cargas em força e momento com diferença relativa abaixo de 1e-9. No tubo, ponto a
 ponto, a tensão na parede interna varia de 31,8 a 32,8 MPa. Elemento maior que o raio do furo dá pico
-**abaixo** do real (−17,5 %), contra a segurança: por isso a tela pede para refinar até a tensão parar de mudar.
+**abaixo** do real (−17,8 %), contra a segurança: a tela avisa, sugere metade do raio e não mostra o fator de
+segurança como confiável. O canto vivo por dentro (raio zero) recebe o mesmo tratamento, com qualquer elemento.
+O pico do furo muda 2 a 3 pontos com a posição das linhas da grade: não é exato, fica dentro de 5 %.
 
 Os testes estão em `crates/fenkra-simulacao/tests/validacao.rs`, com a conta à mão no comentário.
 
