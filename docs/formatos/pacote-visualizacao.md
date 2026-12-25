@@ -209,6 +209,40 @@ o pacote do nó (gerado se faltar) e "Comparar com a anterior" abre junto o paco
 versão de antes; na montagem, o da assinatura anterior), com a aba Comparar da página. A miniatura de cada
 nó da árvore sai do mesmo pacote (`fenkra_pacote::miniatura`).
 
+## Página para o cliente (B604)
+
+Um arquivo `.html` para quem não usa CAD: capa com o nome e o logotipo de quem envia, três gestos
+explicados (girar, aproximar, mover), botões grandes em português e inglês e fundo em degradê. Traz Peças
+(realça no 3D), Separar, Montagem (os passos de explosão ao contrário, animados), Ver por dentro, Medir,
+Desenhos e Fundo. O pacote continua o mesmo; muda a página, que recebe a chave `cliente` no JSON de
+`fkv-meta` e uma política de segurança que proíbe qualquer pedido de rede.
+
+No aplicativo: Exportar visualização, "Página para o cliente". No `fenkra-cli visualizar`, a capa vem de
+`.visualizacao.json` na pasta:
+
+```json
+{
+  "simplificada": false,
+  "cliente": {
+    "remetente": "Oficina Exemplo",
+    "logotipo": "logo.png",
+    "titulo": "Bancada de montagem",
+    "mensagem": "Segue o projeto para sua aprovação.",
+    "fundo": "forja",
+    "desenhos": ["bancada.fkd"]
+  }
+}
+```
+
+Nada é preenchido sozinho. `fundo` é `forja`, `prancheta`, `ceu`, `noite`, `estudio` ou duas cores
+`#rrggbb,#rrggbb`. O logotipo é PNG, JPG, SVG ou WebP de até 512 KB, dentro da pasta.
+
+Na saída para o cliente saem sempre os avisos, a análise de interferências e os caminhos das peças. Com
+`simplificada` (ou `--decimar`) fica só a **casca externa** (`preparar` em `fenkra-pacote/src/cliente.rs`):
+os triângulos que se veem de fora, um corpo por cor, sem árvore de peças, nomes, atributos, anotações,
+lista, passos, desenhos nem pontos exatos; o manifesto leva `simplificado: true` e a caixa externa em
+`atributos.dimensoes_mm`. A forma de fora continua medível na malha.
+
 ## Segurança
 
 O pacote não carrega código. O visualizador só lê dados, escapa todo texto antes de pôr na página e não

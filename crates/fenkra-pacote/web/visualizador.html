@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!--@CSP@-->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Visualizador Fenkra</title>
 <style>
@@ -103,6 +104,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--suav
   #barra{gap:3px;bottom:6px}
 }
 </style>
+<style>/*@CLIENTE_CSS@*/</style>
 </head>
 <body>
 <div id="app">
@@ -193,7 +195,7 @@ const TX = {
   so_no_outro:"only in the other package", girou:"rotated", visivel:"Visible", estado:"State", versao:"Version",
   faltas:"{n} left out", faltas_t:"Left out of the package", faltas_dica:"Parts that could not be shown. See why for each one in Data." }
 };
-const IDIOMA = (navigator.language||"pt").toLowerCase().startsWith("en") ? "en" : "pt";
+let IDIOMA = (navigator.language||"pt").toLowerCase().startsWith("en") ? "en" : "pt";
 const T = k => (TX[IDIOMA][k] ?? TX.pt[k] ?? k);
 const $ = s => document.querySelector(s);
 const el = (tag, attrs, ...filhos) => { const e = document.createElement(tag); for (const [k,v] of Object.entries(attrs||{})) { if (k==="class") e.className=v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v===true) e.setAttribute(k,""); else if (v!==false && v!=null) e.setAttribute(k,v);} for (const f of filhos.flat()) if (f!=null) e.append(f.nodeType?f:document.createTextNode(f)); return e; };
@@ -1397,8 +1399,9 @@ async function carregar(fonte, opcoes){
     await definirModo(tem3d?"3d":"folha");
     if (window.matchMedia("(max-width:760px)").matches) { /* painel recolhido só se o usuário pedir; começa aberto na metade de baixo */ }
     window.__fkv = {P,V3,Folha};
+    window.__fkvPronto = true; dispatchEvent(new Event("fkv-carregado"));
     return m;
-  }catch(e){ console.error(e); mostrarErro(String(e.message||e)); }
+  }catch(e){ console.error(e); mostrarErro(String(e.message||e)); dispatchEvent(new Event("fkv-erro")); }
 }
 window.FenkraVisualizador = { abrir: carregar, versao: 1, estado: ()=>P };
 
@@ -1411,15 +1414,17 @@ function ligar(){
   $("#btema").onclick = ()=>aplicarTema(document.documentElement.dataset.tema==="claro"?"escuro":"claro");
   $("#bpainel").onclick = ()=>{ const m=$("#main"); m.classList.toggle("com-painel"); $("#bpainel").setAttribute("aria-pressed",String(m.classList.contains("com-painel"))); setTimeout(()=>{V3.pronto&&V3.tamanho(); Folha.svg&&Folha.ajustar();},30); };
   $("#m3d").onclick = ()=>definirModo("3d"); $("#mfolha").onclick = ()=>definirModo("folha");
+  /* página do cliente: só o pacote embutido; nada de abrir outro, buscar por endereço ou receber mensagem */
+  let meta=null; try{ const t=$("#fkv-meta").textContent.trim(); if (t) meta=JSON.parse(t); }catch(x){ console.error(x); }
+  const deB64 = t=>{ const b=atob(t), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; };
+  const emb = $("#fkv-dados").textContent.trim();
+  if (meta && meta.cliente){ window.FKV_CLIENTE = meta.cliente; if (emb) carregar(deB64(emb), {papel:"B"}); return; }
   const pal=$("#palco");
   ["dragenter","dragover"].forEach(t=>addEventListener(t,e=>{e.preventDefault();pal.id="palco";document.body.id="soltar";}));
   ["dragleave","drop"].forEach(t=>addEventListener(t,e=>{e.preventDefault();document.body.id="";}));
   addEventListener("drop",e=>{ const f=e.dataTransfer&&e.dataTransfer.files[0]; if(f) carregar(f); });
   addEventListener("message",async e=>{ const d=e.data; if(!d||!d.fkv) return; const o={meta:d.meta||null,papel:"B"}; if (d.comparar){ try{ o.outro={buf: typeof d.comparar==="string"?await (await fetch(d.comparar)).arrayBuffer():d.comparar}; }catch(x){ console.error(x); } } carregar(d.fkv,o); });
   const q = new URLSearchParams(location.search), src = q.get("src") || (location.hash.startsWith("#src=")?decodeURIComponent(location.hash.slice(5)):null);
-  const emb = $("#fkv-dados").textContent.trim();
-  const deB64 = t=>{ const b=atob(t), u=new Uint8Array(b.length); for(let i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; };
-  let meta=null; try{ const t=$("#fkv-meta").textContent.trim(); if (t) meta=JSON.parse(t); }catch(x){ console.error(x); }
   const embB = $("#fkv-dados-b").textContent.trim(), cmp = q.get("cmp");
   const opc = { meta, papel:"B" };
   if (embB) opc.outro = { buf: deB64(embB).buffer };
@@ -1429,5 +1434,6 @@ function ligar(){
 }
 ligar();
 </script>
+<script>/*@CLIENTE_JS@*/</script>
 </body>
 </html>

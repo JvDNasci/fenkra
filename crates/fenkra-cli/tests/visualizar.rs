@@ -43,3 +43,45 @@ fn gera_pacote_e_pagina_conferidos() {
     let lido = fenkra_pacote::Pacote::ler(&std::fs::read(dir.join("compacto.fkv")).unwrap()).unwrap();
     lido.validar().unwrap();
 }
+
+/// B604: com `cliente` na configuração da pasta, a página sai com a capa; com `simplificada`, sem
+/// árvore, nomes, parâmetros nem caminhos.
+#[test]
+fn pagina_para_o_cliente_sai_da_configuracao_da_pasta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("fenkra_cli_cliente_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut doc = fenkra_solidos::example_document();
+    doc.name = "NOME-INTERNO".into();
+    doc.props.pn = "PN-INTERNO".into();
+    std::fs::write(dir.join("placa.fkp"), doc.to_json()).unwrap();
+    std::fs::write(dir.join("logo.svg"), "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>").unwrap();
+    let cfg = |simples: bool| {
+        format!(r#"{{"simplificada": {simples}, "cliente": {{"remetente": "Oficina Exemplo", "titulo": "Placa para aprovar", "logotipo": "logo.svg", "fundo": "prancheta"}}}}"#)
+    };
+    let pasta = Pasta::nova(&dir).unwrap();
+    for simples in [false, true] {
+        std::fs::write(dir.join(".visualizacao.json"), cfg(simples)).unwrap();
+        let pedido = Pedido { arquivo: "placa.fkp", saida: "placa.fkv", html: Some("placa.html"), decimar: None, compactar: false, sobrescrever: true };
+        let r = visualizar(&pasta, &pedido).unwrap();
+        assert_eq!(r["cliente"], true);
+        assert_eq!(r["simplificado"], simples);
+        let html = std::fs::read_to_string(dir.join("placa.html")).unwrap();
+        assert!(html.contains("Oficina Exemplo") && html.contains("connect-src 'none'"));
+        let p = Pacote::ler(&std::fs::read(dir.join("placa.fkv")).unwrap()).unwrap();
+        p.validar().unwrap();
+        let mut tudo = p.manifesto.to_string();
+        p.arquivos.iter().for_each(|a| tudo.push_str(&String::from_utf8_lossy(&a.1)));
+        assert_eq!(tudo.contains("NOME-INTERNO"), !simples);
+        assert_eq!(tudo.contains("PN-INTERNO"), !simples);
+        assert_eq!(tudo.contains("capturas\":{"), !simples, "os pontos exatos só vão na versão completa");
+    }
+    // logotipo fora da pasta é recusado
+    std::fs::write(dir.join(".visualizacao.json"), r#"{"cliente": {"logotipo": "../logo.svg"}}"#).unwrap();
+    let pedido = Pedido { arquivo: "placa.fkp", saida: "outra.fkv", html: Some("outra.html"), decimar: None, compactar: false, sobrescrever: true };
+    assert!(visualizar(&pasta, &pedido).is_err());
+    assert!(!dir.join("outra.fkv").exists());
+}

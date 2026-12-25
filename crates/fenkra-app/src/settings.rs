@@ -481,6 +481,9 @@ pub struct LayoutAnterior {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// capa da página para o cliente (B604), lembrada de uma exportação para a outra; `logotipo` é
+    /// o caminho completo da imagem escolhida
+    pub cliente: fenkra_project::visualizacao::OpcoesCliente,
     /// árvore solta: arrastar o fundo a desloca (travada por padrão)
     pub arvore_solta: bool,
     /// da árvore só ficam os controles do topo
@@ -714,6 +717,7 @@ pub struct CustomGroup {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            cliente: Default::default(),
             arvore_solta: false,
             arvore_minimizada: false,
             arvore_fechada: false,

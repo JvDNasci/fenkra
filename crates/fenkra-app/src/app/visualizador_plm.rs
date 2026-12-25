@@ -312,7 +312,7 @@ mod tests {
 
     #[test]
     fn opcao_simplificada_decima_e_tira_os_pontos_exatos() {
-        let o = opcoes_de(&OpcoesVisualizacao { gerar_ao_salvar: true, simplificada: true });
+        let o = opcoes_de(&OpcoesVisualizacao { gerar_ao_salvar: true, simplificada: true, ..Default::default() });
         assert_eq!(o.decimar, Some(0.3));
         assert!(!o.capturas);
         let c = opcoes_de(&OpcoesVisualizacao::default());

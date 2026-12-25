@@ -48,6 +48,28 @@ pub struct OpcoesVisualizacao {
     /// decima a malha e tira os pontos de captura exatos (protege a geometria)
     #[serde(default)]
     pub simplificada: bool,
+    /// capa da página enviada ao cliente (B604); sem ela a página sai como a de engenharia
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cliente: Option<OpcoesCliente>,
+}
+
+/// O que a página para o cliente mostra de quem envia (B604). Nada é preenchido sozinho: o que não
+/// está aqui não aparece.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct OpcoesCliente {
+    /// nome de quem envia (empresa ou pessoa)
+    pub remetente: String,
+    /// imagem PNG, JPG, SVG ou WebP
+    pub logotipo: String,
+    /// título da capa; vazio usa o nome do projeto (na versão simplificada, "Projeto")
+    pub titulo: String,
+    /// recado curto da capa
+    pub mensagem: String,
+    /// `forja`, `prancheta`, `ceu`, `noite`, `estudio` ou duas cores `#rrggbb,#rrggbb` (topo e base)
+    pub fundo: String,
+    /// desenhos `.fkd` que vão junto (fora da versão simplificada)
+    pub desenhos: Vec<String>,
 }
 
 impl Project {
@@ -204,10 +226,14 @@ mod tests {
     fn desligada_por_padrao_e_grava_no_projeto() {
         let d = pasta("opcao");
         let mut p = Project::create(&d, "P").unwrap();
-        assert_eq!(p.opcoes_visualizacao(), OpcoesVisualizacao { gerar_ao_salvar: false, simplificada: false });
-        p.definir_opcoes_visualizacao(&OpcoesVisualizacao { gerar_ao_salvar: true, simplificada: true }).unwrap();
+        assert_eq!(p.opcoes_visualizacao(), OpcoesVisualizacao::default());
+        p.definir_opcoes_visualizacao(&OpcoesVisualizacao { gerar_ao_salvar: true, simplificada: true, cliente: None }).unwrap();
         let reaberto = Project::open(&d).unwrap();
         assert!(reaberto.opcoes_visualizacao().gerar_ao_salvar && reaberto.opcoes_visualizacao().simplificada);
+        // a capa do cliente volta como foi gravada, e o que falta no arquivo fica vazio
+        std::fs::write(d.join(ARQUIVO_OPCOES), r#"{"cliente": {"remetente": "Oficina Exemplo"}}"#).unwrap();
+        let c = Project::open(&d).unwrap().opcoes_visualizacao().cliente.unwrap();
+        assert_eq!((c.remetente.as_str(), c.logotipo.as_str()), ("Oficina Exemplo", ""));
         // arquivo ilegível volta ao padrão em vez de travar o projeto
         std::fs::write(d.join(ARQUIVO_OPCOES), "{ lixo").unwrap();
         assert!(!Project::open(&d).unwrap().opcoes_visualizacao().gerar_ao_salvar);
