@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 142770,
+ "tokens_total_k": 143020,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -18,7 +18,7 @@
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 22.7
+   "pct": 22.6
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
@@ -29,8 +29,8 @@
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 65430,
-   "pct": 45.8
+   "tokens_k": 65680,
+   "pct": 45.9
   }
  },
  "itens": [
@@ -573,7 +573,7 @@
    "teste": "Auto + Visual",
    "area": "Estrutural e soldas",
    "status": "feito",
-   "pct": 0.4
+   "pct": 0.3
   },
   {
    "id": "B27",
@@ -5753,7 +5753,7 @@
    "teste": "Auto + Visual",
    "area": "PDM / PLM",
    "status": "em andamento",
-   "pct": 0.4
+   "pct": 0.3
   },
   {
    "id": "B340",
@@ -6330,7 +6330,7 @@
    "teste": "Auto + Visual",
    "area": "Montagem",
    "status": "feito",
-   "pct": 0.4
+   "pct": 0.3
   },
   {
    "id": "B376",
@@ -7050,7 +7050,7 @@
    "teste": "Auto + Visual",
    "area": "Interface",
    "status": "em andamento",
-   "pct": 0.4
+   "pct": 0.3
   },
   {
    "id": "B421",
@@ -9564,7 +9564,7 @@
    "teste": "Auto + Visual",
    "area": "Chapa metálica",
    "status": "feito",
-   "pct": 0.4
+   "pct": 0.3
   },
   {
    "id": "B580",
@@ -9596,7 +9596,7 @@
    "teste": "Auto + Visual",
    "area": "Chapa metálica",
    "status": "a fazer",
-   "pct": 1.1
+   "pct": 1.0
   },
   {
    "id": "B582",
@@ -9644,7 +9644,7 @@
    "teste": "Auto",
    "area": "Geral",
    "status": "em andamento",
-   "pct": 0.4
+   "pct": 0.3
   },
   {
    "id": "B585",
@@ -10029,6 +10029,22 @@
    "area": "Interface",
    "status": "em andamento",
    "pct": 0.1
+  },
+  {
+   "id": "B609",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Refinamento do 3D: sombreamento, luz e reflexo no nível dos melhores",
+   "oque": "Pedido do usuário em 25/12: esmiuçar por que o 3D dos softwares de modelagem CAD avançados parece refinado e chegar lá. O Fenkra já tem material físico, sombra, oclusão e chão (B139); falta o acabamento de fábrica: luz de estúdio com três pontos presa à câmera, reflexo suave de ambiente, compressão de tons sem estourar o claro, oclusão limpa nos encontros, sombra de contato, separação de tom entre faces vizinhas, curvas sem facetas, bordas sem serrilhado, degradê sem faixas e linhas que conversam com o material. Predefinições: Técnico, Estúdio, Metal e Apresentação, com ajuste ao vivo e escolha automática pelo desempenho da placa. Aceite: mesma peça fotografada antes e depois em quatro materiais e três fundos; nota maior na crítica por imagem (B601); 60 quadros por segundo com um milhão de triângulos no computador de teste; nível Rápido continua disponível.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 250,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "em andamento",
+   "pct": 0.2
   }
  ]
 }
