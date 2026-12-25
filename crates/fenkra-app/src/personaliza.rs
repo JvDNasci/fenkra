@@ -377,13 +377,18 @@ impl Settings {
 
     pub fn apagar_caixa(&mut self, nome: &str) {
         let k = ChaveBarra::Minha(nome.into());
+        let meus = chaves(self, &k);
         self.custom.groups.retain(|c| c.name != nome);
+        // o que só morava nesta caixa volta ao grupo de origem
+        let outras = &self.custom.groups;
+        self.custom.movidos.retain(|(c, para)| para.is_some() || !meus.contains(c) || outras.iter().any(|g| g.items.contains(c)));
         for m in &mut self.custom.abas.minhas {
             m.grupos.retain(|g| *g != k);
         }
         for l in &mut self.barras {
             l.barras.retain(|p| p.barra != k);
         }
+        self.limpar_layout_vazio();
     }
 
     // ------------------------------------------------------------ comandos
@@ -464,6 +469,14 @@ impl Settings {
         }
         self.por_em(chave, em, posicao);
         self.ocultar_comando(chave, false);
+        self.limpar_ordens();
+    }
+
+    /// Ordem igual à do programa não fica gravada (o grupo de onde o comando saiu volta ao padrão).
+    fn limpar_ordens(&mut self) {
+        for (g, ordem) in self.custom.order.clone() {
+            self.guardar_ordem(g, ordem);
+        }
     }
 
     pub fn tirar_da_caixa_propria(&mut self, caixa: &str, chave: &str) {

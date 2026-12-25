@@ -62,12 +62,12 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                     ui.selectable_value(&mut e.tangentes, m, tr(n));
                 }
             });
-            ui.add(egui::Slider::new(&mut e.luz, 0.7..=1.5).text(tr("Contraste das faces"))).on_hover_text(tr("Quanto uma face se separa da vizinha pela luz. Exemplo: 1,15."));
+            ui.add(crate::ui_ext::slider(&mut e.luz, 0.7..=1.5).text(tr("Contraste das faces"))).on_hover_text(tr("Quanto uma face se separa da vizinha pela luz. Exemplo: 1,15."));
             for c in ClasseLinha::TODAS {
                 egui::CollapsingHeader::new(tr(c.nome())).id_salt(("linha", c.nome())).show(ui, |ui| {
                     let t = e.traco_mut(c);
-                    ui.add(egui::Slider::new(&mut t.espessura, ESPESSURA_MIN..=ESPESSURA_MAX).text(tr("Espessura"))).on_hover_text(tr("Em pixels da tela, igual em qualquer zoom. Exemplo: 1,3."));
-                    ui.add(egui::Slider::new(&mut t.opacidade, 0.0..=1.0).text(tr("Opacidade"))).on_hover_text(tr("Zero esconde este tipo de linha."));
+                    ui.add(crate::ui_ext::slider(&mut t.espessura, ESPESSURA_MIN..=ESPESSURA_MAX).text(tr("Espessura"))).on_hover_text(tr("Em pixels da tela, igual em qualquer zoom. Exemplo: 1,3."));
+                    ui.add(crate::ui_ext::slider(&mut t.opacidade, 0.0..=1.0).text(tr("Opacidade"))).on_hover_text(tr("Zero esconde este tipo de linha."));
                     ui.horizontal(|ui| {
                         let mut auto = t.cor.is_none();
                         if ui.checkbox(&mut auto, tr("Cor automática")).on_hover_text(tr("A cor sai da cor da peça, legível no claro e no escuro.")).changed() {

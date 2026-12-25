@@ -57,15 +57,16 @@ fn arrastar_a_aba_reordena_e_para_fora_esconde() {
     }
     let mut c = cena();
     let v = abas(&c);
-    assert_eq!(v.len(), 7);
+    assert_eq!(v.len(), BANCADAS.len());
     // caixas iguais e alinhadas
     assert!(v.iter().all(|(_, r)| r.size() == v[0].1.size() && r.top() == v[0].1.top()), "{v:?}");
-    let (desenho, r) = v[6].clone();
+    let (desenho, r) = v[v.len() - 1].clone();
     arrastar(&mut c, r.center(), v[0].1.left_center() + vec2(2., 0.));
     assert_eq!(c.app.settings.abas_visiveis()[0], desenho, "a aba arrastada foi para o começo");
     let v = abas(&c);
-    arrastar(&mut c, v[1].1.center(), v[1].1.center() + vec2(0., 160.));
-    assert_eq!(c.app.settings.abas_visiveis().len(), 6, "arrastar para fora esconde");
+    assert_ne!(v[2].0, c.app.settings.aba_ativa());
+    arrastar(&mut c, v[2].1.center(), v[2].1.center() + vec2(0., 160.));
+    assert_eq!(c.app.settings.abas_visiveis().len(), BANCADAS.len() - 1, "arrastar para fora esconde");
     // um clique continua escolhendo a bancada, sem mexer em nada
     let v = abas(&c);
     let antes = c.app.settings.custom.clone();

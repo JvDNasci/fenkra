@@ -2870,11 +2870,11 @@ mod tests {
         let textos: Vec<&str> = g.items.iter().filter_map(|i| if let Prim::Text { text, .. } = &i.prim { Some(text.as_str()) } else { None }).collect();
         assert!(textos.contains(&"118"), "valor medido ao vivo: {textos:?}");
         assert_eq!(st.d, antes, "a cota viva não pode entrar no desenho");
-        // balão: mostra o número do item que vai receber
+        // balão: o número vem da lista quando a ponta cai numa peça (B619); sem a ponta, ainda não há item
         st.tool = Some(c::BALLOON);
         st.clicks = vec![];
         let g = ghost::compute(&mut st, m, &snap, &sempre_v).unwrap();
-        assert!(g.items.iter().any(|i| matches!(&i.prim, Prim::Text { text, .. } if text == "1")));
+        assert!(g.items.iter().any(|i| matches!(&i.prim, Prim::Text { text, .. } if text == balao_manual::SEM_ITEM)));
     }
 
     #[test]

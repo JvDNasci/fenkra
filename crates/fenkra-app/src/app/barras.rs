@@ -412,7 +412,7 @@ mod tests {
             assert!(crate::icons::tem_modelo(icone), "sem ícone novo: {icone}");
             assert!(crate::i18n::tem_traducao(nome), "sem tradução: {nome}");
         }
-        assert_eq!(vistos.len(), 8);
+        assert_eq!(vistos.len(), 9);
         assert!(crate::icons::tem_modelo("menu"));
     }
 

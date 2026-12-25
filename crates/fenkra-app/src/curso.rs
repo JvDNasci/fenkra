@@ -68,6 +68,8 @@ pub enum Cond {
     EstudoFixo,
     /// B159: o estudo da peça tem uma carga
     EstudoCarga,
+    /// o estudo tem uma força em Z com o sentido invertido
+    EstudoCargaZInvertida,
     /// o carimbo do desenho tem título ou desenhista
     Carimbo,
     /// o comando com este ícone foi acionado nesta sessão (passo cujo rastro não fica no modelo,
@@ -89,6 +91,8 @@ pub const GESTOS: [&str; 5] = ["girar", "mover_vista", "zoom", "vista_cubo", "se
 /// B323: gesto da montagem, anotado quando o manipulador solta uma peça movida ou aplica um valor
 /// digitado. A aula de verificação o lê para saber que a pessoa moveu uma peça.
 pub const MOVER_PECA: &str = "mover_peca";
+/// a pessoa pediu "Refinar e comparar" num estudo (a tabela de passadas não fica no documento)
+pub const REFINAR_MALHA: &str = "sim_refinar";
 
 static ANOTADOS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
 
@@ -288,32 +292,28 @@ pub const AULAS: &[Aula] = &[
     ]),
     a("sim_carregar", "Aplicar a carga", "Força, pressão e peso dizem o que empurra a peça.", Simulacao, Iniciante, Some("Suporte engastado"), Some("sim_forca"), &[
         p("Use Força, clique na face da ponta do braço e digite 500 N.", "sim_forca", EstudoCarga),
-        p("Troque a direção para Z e ligue Inverter: a seta passa a apontar para baixo.", "", Manual),
+        p("Troque a direção para Z e ligue Inverter: a seta passa a apontar para baixo.", "sim_forca", EstudoCargaZInvertida),
     ]),
     a("sim_calcular_aula", "Calcular e ler o resultado", "O fator de segurança compara a maior tensão com o escoamento do material.", Simulacao, Intermediario, Some("Suporte engastado"), Some("sim_calcular"), &[
         p("Prenda a face de trás e ponha uma força na ponta.", "sim_forca", EstudoCarga),
-        p("Calcule e espere a peça ficar colorida.", "sim_calcular", Comando("sim_calcular")),
-        p("Leia o fator de segurança: abaixo de 1, a peça entorta de vez.", "", Manual),
+        p("Calcule, espere a peça ficar colorida e leia o fator de segurança: abaixo de 1, a peça entorta de vez.", "sim_calcular", Comando("sim_calcular")),
     ]),
     a("sim_conferir", "Conferir antes de confiar", "Todo resultado muda com o tamanho do elemento; o bom é o que parou de mudar.", Simulacao, Avancado, Some("Suporte engastado"), Some("sim_resultado"), &[
-        p("Confira se a soma das reações é igual à das cargas, com o sinal trocado.", "sim_resultado", Manual),
-        p("Use Refinar e comparar até a tensão mudar menos de 5 %.", "sim_calcular", Manual),
+        p("Confira se a soma das reações é igual à das cargas, com o sinal trocado.", "sim_resultado", Comando("sim_resultado")),
+        p("Use Refinar e comparar até a tensão mudar menos de 5 %.", "sim_calcular", Gesto(REFINAR_MALHA)),
     ]),
     a("cam_preparo", "Preparar a usinagem", "A máquina precisa saber o tamanho do bloco e de onde medir.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_preparo"), &[
-        p("Abra a Preparação e veja o bloco em volta da peça.", "cam_preparo", Comando("cam_preparo")),
-        p("Confira onde está o zero: é nele que você encosta a ferramenta na máquina.", "cam_preparo", Manual),
+        p("Abra a Preparação, veja o bloco em volta da peça e onde está o zero: é nele que você encosta a ferramenta na máquina.", "cam_preparo", Comando("cam_preparo")),
     ]),
     a("cam_operacoes", "Operações de corte", "Cada operação tira um pedaço do material com uma ferramenta.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_bolsao"), &[
         p("Escolha o fundo do rebaixo e use Bolsão.", "cam_bolsao", Comando("cam_bolsao")),
         p("Escolha a parede dos furos e use Furação.", "cam_furar", Comando("cam_furar")),
     ]),
     a("cam_simular", "Simular a usinagem", "Ver o corte na tela antes de cortar de verdade.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_simular"), &[
-        p("Abra a Simulação e aperte reproduzir.", "cam_simular", Comando("cam_simular")),
-        p("No fim, veja em cores o que sobrou e o que foi cortado demais.", "cam_simular", Manual),
+        p("Abra a Simulação e aperte reproduzir; no fim, veja em cores o que sobrou e o que foi cortado demais.", "cam_simular", Comando("cam_simular")),
     ]),
     a("cam_gcode", "Gravar o G-code", "O arquivo só sai quando não há erro grave.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_gcode"), &[
-        p("Abra o G-code, leia os avisos e grave o arquivo.", "cam_gcode", Comando("cam_gcode")),
-        p("Na máquina, rode primeiro sem material.", "cam_gcode", Manual),
+        p("Abra o G-code, leia os avisos e grave o arquivo. Na máquina, rode primeiro sem material.", "cam_gcode", Comando("cam_gcode")),
     ]),
     a("des_folha", "Folha e carimbo", "O desenho nasce numa folha com formato, escala e carimbo.", Desenho, Iniciante, None, None, &[
         p("Crie um desenho novo; ele nasce com uma folha.", "des_novo", Folhas(1)),
@@ -510,6 +510,9 @@ impl Cond {
             EstudoFixo | EstudoCarga => c.doc.estudos.iter().flat_map(|e| &e.condicoes).any(|x| {
                 let fixa = x.tipo == fenkra_core::estudo::TipoCondicao::Fixacao;
                 fixa == (self == EstudoFixo) && (!x.faces.is_empty() || matches!(x.tipo, fenkra_core::estudo::TipoCondicao::Peso { .. }))
+            }),
+            EstudoCargaZInvertida => c.doc.estudos.iter().flat_map(|e| &e.condicoes).any(|x| {
+                x.inverter && matches!(x.tipo, fenkra_core::estudo::TipoCondicao::Forca { direcao: fenkra_core::estudo::DirecaoCarga::Z, .. })
             }),
             Carimbo => c.carimbo,
             Comando(icone) => c.usados.contains(&icone),

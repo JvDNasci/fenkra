@@ -85,6 +85,9 @@ pub struct Roteiro {
     pub concluido: bool,
     #[serde(default)]
     pub animacoes: Vec<Animacao>,
+    /// a mídia é feita fora do gravador (foto de render): não há caso para montar
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub externo: bool,
 }
 
 fn tema_padrao() -> String {
