@@ -112,6 +112,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::selecao_regras::TEXTOS,
             crate::continuar::TEXTOS,
             crate::app::confirmar::TEXTOS,
+            crate::correcao::TEXTOS,
             crate::faixa_instrucao::TEXTOS,
             crate::ajuda_f1::TEXTOS,
             crate::scan::TEXTOS,

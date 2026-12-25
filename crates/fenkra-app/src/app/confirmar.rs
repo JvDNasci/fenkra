@@ -164,6 +164,23 @@ impl App {
         }
     }
 
+    /// Abaixo da barra do comando: a correção do erro (B500).
+    pub(super) fn opcoes_do_calculo(&mut self, ui: &mut egui::Ui) {
+        let Some(id) = self.session.as_ref().map(|s| s.id) else { return };
+        let Some(kind) = self.open.doc.feature(id).map(|f| f.kind.clone()) else { return };
+        let correcoes = self.falha_do_comando(id).filter(|_| !self.calculando()).map(|m| crate::correcao::correcoes(&kind, &m)).unwrap_or_default();
+        let mut aplicar = None;
+        for c in correcoes {
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(format!("💡 {}", c.rotulo)).clicked() {
+                    aplicar = Some(c.novo);
+                }
+            });
+        }
+        if let (Some(novo), Some(f)) = (aplicar, self.open.doc.feature_mut(id)) {
+            f.kind = novo;
+        }
+    }
 }
 
 /// Textos novos (inglês), somados à tabela de `i18n.rs`.
@@ -229,7 +246,7 @@ mod testes {
     }
 
     #[test]
-    fn filete_que_nao_cabe_mantem_o_painel() {
+    fn filete_que_nao_cabe_mantem_o_painel_e_a_correcao_conclui() {
         if !fenkra_kernel::AVAILABLE {
             return;
         }
@@ -247,6 +264,35 @@ mod testes {
         c.app.confirmar_sessao();
         assert!(!c.app.confirmando() && c.app.session.is_some());
         assert_eq!(c.app.gen_sent, antes);
+        // a correção da janela: raio no máximo que cabe
+        let msg = c.app.falha_do_comando(id).unwrap();
+        let novo = crate::correcao::correcoes(&filete("50"), &msg).remove(0).novo;
+        let FeatureKind::Fillet(o) = &novo else { panic!() };
+        let r: f64 = o.value.parse().unwrap();
+        c.app.open.doc.feature_mut(id).unwrap().kind = novo.clone();
+        esperar(&mut c);
+        c.app.confirmar_sessao();
+        esperar(&mut c);
+        assert!(c.app.session.is_none(), "concluiu: {:?}", c.app.status_of(id));
+        // o filete tira (1 - π/4) r² de área da seção, ao longo dos 40 mm; a caixa não muda
+        let esperado = 24000. - (1. - std::f64::consts::FRAC_PI_4) * r * r * 40.;
+        assert!((volume(&c) - esperado).abs() < 1., "{} != {esperado}", volume(&c));
+        let (lo, hi) = caixa(&c);
+        assert!((hi[0] - lo[0] - 40.).abs() < 0.05 && (hi[1] - lo[1] - 30.).abs() < 0.05 && (hi[2] - lo[2] - 20.).abs() < 0.05);
+        let volta = Document::from_json(&c.app.open.doc.to_json()).unwrap();
+        assert_eq!(volta.feature(id).map(|f| &f.kind), c.app.open.doc.feature(id).map(|f| &f.kind));
+    }
+
+    fn caixa(c: &Cena) -> ([f64; 3], [f64; 3]) {
+        let p = &c.app.result.as_ref().unwrap().bodies[0].mesh.positions;
+        let (mut lo, mut hi) = ([f64::MAX; 3], [f64::MIN; 3]);
+        for q in p.chunks_exact(3) {
+            for i in 0..3 {
+                lo[i] = lo[i].min(q[i] as f64);
+                hi[i] = hi[i].max(q[i] as f64);
+            }
+        }
+        (lo, hi)
     }
 
     #[test]

@@ -170,6 +170,7 @@ impl App {
         self.conclude_bar(ui);
         if !matches!(self.settings.bench, crate::settings::Bench::Desenho | crate::settings::Bench::Montagem) && self.sketch.is_none() {
             editor::barra_fixa(self, ui);
+            self.opcoes_do_calculo(ui);
         }
     }
 
