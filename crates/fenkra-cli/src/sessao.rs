@@ -239,6 +239,8 @@ impl Sessao {
 
     /// Executa um comando da lista. Só o que deu certo e muda o modelo entra no registro.
     pub fn executar(&mut self, comando: &str, args: &Value) -> Result<Value, ErroApi> {
+        // um comando de desenho consulta a mesma peça dezenas de vezes
+        let _memoria = fenkra_solidos::lembrar_estrutura();
         let args = if args.is_null() { &json!({}) } else { args };
         if !args.is_object() {
             return Err(ErroApi::argumento("`args` deve ser um objeto"));

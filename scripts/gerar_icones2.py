@@ -633,11 +633,14 @@ SO_INTERFACE |= {"comparar_versoes", "qualidade_modelo", "pmi_arco", "pmi_base",
 
 # o contorno da peça fica todo dentro do preenchimento do resultado: vai por cima dele
 BASE_POR_CIMA = {
-    "bool_unir", "des_planificada", "hib_malha", "hib_preencher", "op_unir", "plano_3pontos",
+    "bool_unir", "des_planificada", "hib_preencher", "op_unir", "plano_3pontos",
     "plano_curva", "prim_caixa", "prim_cilindro", "prim_cone", "prim_cunha", "prim_prisma",
     "prim_toro", "sel_caixa_janela", "sk_circulo", "sk_poligono", "sk_rasgo", "sup_cilindro",
     "sup_extrudada", "sup_multisecoes", "sup_preenchida", "sup_varredura", "sup_varredura_av",
 }
+
+# aqui até o traço do resultado passa pelo contorno: a base fecha o desenho
+BASE_NO_FIM = {"hib_malha"}
 
 def svg(nome):
     B, R, b, r, pb, pr, fb, fr = I[nome]
@@ -657,7 +660,7 @@ def svg(nome):
         traco("BASE", TRACO_BASE, B)
         traco("BASE", TRACO_BASE, b, tra)
 
-    if nome not in BASE_POR_CIMA:
+    if nome not in BASE_POR_CIMA | BASE_NO_FIM:
         contorno_da_peca()
     traco("BASE", PONTO, "".join(f"M{n(x)} {n(y)}h.01" for x, y in pb))
     cheio("RES", CHEIO_RES, fr)
@@ -666,6 +669,8 @@ def svg(nome):
     traco("RES", TRACO_RES, R)
     traco("RES", TRACO_RES, r, tra)
     traco("RES", PONTO, "".join(f"M{n(x)} {n(y)}h.01" for x, y in pr))
+    if nome in BASE_NO_FIM:
+        contorno_da_peca()
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48" fill="none" '
             f'stroke-linecap="round" stroke-linejoin="round">{"".join(partes)}</svg>\n')
 

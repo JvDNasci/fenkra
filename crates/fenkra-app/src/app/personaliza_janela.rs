@@ -318,6 +318,8 @@ impl App {
             let (e, d) = (210., 260.);
             let m = largura - e - d - 34.;
             ui.horizontal_top(|ui| {
+                // sem isto os separadores verticais tomam a altura da tela: a janela estoura e anda sozinha
+                ui.set_max_height(altura);
                 ui.allocate_ui_with_layout(vec2(e, altura), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_min_size(vec2(e, altura));
                     ui.set_max_width(e);

@@ -353,6 +353,7 @@ fn cotar_planificada(d: &mut Drawing, m: &mut Models, id: Id) {
 
 /// Monta a folha do pedido.
 pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado, String> {
+    let _memoria = fenkra_solidos::lembrar_estrutura();
     let mut avisos = vec![];
     {
         let l = m.load(fonte);
@@ -632,6 +633,7 @@ pub struct Conferencia {
 }
 
 pub fn conferir(d: &Drawing, m: &mut Models) -> Conferencia {
+    let _memoria = fenkra_solidos::lembrar_estrutura();
     let mut c = Conferencia::default();
     for sh in &d.sheets {
         let [w, h] = sh.size();

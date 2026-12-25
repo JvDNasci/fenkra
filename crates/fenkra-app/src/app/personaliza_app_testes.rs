@@ -101,10 +101,16 @@ fn arrasto_entre_grupos(na_barra: bool) {
         c.app.abrir_personalizar(None);
         c.app.personaliza.grupo = Some(solidos.clone());
         quadros(&mut c, 4);
-        let de = linha(&c, &solidos, &chave).left_center() + vec2(40., 0.);
         let id = egui::Id::unique(("pers_grupo", format!("{acab:?}")));
-        let ate = c.ctx.read_response(id).expect("grupo de destino na lista").rect.center();
-        arrastar(&mut c, de, ate);
+        let onde = |c: &Cena| c.ctx.read_response(id).expect("grupo de destino na lista").rect;
+        let janela = |c: &Cena| c.ctx.memory(|m| m.area_rect(egui::Id::unique("janela_personalizar"))).expect("janela aberta");
+        let (antes, lugar) = (onde(&c), janela(&c));
+        quadros(&mut c, 8);
+        assert_eq!((onde(&c), janela(&c)), (antes, lugar), "a janela não anda sozinha");
+        assert!(lugar.bottom() <= 800., "a janela cabe na tela: {lugar:?}");
+        let de = linha(&c, &solidos, &chave).left_center() + vec2(40., 0.);
+        arrastar(&mut c, de, antes.center());
+        assert_eq!(onde(&c).min, antes.min, "o destino fica parado sob o mouse");
     }
     let destino = if na_barra { caixa } else { acab };
     assert!(personaliza::chaves(&c.app.settings, &destino).contains(&chave), "chegou em {destino:?}");

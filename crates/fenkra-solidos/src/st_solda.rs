@@ -288,9 +288,11 @@ pub fn weld_beads(doc: &Document) -> Vec<CordaoCalculado> {
     if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructWeld(_))) {
         return vec![];
     }
-    WELD_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
-    let _ = final_shape(doc);
-    WELD_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    crate::lembrado(doc, |l| &mut l.cordoes, || {
+        WELD_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
+        let _ = final_shape(doc);
+        WELD_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    })
 }
 
 fn opcional(src: &str, vars: &Vars, campo: &str) -> Result<f64, String> {

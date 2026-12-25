@@ -8959,6 +8959,63 @@ thread_local! {
     static MEMBER_LOG: RefCell<Option<Vec<MemberSolid>>> = const { RefCell::new(None) };
 }
 
+/// Quantos documentos a memória guarda de uma vez (as peças de uma montagem em desenho).
+const DOCS_LEMBRADOS: usize = 8;
+
+#[derive(Default)]
+struct Lembranca {
+    membros: Vec<(Document, Vec<MemberSolid>)>,
+    cordoes: Vec<(Document, Vec<st_solda::CordaoCalculado>)>,
+}
+
+thread_local! {
+    static LEMBRANCA: RefCell<Option<Lembranca>> = const { RefCell::new(None) };
+}
+
+/// Enquanto viver, as consultas à estrutura (membros e cordões) de um documento igual não refazem a
+/// peça. Só para uma operação fechada, como gerar um desenho: arquivo externo que mude nesse meio
+/// tempo não é relido.
+#[must_use]
+pub struct MemoriaDaEstrutura {
+    dona: bool,
+}
+
+pub fn lembrar_estrutura() -> MemoriaDaEstrutura {
+    LEMBRANCA.with(|l| {
+        let mut l = l.borrow_mut();
+        let dona = l.is_none();
+        l.get_or_insert_with(Default::default);
+        MemoriaDaEstrutura { dona }
+    })
+}
+
+impl Drop for MemoriaDaEstrutura {
+    fn drop(&mut self) {
+        if self.dona {
+            LEMBRANCA.with(|l| l.borrow_mut().take());
+        }
+    }
+}
+
+/// Resposta guardada para `doc`, ou `calcula`, guardando se houver memória aberta.
+fn lembrado<T: Clone>(doc: &Document, lista: fn(&mut Lembranca) -> &mut Vec<(Document, Vec<T>)>, calcula: impl FnOnce() -> Vec<T>) -> Vec<T> {
+    let achado = LEMBRANCA.with(|l| l.borrow_mut().as_mut().and_then(|l| lista(l).iter().find(|(d, _)| d == doc).map(|x| x.1.clone())));
+    if let Some(v) = achado {
+        return v;
+    }
+    let v = calcula();
+    LEMBRANCA.with(|l| {
+        if let Some(l) = l.borrow_mut().as_mut() {
+            let itens = lista(l);
+            if itens.len() == DOCS_LEMBRADOS {
+                itens.remove(0);
+            }
+            itens.push((doc.clone(), v.clone()));
+        }
+    });
+    v
+}
+
 fn logging_members() -> bool {
     MEMBER_LOG.with(|l| l.borrow().is_some())
 }
@@ -9134,9 +9191,11 @@ pub fn structural_members(doc: &Document) -> Vec<MemberSolid> {
     if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_))) {
         return vec![];
     }
-    MEMBER_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
-    let _ = final_shape(doc);
-    MEMBER_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    lembrado(doc, |l| &mut l.membros, || {
+        MEMBER_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
+        let _ = final_shape(doc);
+        MEMBER_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    })
 }
 
 /// Agrupa os sólidos de mesma assinatura; o número do item segue a ordem de perfil e comprimento.
@@ -10194,6 +10253,22 @@ mod tests {
             m.joints.push(StructJoint { mine: 1, other: f, other_path: 0, mode: CornerMode::Aparar, first: false, gap: None, bend: None, fit: None });
         }
         let gs2 = structural_groups(&d);
+        {
+            // a memória responde igual, não mistura documentos e some com a guarda
+            let fora = lembrar_estrutura();
+            let assina = |d: &Document| structural_members(d).iter().map(|m| (m.index, m.signature.clone())).collect::<Vec<_>>();
+            let livre = assina(&d);
+            assert_eq!(assina(&d), livre);
+            drop(lembrar_estrutura());
+            assert!(LEMBRANCA.with(|l| l.borrow().as_ref().is_some_and(|l| l.membros.len() == 1)), "a guarda de dentro não apaga");
+            let mut outro = d.clone();
+            outro.props.material = "outro material".into();
+            let _ = structural_members(&outro);
+            assert!(LEMBRANCA.with(|l| l.borrow().as_ref().is_some_and(|l| l.membros.len() == 2)));
+            drop(fora);
+            assert!(LEMBRANCA.with(|l| l.borrow().is_none()));
+            assert_eq!(assina(&d), livre);
+        }
         assert!(gs2.len() > 2, "pontas diferentes separam os grupos: {}", gs2.len());
         assert!(cut_list(&d).len() > 2);
         assert_eq!(gs2.iter().map(|g| g.members.len()).sum::<usize>(), 4);

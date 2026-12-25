@@ -752,6 +752,7 @@ pub fn centro_items(d: &Drawing, mc: &crate::centros::MarcaCentro, m: &mut Model
 
 /// Todas as primitivas da folha.
 pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
+    let _memoria = fenkra_solidos::lembrar_estrutura();
     let mut o = Out::default();
     let Some(sh) = d.sheet(sheet) else { return vec![] };
     let fields = sheet_fields(d, sh, m);
