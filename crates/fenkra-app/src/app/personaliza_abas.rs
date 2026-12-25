@@ -9,6 +9,7 @@
 
 use super::*;
 use crate::i18n::tr;
+use crate::settings::Bench;
 use crate::personaliza::{IdAba, ModoAba};
 use egui::{pos2, vec2, Color32, Pos2, Rect, Stroke};
 
@@ -34,6 +35,8 @@ pub fn para_que_serve(b: Bench) -> &'static str {
         Bench::Chapa => "Peças de chapa dobrada: paredes, dobras, cortes e planificação.",
         Bench::Estrutural => "Quadros de perfis: membros, ligações, solda e lista de corte.",
         Bench::FormaLivre => "Formas orgânicas puxando vértices, arestas e faces.",
+        Bench::Simulacao => "Tensão, deformação e segurança da peça sob carga.",
+        Bench::Cam => "Usinagem: operações, simulação do corte e G-code.",
         Bench::Desenho => "Folhas 2D: vistas, cotas, anotações e tabelas.",
     }
 }

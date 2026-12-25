@@ -310,7 +310,8 @@ fn casca(p: &Pacote, titulo: &str) -> Result<Pacote, String> {
     }
     let mut m = base("peca", titulo);
     m["cena"] = json!("cena.glb");
-    m["atributos"] = json!({"dimensoes_mm": [0, 1, 2].map(|k| ((hi[k] - lo[k]) * 10.).round() / 10.)});
+    let dimensoes = [0, 1, 2].map(|k| ((hi[k] - lo[k]) * 10.).round() / 10.);
+    m["atributos"] = json!({"dimensoes_mm": dimensoes});
     m["arvore"] = json!(arvore);
     m["malhas"] = json!(malhas);
     m["estatisticas"] = json!({"triangulos": total});

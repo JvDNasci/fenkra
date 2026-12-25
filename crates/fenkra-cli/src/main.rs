@@ -20,7 +20,7 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
            [--tabelas LISTA] [--corte vertical|horizontal] [--norma iso|abnt|ansi] [--versao-dwg 2000]
                                 desenho 2D cotado em pdf, svg, dxf ou dwg; PECA pode ser .fka
   lista_de_corte PECA | lista_de_solda PECA
-  biblioteca [BUSCA]            fixadores e perfis: M8, "tubo 40x3"
+  biblioteca [BUSCA]            fixadores e perfis: M8, \"tubo 40x3\"
   topologia ARQ | faces ARQ | cilindros ARQ | planos ARQ | caixa ARQ
   features ARQ                  features inferidas (furos, filetes, chanfros)
   comparar ALVO ARQ             checador de similaridade

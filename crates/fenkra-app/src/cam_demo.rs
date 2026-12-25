@@ -43,7 +43,7 @@ fn retangulos(d: &mut Document, z: f64, rs: &[[f64; 4]]) -> Id {
     for r in rs {
         data.add_rect(&mut al, [r[0], r[1]], [r[2], r[3]], false);
     }
-    let plane = if z == 0. { PLANO } else { PlaneRef::Ref(d.add_offset_plane(PLANO, &z.to_string())) };
+    let plane = if z == 0. { PLANO } else { PlaneRef::Datum(d.add_offset_plane(PLANO, &z.to_string())) };
     d.add_feature(FeatureKind::Sketch(Sketch { plane, data }))
 }
 

@@ -25,7 +25,7 @@ use crate::toolbar::Forma;
 const ICONE_TOPO: f32 = 18.;
 
 /// Bancadas na ordem das abas, com o ícone e o nome de cada uma.
-pub const BANCADAS: [(Bench, &str, &str); 8] = [
+pub const BANCADAS: [(Bench, &str, &str); 9] = [
     (Bench::Solidos, "banc_solidos", "Modelagem Sólida"),
     (Bench::Superficies, "banc_superficies", "Superfícies"),
     (Bench::Montagem, "banc_montagem", "Montagem"),

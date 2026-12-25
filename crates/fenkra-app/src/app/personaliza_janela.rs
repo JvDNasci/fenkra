@@ -290,7 +290,11 @@ impl App {
     }
 
     pub(super) fn janela_personalizar(&mut self, ctx: &egui::Context) {
-        if let Some(b) = ctx.data_mut(|d| d.remove_temp::<ChaveBarra>(personaliza_menu::id_pedido())) {
+        if let Some(b) = ctx.data_mut(|d| {
+            let pedido = d.get_temp::<ChaveBarra>(personaliza_menu::id_pedido());
+            d.remove::<ChaveBarra>(personaliza_menu::id_pedido());
+            pedido
+        }) {
             self.abrir_personalizar(None);
             self.personaliza.grupo = Some(b);
         }

@@ -86,7 +86,7 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 47] = [
+    pub const ALL: [Group; 50] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,

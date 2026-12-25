@@ -4,7 +4,7 @@
 //! de cada inserção, com teto de profundidade e de quantidade: um arquivo pode inserir um bloco que
 //! insere outro até estourar a memória.
 
-use crate::{Anexo, Camada, Desenho, Entidade, Item, TipoLinha, Unidade, Vertice, P2};
+use crate::{Anexo, Atributo, Camada, Desenho, Entidade, Item, TipoLinha, Unidade, Vertice, P2};
 use std::collections::HashMap;
 
 /// Profundidade máxima de blocos dentro de blocos.

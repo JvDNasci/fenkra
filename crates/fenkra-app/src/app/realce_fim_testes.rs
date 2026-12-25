@@ -280,11 +280,16 @@ fn previa_da_aba_e_um_solido_e_nao_uma_caixa() {
     let s = |v: &str| v.to_string();
     let mut d = fenkra_core::Document::new("aba");
     d.sheet = Some(fenkra_core::SheetParams { thickness: s("2"), radius: s("2"), k: s("0.44"), flat: false, ..Default::default() });
-    let data = fenkra_core::SketchData::rect(0., 0., 100., 50.);
+    let mut data = fenkra_core::SketchData::default();
+    data.add_rect(&mut || d.alloc(), [0., 0.], [100., 50.], false);
     let sk = d.add_feature(fenkra_core::FeatureKind::Sketch(fenkra_core::Sketch { plane: fenkra_core::PlaneRef::Origin(fenkra_core::OriginPlane::XY), data }));
     d.add_feature(fenkra_core::FeatureKind::SmWall(fenkra_core::SmWall { sketch: sk, reverse: false, offset: String::new(), mid: false, surface: None }));
     let aba = d.add_feature(fenkra_core::FeatureKind::SmFlange(fenkra_core::SmFlange { edge: [100., 25., 2.], length: s("20"), angle: s("90"), radius: None, off1: s("5"), off2: s("5"), flip: false, relief: None, relief_kind: 0, side: 0, miter: false, min_gap: true, edge_key: None }));
-    let r = fenkra_solidos::recompute_leve(&d, aba);
+    let r = {
+        let mut cache = fenkra_solidos::Cache::default();
+        cache.leve = Some(aba);
+        fenkra_solidos::recompute_cached(&d, &mut cache)
+    };
     let v = r.previas.iter().find(|v| v.feature == aba).expect("prévia da aba");
     assert!(v.triangulos.len() >= 12, "{} triângulos", v.triangulos.len());
     assert!(v.caixas.is_empty());
