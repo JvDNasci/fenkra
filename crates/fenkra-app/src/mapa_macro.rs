@@ -98,6 +98,16 @@ pub const MAPAS: &[Mapa] = &[
         ],
     },
     Mapa {
+        bancada: Bench::Simulacao,
+        resumo: "Da peça pronta à resposta: ela aguenta a carga?",
+        etapas: &[
+            e("sim_preparar", "Abrir o estudo, conferir o material e prender as faces de apoio.", &["sim_estudo", "sim_fixar"]),
+            e("sim_carregar", "Aplicar força, pressão e o peso da própria peça.", &["sim_forca", "sim_pressao", "sim_peso"]),
+            e("sim_calcular_aula", "Calcular e ver tensão, deslocamento e segurança no 3D.", &["sim_calcular", "sim_resultado"]),
+            e("sim_conferir", "Comparar cargas com reações e refinar até a resposta parar de mudar.", &["sim_resultado"]),
+        ],
+    },
+    Mapa {
         bancada: Bench::Desenho,
         resumo: "Da folha em branco ao desenho exportado, com vistas ligadas ao modelo.",
         etapas: &[
@@ -137,11 +147,12 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
         Bench::Montagem => "Montagem",
         Bench::Chapa => "Chapa metálica",
         Bench::Estrutural => "Estrutural",
+        Bench::Simulacao => "Simulação",
         Bench::Desenho => "Desenho",
     }
 }
 
-pub const BANCADAS: [Bench; 7] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho];
+pub const BANCADAS: [Bench; 8] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Desenho];
 
 #[cfg(test)]
 mod testes {

@@ -226,6 +226,7 @@ preferências do usuário.
 | `FENKRA_DEMO_APRESENTACAO=1` | esconde a origem (planos e eixos) da peça aberta, para a captura sair limpa (B430) |
 | `FENKRA_DEMO_CUSTOS=1` / `modelo` | (B118) abre o painel Custos com os preços de exemplo e lote 10, sem ler o modelo da pessoa; `modelo` já mostra os preços. Vale na peça e, com `FENKRA_DEMO_ASM=custos`, numa mesa com subconjunto, item comprado sem preço e a lista de peças estruturada |
 | `FENKRA_DEMO_ASM=instrucoes` / `instrucoes_aviso` / `instrucoes_vazio` | (B124) caixa com pinos e tampa em três passos, no segundo; `_aviso` tira a tampa e acrescenta uma peça sem passo; `_vazio` começa sem passos |
+| `FENKRA_DEMO_SIMULACAO=<vazio\|condicoes\|resultado\|deslocamento\|seguranca\|velho>` | (B159) abre a bancada Simulação com o suporte de exemplo: sem estudo, com a força aberta para editar, com o resultado de cada mapa, ou com o resultado desatualizado por uma mudança na peça |
 | `FENKRA_DEMO_VERIFICAR=1` | abre o painel Verificar requisitos com um requisito de cada tipo (se a peça não declarar nenhum) e já confere (B418) |
 | `FENKRA_SEM_CACHE_FORMA=1` | desliga o cache em disco da conversão da forma livre, para medir ou capturar o progresso (B426); `FENKRA_CACHE_FORMA=<pasta>` troca a pasta do cache |
 | `FENKRA_DEMO_PARAM=1` | na montagem aberta, abre os parâmetros da montagem com o primeiro valor publicado por uma peça já ligado (B409): linha travada com a origem e o botão Soltar |

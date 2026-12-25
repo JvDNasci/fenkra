@@ -816,6 +816,20 @@ ic("banc_estrutural", B=L((24, 11), (24, 37)), R=L((12, 10), (36, 10)) + L((12, 
 ic("banc_desenho", B=Q(8, 9, 32, 30), R=Q(13, 14, 12, 9) + L((30, 39), (30, 32), (40, 32)))
 SO_INTERFACE |= {"menu", "banc_solidos", "banc_superficies", "banc_montagem", "banc_chapa", "banc_estrutural", "banc_desenho"}
 
+# B159: bancada Simulação. A base é a peça engastada; o resultado é o que o comando acrescenta.
+ENGASTE = L((8, 12), (8, 36)) + L((8, 16), (4, 20)) + L((8, 24), (4, 28)) + L((8, 32), (4, 36))
+VIGA = Q(8, 20, 32, 8)
+VIGA_TORTA = "M8 18C20 18 31 21 41 30M8 26C19 26 28 29 37 37M41 30L37 37"
+ic("banc_simulacao", B=ENGASTE, R=VIGA_TORTA)
+ic("sim_estudo", B=Q(9, 7, 30, 35) + "M22 16h11M22 25h11M22 34h11", R="M12.5 16l2 2 3.5-4M12.5 25l2 2 3.5-4" + C(15, 34, 1.8))
+ic("sim_fixar", B=Q(18, 17, 24, 14), R=L((18, 8), (18, 40)) + L((18, 12), (10, 18)) + L((18, 20), (10, 26)) + L((18, 28), (10, 34)) + L((18, 36), (10, 42)))
+ic("sim_forca", B=ENGASTE + Q(8, 28, 34, 8), R=S(36, 6, 36, 27, 7))
+ic("sim_pressao", B=Q(6, 30, 36, 10), R=S(12, 11, 12, 29) + S(24, 11, 24, 29) + S(36, 11, 36, 29) + L((9, 9), (39, 9)))
+ic("sim_peso", B=CUBO(24, 4, 13, 6.5, 12), R=C(24, 22, 2.5) + S(24, 25, 24, 45, 7))
+ic("sim_calcular", B=Q(6, 14, 36, 20) + L((15, 14), (15, 34)) + L((24, 14), (24, 34)) + L((33, 14), (33, 34)) + L((6, 24), (42, 24)), R=Z((19, 16), (19, 32), (32, 24)))
+ic("sim_resultado", B=ENGASTE, R=VIGA_TORTA + L((18, 18.6), (16.5, 26.3)) + L((28, 21), (24.5, 27.8)) + S(43, 8, 43, 24, 5))
+SO_INTERFACE |= {"banc_simulacao", "sim_estudo", "sim_fixar", "sim_forca", "sim_pressao", "sim_peso", "sim_calcular", "sim_resultado"}
+
 # B182: cena de apresentação: a peça sobre o chão (o que existia) e a luz que a cena acrescenta
 ic("cena", B=CUBO(18, 14, 12, 6, 12) + E(18, 40, 15, 4), R=C(38, 11, 4) + "M38 2v2M38 18v2M29 11h2M45 11h2M32 5l1.5 1.5M42.5 15.5L44 17M32 17l1.5-1.5M42.5 6.5L44 5")
 SO_INTERFACE |= {"cena"}

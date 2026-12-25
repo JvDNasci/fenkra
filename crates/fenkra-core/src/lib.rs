@@ -18,6 +18,7 @@ pub mod configuracoes;
 pub mod doc;
 pub mod edicao_direta;
 pub mod estilo_chapa;
+pub mod estudo;
 pub mod expr;
 pub mod formato;
 pub mod macros;

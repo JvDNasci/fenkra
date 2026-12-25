@@ -31,6 +31,8 @@ pub struct Gravador {
     base: Option<serde_json::Value>,
     /// B185: caso de cota; o roteiro anima a lista de anotações em vez de um comando
     pmi: Option<Vec<fenkra_core::pmi::Pmi>>,
+    /// B159: caso da bancada Simulação; o roteiro anima só o andamento da cena
+    simulacao: bool,
     captura: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
 }
 
@@ -65,7 +67,7 @@ impl Gravador {
             eprintln!("gravar: {}: {e}", pasta.display());
             std::process::exit(2);
         }
-        Some(Gravador { roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, captura: Default::default() })
+        Some(Gravador { roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, simulacao: false, captura: Default::default() })
     }
 }
 
@@ -92,6 +94,15 @@ impl App {
             if let Some(g) = self.gravador.as_mut() {
                 g.base = serde_json::to_value(&lista).ok();
                 g.pmi = Some(lista);
+            }
+            return;
+        }
+        if crate::simulacao_ui::CASOS_MIDIA.contains(&g.roteiro.caso.as_str()) {
+            self.load_doc(crate::simulacao::suporte(), None, None);
+            self.started = true;
+            self.settings.animacoes = false;
+            if let Some(g) = self.gravador.as_mut() {
+                g.simulacao = true;
             }
             return;
         }
@@ -176,7 +187,13 @@ impl App {
             }
             Fase::Base => {
                 if self.result.is_some() && !self.calculando() {
-                    if let Some(lista) = g.pmi.take() {
+                    if g.simulacao {
+                        if crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) {
+                            g.id = Some(Id(0));
+                            g.base = Some(serde_json::json!({ "andamento": 0. }));
+                            g.fase = Fase::Aplicar;
+                        }
+                    } else if let Some(lista) = g.pmi.take() {
                         g.id = lista.first().map(|p| p.id);
                         self.open.doc.pmi = lista;
                         self.scene_dirty = true;
@@ -207,7 +224,14 @@ impl App {
                 let t = g.roteiro.tempo(g.quadro);
                 let mut mudou = false;
                 let cota = casos::montar_pmi(&g.roteiro.caso).is_some();
-                if let (true, Some(base)) = (cota, g.base.clone()) {
+                if let (true, Some(mut v)) = (g.simulacao, g.base.clone()) {
+                    if let Err(e) = g.roteiro.aplicar(&mut v, t) {
+                        eprintln!("gravar: {e}");
+                        std::process::exit(3);
+                    }
+                    crate::simulacao_ui::midia_quadro(v["andamento"].as_f64().unwrap_or(0.) as f32);
+                    self.scene_dirty = true;
+                } else if let (true, Some(base)) = (cota, g.base.clone()) {
                     let mut v = base;
                     if let Err(e) = g.roteiro.aplicar(&mut v, t) {
                         eprintln!("gravar: {e}");
@@ -248,7 +272,7 @@ impl App {
                 }
                 // B60: campos de outro comando ou de uma referência da peça (ferramenta da booleana,
                 // plano de término)
-                if !cota {
+                if !cota && !g.simulacao {
                     match g.roteiro.aplicar_doc(&mut self.open.doc, t) {
                         Ok(m) => mudou |= m,
                         Err(e) => {
@@ -356,6 +380,15 @@ mod testes {
                 let a: Vec<fenkra_core::pmi::Pmi> = serde_json::from_value(ini).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 let b: Vec<fenkra_core::pmi::Pmi> = serde_json::from_value(fim).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 assert_ne!(a, b, "{nome}: o roteiro não move nada");
+                continue;
+            }
+            // B159: a cena da simulação só tem o andamento, de 0 a 1
+            if crate::simulacao_ui::CASOS_MIDIA.contains(&r.caso.as_str()) {
+                let mut v = serde_json::json!({ "andamento": -1. });
+                r.aplicar(&mut v, 0.).unwrap_or_else(|e| panic!("{nome}: {e}"));
+                assert_eq!(v["andamento"], 0.);
+                r.aplicar(&mut v, r.duracao).unwrap_or_else(|e| panic!("{nome}: {e}"));
+                assert_eq!(v["andamento"], 1.);
                 continue;
             }
             let (doc, kind) = casos::montar(&r.caso).unwrap_or_else(|| panic!("{nome}: caso {} desconhecido", r.caso));

@@ -98,7 +98,8 @@ macro_rules! modelos {
 // Lista gerada a partir de assets/icons2 (scripts/gerar_icones2.py).
 modelos!(
     "menu", "origem", "banc_solidos", "banc_superficies", "banc_montagem", "banc_chapa", "banc_estrutural", "banc_desenho", "cena", "pincel_aparencia",
-    "custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "asm_conjunto", "asm_regras_cor", "pmi_captura", "pmi_captura_modelo",
+    "custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "asm_conjunto", "asm_regras_cor", "pmi_captura", "pmi_captura_modelo", "banc_simulacao", "sim_estudo",
+    "sim_fixar", "sim_forca", "sim_pressao", "sim_peso", "sim_calcular", "sim_resultado",
     "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete",
     "curso", "mapa_macro", "perfil_fluxo", "comparar", "estado_conflito", "estado_editado", "estado_leitura", "estado_liberada", "estado_sem_revisao",
     "conversao_lote", "formatos_suportados", "exportar_arquivo", "liberar_revisao", "onde_usado", "des_cota_inteligente", "des_esboco", "des_inspecao", "des_inspecao_baloes", "des_inspecao_csv", "des_inspecao_xlsx", "pmi_empilhamento", "des_automatico", "des_bloco_titulo",

@@ -1380,6 +1380,7 @@ dependencies = [
  "fenkra-montagem",
  "fenkra-pacote",
  "fenkra-project",
+ "fenkra-simulacao",
  "fenkra-solidos",
  "fenkra-tolerancias",
  "glam",
@@ -1538,6 +1539,13 @@ dependencies = [
  "fenkra-solidos",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "fenkra-simulacao"
+version = "0.1.0-alpha.43"
+dependencies = [
  "thiserror 2.0.21",
 ]
 

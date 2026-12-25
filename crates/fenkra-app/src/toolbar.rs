@@ -51,6 +51,8 @@ pub enum Act {
     Display(DisplayMode),
     /// abre o painel de requisitos da peça (B418)
     Verificar,
+    /// comando da bancada Simulação (B159)
+    Sim(crate::simulacao_ui::AcaoSim),
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
     /// abre o painel de custos da peça ou da montagem (B118)
@@ -177,6 +179,7 @@ fn tool(t: Tool) -> Item {
 
 pub fn entries(g: Group) -> Vec<Entry> {
     use crate::app::Cmd as C;
+    use crate::simulacao_ui::AcaoSim as S;
     use Act::*;
     use Entry::{Family, One};
     match g {
@@ -602,6 +605,19 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("custos", "Custos", "Custos da peça ou da montagem", "Conta aberta de material, corte, dobra, furo, barra e solda, com as quantidades tiradas do modelo 3D e os seus preços. O que falta aparece como pendente.", Custos)),
             One(it("an_sombreado", "Normal", "Voltar ao sombreado com arestas", "Sai da análise.", Display(DisplayMode::SombreadoArestas))),
         ],
+        Group::SimEstudo => vec![
+            One(it("sim_estudo", "Estudo", "Abrir o estudo da peça", "Abra o painel do estudo. Siga os passos de 1 a 6. O estudo fica guardado na peça.", Sim(S::Estudo))),
+            One(it("sim_fixar", "Fixar", "Prender faces da peça", "Clique nas faces que não se movem. Confira o símbolo de apoio no 3D. Exemplo: a face encostada na parede.", Sim(S::Fixar))),
+        ],
+        Group::SimCarga => vec![
+            One(it("sim_forca", "Força", "Empurrar ou puxar uma face", "Clique na face que recebe a força. Digite o valor em newtons. Escolha a direção e confira a seta no 3D.", Sim(S::Forca))),
+            One(it("sim_pressao", "Pressão", "Pressão contra as faces", "Clique nas faces que recebem a pressão. Digite o valor em MPa. A pressão empurra sempre de frente para a face.", Sim(S::Pressao))),
+            One(it("sim_peso", "Peso próprio", "Peso da própria peça", "Acrescente o peso ao estudo. Confira para que lado fica o chão. A densidade vem do material.", Sim(S::Peso))),
+        ],
+        Group::SimResultado => vec![
+            One(it("sim_calcular", "Calcular", "Calcular tensão e deslocamento", "Confira se não falta nada em vermelho. Calcule e continue trabalhando. Leia o fator de segurança no painel.", Sim(S::Calcular))),
+            One(it("sim_resultado", "Resultado", "Mostrar ou esconder o resultado no 3D", "Escolha tensão, deslocamento ou segurança. Compare a cor com a legenda. Anime para ver como a peça se mexe.", Sim(S::Resultado))),
+        ],
         Group::Organizacao => vec![
             One(it("parametro", "Parâmetro", "Novo parâmetro", "Parâmetro global da peça (nome = expressão), usável em qualquer cota ou comando.", Cmd(C::Param))),
             One(it("pasta", "Pasta", "Nova pasta", "Organiza comandos na árvore; não muda a ordem de execução.", Cmd(C::Folder))),
@@ -721,6 +737,8 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Origem => st.origem_oculta,
         Act::Display(m) => s.display == m,
         Act::Verificar => crate::verificar_ui::aberto(),
+        Act::Sim(crate::simulacao_ui::AcaoSim::Estudo) => crate::simulacao_ui::aberto(),
+        Act::Sim(crate::simulacao_ui::AcaoSim::Resultado) => crate::simulacao_ui::mostrando(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),
