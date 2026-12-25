@@ -368,3 +368,15 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 - **Parede do tubo que recebe outro tubo: sem fonte conferida.** O que apareceu foi um artigo que cita a EN 1993-1-8 sem
   permitir conferir os coeficientes. Por isso o programa só avisa que a parede não foi verificada; não calcula a
   resistência nem a rigidez dela.
+
+## Seção composta para o CalculiX e conferência da teoria de laminados (B200, 25/12)
+- Exemplo [0/30/−45] de grafite/epóxi do livro de A. Kaw, *Mechanics of Composite Materials*: só os dados de entrada
+  e os valores das matrizes A, B e D, escritos de memória e refeitos por cálculo independente; a página do livro não
+  foi aberta. Uma busca pública achou o mesmo enunciado em material de curso, sem as matrizes.
+- Palavras-chave do arquivo (`*ELASTIC, TYPE=ENGINEERING CONSTANTS`, `*ORIENTATION`, `*SHELL SECTION, COMPOSITE`,
+  `OFFSET`): documentação do CalculiX (software livre, http://www.dhondt.de), de memória; o arquivo ainda não foi
+  rodado no solver. ν23 = 0,4 é valor de partida, sem ensaio.
+
+## Corrente e correia sincronizadora (B150, 25/12)
+- Comprimento do laço em passos, distância corrigida, diâmetro primitivo p/sen(π/z) e z·p/π: fórmulas de livro-texto
+  de elementos de máquinas. Nenhuma medida de norma: o passo é digitado pela pessoa.

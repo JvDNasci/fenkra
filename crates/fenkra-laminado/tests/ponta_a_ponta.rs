@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Aceite do B622: [0/45/−45/90]s sobre superfície curva com reforço local.
 
-use fenkra_laminado::{livro, material, zonas::Camada, zonas::ErroPlano, Contorno, Entrada, ErroLam, Material, Molde, Simetria, V3};
+use fenkra_laminado::{ccx, livro, material, zonas::Camada, zonas::ErroPlano, Contorno, Entrada, ErroLam, Material, Molde, Simetria, V3};
 use std::f64::consts::PI;
 
 /// Setor de cilindro de eixo X, raio 100, comprimento 200 e 120° de abertura, normal para fora.
@@ -197,5 +197,28 @@ fn dupla_curvatura_acusa_cisalhamento() {
         assert!(c.plano.is_ok(), "{:?}", c.plano.as_ref().err());
         // fio que não estica cobre menos área quando fecha: o corte na mesa é maior que a área no molde
         assert!(c.area_plana > 1.005 * c.area, "{} {}", c.area_plana, c.area);
+    }
+}
+
+/// B200: a pele tem 8 camadas de 0,2 e o reforço 10; no alto do cilindro a normal é Z, então 0° = X com
+/// a segunda direção em Y, e 45° = (0,707; 0,707; 0).
+#[test]
+fn secao_do_calculix_tem_uma_pilha_por_zona() {
+    let e = entrada();
+    let r = e.calcular(&|| false).unwrap();
+    let s = ccx::secoes(&e, &r).unwrap();
+    assert_eq!(s.matches("*MATERIAL").count(), 1);
+    assert_eq!(s.matches("*ORIENTATION").count(), 4);
+    let secoes: Vec<&str> = s.split("*SHELL SECTION, ").skip(1).collect();
+    assert_eq!(secoes.len(), 2);
+    assert!(secoes[0].starts_with("ELSET=ZONA1, COMPOSITE, OFFSET=-0.5"));
+    let camadas = |t: &str| t.lines().filter(|l| l.starts_with("0.2,,MAT1,OR")).count();
+    assert_eq!((camadas(secoes[0]), camadas(secoes[1])), (8, 10));
+    // 1,5 g/cm³ = 1,5e-9 t/mm³
+    assert!(s.contains("*DENSITY\n1.5000e-9"), "{s}");
+    let linha = s.split("NAME=OR2, SYSTEM=RECTANGULAR\n").nth(1).unwrap().lines().next().unwrap();
+    let v: Vec<f64> = linha.split(',').map(|x| x.parse().unwrap()).collect();
+    for (a, b) in v.iter().zip([0.707_107, 0.707_107, 0., -0.707_107, 0.707_107, 0.]) {
+        assert!((a - b).abs() < 1e-3, "{linha}");
     }
 }
