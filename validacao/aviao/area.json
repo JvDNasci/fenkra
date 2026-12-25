@@ -1,0 +1,2 @@
+[{"arquivo":"asa.png","de":[0,0.17986,0.98369],"cima":[0,-1,0],"orto":true,"l":4000,"a":900,"amostras":1,"chao":false,"so":["Painel da asa E","Painel da asa D","Flape E","Flape D","Aileron E","Aileron D"]},
+{"arquivo":"fundo.png","de":[0,0.17986,0.98369],"cima":[0,-1,0],"orto":true,"l":4000,"a":900,"amostras":1,"chao":false,"so":["Roda da bequilha"],"zoom":0.001}]

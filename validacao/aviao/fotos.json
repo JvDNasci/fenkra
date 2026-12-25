@@ -1,0 +1,9 @@
+[
+{"arquivo":"1_iso_frente.png","de":[0.8,-1.5,0.42],"l":2400,"a":1350,"amostras":64,"luz":0.75,"exposicao":-0.25},
+{"arquivo":"2_lateral.png","de":[1,0,0],"l":2400,"a":960,"amostras":64,"orto":true,"luz":0.75,"exposicao":-0.25},
+{"arquivo":"3_cima.png","de":[0,0,1],"l":2400,"a":1680,"amostras":64,"cima":[0,-1,0],"orto":true,"luz":0.75,"exposicao":-0.25},
+{"arquivo":"4_defletidas.png","de":[0.9,1.25,0.75],"l":2400,"a":1350,"amostras":64,"posicao":"Superfícies defletidas","luz":0.75,"exposicao":-0.25},
+{"arquivo":"5_iso_tras.png","de":[-1,1.4,0.6],"l":2400,"a":1350,"amostras":64,"luz":0.75,"exposicao":-0.25},
+{"arquivo":"6_frente.png","de":[0,-1,0],"l":2400,"a":720,"amostras":64,"orto":true,"luz":0.75,"exposicao":-0.25},
+{"arquivo":"7_asa_por_baixo.png","de":[0.75,0.9,-0.6],"l":2400,"a":1350,"amostras":64,"chao":false,"luz":0.9,"exposicao":0,"so":["Painel da asa E","Flape E","Aileron E","Barra de pulverização E","Fuselagem","Perna do trem E","Roda principal E"],"alvo":[3300,0,900],"zoom":1.5}
+]
