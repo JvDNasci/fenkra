@@ -36,7 +36,7 @@ pub enum Formato {
     Svg,
     /// FBX binário ou texto; só leitura (formato fechado: o Fenkra não grava)
     Fbx,
-    /// desenho 2D pelo LibreDWG externo (ADR 0090): vira DXF e segue como ele
+    /// desenho 2D pela biblioteca nativa ou pelo LibreDWG externo (ADR 0111): vira DXF e segue como ele
     Dwg,
     /// 3DM pelo openNURBS (ADR 0090): B-rep NURBS exata, camadas e cores
     Tresdm,

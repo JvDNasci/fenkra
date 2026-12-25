@@ -11,7 +11,10 @@
 //! a sessão segue viva (ADR 0023). A forma do JSON está em `docs/formatos/api-json.md`.
 
 pub mod biblioteca;
+pub mod ajuda;
 pub mod checador;
+mod desenho;
+mod exportar;
 pub mod filho;
 pub mod pasta;
 mod registro;
@@ -65,6 +68,13 @@ pub fn sugestao_do_codigo(codigo: &str) -> &'static str {
         "sem_peca" => "Não há peça em edição. Crie uma com nova_peca ou abra um arquivo antes.",
         "sem_solido" => "A peça ainda não tem corpo sólido. Extrude, revolucione ou crie uma primitiva antes de medir ou comparar.",
         "sem_historico" => "Não há o que desfazer: nenhum comando foi aplicado nesta sessão.",
+        "desenho" => "Não foi possível montar o desenho: confira se a peça tem sólido e se o arquivo em `peca` abre.",
+        "sem_desenho" => "Use detalhar para a folha completa, ou criar_desenho e depois adicionar_vista.",
+        "sem_vista" => "Acrescente uma vista com adicionar_vista, por exemplo {\"vista\": \"frente\"}.",
+        "chapa" => "Corrija a chapa (sobreposição de abas ou alívio) e confira com definir_chapa planificada=true.",
+        "biblioteca" => "Consulte o catálogo com biblioteca, por busca ou sem argumentos, e use o nome exato.",
+        "sem_membros" => "Crie os membros com adicionar tipo=membro sobre as retas de um esboço.",
+        "sem_solda" => "Solde com soldar: faces1, faces2 (um ponto sobre cada face) e perna.",
         "kernel" => "O kernel recusou a operação com estes dados. Reduza o raio, a profundidade ou o recuo, ou mude a entrada, e recalcule.",
         "formato" => "O arquivo não segue o formato esperado. Confira a extensão e se ele foi gravado por este programa ou por uma exportação suportada.",
         "leitura" => "Não foi possível ler o arquivo. Confira o caminho (relativo à pasta do projeto), a extensão e se ele não está aberto em outro programa.",

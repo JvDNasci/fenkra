@@ -72,3 +72,15 @@ As fontes do Fenkra (Barlow, IBM Plex, JetBrains Mono) e as fontes embutidas do 
 sob as licenças listadas em THIRD-PARTY-LICENSES, seção 2.
 
 Os crates Rust e seus avisos de copyright estão em THIRD-PARTY-LICENSES, seções 3 e 4.
+
+--------------------------------------------------------------------------------
+Leitura e gravação de DWG: acadrust (MPL-2.0)
+--------------------------------------------------------------------------------
+
+Este software usa o crate acadrust 0.6.9, distribuído sob a Mozilla Public License 2.0, sem alteração.
+O código-fonte correspondente está em https://crates.io/crates/acadrust/0.6.9 (arquivo .crate em
+https://static.crates.io/crates/acadrust/acadrust-0.6.9.crate). O texto da licença está em
+THIRD-PARTY-LICENSES.
+
+O leitor e o gravador de DWG do acadrust incluem código adaptado do ACadSharp:
+Copyright (c) 2021 Albert Domenech, licença MIT (o texto do aviso está em THIRD-PARTY-LICENSES).

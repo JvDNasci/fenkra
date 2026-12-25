@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! B211: DWG pelo LibreDWG externo (ADR 0090). O teste com o programa de verdade só roda onde ele está
-//! instalado e, sem ele, diz que foi ignorado. O encanamento (procura pela variável, argumentos, pasta
-//! temporária, leitura do DXF gerado, gravação) roda sempre, com um programa falso que guarda o DXF.
+//! DWG nativo (ADR 0111) e pelo LibreDWG externo (B211, ADR 0090). O teste com o programa de verdade
+//! só roda onde ele está instalado e, sem ele, diz que foi ignorado. O encanamento externo (procura pela
+//! variável, argumentos, pasta temporária, leitura do DXF gerado, gravação) roda sempre, com um programa
+//! falso que guarda o DXF.
 //!
-//! A variável `FENKRA_LIBREDWG` é do processo inteiro: tudo o que mexe nela fica num teste só, em ordem.
+//! `FENKRA_LIBREDWG` e `FENKRA_DWG` são do processo inteiro: tudo o que mexe nelas fica num teste só.
 
 use fenkra_conversor::{detectar, dwg, Formato, OpcoesExportar, OpcoesImportar, Registro};
 use fenkra_core::sketch::{Curve, SketchData};
@@ -56,21 +57,36 @@ fn dwg_e_reconhecido_pelo_cabecalho_e_esta_na_matriz() {
     assert_eq!(detectar(Path::new("a.dwg"), b"AC1032\0\0\0\0\0\0").unwrap(), (Formato::Dwg, false));
     assert_eq!(detectar(Path::new("a.bin"), b"AC1015\0\0\0\0\0\0").unwrap(), (Formato::Dwg, true));
     let linha = Registro::default().matriz().into_iter().find(|l| l.formato == Formato::Dwg).unwrap();
-    assert_eq!(linha.provedor, "LibreDWG (externo)");
+    assert_eq!(linha.provedor, "acadrust (nativo) ou LibreDWG (externo)");
     assert!(linha.capacidades.ler && linha.capacidades.gravar && linha.capacidades.exata);
     assert!(Formato::Dwg.e_2d());
 }
 
 #[test]
-fn dwg_ida_e_volta_com_o_programa_real_falso_e_ausente() {
-    // 1. o LibreDWG de verdade, se a máquina tiver
+fn dwg_nativo_falso_externo_e_ausente() {
+    // 1. nativo: o padrão, sem programa nenhum instalado; 2018 e 2000
+    let dir = pasta("nativo");
+    let arquivo = ida_e_volta(&dir);
+    assert_eq!(dwg::versao(&std::fs::read(&arquivo).unwrap()), Some("R2018"));
+    let dxf = String::from_utf8(dwg::para_dxf(&arquivo).unwrap()).unwrap();
+    let antigo = dir.join("antigo.dwg");
+    dwg::de_dxf_versao(&dxf, &antigo, dwg::VersaoDwg::R2000).unwrap();
+    assert_eq!(dwg::versao(&std::fs::read(&antigo).unwrap()), Some("R2000"));
+
+    // arquivo estragado: erro, e o processo segue
+    let ruim = dir.join("ruim.dwg");
+    std::fs::write(&ruim, b"AC1032\0\0\0\0\0\0lixo").unwrap();
+    assert!(Registro::default().importar(&ruim, &OpcoesImportar::default()).is_err());
+
+    // 2. o LibreDWG de verdade, se a máquina tiver
+    std::env::set_var(dwg::VARIAVEL_MOTOR, "libredwg");
     if dwg::disponivel() {
         ida_e_volta(&pasta("real"));
     } else {
         eprintln!("DWG REAL IGNORADO: LibreDWG (dwg2dxf e dxf2dwg) não está instalado nesta máquina");
     }
 
-    // 2. programa falso: o dxf2dwg guarda o DXF ao lado e grava um "DWG" só com o cabeçalho; o dwg2dxf devolve
+    // 3. programa falso: o dxf2dwg guarda o DXF ao lado e grava um "DWG" só com o cabeçalho; o dwg2dxf devolve
     //    o DXF guardado. Confere a procura pela variável, os argumentos e o caminho dos arquivos.
     let falso = pasta("falso");
     std::fs::write(falso.join("dxf2dwg.cmd"), "@echo off\r\ncopy /y \"%~4\" \"%~dp0ultimo.dxf\" >nul\r\n>\"%~3\" echo AC1015 falso\r\n").unwrap();
@@ -93,4 +109,5 @@ fn dwg_ida_e_volta_com_o_programa_real_falso_e_ausente() {
     let e = Registro::default().gravar_documento(&documento(), &vazia.join("y.dwg"), &OpcoesExportar::default()).unwrap_err().to_string();
     assert!(e.contains("dxf2dwg") && e.contains("LibreDWG"), "{e}");
     std::env::remove_var(dwg::VARIAVEL);
+    std::env::remove_var(dwg::VARIAVEL_MOTOR);
 }

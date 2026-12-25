@@ -1,0 +1,17 @@
+{"comando":"nova_peca","args":{"nome":"quadro soldado"}}
+{"comando":"criar_esboco","args":{"id":"esqueleto","plano":"XZ","pontos":[{"id":"a","x":0,"y":0},{"id":"b","x":0,"y":500},{"id":"c","x":800,"y":500},{"id":"d","x":800,"y":0}],"curvas":[{"id":"coluna1","geometria":{"tipo":"reta","a":"a","b":"b"}},{"id":"travessa","geometria":{"tipo":"reta","a":"b","b":"c"}},{"id":"coluna2","geometria":{"tipo":"reta","a":"c","b":"d"}}]}}
+{"comando":"adicionar","args":{"tipo":"membro","id":"tubos","caminhos":[{"esboco":"esqueleto","curva":"coluna1"},{"esboco":"esqueleto","curva":"travessa"},{"esboco":"esqueleto","curva":"coluna2"}],"designacao":"40x3","familia":"Tubo quadrado","canto":"meia_esquadria"}}
+{"comando":"adicionar","args":{"tipo":"placa_extremidade","id":"pe1","em":[0,0,0],"espessura":8,"sobra":20}}
+{"comando":"adicionar","args":{"tipo":"placa_extremidade","id":"pe2","em":[800,0,0],"espessura":8,"sobra":20}}
+{"comando":"soldar","args":{"id":"solda_pe1","faces1":[[20,0,250],[-20,0,250],[0,20,250],[0,-20,250]],"faces2":[[30,30,0]],"perna":3}}
+{"comando":"soldar","args":{"id":"solda_pe2","faces1":[[820,0,250],[780,0,250],[800,20,250],[800,-20,250]],"faces2":[[830,30,0]],"perna":3}}
+{"comando":"soldar","args":{"id":"solda_canto1","faces1":[[20,0,250]],"faces2":[[400,0,480]],"perna":3}}
+{"comando":"soldar","args":{"id":"solda_canto2","faces1":[[780,0,250]],"faces2":[[400,0,480]],"perna":3}}
+{"comando":"recalcular","args":{}}
+{"comando":"lista_de_corte","args":{}}
+{"comando":"lista_de_solda","args":{}}
+{"comando":"salvar","args":{"arquivo":"quadro.fkp"}}
+{"comando":"salvar","args":{"arquivo":"quadro.fkx"}}
+{"comando":"exportar","args":{"arquivo":"quadro.step"}}
+{"comando":"detalhar","args":{"peca":"quadro.fkp","saida":["quadro.pdf","quadro.svg","quadro.dxf"]}}
+{"comando":"salvar_desenho","args":{"arquivo":"quadro.fkd"}}

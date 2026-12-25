@@ -4658,8 +4658,18 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 ctx.data_mut(|m| m.insert_temp(k_blank, r));
             }
             2 => {
-                if let Some(path) = crate::dialogo_dono::novo().add_filter("DXF", &["dxf"]).set_file_name(format!("{}-planificada.dxf", self.open.doc.name)).save_file() {
-                    let r = fenkra_solidos::planificada::exportar_dxf(&self.open.doc, &path.to_string_lossy(), true);
+                if let Some(path) = crate::dialogo_dono::novo().add_filter("DXF", &["dxf"]).add_filter("DWG", &["dwg"]).set_file_name(format!("{}-planificada.dxf", self.open.doc.name)).save_file() {
+                    let r = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")) {
+                        fenkra_solidos::planificada::planificar(&self.open.doc).and_then(|p| {
+                            if !p.valida() {
+                                return Err(p.problemas().join("; "));
+                            }
+                            fenkra_conversor::dwg::de_dxf(&fenkra_solidos::planificada::dxf(&p), &path).map_err(|e| e.to_string())?;
+                            Ok(p)
+                        })
+                    } else {
+                        fenkra_solidos::planificada::exportar_dxf(&self.open.doc, &path.to_string_lossy(), true)
+                    };
                     match &r {
                         Ok(_) => self.toast(format!("Exportado: {}", path.display()), false),
                         Err(e) => self.toast(format!("Falha ao exportar a planificada: {e}"), true),

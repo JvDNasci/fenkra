@@ -50,7 +50,13 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `nova_peca` | `nome` | `nome` |
 | `abrir` | `arquivo` (`.fkx`, `.fkp`) | `arquivo`, `editavel`, `fora` |
 | `salvar` | `arquivo` (`.fkx`, `.fkp`), `sobrescrever` | `arquivo`, `fora` |
-| `exportar` | `arquivo` (`.step`, `.stp`), `sobrescrever` | `arquivo` |
+| `exportar` | `arquivo` (`.step`, `.iges`, `.stl`, `.3mf`, `.obj`, `.ifc`, `.nc1`, `.dxf` da chapa planificada), `sobrescrever`, `montagem` | `arquivo`; `arquivos` quando sai mais de um (`.obj` com `.mtl`, um `.nc1` por item) |
+| `soldar` | campos do tipo `solda` do [formato da árvore](arvore.md) | status, volume e caixa |
+| `lista_de_solda` | | `linhas` (perna, caminhos, trechos, comprimento, soldado, volume), `comprimento_soldado_total` |
+| `detalhar` | `saida` (`.pdf`, `.svg`, `.dxf`, `.dwg`; texto ou lista), `peca`, `montagem`, `formato`, `escala`, `vistas`, `corte`, `tabelas`, `cotas`, `solda`, `baloes`, `norma`, `nome`, `sobrescrever` | `formato`, `escala`, `vistas`, `cotas`, `tabelas`, `conferencia`, `avisos` |
+| `criar_desenho`, `adicionar_vista`, `cotar`, `anotar_solda`, `balonar`, `adicionar_tabela` | o mesmo pedido, em passos | estado da folha |
+| `desenho`, `exportar_desenho`, `salvar_desenho` | `arquivo`, `sobrescrever` | estado da folha; grava (`.fkd` é o desenho editável) |
+| `ajuda` | `comando` | campos, exemplo e próximo passo |
 | `arvore` | | o arquivo `.fkx` inteiro |
 | `parametros` | | `parametros`: `nome`, `expressao`, `valor`, `grandeza`, `comentario` |
 | `definir_parametro` | `nome`, `expressao`, `grandeza` | `nome`, `expressao`, `valor` |
@@ -138,6 +144,16 @@ fenkra-cli --pasta projeto comparar cliente.step suporte-120.fkx
 
 Código de saída: 0 ok, 1 erro do comando (com o JSON de erro), 2 uso errado. `fenkra-cli servir` atende um pedido por
 linha, `{"id": 1, "comando": "versao", "args": {}}`, e devolve a resposta com o mesmo `id`.
+
+`fenkra-cli ajuda COMANDO` explica cada comando com um exemplo. `detalhar` tem forma própria de
+linha de comando:
+
+```bash
+fenkra-cli --pasta projeto detalhar quadro.fkp --saida desenho.pdf
+```
+
+Exemplos completos (quadro soldado, suporte de chapa e montagem parafusada) em
+[exemplos/cli](../../exemplos/cli/README.md). Números são aceitos onde o formato pede texto.
 
 ## Python
 
