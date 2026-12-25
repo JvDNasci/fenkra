@@ -58,6 +58,16 @@ impl Vista {
 }
 
 /// O que se quer na folha.
+/// Cota entre dois pontos escolhidos por objeto (ver `pontos`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct CotaEntre {
+    pub de: String,
+    pub para: String,
+    pub tipo: DimKind,
+    /// `None`: a superior, se houver; senão a primeira vista
+    pub vista: Option<Vista>,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Pedido {
     pub nome: String,
@@ -75,6 +85,8 @@ pub struct Pedido {
     pub interromper: bool,
     /// no lugar das cotas gerais, a frente sai cotada em lote pelas pontas e furos (B614)
     pub cotas_em: Option<crate::lote::Modo>,
+    /// cotas pedidas entre pontos do modelo (planta de bases, eixo a eixo)
+    pub entre: Vec<CotaEntre>,
 }
 
 /// Folha pronta.
@@ -638,7 +650,19 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
         tabelas.push(k.clone());
     }
 
-    let trabalho = Trabalho { base: &base, fonte, medidas: &medidas, tabelas: &tabelas, anotada, pedido: p };
+    // identificador errado para tudo, com o motivo, antes de arrumar folha
+    let mut entre = vec![];
+    for (i, c) in p.entre.iter().enumerate() {
+        let erro = |e: String| format!("cota {}: {e}", i + 1);
+        let vista = c.vista.or_else(|| p.vistas.iter().copied().find(|v| *v == Vista::Superior)).unwrap_or(medidas[0].vista);
+        if !medidas.iter().any(|x| x.vista == vista) {
+            return Err(erro("a vista pedida não está na folha".into()));
+        }
+        let ix = crate::pontos::indice(m, fonte).map_err(erro)?;
+        entre.push((vista, c.tipo, ix.ler(&c.de).map_err(erro)?, ix.ler(&c.para).map_err(erro)?));
+    }
+
+    let trabalho = Trabalho { base: &base, fonte, medidas: &medidas, tabelas: &tabelas, entre: &entre, anotada, pedido: p };
     let mut melhor: Option<(Folha, Format, f64)> = None;
     for f in &formatos {
         'escalas: for s in trabalho.escalas(*f) {
@@ -695,6 +719,7 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
         avisos.push(format!("as vistas não cabem em {} na escala {}: peça um formato maior ou uma escala menor", formato.label(), crate::scale_text(escala)));
     }
     avisos.extend(folha.avisos);
+    avisos.dedup();
     Ok(Detalhado { desenho: folha.desenho, escala, formato, avisos })
 }
 
@@ -717,6 +742,7 @@ struct Trabalho<'a> {
     fonte: &'a Source,
     medidas: &'a [Medida],
     tabelas: &'a [TableKind],
+    entre: &'a [(Vista, DimKind, crate::pontos::RefPonto, crate::pontos::RefPonto)],
     anotada: Option<Vista>,
     pedido: &'a Pedido,
 }
@@ -824,6 +850,13 @@ impl Trabalho<'_> {
         }
         if let (Some(modo), Some(frente)) = (p.cotas_em, ids.iter().find(|x| x.0 == Vista::Frente).map(|x| x.1)) {
             cotar_em_lote(&mut d, m, frente, modo);
+        }
+        let mut trilhas = vec![];
+        for (vista, tipo, a, b) in self.entre {
+            let Some((_, id)) = ids.iter().find(|x| x.0 == *vista) else { continue };
+            if let Err(e) = crate::pontos::cotar(&mut d, m, *id, *tipo, *a, *b, &mut trilhas) {
+                avisos.push(format!("cota não feita: {e}"));
+            }
         }
         soltar_textos(&mut d, m);
         let anotada = self.anotada.and_then(|v| ids.iter().find(|x| x.0 == v));
@@ -1047,6 +1080,8 @@ pub struct Conferencia {
     pub baloes_errados: Vec<String>,
     /// itens das listas sem balão numa folha que tem balões (peça que não aparece em nenhuma vista)
     pub sem_balao: Vec<String>,
+    /// cotas por objeto cujo ponto sumiu do modelo, com o motivo
+    pub cotas_perdidas: Vec<String>,
 }
 
 pub fn conferir(d: &Drawing, m: &mut Models) -> Conferencia {
@@ -1060,6 +1095,10 @@ pub fn conferir(d: &Drawing, m: &mut Models) -> Conferencia {
         c.textos += obst.textos.len();
         c.sobrepostos.extend(obst.conflitos());
         conferir_baloes(d, sh.id, m, &mut c);
+        for dm in &d.dims {
+            let Some(v) = d.view(dm.view).filter(|v| v.sheet == sh.id) else { continue };
+            c.cotas_perdidas.extend(crate::pontos::viva(dm, &v.source, m).1);
+        }
     }
     c
 }

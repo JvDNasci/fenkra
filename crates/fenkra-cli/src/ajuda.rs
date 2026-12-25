@@ -49,7 +49,7 @@ pub const AJUDAS: &[Linha] = &[
     ("detalhar", "Desenho completo de uma vez: folha, vistas em 1º diedro, cotas, balões, símbolos de solda, tabelas e exportação (pdf, svg, dxf, dwg).", "saida (um caminho ou lista), peca (arquivo; padrão: o que está aberto), formato (A4..A0), escala (\"1:5\"), vistas (frente, superior, lateral, isometrica, corte, planificada, auxiliar), corte (vertical ou horizontal), tabelas (materiais, corte, solda, dobras, furos), cotas, solda, baloes, interromper (peça comprida), cotas_em (gerais, cadeia, base, ordenada), norma (iso, abnt, ansi), nome, sobrescrever, versao_dwg", r#"{"saida":["desenho.pdf","desenho.dxf"]}"#, "salvar_desenho"),
     ("criar_desenho", "Folha vazia, para montar em passos.", "peca, montagem, formato, escala, norma, nome", r#"{"formato":"A3","escala":"1:5"}"#, "adicionar_vista"),
     ("adicionar_vista", "Vista na folha.", "vista (frente, superior, lateral, isometrica, corte, planificada), corte (vertical ou horizontal)", r#"{"vista":"frente"}"#, "cotar"),
-    ("cotar", "Cotas gerais e de furos.", "", "{}", "balonar"),
+    ("cotar", "Cotas gerais e de furos; com `entre`, cota entre pontos de objetos (listar=true mostra os identificadores).", "entre ({de, para, tipo, vista}), listar", r#"{"entre":[{"de":"eixo:Pilar A","para":"eixo:Pilar B","tipo":"horizontal","vista":"superior"}]}"#, "balonar"),
     ("anotar_solda", "Símbolo de solda de cada cordão.", "", "{}", "adicionar_tabela"),
     ("balonar", "Balões com o número de item.", "", "{}", "adicionar_tabela"),
     ("adicionar_tabela", "Tabela na folha.", "tabela (materiais, corte, solda, dobras, furos)", r#"{"tabela":"corte"}"#, "exportar_desenho"),
