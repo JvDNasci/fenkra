@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Espessura e vãos da peça por raios, e o tamanho automático do elemento.
 
-use crate::grade::{area_vet, caixa, cruz, dot, norma, sub, V3};
+use crate::grade::{area_vet, caixa, cruz, dot, norma, raio_concavo, sub, V3};
 use crate::sistema::em_paralelo;
 use crate::MalhaFechada;
 
@@ -12,6 +12,10 @@ pub struct Medidas {
     pub vao: Option<f64>,
     pub diagonal: f64,
     pub volume: f64,
+    /// menor raio de furo ou canto arredondado por dentro
+    pub raio_concavo: Option<f64>,
+    /// há canto vivo por dentro (raio zero)
+    pub canto_vivo: bool,
 }
 
 /// Distância até o primeiro triângulo voltado contra o raio (ou a favor, para sair do material).
@@ -79,7 +83,8 @@ pub fn medir(m: &MalhaFechada) -> Medidas {
     };
     let minimo_vao = r.len() / 50;
     let vaos: Vec<f64> = r.iter().filter_map(|x| x.1).collect();
-    Medidas { espessura: menor(r.iter().filter_map(|x| x.0).collect()).unwrap_or(diagonal), vao: (vaos.len() > minimo_vao).then(|| menor(vaos)).flatten(), diagonal, volume: m.volume().abs() }
+    let (raio_concavo, canto_vivo) = raio_concavo(m);
+    Medidas { espessura: menor(r.iter().filter_map(|x| x.0).collect()).unwrap_or(diagonal), vao: (vaos.len() > minimo_vao).then(|| menor(vaos)).flatten(), diagonal, volume: m.volume().abs(), raio_concavo, canto_vivo }
 }
 
 /// Refino pedido sem número: quantos elementos, mais ou menos, a peça recebe.

@@ -140,42 +140,63 @@ const MAX_CELULAS: usize = 6_000_000;
 /// Trecho de um eixo onde a grade fica mais fina: começo, fim e lado.
 type Trecho = (f64, f64, f64);
 
-/// Furo e canto arredondado por dentro concentram tensão num trecho da ordem do raio, e elemento do
-/// tamanho do raio não enxerga isso. Para cada face curva côncava, o lado cai até um terço de `h` (parando
-/// em um oitavo do raio) nos eixos em que ela se curva. O lado local acompanha `h`, então refinar a peça
-/// refina o furo junto e a comparação entre tamanhos continua valendo.
-fn trechos_finos(pos: &[V3], m: &MalhaFechada, h: f64) -> [Vec<Trecho>; 3] {
-    #[derive(Clone, Copy)]
-    struct Curva {
-        raio: f64,
-        lo: V3,
-        hi: V3,
-        nmax: V3,
-    }
+/// Face curva côncava: raio menor, caixa e quanto as normais chegam a cada eixo.
+#[derive(Clone, Copy)]
+struct Curva {
+    raio: f64,
+    lo: V3,
+    hi: V3,
+    nmax: V3,
+}
+
+/// Dobra a partir da qual a aresta côncava entre duas faces é canto vivo, e não emenda de arredondamento.
+const CANTO_VIVO: f64 = 0.5;
+
+/// Faces curvas côncavas (furos e cantos arredondados por dentro) e se há canto vivo por dentro.
+fn concavas(pos: &[V3], m: &MalhaFechada) -> (HashMap<u32, Curva>, bool) {
+    // cada face traz os próprios vértices: junta os que estão no mesmo lugar
+    let (lo, hi) = caixa(pos);
+    let q = norma(sub(hi, lo)).max(1e-300) * 1e-6;
+    let mut nomes: HashMap<[i64; 3], u32> = HashMap::new();
+    let id: Vec<u32> = pos
+        .iter()
+        .map(|p| {
+            let n = nomes.len() as u32;
+            *nomes.entry(p.map(|v| (v / q).round() as i64)).or_insert(n)
+        })
+        .collect();
     let mut lados: HashMap<(u32, u32), usize> = HashMap::new();
     let mut faces: HashMap<u32, Curva> = HashMap::new();
+    let mut vivo = false;
     for (i, t) in m.tri.iter().enumerate() {
         for e in 0..3 {
-            let (a, b) = (t[e], t[(e + 1) % 3]);
+            let (a, b) = (id[t[e] as usize], id[t[(e + 1) % 3] as usize]);
             let Some(j) = lados.insert((a.min(b), a.max(b)), i) else { continue };
-            if m.face[i] != m.face[j] {
-                continue;
-            }
             let p = [t, &m.tri[j]].map(|t| t.map(|v| pos[v as usize]));
-            let n = p.map(|p| unit(area_vet(&p)));
-            let giro = norma(cruz(n[0], n[1])).atan2(dot(n[0], n[1]));
-            // distância entre os centros medida atravessando a aresta comum
-            let c = p.map(|p| [0, 1, 2].map(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.));
-            let dir = unit(sub(pos[b as usize], pos[a as usize]));
-            let v = sub(c[0], c[1]);
-            let ao_longo = dot(v, dir);
-            let passo = norma([0, 1, 2].map(|k| v[k] - ao_longo * dir[k]));
-            // côncava: as normais se fecham uma para a outra
-            if giro < 0.02 || giro > 1. || dot(sub(n[0], n[1]), v) >= 0. {
+            let ar = p.map(|p| area_vet(&p));
+            if a == b || i == j || ar.iter().any(|a| norma(*a) < q * q) {
                 continue;
             }
-            // os centros ficam a um terço ou dois terços da corda da faceta; 1,5 leva à corda inteira
-            let raio = 1.5 * passo / giro;
+            let n = ar.map(unit);
+            let giro = norma(cruz(n[0], n[1])).atan2(dot(n[0], n[1]));
+            let c = p.map(|p| [0, 1, 2].map(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.));
+            let v = sub(c[0], c[1]);
+            // côncava: as normais se fecham uma para a outra
+            if giro < 0.005 || dot(sub(n[0], n[1]), v) >= 0. {
+                continue;
+            }
+            if m.face[i] != m.face[j] {
+                vivo |= giro > CANTO_VIVO;
+                continue;
+            }
+            if giro > 1. {
+                continue;
+            }
+            // distância entre os centros medida atravessando a aresta comum. Eles ficam a um terço da corda
+            // de cada faceta; 1,5 leva à corda inteira
+            let dir = unit(sub(pos[t[(e + 1) % 3] as usize], pos[t[e] as usize]));
+            let ao_longo = dot(v, dir);
+            let raio = 1.5 * norma([0, 1, 2].map(|k| v[k] - ao_longo * dir[k])) / giro;
             let f = faces.entry(m.face[i]).or_insert(Curva { raio, lo: p[0][0], hi: p[0][0], nmax: [0.; 3] });
             f.raio = f.raio.min(raio);
             for k in 0..3 {
@@ -187,6 +208,21 @@ fn trechos_finos(pos: &[V3], m: &MalhaFechada, h: f64) -> [Vec<Trecho>; 3] {
             }
         }
     }
+    (faces, vivo)
+}
+
+/// Menor raio côncavo da peça e se há canto vivo por dentro (raio zero).
+pub fn raio_concavo(m: &MalhaFechada) -> (Option<f64>, bool) {
+    let (faces, vivo) = concavas(&m.pos, m);
+    (faces.values().map(|c| c.raio).min_by(f64::total_cmp), vivo)
+}
+
+/// Furo e canto arredondado por dentro concentram tensão num trecho da ordem do raio, e elemento do
+/// tamanho do raio não enxerga isso. Para cada face curva côncava, o lado cai até um terço de `h` (parando
+/// em um oitavo do raio) nos eixos em que ela se curva. O lado local acompanha `h`, então refinar a peça
+/// refina o furo junto e a comparação entre tamanhos continua valendo.
+fn trechos_finos(pos: &[V3], m: &MalhaFechada, h: f64) -> [Vec<Trecho>; 3] {
+    let (faces, _) = concavas(pos, m);
     [0, 1, 2].map(|k| {
         faces
             .values()

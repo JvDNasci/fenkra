@@ -638,6 +638,8 @@ fn painel_elemento(ui: &mut egui::Ui, e: &mut Estudo, med: Option<&Medidas>) {
         let t = match a {
             Aviso::Grosseira { espessura, .. } => format!("{} {} mm.", tr("Malha grosseira para a espessura: a tensão pode estar longe da real. Para dois elementos na parede, use"), n3(espessura / 2.)),
             Aviso::VaoEstreito { vao, .. } => format!("{} {} mm.", tr("Há um vão mais estreito que o elemento, e a conta pode colar os dois lados. Use menos de"), n3(vao)),
+            Aviso::RaioPequeno { raio, .. } => format!("{} {} mm. {} {} mm.", tr("O elemento é maior que o menor raio de furo ou canto por dentro, de"), n3(raio), tr("O pico de tensão ali sai menor que o real. Use até"), n3(a.sugerido().unwrap_or(raio))),
+            Aviso::CantoVivo => tr("Há canto vivo por dentro da peça. A tensão ali cresce sem parar com elementos menores e nunca chega a um valor certo: arredonde o canto.").to_string(),
         };
         ui.label(RichText::new(format!("⚠ {t}")).small().color(crate::theme::st_warn()));
     }
@@ -673,7 +675,11 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
         ui.label(RichText::new(format!("⚠ {}", tr("Desatualizado: a peça, o material ou as cargas mudaram. Os números abaixo são do modelo anterior; calcule de novo."))).color(crate::theme::st_warn()));
     }
     let fs = res.fator(r.escoamento);
-    let (cor, frase) = if fs < 1. {
+    // furo ou canto que a malha não enxerga: o fator não pode aparecer como certo
+    let incerto = em_dia && st.medidas.as_ref().is_some_and(|m| avisos(&m.1, r.h).iter().any(Aviso::pico_incerto));
+    let (cor, frase) = if incerto && fs >= 1. {
+        (crate::theme::st_warn(), "Não dá para confiar neste fator.")
+    } else if fs < 1. {
         (crate::theme::st_err(), "O material escoa no ponto mais carregado: a peça entorta de vez ali.")
     } else if fs < 1.5 {
         (crate::theme::st_warn(), "Aguenta, com pouca folga.")
@@ -684,6 +690,9 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
     ui.label(forte(format!("{} {}", tr("Fator de segurança"), n3(fs)))).on_hover_text(tr(Mapa::Fator.dica()));
     if em_dia {
         fraco(ui, format!("{} {}", tr(frase), tr("O mínimo aceito vem da norma do seu produto.")));
+        if incerto {
+            ui.label(RichText::new(format!("⚠ {}", tr("O pico de tensão no furo ou no canto pode ser maior que o mostrado, e o fator real, menor. Veja o aviso no passo 4."))).small().color(crate::theme::st_warn()));
+        }
     }
     egui::Grid::new("sim_nums").num_columns(2).spacing([12., 2.]).show(ui, |ui| {
         let mut l = |a: &str, b: String, d: &str| {
@@ -1095,7 +1104,7 @@ fn midia_por_cima(st: &Estado, p: &egui::Painter, ui: &egui::Ui, rect: Rect, cam
     let (Some(m), Some(v)) = (st.midia, &st.vista) else { return };
     if m.caso == "sim_calcular" && (0.1..0.7).contains(&m.t) {
         let f = (m.t - 0.1) / 0.6;
-        let centro = cam.project(rect, Vec3::new(60., 20., 0.)).unwrap_or(rect.center());
+        let centro = cam.project(rect, Vec3::new(60., -20., 0.)).unwrap_or(rect.center());
         let b = Rect::from_center_size(centro, egui::vec2(190., 14.));
         p.rect_filled(b, 4., ui.visuals().extreme_bg_color);
         p.rect_filled(Rect::from_min_size(b.min, egui::vec2(b.width() * f, b.height())), 4., crate::theme::accent(ui.visuals()));

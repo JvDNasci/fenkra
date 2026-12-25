@@ -29,6 +29,21 @@ pub enum Aviso {
     Grosseira { espessura: f64, elemento: f64 },
     /// vão mais estreito que o elemento: as duas paredes podem ficar coladas
     VaoEstreito { vao: f64, elemento: f64 },
+    /// elemento maior que o menor raio de furo ou canto por dentro: o pico sai abaixo do real
+    RaioPequeno { raio: f64, elemento: f64 },
+    /// canto vivo por dentro: a tensão ali cresce sem parar ao refinar, e nenhum tamanho a acerta
+    CantoVivo,
+}
+
+impl Aviso {
+    /// O pico de tensão mostrado pode ser menor que o real: o fator de segurança também não é confiável.
+    pub fn pico_incerto(&self) -> bool {
+        matches!(self, Aviso::RaioPequeno { .. } | Aviso::CantoVivo)
+    }
+    /// Elemento sugerido: metade do raio, que na placa com furo da validação deu erro abaixo de 5 %.
+    pub fn sugerido(&self) -> Option<f64> {
+        if let Aviso::RaioPequeno { raio, .. } = self { Some(raio / 2.) } else { None }
+    }
 }
 
 pub fn verificar(m: &Modelo) -> Vec<Problema> {
@@ -77,6 +92,12 @@ pub fn avisos(d: &Medidas, elemento: f64) -> Vec<Aviso> {
     }
     if let Some(vao) = d.vao.filter(|x| elemento > *x) {
         v.push(Aviso::VaoEstreito { vao, elemento });
+    }
+    if let Some(raio) = d.raio_concavo.filter(|r| elemento > *r) {
+        v.push(Aviso::RaioPequeno { raio, elemento });
+    }
+    if d.canto_vivo {
+        v.push(Aviso::CantoVivo);
     }
     v
 }

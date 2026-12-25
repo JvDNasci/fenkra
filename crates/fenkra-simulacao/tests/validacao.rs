@@ -2,7 +2,7 @@
 //! B195: casos com solução conhecida. Cada teste imprime o valor de referência, o calculado e o erro em
 //! cada tamanho de elemento (`cargo test -p fenkra-simulacao -- --nocapture`).
 
-use fenkra_simulacao::medidas::medir;
+use fenkra_simulacao::medidas::{medir, Medidas};
 use fenkra_simulacao::*;
 
 const ACO: Material = Material { e: Some(200_000.), nu: 0.3, escoamento: Some(250.), densidade: 7.85 };
@@ -156,7 +156,7 @@ fn placa_com_furo_kt_perto_de_tres() {
         erros.push(erro(s, 303.2));
         assert!(r.desequilibrio < 1e-6);
     }
-    // com 8 mm (maior que o raio) o pico sai 17,5 % baixo: é a malha grosseira que a tela manda refinar.
+    // com 8 mm (maior que o raio) o pico sai 17,8 % baixo: é a malha grosseira que a tela manda refinar.
     // Nas três seguintes o erro fica dentro de 5 % e cai
     assert!(erros[1..].iter().all(|e| *e < 0.05), "{erros:?}");
     assert!(erros[1] < erros[0] && erros[3] < erros[1], "{erros:?}");
@@ -256,6 +256,45 @@ fn mede_espessura_e_vao() {
     m.pos.extend(o.pos.iter().map(|p| [p[0], p[1], p[2] + 5.]));
     m.face.extend(o.face.iter().map(|f| f + 6));
     assert!((medir(&m).vao.unwrap() - 1.).abs() < 1e-6);
+}
+
+/// Placa com furo Ø10 (raio 5): elemento de 8 avisa, de 2 não. Peça em L de canto vivo avisa sempre, mesmo
+/// com cada face trazendo os próprios vértices, como a malha do corpo; caixa não tem côncavo nenhum.
+#[test]
+fn avisa_raio_pequeno_e_canto_vivo() {
+    let d = medir(&placa_furada(200., 100., 4., 5., 24));
+    assert!((d.raio_concavo.unwrap() - 5.).abs() < 0.1, "{d:?}");
+    assert!(!d.canto_vivo);
+    let pico = |d: &Medidas, h: f64| verificar::avisos(d, h).into_iter().filter(Aviso::pico_incerto).collect::<Vec<_>>();
+    assert!(matches!(pico(&d, 8.)[..], [a @ Aviso::RaioPequeno { .. }] if (a.sugerido().unwrap() - 2.5).abs() < 0.05));
+    assert!(pico(&d, 2.).is_empty());
+
+    // L de 40 × 40 × 10 com abas de 10: canto vivo em (10, 10)
+    let c = [[0., 0.], [40., 0.], [40., 10.], [10., 10.], [10., 40.], [0., 40.]];
+    let mut m = MalhaFechada::default();
+    let mut quad = |p: [[f64; 3]; 4], f: u32| {
+        let n = m.pos.len() as u32;
+        m.pos.extend(p);
+        m.tri.extend([[n, n + 1, n + 2], [n, n + 2, n + 3]]);
+        m.face.extend([f; 2]);
+    };
+    for i in 0..6 {
+        let (a, b): ([f64; 2], [f64; 2]) = (c[i], c[(i + 1) % 6]);
+        quad([[a[0], a[1], 0.], [b[0], b[1], 0.], [b[0], b[1], 10.], [a[0], a[1], 10.]], i as u32);
+    }
+    for q in [[0, 1, 2, 3], [0, 3, 4, 5]] {
+        quad(q.map(|i: usize| [c[i][0], c[i][1], 10.]), 6);
+        quad([q[3], q[2], q[1], q[0]].map(|i: usize| [c[i][0], c[i][1], 0.]), 7);
+    }
+    // 40·10 + 30·10 = 700 mm² por 10 de altura
+    assert!((m.volume() - 7000.).abs() < 1e-6);
+    let d = medir(&m);
+    assert!(d.canto_vivo && d.raio_concavo.is_none(), "{d:?}");
+    for h in [8., 2., 0.5] {
+        assert_eq!(pico(&d, h), vec![Aviso::CantoVivo]);
+    }
+    let d = medir(&caixa(200., 100., 4.));
+    assert!(!d.canto_vivo && d.raio_concavo.is_none());
 }
 
 #[test]

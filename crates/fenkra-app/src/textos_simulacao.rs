@@ -113,6 +113,11 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("elemento(s) na espessura", "element(s) across the thickness"),
     ("Malha grosseira para a espessura: a tensão pode estar longe da real. Para dois elementos na parede, use", "Coarse mesh for the thickness: the stress may be far from the real one. For two elements across the wall, use"),
     ("Há um vão mais estreito que o elemento, e a conta pode colar os dois lados. Use menos de", "There is a gap narrower than the element, and the analysis may glue both sides. Use less than"),
+    ("O elemento é maior que o menor raio de furo ou canto por dentro, de", "The element is larger than the smallest radius of a hole or inside corner,"),
+    ("O pico de tensão ali sai menor que o real. Use até", "The stress peak there comes out lower than the real one. Use up to"),
+    ("Há canto vivo por dentro da peça. A tensão ali cresce sem parar com elementos menores e nunca chega a um valor certo: arredonde o canto.", "There is a sharp inside corner. The stress there keeps growing with smaller elements and never settles: round the corner."),
+    ("Não dá para confiar neste fator.", "This factor cannot be trusted."),
+    ("O pico de tensão no furo ou no canto pode ser maior que o mostrado, e o fator real, menor. Veja o aviso no passo 4.", "The stress peak at the hole or corner may be higher than shown, and the real factor lower. See the warning in step 4."),
     // ---- o que falta
     ("A peça ainda não tem corpo sólido. Modele ou importe um corpo primeiro.", "The part has no solid body yet. Model or import a body first."),
     ("A peça tem mais de um corpo: escolha qual analisar.", "The part has more than one body: choose which one to analyze."),
