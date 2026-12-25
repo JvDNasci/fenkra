@@ -726,7 +726,7 @@ pub fn curve_name(doc: &Document, c: &CurveRef) -> String {
     }
 }
 
-fn surf_name(doc: &Document, s: &SurfRef) -> String {
+pub(crate) fn surf_name(doc: &Document, s: &SurfRef) -> String {
     match s {
         SurfRef::Plane(p) => plane_ref_name(doc, p),
         SurfRef::Face { key: Some(k), .. } => crate::ref_nome::face(doc, k),

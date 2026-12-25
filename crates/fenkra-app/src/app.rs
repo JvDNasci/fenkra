@@ -646,6 +646,12 @@ impl App {
             app.settings.bench = crate::settings::Bench::Simulacao;
             app.started = true;
         }
+        // desenvolvimento: FENKRA_DEMO_COMPOSITOS=<caso> abre a bancada Compósitos com o painel de exemplo
+        if let Ok(q) = std::env::var("FENKRA_DEMO_COMPOSITOS") {
+            app.load_doc(if q == "cisalhamento" { crate::compositos::painel_de_dupla_curva() } else { crate::compositos::painel_curvo() }, None, None);
+            app.settings.bench = crate::settings::Bench::Compositos;
+            app.started = true;
+        }
         // desenvolvimento: FENKRA_DEMO_INICIO=1 mostra a tela inicial
         if std::env::var("FENKRA_DEMO_INICIO").is_ok() {
             app.started = false;
@@ -3291,6 +3297,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Verificar => crate::verificar_ui::abrir(),
             Act::Sim(a) => crate::simulacao_ui::acao(self, a),
             Act::Esc(a) => crate::escoamento_ui::acao(self, a),
+            Act::Lam(a) => crate::compositos_ui::acao(self, a),
             Act::RegraPlastica => crate::plastico_ui::abrir(),
             Act::Custos => crate::custos_ui::abrir(),
             Act::Instrucoes => crate::asm_instrucoes::abrir(),
@@ -7753,7 +7760,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     style.mode = crate::render::DisplayMode::Sombreado;
                 }
                 // entrar ou sair de um modo de cena limpa refaz a cena
-                let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto();
+                let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() || crate::compositos_ui::aberto();
                 let id_limpa = egui::Id::new("cena_limpa");
                 if ctx.data(|d| d.get_temp::<bool>(id_limpa)) != Some(limpa) {
                     ctx.data_mut(|d| d.insert_temp(id_limpa, limpa));
@@ -7813,7 +7820,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let ink = if light_bg { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(150) };
 
             // rótulos dos planos
-            let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto();
+            let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() || crate::compositos_ui::aberto();
             if let (Some(r), true) = (&self.result, self.settings.filter.rotulos && !limpa) {
                 // só os planos visíveis agora (o resultado traz também os ocultos)
                 let d = &self.open.doc;
@@ -8297,6 +8304,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if !self.in_asm() {
                     crate::simulacao_ui::overlay(ui, rect, &cam);
                     crate::escoamento_ui::overlay(self, ui, rect, &cam);
+                    crate::compositos_ui::overlay(ui, rect, &cam);
                 }
                 crate::forma_ui::overlay(self, ui, rect, &cam, &resp);
             }
@@ -9538,6 +9546,7 @@ impl eframe::App for App {
         crate::verificar_ui::painel(self, ctx, area);
         crate::simulacao_ui::painel(self, ctx, area);
         crate::escoamento_ui::painel(self, ctx, area);
+        crate::compositos_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
         crate::custos_ui::painel(self, ctx, area);
         self.corte3d_painel(ctx);
@@ -9838,7 +9847,7 @@ impl eframe::App for App {
             if let (Some(vp), Some(r), Some(rs)) = (self.viewport.as_mut(), scene_res, frame.wgpu_render_state()) {
                 // B601: na usinagem, simulação e render a cena é só a peça; a escolha gravada não muda
                 let mut filtro = self.settings.filter.clone();
-                if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() {
+                if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() || crate::compositos_ui::aberto() {
                     filtro.sketches = false;
                     filtro.planos_origem = false;
                 }
@@ -9873,6 +9882,7 @@ impl eframe::App for App {
                 if asm_view.is_none() {
                     crate::simulacao_ui::decorar(r, &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                     crate::escoamento_ui::decorar(r, &ctx.global_style().visuals, &mut s);
+                    crate::compositos_ui::decorar(scene_doc, &ctx.global_style().visuals, &mut s);
                 }
                 if let Some(sess) = self.session.as_mut().filter(|_| asm_view.is_none()) {
                     crate::previa::reter_ultima(&mut sess.ultima_valida, &mut s, r.status.get(&sess.id));

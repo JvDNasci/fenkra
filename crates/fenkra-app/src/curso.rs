@@ -308,6 +308,20 @@ pub const AULAS: &[Aula] = &[
         p("Confira o Reynolds, perto de 49, e calcule.", "esc_calcular", Comando("esc_calcular")),
         p("Troque a cor para pressão e veja onde ela cai. Use este botão para esconder as linhas.", "esc_resultado", Comando("esc_resultado")),
     ]),
+    a("lam_molde_aula", "Escolher o molde", "A primeira camada encosta no molde, e todo ângulo é contado a partir do 0°.", Compositos, Iniciante, Some("Painel curvo"), Some("lam_molde"), &[
+        p("Abra o painel do laminado e ache no 3D a seta do 0°.", "lam_molde", Comando("lam_molde")),
+    ]),
+    a("lam_camadas_aula", "Montar as camadas", "Cada camada resiste mais na direção da fibra; por isso se misturam ângulos.", Compositos, Iniciante, Some("Painel curvo"), Some("lam_camada"), &[
+        p("Acrescente uma camada e troque o ângulo dela para 45°.", "lam_camada", Comando("lam_camada")),
+    ]),
+    a("lam_conferir_aula", "Conferir o laminado", "O corte mostra onde o reforço começa; as fibras mostram se a camada assenta.", Compositos, Intermediario, Some("Painel curvo"), Some("lam_corte"), &[
+        p("Veja o corte: no reforço a pilha fica mais alta.", "lam_corte", Comando("lam_corte")),
+        p("Veja as fibras da camada escolhida na lista.", "lam_fibras", Comando("lam_fibras")),
+    ]),
+    a("lam_saida_aula", "Levar para a oficina", "O livro de camadas diz a ordem e o tamanho de cada corte.", Compositos, Intermediario, Some("Painel curvo"), Some("lam_livro"), &[
+        p("Grave o livro de camadas e abra no navegador.", "lam_livro", Comando("lam_livro")),
+        p("Gere o sólido para usar o painel numa montagem.", "lam_solido", Comando("lam_solido")),
+    ]),
     a("cam_preparo", "Preparar a usinagem", "A máquina precisa saber o tamanho do bloco e de onde medir.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_preparo"), &[
         p("Abra a Preparação, veja o bloco em volta da peça e onde está o zero: é nele que você encosta a ferramenta na máquina.", "cam_preparo", Comando("cam_preparo")),
     ]),
@@ -349,6 +363,7 @@ pub const TRILHAS: &[Trilha] = &[
     Trilha { id: "estrutural", titulo: "Estruturas soldadas", resumo: "Esqueleto, perfis, cantos, placas e lista de corte.", nivel: Intermediario, aulas: &["est_membros", "est_cantos", "est_placas", "est_corte"] },
     Trilha { id: "simulacao", titulo: "Simulação", resumo: "A peça aguenta? Prender, carregar, calcular e conferir o resultado.", nivel: Intermediario, aulas: &["sim_preparar", "sim_carregar", "sim_calcular_aula", "sim_conferir", "esc_primeiro"] },
     Trilha { id: "usinagem", titulo: "Usinagem", resumo: "Bloco, operações, simulação e G-code.", nivel: Iniciante, aulas: &["cam_preparo", "cam_operacoes", "cam_simular", "cam_gcode"] },
+    Trilha { id: "compositos", titulo: "Compósitos", resumo: "Molde, camadas, conferência e livro de camadas.", nivel: Iniciante, aulas: &["lam_molde_aula", "lam_camadas_aula", "lam_conferir_aula", "lam_saida_aula"] },
     Trilha { id: "desenho", titulo: "Desenho técnico", resumo: "Folha, vistas, cotas e tabelas.", nivel: Intermediario, aulas: &["des_folha", "des_vistas", "des_cotas", "des_tabelas"] },
     Trilha { id: "peca_ao_desenho", titulo: "Da peça ao desenho", resumo: "Modele uma peça simples e entregue a folha pronta.", nivel: Intermediario, aulas: &["sol_esboco", "sol_volume", "des_folha", "des_vistas", "des_cotas"] },
 ];
@@ -379,6 +394,7 @@ pub fn trilha_da_bancada(b: Bench) -> &'static Trilha {
         Bench::Superficies => "superficies",
         Bench::FormaLivre => "forma_livre",
         Bench::Cam => "usinagem",
+        Bench::Compositos => "compositos",
         Bench::Montagem => "montagem",
         Bench::Chapa => "chapa",
         Bench::Estrutural => "estrutural",
@@ -706,7 +722,7 @@ mod testes {
 
     #[test]
     fn toda_bancada_tem_trilha_com_aulas_da_propria_bancada() {
-        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Desenho] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Desenho] {
             let t = trilha_da_bancada(b);
             assert!(!t.aulas.is_empty());
             assert_eq!(aulas_da_trilha(t).len(), aulas_da_bancada(b).len(), "{b:?}");

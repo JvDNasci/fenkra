@@ -27,6 +27,7 @@ pub mod ligacao;
 pub mod macros;
 pub mod malha;
 pub mod materiais;
+pub mod laminado;
 pub mod medida;
 pub mod nomes;
 pub mod parametros;

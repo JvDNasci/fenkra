@@ -119,6 +119,16 @@ pub const MAPAS: &[Mapa] = &[
         ],
     },
     Mapa {
+        bancada: Bench::Compositos,
+        resumo: "Da superfície do molde ao livro de camadas, com o corte de cada uma.",
+        etapas: &[
+            e("lam_molde_aula", "Escolher a superfície do molde e a direção de 0°.", &["lam_molde"]),
+            e("lam_camadas_aula", "Montar a lista de camadas e o contorno dos reforços.", &["sketch", "lam_camada"]),
+            e("lam_conferir_aula", "Ver o corte, as fibras e onde a camada pode enrugar.", &["lam_corte", "lam_fibras"]),
+            e("lam_saida_aula", "Gravar o livro de camadas e o DXF, e gerar o sólido.", &["lam_livro", "lam_solido"]),
+        ],
+    },
+    Mapa {
         bancada: Bench::Desenho,
         resumo: "Da folha em branco ao desenho exportado, com vistas ligadas ao modelo.",
         etapas: &[
@@ -156,6 +166,7 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
         Bench::Superficies => "Superfícies",
         Bench::FormaLivre => "Forma livre",
         Bench::Cam => "Usinagem",
+        Bench::Compositos => "Compósitos",
         Bench::Montagem => "Montagem",
         Bench::Chapa => "Chapa metálica",
         Bench::Estrutural => "Estrutural",
@@ -164,7 +175,7 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
     }
 }
 
-pub const BANCADAS: [Bench; 9] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Desenho];
+pub const BANCADAS: [Bench; 10] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Desenho];
 
 #[cfg(test)]
 mod testes {

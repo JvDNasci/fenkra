@@ -57,6 +57,8 @@ pub enum Act {
     Sim(crate::simulacao_ui::AcaoSim),
     /// comando do escoamento, na bancada Simulação (B603)
     Esc(crate::escoamento_ui::AcaoEsc),
+    /// bancada Compósitos (B622)
+    Lam(crate::compositos_ui::AcaoLam),
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
     /// abre o painel de custos da peça ou da montagem (B118)
@@ -182,6 +184,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
     use crate::simulacao_ui::AcaoSim as S;
     use crate::escoamento_ui::AcaoEsc as E;
     use crate::cam_ui::AcaoCam as A;
+    use crate::compositos_ui::AcaoLam as L;
     use Act::*;
     use Entry::{Family, One};
     match g {
@@ -650,6 +653,18 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("esc_calcular", "Calcular escoamento", "Calcular o caminho do fluido", "Confira se o Reynolds está na faixa. Calcule e continue trabalhando. Leia a força ou a queda de pressão no painel.", Esc(E::Calcular))),
             One(it("esc_resultado", "Linhas de corrente", "Mostrar ou esconder o fluido no 3D", "Siga as gotas pelas linhas. Troque a cor entre velocidade e pressão. Ligue o plano de corte para ver uma fatia.", Esc(E::Resultado))),
         ],
+        Group::LamCamadas => vec![
+            One(it("lam_molde", "Molde", "Superfície do molde e direção de 0°", "Clique a superfície em que a primeira camada encosta. Confira a seta do 0° no 3D e siga os passos do painel. O laminado fica guardado na peça.", Lam(L::Molde))),
+            One(it("lam_camada", "Camada", "Acrescentar uma camada", "Entra depois da escolhida na lista, com o mesmo material. Ajuste o ângulo e o contorno. Exemplo: 45° só no reforço em volta de um furo.", Lam(L::Camada))),
+        ],
+        Group::LamConferir => vec![
+            One(it("lam_corte", "Corte do laminado", "Ver as camadas em corte", "Corta o molde ao longo do 0° com a espessura aumentada. Veja onde o reforço começa e termina.", Lam(L::Corte))),
+            One(it("lam_fibras", "Fibras", "Ver a direção das fibras", "Mostra a camada escolhida assentada no molde. Ligue o mapa de cisalhamento no painel para achar onde ela pode enrugar.", Lam(L::Fibras))),
+        ],
+        Group::LamSaida => vec![
+            One(it("lam_livro", "Livro de camadas", "Ordem de laminação e cortes para imprimir", "Grava uma página com a ordem, os materiais, os ângulos, a massa e a figura de cada corte. O DXF de cada camada fica no painel.", Lam(L::Livro))),
+            One(it("lam_solido", "Sólido do laminado", "Engrossar o molde com o laminado", "Cria um corpo com a espessura das camadas que cobrem o molde inteiro. Mudou o laminado? Use de novo para atualizar.", Lam(L::Solido))),
+        ],
         Group::Organizacao => vec![
             One(it("parametro", "Parâmetro", "Novo parâmetro", "Parâmetro global da peça (nome = expressão), usável em qualquer cota ou comando.", Cmd(C::Param))),
             One(it("pasta", "Pasta", "Nova pasta", "Organiza comandos na árvore; não muda a ordem de execução.", Cmd(C::Folder))),
@@ -777,6 +792,9 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Sim(crate::simulacao_ui::AcaoSim::Resultado) => crate::simulacao_ui::mostrando(),
         Act::Esc(crate::escoamento_ui::AcaoEsc::Estudo) => crate::escoamento_ui::aberto(),
         Act::Esc(crate::escoamento_ui::AcaoEsc::Resultado) => crate::escoamento_ui::mostrando(),
+        Act::Lam(crate::compositos_ui::AcaoLam::Molde) => crate::compositos_ui::aberto(),
+        Act::Lam(crate::compositos_ui::AcaoLam::Corte) => crate::compositos_ui::no_corte(),
+        Act::Lam(crate::compositos_ui::AcaoLam::Fibras) => crate::compositos_ui::nas_fibras(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),

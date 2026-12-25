@@ -623,6 +623,22 @@ ic("esc_calcular", B=Q(6, 10, 36, 28) + L((15, 10), (15, 38)) + L((33, 10), (33,
 ic("esc_resultado", B="M4 8C16 8 16 17 24 17S32 8 44 8M4 40C16 40 16 31 24 31s8 9 20 9", R="M4 15C15 15 16 21 24 21s9-6 18-6M4 33c11 0 12-6 20-6s9 6 18 6M4 24h38M38.5 20.5L42 24l-3.5 3.5")
 SO_INTERFACE |= {"esc_estudo", "esc_calcular", "esc_resultado"}
 
+# B622: compósitos. A base é o molde (a curva de baixo); o resultado são as camadas assentadas nele.
+def CAMADA(y, x0=6, x1=42, sobe=12):
+    """Folha curva vista de lado: arco de x0 a x1 com as pontas em y."""
+    return f"M{n(x0)} {n(y)}Q{n((x0 + x1) / 2)} {n(y - sobe)} {n(x1)} {n(y)}"
+
+
+FOLHA_LAM = Z((24, 5), (44, 15), (24, 25), (4, 15))
+ic("banc_compositos", B=Z((24, 23), (44, 33), (24, 43), (4, 33)) + L((4, 24), (24, 34), (44, 24)), R=FOLHA_LAM + L((14, 10), (34, 20)) + L((19, 7.5), (39, 17.5)) + L((9, 12.5), (29, 22.5)))
+ic("lam_molde", B=CAMADA(34, sobe=16) + L((6, 34), (6, 42), (42, 42), (42, 34)), R=C(24, 26, 2.5) + S(24, 23, 40, 9, 6) + "M10 14a5 5 0 1 0 0.01 0")
+ic("lam_camada", B=CAMADA(42) + CAMADA(34), R=CAMADA(26) + L((24, 4), (24, 14)) + L((19, 9), (29, 9)))
+ic("lam_corte", B=L((4, 40), (44, 40)) + L((4, 34), (44, 34)) + L((4, 40), (4, 34)) + L((44, 40), (44, 34)), R=L((4, 28), (12, 28), (17, 16), (31, 16), (36, 28), (44, 28)) + L((14.5, 22), (33.5, 22)) + L((12, 28), (36, 28)))
+ic("lam_fibras", B="M6 36Q24 24 42 36V14Q24 2 6 14z", R="M12 32.6V10.6M18 30.6V8.6M24 30V8M30 30.6V8.6M36 32.6V10.6")
+ic("lam_livro", B="M30 6H12a2 2 0 0 0-2 2V40a2 2 0 0 0 2 2H36a2 2 0 0 0 2-2V14z" + L((30, 6), (30, 14), (38, 14)), R=Z((24, 18), (33, 22.5), (24, 27), (15, 22.5)) + L((15, 28), (24, 32.5), (33, 28)) + L((15, 33.5), (24, 38), (33, 33.5)))
+ic("lam_solido", B=CAMADA(40), R=CAMADA(28) + L((6, 28), (6, 40)) + L((42, 28), (42, 40)) + S(24, 18, 24, 6, 5))
+SO_INTERFACE |= {"banc_compositos", "lam_molde", "lam_camada", "lam_corte", "lam_fibras", "lam_livro", "lam_solido"}
+
 # B182: cena de apresentação: a peça sobre o chão (o que existia) e a luz que a cena acrescenta
 ic("cena", B=CUBO(18, 14, 12, 6, 12) + E(18, 40, 15, 4), R=C(38, 11, 4) + "M38 2v2M38 18v2M29 11h2M45 11h2M32 5l1.5 1.5M42.5 15.5L44 17M32 17l1.5-1.5M42.5 6.5L44 5")
 SO_INTERFACE |= {"cena"}

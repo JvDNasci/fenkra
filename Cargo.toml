@@ -19,6 +19,7 @@ members = [
     "crates/fenkra-custos",
     "crates/fenkra-simulacao",
     "crates/fenkra-escoamento",
+    "crates/fenkra-laminado",
     "crates/fenkra-render",
     "crates/fenkra-app",
 ]
@@ -47,4 +48,7 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.fenkra-escoamento]
+opt-level = 3
+
+[profile.dev.package.fenkra-laminado]
 opt-level = 3

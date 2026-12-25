@@ -25,7 +25,7 @@ use crate::toolbar::Forma;
 const ICONE_TOPO: f32 = 18.;
 
 /// Bancadas na ordem das abas, com o ícone e o nome de cada uma.
-pub const BANCADAS: [(Bench, &str, &str); 9] = [
+pub const BANCADAS: [(Bench, &str, &str); 10] = [
     (Bench::Solidos, "banc_solidos", "Modelagem Sólida"),
     (Bench::Superficies, "banc_superficies", "Superfícies"),
     (Bench::Montagem, "banc_montagem", "Montagem"),
@@ -34,6 +34,7 @@ pub const BANCADAS: [(Bench, &str, &str); 9] = [
     (Bench::FormaLivre, "forma", "Forma livre"),
     (Bench::Simulacao, "banc_simulacao", "Simulação"),
     (Bench::Cam, "banc_cam", "Usinagem"),
+    (Bench::Compositos, "banc_compositos", "Compósitos"),
     (Bench::Desenho, "banc_desenho", "Desenho"),
 ];
 
@@ -412,7 +413,7 @@ mod tests {
             assert!(crate::icons::tem_modelo(icone), "sem ícone novo: {icone}");
             assert!(crate::i18n::tem_traducao(nome), "sem tradução: {nome}");
         }
-        assert_eq!(vistos.len(), 9);
+        assert_eq!(vistos.len(), 10);
         assert!(crate::icons::tem_modelo("menu"));
     }
 
@@ -425,7 +426,7 @@ mod tests {
         let celula = toolbar::celula(toolbar::tamanho_na_coluna(&s));
         assert_eq!(toolbar::colunas_para(20, 3, 900., celula.y), 1);
         assert_eq!(toolbar::colunas_para(40, 4, 900., celula.y), 2);
-        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam, Bench::Compositos] {
             s.bench = b;
             for sketching in [false, true] {
                 let direita = toolbar::groups_at(&s, Dock::Direita, sketching);

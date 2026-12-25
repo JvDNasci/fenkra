@@ -76,6 +76,8 @@ pub enum Cena {
     EscEstudo,
     EscCalcular,
     EscResultado,
+    /// comandos da bancada Compósitos, na ordem da barra
+    Lam(u8),
     Generica,
 }
 
@@ -92,6 +94,12 @@ fn cena_de_simulacao(n: &str) -> Option<Cena> {
         "esc_estudo" => Cena::EscEstudo,
         "esc_calcular" => Cena::EscCalcular,
         "esc_resultado" => Cena::EscResultado,
+        "lam_molde" => Cena::Lam(0),
+        "lam_camada" => Cena::Lam(1),
+        "lam_corte" => Cena::Lam(2),
+        "lam_fibras" => Cena::Lam(3),
+        "lam_livro" => Cena::Lam(4),
+        "lam_solido" => Cena::Lam(5),
         _ => return None,
     })
 }
@@ -499,6 +507,7 @@ pub fn quadro(c: Cena, p: f32) -> Vec<Forma> {
             }
             v
         }
+        Cena::Lam(i) => quadro_laminado(i, p),
         Cena::Generica => {
             // clique no item e o resultado aparecendo
             vec![
@@ -508,6 +517,75 @@ pub fn quadro(c: Cena, p: f32) -> Vec<Forma> {
             ]
         }
     }
+}
+
+/// Folha curva vista de lado, de `x0` a `x1`, com as pontas em `y`.
+fn folha(x0: f32, x1: f32, y: f32) -> Vec<[f32; 2]> {
+    (0..=16).map(|i| {
+        let t = i as f32 / 16.;
+        [x0 + (x1 - x0) * t, y - 0.8 * (t * (1. - t)) * 0.8]
+    }).collect()
+}
+
+/// Bancada Compósitos: molde, camada, corte, fibras, livro e sólido.
+fn quadro_laminado(i: u8, p: f32) -> Vec<Forma> {
+    use Papel::*;
+    let linha = |q: Vec<[f32; 2]>, c| Forma::Poligono(q, c, false);
+    let mut v = vec![];
+    match i {
+        // o molde e a seta do 0° crescendo sobre ele
+        0 => {
+            v.push(linha(folha(0.12, 0.88, 0.75), Base));
+            let x = 0.5 + 0.3 * p.max(0.05);
+            v.push(linha(vec![[0.5, 0.45], [x, 0.45]], Resultado));
+            v.push(linha(vec![[x - 0.05, 0.4], [x, 0.45], [x - 0.05, 0.5]], Resultado));
+            v.push(Forma::Circulo([0.5, 0.59], 0.03, Guia, true));
+        }
+        // as camadas descem uma a uma
+        1 => {
+            v.push(linha(folha(0.12, 0.88, 0.9), Base));
+            for k in 0..3 {
+                let t = trecho(p, k as f32 / 3., (k + 1) as f32 / 3.);
+                v.push(linha(folha(0.12, 0.88, 0.8 - 0.1 * k as f32 - 0.2 * (1. - t)), if t > 0. { Resultado } else { Guia }));
+            }
+        }
+        // a pilha em corte ganha altura, mais no meio
+        2 => {
+            v.push(linha(vec![[0.08, 0.8], [0.92, 0.8]], Base));
+            for k in 0..3 {
+                let y = 0.8 - 0.1 * k as f32 * p;
+                v.push(Forma::Poligono(retangulo(0.08, y - 0.1 * p.max(0.05), 0.92, y), Resultado, k % 2 == 0));
+            }
+            let y = 0.8 - 0.3 * p;
+            v.push(Forma::Poligono(retangulo(0.35, y - 0.15 * p.max(0.05), 0.65, y), Resultado, true));
+        }
+        // as fibras aparecem da esquerda para a direita
+        3 => {
+            v.push(Forma::Poligono(retangulo(0.15, 0.2, 0.85, 0.8), Base, false));
+            for k in 0..((7. * p).ceil() as usize).max(1) {
+                let x = 0.2 + 0.1 * k as f32;
+                v.push(linha(vec![[x, 0.75], [x, 0.25]], Resultado));
+            }
+        }
+        // os cortes entram na folha
+        4 => {
+            v.push(Forma::Poligono(retangulo(0.25, 0.08, 0.75, 0.92), Base, false));
+            for k in 0..((4. * p).ceil() as usize).max(1) {
+                let y = 0.16 + 0.19 * k as f32;
+                v.push(Forma::Poligono(retangulo(0.32, y, 0.44, y + 0.12), Resultado, true));
+                v.push(linha(vec![[0.5, y + 0.06], [0.68, y + 0.06]], Base));
+            }
+        }
+        // a folha ganha espessura
+        _ => {
+            let e = 0.22 * p.max(0.05);
+            v.push(linha(folha(0.12, 0.88, 0.85), Base));
+            v.push(linha(folha(0.12, 0.88, 0.85 - e), Resultado));
+            v.push(linha(vec![[0.12, 0.85], [0.12, 0.85 - e]], Resultado));
+            v.push(linha(vec![[0.88, 0.85], [0.88, 0.85 - e]], Resultado));
+        }
+    }
+    v
 }
 
 fn cor(papel: Papel, v: &egui::Visuals) -> Color32 {
@@ -562,7 +640,7 @@ pub fn desenhar(ui: &mut egui::Ui, icone: &str, t: f64, lado: f32) {
 mod testes {
     use super::*;
 
-    const TODAS: [Cena; 26] = [Cena::Interrompida, Cena::CorteLocal, Cena::Auxiliar, Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Generica];
+    const TODAS: [Cena; 32] = [Cena::Interrompida, Cena::CorteLocal, Cena::Auxiliar, Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Lam(0), Cena::Lam(1), Cena::Lam(2), Cena::Lam(3), Cena::Lam(4), Cena::Lam(5), Cena::Generica];
 
     fn pontos(f: &Forma) -> Vec<[f32; 2]> {
         match f {

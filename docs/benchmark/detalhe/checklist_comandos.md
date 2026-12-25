@@ -415,6 +415,12 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | CamOperacoes | Corte 2D | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 | CamSaida | Simular | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 | CamSaida | G-code | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| LamCamadas | Molde | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| LamCamadas | Camada | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| LamConferir | Corte do laminado | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| LamConferir | Fibras | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| LamSaida | Livro de camadas | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| LamSaida | Sólido do laminado | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 
 - Comandos de sólidos com ok em tudo o que se mede: 62 de 62.
 - Ícone: 407 ok, 0 parcial, 0 falta, 0 n/a, 0 a conferir.
