@@ -6,7 +6,7 @@
 use crate::i18n::tr;
 use crate::render::Camera;
 use crate::settings::Settings;
-use eframe::egui::{self, Color32, RichText};
+use eframe::egui::{self, Color32};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -151,39 +151,6 @@ pub fn item(ui: &mut egui::Ui, icone: Option<&str>, rotulo: impl Into<String>, a
         b = b.shortcut_text(atalho);
     }
     ui.add_enabled(ligado, b)
-}
-
-/// Luz do 3D, brilho do mouse, realce e dicas (B605, B598), para a janela de configurações encaixar
-/// na página certa. A vista atrás da janela é a prévia ao vivo.
-#[allow(dead_code)]
-pub fn pagina_aparencia_3d(ui: &mut egui::Ui, s: &mut Settings) {
-    let a = &mut s.acabamento;
-    let cartao = |ui: &mut egui::Ui, titulo: &str, conteudo: &mut dyn FnMut(&mut egui::Ui)| {
-        egui::Frame::group(ui.style()).show(ui, |ui| {
-            ui.set_width(ui.available_width());
-            ui.label(RichText::new(tr(titulo)).strong());
-            conteudo(ui);
-        });
-        ui.add_space(8.);
-    };
-    cartao(ui, "Luz do 3D", &mut |ui| {
-        ui.add(crate::ui_ext::slider(&mut a.luz_forca, 0.0..=2.0).text(tr("força da luz"))).on_hover_text(tr("Quanto a luz principal clareia a peça. Exemplo: 1,3 para um visual mais aberto."));
-        ui.add(crate::ui_ext::slider(&mut a.luz_giro, -180.0..=180.0).text(tr("de que lado (graus)"))).on_hover_text(tr("Negativo: a luz vem da esquerda. Exemplo: -45."));
-        ui.add(crate::ui_ext::slider(&mut a.luz_altura, -30.0..=85.0).text(tr("altura da luz (graus)"))).on_hover_text(tr("Quanto a luz vem de cima. Exemplo: 40."));
-        ui.add(crate::ui_ext::slider(&mut a.luz_ambiente, 0.2..=2.0).text(tr("luz de ambiente"))).on_hover_text(tr("Clareia as faces na sombra. Exemplo: 1,2."));
-        ui.label(RichText::new(tr("O degradê e as cores do fundo são escolhidos à parte. Uma cena de apresentação na peça tem a luz própria dela.")).weak().small());
-    });
-    cartao(ui, "Sob o mouse", &mut |ui| {
-        ui.add(crate::ui_ext::slider(&mut a.brilho, 0.0..=1.0).text(tr("brilho que acompanha o mouse"))).on_hover_text(tr("Zero desliga. Fica atrás dos textos."));
-        ui.checkbox(&mut a.realce, tr("realce no botão, campo ou linha sob o mouse"));
-    });
-    cartao(ui, "Dicas", &mut |ui| {
-        ui.checkbox(&mut a.dicas, tr("mostrar dicas"));
-        ui.add_enabled(a.dicas, egui::Checkbox::new(&mut a.atalhos, tr("mostrar a tecla de atalho nas dicas e menus")));
-    });
-    if ui.button(tr("Restaurar luz e acabamento")).clicked() {
-        s.acabamento = Acabamento::default();
-    }
 }
 
 #[cfg(test)]

@@ -58,6 +58,14 @@ pub enum Op {
     IconesSistema,
     DicaSimples,
     AtrasoDica,
+    Dicas,
+    DicaAtalho,
+    RealceMouse,
+    BrilhoMouse,
+    LuzForca,
+    LuzGiro,
+    LuzAltura,
+    LuzAmbiente,
     PaletaSegura,
     ReduzirMovimento,
     Teclado,
@@ -162,8 +170,12 @@ pub const OPCOES: &[Info] = &[
     o(Op::AnimarInicio, P::Aparencia, "Movimento", "Animações da tela inicial", "Realce ao passar o mouse e grade do fundo deslizando devagar.", &["animar_inicio"]),
     o(Op::AnimarIcones, P::Aparencia, "Movimento", "Animar ícones", "O desenho do comando se move uma vez quando o mouse entra.", &["animar_icones"]),
     o(Op::IconesSistema, P::Aparencia, "Movimento", "Seguir o Windows", "Para os ícones quando o Windows pedir menos movimento.", &["icones_seguem_sistema"]),
+    o(Op::RealceMouse, P::Aparencia, "Movimento", "Realce sob o mouse", "Marca o botão, campo ou linha sob o cursor.", &["acabamento.realce"]),
+    o(Op::BrilhoMouse, P::Aparencia, "Movimento", "Brilho que acompanha o mouse", "Fica atrás dos textos. 0 desliga.", &["acabamento.brilho"]),
+    o(Op::Dicas, P::Aparencia, "Dicas", "Mostrar dicas", "Desligue se já conhece os comandos.", &["acabamento.dicas"]),
     o(Op::DicaSimples, P::Aparencia, "Dicas", "Dicas simples", "Só o nome e a frase, sem animação nem passo a passo.", &["dica_simples"]),
     o(Op::AtrasoDica, P::Aparencia, "Dicas", "Espera até a dica aparecer", "Tempo com o mouse parado sobre o botão.", &["atraso_dica_ms"]),
+    o(Op::DicaAtalho, P::Aparencia, "Dicas", "Tecla de atalho nas dicas e menus", "Mostra o atalho ao lado do nome do comando.", &["acabamento.atalhos"]),
     o(Op::PaletaSegura, P::Aparencia, "Acessibilidade", "Cores seguras para daltonismo", "Troca verde e vermelho por azul e laranja; todo estado também tem símbolo.", &["acessibilidade.paleta_segura"]),
     o(Op::ReduzirMovimento, P::Aparencia, "Acessibilidade", "Reduzir movimento", "A câmera salta em vez de deslizar e a interface não anima.", &["acessibilidade.reduzir_movimento"]),
     o(Op::Teclado, P::Aparencia, "Acessibilidade", "Uso por teclado", "Teclas que funcionam sem o mouse.", &[]),
@@ -200,6 +212,10 @@ pub const OPCOES: &[Info] = &[
     o(Op::Degrade, P::Vista, "Fundo", "Degradê de duas cores", "", &["gradient"]),
     o(Op::CorFundo, P::Vista, "Fundo", "Cor do fundo", "", &["bg_top", "bg_bottom"]),
     o(Op::FundosProntos, P::Vista, "Fundo", "Fundos prontos", "", &["bg_top", "bg_bottom", "gradient"]),
+    o(Op::LuzForca, P::Vista, "Luz do 3D", "Força da luz", "Quanto a luz principal clareia a peça. 1,00 é o normal.", &["acabamento.luz_forca"]),
+    o(Op::LuzGiro, P::Vista, "Luz do 3D", "Lado da luz", "Negativo vem da esquerda, positivo da direita.", &["acabamento.luz_giro"]),
+    o(Op::LuzAltura, P::Vista, "Luz do 3D", "Altura da luz", "Quanto maior, mais a luz vem de cima.", &["acabamento.luz_altura"]),
+    o(Op::LuzAmbiente, P::Vista, "Luz do 3D", "Luz de ambiente", "Clareia as faces que estão na sombra. 1,00 é o normal.", &["acabamento.luz_ambiente"]),
     o(Op::RefEspessura, P::Vista, "Pontos, linhas e curvas de referência", "Espessura da linha", "Em pixels da tela.", &["ref_line_width"]),
     o(Op::RefTipo, P::Vista, "Pontos, linhas e curvas de referência", "Tipo de linha", "Cada elemento também pode ter o seu, pelo botão direito.", &["ref_line_dash"]),
     o(Op::PontoSimbolo, P::Vista, "Pontos, linhas e curvas de referência", "Símbolo do ponto", "", &["point_style"]),
@@ -381,22 +397,16 @@ pub fn pagina(ui: &mut Ui, pag: Pag, a: &mut Alvo) -> usize {
         if rest {
             restaurar(a.s, &chaves);
         }
-        // B626: lugar das opções de aparência da vista, cuidadas pelo módulo delas
-        if pag == Pag::Vista && g == "Fundo" && a.busca.is_empty() {
-            pagina_aparencia_3d(ui, a.s);
-        }
     }
     n
 }
-
-/// Reservado para as opções de luz e fundo da vista (outro módulo preenche).
-fn pagina_aparencia_3d(_ui: &mut Ui, _s: &mut Settings) {}
 
 /// Explicação longa de um campo, no balão.
 fn detalhe(op: Op) -> Option<&'static str> {
     Some(match op {
         Op::AnimarInicio => crate::tela_inicial::DICA_OPCAO,
         Op::AnimarIcones => "Ao passar o mouse ou chegar pelo teclado, o desenho do comando se move uma vez.",
+        Op::LuzForca => "O degradê e as cores do fundo são escolhidos à parte. Uma cena de apresentação na peça tem a luz própria dela.",
         Op::DicaSimples => "A dica mostra só o nome e a frase do comando. Desligada, parar o mouse sobre um botão mostra também a animação e o passo a passo.",
         Op::AtrasoDica => "Quanto o mouse fica parado sobre um botão antes da dica aparecer. A animação e o passo a passo vêm 0,7 s depois.",
         Op::PaletaSegura => "Troca verde e vermelho por azul e laranja em ok, aviso, erro e na prévia. Todo estado também tem símbolo.",
@@ -477,6 +487,14 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
                 ui.add_enabled_ui(pode, |ui| ui_a::chave(ui, &mut s.icones_seguem_sistema, nome));
             });
         }
+        Op::Dicas => chave(ui, i, &mut s.acabamento.dicas),
+        Op::DicaAtalho => chave(ui, i, &mut s.acabamento.atalhos),
+        Op::RealceMouse => chave(ui, i, &mut s.acabamento.realce),
+        Op::BrilhoMouse => desliza(ui, i, &mut s.acabamento.brilho, 0.0..=1.0, "", 2),
+        Op::LuzForca => desliza(ui, i, &mut s.acabamento.luz_forca, 0.0..=2.0, "", 2),
+        Op::LuzGiro => desliza(ui, i, &mut s.acabamento.luz_giro, -180.0..=180.0, "°", 0),
+        Op::LuzAltura => desliza(ui, i, &mut s.acabamento.luz_altura, -30.0..=85.0, "°", 0),
+        Op::LuzAmbiente => desliza(ui, i, &mut s.acabamento.luz_ambiente, 0.2..=2.0, "", 2),
         Op::DicaSimples => chave(ui, i, &mut s.dica_simples),
         Op::AtrasoDica => desliza(ui, i, &mut s.atraso_dica_ms, 100..=3000, " ms", 0),
         Op::PaletaSegura => chave(ui, i, &mut s.acessibilidade.paleta_segura),
