@@ -147,6 +147,7 @@ impl App {
                             let ativo = self.destino_ativo(e.destino);
                             if e.destino == Destino::Stl {
                                 ui.menu_button(tr(e.rotulo), |ui| {
+                                    crate::acabamento_ui::menu(ui);
                                     for p in fenkra_core::PresetStl::TODOS {
                                         if ui.button(tr(p.nome())).clicked() {
                                             stl = Some(p);

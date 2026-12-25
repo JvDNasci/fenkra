@@ -645,6 +645,7 @@ fn tela(ui: &mut egui::Ui, st: &mut ArvoreUi, acoes: &mut Vec<Acao>) {
             acoes.push(if n.tipo == TipoNo::Montagem && !c.ciclo { Acao::Entrar(c.caminho.clone()) } else { Acao::Abrir(c.no) });
         }
         rr.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("Abrir")).clicked() {
                 acoes.push(Acao::Abrir(c.no));
                 ui.close();

@@ -1365,7 +1365,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
     // comando de anotação aberto: hover tipado, fantasma, plano de anotação e teclas
     let (ghost, cancel, pop, finish) = pending_preview(app, ui, rect, cam, r);
     let cands = if ghost.is_some() || list(app).iter().any(|p| p.targets.iter().any(Option::is_some)) { candidates(&ctx, r) } else { Default::default() };
-    let all: Vec<&Pmi> = list(app).iter().filter(|p| p.visible).chain(ghost.iter()).collect();
+    let mut all: Vec<&Pmi> = list(app).iter().filter(|p| p.visible).chain(ghost.iter()).collect();
+    // balões por último: o fundo deles fica por cima das linhas de cota e o número não sai riscado
+    all.sort_by_key(|p| matches!(p.kind, PmiKind::Balloon { .. }));
     // B405: rótulos que caem uns sobre os outros descem até se lerem (só na tela)
     let mem_id = egui::Id::new("pmi_sobrepoe");
     let mut mem: crate::pmi_sobrepoe::Memoria = ctx.data(|d| d.get_temp(mem_id)).unwrap_or_default();
@@ -1546,9 +1548,21 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
                         let (w, h) = (g.size().x + extra + 10., g.size().y + 6.);
                         let gap = up.x.abs() * w / 2. + up.y.abs() * h / 2. + 3.;
                         let cv = Cv::new(&painter);
-                        let r = pen.dim_text(&cv, mid + up * gap, &main, stack.as_ref());
-                        cv.flush();
-                        r
+                        if pen.turned() || (t1 - t0).length() < w {
+                            let r = pen.dim_text(&cv, mid + up * gap, &main, stack.as_ref());
+                            cv.flush();
+                            r
+                        } else {
+                            // o texto acompanha a linha de cota, encostado nela
+                            let r = pen.dim_text(&cv, egui::pos2(0., 0.), &main, stack.as_ref());
+                            let (c, alto) = (r.center(), r.height() / 2. + 1.);
+                            let mut x = (t1 - t0).normalized();
+                            if x.x < -0.01 || (x.x.abs() <= 0.01 && x.y > 0.) {
+                                x = -x;
+                            }
+                            let y = egui::vec2(-x.y, x.x);
+                            cv.flush_mapped(|q| Some(mid + x * (q.x - c.x) + y * (q.y - c.y - alto))).unwrap_or(r)
+                        }
                     }
                 }
             }
@@ -1651,7 +1665,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         // estado com problema: explicação curta junto ao rótulo e anel na âncora que falhou
         if let Some(d) = diag.as_ref().filter(|d| !d.ok()) {
             let txt = format!("⚠ {} · {}", tr(d.state.label()), tr(&d.message));
-            painter.text(rect_lbl.left_bottom() + egui::vec2(0., 3.), egui::Align2::LEFT_TOP, txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), crate::theme::st_err());
+            crate::etiquetas3d::aviso(ui, &painter, rect_lbl.left_bottom() + egui::vec2(0., 3.), txt.trim_start_matches("⚠ "), crate::theme::st_err(), is_sel);
             if let Some(sp) = d.failed.and_then(|k| a.get(k)).and_then(|q| cam.project(rect, v3(*q))) {
                 painter.circle_stroke(sp, 10., Stroke::new(2.5, crate::theme::st_err()));
                 painter.line_segment([sp + egui::vec2(-6., -6.), sp + egui::vec2(6., 6.)], Stroke::new(2., crate::theme::st_err()));
@@ -1661,7 +1675,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         // legibilidade ao girar (B23): chamada que se cruza ou texto deitado de perfil nesta vista
         if !is_ghost && diag.as_ref().is_none_or(|d| d.ok()) {
             if let Some(av) = crate::pmi_legivel::aviso(cam, rect, pm, &a) {
-                painter.text(rect_lbl.left_bottom() + egui::vec2(0., 3.), egui::Align2::LEFT_TOP, format!("⚠ {}", tr(av.mensagem())), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), crate::theme::st_warn());
+                crate::etiquetas3d::aviso(ui, &painter, rect_lbl.left_bottom() + egui::vec2(0., 3.), tr(av.mensagem()), crate::theme::st_warn(), is_sel);
             }
         }
         // setas da nota: início visível e arrastável na borda da caixa, toque duplo na seta (B368)
@@ -1686,6 +1700,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
                 let h = h.on_hover_text(tr("arraste o ponto de ancoragem para outra face, aresta ou vértice"));
                 if a.len() > 1 {
                     h.context_menu(|ui| {
+                        crate::acabamento_ui::menu(ui);
                         if ui.button(tr("Remover esta ponta")).clicked() {
                             tip_rm = Some((pm.id, k));
                             ui.close();
@@ -1747,6 +1762,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
                         }
                     }
                     h.context_menu(|ui| {
+                        crate::acabamento_ui::menu(ui);
                         if ui.button(tr("Remover vértice")).clicked() {
                             via_rm = Some((pm.id, k, i));
                             ui.close();
@@ -1756,6 +1772,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
             }
         }
         if !is_ghost {
+            ctx.data_mut(|d| d.insert_temp(egui::Id::unique(("pmi_rotulo", pm.id.0)), rect_lbl));
             quadro.push(crate::pmi_sobrepoe::Rotulo { id: pm.id.0, rect: rect_lbl, movel: deslocavel });
         }
         let resp = ui.interact(rect_lbl, egui::Id::unique(("pmi_rotulo", pm.id.0)), egui::Sense::click_and_drag());
@@ -1806,6 +1823,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         }
         // botão direito no rótulo: opções da anotação
         resp.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             ui.label(RichText::new(&pm.name).strong());
             if ui.button(tr("✏ Editar")).clicked() {
                 action = Some((pm.id, 2));
@@ -1846,7 +1864,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
     }
     // o que o afastamento não resolve (texto deitado no plano, cota) ganha um aviso junto ao rótulo
     for (_, r) in crate::pmi_sobrepoe::ainda_cobertos(&quadro) {
-        painter.text(r.left_bottom() + egui::vec2(0., 3.), egui::Align2::LEFT_TOP, format!("⚠ {}", tr("texto sobre outro: afaste a âncora ou mude o deslocamento")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), crate::theme::st_warn());
+        crate::etiquetas3d::aviso(ui, &painter, r.left_bottom() + egui::vec2(0., 3.), tr("texto sobre outro: afaste a âncora ou mude o deslocamento"), crate::theme::st_warn(), false);
     }
     let antes = mem.desloc.clone();
     crate::pmi_sobrepoe::atualizar(&mut mem, &quadro);
@@ -2112,6 +2130,7 @@ fn item_row(app: &App, ui: &mut egui::Ui, p: &Pmi, sel: Option<Id>, folders: &[S
         ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("pmi_foco_arvore"), p.id.0));
     }
     r.context_menu(|ui| {
+        crate::acabamento_ui::menu(ui);
         ui.label(RichText::new(&p.name).strong());
         if ui.button(tr("✏ Editar")).clicked() {
             *select = Some(p.id);
@@ -2126,6 +2145,7 @@ fn item_row(app: &App, ui: &mut egui::Ui, p: &Pmi, sel: Option<Id>, folders: &[S
             ui.close();
         }
         ui.menu_button(tr("📁 Mover para pasta"), |ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("(raiz)")).clicked() {
                 *move_to = Some((p.id, String::new()));
                 ui.close();
@@ -2197,6 +2217,7 @@ pub fn tree_section(app: &mut App, ui: &mut egui::Ui, com_pmi: bool, com_captura
                 }
             });
             r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(tr("👁 Mostrar a pasta")).clicked() {
                     folder_act = Some((f.clone(), 2));
                     ui.close();
@@ -2217,6 +2238,7 @@ pub fn tree_section(app: &mut App, ui: &mut egui::Ui, com_pmi: bool, com_captura
     });
     let h = h.on_hover_text(tr("Cotas, notas, rugosidade, solda e tolerâncias no modelo 3D (grupo Detalhamento 3D)."));
     h.context_menu(|ui| {
+        crate::acabamento_ui::menu(ui);
         let ligado = crate::pmi_inspecao_3d::ligado();
         if ui.button(tr(if ligado { "Esconder os balões de inspeção" } else { "Mostrar os balões de inspeção" })).on_hover_text(tr("Número de inspeção em cada cota, tolerância geométrica e rugosidade, na ordem da lista")).clicked() {
             crate::pmi_inspecao_3d::alternar();
@@ -2278,6 +2300,7 @@ pub fn tree_section(app: &mut App, ui: &mut egui::Ui, com_pmi: bool, com_captura
                 cap_act = Some((i, 0));
             }
             r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(tr("✎ Renomear   F2")).clicked() {
                     acts.push(crate::app::TreeAction::StartRename(*cid));
                     ui.close();
@@ -2299,6 +2322,7 @@ pub fn tree_section(app: &mut App, ui: &mut egui::Ui, com_pmi: bool, com_captura
     });
     let hc = hc.on_hover_text(tr("Botão direito aqui: capturar a vista atual com as anotações visíveis (e, se quiser, o que está oculto no modelo)."));
     hc.context_menu(|ui| {
+        crate::acabamento_ui::menu(ui);
         if ui.button(tr("📷 Capturar: câmera + anotações")).clicked() {
             cap_act = Some((usize::MAX, 1));
             ui.close();

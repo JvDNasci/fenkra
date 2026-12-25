@@ -488,6 +488,9 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
         let _ = hr.clone().on_hover_text(d);
     }
     painter.add(egui::Shape::line(pts, Stroke::new(estado.espessura() + 1., col)));
+    if let Some(centro) = cam.project(rect, foot) {
+        painter.extend(crate::seta3d::graduacao(|a| cam.project(rect, at(a)), centro, col));
+    }
     vocab::Forma::Anel.pinta(&painter, tip, egui::Vec2::X, col, estado.espessura());
     if hr.dragged() {
         if let Some(m) = ui.input(|i| i.pointer.interact_pos()) {
@@ -507,12 +510,17 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
         }
     }
     let txt = if numeric { format!("{}°", fmt(ang)) } else { format!("🔒 {} = {}°", expr.trim(), fmt(ang)) };
+    let chave = egui::Id::unique(("rev_rotulo", id.0, slot));
+    if !crate::etiquetas3d::visivel(ui, chave, tip, hr.hovered(), hr.dragged(), 2) {
+        return;
+    }
     let e = crate::estilo::etiqueta_atual(crate::estilo::atual().selecao.cor);
     let galley = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(estado.fonte())), e.texto);
     let lr = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_min_size(tip + egui::vec2(14., -10.), galley.size() + egui::vec2(10., 6.)), rect);
     painter.rect_filled(lr, 4., e.fundo);
     painter.rect_stroke(lr, 4., Stroke::new(1., e.borda), egui::StrokeKind::Inside);
     painter.galley(lr.min + egui::vec2(5., 3.), galley, e.texto);
+    crate::etiquetas3d::posta(ui, chave, lr);
 }
 
 /// Desenha e trata a alça do comando aberto. Chamado pela viewport fora do modo sketch.
@@ -783,7 +791,7 @@ fn linear_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
     let esp = estado.espessura();
 
     // haste e ponta
-    painter.line_segment([sb, st], Stroke::new(esp + 1., c));
+    painter.extend(crate::seta3d::haste(sb, st, c, esp + 1.));
     let d = if (st - sb).length() > 1. { (st - sb).normalized() } else { axis };
     let n = egui::vec2(-d.y, d.x);
     painter.circle_filled(sb, 3.5, c);
@@ -838,9 +846,18 @@ fn linear_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
     let lp = st + n * 22. + d * 10.;
     let e = crate::estilo::etiqueta_atual(crate::estilo::atual().selecao.cor);
     let galley = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(estado.fonte())), e.texto);
+    let chave = egui::Id::unique(("cota_rotulo", id.0, nth));
+    let id_cota = egui::Id::unique(("alca_cota", id.0, nth));
+    let usando = hr.hovered() || editing.is_some() || ui.ctx().is_being_dragged(id_cota);
+    let prioridade = if nth == 0 { 2 } else { 1 };
+    let mostra = crate::etiquetas3d::visivel(ui, chave, st, usando, hr.dragged(), prioridade);
     // B411: o rótulo não cobre os das alças da chapa, que já foram postos nesta passada
-    let lr = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_min_size(lp, galley.size() + egui::vec2(10., 6.)), rect);
-    crate::chapa_manip_ui::pinta_rotulo(lr, e.fundo, Stroke::new(1., c), galley, e.texto);
+    let lr = Rect::from_min_size(lp, galley.size() + egui::vec2(10., 6.));
+    let lr = if mostra { crate::chapa_manip_ui::reserva_rotulo(ui, lr, rect) } else { lr };
+    if mostra {
+        crate::chapa_manip_ui::pinta_rotulo(lr, e.fundo, Stroke::new(1., c), galley, e.texto);
+        crate::etiquetas3d::posta(ui, chave, lr);
+    }
     // B246: com o valor que deixa a geometria inválida, a causa aparece junto da seta que o arrasta,
     // e a prévia anterior continua na tela
     if nth == 0 {
@@ -848,7 +865,8 @@ fn linear_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
             crate::previa::etiqueta_de_erro(ui, rect, lr.left_bottom() + egui::vec2(0., 4.), msg);
         }
     }
-    let lresp = ui.interact(lr, egui::Id::unique(("alca_cota", id.0, nth)), if numeric { egui::Sense::click_and_drag() } else { egui::Sense::click() });
+    let sentido = if !mostra { egui::Sense::hover() } else if numeric { egui::Sense::click_and_drag() } else { egui::Sense::click() };
+    let lresp = ui.interact(if mostra { lr } else { Rect::NOTHING }, id_cota, sentido);
     let lresp = lresp.on_hover_text(format!("{} · {}", h.label, tr("arraste a seta ou este rótulo, gire a roda, ou clique para digitar (aceita expressão). Shift ×10, Ctrl ×0,1, Alt ×0,01")));
     if numeric {
         // rótulo arrastável (horizontal, na escala da tela) e com roda; mesmo passo adaptativo da seta

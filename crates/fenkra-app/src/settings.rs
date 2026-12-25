@@ -662,6 +662,8 @@ pub struct Settings {
     pub modo_leve: bool,
     /// ajustes de antes de ligar o modo leve
     pub leve_anterior: Option<crate::perfil::Anterior>,
+    /// B598/B605: dicas, realce, brilho do mouse e luz do 3D
+    pub acabamento: crate::acabamento_ui::Acabamento,
     /// transições da interface e da câmera (desligadas no modo leve)
     pub animacoes: bool,
     /// B455: realce e fundo animados da tela inicial (desligam sozinhos no modo leve, no adaptador
@@ -770,6 +772,7 @@ impl Default for Settings {
             icon_size: 30.,
             show_labels: true,
             dica_simples: false,
+            acabamento: Default::default(),
             atraso_dica_ms: crate::ajuda_f1::ATRASO_PADRAO_MS,
             dim_standard: "ABNT NBR 10126".into(),
             dim_decimals: 2,

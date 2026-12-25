@@ -8,12 +8,31 @@ use eframe::egui::{self, Color32, Pos2, RichText, Shape, Stroke};
 /// Pontos de um setor anelar entre dois raios, com folga de 4 graus de cada lado.
 fn setor_anel(c: Pos2, i: usize, r0: f32, r1: f32) -> Vec<Pos2> {
     let meio = angulo_do_setor(i);
-    let (a0, a1) = (meio - 22.5f32.to_radians() + 4f32.to_radians(), meio + 22.5f32.to_radians() - 4f32.to_radians());
+    // vão de 2,5 px entre as fatias em qualquer raio
+    let folga = |r: f32| 1.25 / r.max(1.);
+    let (a0, a1) = (meio - 22.5f32.to_radians(), meio + 22.5f32.to_radians());
     let ponto = |a: f32, r: f32| c + egui::vec2(a.sin() * r, -a.cos() * r);
     let n = 8;
-    let mut v: Vec<Pos2> = (0..=n).map(|k| ponto(a0 + (a1 - a0) * k as f32 / n as f32, r1)).collect();
-    v.extend((0..=n).rev().map(|k| ponto(a0 + (a1 - a0) * k as f32 / n as f32, r0)));
+    let arco = |r: f32, k: i32| ponto(a0 + folga(r) + (a1 - a0 - 2. * folga(r)) * k as f32 / n as f32, r);
+    let mut v: Vec<Pos2> = (0..=n).map(|k| arco(r1, k)).collect();
+    v.extend((0..=n).rev().map(|k| arco(r0, k)));
     v
+}
+
+/// A fatia anelar em faixas: como polígono convexo, o arco de dentro (côncavo) se pintava duas vezes
+/// e deixava riscos atravessando a roda.
+fn pintar_setor(p: &egui::Painter, borda: Vec<Pos2>, fundo: Color32, traco: Stroke) {
+    let n = borda.len() as u32;
+    let mut malha = egui::Mesh::default();
+    for q in &borda {
+        malha.colored_vertex(*q, fundo);
+    }
+    for k in 0..n / 2 - 1 {
+        malha.add_triangle(k, k + 1, n - 2 - k);
+        malha.add_triangle(k, n - 2 - k, n - 1 - k);
+    }
+    p.add(Shape::mesh(malha));
+    p.add(Shape::closed_line(borda, traco));
 }
 
 /// Desenha a roda sobre a tela inteira. `alvo` é o setor sob o ponteiro.
@@ -25,15 +44,23 @@ pub fn desenhar(ctx: &egui::Context, centro: Pos2, icones: &[String], pagina: us
         // a roda não sai da janela: o centro é empurrado para dentro
         let m = RAIO_EXTERNO * 1.12 + 8.;
         let c = Pos2::new(centro.x.clamp(tela.left() + m, (tela.right() - m).max(tela.left() + m)), centro.y.clamp(tela.top() + m, (tela.bottom() - m).max(tela.top() + m)));
+        // abertura curta, sem atrasar o gesto: a escolha já vale desde o primeiro quadro
+        let abre = abertura(ui.ctx());
+        ui.set_opacity(abre);
+        let escala = 0.82 + 0.18 * abre;
         let p = ui.painter();
         p.circle_filled(c, RAIO_MORTO, v.window_fill.gamma_multiply(0.92));
         p.circle_stroke(c, RAIO_MORTO, Stroke::new(1., v.widgets.noninteractive.bg_stroke.color));
         for i in 0..SETORES {
             let ativo = alvo == Some(i);
             let ocupado = icones.get(i).is_some();
-            let r1 = if ativo { RAIO_EXTERNO * 1.12 } else { RAIO_EXTERNO };
+            let r1 = if ativo { RAIO_EXTERNO + 6. } else { RAIO_EXTERNO * escala };
             let fundo = if ativo && ocupado { acento } else { v.window_fill.gamma_multiply(if ocupado { 0.92 } else { 0.5 }) };
-            p.add(Shape::convex_polygon(setor_anel(c, i, RAIO_MORTO + 4., r1), fundo, Stroke::new(1., v.widgets.noninteractive.bg_stroke.color)));
+            pintar_setor(p, setor_anel(c, i, RAIO_MORTO + 4., r1), fundo, Stroke::new(1., v.widgets.noninteractive.bg_stroke.color));
+        }
+        // ícones e nomes depois de todas as fatias: a fatia vizinha não corta o nome
+        for i in 0..SETORES {
+            let ativo = alvo == Some(i);
             let Some(ic) = icones.get(i) else { continue };
             let meio = angulo_do_setor(i);
             let r = (RAIO_MORTO + RAIO_EXTERNO) * 0.5;
@@ -48,9 +75,23 @@ pub fn desenhar(ctx: &egui::Context, centro: Pos2, icones: &[String], pagina: us
             } else {
                 v.text_color()
             };
-            crate::icons::pintar_em(ui, egui::Rect::from_center_size(pos - egui::vec2(0., 8.), egui::vec2(34., 34.)), ic, egui::Id::new(("roda", i)), ativo);
-            if let Some(it) = item(ic) {
-                p.text(pos + egui::vec2(0., 20.), egui::Align2::CENTER_TOP, tr(it.name), egui::FontId::proportional(11.), texto_cor);
+            // ícone e nome (até duas linhas) formam um bloco centrado no setor
+            let nome = item(ic).map(|it| {
+                let mut job = egui::text::LayoutJob::simple(tr(it.name).to_owned(), egui::FontId::proportional(11.), texto_cor, 74.);
+                job.halign = egui::Align::Center;
+                job.wrap.max_rows = 2;
+                p.layout_job(job)
+            });
+            let alto = 30. + nome.as_ref().map_or(0., |g| g.size().y + 2.);
+            let topo = pos.y - alto / 2.;
+            let quadro = egui::Rect::from_center_size(Pos2::new(pos.x, topo + 15.), egui::vec2(30., 30.));
+            if ativo {
+                // o ícone é de duas cores e uma delas é o próprio destaque: ganha fundo da janela
+                p.rect_filled(quadro.expand(2.), 6., v.window_fill);
+            }
+            crate::icons::pintar_em(ui, quadro, ic, egui::Id::new(("roda", i)), ativo);
+            if let Some(g) = nome {
+                p.galley(Pos2::new(pos.x, topo + 32.), g, texto_cor);
             }
             p.text(pos_num, egui::Align2::CENTER_CENTER, (i + 1).to_string(), egui::FontId::proportional(10.), texto_cor.gamma_multiply(0.7));
         }
@@ -64,6 +105,25 @@ pub fn desenhar(ctx: &egui::Context, centro: Pos2, icones: &[String], pagina: us
             }
         }
     });
+}
+
+/// 0 a 1 nos primeiros 140 ms depois de a roda abrir; 1 sem animações.
+fn abertura(ctx: &egui::Context) -> f32 {
+    if ctx.global_style().animation_time <= 0. {
+        return 1.;
+    }
+    let id = egui::Id::unique("roda_abertura");
+    let (passada, agora) = (ctx.cumulative_pass_nr(), ctx.input(|i| i.time));
+    let inicio = match ctx.data(|d| d.get_temp::<(u64, f64)>(id)) {
+        Some((p, t)) if p + 1 >= passada => t,
+        _ => agora,
+    };
+    ctx.data_mut(|d| d.insert_temp(id, (passada, inicio)));
+    let t = ((agora - inicio) / 0.14).clamp(0., 1.) as f32;
+    if t < 1. {
+        ctx.request_repaint();
+    }
+    1. - (1. - t).powi(3)
 }
 
 // ------------------------------------------------------------------------- editor

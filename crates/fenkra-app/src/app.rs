@@ -37,6 +37,7 @@ mod gerenciador;
 mod roda_app;
 mod demo_janelas;
 mod demo_o1_solidos;
+mod menu_principal;
 mod painel_peca;
 mod demo_pmi;
 mod demo_estrutural;
@@ -4052,56 +4053,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             ui.horizontal(|ui| {
                 // B434: o menu inteiro cabe num ícone; os menus de sempre viram submenus dele
                 ui.menu_image_button(Self::icone_do_menu(), |ui| {
-                ui.menu_button(tr("Arquivo"), |ui| {
-                    if ui.button(tr("Tela inicial")).clicked() {
-                        self.started = false;
-                        self.inicio_pelo_menu = true;
-                        ui.ctx().request_repaint();
-                        ui.close();
-                    }
-                    ui.separator();
-                    if ui.button(tr("Nova peça")).clicked() {
-                        self.com_confirmacao(Acao::NovaPeca);
-                        ui.close();
-                    }
-                    if ui.button(tr("Nova peça de exemplo")).clicked() {
-                        self.com_confirmacao(Acao::Exemplo);
-                        ui.close();
-                    }
-                    if ui.button(tr("Abrir peça…   Ctrl+O")).clicked() {
-                        self.com_confirmacao(Acao::AbrirDialogo);
-                        ui.close();
-                    }
-                    if ui.button(tr("Salvar   Ctrl+S")).clicked() {
-                        self.salvar_ativo();
-                        ui.close();
-                    }
-                    if ui.button(tr("Salvar como…")).on_hover_text(tr("Grava uma cópia e decide o que fazer com as peças que ela usa.")).clicked() {
-                        self.abrir_salvar_como(ui.ctx());
-                        ui.close();
-                    }
-                    ui.separator();
-                    let importar = ui.add(egui::Button::image_and_text(crate::icons::get("importar_arquivo"), tr("Importar STEP, IGES, BREP, DXF ou árvore…")));
-                    let (nome, frase, passos) = crate::toolbar::TEXTO_IMPORTAR;
-                    if crate::icons::hover_help(ui, importar, tr(nome), tr(frase), tr(passos)).clicked() {
-                        self.com_confirmacao(Acao::Importar);
-                        ui.close();
-                    }
-                    if ui.button(tr("Salvar e exportar…")).on_hover_text(tr("Todos os formatos de gravação e exportação, agrupados: salvar, troca com outros CADs, malha, fabricação com nesting e dados.")).clicked() {
-                        self.abrir_gerenciador();
-                        ui.close();
-                    }
-                    ui.separator();
-                    if ui.button(tr("Novo projeto…")).clicked() {
-                        self.new_project();
-                        ui.close();
-                    }
-                    if ui.button(tr("Abrir projeto…")).clicked() {
-                        self.open_project();
-                        ui.close();
-                    }
-                });
+                    crate::acabamento_ui::menu(ui);
+                ui.menu_button(tr("Arquivo"), |ui| self.menu_arquivo(ui));
                 ui.menu_button(tr("Exibir"), |ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(tr("Restaurar a posição dos painéis")).on_hover_text(tr("Volta painéis e barras desta bancada ao lugar padrão")).clicked() {
                         self.settings.restaurar_paineis();
                         self.settings.restaurar_barras();
@@ -4115,6 +4070,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     }
                     // B440: projeção, estilo, esconder/mostrar e ambiente de ocultos num lugar só
                     ui.menu_button(tr("Controle visual"), |ui| {
+                        crate::acabamento_ui::menu(ui);
                         let mut acts = vec![];
                         self.controle_visual(ui, &mut acts);
                         acts.into_iter().for_each(|a| self.act(a));
@@ -4134,33 +4090,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         ui.close();
                     }
                 });
-                ui.menu_button(tr("Editar"), |ui| {
-                    let rot_desf = match self.hist.nome_desfazer() {
-                        Some(n) => format!("{} {n}   Ctrl+Z", tr("Desfazer")),
-                        None => tr("Desfazer   Ctrl+Z").to_string(),
-                    };
-                    if ui.add_enabled(self.hist.pode_desfazer(), egui::Button::new(rot_desf)).clicked() {
-                        self.undo();
-                        ui.close();
-                    }
-                    let rot_ref = match self.hist.nome_refazer() {
-                        Some(n) => format!("{} {n}   Ctrl+Y", tr("Refazer")),
-                        None => tr("Refazer   Ctrl+Y").to_string(),
-                    };
-                    if ui.add_enabled(self.hist.pode_refazer(), egui::Button::new(rot_ref)).clicked() {
-                        self.redo();
-                        ui.close();
-                    }
-                    ui.separator();
-                    ui.menu_button(tr("Histórico da peça"), |ui| self.menu_historico(ui));
-                    if ui.button(tr("Diagnóstico…")).clicked() {
-                        self.abrir_diagnostico();
-                        ui.close();
-                    }
-                });
+                ui.menu_button(tr("Editar"), |ui| self.menu_editar(ui));
                 // B440: documentos abertos e arranjo das janelas
                 ui.menu_button(tr("Janela"), |ui| self.menu_janela(ui));
                 ui.menu_button(tr("Ajuda"), |ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(tr("Curso…")).clicked() {
                         self.curso_ui.aberto = true;
                         ui.close();
@@ -5061,6 +4995,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             new_sel = Some(Sel::Part);
         }
         r.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             // B408: material, PN e massa da peça
             if ui.button(tr("📋 Propriedades da peça (material, massa)…")).clicked() {
                 new_sel = Some(Sel::Part);
@@ -5080,6 +5015,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 ui.close();
             }
             ui.menu_button(tr("👁 Seções da árvore"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 for (k, n) in TREE_SECTIONS {
                     let mut on = !hidden_secs.iter().any(|x| x == k);
                     if ui.checkbox(&mut on, tr(n)).changed() {
@@ -5105,6 +5041,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let t = if origem_oculta { RichText::new(tr("Origem")).weak() } else { RichText::new(tr("Origem")) };
             let r = ui.selectable_label(false, t);
             r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(if origem_oculta { tr("Mostrar   H") } else { tr("Ocultar   H") }).clicked() {
                     actions.push(TreeAction::OriginVisible(origem_oculta));
                     ui.close();
@@ -5130,6 +5067,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // B16: os três planos seguem o estado da origem (o pai); o menu deles também alterna
                 let r = if origem_oculta { r.on_hover_text(tr("a origem está oculta: os planos voltam com ela")) } else { r };
                 r.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(if origem_oculta { tr("Mostrar origem") } else { tr("Ocultar origem") }).clicked() {
                         actions.push(TreeAction::OriginVisible(origem_oculta));
                         ui.close();
@@ -5204,6 +5142,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             });
             h.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(tr("📁 Nova pasta de geometria")).clicked() {
                     actions.push(TreeAction::NewGeometryFolder);
                     ui.close();
@@ -5240,12 +5179,14 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         actions.push(TreeAction::Activate(c.id));
                     }
                     resp.context_menu(|ui| {
+                        crate::acabamento_ui::menu(ui);
                         ui.label(RichText::new(&c.name).strong());
             if ui.button(tr("✎ Renomear   F2")).clicked() {
                             actions.push(TreeAction::StartRename(c.id));
                             ui.close();
                         }
                         ui.menu_button(tr("👁 Exibição"), |ui| {
+                            crate::acabamento_ui::menu(ui);
                             if ui.button(if c.visible { tr("Ocultar corpo   H") } else { tr("Mostrar corpo   H") }).clicked() {
                                 actions.push(TreeAction::CollectorVisible(c.id, !c.visible));
                                 ui.close();
@@ -5325,6 +5266,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                                     new_sel = Some(Sel::Folder(fid));
                                 }
                                 h.context_menu(|ui| {
+                                    crate::acabamento_ui::menu(ui);
                                     ui.label(RichText::new(&name).strong());
                                     if ui.button(tr("✎ Renomear   F2")).clicked() {
                                         actions.push(TreeAction::StartRename(fid));
@@ -5358,6 +5300,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 new_sel = Some(Sel::Folder(fo.id));
             }
             r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(tr("✎ Renomear   F2")).clicked() {
                     actions.push(TreeAction::StartRename(fo.id));
                     ui.close();
@@ -5479,6 +5422,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let (ext, state, path) = (e.id, e.state, e.path.clone());
                 let alvo = e.target.and_then(|t| doc.reference(t));
                 r.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(tr("✎ Renomear   F2")).clicked() {
                         actions.push(TreeAction::StartRename(ext));
                         ui.close();
@@ -5507,6 +5451,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         });
         let h = h.on_hover_text(tr("Geometria importada de outras peças por link (planos, curvas, pontos e parâmetros publicados). Fica sempre separada da geometria própria."));
         h.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("➕ Importar publicação de outra peça…")).clicked() {
                 actions.push(TreeAction::ImportLink);
                 ui.close();
@@ -5538,6 +5483,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     *new_sel = Some(Sel::Ref(r.id));
                 }
                 resp.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(tr("✎ Renomear (o nome é a publicação)")).clicked() {
                         actions.push(TreeAction::StartRename(r.id));
                         ui.close();
@@ -5556,6 +5502,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     *new_sel = Some(Sel::Collector(c.id));
                 }
                 resp.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(tr("✎ Renomear   F2")).clicked() {
                         actions.push(TreeAction::StartRename(c.id));
                         ui.close();
@@ -5574,6 +5521,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     *new_sel = Some(Sel::Params);
                 }
                 resp.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     if ui.button(tr("✎ Renomear   F2")).clicked() {
                         actions.push(TreeAction::StartRename(p.id));
                         ui.close();
@@ -5587,6 +5535,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         });
         let h = h.on_hover_text(tr("Nada publicado. Clique direito → Nova publicação para escolher planos, pontos, curvas, superfícies, corpos e parâmetros que outras peças podem usar por link."));
         h.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("➕ Nova publicação…")).clicked() {
                 actions.push(TreeAction::OpenPublications);
                 ui.close();
@@ -5615,6 +5564,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     *new_sel = Some(Sel::Params);
                 }
                 r.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     ui.label(RichText::new(&p.name).strong());
                     if ui.button(tr("✎ Renomear   F2")).clicked() {
                         actions.push(TreeAction::StartRename(p.id));
@@ -5656,6 +5606,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
         });
         h.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("➕ Novo parâmetro")).clicked() {
                 actions.push(TreeAction::Run(Cmd::Param));
                 ui.close();
@@ -5701,6 +5652,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     *new_sel = Some(Sel::Folder(fo.id));
                 }
                 r.context_menu(|ui| {
+                    crate::acabamento_ui::menu(ui);
                     ui.label(RichText::new(&fo.name).strong());
                     if ui.button(tr("✎ Renomear   F2")).clicked() {
                         actions.push(TreeAction::StartRename(fo.id));
@@ -5711,6 +5663,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         ui.close();
                     }
                     ui.menu_button(tr("➕ Criar aqui"), |ui| {
+                        crate::acabamento_ui::menu(ui);
                         if ui.button(tr("✏ Sketch")).clicked() {
                             actions.push(TreeAction::NewSketchIn(fo.id));
                             ui.close();
@@ -5893,6 +5846,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
 ");
         let resp = if dica.is_empty() { resp } else { resp.on_hover_text(dica) };
         resp.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             ui.label(RichText::new(&r.name).strong());
             if ui.button(tr("✏ Editar   (duplo clique)")).clicked() {
                 actions.push(TreeAction::EditSketch(r.id));
@@ -5903,6 +5857,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 ui.close();
             }
             ui.menu_button(tr("👁 Exibição"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(if r.visible { tr("Ocultar   H") } else { tr("Mostrar   H") }).clicked() {
                     actions.push(TreeAction::RefVisible(r.id, !r.visible));
                     ui.close();
@@ -5914,6 +5869,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             });
             ui.menu_button(tr("🔗 Publicação"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 let lbl = if r.published { tr("Despublicar") } else { tr("📤 Publicar para outras peças") };
                 if ui.button(lbl).clicked() {
                     actions.push(TreeAction::Publish(r.id, !r.published));
@@ -6016,6 +5972,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             *new_sel = Some(Sel::Feature(f.id));
         }
         resp.context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             ui.label(RichText::new(&f.name).strong());
             crate::st_coletor_ui::menu(ui, doc, f.id, &self.multi.borrow(), actions);
             if !free && ui.button(tr("Definir como objeto em trabalho")).clicked() {
@@ -6050,6 +6007,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             }
             ui.menu_button(tr("👁 Exibição"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 if is_sketch {
                     if ui.button(if f.hidden { tr("Mostrar   H") } else { tr("Ocultar   H") }).clicked() {
                         actions.push(TreeAction::Hide(f.id, !f.hidden));
@@ -6073,6 +6031,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             });
             ui.menu_button(tr("⚙ Linha do tempo"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(if f.suppressed { tr("Reativar") } else { tr("Suprimir") }).clicked() {
                     actions.push(TreeAction::Suppress(f.id));
                     ui.close();
@@ -6092,6 +6051,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 });
             });
             ui.menu_button(tr("📁 Organizar"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 if free {
                     clip_menu(ui, f.id, doc, &self.multi.borrow(), actions);
                     ui.separator();
@@ -7858,6 +7818,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if let Some(e) = crate::cena_ui::no_estilo(&self.open.doc, &mut style, vp, rs) {
                     self.toasts.push((e, 0., true));
                 }
+                if self.open.doc.cena.is_none() {
+                    self.settings.acabamento.na_vista(&mut style.cena, &vp.camera);
+                }
                 // B601: com as peças explodidas, a sombra projetada cai longe de quem a fez e parece
                 // um desenho solto na base; fica só a sombra de contato
                 if self.asm.as_ref().is_some_and(|a| self.settings.bench == crate::settings::Bench::Montagem && !a.live.offsets.is_empty()) {
@@ -7899,15 +7862,36 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         },
                         None => (flt.planos_origem && d.origin_visible && !env, p.name.clone()),
                     };
-                    if !vis {
+                    // B571: o nome aparece com o plano sob o mouse ou escolhido
+                    let ele = crate::picking::Pick::Plane(match p.id {
+                        Some(id) => PlaneRef::Datum(id),
+                        None => PlaneRef::Origin(match p.name.as_str() {
+                            "XY" => OriginPlane::XY,
+                            "XZ" => OriginPlane::XZ,
+                            _ => OriginPlane::YZ,
+                        }),
+                    });
+                    let em_foco = self.hover_pick == Some(ele) || self.picks.contains(&ele) || p.id.is_some_and(|i| self.hover_item == Some(i) || self.sel == Sel::Ref(i));
+                    if !vis || !em_foco {
                         continue;
                     }
                     let f = &p.frame;
                     let at = Vec3::from(f.origin.map(|v| v as f32));
-                    let size = vp.bounds.map(|(a, b)| (b - a).max_element().max(20.) * 0.6).unwrap_or(60.);
+                    let size = 2. * crate::origem3d::meia_atual(crate::picking::plane_size(r) * if p.id.is_some() { 0.45 } else { 0.5 });
                     let corner = at + (Vec3::from(f.x.map(|v| v as f32)) + Vec3::from(f.y().map(|v| v as f32))) * size * 0.45;
                     if let Some(pos) = vp.project(rect, corner) {
                         ui.painter().text(pos, egui::Align2::LEFT_BOTTOM, &name, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), ink);
+                    }
+                }
+            }
+
+            // B571: os eixos da origem levam X, Y e Z nas pontas
+            if let Some(r) = self.result.as_ref().filter(|_| self.settings.filter.eixos && self.open.doc.origin_visible && !limpa) {
+                let h = crate::origem3d::meia_atual(crate::picking::plane_size(r) * 0.5) * 0.55;
+                let cor = crate::estilo::cor32(crate::estilo::atual().referencia.cor);
+                for (eixo, nome) in [(Vec3::X, "X"), (Vec3::Y, "Y"), (Vec3::Z, "Z")] {
+                    if let Some(pos) = vp.project(rect, eixo * h) {
+                        ui.painter_at(rect).text(pos + egui::vec2(4., -2.), egui::Align2::LEFT_BOTTOM, nome, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), cor);
                     }
                 }
             }
@@ -7920,7 +7904,12 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if let (Some(r), true) = (&self.result, self.settings.filter.rotulos) {
                 let d = &self.open.doc;
                 // B407: geometria ligada só leva rótulo (curto) quando selecionada
-                let vis = |id: Id| d.reference(id).filter(|rf| d.ref_shown(rf) != self.hidden_env).and_then(|rf| crate::rotulo_ligado::rotulo_3d(d, rf, self.sel == Sel::Ref(id) || self.multi.borrow().contains(&id)));
+                // B571: só o que está sob o mouse ou escolhido leva o nome
+                let vis = |id: Id| {
+                    let escolhido = self.sel == Sel::Ref(id) || self.multi.borrow().contains(&id);
+                    let em_foco = escolhido || self.hover_item == Some(id) || self.hover_pick == Some(crate::picking::Pick::Geo(id));
+                    d.reference(id).filter(|rf| em_foco && d.ref_shown(rf) != self.hidden_env).and_then(|rf| crate::rotulo_ligado::rotulo_3d(d, rf, escolhido))
+                };
                 for p in &r.points {
                     let Some(name) = vis(p.id).filter(|_| self.settings.filter.pontos) else { continue };
                     if let Some(pos) = vp.project(rect, Vec3::from(p.p.map(|v| v as f32))) {
@@ -8278,6 +8267,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if let Some(h) = self.hover_pick {
                     if !self.picks.contains(&h) {
                         crate::picking::draw(&painter, r, &cam, rect, &h, false);
+                    }
+                    // B571: pré-seleção com o nome junto do cursor
+                    if let Some(m) = resp.hover_pos().filter(|_| !resp.dragged()) {
+                        crate::origem3d::nome_no_cursor(ui, rect, m, &h.label(&self.open.doc));
                     }
                 }
                 if !self.picks.is_empty() {
@@ -8672,6 +8665,7 @@ pub enum AppTarget {
 /// Submenu "Aparência" com predefinições, personalizar e remover.
 fn appearance_menu(ui: &mut egui::Ui, current: Option<Appearance>, t: AppTarget, actions: &mut Vec<TreeAction>) {
     ui.menu_button(tr("🎨 Aparência"), |ui| {
+        crate::acabamento_ui::menu(ui);
         for (name, a) in APPEARANCE_PRESETS {
             let resp = ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(egui::vec2(12., 12.), egui::Sense::hover());
@@ -8688,6 +8682,7 @@ fn appearance_menu(ui: &mut egui::Ui, current: Option<Appearance>, t: AppTarget,
         let user = crate::palette::USER.lock().unwrap().clone();
         if !user.is_empty() {
             ui.menu_button(tr("Minhas cores"), |ui| {
+                crate::acabamento_ui::menu(ui);
                 for (n, c) in user {
                     if ui.button(RichText::new(format!("■ {n}")).color(Color32::from_rgb(c[0], c[1], c[2]))).clicked() {
                         let base = current.unwrap_or(APPEARANCE_PRESETS[0].1);
@@ -8923,6 +8918,7 @@ fn clip_menu(ui: &mut egui::Ui, id: Id, doc: &Document, multi: &[Id], actions: &
         ui.close();
     }
     ui.menu_button(tr("Mover para pasta"), |ui| {
+        crate::acabamento_ui::menu(ui);
         fn level(ui: &mut egui::Ui, doc: &Document, parent: Option<Id>, depth: usize, id: Id, actions: &mut Vec<TreeAction>) {
             for g in doc.folders.iter().filter(|f| f.kind == FolderKind::Geometria && f.parent == parent) {
                 if g.id != id && ui.button(format!("{}📁 {}", "   ".repeat(depth), g.name)).clicked() {
@@ -8939,6 +8935,7 @@ fn clip_menu(ui: &mut egui::Ui, id: Id, doc: &Document, multi: &[Id], actions: &
     // B24: os selecionados da árvore viram uma pasta nova, no pai escolhido (ou na raiz)
     let grupo: Vec<Id> = if multi.len() > 1 && multi.contains(&id) { multi.to_vec() } else { vec![id] };
     ui.menu_button(tr("Selecionados → nova pasta"), |ui| {
+        crate::acabamento_ui::menu(ui);
         fn pai(ui: &mut egui::Ui, doc: &Document, parent: Option<Id>, depth: usize, grupo: &[Id], actions: &mut Vec<TreeAction>) {
             for g in doc.folders.iter().filter(|f| f.kind == FolderKind::Geometria && f.parent == parent) {
                 if ui.button(format!("{}📁 {}", "   ".repeat(depth), g.name)).clicked() {
@@ -9129,6 +9126,9 @@ impl eframe::App for App {
         }
         crate::desempenho::marca("pre_avisos");
         crate::ajuda_cmd::publicar_atalhos(ctx, &self.settings.keys);
+        if !self.settings.acabamento.atalhos {
+            crate::ajuda_cmd::esquecer_atalhos(ctx);
+        }
         self.personaliza_inicio_do_quadro(ctx);
         crate::desempenho::marca("pre_atalhos");
         crate::ui_ext::definir_modo_roda(crate::ui_ext::ModoRoda::de_u8(self.settings.wheel_mode));
@@ -9141,6 +9141,7 @@ impl eframe::App for App {
             segue && crate::tela_inicial::sistema_reduz_movimento(),
         ));
         crate::ajuda_f1::definir_atraso(ctx, self.settings.atraso_dica_ms);
+        crate::acabamento_ui::aplicar(ctx, &self.settings.acabamento);
         crate::ajuda_f1::janela(ctx);
         // cores salvas: preferências ↔ paleta usada pelos painéis
         {
@@ -9820,7 +9821,7 @@ impl eframe::App for App {
         self.personaliza_fim_do_quadro(ctx);
         if self.settings != settings_before {
             crate::desempenho::settings_mudou(&settings_before, &self.settings);
-            if self.settings.theme != settings_before.theme || self.settings.theme_name != settings_before.theme_name || self.settings.ui_scale != settings_before.ui_scale || self.settings.animacoes != settings_before.animacoes || self.settings.acessibilidade != settings_before.acessibilidade {
+            if self.settings.acabamento != settings_before.acabamento || self.settings.theme != settings_before.theme || self.settings.theme_name != settings_before.theme_name || self.settings.ui_scale != settings_before.ui_scale || self.settings.animacoes != settings_before.animacoes || self.settings.acessibilidade != settings_before.acessibilidade {
                 self.settings.apply(ctx);
             }
             if let Some(v) = self.viewport.as_mut() {
@@ -9839,6 +9840,14 @@ impl eframe::App for App {
         // o conjunto aceso é refeito aqui: um Concluir clicado neste quadro já saiu dele
         if !sem_correcao_b608() {
             self.atualizar_conjunto();
+        }
+        // B571: planos e eixos da origem com tamanho mínimo na tela
+        if let (Some(v), Some(r)) = (self.viewport.as_ref(), self.result.as_ref()) {
+            let altura = ctx.content_rect().height();
+            if crate::origem3d::atualizar(&v.camera, altura, crate::picking::plane_size(r) * 0.5) {
+                self.scene_dirty = true;
+                ctx.request_repaint();
+            }
         }
         if self.scene_dirty && !esperando_vista {
             self.ultimos_realces = self.realces_3d();

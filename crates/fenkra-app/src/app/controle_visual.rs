@@ -76,6 +76,7 @@ impl App {
             ui.radio_value(&mut self.settings.display, m, m.label());
         }
         ui.menu_button(tr("Análise"), |ui| {
+            crate::acabamento_ui::menu(ui);
             for m in crate::render::DisplayMode::ALL.into_iter().filter(|m| m.e_analise()) {
                 ui.radio_value(&mut self.settings.display, m, m.label());
             }

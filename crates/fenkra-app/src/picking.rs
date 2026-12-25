@@ -354,7 +354,7 @@ pub fn plano_primeiro(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: R
         }
         let hit = o + d * t - po;
         let (x, y) = (Vec3::from(fr.x.map(|v| v as f32)), Vec3::from(fr.y().map(|v| v as f32)));
-        let h = size * if pl.id.is_some() { 0.45 } else { 0.5 };
+        let h = crate::origem3d::meia_atual(size * if pl.id.is_some() { 0.45 } else { 0.5 });
         if hit.dot(x).abs() <= h && hit.dot(y).abs() <= h && best.is_none_or(|(bt, _)| t < bt) {
             let pr = match pl.id {
                 Some(id) => PlaneRef::Datum(id),
@@ -620,7 +620,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
             }
             let hit = o + d * t - po;
             let (x, y) = (Vec3::from(fr.x.map(|v| v as f32)), Vec3::from(fr.y().map(|v| v as f32)));
-            let h = size * if pl.id.is_some() { 0.45 } else { 0.5 };
+            let h = crate::origem3d::meia_atual(size * if pl.id.is_some() { 0.45 } else { 0.5 });
             if hit.dot(x).abs() <= h && hit.dot(y).abs() <= h && best.is_none_or(|(bt, _)| t < bt) {
                 let pr = match pl.id {
                     Some(id) => PlaneRef::Datum(id),
@@ -988,7 +988,7 @@ pub fn draw(painter: &egui::Painter, r: &RecomputeResult, cam: &Camera, rect: Re
                 let fr = &pl.frame;
                 let o = Vec3::from(fr.origin.map(|v| v as f32));
                 let (x, y) = (Vec3::from(fr.x.map(|v| v as f32)), Vec3::from(fr.y().map(|v| v as f32)));
-                let h = size * if pl.id.is_some() { 0.45 } else { 0.5 };
+                let h = crate::origem3d::meia_atual(size * if pl.id.is_some() { 0.45 } else { 0.5 });
                 let c: Vec<Pos2> = [x + y, x - y, -x - y, -x + y].iter().filter_map(|k| cam.project(rect, o + *k * h)).collect();
                 if c.len() == 4 {
                     painter.add(egui::Shape::convex_polygon(c.clone(), crate::realce::cor_do_veu(e, Entidade::Plano), Stroke::NONE));

@@ -183,7 +183,7 @@ pub fn draw(ui: &egui::Ui, doc: &Document, r: &RecomputeResult, cam: &Camera, re
     let papel = crate::estilo::atual().referencia.cor;
     let e = crate::estilo::etiqueta_atual(papel);
     let col = crate::estilo::cor32(papel);
-    for (p, label, hl) in inputs(doc, r, id) {
+    for (k, (p, label, hl)) in inputs(doc, r, id).into_iter().enumerate() {
         if let Some(h) = hl {
             crate::picking::draw(&painter, r, cam, rect, &crate::picking::Pick::Geo(h), true);
         }
@@ -192,6 +192,11 @@ pub fn draw(ui: &egui::Ui, doc: &Document, r: &RecomputeResult, cam: &Camera, re
             continue;
         }
         painter.circle_filled(s, 4., col);
+        // com muitas entradas e alças, o nome aparece quando o mouse chega perto do ponto
+        let chave = egui::Id::unique(("papel_rotulo", id.0, k));
+        if !crate::etiquetas3d::visivel(ui, chave, s, false, false, 0) {
+            continue;
+        }
         let g = painter.layout_no_wrap(label, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), e.texto);
         let at: Pos2 = s + egui::vec2(16., -36.);
         // a mesma lista dos rótulos das alças: nenhum cobre o outro
@@ -200,6 +205,7 @@ pub fn draw(ui: &egui::Ui, doc: &Document, r: &RecomputeResult, cam: &Camera, re
         painter.rect_filled(caixa, 4., e.fundo);
         painter.rect_stroke(caixa, 4., Stroke::new(1., e.borda), egui::StrokeKind::Inside);
         painter.galley(egui::pos2(caixa.min.x + 8., caixa.center().y - g.size().y / 2.), g, e.texto);
+        crate::etiquetas3d::posta(ui, chave, caixa);
     }
 }
 

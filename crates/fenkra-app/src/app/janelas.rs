@@ -187,6 +187,7 @@ impl App {
         let abertos = self.arquivos_abertos();
         let outros: Vec<PathBuf> = self.settings.recent_files.iter().map(PathBuf::from).filter(|p| p.exists() && Some(p) != atual.as_ref()).take(12).collect();
         ui.menu_button(tr("Abrir recente"), |ui| {
+            crate::acabamento_ui::menu(ui);
             if outros.is_empty() {
                 crate::arabesco::vazio_com_texto(ui, RichText::new(tr("Nenhum outro documento recente.")).weak());
             }
@@ -199,6 +200,7 @@ impl App {
             }
         });
         ui.menu_button(tr("Abrir em nova janela"), |ui| {
+            crate::acabamento_ui::menu(ui);
             let mut lista: Vec<PathBuf> = atual.iter().cloned().collect();
             lista.extend(abertos.iter().filter(|p| !lista.contains(p)).cloned().collect::<Vec<_>>());
             lista.extend(outros.iter().filter(|p| !abertos.contains(p)).cloned());

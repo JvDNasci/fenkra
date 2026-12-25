@@ -141,6 +141,7 @@ impl App {
                     self.settings.abrir_barra(b, aberta);
                 }
                 ui.menu_button(RichText::new("⋯").weak(), |ui| {
+                    crate::acabamento_ui::menu(ui);
                     for d in Dock::ALL {
                         if ui.radio(doca == d, d.label()).clicked() {
                             self.settings.mover_barra(b, d);

@@ -66,10 +66,11 @@ impl Forma {
         let borda = Stroke::new(1., Color32::from_black_alpha(120));
         let traco = Stroke::new(esp, cor);
         match self {
-            Forma::Seta => vec![
-                Shape::convex_polygon(vec![centro + d * 14., centro + n * 7., centro - n * 7.], cor, borda),
-                Shape::circle_stroke(centro, PEGA / 2., traco),
-            ],
+            Forma::Seta => {
+                let mut s = crate::seta3d::cone(centro, d, cor, 1.);
+                s.push(Shape::circle_stroke(centro, PEGA / 2., Stroke::new(esp, cor.gamma_multiply(0.45))));
+                s
+            }
             Forma::Anel => vec![Shape::circle_stroke(centro, 9., traco), Shape::circle_filled(centro, 4., cor)],
             Forma::Plano => {
                 let h = 7.;

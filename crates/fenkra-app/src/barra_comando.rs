@@ -46,6 +46,15 @@ pub fn desenhar(ui: &mut egui::Ui, cancela: bool, continua: bool) -> Option<Acao
     let mut acao = None;
     egui::Frame::NONE.fill(ui.visuals().faint_bg_color).inner_margin(6.).corner_radius(ui.visuals().widgets.noninteractive.corner_radius).show(ui, |ui| {
         ui.set_width(ui.available_width());
+        // coluna estreita: o Excluir desce para a linha dele, em vez de quebrar letra a letra
+        let cabe = ui.available_width() >= 280.;
+        let excluir = |ui: &mut egui::Ui, acao: &mut Option<Acao>| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if discreto(ui, tr("🗑 Excluir").to_string(), 0.).on_hover_text(tr("Del")).clicked() {
+                    *acao = Some(Acao::Excluir);
+                }
+            });
+        };
         ui.horizontal(|ui| {
             if botao_principal(ui, tr("✔ Concluir").to_string(), 100.).on_hover_text(tr("Enter")).clicked() {
                 acao = Some(Acao::Concluir);
@@ -53,12 +62,13 @@ pub fn desenhar(ui: &mut egui::Ui, cancela: bool, continua: bool) -> Option<Acao
             if cancela && discreto(ui, tr("✖ Cancelar").to_string(), 88.).on_hover_text(tr("Esc")).clicked() {
                 acao = Some(Acao::Cancelar);
             }
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if discreto(ui, tr("🗑 Excluir").to_string(), 0.).on_hover_text(tr("Del")).clicked() {
-                    acao = Some(Acao::Excluir);
-                }
-            });
+            if cabe {
+                excluir(ui, &mut acao);
+            }
         });
+        if !cabe {
+            ui.horizontal(|ui| excluir(ui, &mut acao));
+        }
         // B20: repete o comando com os mesmos valores para a próxima escolha
         if continua && discreto(ui, tr("↻ Aplicar e continuar").to_string(), 90.).on_hover_text(tr("Conclui este comando e abre outro igual, com os mesmos valores, para a próxima escolha.  Ctrl+Enter")).clicked() {
             acao = Some(Acao::Continuar);

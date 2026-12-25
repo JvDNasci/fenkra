@@ -37,6 +37,10 @@ pub fn member_panel(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut StructMem
     tubo_dobrado_ui(ui, doc, me, m, vars);
     section(ui, "Ancoragem e orientação");
     crate::st_painel::ancoragem(ui, m, vars);
+    ui.checkbox(&mut m.mirror, tr("Espelhar a seção")).on_hover_text(tr("Inverte a seção de lado (perfis U, L e T): o contorno vira imagem no espelho em torno do eixo vertical da seção."));
+    if ui.button(format!("∥ {}", tr("Alinhar à aresta"))).on_hover_text(tr("Gira a seção para o eixo X dela ficar paralelo à aresta selecionada no 3D. Selecione uma aresta e clique.")).clicked() {
+        ui.ctx().data_mut(|d| d.insert_temp(crate::st_alcas::pedido_de_alinhar(), me));
+    }
     expr(ui, "Rotação", &mut m.angle, vars, "°");
     expr(ui, "Deslocamento X", &mut m.off_x, vars, "mm");
     expr(ui, "Deslocamento Y", &mut m.off_y, vars, "mm");

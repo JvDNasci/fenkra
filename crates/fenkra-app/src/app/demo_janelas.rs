@@ -33,6 +33,10 @@ impl App {
             }
             return;
         }
+        if matches!(nome.as_str(), "aparencia3d" | "menus") {
+            self.demo_acabamento(ctx, &nome);
+            return;
+        }
         if ctx.input(|i| i.time) < 2. || FEITO.swap(true, std::sync::atomic::Ordering::Relaxed) {
             return;
         }
