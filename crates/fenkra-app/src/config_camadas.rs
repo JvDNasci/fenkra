@@ -102,6 +102,7 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("user_profiles", Sessao),
     ("bench", Sessao),
     ("auto_update", Interface),
+    ("previa_automatica", Interface),
     ("historico_mb", Maquina),
     ("editor_left", Interface),
     ("sketch_in_geometry", Interface),

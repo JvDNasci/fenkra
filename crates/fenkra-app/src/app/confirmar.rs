@@ -164,7 +164,7 @@ impl App {
         }
     }
 
-    /// Abaixo da barra do comando: a correção do erro (B500).
+    /// Abaixo da barra do comando: a correção do erro (B500) e as opções da prévia (B487).
     pub(super) fn opcoes_do_calculo(&mut self, ui: &mut egui::Ui) {
         let Some(id) = self.session.as_ref().map(|s| s.id) else { return };
         let Some(kind) = self.open.doc.feature(id).map(|f| f.kind.clone()) else { return };
@@ -180,6 +180,25 @@ impl App {
         if let (Some(novo), Some(f)) = (aplicar, self.open.doc.feature_mut(id)) {
             f.kind = novo;
         }
+        let (mut atualizar, mut inteiro) = (false, false);
+        ui.horizontal_wrapped(|ui| {
+            ui.checkbox(&mut self.settings.previa_automatica, tr("Prévia automática")).on_hover_text(tr("Refaz a prévia a cada mudança de campo; desligada, só pelo botão"));
+            if !self.settings.previa_automatica && !self.calculando() && self.needs_recompute() {
+                atualizar = ui.button(tr("⟳ Atualizar prévia")).clicked();
+            }
+            if self.tem_previa_leve(id) && self.leve_da_sessao().is_some() {
+                inteiro = ui.button(tr("Ver resultado completo")).on_hover_text(tr("Calcula a peça pronta sem fechar o comando")).clicked();
+            }
+        });
+        if inteiro {
+            let doc = self.open.doc.clone();
+            if let Some(s) = self.session.as_mut() {
+                s.inteiro = Some(doc);
+            }
+        }
+        if inteiro || atualizar {
+            self.request_recompute();
+        }
     }
 }
 
@@ -188,6 +207,11 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Calculando o comando…", "Calculating the command…"),
     ("✖ Voltar à edição", "✖ Back to editing"),
     ("O comando não fechou. Veja a mensagem no painel.", "The command did not complete. See the message in the panel."),
+    ("Prévia automática", "Automatic preview"),
+    ("Refaz a prévia a cada mudança de campo; desligada, só pelo botão", "Rebuilds the preview on every field change; when off, only with the button"),
+    ("⟳ Atualizar prévia", "⟳ Update preview"),
+    ("Ver resultado completo", "Show full result"),
+    ("Calcula a peça pronta sem fechar o comando", "Calculates the finished part without closing the command"),
 ];
 
 #[cfg(test)]
@@ -229,6 +253,7 @@ mod testes {
 
     fn abrir(k: FeatureKind) -> (Cena, Id) {
         let mut c = Cena::nova();
+        c.app.settings.previa_automatica = true;
         c.app.load_doc_pub(bloco(), None);
         c.app.request_recompute();
         esperar(&mut c);
@@ -342,5 +367,25 @@ mod testes {
             c.app.confirmar_sessao();
             assert!(!c.app.confirmando() && c.app.session.is_some());
         }
+    }
+
+    #[test]
+    fn sem_previa_automatica_o_campo_nao_recalcula_e_o_concluir_calcula() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let (mut c, id) = abrir(filete("3"));
+        c.app.settings.previa_automatica = false;
+        let antes = c.app.gen_sent;
+        c.app.open.doc.feature_mut(id).unwrap().kind = filete("4");
+        c.passo(vec![]);
+        c.passo(vec![]);
+        assert_eq!(c.app.gen_sent, antes, "só pelo botão");
+        c.app.confirmar_sessao();
+        esperar(&mut c);
+        assert!(c.app.session.is_none());
+        let esperado = 24000. - (1. - std::f64::consts::FRAC_PI_4) * 16. * 40.;
+        assert!((volume(&c) - esperado).abs() < 1., "{}", volume(&c));
     }
 }

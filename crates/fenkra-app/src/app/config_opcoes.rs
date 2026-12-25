@@ -1117,6 +1117,8 @@ pub(crate) mod testes {
         "flanged_holes", "macro_src", "leve_anterior",
         // ligada e desligada pelo modo leve; nunca teve controle próprio
         "animacoes", "sugestao_leve_vista", "curso", "barra_fixos", "janela_config",
+        // caixa no painel do comando aberto
+        "previa_automatica",
     ];
 
     #[test]

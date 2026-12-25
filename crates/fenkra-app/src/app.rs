@@ -3406,7 +3406,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         // B537: forma convertida abre na gaiola (o retrato de antes fica no snapshot, para o Cancelar)
         crate::forma_ui::ao_abrir(self, id);
         // rosca modelada aberta para edição: refaz já na versão leve (só linhas), sem esperar a primeira alteração
-        if self.open.doc.feature(id).is_some_and(|f| fenkra_solidos::rosca_furo::modelada(&f.kind) || fenkra_solidos::previa_leve::cobre(&f.kind)) {
+        if self.settings.previa_automatica && self.open.doc.feature(id).is_some_and(|f| fenkra_solidos::rosca_furo::modelada(&f.kind) || fenkra_solidos::previa_leve::cobre(&f.kind)) {
             self.request_recompute();
         }
         self.reframe_pending = true;
@@ -9701,7 +9701,9 @@ impl eframe::App for App {
         // com um comando aberto calcula sempre: a prévia é o motivo de ele estar aberto, e o cálculo
         // fica no fio de trás, então o modo manual não ganha nada em segurar
         let automatica = self.settings.auto_update && self.open.doc.atualizacao == ModoAtualizacao::Automatica;
-        if (automatica || self.session.is_some()) && self.open.frozen.is_none() && self.needs_recompute() {
+        // B487: com a prévia automática desligada, o comando aberto só calcula pelo botão e no Concluir
+        let segura = self.session.is_some() && !self.confirmando() && !self.settings.previa_automatica;
+        if (automatica || self.session.is_some()) && !segura && self.open.frozen.is_none() && self.needs_recompute() {
             self.request_recompute();
         }
         crate::desempenho::marca("recompute");
