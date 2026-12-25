@@ -38,7 +38,7 @@ fn sem_args() -> Value {
 }
 
 fn e_entre() -> Value {
-    json!({ "type": "array", "description": "cotas entre pontos por identificador, como eixo:Pilar A, chumbador:Base#1, furo:Furos#2, inicio:Viga#1, canto:Placa#3, ponto:Esboço 1#12", "items": { "type": "object", "properties": { "de": { "type": "string" }, "para": { "type": "string" }, "tipo": { "enum": ["horizontal", "vertical", "alinhada"] }, "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "planificada", "auxiliar"] } }, "required": ["de", "para"] } })
+    json!({ "type": "array", "description": "cotas entre pontos por identificador, como eixo:Pilar A, chumbador:Base#1, furo:Furos#2, inicio:Viga#1, canto:Placa#3, ponto:Esboço 1#12; na montagem o componente vem antes do objeto: furo:Placa A/Furos#1", "items": { "type": "object", "properties": { "de": { "type": "string" }, "para": { "type": "string" }, "tipo": { "enum": ["horizontal", "vertical", "alinhada"] }, "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "planificada", "auxiliar"] } }, "required": ["de", "para"] } })
 }
 
 fn e_cotar() -> Value {

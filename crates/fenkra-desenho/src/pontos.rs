@@ -5,14 +5,21 @@
 //!
 //! Identificadores: `eixo:Pilar A`, `inicio:Viga#2`, `fim:Viga#2`, `furo:Furos#3` (também nos furos da
 //! placa de extremidade), `chumbador:Base#1`, `canto:Placa#1`, `ponto:Esboço 1#12`.
+//!
+//! Na montagem o mesmo identificador leva o componente antes do objeto: `furo:Placa A/Furos#1`; em
+//! subconjunto, o caminho inteiro (`eixo:Conjunto/Coluna/Pilar A`).
 
 use crate::source::{Model, Models};
 use crate::{arranjo, geometria, layout, Dim, DimKind, Drawing, Source, V2, V3};
 use fenkra_core::{Document, FeatureKind, Id};
+use fenkra_montagem::load::{full_path, PartCache};
+use fenkra_montagem::view::shown;
+use fenkra_montagem::{Assembly, NodeKind, Placement};
 use fenkra_solidos::StructItem;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// Que ponto do objeto.
@@ -57,14 +64,31 @@ pub struct RefPonto {
     /// quantos pontos o objeto tinha na escolha: se mudar, o número já não garante o mesmo ponto
     #[serde(default)]
     pub total: usize,
+    /// na montagem, os ids dos componentes do topo até a peça (0 = sobra; em vista de peça, tudo 0)
+    #[serde(default)]
+    pub comp: Componentes,
 }
+
+/// Caminho de um componente: até quatro níveis de subconjunto.
+pub type Componentes = [u64; 4];
 
 /// Pontos de uma peça, calculados uma vez por carga.
 #[derive(Default)]
 pub struct Indice {
     pontos: HashMap<(Parte, Id), Vec<(u64, V3)>>,
     nomes: Vec<(Id, String)>,
+    /// montagem: os pontos são os das peças, cada um no lugar do componente
+    componentes: Vec<Componente>,
 }
+
+struct Componente {
+    chave: Componentes,
+    nome: String,
+    lugar: Placement,
+    peca: Arc<Indice>,
+}
+
+type Lidas = HashMap<(PathBuf, String), Arc<Indice>>;
 
 impl Indice {
     pub fn novo(doc: &Document) -> Indice {
@@ -84,6 +108,57 @@ impl Indice {
         }
         ix.esbocos(doc);
         ix
+    }
+
+    /// Índice de uma montagem. Fica de fora o componente escondido, o que não é peça do programa e
+    /// o subconjunto posto em posição flexível.
+    fn montagem(parts: &mut PartCache, a: &Assembly, dir: Option<&Path>, ocultos: &[u64]) -> Indice {
+        let mut ix = Indice::default();
+        ix.entrar(parts, a, dir, ocultos, ([0; 4], 0, String::new(), Placement::default()), &mut Lidas::new());
+        ix
+    }
+
+    fn entrar(&mut self, parts: &mut PartCache, a: &Assembly, dir: Option<&Path>, ocultos: &[u64], acima: (Componentes, usize, String, Placement), lidas: &mut Lidas) {
+        let (chave, nivel, prefixo, base) = acima;
+        for n in &a.nodes {
+            if nivel >= chave.len() || !shown(a, n.id) || (nivel == 0 && ocultos.contains(&n.id.0)) {
+                continue;
+            }
+            let mut chave = chave;
+            chave[nivel] = n.id.0;
+            let nome = format!("{prefixo}{}", n.name);
+            let lugar = base.then(&n.placement);
+            match &n.kind {
+                NodeKind::Group => {}
+                NodeKind::Part { path } => {
+                    let arquivo = full_path(dir, path);
+                    let config = a.config_de(n.id).to_string();
+                    let onde = (arquivo.clone(), config.clone());
+                    let peca = match lidas.get(&onde) {
+                        Some(x) => x.clone(),
+                        None => {
+                            let Ok(doc) = parts.documento(&arquivo) else { continue };
+                            let peca = if config.is_empty() {
+                                Indice::novo(doc)
+                            } else {
+                                let Ok(doc) = doc.com_configuracao(&config) else { continue };
+                                Indice::novo(&doc)
+                            };
+                            lidas.entry(onde).or_insert(Arc::new(peca)).clone()
+                        }
+                    };
+                    self.componentes.push(Componente { chave, nome, lugar, peca });
+                }
+                NodeKind::SubAssembly { path } => {
+                    if !a.flex_de(n.id).is_empty() {
+                        continue;
+                    }
+                    let arquivo = full_path(dir, path);
+                    let Some(sub) = std::fs::read_to_string(&arquivo).ok().and_then(|t| Assembly::from_json(&t).ok()) else { continue };
+                    self.entrar(parts, &sub, arquivo.parent(), ocultos, (chave, nivel + 1, format!("{nome}/"), lugar), lidas);
+                }
+            }
+        }
     }
 
     fn estrutura(&mut self, doc: &Document) {
@@ -146,6 +221,16 @@ impl Indice {
 
     /// Identificadores da peça, com a posição em mm.
     pub fn listar(&self) -> Vec<(String, V3)> {
+        if !self.componentes.is_empty() {
+            let mut out = vec![];
+            for c in &self.componentes {
+                for (id, q) in c.peca.listar() {
+                    let Some((parte, resto)) = id.split_once(':') else { continue };
+                    out.push((format!("{parte}:{}/{resto}", c.nome), c.lugar.point(q)));
+                }
+            }
+            return out;
+        }
         let mut chaves: Vec<&(Parte, Id)> = self.pontos.keys().collect();
         chaves.sort_by_key(|k| (k.1, k.0.nome()));
         chaves.iter().flat_map(|k| self.pontos[*k].iter().map(move |(n, q)| (format!("{}:{}#{n}", k.0.nome(), self.nome(k.1)), *q))).collect()
@@ -156,6 +241,16 @@ impl Indice {
         let formato = || format!("ponto '{texto}': use parte:objeto#número, com parte furo, chumbador, eixo, inicio, fim, canto ou ponto");
         let (parte, resto) = texto.split_once(':').ok_or_else(formato)?;
         let parte = Parte::TODAS.iter().find(|x| x.1 == parte.trim()).map(|x| x.0).ok_or_else(formato)?;
+        if !self.componentes.is_empty() {
+            // o nome mais comprido que casa: um subconjunto e uma peça dele começam igual
+            let achado = self.componentes.iter().filter_map(|c| Some((c, resto.trim().strip_prefix(c.nome.as_str())?.strip_prefix('/')?))).max_by_key(|x| x.0.nome.len());
+            let Some((c, objeto)) = achado else {
+                let nomes: Vec<&str> = self.componentes.iter().map(|c| c.nome.as_str()).collect();
+                return Err(format!("ponto '{texto}': na montagem use parte:componente/objeto#número; os componentes são: {}", nomes.join(", ")));
+            };
+            let r = c.peca.ler(&format!("{}:{objeto}", parte.nome())).map_err(|e| format!("componente '{}': {e}", c.nome))?;
+            return Ok(RefPonto { comp: c.chave, ..r });
+        }
         let (nome, n) = match resto.rsplit_once('#').and_then(|(a, b)| Some((a, b.trim().parse::<u64>().ok()?))) {
             Some((a, b)) => (a.trim(), Some(b)),
             None => (resto.trim(), None),
@@ -171,13 +266,20 @@ impl Indice {
             None if lista.len() == 1 => lista[0].0,
             None => return Err(format!("ponto '{texto}': '{nome}' tem {} pontos desse tipo; escolha com #número", lista.len())),
         };
-        let r = RefPonto { parte, feature, n, total: if parte == Parte::Esboco { 0 } else { lista.len() } };
+        let r = RefPonto { parte, feature, n, total: if parte == Parte::Esboco { 0 } else { lista.len() }, comp: [0; 4] };
         self.ponto(&r)?;
         Ok(r)
     }
 
     /// Onde o ponto está agora, no modelo.
     pub fn ponto(&self, r: &RefPonto) -> Result<V3, String> {
+        if r.comp != [0; 4] || !self.componentes.is_empty() {
+            let Some(c) = self.componentes.iter().find(|c| c.chave == r.comp) else {
+                return Err("o ponto da cota sumiu: o componente não está mais visível na montagem".into());
+            };
+            let q = c.peca.ponto(&RefPonto { comp: [0; 4], ..*r }).map_err(|e| format!("componente '{}': {e}", c.nome))?;
+            return Ok(c.lugar.point(q));
+        }
         let nome = self.nome(r.feature);
         let Some(lista) = self.pontos.get(&(r.parte, r.feature)) else {
             return Err(format!("o ponto da cota sumiu: '{nome}' não existe mais ou está desativado"));
@@ -192,10 +294,18 @@ impl Indice {
 /// Índice da origem de uma vista.
 pub fn indice(m: &mut Models, fonte: &Source) -> Result<Arc<Indice>, String> {
     let l = m.load(fonte);
-    match &l.model {
-        Model::Part(doc) => Ok(l.pontos.get_or_init(|| Arc::new(Indice::novo(doc))).clone()),
-        Model::Asm(_) => Err("cota por identificador ainda só vale para vista de peça, não de montagem".into()),
+    if let Some(ix) = l.pontos.get() {
+        return Ok(ix.clone());
     }
+    let a = match &l.model {
+        Model::Part(doc) => return Ok(l.pontos.get_or_init(|| Arc::new(Indice::novo(doc))).clone()),
+        Model::Asm(a) => (**a).clone(),
+    };
+    // o estado de exibição muda o lugar dos componentes na vista: os pontos vão junto
+    let a = a.display_states.iter().find(|s| s.name == fonte.display_state).map_or_else(|| a.clone(), |st| a.with_state(st));
+    let arquivo = m.full(&fonte.path);
+    let ix = Arc::new(Indice::montagem(&mut m.parts, &a, arquivo.parent(), &fonte.hidden));
+    Ok(m.load(fonte).pontos.get_or_init(|| ix).clone())
 }
 
 /// A cota com as âncoras de agora. Sem identificadores, ela mesma. Se um ponto sumiu, fica onde
