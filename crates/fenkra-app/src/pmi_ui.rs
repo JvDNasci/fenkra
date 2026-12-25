@@ -1367,7 +1367,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
     let cands = if ghost.is_some() || list(app).iter().any(|p| p.targets.iter().any(Option::is_some)) { candidates(&ctx, r) } else { Default::default() };
     let mut all: Vec<&Pmi> = list(app).iter().filter(|p| p.visible).chain(ghost.iter()).collect();
     // balões por último: o fundo deles fica por cima das linhas de cota e o número não sai riscado
-    all.sort_by_key(|p| matches!(p.kind, PmiKind::Balloon { .. }));
+    all.sort_by_key(|p| matches!(p.kind, PmiKind::Balloon { .. }) || !matches!(p.style.frame, PmiFrame::Padrao | PmiFrame::Nenhuma));
     // B405: rótulos que caem uns sobre os outros descem até se lerem (só na tela)
     let mem_id = egui::Id::new("pmi_sobrepoe");
     let mut mem: crate::pmi_sobrepoe::Memoria = ctx.data(|d| d.get_temp(mem_id)).unwrap_or_default();
@@ -1485,10 +1485,13 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         let on_plane = |o: Vec3, x: Vec3, y: Vec3, draw: &dyn Fn(&Cv, &Pen) -> Rect| -> Option<Rect> {
             let cv = Cv::new(&painter);
             let ppen = pen.on_plane();
-            draw(&cv, &ppen);
+            let quadro = draw(&cv, &ppen);
+            // o consultor desenha o selo dele no mesmo plano, encostado no quadro
+            ctx.data_mut(|d| d.insert_temp(crate::pmi_consultor_3d::chave_no_plano(pm.id), crate::pmi_consultor_3d::NoPlano { o, x, y, quadro, alto: ppen.size * 1.7 }));
             cv.flush_mapped(|q| cam.project(rect, o + x * (q.x / 10.) - y * (q.y / 10.)))
         };
         let mut deslocavel = false;
+        ctx.data_mut(|d| d.remove::<crate::pmi_consultor_3d::NoPlano>(crate::pmi_consultor_3d::chave_no_plano(pm.id)));
         let rect_lbl = match &pm.kind {
             k if k.is_linear_like() && a.len() >= 2 => {
                 // linhas de chamada e linha de cota afastadas pelo deslocamento

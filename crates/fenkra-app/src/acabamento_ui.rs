@@ -140,6 +140,16 @@ pub fn menu(ui: &mut egui::Ui) {
     ui.set_min_width(220.);
 }
 
+/// Item cujo texto traz o atalho depois de três espaços: o atalho vai alinhado à direita.
+pub fn com_atalho(ui: &mut egui::Ui, texto: &str) -> egui::Response {
+    let (nome, atalho) = texto.split_once("   ").unwrap_or((texto, ""));
+    let mut b = egui::Button::new(nome);
+    if !atalho.is_empty() {
+        b = b.shortcut_text(atalho.trim());
+    }
+    ui.add(b)
+}
+
 /// Item de menu: coluna do ícone (vazia quando não há, para os nomes alinharem) e atalho à direita.
 pub fn item(ui: &mut egui::Ui, icone: Option<&str>, rotulo: impl Into<String>, atalho: &str, ligado: bool) -> egui::Response {
     let mut img = egui::Image::new(crate::icons::get(icone.unwrap_or("salvar"))).fit_to_exact_size(egui::vec2(16., 16.));

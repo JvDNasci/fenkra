@@ -10,7 +10,7 @@
 use crate::app::{App, Sel};
 use crate::i18n::tr;
 use crate::render::Camera;
-use eframe::egui::{self, Pos2, Rect, RichText, Stroke};
+use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke};
 use fenkra_core::gdt::{consultar, Achado, Gravidade, Norma};
 use fenkra_core::pmi::{Pmi, PmiKind};
 use fenkra_core::Id;
@@ -60,6 +60,31 @@ fn v3(p: [f64; 3]) -> Vec3 {
     Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)
 }
 
+/// Onde um quadro deitado num plano foi desenhado: origem, eixos, retângulo local e altura de casa.
+#[derive(Clone, Copy)]
+pub struct NoPlano {
+    pub o: Vec3,
+    pub x: Vec3,
+    pub y: Vec3,
+    pub quadro: Rect,
+    pub alto: f32,
+}
+
+pub fn chave_no_plano(id: Id) -> egui::Id {
+    egui::Id::unique(("pmi_no_plano", id.0))
+}
+
+/// Selo recolhido como mais uma casa do quadro, no plano dele. Devolve o retângulo na tela.
+fn selo_no_plano(painter: &egui::Painter, cam: &Camera, rect: Rect, q: NoPlano, texto: String, cor: Color32, fundo: Color32) -> Option<Rect> {
+    let cv = crate::pmi_draw::Cv::new(painter);
+    let alto = q.alto.min(q.quadro.height());
+    let casa = Rect::from_min_size(q.quadro.right_top(), egui::vec2(alto * 1.6, alto));
+    cv.rect_filled(casa, 0., fundo);
+    cv.rect_stroke(casa, 0., Stroke::new(alto * 0.08, cor), egui::StrokeKind::Inside);
+    cv.text(casa.center(), egui::Align2::CENTER_CENTER, &texto, egui::FontId::proportional(alto * 0.6), cor);
+    cv.flush_mapped(|v| cam.project(rect, q.o + q.x * (v.x / 10.) - q.y * (v.y / 10.)))
+}
+
 /// Desenha as etiquetas e trata clique, realce e correção.
 pub fn etiquetas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
     let lista: Vec<Pmi> = crate::pmi_ui::list(app).iter().filter(|p| p.visible).cloned().collect();
@@ -91,9 +116,20 @@ pub fn etiquetas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         // recolhida na marca; abre com o mouse perto ou com a anotação escolhida
         let id_aberta = egui::Id::unique(("pmi_consultor_aberta", id.0));
         let antes: Option<Rect> = ui.ctx().data(|d| d.get_temp(id_aberta));
-        let marca_r = Rect::from_min_size(pos, egui::vec2(34., 22.));
+        let plano: Option<NoPlano> = ui.ctx().data(|d| d.get_temp(chave_no_plano(id)));
+        let selo = plano.and_then(|q| selo_no_plano(&painter, cam, rect, q, format!("{marca} {n}"), cor, ui.visuals().panel_fill));
+        let pos = selo.map_or(pos, |s| s.right_top() + egui::vec2(4., 0.));
+        let marca_r = selo.unwrap_or_else(|| Rect::from_min_size(pos, egui::vec2(34., 22.)));
         let mouse = ui.input(|i| i.pointer.latest_pos());
-        let aberta = app.pmi_focus == Some(id) || mouse.is_some_and(|m| antes.unwrap_or(marca_r).expand(8.).contains(m));
+        let aberta = app.pmi_focus == Some(id) || mouse.is_some_and(|m| marca_r.expand(8.).contains(m) || antes.is_some_and(|r| r.expand(8.).contains(m)));
+        // recolhido e no plano: o próprio selo desenhado é o botão
+        if let (false, Some(s)) = (aberta, selo) {
+            ui.ctx().data_mut(|d| d.remove::<Rect>(id_aberta));
+            if ui.interact(s, egui::Id::unique(("pmi_consultor_selo", id.0)), egui::Sense::click()).clicked() {
+                enquadrar = Some(id);
+            }
+            continue;
+        }
         let area = egui::Area::new(egui::Id::new(("pmi_consultor_etiqueta", id.0))).order(egui::Order::Middle).fixed_pos(pos).constrain_to(rect);
         let r = area.show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.2, cor)).show(ui, |ui| {

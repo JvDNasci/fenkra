@@ -1302,7 +1302,10 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
         }
         if st.tool.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() && st.carimbo.editando.is_none() {
             let item = st.ctx_item;
-            resp.context_menu(|ui| ctx_menu(ui, st, item));
+            resp.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
+                ctx_menu(ui, st, item)
+            });
         }
         // folha e escala no rodapé
         let info = format!("{} — {} {}   ·   {}: {:.0}%", st.d.name, st.d.sheet(st.sheet).map(|s| s.name.clone()).unwrap_or_default(), st.d.sheet(st.sheet).map(|s| s.format.label()).unwrap_or(""), tr("zoom"), z / 3.78 * 100.);
@@ -1956,7 +1959,10 @@ fn tree_row(ui: &mut egui::Ui, st: &mut DwgState, sid: Id, id: Id, text: String,
             }
             st.sheet = sid;
         }
-        r.context_menu(|ui| ctx_menu(ui, st, Some(id)));
+        r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
+                ctx_menu(ui, st, Some(id))
+            });
     });
 }
 

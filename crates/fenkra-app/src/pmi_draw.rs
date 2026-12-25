@@ -361,6 +361,8 @@ impl Pen {
         let paths = frame.paths(r.left() as f64, r.top() as f64, r.right() as f64, r.bottom() as f64);
         let mut bb = r;
         if let Some(f) = fill {
+            // moldura pedida (balão, quadro): fundo opaco, para nenhuma linha passar por trás do número
+            let f = if frame != PmiFrame::Nenhuma { f.to_opaque() } else { f };
             match paths.iter().find(|x| x.1) {
                 Some((pts, _)) => {
                     p.add(egui::Shape::convex_polygon(to_pos(pts), f, Stroke::NONE));

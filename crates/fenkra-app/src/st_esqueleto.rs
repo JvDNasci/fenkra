@@ -23,6 +23,20 @@ pub fn numeros(m: &StructMember) -> Vec<String> {
     (1..=m.paths.len()).map(|i| i.to_string()).collect()
 }
 
+/// Ponto da polilinha à fração `t` do comprimento.
+pub fn ao_longo(pts: &[Pos2], t: f32) -> Option<Pos2> {
+    let total: f32 = pts.windows(2).map(|s| (s[1] - s[0]).length()).sum();
+    let mut falta = total * t;
+    for s in pts.windows(2) {
+        let l = (s[1] - s[0]).length();
+        if falta <= l && l > 0. {
+            return Some(s[0] + (s[1] - s[0]) * (falta / l));
+        }
+        falta -= l;
+    }
+    pts.last().copied()
+}
+
 /// Canto de cima à esquerda da seção: junto do cursor e sempre dentro da vista.
 pub fn lugar_da_secao(cursor: Pos2, vista: Rect) -> Pos2 {
     let mut p = cursor + egui::vec2(FOLGA_CURSOR, FOLGA_CURSOR);
@@ -44,7 +58,8 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, m: &Struc
         let Some(p) = crate::picking::curve_pts(r, c) else { continue };
         let tela: Vec<Pos2> = p.iter().filter_map(|q| cam.project(rect, v3(*q))).collect();
         painter.add(egui::Shape::line(tela.clone(), Stroke::new(3., cor)));
-        let Some(meio) = tela.get(tela.len() / 2).copied() else { continue };
+        // a três quartos: o meio da linha é das alças de giro e deslocamento e as pontas, das de prolongar
+        let Some(meio) = ao_longo(&tela, 0.75) else { continue };
         ancora.get_or_insert(meio);
         painter.circle_filled(meio, 10., ui.visuals().extreme_bg_color);
         painter.circle_stroke(meio, 10., Stroke::new(2., cor));
@@ -60,6 +75,13 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, m: &Struc
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn numero_fica_a_tres_quartos_da_linha() {
+        let p = [Pos2::new(0., 0.), Pos2::new(40., 0.), Pos2::new(40., 60.)];
+        assert_eq!(ao_longo(&p, 0.75), Some(Pos2::new(40., 35.)));
+        assert_eq!(ao_longo(&p[..1], 0.75), Some(p[0]));
+    }
 
     #[test]
     fn secao_fica_dentro_da_vista_e_fora_do_cursor() {
