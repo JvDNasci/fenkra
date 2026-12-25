@@ -359,7 +359,7 @@ impl Ctx<'_> {
             Ok(c) if !c.is_empty() => c,
             _ => match folga_entre(&s1, &s2) {
                 Some((d, _)) if d > limite && d > 0.05 => {
-                    return Ok(Some(format!("os dois conjuntos de faces não se encontram: o conjunto 1 fica a cerca de {d:.1} mm do conjunto 2, acima da folga máxima de {} mm; confira as faces, encoste as peças ou aumente folga_max — até lá o cordão não é aplicado", num_curto(limite))));
+                    return Err(format!("os dois conjuntos de faces não se encontram: o conjunto 1 fica a cerca de {d:.1} mm do conjunto 2, acima da folga máxima de {} mm; confira as faces, encoste as peças ou aumente folga_max — até lá o cordão não é aplicado", num_curto(limite)));
                 }
                 Some((d, v)) if d > 1e-6 && d <= limite => {
                     s1 = s1.moved(Xform::Translate(geo3d::mul(v, (d + PENETRA) / d))).map_err(k)?;

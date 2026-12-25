@@ -215,8 +215,8 @@ fn sem_faces_ou_sem_encontro_avisa_ou_falha_sem_derrubar() {
     let id2 = d2.add_feature(FeatureKind::StructWeld(w));
     match &recompute(&d2).status[&id2] {
         // a mensagem diz a que distância um conjunto ficou do outro (faces opostas do tubo 40)
-        Status::Warning(e) => assert!(e.contains("cerca de 40.0 mm"), "{e}"),
-        o => panic!("devia avisar: {o:?}"),
+        Status::Error(e) => assert!(e.contains("cerca de 40.0 mm"), "{e}"),
+        o => panic!("devia falhar: {o:?}"),
     }
     // perna inválida
     let (d3, id3) = cordao(|w| w.leg = s("0"));
@@ -258,7 +258,7 @@ fn canto_com_folga(folga: &str, maxima: &str) -> (Document, Id) {
 }
 
 #[test]
-fn folga_ate_o_limite_solda_e_acima_dele_avisa() {
+fn folga_ate_o_limite_solda_e_acima_dele_da_erro() {
     if !fenkra_kernel::AVAILABLE {
         return;
     }
@@ -274,8 +274,8 @@ fn folga_ate_o_limite_solda_e_acima_dele_avisa() {
     }
     let (d, id) = canto_com_folga("2", "");
     match &recompute(&d).status[&id] {
-        Status::Warning(m) => assert!(m.contains("2.0 mm") && m.contains("folga máxima de 1 mm"), "{m}"),
-        o => panic!("devia avisar: {o:?}"),
+        Status::Error(m) => assert!(m.contains("2.0 mm") && m.contains("folga máxima de 1 mm"), "{m}"),
+        o => panic!("devia falhar: {o:?}"),
     }
     assert!(weld_beads(&d).is_empty());
 }
