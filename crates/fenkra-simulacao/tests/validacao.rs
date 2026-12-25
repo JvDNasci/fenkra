@@ -258,6 +258,24 @@ fn mede_espessura_e_vao() {
     assert!((medir(&m).vao.unwrap() - 1.).abs() < 1e-6);
 }
 
+/// B631: a ponta de um pino de 10 × 10 a 1 mm de uma chapa de 200 × 200. A face da ponta é 0,1 % da área:
+/// a amostra geral não a vê, a medida por face vê, e o elemento de 8 avisa.
+#[test]
+fn folga_em_face_pequena_avisa() {
+    let mut m = caixa(200., 200., 16.);
+    for (b, d) in [([10., 10., 100.], [95., 95., 17.]), ([30., 200., 16.], [250., 0., 0.])] {
+        let o = caixa(b[0], b[1], b[2]);
+        let (n, f) = (m.pos.len() as u32, m.face.iter().max().unwrap() + 1);
+        m.tri.extend(o.tri.iter().map(|t| t.map(|i| i + n)));
+        m.pos.extend(o.pos.iter().map(|p| [0, 1, 2].map(|k| p[k] + d[k])));
+        m.face.extend(o.face.iter().map(|x| x + f));
+    }
+    let d = medir(&m);
+    assert!((d.vao.unwrap() - 1.).abs() < 1e-6, "{d:?}");
+    let avisa = |h: f64| verificar::avisos(&d, h).iter().any(|a| matches!(a, Aviso::VaoEstreito { .. }));
+    assert!(avisa(8.) && avisa(1.5) && !avisa(0.9));
+}
+
 /// Placa com furo Ø10 (raio 5): elemento de 8 avisa, de 2 não. Peça em L de canto vivo avisa sempre, mesmo
 /// com cada face trazendo os próprios vértices, como a malha do corpo; caixa não tem côncavo nenhum.
 #[test]

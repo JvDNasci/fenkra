@@ -69,6 +69,9 @@ pub struct Barra {
     pub ref_y: Option<V3>,
     /// carga distribuída uniforme no referencial global (força por comprimento)
     pub q: V3,
+    /// ponta inicial e final articuladas: os dois giros de flexão ficam livres (momento zero ali); a
+    /// torção continua presa (B631)
+    pub articulada: [bool; 2],
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -171,6 +174,31 @@ fn engaste_local(l: f64, q: V3) -> [f64; 12] {
     f.map(|v| -v)
 }
 
+/// Graus locais soltos de uma barra: os giros de flexão das pontas articuladas.
+fn soltos(a: [bool; 2]) -> Vec<usize> {
+    [(a[0], [4, 5]), (a[1], [10, 11])].into_iter().filter(|x| x.0).flat_map(|x| x.1).collect()
+}
+
+/// Tira os graus soltos da rigidez e das forças de engaste (condensação estática): sobra o que a barra
+/// oferece com aqueles giros livres.
+fn condensar(k: &mut [[f64; 12]; 12], f: &mut [f64; 12], soltos: &[usize]) {
+    for &r in soltos {
+        let (kr, fr, p) = (k[r], f[r], k[r][r]);
+        for i in 0..12 {
+            let c = kr[i] / p;
+            for j in 0..12 {
+                k[i][j] -= c * kr[j];
+            }
+            f[i] -= c * fr;
+        }
+        for i in 0..12 {
+            k[r][i] = 0.;
+            k[i][r] = 0.;
+        }
+        f[r] = 0.;
+    }
+}
+
 fn para_local(e: &[V3; 3], v: V3) -> V3 {
     [geo3d::dot(e[0], v), geo3d::dot(e[1], v), geo3d::dot(e[2], v)]
 }
@@ -219,6 +247,8 @@ pub fn analisar(p: &Portico) -> Result<Resultado, String> {
         return Err("pórtico sem nós ou sem barras".into());
     }
     let ndof = 6 * n;
+    // mola de giro mínima nos nós com ponta articulada (ver adiante)
+    let mut mola = vec![0f64; n];
     let mut k = vec![vec![0.; ndof]; ndof];
     let mut f = vec![0.; ndof];
     for (i, no) in p.nos.iter().enumerate() {
@@ -232,6 +262,8 @@ pub fn analisar(p: &Portico) -> Result<Resultado, String> {
         kl: [[f64; 12]; 12],
         fe: [f64; 12],
         ql: V3,
+        /// rigidez e engaste antes de soltar as pontas, para achar o giro da ponta articulada
+        inteira: ([[f64; 12]; 12], [f64; 12]),
     }
     let mut pre = vec![];
     for (bi, b) in p.barras.iter().enumerate() {
@@ -245,9 +277,16 @@ pub fn analisar(p: &Portico) -> Result<Resultado, String> {
         if !(s.e > 0. && s.area > 0. && s.iy > 0. && s.iz > 0. && s.j > 0. && s.g > 0.) {
             return Err(format!("barra {}: seção ou material sem rigidez", bi + 1));
         }
-        let kl = rigidez_local(l, s);
+        let mut kl = rigidez_local(l, s);
         let ql = para_local(&e, b.q);
-        let fe = engaste_local(l, ql);
+        let mut fe = engaste_local(l, ql);
+        let inteira = (kl, fe);
+        condensar(&mut kl, &mut fe, &soltos(b.articulada));
+        for (no, a) in [(b.i, b.articulada[0]), (b.j, b.articulada[1])] {
+            if a {
+                mola[no] = mola[no].max(1e-7 * s.e * s.iy.min(s.iz) / l);
+            }
+        }
         // matriz de rotação 12×12 (blocos 3×3 com as linhas = eixos locais): K = Tᵀ·k·T
         let t = |r: usize, c: usize| -> f64 {
             if r / 3 != c / 3 {
@@ -277,7 +316,14 @@ pub fn analisar(p: &Portico) -> Result<Resultado, String> {
                 f[dofs[3 * blk + d]] -= v[d];
             }
         }
-        pre.push(Pre { l, e, kl, fe, ql });
+        pre.push(Pre { l, e, kl, fe, ql, inteira });
+    }
+    // com todas as barras articuladas num nó o giro dele não tem quem segure: sem a mola a matriz fica
+    // singular, embora a estrutura seja estável. A mola é 1e-7 da rigidez da barra e não muda o resultado
+    for (i, m) in mola.iter().enumerate() {
+        for d in 3..6 {
+            k[6 * i + d][6 * i + d] += m;
+        }
     }
     let livres: Vec<usize> = (0..ndof).filter(|d| !p.nos[d / 6].apoio[d % 6]).collect();
     let a: Vec<Vec<f64>> = livres.iter().map(|r| livres.iter().map(|c| k[*r][*c]).collect()).collect();
@@ -286,6 +332,12 @@ pub fn analisar(p: &Portico) -> Result<Resultado, String> {
     let mut u = vec![0.; ndof];
     for (v, d) in x.iter().zip(&livres) {
         u[*d] = *v;
+    }
+    let maior_momento = f.iter().enumerate().filter(|(d, _)| d % 6 >= 3).fold(0f64, |a, (_, v)| a.max(v.abs()));
+    for (i, m) in mola.iter().enumerate() {
+        if (3..6).any(|d| !p.nos[i].apoio[d] && (m * u[6 * i + d]).abs() > 1e-3 * maior_momento.max(1.)) {
+            return Err(format!("nó {}: há momento aplicado num nó em que todas as barras são articuladas", i + 1));
+        }
     }
     let mut reacoes = vec![[0.; 6]; n];
     for d in 0..ndof {
@@ -304,6 +356,16 @@ pub fn analisar(p: &Portico) -> Result<Resultado, String> {
         let mut pontas = [0.; 12];
         for r in 0..12 {
             pontas[r] = (0..12).map(|c| pr.kl[r][c] * ul[c]).sum::<f64>() + pr.fe[r];
+        }
+        // giro da própria ponta articulada (diferente do giro do nó), para a deformada
+        let livres = soltos(b.articulada);
+        if !livres.is_empty() {
+            let (k0, f0) = &pr.inteira;
+            let a: Vec<Vec<f64>> = livres.iter().map(|r| livres.iter().map(|c| k0[*r][*c]).collect()).collect();
+            let bb: Vec<f64> = livres.iter().map(|r| -f0[*r] - (0..12).filter(|c| !livres.contains(c)).map(|c| k0[*r][c] * ul[c]).sum::<f64>()).collect();
+            if let Some(g) = resolver(a, bb) {
+                livres.iter().zip(g).for_each(|(r, v)| ul[*r] = v);
+            }
         }
         let (l, q) = (pr.l, pr.ql);
         let fi: V3 = [pontas[0], pontas[1], pontas[2]];
@@ -407,7 +469,7 @@ pub fn modelo_da_estrutura(doc: &fenkra_core::Document) -> Result<(Portico, Vec<
         let FeatureKind::StructMember(m) = &f.kind else { continue };
         let dims: Vec<f64> = m.dims.iter().map(|x| fenkra_core::expr::eval_str(x.trim(), &vars).map_err(|e| format!("{}: {e}", f.name))).collect::<Result<_, _>>()?;
         let sec = secao_do_membro(m.kind, &dims).map_err(|e| format!("{}: {e}", f.name))?;
-        for fr in crate::st_frames::member_frames(doc, f.id) {
+        for fr in crate::st_frames::eixos_do_membro(doc, f.id) {
             if !fr.straight {
                 return Err(format!("{}: linha {} não é reta (curva ainda não entra no pórtico)", f.name, fr.line + 1));
             }
@@ -449,7 +511,7 @@ pub fn modelo_da_estrutura(doc: &fenkra_core::Document) -> Result<(Portico, Vec<
         meio.sort_by(|x, y| x.0.total_cmp(&y.0));
         let seq: Vec<usize> = std::iter::once(no_de(*a, &mut nos)).chain(meio.into_iter().map(|m| m.1)).chain(std::iter::once(no_de(*b, &mut nos))).collect();
         for w in seq.windows(2) {
-            barras.push(Barra { i: w[0], j: w[1], secao: *sec, ref_y: Some(*y), q: [0.; 3] });
+            barras.push(Barra { i: w[0], j: w[1], secao: *sec, ref_y: Some(*y), q: [0.; 3], articulada: [false; 2] });
             origem.push((*id, *linha));
         }
     }
@@ -479,7 +541,7 @@ mod tests {
         let (l, p) = (2000., -1000.);
         let mut ponta = No::livre([l, 0., 0.]);
         ponta.carga[2] = p;
-        let pt = Portico { nos: vec![No::engaste([0., 0., 0.]), ponta], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0.; 3] }] };
+        let pt = Portico { nos: vec![No::engaste([0., 0., 0.]), ponta], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0.; 3], articulada: [false; 2] }] };
         let r = analisar(&pt).unwrap();
         // barra em X: y local = Z global, então a flexão em Z usa Iz
         let flecha = p * l.powi(3) / (3. * E * s.iz);
@@ -505,7 +567,7 @@ mod tests {
         a.apoio[3] = true;
         let mut b = No::rotula([l, 0., 0.]);
         b.apoio[0] = false;
-        let pt = Portico { nos: vec![a, b], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., q] }] };
+        let pt = Portico { nos: vec![a, b], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., q], articulada: [false; 2] }] };
         let r = analisar(&pt).unwrap();
         let br = &r.barras[0];
         let meio = &br.diagrama[AMOSTRAS / 2];
@@ -516,12 +578,58 @@ mod tests {
         assert!(perto(br.maximo(|e| e.vy), (q * l / 2.).abs(), 1e-9));
     }
 
+    /// B631: a mesma viga entre dois engastes: rígida é a biengastada, com as duas pontas articuladas é a
+    /// biapoiada, e com uma só é a engastada e apoiada (qL²/8 no engaste, 5qL/8 e 3qL/8 de reação).
+    #[test]
+    fn pontas_articuladas_contra_biapoiada_e_biengastada() {
+        let s = secao();
+        let (l, q) = (5000., -3.);
+        let viga = |articulada| {
+            let b = Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., q], articulada };
+            analisar(&Portico { nos: vec![No::engaste([0.; 3]), No::engaste([l, 0., 0.])], barras: vec![b] }).unwrap()
+        };
+        let ql2 = (q * l * l).abs();
+        let ei = E * s.iz;
+        for (art, mi, mj, meio, flecha, ri) in [
+            ([false, false], ql2 / 12., ql2 / 12., ql2 / 24., q * l.powi(4) / (384. * ei), 0.5),
+            ([true, true], 0., 0., ql2 / 8., 5. * q * l.powi(4) / (384. * ei), 0.5),
+            ([false, true], ql2 / 8., 0., ql2 / 16., q * l.powi(4) / (192. * ei), 0.625),
+        ] {
+            let r = viga(art);
+            let d = &r.barras[0].diagrama;
+            let (a, m, b) = (&d[0], &d[AMOSTRAS / 2], &d[AMOSTRAS - 1]);
+            assert!((a.mz.abs() - mi).abs() < 1e-6 * ql2 && (b.mz.abs() - mj).abs() < 1e-6 * ql2, "{art:?} pontas {} {}", a.mz, b.mz);
+            assert!((m.mz - meio).abs() < 1e-6 * ql2, "{art:?} meio {} {meio}", m.mz);
+            assert!(perto(m.v, flecha, 1e-6), "{art:?} flecha {} {flecha}", m.v);
+            assert!(perto(r.reacoes[0][2], -q * l * ri, 1e-6), "{art:?} reação {}", r.reacoes[0][2]);
+        }
+    }
+
+    /// Duas barras articuladas no mesmo nó (treliça de duas barras): sem momento, e o nó não vira
+    /// mecanismo. Com o momento aplicado nele não há quem segure: é recusado.
+    #[test]
+    fn no_so_com_pontas_articuladas() {
+        let s = secao();
+        let mut topo = No::livre([1000., 0., 1000.]);
+        topo.carga[2] = -5000.;
+        let bar = |i, j| Barra { i, j, secao: s, ref_y: Some([0., 1., 0.]), q: [0.; 3], articulada: [true; 2] };
+        let mut p = Portico { nos: vec![No::engaste([0.; 3]), topo, No::engaste([2000., 0., 0.])], barras: vec![bar(0, 1), bar(1, 2)] };
+        p.nos[1].apoio[1] = true;
+        let r = analisar(&p).unwrap();
+        for b in &r.barras {
+            assert!(perto(b.diagrama[0].n, -5000. / 2f64.sqrt(), 1e-5), "{}", b.diagrama[0].n);
+            assert!(b.maximo(|e| e.mz).max(b.maximo(|e| e.my)) < 1.);
+        }
+        p.nos[1].carga[4] = 1e5;
+        assert!(analisar(&p).unwrap_err().contains("articuladas"));
+    }
+
     /// Biengastada com carga uniforme: momento de ponta qL²/12, no meio qL²/24, flecha qL⁴/384EI.
     #[test]
     fn biengastada_com_carga_uniforme() {
         let s = secao();
         let (l, q) = (4000., -3.);
-        let pt = Portico { nos: vec![No::engaste([0., 0., 0.]), No::engaste([l, 0., 0.])], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., q] }] };
+        let pt = Portico { nos: vec![No::engaste([0., 0., 0.]), No::engaste([l, 0., 0.])], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., q], articulada: [false; 2] }] };
         let r = analisar(&pt).unwrap();
         let d = &r.barras[0].diagrama;
         assert!(perto(d[0].mz, q * l * l / 12., 1e-9), "{}", d[0].mz);
@@ -535,7 +643,7 @@ mod tests {
         let s = secao();
         let mut topo = No::livre([0., 0., 3000.]);
         topo.carga[2] = -50_000.;
-        let pt = Portico { nos: vec![No::engaste([0., 0., 0.]), topo], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0.; 3] }] };
+        let pt = Portico { nos: vec![No::engaste([0., 0., 0.]), topo], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0.; 3], articulada: [false; 2] }] };
         let r = analisar(&pt).unwrap();
         assert!(r.barras[0].diagrama.iter().all(|e| perto(e.n, -50_000., 1e-9)));
         assert!(perto(r.deslocamentos[1][2], -50_000. * 3000. / (E * s.area), 1e-9));
@@ -550,7 +658,7 @@ mod tests {
         let mut c = No::livre([0., 0., h]);
         c.carga[0] = hx;
         let nos = vec![No::engaste([0., 0., 0.]), c, No::livre([l, 0., h]), No::engaste([l, 0., 0.])];
-        let bar = |i, j| Barra { i, j, secao: s, ref_y: Some([0., 1., 0.]), q: [0.; 3] };
+        let bar = |i, j| Barra { i, j, secao: s, ref_y: Some([0., 1., 0.]), q: [0.; 3], articulada: [false; 2] };
         let pt = Portico { nos, barras: vec![bar(0, 1), bar(1, 2), bar(3, 2)] };
         let r = analisar(&pt).unwrap();
         let rx: f64 = r.reacoes.iter().map(|x| x[0]).sum();
@@ -565,7 +673,7 @@ mod tests {
     #[test]
     fn mecanismo_e_recusado() {
         let s = secao();
-        let pt = Portico { nos: vec![No::rotula([0., 0., 0.]), No::livre([1000., 0., 0.])], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., -1.] }] };
+        let pt = Portico { nos: vec![No::rotula([0., 0., 0.]), No::livre([1000., 0., 0.])], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., -1.], articulada: [false; 2] }] };
         assert!(analisar(&pt).unwrap_err().contains("instável"));
     }
 

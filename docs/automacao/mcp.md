@@ -57,6 +57,7 @@ do cliente.
 | `soldar_juntas` | Um cordão em cada junta onde um membro encosta em outro; pula a que já tem cordão. O filete é informado, não dimensionado |
 | `escada_guarda_corpo` | Escada ou guarda-corpo de plataforma, com a conferência geométrica do Anexo III da NR-12 |
 | `analisar_estrutura`, `interferencias` | Análise de barras com verificação do aço (não substitui o engenheiro) e peças que ocupam o mesmo espaço |
+| `verificar_soldas` | Aproveitamento de cada cordão com os esforços do pórtico, ou o motivo de não dar para verificar |
 | `detalhar` | Desenho 2D completo em PDF, SVG, DXF ou DWG |
 | `criar_desenho`, `adicionar_vista`, `cotar`, `anotar_solda`, `balonar`, `adicionar_tabela`, `estado_desenho`, `exportar_desenho`, `salvar_desenho` | O mesmo desenho em passos |
 | `ajuda` | Campos e exemplo de cada comando |

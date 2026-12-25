@@ -997,17 +997,30 @@ impl Models {
                         .collect(),
                 }
             }
-            (TableKind::Welds, Model::Part(doc)) => TableData {
-                headers: ["Nº", "Solda", "Perna", "Cordões", "Comprimento", "Soldado"].map(String::from).to_vec(),
+            (TableKind::Welds, Model::Part(doc)) => {
+                // B631: com apoios guardados na peça, a lista ganha o aproveitamento de cada cordão
+                let calculo = (!fenkra_solidos::st_portico_doc::CasoPortico::ler(doc).apoios.is_empty())
+                    .then(|| fenkra_solidos::st_verifica_solda::verificar_documento(doc, &Default::default()));
+                let mut headers = ["Nº", "Solda", "Perna", "Cordões", "Comprimento", "Soldado"].map(String::from).to_vec();
+                if calculo.is_some() {
+                    headers.push("Aproveitamento".into());
+                }
+                TableData {
+                headers,
                 rows: fenkra_solidos::weld_beads(doc)
                     .iter()
                     .enumerate()
                     .map(|(i, c)| {
                         let tipo = if c.intermitente() { format!("filete {}", solda_cordao::comprimento(c)) } else { "filete contínuo".to_string() };
-                        vec![(i + 1).to_string(), tipo, format!("z{}", num(c.perna)), c.caminhos.len().to_string(), num(c.comprimento_total()), num(c.comprimento_soldado())]
+                        let mut linha = vec![(i + 1).to_string(), tipo, format!("z{}", num(c.perna)), c.caminhos.len().to_string(), num(c.comprimento_total()), num(c.comprimento_soldado())];
+                        if let Some(v) = &calculo {
+                            linha.push(fenkra_solidos::st_verifica_solda::resumo_do_comando(v, c.feature));
+                        }
+                        linha
                     })
                     .collect(),
-            },
+                }
+            }
             // tratado no começo: vem do desenho
             (TableKind::Caracteristicas | TableKind::Solda | TableKind::Revisoes, Model::Part(_)) => TableData { headers: vec![], rows: vec![] },
             (k, Model::Asm(_)) => TableData { headers: vec![k.label().into()], rows: vec![vec!["escolha uma peça (esta tabela não vale para montagem)".into()]] },

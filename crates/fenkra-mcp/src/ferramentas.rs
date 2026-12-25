@@ -189,6 +189,24 @@ fn e_vista() -> Value {
     objeto(json!({ "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada", "auxiliar"] }, "corte": { "enum": ["vertical", "horizontal"] } }), &["vista"])
 }
 
+fn e_verificar_soldas() -> Value {
+    let v3 = |d: &str| json!({ "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": d });
+    let barra = json!({ "type": "string", "description": "nome do comando da barra na árvore" });
+    let linha = json!({ "type": "integer", "minimum": 1, "description": "número da linha do comando; ausente, todas" });
+    objeto(
+        json!({
+            "fw": { "type": "number", "description": "resistência do metal da solda em MPa: 415 no eletrodo E60, 485 no E70 (padrão)" },
+            "fy": { "type": "number", "description": "escoamento do metal base em MPa (padrão 250)" },
+            "apoios": { "type": "array", "description": "apoios nos nós; ausente, os guardados na peça", "items": { "type": "object", "required": ["ponto"], "properties": { "ponto": v3("nó em mm"), "tipo": { "enum": ["engaste", "rotula"] } } } },
+            "cargas": { "type": "array", "description": "forças nos nós, já majoradas; ausente, as guardadas na peça", "items": { "type": "object", "required": ["ponto", "forca"], "properties": { "ponto": v3("nó em mm"), "forca": v3("N") } } },
+            "distribuidas": { "type": "array", "items": { "type": "object", "required": ["barra", "q"], "properties": { "barra": barra, "linha": linha, "q": v3("N/mm") } } },
+            "articuladas": { "type": "array", "description": "pontas de barra com giro livre", "items": { "type": "object", "required": ["barra"], "properties": { "barra": barra, "linha": linha, "ponta": { "enum": ["inicio", "fim", "ambas"] } } } },
+            "peso_proprio": { "type": "boolean" }
+        }),
+        &[],
+    )
+}
+
 fn e_tabela() -> Value {
     objeto(json!({ "tabela": { "enum": ["materiais", "corte", "solda", "dobras", "furos"] } }), &["tabela"])
 }
@@ -619,7 +637,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 51] = [
+pub const FERRAMENTAS: [Ferramenta; 52] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -650,6 +668,7 @@ pub const FERRAMENTAS: [Ferramenta; 51] = [
     leitura("analisar_estrutura", "Analisar estrutura", "Análise linear de barras com peso próprio e carga do piso: esforços, flecha, verificação do aço (atende, no limite, não atende) por barra, reações nos apoios e o perfil do catálogo que resolveria. Não substitui o engenheiro.", "analisar_estrutura", e_analise, igual),
     leitura("interferencias", "Interferências da estrutura", "Sólidos estruturais que ocupam o mesmo espaço, par a par, com o volume em comum e o lugar.", "interferencias", e_interferencias, igual),
     leitura("lista_de_solda", "Lista de solda", "Cordões com perna, padrão, número de caminhos, comprimento total e comprimento de fato soldado.", "lista_de_solda", sem_args, igual),
+    leitura("verificar_soldas", "Verificar soldas", "Aproveitamento de cada cordão de filete com os esforços do pórtico: verificada, reprovada ou não verificada com o motivo, mais perna necessária, pior ponto, a conta e o texto para o memorial. Nada fica gravado na peça. Pré-dimensionamento: quem aprova é o engenheiro.", "verificar_soldas", e_verificar_soldas, igual),
     edicao("detalhar", "Detalhar", "Faz o desenho 2D inteiro de uma vez: folha e legenda, vistas em 1º diedro e isométrica, cotas, balões, símbolos de solda, tabelas (peças, corte, solda, dobras) e grava em `saida`. Devolve a escala, as cotas, as tabelas e a conferência de sobreposição.", "detalhar", e_detalhar, igual),
     edicao("criar_desenho", "Criar desenho", "Folha vazia para montar em passos: depois adicionar_vista, cotar, anotar_solda, balonar, adicionar_tabela e exportar_desenho.", "criar_desenho", e_criar_desenho, igual),
     edicao("adicionar_vista", "Adicionar vista", "Acrescenta uma vista à folha; a escala e a posição se ajustam.", "adicionar_vista", e_vista, igual),

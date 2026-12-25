@@ -163,6 +163,7 @@ pub mod st_tubo_real;
 pub mod st_portico_doc;
 pub mod st_verifica_aco;
 pub mod st_ligacoes;
+pub mod st_verifica_solda;
 pub mod ligacoes;
 mod st_lig_plano;
 mod st_placas;

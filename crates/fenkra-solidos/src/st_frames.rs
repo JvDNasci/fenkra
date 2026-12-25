@@ -41,6 +41,16 @@ impl MemberFrame {
 
 /// Referenciais das linhas do membro `id` (vazio se o comando não é um membro ou não resolve).
 pub fn member_frames(doc: &Document, id: Id) -> Vec<MemberFrame> {
+    quadros(doc, id, false)
+}
+
+/// Como `member_frames`, com a linha guia inteira: sem o recuo que a placa de topo e a cantoneira dão na
+/// ponta da viga. É a linha do pórtico, que precisa chegar ao eixo do apoio (B631).
+pub fn eixos_do_membro(doc: &Document, id: Id) -> Vec<MemberFrame> {
+    quadros(doc, id, true)
+}
+
+fn quadros(doc: &Document, id: Id, inteira: bool) -> Vec<MemberFrame> {
     let Some(FeatureKind::StructMember(m)) = doc.feature(id).map(|f| &f.kind) else { return vec![] };
     let Ok(vars) = doc.eval_params() else { return vec![] };
     let mut cx = Ctx {
@@ -78,7 +88,7 @@ pub fn member_frames(doc: &Document, id: Id) -> Vec<MemberFrame> {
             let _ = cx.run(f);
         }
     }
-    let Ok(geo) = cx.members(id, m) else { return vec![] };
+    let Ok(geo) = (if inteira { cx.members_brutos(id, m) } else { cx.members(id, m) }) else { return vec![] };
     let num = |e: &str| ev(e, &cx.vars, "").unwrap_or(0.);
     let off = [num(&m.off_x), num(&m.off_y)];
     let angle = num(&m.angle);

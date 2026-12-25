@@ -302,6 +302,17 @@ fn console_encostado_e_so_pelo_filete() {
     }
 }
 
+/// B631: a grade cola a folga de 1 mm sem dizer nada (mesmos nós que o encostado). Agora a medida da peça
+/// vê a folga, e o elemento de 8 mm avisa; encostado não avisa.
+#[test]
+fn console_com_folga_avisa_antes_de_calcular() {
+    use fenkra_simulacao::{medidas::medir, verificar::avisos, Aviso};
+    let avisa = |folga: f64, h: f64| avisos(&medir(&console(folga, true)), h).into_iter().find(|a| matches!(a, Aviso::VaoEstreito { .. }));
+    let Some(Aviso::VaoEstreito { vao, .. }) = avisa(1., 8.) else { panic!("a folga de 1 mm não foi vista") };
+    assert!((vao - 1.).abs() < 1e-6, "{vao}");
+    assert!(avisa(0., 8.).is_none() && avisa(1., 0.8).is_none());
+}
+
 /// Cordão da base tratado como linha (quadrado de 60): força por comprimento pelo método elástico.
 #[test]
 fn cordao_da_base_em_equilibrio_com_a_carga() {

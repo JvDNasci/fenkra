@@ -3,7 +3,8 @@
 //! (`fenkra_solidos::st_portico_doc`); aqui se marcam os apoios de cada nó, as cargas nos nós e nas
 //! linhas e o peso próprio, que ficam guardados na peça. O resultado mostra, por barra, os maiores
 //! esforços e a flecha, e no 3D o diagrama escolhido (N, V, M ou a deformada) desenhado sobre a barra,
-//! os apoios e as cargas. A verificação pela NBR 8800 (B115) usa os mesmos esforços.
+//! os apoios e as cargas. A verificação pela NBR 8800 (B115) usa os mesmos esforços, e a das soldas (B631)
+//! também: uma linha por cordão, com a cor do aproveitamento no 3D.
 
 use crate::app::App;
 use crate::i18n::tr;
@@ -13,8 +14,9 @@ use fenkra_core::Id;
 use fenkra_solidos::st_portico::{Portico, Resultado};
 use fenkra_solidos::st_portico_doc::{analisar_documento, secoes_aco, CasoPortico};
 use fenkra_solidos::st_verifica_aco::{relatorio, verificar, Verificacao};
+use fenkra_solidos::st_verifica_solda::{self as vs, SoldaVerificada};
 use glam::Vec3;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Diagrama {
@@ -52,11 +54,17 @@ struct Estado {
     analise: Option<Arc<Analise>>,
     verif: Option<Arc<Vec<Verificacao>>>,
     chave: Option<(u64, CasoPortico, u64, u64)>,
+    /// B631: eletrodo, lista calculada em outro fio e a linha destacada
+    fw: f64,
+    ver_soldas: bool,
+    soldas: Option<Arc<OnceLock<Vec<SoldaVerificada>>>>,
+    chave_soldas: Option<(u64, CasoPortico, u64, u64)>,
+    solda: Option<usize>,
 }
 
 impl Default for Estado {
     fn default() -> Self {
-        Estado { aberta: false, diagrama: Diagrama::Momento, no: 0, linha: 0, fy: 250., k: 1., verificar: true, analise: None, verif: None, chave: None }
+        Estado { aberta: false, diagrama: Diagrama::Momento, no: 0, linha: 0, fy: 250., k: 1., verificar: true, analise: None, verif: None, chave: None, fw: 485., ver_soldas: true, soldas: None, chave_soldas: None, solda: None }
     }
 }
 
@@ -68,6 +76,12 @@ pub fn abrir(ctx: &egui::Context) {
     let mut e: Estado = ctx.data(|d| d.get_temp(id())).unwrap_or_default();
     e.aberta = true;
     ctx.data_mut(|d| d.insert_temp(id(), e));
+}
+
+/// A lista das soldas já saiu do fio de cálculo?
+#[cfg(test)]
+pub(crate) fn soldas_prontas(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp::<Estado>(id())).and_then(|e| e.soldas).is_some_and(|s| s.get().is_some())
 }
 
 fn tipo_de(g: Option<[bool; 6]>) -> usize {
@@ -102,6 +116,10 @@ fn campo(ui: &mut egui::Ui, nome: &str, v: &mut f64, sufixo: &str, dica: &str) {
 /// 100x5, engastado na base, com 2 N/mm na viga, 5 kN horizontais no topo e peso próprio.
 pub fn demo_se_pedido(app: &mut App) {
     if std::env::var("FENKRA_DEMO_PORTICO").is_err() {
+        return;
+    }
+    if std::env::var("FENKRA_DEMO_PORTICO").as_deref() == Ok("s") {
+        demo_soldas(app);
         return;
     }
     use fenkra_core::*;
@@ -145,6 +163,161 @@ pub fn demo_se_pedido(app: &mut App) {
     app.started = true;
 }
 
+/// `FENKRA_DEMO_PORTICO=s`: pilar com chapa de base e dois braços soldados, um deles com perna de menos.
+pub(crate) fn demo_soldas(app: &mut App) {
+    use fenkra_core::*;
+    let s = |x: &str| x.to_string();
+    let mut d = Document::new("Pilar soldado");
+    let mut barra = |nome: &str, a: [f64; 3], b: [f64; 3], dims: [&str; 2], recuo: &str| {
+        let l = CurveRef::Ref(d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed(a), b: PointRef::Fixed(b), start: s("0"), end: s("0") }));
+        let id = d.add_feature(FeatureKind::StructMember(StructMember {
+            paths: vec![l],
+            family: s("Tubo quadrado"),
+            designation: dims.join("x"),
+            kind: SectionKind::TuboQuadrado,
+            dims: dims.iter().map(|x| s(x)).collect(),
+            anchor: 0,
+            angle: s("0"),
+            off_x: s("0"),
+            off_y: s("0"),
+            ext1: s(recuo),
+            ext2: s("0"),
+            corner: CornerMode::Nenhum,
+            gap: s("0"),
+            joints: vec![],
+            material: String::new(),
+            mirror: false,
+            tube_bend: None,
+            fit: Default::default(),
+        }));
+        if let Some(f) = d.feature_mut(id) {
+            f.name = nome.into();
+        }
+    };
+    barra("Pilar", [0., 0., 0.], [0., 0., 700.], ["60", "4"], "0");
+    barra("Braço de cima", [0., 0., 600.], [400., 0., 600.], ["50", "4"], "-30");
+    barra("Braço de baixo", [0., 0., 300.], [0., 350., 300.], ["40", "3"], "-30");
+    d.add_feature(FeatureKind::StructPlate(StructPlate::nova([0.; 3], "16", "50")));
+    let mut soldar = |nome: &str, perna: &str, a: &[[f64; 3]], b: [f64; 3]| {
+        let mut w = StructWeld::novo(perna);
+        a.iter().for_each(|p| w.adicionar(*p, None));
+        w.picking_b = true;
+        w.adicionar(b, None);
+        let id = d.add_feature(FeatureKind::StructWeld(w));
+        if let Some(f) = d.feature_mut(id) {
+            f.name = nome.into();
+        }
+    };
+    soldar("Solda da base", "5", &[[30., 0., 200.], [-30., 0., 200.], [0., 30., 200.], [0., -30., 200.]], [60., 0., 0.]);
+    soldar("Solda do braço de cima", "5", &[[200., 25., 600.], [200., -25., 600.], [200., 0., 625.], [200., 0., 575.]], [30., 0., 200.]);
+    soldar("Solda do braço de baixo", "2", &[[20., 200., 300.], [-20., 200., 300.], [0., 200., 320.], [0., 200., 280.]], [0., 30., 200.]);
+    for r in &mut d.references {
+        r.visible = false;
+    }
+    let mut c = CasoPortico::default();
+    c.por_apoio([0.; 3], Some([true; 6]));
+    c.por_carga([400., 0., 600.], [0., 0., -3000., 0., 0., 0.]);
+    c.por_carga([0., 350., 300.], [0., 0., -3500., 0., 0., 0.]);
+    c.gravar(&mut d);
+    app.load_doc_pub(d, None);
+    app.settings.bench = crate::settings::Bench::Estrutural;
+    app.started = true;
+}
+
+/// Cor de um cordão pelo aproveitamento: as três cores de estado do tema.
+fn cor_da_solda(s: &SoldaVerificada) -> egui::Color32 {
+    match s.estado {
+        vs::Estado::Reprovada => crate::theme::st_err(),
+        vs::Estado::NaoVerificada(_) => crate::theme::st_warn(),
+        vs::Estado::Verificada if s.aproveitamento.is_some_and(|u| u > 0.9) => crate::theme::st_warn(),
+        vs::Estado::Verificada => crate::theme::st_ok(),
+    }
+}
+
+/// B631: a lista dos cordões, o que falta primeiro.
+fn soldas_ui(ui: &mut egui::Ui, e: &mut Estado) {
+    egui::Grid::new("portico_soldas_campos").num_columns(2).show(ui, |ui| {
+        ui.label(tr("Eletrodo"));
+        let nome = vs::ELETRODOS.iter().find(|x| x.1 == e.fw).map_or("E70XX", |x| x.0);
+        egui::ComboBox::from_id_salt("portico_eletrodo").selected_text(format!("{nome} · {:.0} MPa", e.fw)).show_ui(ui, |ui| {
+            for (n, fw) in vs::ELETRODOS {
+                ui.selectable_value(&mut e.fw, fw, format!("{n} · {fw:.0} MPa"));
+            }
+        }).response.on_hover_text(tr("Resistência do metal da solda. Exemplo: o eletrodo E7018 é da classe E70XX. O fy do metal base é o da verificação das barras."));
+        ui.end_row();
+    });
+    ui.checkbox(&mut e.ver_soldas, tr("Cor das soldas no 3D")).on_hover_text(tr("Pinta cada cordão pelo aproveitamento: verde até 90 %, laranja até 100 % e vermelho acima. Tracejado é cordão não verificado."));
+    // cópia do ponteiro: a lista fica emprestada enquanto a linha escolhida muda
+    let soldas = e.soldas.clone();
+    let Some(v) = soldas.as_ref().and_then(|s| s.get()) else {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(RichText::new(tr("Verificando as soldas…")).weak());
+        });
+        return;
+    };
+    if v.is_empty() {
+        ui.label(RichText::new(tr("A peça não tem cordão de solda.")).weak());
+        return;
+    }
+    let (ok, ruins, sem) = vs::contagem(v);
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(format!("{ok} {}", tr("verificadas"))).color(crate::theme::st_ok()));
+        ui.label(RichText::new(format!("{ruins} {}", tr("reprovadas"))).color(if ruins > 0 { crate::theme::st_err() } else { ui.visuals().weak_text_color() }));
+        ui.label(RichText::new(format!("{sem} {}", tr("NÃO VERIFICADAS"))).color(if sem > 0 { crate::theme::st_warn() } else { ui.visuals().weak_text_color() }));
+    });
+    let mut ordem: Vec<usize> = (0..v.len()).collect();
+    let peso = |s: &SoldaVerificada| match s.estado {
+        vs::Estado::Reprovada => 0,
+        vs::Estado::NaoVerificada(_) => 1,
+        vs::Estado::Verificada => 2,
+    };
+    ordem.sort_by(|a, b| peso(&v[*a]).cmp(&peso(&v[*b])).then(v[*b].aproveitamento.unwrap_or(0.).total_cmp(&v[*a].aproveitamento.unwrap_or(0.))));
+    egui::ScrollArea::vertical().id_salt("portico_soldas_rol").max_height(180.).show(ui, |ui| {
+        egui::Grid::new("portico_soldas_lista").num_columns(4).striped(true).show(ui, |ui| {
+            for h in ["Solda", "Perna", "Precisa de", "Aproveitamento"] {
+                ui.label(RichText::new(tr(h)).strong());
+            }
+            ui.end_row();
+            for i in ordem {
+                let s = &v[i];
+                let mut dica = format!("{} × {}\n", s.pecas[0], s.pecas[1]);
+                match &s.estado {
+                    vs::Estado::NaoVerificada(m) => dica += m,
+                    _ => dica += &s.conta,
+                }
+                s.avisos.iter().for_each(|a| dica += &format!("\n⚠ {a}"));
+                if ui.selectable_label(e.solda == Some(i), s.nome.clone()).on_hover_text(dica.as_str()).clicked() {
+                    e.solda = (e.solda != Some(i)).then_some(i);
+                }
+                ui.label(format!("{:.1} mm", s.perna));
+                ui.label(s.perna_necessaria.map_or("-".into(), |p| format!("{p:.1} mm")));
+                let t = match (&s.estado, s.aproveitamento) {
+                    (vs::Estado::NaoVerificada(_), _) | (_, None) => tr("NÃO VERIFICADA").to_string(),
+                    (_, Some(u)) => format!("{:.0} %{}", (100. * u).ceil(), if s.avisos.is_empty() { "" } else { " ⚠" }),
+                };
+                ui.label(RichText::new(t).color(cor_da_solda(s))).on_hover_text(dica.as_str());
+                ui.end_row();
+            }
+        });
+    });
+    // o motivo ou a conta da linha escolhida, sem precisar da dica
+    if let Some(s) = e.solda.and_then(|i| v.get(i)) {
+        let t = match &s.estado {
+            vs::Estado::NaoVerificada(m) => m.clone(),
+            _ => s.conta.clone(),
+        };
+        ui.label(RichText::new(format!("{}: {t}", s.nome)).small());
+        for a in &s.avisos {
+            ui.label(RichText::new(format!("⚠ {a}")).small().color(crate::theme::st_warn()));
+        }
+    }
+    if ui.button(tr("Copiar para o memorial")).on_hover_text(tr("Copia a conta de cada cordão em texto, com os avisos e os que não foram verificados.")).clicked() {
+        ui.ctx().copy_text(vs::memorial(v, &vs::Opcoes { fw: e.fw, fy: e.fy }));
+    }
+    ui.label(RichText::new(tr("Pré-dimensionamento com as cargas digitadas, sem majorar: quem aprova é o engenheiro.")).weak().small());
+}
+
 pub fn window(app: &mut App, ctx: &egui::Context) {
     let mut e: Estado = ctx.data(|d| d.get_temp(id())).unwrap_or_default();
     // desenvolvimento: FENKRA_DEMO_PORTICO=<n|v|m|d> abre o pórtico de exemplo com a janela e esse diagrama
@@ -156,6 +329,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 "n" => Diagrama::Normal,
                 "v" => Diagrama::Cortante,
                 "d" => Diagrama::Deformada,
+                "s" => Diagrama::Normal,
                 _ => Diagrama::Momento,
             };
         }
@@ -171,6 +345,19 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         e.verif = a.as_ref().ok().and_then(|(p, o, r)| secoes_aco(app.doc(), o, e.fy).ok().map(|s| Arc::new(verificar(p, r, &s, e.fy, e.k))));
         e.analise = Some(Arc::new(a));
         e.chave = Some(chave);
+    }
+    let chave = (app.geracao(), caso.clone(), e.fy.to_bits(), e.fw.to_bits());
+    if e.chave_soldas.as_ref() != Some(&chave) {
+        // a sondagem dos sólidos demora em estrutura grande: vai em fio próprio
+        let pronto = Arc::new(OnceLock::new());
+        let (doc, op, saida, c) = (app.doc().clone(), vs::Opcoes { fw: e.fw, fy: e.fy }, pronto.clone(), ctx.clone());
+        std::thread::spawn(move || {
+            let _ = saida.set(vs::verificar_documento(&doc, &op));
+            c.request_repaint();
+        });
+        e.soldas = Some(pronto);
+        e.chave_soldas = Some(chave);
+        e.solda = None;
     }
     let mut novo = caso.clone();
     let mut aberta = true;
@@ -249,6 +436,24 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 }
             }
         });
+        egui::CollapsingHeader::new(tr("Pontas articuladas")).id_salt("portico_pontas").default_open(!novo.articuladas.is_empty()).show(ui, |ui| {
+            let mut linhas: Vec<(Id, usize)> = origem.clone();
+            linhas.dedup();
+            egui::ScrollArea::vertical().id_salt("portico_pontas_rol").max_height(130.).show(ui, |ui| {
+                egui::Grid::new("portico_pontas_grade").num_columns(3).striped(true).show(ui, |ui| {
+                    for l in linhas {
+                        ui.label(format!("{} · {} {}", app.doc().name_of(l.0), tr("linha"), l.1 + 1));
+                        for (fim, t) in [(false, "Início"), (true, "Fim")] {
+                            let mut solta = novo.articulada(l, fim);
+                            if ui.checkbox(&mut solta, tr(t)).on_hover_text(tr("Marcada, a ponta gira livre e não passa momento. Exemplo: viga presa só pela alma com cantoneira. Solda em todo o contorno é rígida: deixe desmarcada.")).changed() {
+                                novo.por_articulacao(l, fim, solta);
+                            }
+                        }
+                        ui.end_row();
+                    }
+                });
+            });
+        });
         ui.separator();
         ui.horizontal(|ui| {
             ui.label(tr("Diagrama no 3D"));
@@ -304,6 +509,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 }
             }
         });
+        egui::CollapsingHeader::new(tr("Verificação das soldas")).id_salt("portico_soldas").default_open(true).show(ui, |ui| soldas_ui(ui, &mut e));
         ui.label(RichText::new(tr("Análise linear de barras (Euler-Bernoulli); não substitui o cálculo de um engenheiro.")).weak().small());
     });
     if novo != caso {
@@ -325,9 +531,29 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
     if !e.aberta {
         return;
     }
-    let Some(Ok((p, _, r))) = e.analise.as_deref() else { return };
     let painter = ui.painter_at(rect);
     let proj = |q: [f64; 3]| cam.project(rect, v3(q));
+    // B631: por baixo dos diagramas, o cordão na cor do aproveitamento; tracejado, o não verificado
+    if e.ver_soldas {
+        for (i, s) in e.soldas.as_ref().and_then(|s| s.get()).into_iter().flatten().enumerate() {
+            let grossura = if e.solda == Some(i) { 6. } else { 3.5 };
+            let traco = Stroke::new(grossura, cor_da_solda(s));
+            for l in &s.linhas {
+                if let (Some(a), Some(b)) = (proj(l[0]), proj(l[1])) {
+                    if s.aproveitamento.is_none() {
+                        painter.extend(egui::Shape::dashed_line(&[a, b], traco, 7., 5.));
+                    } else {
+                        painter.line_segment([a, b], traco);
+                    }
+                }
+            }
+            if let (Some(u), Some(c)) = (s.aproveitamento, proj(s.pior_ponto)) {
+                let t = format!("{:.0} %", (100. * u).ceil());
+                painter.text(c + egui::vec2(8., 8.), egui::Align2::LEFT_TOP, t, egui::FontId::proportional(12.), cor_da_solda(s));
+            }
+        }
+    }
+    let Some(Ok((p, _, r))) = e.analise.as_deref() else { return };
     let add = |a: [f64; 3], b: [f64; 3], k: f64| [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
     // tamanho da estrutura para a escala dos diagramas
     let (lo, hi) = p.nos.iter().fold(([f64::MAX; 3], [f64::MIN; 3]), |(lo, hi), n| ([0, 1, 2].map(|i| lo[i].min(n.p[i])), [0, 1, 2].map(|i| hi[i].max(n.p[i]))));
@@ -397,6 +623,15 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
                 Diagrama::Deformada => format!("{:.2} mm", melhor),
             };
             painter.text(s + egui::vec2(4., -4.), egui::Align2::LEFT_BOTTOM, txt, egui::FontId::proportional(12.), ui.visuals().text_color());
+        }
+    }
+    // ponta articulada: bolinha vazada perto da ponta da barra
+    for (b, rb) in p.barras.iter().zip(&r.barras) {
+        let recuo = (0.06 * rb.comprimento).min(0.03 * tam);
+        for (solta, no, sentido) in [(b.articulada[0], b.i, 1.), (b.articulada[1], b.j, -1.)] {
+            if let Some(s) = solta.then(|| proj(add(p.nos[no].p, rb.eixos[0], sentido * recuo))).flatten() {
+                painter.circle(s, 4.5, ui.visuals().panel_fill, Stroke::new(1.8, ui.visuals().text_color()));
+            }
         }
     }
     // apoios: triângulo (rótula), quadrado (engaste), círculo (rolete)
