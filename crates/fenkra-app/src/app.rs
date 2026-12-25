@@ -4798,6 +4798,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             ("🗂", "Camadas e perfil"),
             ("🔌", "Programas externos"),
         ];
+        // desenvolvimento: com `FENKRA_DEMO_JANELA=config_<página>`, desce a página para a foto
+        let demo_rolagem = std::env::var("FENKRA_DEMO_ROLAR").ok().and_then(|v| v.parse::<f32>().ok());
         let mut open = true;
         let page = &mut self.settings_page;
         let s = &mut self.settings;
@@ -4828,7 +4830,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     ui.vertical(|ui| {
                         ui.heading(format!("{}  {}", PAGES[*page].0, tr(PAGES[*page].1)));
                         ui.separator();
-                        egui::ScrollArea::vertical().id_salt("pagina_config").auto_shrink([false, false]).show(ui, |ui| {
+                        let mut rolagem = egui::ScrollArea::vertical().id_salt("pagina_config").auto_shrink([false, false]);
+                        if let Some(y) = demo_rolagem {
+                            rolagem = rolagem.vertical_scroll_offset(y);
+                        }
+                        rolagem.show(ui, |ui| {
                             if *page == 9 {
                                 crate::config_ui::pagina(ui, s, doc_cfg);
                             } else if *page == 10 {

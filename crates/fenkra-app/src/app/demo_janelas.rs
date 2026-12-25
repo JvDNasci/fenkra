@@ -252,6 +252,11 @@ impl App {
                 let filete = crate::ajuda_cmd::comandos().into_iter().find(|i| i.name == "Filete").map(|i| i.icon.to_string()).unwrap_or_default();
                 self.settings.mouse3d.comandos = vec![String::new(), filete];
             }
+            // qualquer página das configurações: `config_0` a `config_10`, com `FENKRA_DEMO_ROLAR=<px>`
+            n if n.strip_prefix("config_").is_some_and(|k| k.parse::<usize>().is_ok_and(|k| k <= 10)) => {
+                self.settings_open = true;
+                self.settings_page = n["config_".len()..].parse().unwrap_or(0);
+            }
             // B378: o gerenciador único de salvamento e exportação
             "gerenciador" => self.abrir_gerenciador(),
             // B408: o painel da peça aberto pelo clique na raiz da árvore; `FENKRA_DEMO_MATERIAL=<nome>`
