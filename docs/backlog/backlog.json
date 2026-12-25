@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 140270,
+ "tokens_total_k": 140950,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -12,25 +12,25 @@
    "titulo": "Onda 1 — bugs do design review",
    "versao": "0.1.0-alpha.31",
    "tokens_k": 11610,
-   "pct": 8.3
+   "pct": 8.2
   },
   "2": {
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 23.1
+   "pct": 23.0
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 17.6
+   "pct": 17.5
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 62930,
-   "pct": 44.9
+   "tokens_k": 63610,
+   "pct": 45.1
   }
  },
  "itens": [
@@ -9885,6 +9885,38 @@
    "area": "Interface",
    "status": "em andamento",
    "pct": 0.3
+  },
+  {
+   "id": "B600",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Mais formatos de importação e exportação",
+   "oque": "Pedido do usuário em 25/12: o máximo de formatos possível, com conversão feita pelo próprio Fenkra. Hoje são 22 na matriz. Acrescentar, sempre por especificação pública ou código de licença compatível: leitura de FCStd (sólidos BREP, nomes, cores e posições; a árvore quando for simples), leitura de USD e USDZ, 3DS e OFF, nuvem de pontos XYZ, PTS e E57 como referência, NC1 (DSTV) para perfis e chapas de estrutura, PLT (HPGL) para corte e plotagem, gravação de FBX se houver caminho livre. DWG gravado nas versões de 2000 a 2018 e IFC com perfis, chapas e materiais reconhecíveis. Formato proprietário de peça continua no B212. Aceite: ida e volta com volume, caixa, unidade e cor conferidos na matriz; o que se perde aparece no relatório; arquivo estragado dá erro claro.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 380,
+   "teste": "Auto",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B601",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Ergonomia: ciclo de crítica por imagem dos fluxos",
+   "oque": "Pedido do usuário em 25/12: fotografar os fluxos, os comandos e os menus, mandar para crítica de um modelo de visão independente e corrigir conforme o resultado. Roteiro fixo de telas (scripts de captura, sem mouse e sem dado pessoal), nota por tela em clareza, próximo passo evidente, distância do mouse, legibilidade e consistência; cada crítica é conferida no programa antes de virar correção, e a recusada fica com o motivo. Repetir até nenhuma tela ter defeito grave. Aceite: rodada antes e depois lado a lado; contagem de cliques e de deslocamento do mouse nos dez fluxos mais usados, com redução medida.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 300,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "em andamento",
+   "pct": 0.2
   }
  ]
 }
