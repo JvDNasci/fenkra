@@ -279,3 +279,90 @@ fn folga_ate_o_limite_solda_e_acima_dele_da_erro() {
     }
     assert!(weld_beads(&d).is_empty());
 }
+
+/// Membro reto entre `a` e `b`.
+fn barra(d: &mut Document, a: [f64; 3], b: [f64; 3], kind: SectionKind, dims: &[&str]) {
+    let l = CurveRef::Ref(d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed(a), b: PointRef::Fixed(b), start: s("0"), end: s("0") }));
+    d.add_feature(FeatureKind::StructMember(StructMember {
+        paths: vec![l],
+        family: s("Perfil"),
+        designation: s("p"),
+        kind,
+        dims: dims.iter().map(|x| s(x)).collect(),
+        anchor: 0,
+        angle: s("0"),
+        off_x: s("0"),
+        off_y: s("0"),
+        ext1: s("0"),
+        ext2: s("0"),
+        corner: CornerMode::Nenhum,
+        gap: s("0"),
+        joints: vec![],
+        material: String::new(),
+        mirror: false,
+        tube_bend: None,
+        fit: Default::default(),
+    }));
+}
+
+/// Longarina 100 x 150 (largura x altura) de `a` a `b` e montante redondo 33,7 encostado na face
+/// y = -50 dela, de z = -40 a 900. O clique é o próprio ponto de contato, nos dois conjuntos.
+fn montante_de_lado(a: [f64; 3], b: [f64; 3], perna: &str) -> (Document, Id) {
+    let mut d = Document::new("tangente");
+    barra(&mut d, a, b, SectionKind::TuboRetangular, &["100", "150", "4.75"]);
+    barra(&mut d, [500., -66.85, -40.], [500., -66.85, 900.], SectionKind::TuboRedondo, &["33.7", "2.65"]);
+    let z = a[2] + (b[2] - a[2]) * 0.5;
+    let mut w = StructWeld::novo(perna);
+    w.mode = BeadMode::Solido;
+    w.adicionar([500., -50., z], None);
+    w.picking_b = true;
+    w.adicionar([500., -50., z], None);
+    let id = d.add_feature(FeatureKind::StructWeld(w));
+    (d, id)
+}
+
+#[test]
+fn tubo_redondo_tangente_recebe_um_filete_de_cada_lado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let (d, id) = montante_de_lado([0., 0., 0.], [1000., 0., 0.], "3");
+    let r = recompute(&d);
+    assert_eq!(r.status[&id], Status::Ok, "{:?}", r.status[&id]);
+    // contato de z = -40 (pé do montante) a 75 (topo da longarina): 115 mm de cada lado
+    let c = weld_beads(&d);
+    assert_eq!(c.len(), 1);
+    assert_eq!(c[0].caminhos.len(), 2);
+    assert!(perto(c[0].comprimento_total(), 230., 0.05), "{}", c[0].comprimento_total());
+    // R = 16,85 e perna 3: o ponto no tubo fica a 9,597 mm do contato; a seção tem 14,055 mm²
+    let v: f64 = c.iter().map(|x| x.volume).sum();
+    assert!(perto(v, 14.055 * 230., 1.), "{v}");
+    let soldas: Vec<_> = structural_members(&d).into_iter().filter(|m| m.kind == StructItem::Weld).collect();
+    assert_eq!(soldas.len(), 2);
+    // salvar e abrir
+    let lido: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+    assert_eq!(recompute(&lido).status[&id], Status::Ok);
+}
+
+#[test]
+fn tubo_redondo_em_longarina_inclinada_termina() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let (d, id) = montante_de_lado([0., 0., 0.], [1000., 0., 500.], "3");
+    let r = recompute(&d);
+    assert_eq!(r.status[&id], Status::Ok, "{:?}", r.status[&id]);
+    // em x = 500 a longarina vai de z = 250 ∓ 75/cos(atan 0,5) = 166,15 a 333,85: 167,71 por lado
+    let c = weld_beads(&d);
+    assert!(perto(c[0].comprimento_total(), 335.41, 0.1), "{}", c[0].comprimento_total());
+}
+
+#[test]
+fn perna_maior_que_o_raio_do_tubo_diz_o_que_cabe() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let (d, id) = montante_de_lado([0., 0., 0.], [1000., 0., 0.], "20");
+    let status = format!("{:?}", recompute(&d).status[&id]);
+    assert!(status.contains("menor que o raio"), "{status}");
+}

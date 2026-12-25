@@ -787,7 +787,9 @@ rust::Vec<double> section_pts(const Shape& a, const Shape& b, rust::Vec<uint32_t
     return guard("interseção", [&] {
         BRepAlgoAPI_Section sc(a.s, b.s, Standard_False);
         sc.Approximation(Standard_True);
-        sc.Build();
+        // B629: a interseção para com o prazo e com o cancelamento, como as booleanas
+        sc.Build(faixa_cancelavel());
+        falhar_se_cancelado();
         if (!sc.IsDone()) throw std::runtime_error("não foi possível intersectar");
         TopTools_ListOfShape edges;
         for (TopExp_Explorer e(sc.Shape(), TopAbs_EDGE); e.More(); e.Next()) edges.Append(e.Current());
