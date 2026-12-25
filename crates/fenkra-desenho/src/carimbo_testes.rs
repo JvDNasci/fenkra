@@ -4,7 +4,8 @@
 use super::*;
 use crate::modelo_folha::ModeloFolha;
 use crate::source::Models;
-use crate::{layout, Drawing};
+use crate::{layout, Dir, Drawing, Source, Table, TableKind, ViewKind};
+use fenkra_core::Id;
 
 struct Dxf {
     escala: f64,
@@ -285,4 +286,55 @@ fn folha_no_espaco_de_papel_vale_e_campo_manual_substitui_o_texto() {
     assert_eq!(a.campo_manual([8., 6.]), i, "clicar de novo escolhe o mesmo");
     a.remover_campo(i);
     assert_eq!(a.textos.len(), 1);
+}
+
+/// Aceite do B602: o mesmo carimbo em DXF preenche folhas de três peças, trocar a propriedade
+/// atualiza a folha e o estilo de tabela guardado se aplica em outro desenho numa chamada.
+#[test]
+fn um_carimbo_preenche_tres_pecas_e_acompanha_a_propriedade() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let inicio = std::time::Instant::now();
+    let mut m = importar(&folha_a3(4, 1.), "Oficina", &Opcoes::default()).unwrap().modelo;
+    m.arte.as_mut().unwrap().ligar(Confianca::Media);
+    assert!(inicio.elapsed().as_secs() < 60);
+    let pasta = std::env::temp_dir().join(format!("fenkra_b602_{}", std::process::id()));
+    std::fs::create_dir_all(&pasta).unwrap();
+    let mut peca = fenkra_solidos::example_document();
+    let textos = |d: &Drawing| -> Vec<String> {
+        // Models novo: lê o arquivo do disco, como ao atualizar o desenho
+        let mut mm = Models::new(Some(pasta.clone()));
+        layout::sheet(d, d.sheets[0].id, &mut mm).into_iter().filter_map(|i| match i.prim {
+            layout::Prim::Text { text, .. } => Some(text),
+            _ => None,
+        }).collect()
+    };
+    let mut desenhos = vec![];
+    for (i, pn) in ["PN-001", "PN-002", "PN-003"].iter().enumerate() {
+        peca.props.pn = (*pn).into();
+        std::fs::write(pasta.join(format!("p{i}.fkp")), peca.to_json()).unwrap();
+        let mut d = Drawing::new(&format!("Peça {i}"), Format::A3);
+        let s = d.sheets[0].id;
+        d.add_view(s, Source { path: format!("p{i}.fkp"), display_state: String::new(), hidden: vec![] }, ViewKind::Standard(Dir::Frente), [150., 180.], 1.);
+        d.aplicar_modelo(s, m.clone());
+        let t = textos(&d);
+        // código e descrição vêm da peça, não digitados
+        assert!(t.contains(&pn.to_string()) && t.contains(&"Placa base".to_string()), "{pn}: {t:?}");
+        desenhos.push(d);
+    }
+    peca.props.pn = "PN-002-B".into();
+    std::fs::write(pasta.join("p1.fkp"), peca.to_json()).unwrap();
+    let t = textos(&desenhos[1]);
+    assert!(t.contains(&"PN-002-B".to_string()) && !t.contains(&"PN-002".to_string()), "{t:?}");
+    // estilo de tabela: guardado num desenho, aplicado em outro
+    let tabela = |id| Table { id, sheet: Id(1), kind: TableKind::Holes, source: Source { path: "p0.fkp".into(), display_state: String::new(), hidden: vec![] }, pos: [0., 0.], level: Default::default(), cfg: Default::default() };
+    let mut origem = tabela(Id(2));
+    origem.cfg.dividir = 4;
+    let arquivo = pasta.join("furos.fktabela");
+    crate::tabela::EstiloTabela::de("Furos da oficina", &origem).gravar(&arquivo).unwrap();
+    let mut destino = tabela(Id(3));
+    assert!(crate::tabela::EstiloTabela::ler(&arquivo).unwrap().aplicar(&mut destino));
+    assert_eq!(destino.cfg.dividir, 4);
+    let _ = std::fs::remove_dir_all(pasta);
 }

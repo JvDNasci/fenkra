@@ -246,7 +246,9 @@ mod tests {
     /// B611 (botão Corte 3D): +1; cai quando o GIF `corte3d` (roteiro nas notas da interface) entrar no pacote.
     /// B613 (elipse, girar, escalar, padrões linear e circular, colinear): +6. O gravador de GIF ainda não
     /// opera o editor de sketch, e nenhuma ferramenta dele tem roteiro.
-    const TETO_FORA_SEM_GIF: usize = 320;
+    /// B614 (interrompida, corte local, auxiliar e cotas em cadeia, base e ordenada): +6, comandos 2D
+    /// com animação de dica; o roteiro de GIF só grava o 3D.
+    const TETO_FORA_SEM_GIF: usize = 326;
     const TETO_FORA_SEM_ICONE: usize = 0;
     const TETO_FORA_SEM_TOOLTIP: usize = 10;
 

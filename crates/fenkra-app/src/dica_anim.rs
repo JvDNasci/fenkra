@@ -52,6 +52,12 @@ pub enum Cena {
     Padrao,
     Espelho,
     Dobra,
+    /// B614: o meio da peça comprida sai e as pontas se aproximam
+    Interrompida,
+    /// B614: o contorno abre e a face cortada aparece dentro dele
+    CorteLocal,
+    /// B614: a vista nova sai perpendicular à face inclinada
+    Auxiliar,
     /// cota entre dois alvos: os dois elementos acendem e a linha de cota abre entre eles (B185)
     Cota,
     /// raio ou diâmetro: a linha sai do centro até a borda
@@ -276,6 +282,12 @@ pub fn cena_do_icone(icone: &str) -> Cena {
     let tem = |t: &[&str]| t.iter().any(|x| n.contains(x));
     if let Some(c) = cena_de_cota(&n).or_else(|| cena_de_simulacao(&n)) {
         c
+    } else if n == "des_interrompida" {
+        Cena::Interrompida
+    } else if n == "des_corte_local" {
+        Cena::CorteLocal
+    } else if n == "des_auxiliar" {
+        Cena::Auxiliar
     } else if tem(&["revol", "giro"]) {
         Cena::Revolucao
     } else if tem(&["extru", "aba_", "nervura", "protrus"]) || n == "aba" {
@@ -449,6 +461,44 @@ pub fn quadro(c: Cena, p: f32) -> Vec<Forma> {
         }
         Cena::SimEstudo | Cena::SimFixar | Cena::SimForca | Cena::SimPressao | Cena::SimPeso | Cena::SimCalcular | Cena::SimResultado => quadro_simulacao(c, p),
         Cena::EscEstudo | Cena::EscCalcular | Cena::EscResultado => quadro_escoamento(c, p),
+        Cena::Interrompida => {
+            // as duas pontas se aproximam e os traços de ruptura aparecem
+            let d = 0.18 * p;
+            let mut v = vec![
+                Poligono(retangulo(0.06 + d, 0.40, 0.34 + d, 0.62), Resultado, false),
+                Poligono(retangulo(0.66 - d, 0.40, 0.94 - d, 0.62), Resultado, false),
+            ];
+            if p < 0.6 {
+                v.push(Poligono(vec![[0.34 + d, 0.40], [0.66 - d, 0.40]], Base, false));
+                v.push(Poligono(vec![[0.34 + d, 0.62], [0.66 - d, 0.62]], Base, false));
+            } else {
+                for x in [0.34 + d, 0.66 - d] {
+                    v.push(Poligono(vec![[x, 0.34], [x, 0.48], [x - 0.025, 0.50], [x + 0.025, 0.53], [x, 0.55], [x, 0.68]], Guia, false));
+                }
+            }
+            v
+        }
+        Cena::CorteLocal => {
+            let ang = |i: usize| i as f32 / 16. * std::f32::consts::TAU;
+            let laco: Vec<[f32; 2]> = (0..=(16. * p) as usize).map(|i| [0.5 + 0.2 * ang(i).cos(), 0.52 + 0.14 * ang(i).sin()]).collect();
+            let mut v = vec![Poligono(retangulo(0.15, 0.25, 0.85, 0.80), Base, false)];
+            if laco.len() > 1 {
+                v.push(Poligono(laco, Guia, false));
+            }
+            if p > 0.95 {
+                v.extend([0.40f32, 0.50, 0.60].map(|x| Poligono(vec![[x - 0.04, 0.58], [x + 0.06, 0.46]], Resultado, false)));
+            }
+            v
+        }
+        Cena::Auxiliar => {
+            // a cunha e a face inclinada saindo de lado, na largura verdadeira
+            let (dx, dy) = (0.28 * p, -0.30 * p);
+            let mut v = vec![Poligono(vec![[0.10, 0.85], [0.50, 0.85], [0.10, 0.50]], Base, false), Poligono(vec![[0.10, 0.50], [0.50, 0.85]], Guia, false)];
+            if p > 0.05 {
+                v.push(Poligono(vec![[0.10 + dx, 0.50 + dy], [0.50 + dx, 0.85 + dy], [0.62 + dx, 0.72 + dy], [0.22 + dx, 0.37 + dy]], Resultado, true));
+            }
+            v
+        }
         Cena::Generica => {
             // clique no item e o resultado aparecendo
             vec![
@@ -512,7 +562,7 @@ pub fn desenhar(ui: &mut egui::Ui, icone: &str, t: f64, lado: f32) {
 mod testes {
     use super::*;
 
-    const TODAS: [Cena; 23] = [Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Generica];
+    const TODAS: [Cena; 26] = [Cena::Interrompida, Cena::CorteLocal, Cena::Auxiliar, Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Generica];
 
     fn pontos(f: &Forma) -> Vec<[f32; 2]> {
         match f {

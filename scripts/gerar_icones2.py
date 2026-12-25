@@ -468,6 +468,16 @@ def desenhos():
     ic("des_tab_dobras", B=TABELA(6, 8, 36, 16, 2, 2), R="M6 40h20a8 8 0 0 0 8-8v-2")
     ic("des_tab_furos", B=TABELA(6, 8, 36, 16, 2, 2), R=C(24, 35, 7) + "M24 25v3M24 42v3M14 35h3M31 35h3")
 
+    # B614: vista interrompida (os dois pedaços e os traços de ruptura), corte local e auxiliar
+    ic("des_interrompida", B="M18 14H6v20h12M30 14h12v20H30", R="M18 10v11l-3 2 6 2-3 2v11M30 10v11l-3 2 6 2-3 2v11")
+    ic("des_corte_local", B=Q(6, 8, 36, 32), R="M16 24c0-7 8-9 13-6s8 8 3 13-10 4-13 1-3-4-3-8zM19 27l7-7M23 31l9-9M29 32l4-4", fr="M16 24c0-7 8-9 13-6s8 8 3 13-10 4-13 1-3-4-3-8z")
+    ic("des_auxiliar", B=Z((6, 42), (30, 42), (6, 24)), R=Z((22, 10), (30, 4), (44, 22), (36, 28)) + S(19, 32, 28, 21, 4.5), fr=Z((22, 10), (30, 4), (44, 22), (36, 28)))
+
+    # cotas em lote: a linha numa só altura, os degraus da base e as chamadas da ordenada
+    ic("des_cota_cadeia", B=Q(6, 28, 36, 14), R="M6 24V8M20 24V8M42 24V8" + S2(7, 13, 19, 13, 4) + S2(21, 13, 41, 13, 4))
+    ic("des_cota_base", B=Q(6, 30, 36, 12), R="M6 26V6M22 26V15M42 26V6" + S2(7, 20, 21, 20, 4) + S2(7, 10, 41, 10, 4))
+    ic("des_cota_ordenada", B=Q(6, 28, 36, 14), R="M8 24V12M22 24V12M40 24V12M5 8h6M19 8h6M37 8h6", pr=[(8, 28)])
+
     # cotas de desenho: a mesma cota, agora sobre uma peça
     ic("des_cota_h", B=Q(10, 22, 28, 20), R="M10 18V8M38 18V8" + S2(11, 12, 37, 12, 4.5))
     ic("des_cota_v", B=Q(6, 10, 20, 28), R="M30 10h12M30 38h12" + S2(36, 11, 36, 37, 4.5))
@@ -562,6 +572,7 @@ SO_INTERFACE |= {"corte3d"}
 ic("medida", B=PAQ, R=Q(18, 30, 24, 12) + "M22 36h16")
 ic("medida_orfa", B=PAQ, R=C(35, 35, 8) + "M35 31v5", pr=[(35, 39.5)])
 SO_INTERFACE |= {"des_esboco"}
+SO_INTERFACE |= {"des_interrompida", "des_corte_local", "des_auxiliar", "des_cota_cadeia", "des_cota_base", "des_cota_ordenada"}
 SO_INTERFACE |= {"des_automatico"}
 SO_INTERFACE |= {"des_bloco_titulo"}
 SO_INTERFACE |= {"pmi_empilhamento"}

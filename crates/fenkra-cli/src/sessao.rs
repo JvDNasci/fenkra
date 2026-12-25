@@ -625,7 +625,7 @@ impl Sessao {
 
     /// O atalho: folha, vistas, cotas, balões, solda, tabelas e, com `saida`, os arquivos.
     fn detalhar(&mut self, args: &Value) -> Result<Value, ErroApi> {
-        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "versao_dwg"])?;
+        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "interromper", "cotas_em", "versao_dwg"])?;
         let versao = desenho::versao_dwg(&args["versao_dwg"])?;
         let origem = self.origem_do_desenho(args)?;
         let f = Folha::nova(origem, args, true)?;
