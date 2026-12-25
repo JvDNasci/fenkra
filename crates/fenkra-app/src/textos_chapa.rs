@@ -91,7 +91,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Transição", "Transition"),
     ("transição facetada (dobradeira)", "faceted transition (press brake)"),
     ("Ligado: lados retos entre os vértices correspondentes dos dois perfis, como numa dobradeira. Desligado: transição lisa, como numa estampa.", "On: straight sides between the matching vertices of the two profiles, as on a press brake. Off: smooth transition, as in a stamping."),
-    ("Sem planificação exata: no estado planificado a aba aparece dobrada, com aviso.", "No exact flat pattern: in the flat state the flange shows folded, with a warning."),
+    ("A planificação é feita por triangulação, com a costura no primeiro canto. Confira as medidas antes de cortar.", "The flat pattern is built by triangulation, with the seam at the first corner. Check the sizes before cutting."),
     ("Abas a desdobrar", "Flanges to unfold"),
     ("Abas a redobrar", "Flanges to refold"),
     ("⚠ nenhuma aba antes deste comando", "⚠ no flange before this command"),

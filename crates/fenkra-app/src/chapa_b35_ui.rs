@@ -20,7 +20,7 @@ pub fn painel_perfis(ui: &mut egui::Ui, doc: &Document, idx: usize, lf: &mut SmL
     section(ui, "Transição");
     check(ui, &mut lf.ruled, "transição facetada (dobradeira)").on_hover_text(tr("Ligado: lados retos entre os vértices correspondentes dos dois perfis, como numa dobradeira. Desligado: transição lisa, como numa estampa."));
     crate::inverter::botao(ui, &mut lf.flip);
-    ui.label(RichText::new(tr("Sem planificação exata: no estado planificado a aba aparece dobrada, com aviso.")).weak().small());
+    ui.label(RichText::new(tr("A planificação é feita por triangulação, com a costura no primeiro canto. Confira as medidas antes de cortar.")).weak().small());
 }
 
 /// Desdobrar ou redobrar só algumas abas: lista as abas que vêm antes deste comando.

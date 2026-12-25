@@ -1333,7 +1333,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Clique no centro e depois em um ponto da borda. Com cotas automáticas recebe o diâmetro.", "Click the center, then a point on the edge. With auto dimensions it gets the diameter."),
     ("Clique no centro e depois num canto. O centro fica preso à diagonal (ponto médio), ótimo para peças simétricas na origem.", "Click the center, then a corner. The center is tied to the diagonal (midpoint), great for parts symmetric about the origin."),
     ("Clique no centro e depois num vértice. Lados iguais inscritos num círculo de construção; o número de lados fica no painel.", "Click the center, then a vertex. Equal sides inscribed in a construction circle; the side count is in the panel."),
-    ("Clique no centro, no início e no fim (sentido anti-horário).", "Click the center, the start and the end (counter-clockwise)."),
+    ("Clique no centro, no início e no fim. Entre os dois lados possíveis, sai o arco menor.", "Click the center, the start and the end. Of the two possible sides, you get the shorter arc."),
     ("Clique no início, no fim e em um ponto intermediário do arco.", "Click the start, the end and a point on the arc."),
     ("Clique no trecho da linha a remover: ela é cortada nas interseções com as outras curvas (sem interseção, a linha some).", "Click the part of the line to remove: it is cut at the intersections with other curves (with none, the line is removed)."),
     ("Clique nos dois centros e depois na largura. Cria dois arcos tangentes às linhas, com raios iguais.", "Click both centers, then the width. Creates two arcs tangent to the lines, with equal radii."),

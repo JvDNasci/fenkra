@@ -1253,6 +1253,8 @@ c('B617', 4, 'P1', 'Repetir o último comando e digitar valor durante o traço',
   ['USR-CHECK'], [], 120, 'Auto + Visual', 'Interface', status='a fazer'),
 c('B618', 4, 'P0', 'Mapa funcional em grafo: a documentação do software em fichas ligadas', 'Pedido do usuário em 25/12: uma documentação em forma de grafo, que sirva para qualquer software que ele fizer, em que cada comando já diz como funciona sem precisar ler o código todo. Ficha curta por comando (para que serve, entradas, passos, campos, motor, saída, erros, atalho, nome no CLI e no MCP, estilo visual, testes, comandos irmãos) e ligações entre elas; gerada do código onde der e completada à mão onde não der, com aviso quando a ficha ficou velha. Motor genérico com adaptador por projeto; consulta por linha de comando que devolve só a ficha pedida e as vizinhas; página navegável. Completa o B565. Aceite: todos os comandos registrados têm ficha; perguntar por um comando devolve menos de 60 linhas com arquivo e linha certos; comando novo sem ficha falha na conferência; funciona num segundo projeto pequeno de exemplo.',
   ['USR-CHECK'], [], 250, 'Auto', 'Projeto', status='em andamento'),
+c('B619', 4, 'P1', 'Balão manual com o número da lista de peças', 'Achado ao escrever as fichas do mapa (B618): a dica promete o número do item da lista de materiais, mas o balão manual usa a contagem de balões (dwg_ui/ghost.rs, symbol_note). O balão colocado sobre uma peça lê o item dela na lista da folha e acompanha a renumeração; fora de peça pede o número. Aceite: em montagem com lista, o balão clicado na terceira peça mostra o item dela, mesmo sendo o primeiro balão.',
+  ['USR-CHECK'], [], 60, 'Auto', 'Desenho técnico', status='a fazer'),
 ]
 def main():
     for x in B:

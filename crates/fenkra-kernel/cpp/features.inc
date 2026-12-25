@@ -492,6 +492,11 @@ std::unique_ptr<Shape> primitive(uint8_t kind, const Frame& fr, rust::Slice<cons
             if (i >= p.size() || p[i] <= 0) throw std::runtime_error("as medidas da primitiva precisam ser positivas");
             return p[i];
         };
+        // medida que pode ser zero (ponta do cone, topo da cunha), mas nunca negativa
+        auto zero_ou_mais = [&](size_t i) {
+            if (i < p.size() && p[i] < 0) throw std::runtime_error("a medida do topo da primitiva não pode ser negativa");
+            return i < p.size() ? p[i] : 0.0;
+        };
         gp_Dir n(fr.nx, fr.ny, fr.nz), x(fr.xx, fr.xy, fr.xz);
         gp_Pnt o(fr.ox, fr.oy, fr.oz);
         gp_Ax2 ax(o, n, x);
@@ -506,13 +511,13 @@ std::unique_ptr<Shape> primitive(uint8_t kind, const Frame& fr, rust::Slice<cons
             case 2:
                 return wrap(BRepPrimAPI_MakeSphere(ax, v(0)).Shape());
             case 3: {
-                const double r2 = p.size() > 1 ? std::max(0.0, p[1]) : 0.0;
+                const double r2 = zero_ou_mais(1);
                 return wrap(BRepPrimAPI_MakeCone(ax, v(0), r2, v(2)).Shape());
             }
             case 4:
                 return wrap(BRepPrimAPI_MakeTorus(ax, v(0), v(1)).Shape());
             case 5: {
-                const double ltx = p.size() > 3 ? std::max(0.0, p[3]) : 0.0;
+                const double ltx = zero_ou_mais(3);
                 return wrap(BRepPrimAPI_MakeWedge(ax, v(0), v(1), v(2), ltx).Shape());
             }
             default: {  // prisma de polígono regular: lados, raio, altura

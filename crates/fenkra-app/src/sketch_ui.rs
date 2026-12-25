@@ -99,7 +99,7 @@ impl Tool {
             Tool::Circle3 => ("sk_circulo3", "Círculo 3P", "Círculo por 3 pontos", "Clique em três pontos da circunferência. Ponto existente clicado fica preso ao círculo."),
             Tool::CircleTan3 => ("sk_circulo_tangente", "Círculo tangente", "Círculo tangente a 3 elementos", "Clique em três linhas, círculos ou arcos, do lado em que o círculo deve ficar. Ele nasce com as três tangências e fica definido por elas."),
             Tool::Arc3 => ("sk_arco3", "Arco 3P", "Arco por 3 pontos  (A)", "Clique no início, no fim e em um ponto intermediário do arco."),
-            Tool::ArcCenter => ("sk_arco_centro", "Arco centro", "Arco por centro", "Clique no centro, no início e no fim (sentido anti-horário)."),
+            Tool::ArcCenter => ("sk_arco_centro", "Arco centro", "Arco por centro", "Clique no centro, no início e no fim. Entre os dois lados possíveis, sai o arco menor."),
             Tool::Slot => ("sk_rasgo", "Rasgo", "Rasgo centro a centro", "Clique nos dois centros e depois na borda do rasgo: a largura total é medida na perpendicular ao eixo. Cria dois arcos tangentes às linhas, com raios iguais."),
             Tool::Polygon => ("sk_poligono", "Polígono", "Polígono regular", "Clique no centro e depois num ponto do círculo de construção: inscrito, o ponto é um vértice; circunscrito, o meio de um lado. De 3 a 40 lados, no painel ou com as teclas + e -; a tecla do modo troca inscrito e circunscrito."),
             Tool::Point => ("sk_ponto", "Ponto", "Ponto  (P)", "Ponto isolado: serve de centro de furo ou referência para cotas."),
