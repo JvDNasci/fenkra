@@ -778,12 +778,23 @@ impl Sessao {
     }
 
     fn criar_desenho(&mut self, args: &Value) -> Result<Value, ErroApi> {
-        campos(args, &["peca", "montagem", "nome", "formato", "escala", "norma"])?;
+        campos(args, &["peca", "montagem", "nome", "formato", "escala", "norma", "carimbo", "campos"])?;
         let origem = self.origem_do_desenho(args)?;
-        let f = Folha::nova(origem, args, false)?;
+        let mut f = Folha::nova(origem, args, false)?;
+        self.com_carimbo(&mut f, args)?;
         let r = json!({ "nome": f.pedido.nome, "proximo": "adicionar_vista (frente, superior, lateral, isometrica, corte, planificada)" });
         self.folha = Some(f);
         Ok(r)
+    }
+
+    /// `carimbo`: arquivo da pasta com o carimbo ou a folha que a pessoa já tem (B602).
+    fn com_carimbo(&self, f: &mut Folha, args: &Value) -> Result<(), ErroApi> {
+        if args["carimbo"].is_null() {
+            return Ok(());
+        }
+        let caminho = self.pasta.para_ler(&texto(args, "carimbo")?, &["dxf", "dwg", fenkra_desenho::modelo_folha::EXTENSAO])?;
+        f.pedido.modelo = Some(desenho::carimbo(&caminho)?);
+        Ok(())
     }
 
     fn mudar_folha(&mut self, comando: &str, args: &Value) -> Result<Value, ErroApi> {
@@ -834,10 +845,11 @@ impl Sessao {
 
     /// O atalho: folha, vistas, cotas, balões, solda, tabelas e, com `saida`, os arquivos.
     fn detalhar(&mut self, args: &Value) -> Result<Value, ErroApi> {
-        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "interromper", "cotas_em", "entre", "versao_dwg"])?;
+        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "interromper", "cotas_em", "entre", "versao_dwg", "carimbo", "campos"])?;
         let versao = desenho::versao_dwg(&args["versao_dwg"])?;
         let origem = self.origem_do_desenho(args)?;
-        let f = Folha::nova(origem, args, true)?;
+        let mut f = Folha::nova(origem, args, true)?;
+        self.com_carimbo(&mut f, args)?;
         let sobrescrever = args["sobrescrever"].as_bool().unwrap_or(false);
         let saidas: Vec<String> = match &args["saida"] {
             Value::Null => vec![],

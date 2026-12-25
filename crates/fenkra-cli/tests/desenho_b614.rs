@@ -113,3 +113,19 @@ fn folha_extra_sai_em_arquivo_proprio_e_abre() {
     let dwg = fenkra_conversor::dwg::para_dxf(&dir.join("b_folha2.dwg")).unwrap();
     assert_eq!(contagem(&std::fs::read(dir.join("b_folha2.dxf")).unwrap()), contagem(&dwg));
 }
+
+#[test]
+fn carimbo_que_nao_existe_na_pasta_diz_qual_arquivo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("fenkra-cli-b602-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("perfil.fkp"), perfil().to_json()).unwrap();
+    let mut s = Sessao::nova(Pasta::nova(&dir).unwrap(), Isolamento::Local);
+    let e = s.executar("detalhar", &json!({ "peca": "perfil.fkp", "carimbo": "nao-existe.dxf" })).unwrap_err();
+    assert!(format!("{e:?}").contains("nao-existe.dxf"), "{e:?}");
+    std::fs::write(dir.join("ruim.dxf"), "0\nSECTION\n").unwrap();
+    let e = s.executar("detalhar", &json!({ "peca": "perfil.fkp", "carimbo": "ruim.dxf" })).unwrap_err();
+    assert!(format!("{e:?}").contains("EOF"), "{e:?}");
+}

@@ -867,23 +867,34 @@ pub fn importar(bytes: &[u8], nome: &str, o: &Opcoes) -> Result<Importado, Strin
 /// Margens da moldura: o menor retângulo fechado por linhas compridas perto das bordas.
 fn margens_de(a: &Arte) -> Margens {
     // por eixo e lado: a linha comprida (metade da folha) mais para dentro até 45 mm da borda
+    let lado = [a.largura, a.altura];
+    let compridas = |k: usize| {
+        a.tracos.iter().flat_map(|t| t.pts.windows(2)).filter(move |s| (s[0][k] - s[1][k]).abs() <= 0.05 && (s[0][1 - k] - s[1][1 - k]).abs() >= lado[1 - k] * 0.5)
+    };
+    // a moldura acaba onde começam as linhas compridas do outro sentido: sem isto, as divisórias de
+    // um carimbo de largura inteira passariam por margem
+    let mut limite = [0f64; 4];
+    for k in 0..2 {
+        for s in compridas(1 - k) {
+            let (antes, depois) = (s[0][k].min(s[1][k]), lado[k] - s[0][k].max(s[1][k]));
+            if antes <= 45. {
+                limite[2 * k] = limite[2 * k].max(antes);
+            }
+            if depois <= 45. {
+                limite[2 * k + 1] = limite[2 * k + 1].max(depois);
+            }
+        }
+    }
+    let ate = |i: usize| if limite[i] > 0. { limite[i] + 0.5 } else { 45. };
     let mut m = [0f64; 4];
-    for t in &a.tracos {
-        for s in t.pts.windows(2) {
-            let (p, q) = (s[0], s[1]);
-            for k in 0..2 {
-                let j = 1 - k;
-                let lado = [a.largura, a.altura];
-                if (p[k] - q[k]).abs() > 0.05 || (p[j] - q[j]).abs() < lado[j] * 0.5 {
-                    continue;
-                }
-                let (antes, depois) = (p[k], lado[k] - p[k]);
-                if antes <= 45. {
-                    m[2 * k] = m[2 * k].max(antes);
-                }
-                if depois <= 45. {
-                    m[2 * k + 1] = m[2 * k + 1].max(depois);
-                }
+    for k in 0..2 {
+        for s in compridas(k) {
+            let (antes, depois) = (s[0][k], lado[k] - s[0][k]);
+            if antes <= ate(2 * k).min(45.) {
+                m[2 * k] = m[2 * k].max(antes);
+            }
+            if depois <= ate(2 * k + 1).min(45.) {
+                m[2 * k + 1] = m[2 * k + 1].max(depois);
             }
         }
     }

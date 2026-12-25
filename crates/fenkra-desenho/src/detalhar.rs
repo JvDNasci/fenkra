@@ -9,6 +9,8 @@
 use crate::baloes::{self, Lado};
 use crate::visivel;
 use crate::arranjo;
+use crate::carimbo::{self, Confianca, Origem};
+use crate::modelo_folha::ModeloFolha;
 use crate::novo::ESCALAS_AUTO;
 use crate::source::{Model, Models};
 use crate::{automatico, geometria, layout, ocupacao, solda_cordao, Dim, DimKind, Dir, Drawing, Format, Note, NoteKind, Source, Table, TableKind, TitleStyle, View, ViewKind, V2, V3};
@@ -87,6 +89,10 @@ pub struct Pedido {
     pub cotas_em: Option<crate::lote::Modo>,
     /// cotas pedidas entre pontos do modelo (planta de bases, eixo a eixo)
     pub entre: Vec<CotaEntre>,
+    /// carimbo ou folha importados (B602): a folha usa o formato, as margens e o carimbo dele
+    pub modelo: Option<ModeloFolha>,
+    /// valores para os campos do carimbo, pelo nome que o campo tem nele
+    pub campos: Vec<(String, String)>,
 }
 
 /// Folha pronta.
@@ -95,6 +101,8 @@ pub struct Detalhado {
     pub escala: f64,
     pub formato: Format,
     pub avisos: Vec<String>,
+    /// campos do carimbo que ficaram sem valor
+    pub pendencias: Vec<String>,
 }
 
 /// Folga em volta da vista na grade (mm): esquerda, direita, baixo, cima.
@@ -235,8 +243,22 @@ impl Grade {
     }
 }
 
-/// Área das vistas e das tabelas: dentro da moldura e acima da legenda.
-fn area(formato: Format, norma: TitleStyle) -> (V2, V2) {
+/// Área das vistas e das tabelas: dentro da moldura e acima da legenda. Com carimbo importado, o
+/// maior dos dois retângulos que sobram: acima dele ou à esquerda dele (carimbo em coluna).
+fn area(formato: Format, norma: TitleStyle, modelo: Option<&ModeloFolha>) -> (V2, V2) {
+    if let Some(m) = modelo {
+        let folha = m.tamanho();
+        let (a, b) = m.moldura(folha);
+        let (a, b) = ([a[0] + 5., a[1] + 5.], [b[0] - 5., b[1] - 5.]);
+        let (lo, hi) = m.caixa_do_bloco(folha);
+        if hi[0] - lo[0] <= 0. || hi[1] - lo[1] <= 0. {
+            return (a, b);
+        }
+        let acima = ([a[0], (hi[1] + 6.).max(a[1])], b);
+        let esquerda = (a, [(lo[0] - 6.).min(b[0]), b[1]]);
+        let tamanho = |r: (V2, V2)| (r.1[0] - r.0[0]).max(0.) * (r.1[1] - r.0[1]).max(0.);
+        return if tamanho(esquerda) > tamanho(acima) { esquerda } else { acima };
+    }
     let [w, h] = formato.size();
     let legenda = ocupacao::legenda_caixa(norma, [w, h]).1[1];
     ([25., legenda + 6.], [w - 15., h - 15.])
@@ -619,10 +641,13 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
             }
         }
     }
-    // o formato pedido é fixo; só o automático cresce
-    let formatos: Vec<Format> = p.formato.map_or_else(|| vec![Format::A3, Format::A2, Format::A1], |f| vec![f]);
+    let mut modelo = p.modelo.clone();
+    let mut propriedades = vec![];
+    preencher_carimbo(modelo.as_mut(), &p.campos, &mut propriedades)?;
+    let formatos = formatos_possiveis(modelo.as_ref(), p.formato)?;
     let mut base = Drawing::new(if p.nome.is_empty() { "Desenho" } else { &p.nome }, formatos[0]);
     base.title.style = p.norma;
+    base.propriedades = propriedades;
     let medidas = medir(&base, fonte, m, &p.vistas, &mut avisos)?;
     let tem = |v: Vista| medidas.iter().any(|x| x.vista == v);
     // balões e solda vão para a isométrica; sem ela, para a frente
@@ -662,7 +687,7 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
         entre.push((vista, c.tipo, ix.ler(&c.de).map_err(erro)?, ix.ler(&c.para).map_err(erro)?));
     }
 
-    let trabalho = Trabalho { base: &base, fonte, medidas: &medidas, tabelas: &tabelas, entre: &entre, anotada, pedido: p };
+    let trabalho = Trabalho { base: &base, fonte, medidas: &medidas, tabelas: &tabelas, entre: &entre, anotada, pedido: p, modelo: modelo.as_ref() };
     let mut melhor: Option<(Folha, Format, f64)> = None;
     for f in &formatos {
         'escalas: for s in trabalho.escalas(*f) {
@@ -722,7 +747,120 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
     }
     avisos.extend(folha.avisos);
     avisos.dedup();
-    Ok(Detalhado { desenho: folha.desenho, escala, formato, avisos })
+    let mut desenho = folha.desenho;
+    let pendencias = pendencias_do_carimbo(&mut desenho, m);
+    Ok(Detalhado { desenho, escala, formato, avisos, pendencias })
+}
+
+/// Folha inteira importada ou modelo da biblioteca: o formato é o do arquivo. Só o carimbo solto
+/// acompanha o formato da folha.
+fn formato_preso(m: &ModeloFolha) -> bool {
+    m.arte.as_ref().is_none_or(|a| a.inteira)
+}
+
+/// O modelo numa folha do formato dado.
+fn no_formato(m: &ModeloFolha, formato: Format) -> ModeloFolha {
+    let mut m = m.clone();
+    if !formato_preso(&m) && m.formato != formato {
+        m.formato = formato;
+        m.retrato = false;
+    }
+    m
+}
+
+/// Formatos a tentar. O pedido é fixo; só o automático cresce.
+fn formatos_possiveis(modelo: Option<&ModeloFolha>, pedido: Option<Format>) -> Result<Vec<Format>, String> {
+    let automaticos = || vec![Format::A3, Format::A2, Format::A1];
+    let Some(m) = modelo else { return Ok(pedido.map_or_else(automaticos, |f| vec![f])) };
+    if formato_preso(m) {
+        if pedido.is_some_and(|f| f != m.formato) {
+            return Err(format!("a folha importada é {}: tire o `formato` ou importe só o carimbo", m.formato.label()));
+        }
+        return Ok(vec![m.formato]);
+    }
+    let (w, h) = m.arte.as_ref().map_or((0., 0.), |a| (a.largura, a.altura));
+    let cabe = |f: &Format| {
+        let s = f.size();
+        w <= s[0] - m.margens.esquerda - m.margens.direita && h <= s[1] - m.margens.cima - m.margens.baixo
+    };
+    let formatos: Vec<Format> = pedido.map_or_else(automaticos, |f| vec![f]).into_iter().filter(cabe).collect();
+    if formatos.is_empty() {
+        return Err(format!("o carimbo de {w:.0} x {h:.0} mm não cabe na folha: peça um formato maior"));
+    }
+    Ok(formatos)
+}
+
+/// Liga os campos reconhecidos do carimbo (nesta chamada não há tela de conferência) e põe os
+/// valores informados pelo nome do campo.
+fn preencher_carimbo(modelo: Option<&mut ModeloFolha>, campos: &[(String, String)], propriedades: &mut Vec<(String, String)>) -> Result<(), String> {
+    let Some(modelo) = modelo else {
+        return if campos.is_empty() { Ok(()) } else { Err("`campos` preenche um carimbo importado: informe também o `carimbo`".into()) };
+    };
+    let Some(arte) = modelo.arte.as_mut() else {
+        let usados = modelo.bloco.campos();
+        for (nome, valor) in campos {
+            let chave = layout::chave_de_campo(nome);
+            if !usados.contains(&chave) {
+                return Err(format!("o carimbo não tem o campo '{nome}'; ele tem: {}", usados.join(", ")));
+            }
+            propriedades.push((chave, valor.clone()));
+        }
+        return Ok(());
+    };
+    arte.ligar(Confianca::Media);
+    // a marca `{{x}}` foi posta de propósito: liga mesmo que o nome seja uma propriedade própria
+    arte.campos.iter_mut().filter(|c| c.origem == Origem::Marca).for_each(|c| c.ligado = true);
+    for (nome, valor) in campos {
+        let (nome_limpo, chave) = (carimbo::normalizar(nome), format!("{{{}}}", layout::chave_de_campo(nome)));
+        let mut achou = false;
+        for c in &mut arte.campos {
+            if carimbo::normalizar(c.nome().trim_matches(['{', '}'])) == nome_limpo || c.propriedade == chave {
+                c.propriedade = valor.clone();
+                c.ligado = true;
+                achou = true;
+            }
+        }
+        if !achou {
+            let ha: Vec<String> = arte.campos.iter().map(|c| c.nome()).filter(|n| !n.is_empty()).collect();
+            return Err(format!("o carimbo não tem o campo '{nome}'; ele tem: {}", ha.join(", ")));
+        }
+    }
+    Ok(())
+}
+
+/// O que ficou sem valor no carimbo. Campo ligado sem valor sai em branco: nem a marca `{x}` nem o
+/// texto velho do arquivo vão para o desenho.
+fn pendencias_do_carimbo(d: &mut Drawing, m: &mut Models) -> Vec<String> {
+    let Some(sh) = d.sheets.first().cloned() else { return vec![] };
+    let Some(uid) = sh.modelo.clone() else { return vec![] };
+    let valores = layout::sheet_fields(d, &sh, m);
+    let Some(modelo) = d.modelo_mut(&uid) else { return vec![] };
+    let mut out = vec![];
+    let Some(arte) = modelo.arte.as_mut() else {
+        for k in modelo.bloco.campos() {
+            if valores.get(&k).is_none_or(|v| v.trim().is_empty()) {
+                out.push(format!("campo '{k}' do carimbo sem valor"));
+            }
+        }
+        return out;
+    };
+    for c in &mut arte.campos {
+        let nome = c.nome();
+        if !c.ligado || c.propriedade.is_empty() {
+            // rótulo sem nada ao lado não é pendência de um valor velho
+            if let Some(t) = &c.amostra {
+                out.push(format!("campo '{nome}' do carimbo sem ligação: ficou o texto do arquivo, '{}'", t.texto));
+            }
+            continue;
+        }
+        let texto = crate::resolve(&c.propriedade, &valores);
+        if texto.trim().is_empty() || texto.contains('{') {
+            out.push(format!("campo '{nome}' do carimbo sem valor"));
+            c.ligado = false;
+            c.amostra = None;
+        }
+    }
+    out
 }
 
 /// Onde vão as vistas em projeção; as tabelas e as vistas soltas (isométrica, planificada) ocupam o
@@ -761,6 +899,7 @@ struct Trabalho<'a> {
     entre: &'a [(Vista, DimKind, crate::pontos::RefPonto, crate::pontos::RefPonto)],
     anotada: Option<Vista>,
     pedido: &'a Pedido,
+    modelo: Option<&'a ModeloFolha>,
 }
 
 struct Folha {
@@ -795,7 +934,8 @@ impl Trabalho<'_> {
         if let Some(s) = p.escala {
             return vec![s];
         }
-        let (a, b) = area(formato, p.norma);
+        let modelo = self.modelo.map(|x| no_formato(x, formato));
+        let (a, b) = area(formato, p.norma, modelo.as_ref());
         let comprida = p.interromper && self.medidas.iter().any(|m| m.vao.is_some());
         let alinhadas: Vec<Medida> = self.medidas.iter().filter(|x| !solta(x.vista)).copied().collect();
         let soltas: Vec<Medida> = self.medidas.iter().filter(|x| solta(x.vista)).copied().collect();
@@ -822,7 +962,11 @@ impl Trabalho<'_> {
         let mut d = self.base.clone();
         d.sheets[0].format = formato;
         let folha = d.sheets[0].id;
-        let (a, b) = area(formato, p.norma);
+        let modelo = self.modelo.map(|x| no_formato(x, formato));
+        let (a, b) = area(formato, p.norma, modelo.as_ref());
+        if let Some(x) = modelo {
+            d.aplicar_modelo(folha, x);
+        }
         let livre = (a, b);
         let g = Grade::nova(self.medidas, escala, self.anotada, p.interromper);
         let mut ids: Vec<(Vista, Id)> = vec![];
