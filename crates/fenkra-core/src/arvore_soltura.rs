@@ -169,7 +169,7 @@ impl Document {
         // o sketch é entrada: serve a qualquer corpo. Um comando sólido não pode levar consigo o
         // resultado de outro corpo, nem deixar para trás quem usa o resultado dele.
         if !sketch {
-            let usa = Self::refs_of(&f.kind);
+            let usa = self.refs_com_donos(&f.kind);
             if let Some(g) = self.features.iter().find(|g| usa.contains(&g.id) && !matches!(g.kind, FeatureKind::Sketch(_)) && g.target != corpo) {
                 return Err(RecusaSoltura::UsaOutroCorpo(g.name.clone()));
             }

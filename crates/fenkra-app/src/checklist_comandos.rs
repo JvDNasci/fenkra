@@ -243,7 +243,9 @@ mod tests {
     /// B520 (Pincel de aparência) entra sem GIF pelo mesmo motivo: +1, e volta a 297 com os GIFs do B519.
     /// B526 (botão Origem) entra sem GIF pelo mesmo motivo: +1, e volta a 297 com os GIFs do B519.
     /// B550 (retângulo por 3 pontos, paralelogramo e círculo tangente a 3) também: +3.
-    const TETO_FORA_SEM_GIF: usize = 313;
+    /// B613 (elipse, girar, escalar, padrões linear e circular, colinear): +6. O gravador de GIF ainda não
+    /// opera o editor de sketch, e nenhuma ferramenta dele tem roteiro.
+    const TETO_FORA_SEM_GIF: usize = 319;
     const TETO_FORA_SEM_ICONE: usize = 0;
     const TETO_FORA_SEM_TOOLTIP: usize = 10;
 

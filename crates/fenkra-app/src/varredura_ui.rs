@@ -133,7 +133,7 @@ pub fn desenhar(app: &App, ui: &egui::Ui, rect: egui::Rect, cam: &Camera, id: Id
     }
     // perfil no ponto inicial (onde a varredura começa) e o laço de volta, se estiver longe
     let inicio = pts[0];
-    if let Some(sk) = r.sketches.iter().find(|s| s.feature == w.sketch) {
+    if let Some(sk) = r.perfil(w.sketch) {
         let n = Vec3::new(sk.frame.normal[0] as f32, sk.frame.normal[1] as f32, sk.frame.normal[2] as f32);
         let ex = Vec3::new(sk.frame.x[0] as f32, sk.frame.x[1] as f32, sk.frame.x[2] as f32);
         let ey = n.cross(ex);

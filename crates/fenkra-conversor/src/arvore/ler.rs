@@ -205,6 +205,8 @@ impl<'a> Tabela<'a> {
         if let Some(p) = &e.posicao {
             data.pos = SketchPos { origem: p.origem, trocar: p.trocar, inverter_h: p.inverter_h, inverter_v: p.inverter_v, ..Default::default() };
         }
+        // os eixos cotados da elipse voltam pela forma: dois de construção com meio no centro (B613)
+        data.reconhecer_elipses();
         Ok(Sketch { plane: self.plano(&e.plano)?, data })
     }
 

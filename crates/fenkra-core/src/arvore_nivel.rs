@@ -35,7 +35,7 @@ impl Document {
             return None;
         }
         let pasta = self.pasta_de_comandos_de(f);
-        Self::refs_of(&f.kind).into_iter().find(|x| {
+        self.refs_com_donos(&f.kind).into_iter().find(|x| {
             self.feature_index(*x).is_some_and(|j| {
                 let g = &self.features[j];
                 *x != id && j < i && !self.is_free(g) && g.target == f.target && self.pasta_de_comandos_de(g) == pasta

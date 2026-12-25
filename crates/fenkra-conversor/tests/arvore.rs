@@ -252,6 +252,32 @@ fn graus_de_liberdade_sobrevivem_com_e_sem_cota() {
     assert!(s.data.constraints.iter().any(|c| matches!(&c.kind, Kind::Length(_, v) if v == "L")));
 }
 
+/// B613: elipse própria com eixos cotados, extrudada, e duas linhas colineares ao lado.
+#[test]
+fn elipse_cotada_e_colinear_vao_e_voltam() {
+    precisa_kernel!();
+    let mut d = Document::new("elipse");
+    let mut data = SketchData::default();
+    let mut al = || d.alloc();
+    let e = data.add_elipse(&mut al, [0., 0.], [20., 0.], 10., false);
+    for (c, v) in [(e.maior, "40"), (e.menor, "20")] {
+        data.add_constraint(&mut al, Kind::Length(c, v.into()));
+    }
+    let p: Vec<Id> = [[40., 0.], [50., 0.], [60., 0.], [70., 0.]].iter().map(|q| data.add_point(&mut al, q[0], q[1])).collect();
+    let l1 = data.add_curve(&mut al, Curve::Line { a: p[0], b: p[1] }, true);
+    let l2 = data.add_curve(&mut al, Curve::Line { a: p[2], b: p[3] }, true);
+    data.add_constraint(&mut al, Kind::Colinear(l1, l2));
+    let sk = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
+    d.add_feature(ext(sk, BoolOp::Add, "5"));
+    let antes = medir(&d);
+    // área da elipse: pi * 20 * 10
+    assert!((antes.volume - std::f64::consts::PI * 1000.).abs() < 1e-3, "{}", antes.volume);
+    let lido = ida_e_volta(&d);
+    igual(&antes, &medir(&lido), "elipse");
+    let FeatureKind::Sketch(s) = &lido.features[0].kind else { panic!() };
+    assert_eq!(s.data.elipses.len(), 1, "a elipse lida volta a ser comandada pelos eixos");
+}
+
 // ------------------------------------------------------------------ reancoragem (ADR 0010)
 
 fn caixa_com_filete(ponto: [f64; 3]) -> Document {

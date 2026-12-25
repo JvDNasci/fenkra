@@ -6,6 +6,8 @@
 //! `cadeia`, `cadeia_offset`. Snaps: `snap`, `arraste`, `arraste_ctrl`, `inferencia`, `perpendicular`.
 //! Cotas: `cota_raio`, `cota_diametro`, `cota_angulo`, `cota_suplemento`. Vínculos: `vinculo_tipo`,
 //! `vinculo_pontos`, `vinculo_quebrado`. Origem e eixos (B437): `origem`, `origem_escolha`, `origem_mouse`.
+//! Padrões, elipse, cota de sobra e domínios (B613, B617, B578): `padrao6`, `padrao8`, `padrao_linear`,
+//! `elipse`, `cota_sobra` e `dominios` (sketch fechado, com a subárvore aberta).
 //! `FENKRA_DEMO_SKETCH_CURSOR=x,y` troca o lugar do cursor.
 
 use crate::sketch_ui::{CKind, Ent, SketchEdit, Tool};
@@ -91,6 +93,9 @@ pub fn preparar(doc: &mut Document) -> Option<Id> {
             s.add_curve(&mut al, Curve::Line { a, b }, false);
         }
         return Some(doc.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data: s })));
+    }
+    if let Some(id) = onda1(&caso, doc) {
+        return id;
     }
     if caso.starts_with("vinculo") {
         corpo_com_furo(doc);
@@ -192,6 +197,66 @@ pub fn preparar(doc: &mut Document) -> Option<Id> {
         doc.add_feature(FeatureKind::Extrude(Extrude { sketch: bs, op: BoolOp::Add, extent: Extent::Blind("60".into()), reverse: false, taper: "0".into(), thin: None, thin_side: 0, dir: None, ends: Default::default() }));
     }
     Some(sk)
+}
+
+/// Caso que mostra a peça com o sketch já fechado.
+pub fn sketch_fechado(doc: &Document) -> bool {
+    std::env::var("FENKRA_DEMO_SKETCH").is_ok_and(|c| c == "dominios") && !doc.features.is_empty()
+}
+
+/// Casos do B613, B617 e B578. `Some(None)`: o documento está pronto e o sketch fica fechado.
+fn onda1(caso: &str, doc: &mut Document) -> Option<Option<Id>> {
+    use fenkra_core::sketch_padrao::TipoPadrao;
+    let vars = Default::default();
+    let mut n = 9_700_000u64;
+    let mut al = || {
+        n += 1;
+        Id(n)
+    };
+    let mut s = SketchData::default();
+    let novo = |doc: &mut Document, s: SketchData| doc.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data: s }));
+    match caso {
+        "padrao6" | "padrao8" => {
+            s.add_rect(&mut al, [-50., -50.], [50., 50.], false);
+            let (o, c) = (s.add_point(&mut al, 0., 0.), s.add_point(&mut al, 32., 0.));
+            s.add_constraint(&mut al, Kind::Fixed(o));
+            let furo = s.add_curve(&mut al, Curve::Circle { c, r: 6. }, false);
+            s.add_constraint(&mut al, Kind::Diameter(furo, "12".into()));
+            s.add_padrao(&mut al, TipoPadrao::Circular { centro: o, angulo: "360".into() }, &[furo], &caso[6..], &vars).ok()?;
+        }
+        "padrao_linear" => {
+            let (_, l) = s.add_rect(&mut al, [-60., -10.], [-40., 10.], false);
+            s.add_constraint(&mut al, Kind::Length(l[0], "20".into()));
+            s.add_padrao(&mut al, TipoPadrao::Linear { direcao: None, angulo: "0".into(), passo: "32".into(), total: false, n2: "1".into(), passo2: "0".into() }, &l, "4", &vars).ok()?;
+        }
+        "elipse" => {
+            let g = 20f64.to_radians();
+            let e = s.add_elipse(&mut al, [0., 0.], [40. * g.cos(), 40. * g.sin()], 20., false);
+            s.add_constraint(&mut al, Kind::Length(e.maior, "80".into()));
+            s.add_constraint(&mut al, Kind::Length(e.menor, "40".into()));
+            s.add_constraint(&mut al, Kind::LineAngle(e.maior, "20".into()));
+        }
+        "cota_sobra" => {
+            let (_, l) = s.add_rect(&mut al, [-40., -20.], [40., 20.], false);
+            s.add_constraint(&mut al, Kind::Length(l[0], "80".into()));
+            s.add_constraint(&mut al, Kind::Length(l[1], "40".into()));
+            // a de sobra: o lado de cima já é 80 pelo retângulo
+            s.add_constraint(&mut al, Kind::Length(l[2], "90".into()));
+        }
+        "dominios" => {
+            s.add_rect(&mut al, [-60., -20.], [-20., 20.], false);
+            let c = s.add_point(&mut al, 30., 0.);
+            let k = s.add_curve(&mut al, Curve::Circle { c, r: 18. }, false);
+            s.add_constraint(&mut al, Kind::Diameter(k, "36".into()));
+            let linhas: Vec<Id> = s.curves.iter().filter(|c| matches!(c.geom, Curve::Line { .. })).map(|c| c.id).collect();
+            let sk = novo(doc, s);
+            let dom = doc.add_dominio(sk, &linhas)?;
+            doc.add_feature(FeatureKind::Extrude(Extrude { sketch: dom, op: BoolOp::Add, extent: Extent::Blind("15".into()), reverse: false, taper: "0".into(), thin: None, thin_side: 0, dir: None, ends: Default::default() }));
+            return Some(None);
+        }
+        _ => return None,
+    }
+    Some(Some(novo(doc, s)))
 }
 
 /// Põe o editor no estado do caso.
@@ -300,6 +365,8 @@ pub fn aplicar(e: &mut SketchEdit, sk: &SketchData) {
             e.demo_cadeia(fim);
             e.demo_cursor = Some([40. - 12., 75. + 32.]);
         }
+        "padrao6" | "padrao8" | "padrao_linear" => e.sel = sk.padroes.iter().flat_map(|p| p.curvas.first()).map(|c| Ent::Cv(*c)).collect(),
+        "cota_sobra" => e.ver_conflito = true,
         "origem_escolha" => {
             e.posicao.pedido = Some(crate::sketch_posicao_ui::Pedido::CentroFace);
             // sobre a face de cima do corpo, longe do furo (coordenadas do sketch deslocado)

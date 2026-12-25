@@ -9,6 +9,7 @@
 //! - Pontos compartilhados entre curvas (mesmo `Id`) definem a conectividade dos perfis.
 
 use crate::expr;
+use crate::sketch_padrao::Derivados;
 use crate::Id;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -56,6 +57,8 @@ pub enum Kind {
     Horizontal(Id),
     Vertical(Id),
     Parallel(Id, Id),
+    /// a segunda linha fica na reta da primeira
+    Colinear(Id, Id),
     Perpendicular(Id, Id),
     Equal(Id, Id),
     Tangent(Id, Id),
@@ -89,6 +92,7 @@ impl Kind {
             Kind::Horizontal(_) | Kind::HorizontalPts(..) => "Horizontal",
             Kind::Vertical(_) | Kind::VerticalPts(..) => "Vertical",
             Kind::Parallel(..) => "Paralela",
+            Kind::Colinear(..) => "Colinear",
             Kind::Perpendicular(..) => "Perpendicular",
             Kind::Equal(..) => "Igual",
             Kind::Tangent(..) => "Tangente",
@@ -137,6 +141,7 @@ impl Kind {
             Kind::Horizontal(a) | Kind::Vertical(a) | Kind::Fixed(a) | Kind::Length(a, _) | Kind::Radius(a, _) | Kind::Diameter(a, _) | Kind::LineAngle(a, _) => vec![*a],
             Kind::Coincident(a, b)
             | Kind::Parallel(a, b)
+            | Kind::Colinear(a, b)
             | Kind::Perpendicular(a, b)
             | Kind::Equal(a, b)
             | Kind::Tangent(a, b)
@@ -159,6 +164,7 @@ impl Kind {
             Kind::Horizontal(a) | Kind::Vertical(a) | Kind::Fixed(a) | Kind::Length(a, _) | Kind::Radius(a, _) | Kind::Diameter(a, _) | Kind::LineAngle(a, _) => vec![a],
             Kind::Coincident(a, b)
             | Kind::Parallel(a, b)
+            | Kind::Colinear(a, b)
             | Kind::Perpendicular(a, b)
             | Kind::Equal(a, b)
             | Kind::Tangent(a, b)
@@ -504,6 +510,18 @@ pub struct SketchData {
     /// ponto da origem e linhas dos eixos H e V (B437); arquivo antigo abre sem e ganha ao editar
     #[serde(default)]
     pub eixos: Option<crate::sketch_origem::EixosSk>,
+    /// B613: elipses comandadas por eixos
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub elipses: Vec<crate::sketch_elipse::EixosElipse>,
+    /// B613: padrões lineares e circulares
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub padroes: Vec<crate::sketch_padrao::Padrao>,
+    /// B578: grupos de curvas que os comandos usam no lugar do sketch inteiro
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dominios: Vec<crate::sketch_dominio::Dominio>,
+    /// B578: nomes dados pela pessoa
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nomes: Vec<crate::sketch_dominio::NomeSk>,
 }
 
 impl SketchData {
@@ -970,20 +988,20 @@ impl SketchData {
         if self.e_eixo(id) {
             return;
         }
-        let Some(c) = self.curve(id).cloned() else { return };
-        self.curves.retain(|x| x.id != id);
-        let used: HashSet<Id> = self.curves.iter().flat_map(|c| Self::curve_points(&c.geom)).collect();
-        for p in Self::curve_points(&c.geom) {
-            if !used.contains(&p) {
-                self.points.retain(|x| x.id != p);
-            }
+        if self.curve(id).is_none() {
+            return;
         }
+        let fora = self.sai_junto(id);
+        self.tira_curvas(&fora);
         self.prune_constraints();
     }
 
     pub fn prune_constraints(&mut self) {
         let ids: HashSet<Id> = self.points.iter().map(|p| p.id).chain(self.curves.iter().map(|c| c.id)).collect();
         self.constraints.retain(|c| c.kind.refs().iter().all(|r| ids.contains(r)));
+        self.elipses.retain(|e| [e.curva, e.maior, e.menor].iter().all(|c| ids.contains(c)));
+        self.arruma_padroes();
+        self.arruma_dominios();
     }
 
     /// Junta o ponto `from` em `into` (coincidência por compartilhamento).
@@ -1010,6 +1028,11 @@ impl SketchData {
                 }
                 Curve::Point { p } => swap(p),
                 Curve::Spline { pts } => pts.iter_mut().for_each(swap),
+            }
+        }
+        for p in &mut self.padroes {
+            if let crate::sketch_padrao::TipoPadrao::Circular { centro, .. } = &mut p.tipo {
+                swap(centro);
             }
         }
         for k in &mut self.constraints {
@@ -1040,9 +1063,9 @@ impl SketchData {
         self.prune_constraints();
     }
 
-    /// Todas as expressões das cotas.
+    /// Todas as expressões: as das cotas e as dos padrões.
     pub fn exprs_mut(&mut self) -> impl Iterator<Item = &mut String> {
-        self.constraints.iter_mut().filter_map(|c| c.kind.value_mut())
+        self.constraints.iter_mut().filter_map(|c| c.kind.value_mut()).chain(self.padroes.iter_mut().flat_map(|p| p.exprs_mut()))
     }
 
     /// Cota recém-criada: se ela sobre-restringe o sketch (nada acrescenta ou entra em conflito), vira
@@ -1175,17 +1198,19 @@ impl SketchData {
 
 // ---------------------------------------------------------------- solver
 
-struct Sys<'a> {
+pub(crate) struct Sys<'a> {
     sk: &'a SketchData,
     /// índice da variável x de cada ponto livre
     pvar: HashMap<Id, usize>,
     /// índice da variável raio de cada círculo
     rvar: HashMap<Id, usize>,
-    eqs: Vec<(Id, Eq)>,
+    pub(crate) eqs: Vec<(Id, Eq)>,
+    /// B613: pontos e raios das cópias dos padrões, calculados dos originais
+    der: Derivados,
 }
 
 #[derive(Clone)]
-enum Eq {
+pub(crate) enum Eq {
     K(Kind, f64),
     ArcRadius(Id, Id, Id),
 }
@@ -1205,12 +1230,20 @@ fn dot(a: [f64; 2], b: [f64; 2]) -> f64 {
 
 impl Sys<'_> {
     fn p(&self, x: &[f64], id: Id) -> [f64; 2] {
-        match self.pvar.get(&id) {
+        let livre = |id: Id| match self.pvar.get(&id) {
             Some(&i) => [x[i], x[i + 1]],
             None => self.sk.pos(id),
+        };
+        if self.der.pontos.is_empty() {
+            livre(id)
+        } else {
+            self.der.pos(id, &livre)
         }
     }
     fn radius(&self, x: &[f64], curve: Id) -> f64 {
+        if let (Some((o, _)), true) = (self.der.curvas.get(&curve), self.sk.radius_of(curve).is_some()) {
+            return self.radius(x, *o);
+        }
         if let Some(&i) = self.rvar.get(&curve) {
             return x[i];
         }
@@ -1225,6 +1258,18 @@ impl Sys<'_> {
             Some(Curve::Circle { c, .. }) | Some(Curve::Arc { c, .. }) => Some(self.p(x, *c)),
             _ => None,
         }
+    }
+    /// Centro e os dois semieixos de uma elipse do sketch, ou da cópia de uma num padrão.
+    fn elipse(&self, x: &[f64], curve: Id) -> Option<([f64; 2], [f64; 2], [f64; 2])> {
+        if let Some((o, t)) = self.der.curvas.get(&curve) {
+            let (_, u, v) = self.elipse(x, *o)?;
+            let Curve::Ellipse { c, .. } = self.sk.curve(curve)?.geom else { return None };
+            return Some((self.p(x, c), t.vetor(u), t.vetor(v)));
+        }
+        let e = self.sk.elipses.iter().find(|e| e.curva == curve)?;
+        let Curve::Ellipse { c, .. } = self.sk.curve(curve)?.geom else { return None };
+        let meio = |l| self.line(x, l).map(|(a, b)| [(b[0] - a[0]) / 2., (b[1] - a[1]) / 2.]);
+        Some((self.p(x, c), meio(e.maior)?, meio(e.menor)?))
     }
     fn line(&self, x: &[f64], curve: Id) -> Option<([f64; 2], [f64; 2])> {
         match self.sk.curve(curve).map(|c| &c.geom) {
@@ -1266,7 +1311,7 @@ impl Sys<'_> {
         gap(e).abs() + (gap(inner) - gap(e)).abs()
     }
 
-    fn residual(&self, x: &[f64], e: &Eq, out: &mut Vec<f64>) {
+    pub(crate) fn residual(&self, x: &[f64], e: &Eq, out: &mut Vec<f64>) {
         let ln = |c| self.line(x, c);
         match e {
             Eq::ArcRadius(c, s, en) => {
@@ -1301,11 +1346,24 @@ impl Sys<'_> {
                         out.push(if matches!(k, Kind::Parallel(..)) { cross(u, w) / n } else { dot(u, w) / n });
                     }
                 }
+                Kind::Colinear(l1, l2) => {
+                    if let (Some((a, b)), Some(Curve::Line { a: c, b: d })) = (ln(*l1), self.sk.curve(*l2).map(|k| &k.geom)) {
+                        let u = sub(b, a);
+                        let n = len2(u).max(1e-12);
+                        // a ponta que já está na reta por construção não acrescenta nada
+                        out.extend([*c, *d].into_iter().filter(|p| !self.sk.ponta_na_linha(*p, *l1)).map(|p| cross(u, sub(self.p(x, p), a)) / n));
+                    }
+                }
                 Kind::Equal(c1, c2) => match (ln(*c1), ln(*c2)) {
                     (Some((a, b)), Some((c, d))) => out.push(len2(sub(b, a)) - len2(sub(d, c))),
                     _ => out.push(self.radius(x, *c1) - self.radius(x, *c2)),
                 },
                 Kind::Tangent(c1, c2) => {
+                    let (l, el) = if ln(*c1).is_some() { (*c1, *c2) } else { (*c2, *c1) };
+                    if let (Some((a, b)), Some((c, u, v))) = (ln(l), self.elipse(x, el)) {
+                        out.push(crate::sketch_elipse::folga_da_tangente(a, b, c, u, v));
+                        return;
+                    }
                     let spline = |c: Id| matches!(self.sk.curve(c).map(|k| &k.geom), Some(Curve::Spline { .. }));
                     if spline(*c1) || spline(*c2) {
                         // com ponto comum, a tangente própria resolve depois (`apply_spline_tangency`)
@@ -1371,6 +1429,10 @@ impl Sys<'_> {
                 }
                 Kind::PointOnCurve(p, c) => {
                     let q = self.p(x, *p);
+                    if let Some((ctr, u, v)) = self.elipse(x, *c) {
+                        out.push(crate::sketch_elipse::fora_da_elipse(q, ctr, u, v));
+                        return;
+                    }
                     match (ln(*c), self.center(x, *c)) {
                         (Some((a, b)), _) => {
                             let d = sub(b, a);
@@ -1430,7 +1492,7 @@ impl Sys<'_> {
         }
     }
 
-    fn all(&self, x: &[f64]) -> Vec<f64> {
+    pub(crate) fn all(&self, x: &[f64]) -> Vec<f64> {
         let mut r = vec![];
         for (_, e) in &self.eqs {
             self.residual(x, e, &mut r);
@@ -1439,7 +1501,7 @@ impl Sys<'_> {
     }
 
     /// Jacobiano numérico, ou `None` se o prazo acabar no meio: em sketch grande, é ele que pesa.
-    fn jacobian(&self, x: &[f64], m: usize, prazo: Option<Instant>) -> Option<Vec<Vec<f64>>> {
+    pub(crate) fn jacobian(&self, x: &[f64], m: usize, prazo: Option<Instant>) -> Option<Vec<Vec<f64>>> {
         let n = x.len();
         let mut j = vec![vec![0.; n]; m];
         let mut xp = x.to_vec();
@@ -1513,7 +1575,7 @@ fn solve_dense(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
 }
 
 /// Forma escalonada reduzida; devolve (colunas pivô, matriz reduzida).
-fn rref(mut m: Vec<Vec<f64>>, cols: usize, tol: f64) -> (Vec<usize>, Vec<Vec<f64>>) {
+pub(crate) fn rref(mut m: Vec<Vec<f64>>, cols: usize, tol: f64) -> (Vec<usize>, Vec<Vec<f64>>) {
     let rows = m.len();
     let mut pivots = vec![];
     let mut r = 0;
@@ -1548,7 +1610,7 @@ fn rref(mut m: Vec<Vec<f64>>, cols: usize, tol: f64) -> (Vec<usize>, Vec<Vec<f64
 
 impl SketchData {
     /// Avalia as cotas (expressões) com os parâmetros.
-    fn values(&self, vars: &Vars, errors: &mut Vec<String>) -> HashMap<Id, f64> {
+    pub(crate) fn values(&self, vars: &Vars, errors: &mut Vec<String>) -> HashMap<Id, f64> {
         let mut out = HashMap::new();
         for c in self.constraints.iter().filter(|c| !c.reference) {
             if let Some(v) = c.kind.clone().value_mut() {
@@ -1574,43 +1636,15 @@ impl SketchData {
         let mut rep = SolveReport::default();
         let vals = self.values(vars, &mut rep.errors);
 
-        let fixed: HashSet<Id> = self.fixed_ids().into_iter().chain(pinned.iter().copied()).collect();
-        self.apply_sides(&vals, &fixed);
+        let der = self.derivados(vars, &mut rep.errors);
+        let mut fixed: HashSet<Id> = self.fixed_ids().into_iter().chain(pinned.iter().copied()).collect();
+        self.prende_originais(&der, &mut fixed);
+        // as cópias não viram de lado sozinhas: quem vira é o outro elemento da cota
+        let parados: HashSet<Id> = fixed.iter().chain(der.pontos.keys()).copied().collect();
+        self.apply_sides(&vals, &parados);
 
-        let mut x0 = vec![];
-        let mut pvar = HashMap::new();
-        for p in &self.points {
-            if !fixed.contains(&p.id) {
-                pvar.insert(p.id, x0.len());
-                x0.push(p.x);
-                x0.push(p.y);
-            }
-        }
-        // o raio do círculo externo vem da origem: não é incógnita, senão sobraria um grau de liberdade
-        let externos: HashSet<Id> = self.links.iter().filter_map(|l| if let LinkShape::Circle { curve, .. } = l.shape { Some(curve) } else { None }).collect();
-        let mut rvar = HashMap::new();
-        for c in &self.curves {
-            if let (Curve::Circle { r, .. }, false) = (&c.geom, externos.contains(&c.id)) {
-                let r = *r;
-                rvar.insert(c.id, x0.len());
-                x0.push(r);
-            }
-        }
-        let mut eqs: Vec<(Id, Eq)> = vec![];
-        for c in &self.constraints {
-            if c.kind.is_dimension() && !vals.contains_key(&c.id) {
-                continue; // cota de referência ou com expressão inválida
-            }
-            let v = vals.get(&c.id).copied().unwrap_or(0.);
-            eqs.push((c.id, Eq::K(c.kind.clone(), if c.kind.has_side() { v.abs() } else { v })));
-        }
-        for c in &self.curves {
-            if let Curve::Arc { c: ctr, s, e } = c.geom {
-                eqs.push((c.id, Eq::ArcRadius(ctr, s, e)));
-            }
-        }
-
-        let sys = Sys { sk: self, pvar: pvar.clone(), rvar: rvar.clone(), eqs };
+        let (sys, x0) = self.monta(&vals, &fixed, der);
+        let (pvar, rvar) = (sys.pvar.clone(), sys.rvar.clone());
         let n = x0.len();
         let mut x = x0.clone();
         let mut r = sys.all(&x);
@@ -1724,6 +1758,17 @@ impl SketchData {
             rep.redundant = m;
         }
         rep.fixed_points.extend(fixed.iter().copied());
+        let der = sys.der;
+        for (q, (o, t)) in &der.pontos {
+            if der.determinado(*q, &|p| rep.fixed_points.contains(&p)) {
+                rep.fixed_points.insert(*q);
+            } else {
+                let d = rep.liberdade.pontos.get(o).map_or(vec![[1., 0.], [0., 1.]], |d| d.iter().map(|v| t.vetor(*v)).collect());
+                rep.liberdade.pontos.insert(*q, d);
+            }
+        }
+        let raios: Vec<Id> = der.curvas.iter().filter(|(_, (o, _))| rep.liberdade.raios.contains(o)).map(|(c, _)| *c).collect();
+        rep.liberdade.raios.extend(raios);
 
         // aplica a solução (mesmo parcial: fica o melhor ajuste)
         let pv: Vec<(Id, usize)> = pvar.into_iter().collect();
@@ -1739,8 +1784,81 @@ impl SketchData {
                 *r = x[i].abs();
             }
         }
+        self.escreve_elipses();
+        self.escreve_copias(&der);
         self.apply_spline_tangency();
+        // a tangente do original acabou de sair da vizinha dele: as cópias a recebem agora
+        if !self.spline_tan.is_empty() {
+            self.escreve_copias(&der);
+        }
         rep
+    }
+
+    /// Copia presa (fixa ou arrastada) prende o original no lugar que põe a cópia ali.
+    fn prende_originais(&mut self, der: &Derivados, fixed: &mut HashSet<Id>) {
+        let copias: Vec<Id> = fixed.iter().copied().filter(|q| der.pontos.contains_key(q)).collect();
+        for q in copias {
+            let (mut id, mut lugar) = (q, self.pos(q));
+            while let Some((o, t)) = der.pontos.get(&id) {
+                lugar = t.desfaz(lugar, &|p| der.pos(p, &|p| self.pos(p)));
+                id = *o;
+            }
+            fixed.remove(&q);
+            if fixed.insert(id) {
+                if let Some(p) = self.point_mut(id) {
+                    (p.x, p.y) = (lugar[0], lugar[1]);
+                }
+            }
+        }
+    }
+
+    /// Incógnitas (pontos livres e raios) e equações do sketch. Devolve o sistema e o chute inicial.
+    pub(crate) fn monta(&self, vals: &HashMap<Id, f64>, fixed: &HashSet<Id>, der: Derivados) -> (Sys<'_>, Vec<f64>) {
+        let mut x0 = vec![];
+        let mut pvar = HashMap::new();
+        for p in &self.points {
+            if !fixed.contains(&p.id) && !der.pontos.contains_key(&p.id) {
+                pvar.insert(p.id, x0.len());
+                x0.push(p.x);
+                x0.push(p.y);
+            }
+        }
+        // o raio do círculo externo vem da origem: não é incógnita, senão sobraria um grau de liberdade
+        let externos: HashSet<Id> = self.links.iter().filter_map(|l| if let LinkShape::Circle { curve, .. } = l.shape { Some(curve) } else { None }).collect();
+        let mut rvar = HashMap::new();
+        for c in &self.curves {
+            if let (Curve::Circle { r, .. }, false) = (&c.geom, externos.contains(&c.id) || der.curvas.contains_key(&c.id)) {
+                rvar.insert(c.id, x0.len());
+                x0.push(*r);
+            }
+        }
+        let mut eqs: Vec<(Id, Eq)> = vec![];
+        for c in &self.constraints {
+            if c.kind.is_dimension() && !vals.contains_key(&c.id) {
+                continue; // cota de referência ou com expressão inválida
+            }
+            let v = vals.get(&c.id).copied().unwrap_or(0.);
+            eqs.push((c.id, Eq::K(c.kind.clone(), if c.kind.has_side() { v.abs() } else { v })));
+        }
+        for c in &self.curves {
+            // a cópia de um arco já nasce com os dois raios iguais, porque o original os tem
+            if let (Curve::Arc { c: ctr, s, e }, false) = (&c.geom, der.curvas.contains_key(&c.id)) {
+                eqs.push((c.id, Eq::ArcRadius(*ctr, *s, *e)));
+            }
+        }
+        (Sys { sk: self, pvar, rvar, eqs, der }, x0)
+    }
+
+    /// A ponta já está na linha sem ajuda: é ponta dela também, ou outra restrição a prende ali.
+    pub fn ponta_na_linha(&self, p: Id, l: Id) -> bool {
+        let Some(Curve::Line { a, b }) = self.curve(l).map(|c| &c.geom) else { return false };
+        let ends = [*a, *b];
+        ends.contains(&p)
+            || self.constraints.iter().any(|k| match k.kind {
+                Kind::Coincident(q, r) => (q == p && ends.contains(&r)) || (r == p && ends.contains(&q)),
+                Kind::PointOnCurve(q, c) | Kind::Midpoint(q, c) => q == p && c == l,
+                _ => false,
+            })
     }
 
     /// Leva o arco a passar por `alvo` e deixa o solver decidir o resto: um ponto temporário preso ao
@@ -1836,7 +1954,7 @@ impl SketchData {
     }
 
     /// Pontos que o solver nunca move: fixos ou com restrição de fixar.
-    fn fixed_ids(&self) -> HashSet<Id> {
+    pub(crate) fn fixed_ids(&self) -> HashSet<Id> {
         self.points.iter().filter(|p| p.fixed).map(|p| p.id).chain(self.constraints.iter().filter_map(|c| if let Kind::Fixed(p) = &c.kind { Some(*p) } else { None })).collect()
     }
 
@@ -2069,7 +2187,7 @@ impl SketchData {
     /// Medida atual de uma cota (para criar a cota com o valor existente).
     pub fn measure(&self, k: &Kind) -> Option<f64> {
         let x: Vec<f64> = vec![];
-        let sys = Sys { sk: self, pvar: HashMap::new(), rvar: HashMap::new(), eqs: vec![] };
+        let sys = Sys { sk: self, pvar: HashMap::new(), rvar: HashMap::new(), eqs: vec![], der: Derivados::default() };
         let mut r = vec![];
         let probe = match k {
             Kind::Distance(a, b, _) => Kind::Distance(*a, *b, String::new()),

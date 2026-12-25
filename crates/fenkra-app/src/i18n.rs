@@ -63,6 +63,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_pmi_esquema::TEXTOS.iter())
             .chain(crate::sketch_textos::TEXTOS.iter())
             .chain(crate::textos_sketch_formas::TEXTOS.iter())
+            .chain(crate::textos_sketch_padrao::TEXTOS.iter())
             .chain(crate::textos_estrutural::TEXTOS.iter())
             .chain(crate::textos_st_limite::TEXTOS.iter())
             .chain(crate::textos_st_corte::TEXTOS.iter())

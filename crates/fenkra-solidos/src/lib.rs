@@ -7,6 +7,7 @@
 pub mod erro;
 pub mod erro_acionavel;
 mod erro_corpo;
+mod dominio_viz;
 mod secao_corpo;
 pub mod validade;
 pub mod sentido_corte;
@@ -421,6 +422,8 @@ pub struct SketchViz {
     pub ents: Vec<(Id, bool, Vec<[f32; 3]>)>,
     /// cada ponto do sketch no mundo (id, posição)
     pub pt_ids: Vec<(Id, [f32; 3])>,
+    /// B578: cada domínio do sketch, com o id dele em `feature`
+    pub dominios: Vec<SketchViz>,
 }
 
 /// Plano exibível (Origem ou Referências).
@@ -1448,7 +1451,7 @@ impl Ctx<'_> {
         match *a {
             AxisRef::Origin(ax) => Ok(([0.; 3], origin_axis(ax))),
             AxisRef::SketchLine { sketch, entity } => {
-                let (af, ask) = &self.sketch(sketch)?;
+                let (af, ask) = &self.sketch(self.doc.sketch_dono(sketch))?;
                 let (a, b) = ask.lines.get(&entity).ok_or("linha do eixo não existe mais — reedite o eixo")?;
                 let (pa, pb) = (af.point(a[0], a[1]), af.point(b[0], b[1]));
                 Ok((pa, unit([pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]])))
@@ -1740,7 +1743,7 @@ impl Ctx<'_> {
                 _ => Err(format!("'{}' não é um ponto", self.doc.name_of(id))),
             },
             PointRef::SketchPoint { sketch, point } => {
-                let (fr, es) = &self.sketch(sketch)?;
+                let (fr, es) = &self.sketch(self.doc.sketch_dono(sketch))?;
                 let q = es.pts.get(&point).ok_or("o ponto do sketch não existe mais — reedite")?;
                 Ok(fr.point(q[0], q[1]))
             }
@@ -1823,7 +1826,7 @@ impl Ctx<'_> {
             }
             CurveRef::BodyEdge { pts, key } => self.live_edge_curve(pts[pts.len() / 2], Some(key)),
             CurveRef::SketchLine { sketch, entity } => {
-                let (af, ask) = &self.sketch(*sketch)?;
+                let (af, ask) = &self.sketch(self.doc.sketch_dono(*sketch))?;
                 let (a, b) = ask.lines.get(entity).ok_or("a linha do sketch não existe mais — reedite")?;
                 Curve3::line(af.point(a[0], a[1]), af.point(b[0], b[1]))
             }
@@ -1833,6 +1836,9 @@ impl Ctx<'_> {
             },
             CurveRef::SketchCurve { sketch, curve } => {
                 let (fr, es) = &self.sketch(*sketch)?;
+                if let Some(d) = es.dominios.get(curve) {
+                    return profile::guia(fr, d);
+                }
                 let pts = es.curves.get(curve).ok_or("a curva do sketch não existe mais — reedite")?;
                 let p3: Vec<V3> = pts.iter().map(|q| fr.point(q[0], q[1])).collect();
                 if p3.len() == 2 {
@@ -3377,6 +3383,14 @@ impl Ctx<'_> {
     fn sketch(&self, id: Id) -> Result<(Frame, Arc<EvalSketch>), String> {
         if let Some(s) = self.sketches.get(&id) {
             return Ok(s.clone());
+        }
+        // B578: um domínio no lugar do sketch
+        if let Some((dono, d)) = self.doc.dominio(id) {
+            let (fr, es) = self.sketch(dono)?;
+            return match es.dominios.get(&id).filter(|_| !d.curvas.is_empty()) {
+                Some(e) => Ok((fr, e.clone())),
+                None => Err(format!("o domínio '{}' está vazio: as curvas dele foram apagadas do sketch", d.nome)),
+            };
         }
         if self.doc.feature(id).is_none() && (self.doc.reference(id).is_some() || self.doc.external.iter().any(|e| e.id == id)) {
             return self.wire_profile(id);
@@ -6157,7 +6171,7 @@ impl Ctx<'_> {
                 // B580: perfil que é a seção de um corpo e a seção falhou (o plano deixou de cortar o
                 // corpo): o sketch guarda os pontos da seção anterior, e a parede sairia com o perfil
                 // velho e status Ok. O erro diz o motivo
-                if let Some(FeatureKind::Sketch(skf)) = self.doc.feature(w.sketch).map(|g| &g.kind) {
+                if let Some(FeatureKind::Sketch(skf)) = self.doc.feature(self.doc.sketch_dono(w.sketch)).map(|g| &g.kind) {
                     let quebrada = skf.data.links.iter().any(|l| matches!(l.source, fenkra_core::sketch::LinkSrc::Body { .. }) && sk.link_quebrados.contains(&l.id));
                     if quebrada {
                         let motivo = sk.warnings.iter().find(|m| m.starts_with("geometria externa")).cloned().unwrap_or_default();
@@ -8156,6 +8170,8 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             }
         }
         for x in ids {
+            // B578: o domínio muda quando o sketch dele muda
+            let x = if feat_out.contains_key(&x) { x } else { doc.sketch_dono(x) };
             if let Some(sg) = feat_out.get(&x) {
                 parts.push(format!("f{}:{sg}", x.0));
             } else if doc.collectors.iter().any(|c| c.id == x) {
@@ -8462,6 +8478,7 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             link_ops: es.link_ops.clone(),
             ents: es.curves.iter().map(|(cid, pts)| (*cid, es.cons.contains(cid), pts.iter().map(|q| to3d(fr, *q)).collect())).collect(),
             pt_ids: es.pts.iter().map(|(pid, q)| (*pid, to3d(fr, *q))).collect(),
+            dominios: dominio_viz::de(fr, es),
         };
         // sombra: a face real (com furos internos) tesselada pelo kernel (com cache)
         if !es.loops.is_empty() {

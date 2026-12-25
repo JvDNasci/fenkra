@@ -313,7 +313,7 @@ pub(super) fn aplicar(doc: &mut Document, id: Id, slot: u8, valor: String) -> bo
 /// ao longo da extrusão). Girar o vetor de partida em torno do eixo pelo ângulo leva a parede para
 /// dentro quando positivo (é o que o kernel faz: ângulo positivo afina a peça) e para fora quando negativo.
 fn geometria_saida(r: &fenkra_solidos::RecomputeResult, e: &Extrude) -> Option<(Vec3, Vec3, Vec3)> {
-    let s = r.sketches.iter().find(|s| s.feature == e.sketch)?;
+    let s = r.perfil(e.sketch)?;
     let (_, dir) = base_da_extrusao(r, e)?;
     let n = v3(s.frame.normal);
     // a primeira aresta do perfil: a parede que vai ganhar a saída

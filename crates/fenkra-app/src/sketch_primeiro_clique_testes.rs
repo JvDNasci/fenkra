@@ -11,7 +11,7 @@ use fenkra_core::sketch::Constraint;
 use fenkra_core::{Document, OriginPlane, PlaneRef, Sketch};
 
 /// Ids do sketch montado no teste: longe dos do documento, que o `overlay` aloca a partir do início.
-fn ids() -> impl FnMut() -> Id {
+pub(super) fn ids() -> impl FnMut() -> Id {
     let mut n = 10_000u64;
     move || {
         n += 1;
@@ -19,9 +19,9 @@ fn ids() -> impl FnMut() -> Id {
     }
 }
 
-struct Bancada {
-    app: App,
-    ctx: egui::Context,
+pub(super) struct Bancada {
+    pub(super) app: App,
+    pub(super) ctx: egui::Context,
     cam: Camera,
     tela: Rect,
     t: f64,
@@ -29,7 +29,7 @@ struct Bancada {
 }
 
 impl Bancada {
-    fn nova(sk: SketchData) -> Self {
+    pub(super) fn nova(sk: SketchData) -> Self {
         let serie = crate::pmi_nota_cmd::tests::SERIE.lock().unwrap_or_else(|e| e.into_inner());
         std::env::set_var("FENKRA_DEMO_TESTE", "1");
         let ctx = egui::Context::default();
@@ -48,7 +48,7 @@ impl Bancada {
         b
     }
 
-    fn quadro(&mut self, evs: Vec<egui::Event>) {
+    pub(super) fn quadro(&mut self, evs: Vec<egui::Event>) {
         // 0,1 s por quadro: dois cliques seguidos ficam longe da janela do duplo clique
         self.t += 0.1;
         let raw = egui::RawInput { screen_rect: Some(self.tela), time: Some(self.t), events: evs, ..Default::default() };
@@ -60,7 +60,7 @@ impl Bancada {
         saida.textures_delta.clear();
     }
 
-    fn tela_de(&self, uv: [f64; 2]) -> Pos2 {
+    pub(super) fn tela_de(&self, uv: [f64; 2]) -> Pos2 {
         View { cam: self.cam, rect: self.tela, f: frame(&self.app).expect("plano do sketch") }.to_screen(uv)
     }
 
@@ -75,19 +75,19 @@ impl Bancada {
         self.t += 0.5;
     }
 
-    fn clique(&mut self, uv: [f64; 2]) {
+    pub(super) fn clique(&mut self, uv: [f64; 2]) {
         self.botao(uv, egui::PointerButton::Primary);
     }
 
-    fn sk(&self) -> &SketchData {
+    pub(super) fn sk(&self) -> &SketchData {
         data(&self.app).expect("sketch aberto")
     }
 
-    fn edit(&mut self) -> &mut SketchEdit {
+    pub(super) fn edit(&mut self) -> &mut SketchEdit {
         self.app.sketch.as_mut().expect("modo sketch")
     }
 
-    fn ferramenta(&mut self, t: Tool, presa: bool) {
+    pub(super) fn ferramenta(&mut self, t: Tool, presa: bool) {
         let e = self.edit();
         e.set_tool(t);
         if presa {
@@ -96,12 +96,12 @@ impl Bancada {
     }
 
     /// Curvas que não são eixos nem pontos soltos.
-    fn formas(&self) -> Vec<(Id, Curve)> {
+    pub(super) fn formas(&self) -> Vec<(Id, Curve)> {
         let sk = self.sk();
         sk.curves.iter().filter(|c| !sk.e_eixo(c.id) && !matches!(c.geom, Curve::Point { .. })).map(|c| (c.id, c.geom.clone())).collect()
     }
 
-    fn tem(&self, k: &Kind) -> bool {
+    pub(super) fn tem(&self, k: &Kind) -> bool {
         self.sk().constraints.iter().any(|c: &Constraint| c.kind == *k)
     }
 }

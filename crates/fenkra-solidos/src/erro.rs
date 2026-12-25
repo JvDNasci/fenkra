@@ -44,12 +44,12 @@ impl ErrorKind {
 }
 
 fn existe(doc: &Document, id: Id) -> bool {
-    doc.feature(id).is_some() || doc.reference(id).is_some() || doc.collectors.iter().any(|c| c.id == id) || doc.folders.iter().any(|f| f.id == id) || doc.external.iter().any(|e| e.id == id)
+    doc.feature(id).is_some() || doc.reference(id).is_some() || doc.collectors.iter().any(|c| c.id == id) || doc.folders.iter().any(|f| f.id == id) || doc.external.iter().any(|e| e.id == id) || doc.dominio(id).is_some()
 }
 
 fn pais(doc: &Document, id: Id) -> Vec<Id> {
     if let Some(f) = doc.feature(id) {
-        return Document::refs_of(&f.kind).into_iter().filter(|x| *x != id && (doc.feature(*x).is_some() || doc.reference(*x).is_some())).collect();
+        return doc.refs_com_donos(&f.kind).into_iter().filter(|x| *x != id && (doc.feature(*x).is_some() || doc.reference(*x).is_some())).collect();
     }
     if let Some(r) = doc.reference(id) {
         return r.kind.deps().into_iter().filter(|x| *x != id).collect();
