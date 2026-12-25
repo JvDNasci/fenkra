@@ -276,6 +276,7 @@ mod st_maquina_ui;
 mod textos_st_corte;
 mod textos_chapa;
 mod chapa_estilo_ui;
+mod chapa_material_ui;
 mod chapa_laco_ui;
 mod chapa_canto_ui;
 mod chapa_aba_limites_ui;

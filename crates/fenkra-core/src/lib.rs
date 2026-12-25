@@ -19,6 +19,7 @@ pub mod configuracoes;
 pub mod doc;
 pub mod doc_dominio;
 pub mod edicao_direta;
+pub mod chapa_materiais;
 pub mod estilo_chapa;
 pub mod estudo;
 pub mod expr;
@@ -68,6 +69,7 @@ pub mod subd_sel;
 pub mod subd_vinculo;
 pub mod trabalho;
 
+pub use chapa_materiais::{sheet_suggest, SHEET_MATERIALS};
 pub use doc::*;
 pub use ligacao::{Fixacao, Ligacao, PontaRef, TipoLigacao};
 pub use campo_dados::DadosCampo;
