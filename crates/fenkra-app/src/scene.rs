@@ -15,7 +15,10 @@ use std::collections::{HashMap, HashSet};
 
 const SKETCH: [f32; 4] = [0.35, 0.75, 1.0, 1.0];
 const CONSTR: [f32; 4] = [0.85, 0.6, 0.3, 0.8];
-const HILITE: [f32; 4] = [1.0, 0.85, 0.2, 1.0];
+/// Cor do que a árvore ou o mouse acende: o papel de seleção do tema (B608), nunca laranja.
+pub(crate) fn hilite() -> [f32; 4] {
+    crate::estilo::linear(crate::estilo::atual().selecao.cor, 1.)
+}
 
 pub struct SceneOpts<'a> {
     /// sketch em edição: suas linhas são desenhadas pelo editor, não pela cena
@@ -189,7 +192,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                         let alpha = alpha * opacidade(doc.transparencia(collector));
                         let c = rgb(if app.color == crate::theme::PECA_PADRAO { peca_tema.unwrap_or(app.color) } else { app.color });
                         let textura = app.texture.filter(|t| (*t as u32) < crate::render::TEX_LAYERS).map(|t| t as f32 + 1.).unwrap_or(0.);
-                        let (copia, (lo, hi)) = copia_de(i, prototipo, c, [rough, metal, alpha, textura], if body_sel { HILITE } else { edge_col });
+                        let (copia, (lo, hi)) = copia_de(i, prototipo, c, [rough, metal, alpha, textura], if body_sel { hilite() } else { edge_col });
                         grow(&mut bounds, lo);
                         grow(&mut bounds, hi);
                         match s.lotes.iter_mut().find(|l| l.prototipo.id == prototipo.id) {
@@ -296,7 +299,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             if styled.is_empty() {
                 let dst = if h { &mut s.overlay } else { &mut s.lines };
                 for p in &sk.lines {
-                    dst.push(lv(*p, if h { HILITE } else { cor_sk }));
+                    dst.push(lv(*p, if h { hilite() } else { cor_sk }));
                     grow(&mut bounds, Vec3::from(*p));
                 }
                 for p in &sk.construction {
@@ -308,7 +311,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                         grow(&mut bounds, Vec3::from(*p));
                     }
                     // B547: a cor própria do item vence a do sketch, também na construção
-                    let col = if h { HILITE } else { cor_rgba(doc.cor_sketch(*cid), if *cons { CONSTR } else { cor_sk }) };
+                    let col = if h { hilite() } else { cor_rgba(doc.cor_sketch(*cid), if *cons { CONSTR } else { cor_sk }) };
                     match doc.line_style(*cid) {
                         Some(st) => crate::render::push_wide(&mut s.wide, pts, col, st.width, st.dash),
                         None => {
@@ -343,7 +346,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             for p in &sk.points {
                 let c = Vec3::from(*p);
                 let propria = com_cor.iter().find(|(q, _)| q == p).map(|x| x.1);
-                let col = if h { HILITE } else { cor_rgba(propria, cor_sk) };
+                let col = if h { hilite() } else { cor_rgba(propria, cor_sk) };
                 for ax in [Vec3::X, Vec3::Y, Vec3::Z] {
                     s.overlay.push(lv((c - ax * d).into(), col));
                     s.overlay.push(lv((c + ax * d).into(), col));
@@ -376,6 +379,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             (_, "XZ") => [0.4, 0.85, 0.45, 0.5],
             _ => [1.0, 0.45, 0.4, 0.5],
         };
+        // B601: com um comando aberto, os planos da origem recuam para não disputar com a prévia
+        let col = if o.fantasma.is_some() && p.id.is_none() { [col[0], col[1], col[2], 0.14] } else { col };
         let f = &p.frame;
         let (o3, x, yv) = (
             Vec3::from(f.origin.map(|v| v as f32)),
@@ -391,7 +396,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         }
         let dst = if selected || previa.is_some() { &mut s.overlay } else { &mut s.lines };
         for i in 0..4 {
-            let colr = previa.map(|f| crate::previa::cor_linha(f.cor)).unwrap_or(if selected { HILITE } else { col });
+            let colr = previa.map(|f| crate::previa::cor_linha(f.cor)).unwrap_or(if selected { hilite() } else { col });
             dst.push(lv(c[i].into(), colr));
             dst.push(lv(c[(i + 1) % 4].into(), colr));
         }
@@ -436,7 +441,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                 s.mesh.push(MeshVertex { pos: p, nrm: [m.normals[k], m.normals[k + 1], m.normals[k + 2]], col: [c[0], c[1], c[2], 1.0], mat: [rough, metal, alpha, if medida.is_some() { crate::render::MAPA_POR_PIXEL } else { 0. }] });
             }
             s.indices.extend(m.indices.iter().map(|i| base + i));
-            push_edges(&mut s.edges, m, o.tangent_edges, if selected { HILITE } else { edge_col });
+            push_edges(&mut s.edges, m, o.tangent_edges, if selected { hilite() } else { edge_col });
         }
     }
 
@@ -454,7 +459,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         let st = doc.line_style(c.id);
         let (w, dash) = st.map(|x| (x.width, x.dash)).unwrap_or((o.line_w, o.line_dash));
         let col = match (selected, doc.reference(c.id).and_then(|x| x.appearance)) {
-            (true, _) => HILITE,
+            (true, _) => hilite(),
             (false, Some(a)) => {
                 let k = rgb(a.color);
                 [k[0], k[1], k[2], 1.0]
@@ -465,8 +470,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         crate::render::push_wide(&mut s.wide, &pts, col, if selected { w + 1.5 } else { w }, dash);
         if selected {
             for w2 in c.pts.windows(2) {
-                s.overlay.push(lv(w2[0].map(|v| v as f32), HILITE));
-                s.overlay.push(lv(w2[1].map(|v| v as f32), HILITE));
+                s.overlay.push(lv(w2[0].map(|v| v as f32), hilite()));
+                s.overlay.push(lv(w2[1].map(|v| v as f32), hilite()));
             }
         }
     }
@@ -480,7 +485,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             let c = Vec3::from(p.p.map(|v| v as f32));
             let d = size * 0.03;
             for ax in [Vec3::X, Vec3::Y, Vec3::Z] {
-                let col = if selected { HILITE } else { geo_col };
+                let col = if selected { hilite() } else { geo_col };
                 s.overlay.push(lv((c - ax * d).into(), col));
                 s.overlay.push(lv((c + ax * d).into(), col));
             }
@@ -539,7 +544,7 @@ pub fn draw_points(painter: &egui::Painter, doc: &Document, r: &RecomputeResult,
     }
     let geo = egui::Color32::from_rgb(242, 178, 76);
     let sk_col = egui::Color32::from_rgb(90, 170, 255);
-    let hl = egui::Color32::from_rgb(255, 205, 60);
+    let hl = crate::estilo::atual().cor(crate::estilo::Estado::Selecionado);
     let draw = |p: [f32; 3], col: egui::Color32, st: u8, sz: f32| {
         let Some(c) = cam.project(rect, Vec3::from(p)) else { return };
         if !rect.contains(c) {
@@ -706,14 +711,15 @@ mod testes_setas {
 /// Arestas do corpo, com as das faces realçadas por cima na cor de realce.
 fn arestas_com_realce(edges: &mut Vec<LineVertex>, lines: &mut Vec<LineVertex>, m: &fenkra_kernel::Mesh, tangent: bool, col: [f32; 4], realcada: impl Fn(u32) -> bool) {
     if m.edge_faces.len() != m.edge_ranges.len() {
-        return push_edges(if realcada(0) { lines } else { edges }, m, tangent, if realcada(0) { HILITE } else { col });
+        return push_edges(if realcada(0) { lines } else { edges }, m, tangent, if realcada(0) { hilite() } else { col });
     }
     let nseg = m.edges.len() / 6;
     for (e, [a, b]) in m.edge_faces.iter().enumerate() {
-        if !tangent && m.edge_smooth.get(e).is_some_and(|s| *s != 0) {
+        let suave = m.edge_smooth.get(e).is_some_and(|s| *s != 0);
+        if !tangent && suave {
             continue;
         }
-        let (dst, cor) = if realcada(*a) || realcada(*b) { (&mut *lines, HILITE) } else { (&mut *edges, col) };
+        let (dst, cor) = if realcada(*a) || realcada(*b) { (&mut *lines, hilite()) } else { (&mut *edges, if suave { marcada(col) } else { col }) };
         let s0 = m.edge_ranges[e] as usize;
         let s1 = m.edge_ranges.get(e + 1).map(|x| *x as usize).unwrap_or(nseg);
         for q in m.edges[s0 * 6..s1 * 6].chunks_exact(3) {
@@ -722,22 +728,28 @@ fn arestas_com_realce(edges: &mut Vec<LineVertex>, lines: &mut Vec<LineVertex>, 
     }
 }
 
+/// Aresta tangente: a opacidade leva a marca que o desenho em faixas lê (B599).
+fn marcada(c: [f32; 4]) -> [f32; 4] {
+    [c[0], c[1], c[2], c[3] + crate::linhas::MARCA_TANGENTE]
+}
+
 pub(crate) fn push_edges(dst: &mut Vec<LineVertex>, m: &fenkra_kernel::Mesh, tangent: bool, col: [f32; 4]) {
     let nseg = m.edges.len() / 6;
-    if tangent || m.edge_smooth.len() != m.edge_ranges.len() {
+    if m.edge_smooth.len() != m.edge_ranges.len() {
         for p in m.edges.chunks_exact(3) {
             dst.push(lv([p[0], p[1], p[2]], col));
         }
         return;
     }
     for (e, &sm) in m.edge_smooth.iter().enumerate() {
-        if sm != 0 {
+        if sm != 0 && !tangent {
             continue;
         }
+        let cor = if sm != 0 { marcada(col) } else { col };
         let s0 = m.edge_ranges[e] as usize;
         let s1 = m.edge_ranges.get(e + 1).map(|x| *x as usize).unwrap_or(nseg);
         for q in m.edges[s0 * 6..s1 * 6].chunks_exact(3) {
-            dst.push(lv([q[0], q[1], q[2]], col));
+            dst.push(lv([q[0], q[1], q[2]], cor));
         }
     }
 }
@@ -789,8 +801,8 @@ mod testes_malha_de_tela {
         assert!(!normal.mesh.is_empty());
         assert_eq!(normal.mesh.len(), acesa.mesh.len());
         assert!(normal.mesh.iter().zip(&acesa.mesh).all(|(a, b)| a.col == b.col), "a cor da peça não muda com o realce");
-        assert!(acesa.lines.iter().any(|l| l.col == HILITE), "as arestas do item acendem");
-        assert!(!normal.lines.iter().any(|l| l.col == HILITE));
+        assert!(acesa.lines.iter().any(|l| l.col == hilite()), "as arestas do item acendem");
+        assert!(!normal.lines.iter().any(|l| l.col == hilite()));
     }
 
     #[test]

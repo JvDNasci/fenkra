@@ -2065,6 +2065,8 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
         });
     }
     let st = app.asm.as_mut().unwrap();
+    ui.add_space(6.);
+    crate::asm_instrucoes::na_arvore(ui, st);
     // restrições
     ui.add_space(6.);
     let _ = crate::tree_ui::grupo(ui, "arvore_restricoes", Some("rest_contato"), format!("{} ({})", tr("Restrições e juntas"), st.asm.mates.len() + st.asm.rigid.len() + st.asm.joints.len() + st.asm.couplings.len() + st.asm.patterns.len()), true).corpo(ui, |ui| {
@@ -2850,7 +2852,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         app.toast(msg, erro);
     }
     let Some(st) = app.asm.as_mut() else {
-        ui.heading(tr("Montagem"));
+        crate::theme::titulo_de_painel(ui, tr("Montagem"), egui::TextStyle::Heading);
         ui.label(RichText::new(tr("Crie uma montagem nova ou abra uma existente pela árvore à esquerda.")).weak());
         return;
     };
@@ -2880,18 +2882,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let mut bar: Option<u8> = None;
     if let (Some(s), Some((icon, kind, name, chip))) = (sel, item_info(st, sel)) {
         // barra do comando, como nos outros módulos
-        egui::Frame::NONE.fill(ui.visuals().faint_bg_color).inner_margin(6.).corner_radius(6.).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new(tr("✔ Concluir")).strong()).min_size(egui::vec2(100., 28.))).on_hover_text(tr("Enter")).clicked() {
-                    bar = Some(0);
-                }
-                if ui.add(egui::Button::new(tr("✖ Cancelar")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Esc")).clicked() {
-                    bar = Some(1);
-                }
-                if ui.add(egui::Button::new(tr("🗑 Excluir")).min_size(egui::vec2(80., 28.))).on_hover_text(tr("Del")).clicked() {
-                    bar = Some(2);
-                }
-            });
+        bar = crate::barra_comando::desenhar(ui, true, false).map(|a| match a {
+            crate::barra_comando::Acao::Cancelar => 1,
+            crate::barra_comando::Acao::Excluir => 2,
+            _ => 0,
         });
         if !ui.ctx().text_edit_focused() {
             ui.input(|i| {
@@ -4269,7 +4263,8 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
     let rows = bom(&st.asm, dir.as_deref(), level);
     let mut open = true;
     let (mut fix, mut export) = (false, false);
-    crate::paineis::encaixado(ctx, "lista_pecas", tr("▦ Lista de peças"), &mut open, 460., |ui| {
+    let mut custo = None;
+    crate::paineis::encaixado_com(ctx, "lista_pecas", tr("▦ Lista de peças"), &mut open, 460., crate::paineis::Opcoes { coluna: true, ..Default::default() }, |ui| {
         if crate::app::done_bar(ui) {
             st.bom_open = None;
         }
@@ -4278,13 +4273,16 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
                 ui.selectable_value(&mut level, l, tr(l.label()));
             }
         });
+        // B118: custo por linha, com as quantidades do modelo 3D
+        custo = crate::custos_ui::na_lista(ui, &st.asm, dir.as_deref(), &rows);
         egui::ScrollArea::vertical().max_height(360.).show(ui, |ui| {
-            egui::Grid::new("asm_bom").striped(true).num_columns(4).show(ui, |ui| {
-                for h in ["Item", "Componente", "PN", "Qtd."] {
+            egui::Grid::new("asm_bom").striped(true).num_columns(if custo.is_some() { 6 } else { 4 }).show(ui, |ui| {
+                let de_custo: &[&str] = if custo.is_some() { &["Custo unit.", "Custo"] } else { &[] };
+                for h in ["Item", "Componente", "PN", "Qtd."].iter().chain(de_custo) {
                     ui.label(RichText::new(tr(h)).strong());
                 }
                 ui.end_row();
-                for r in &rows {
+                for (i, r) in rows.iter().enumerate() {
                     let fixed = st.asm.item_of(&r.key).is_some() || r.depth > 0;
                     let item = RichText::new(&r.item);
                     ui.label(if fixed { item } else { item.italics().weak() }).on_hover_text(if fixed { tr("número fixo") } else { tr("número provisório: fica fixo ao salvar a montagem") });
@@ -4300,10 +4298,16 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
                         }
                     }
                     ui.label(r.qty.to_string());
+                    if let Some(c) = &custo {
+                        c.celulas(ui, i);
+                    }
                     ui.end_row();
                 }
             });
         });
+        if let Some(c) = &custo {
+            c.total(ui);
+        }
         ui.horizontal(|ui| {
             fix = ui.button(tr("📌 Fixar números")).on_hover_text(tr("Grava os números dos itens novos na montagem (também acontece ao salvar).")).clicked();
             export = ui.button(tr("💾 Exportar CSV…")).clicked();
@@ -4322,10 +4326,19 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
     }
     if export {
         if let Some(p) = crate::dialogo_dono::novo().add_filter("CSV", &["csv"]).set_file_name("lista_de_pecas.csv").save_file() {
-            let mut t = String::from("item;componente;configuração;pn;quantidade\n");
-            for r in &rows {
-                t += &format!("{};{};{};{};{}\n", r.item, r.name, r.config, r.pn, r.qty);
+            use fenkra_custos::campo_csv;
+            let mut t = String::from("item;componente;configuração;pn;quantidade");
+            t += &custo.as_ref().map(|_| format!(";{};{}", tr("custo unitário"), tr("custo"))).unwrap_or_default();
+            t.push('\n');
+            for (i, r) in rows.iter().enumerate() {
+                t += &format!("{};{};{};{};{}", r.item, campo_csv(&r.name), campo_csv(&r.config), campo_csv(&r.pn), r.qty);
+                if let Some(c) = &custo {
+                    let (unit, linha) = c.csv(i);
+                    t += &format!(";{unit};{linha}");
+                }
+                t.push('\n');
             }
+            t += &custo.as_ref().map(|c| c.csv_total()).unwrap_or_default();
             if let Err(e) = std::fs::write(&p, t) {
                 app.toast(format!("Erro: {e}"), true);
             }

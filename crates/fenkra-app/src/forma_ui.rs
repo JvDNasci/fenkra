@@ -1292,7 +1292,7 @@ fn criar(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         let origem = ui.input(|i| i.pointer.press_origin()).and_then(|m| no_plano(cam, rect, m, &c.plano));
         c.inicio = origem.or(ponto);
     }
-    pinta.text(rect.center_top() + egui::vec2(0., 34.), egui::Align2::CENTER_TOP, tr("Arraste no plano para dar o tamanho. Esc desiste."), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), texto);
+    crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr("Arraste no plano para dar o tamanho. Esc desiste."), Some(texto));
     if let (Some(a), Some(b)) = (c.inicio, ponto) {
         let ((u0, v0), (u1, v1)) = (coord(&c.plano, a), coord(&c.plano, b));
         let cantos: Vec<Pos2> = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)].iter().filter_map(|(u, v)| cam.project(rect, v3(no_quadro(&c.plano, *u, *v, 0.)))).collect();

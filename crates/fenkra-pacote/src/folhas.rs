@@ -60,7 +60,7 @@ fn item(i: &Item) -> Value {
 /// Uma folha: itens, tamanho e as caixas das vistas com a escala, para medir em milímetros do modelo.
 pub fn folha(d: &Drawing, sheet: Id, m: &mut Models) -> Option<Value> {
     let sh = d.sheet(sheet)?;
-    let itens = layout::sheet(d, sheet, m);
+    let itens = layout::sheet_impressa(d, sheet, m);
     let caixas = layout::owner_boxes(&itens);
     let vistas: Vec<Value> = d
         .views

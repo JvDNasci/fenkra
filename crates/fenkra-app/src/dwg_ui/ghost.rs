@@ -187,7 +187,7 @@ pub fn symbol_note(st: &DwgState, tool: u8) -> (NoteKind, String) {
     match tool {
         c::NOTE => (NoteKind::Text, tr("Nota").to_string()),
         c::CENTER => (NoteKind::CenterMark, "5".to_string()),
-        c::BALLOON => (NoteKind::Balloon, (st.d.notes.iter().filter(|n| n.kind == NoteKind::Balloon).count() + 1).to_string()),
+        c::BALLOON => (NoteKind::Balloon, super::balao_manual::SEM_ITEM.to_string()),
         c::ROUGH => (NoteKind::Roughness, "Ra 1,6".to_string()),
         c::GDT => (NoteKind::Gdt, String::new()),
         c::DATUM => {
@@ -266,7 +266,13 @@ pub fn compute(st: &mut DwgState, m: V2, snap: &SnapFn, view_at: &ViewAt) -> Opt
         c::CENTER => g.items = super::centros_ui::fantasma(st, m),
         c::AUTO_BALLOONS => g.items = super::baloes_ui::fantasma(st),
         c::NOTE | c::BALLOON | c::ROUGH | c::WELD | c::GDT | c::DATUM => {
-            let (kind, text) = symbol_note(st, tool);
+            let (kind, mut text) = symbol_note(st, tool);
+            // B619: com a ponta já posta, o fantasma mostra o item da peça
+            if let (NoteKind::Balloon, 1, Some(v)) = (&kind, n, st.tool_view) {
+                if let Some((item, _)) = super::balao_manual::peca_em(st, v, st.clicks[0]) {
+                    text = item;
+                }
+            }
             let is_gdt = kind == NoteKind::Gdt;
             let leader = (n == 1 && !tool == c::NOTE).then(|| st.clicks[0]);
             let view = if tool == c::NOTE { view_at(st, at) } else { None };

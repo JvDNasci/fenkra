@@ -52,7 +52,11 @@ do cliente.
 | `recalcular`, `medir`, `topologia_modelo` | Status, medidas e topologia da peça em edição |
 | `ver` | Imagem da peça sem aplicativo aberto, por vista (ou quatro de uma vez), com corte por plano e zoom; volta como imagem |
 | `comparar_alvo` | Checador de similaridade contra o STEP alvo. Pede aceite |
-| `salvar_peca`, `exportar_step` | Gravar na pasta. Nunca sobrescreve sem `sobrescrever` |
+| `salvar_peca`, `exportar_step`, `exportar` | Gravar na pasta (STEP ou o formato da extensão). Nunca sobrescreve sem `sobrescrever` |
+| `soldar`, `lista_de_solda` | Cordão de filete entre faces e a lista dos cordões |
+| `detalhar` | Desenho 2D completo em PDF, SVG, DXF ou DWG |
+| `criar_desenho`, `adicionar_vista`, `cotar`, `anotar_solda`, `balonar`, `adicionar_tabela`, `estado_desenho`, `exportar_desenho`, `salvar_desenho` | O mesmo desenho em passos |
+| `ajuda` | Campos e exemplo de cada comando |
 | `revolucionar`, `criar_padrao`, `espelhar`, `criar_casca`, `criar_primitiva` | Geradas do esquema publicado da árvore (B420): cada `tipo` de comando do formato sem ferramenta escrita à mão vira uma, com o esquema de entrada tirado do arquivo. Tipo novo no formato chega como `adicionar_<tipo>` |
 | `selecionar` | Seleção semântica: em palavras (`descricao`: "face superior", "aresta mais longa", "maior face", "furos de 8 mm") ou por campos: lado (topo, base, frente, tras, esquerda, direita ou normal), tipo, raio, ordem por comprimento ou área e o mais perto de um ponto. Empates vêm todos. Devolve `pontos` para filetar, chanfrar, criar_aba e criar_casca |
 | `reconhecer_features` | Furos, filetes e chanfros inferidos da geometria da peça em edição |

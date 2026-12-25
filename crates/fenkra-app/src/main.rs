@@ -10,19 +10,29 @@
 
 #[macro_use]
 mod por_teste;
+mod acabamento;
 mod app;
 mod examples;
 mod theme;
+mod icone_anim;
 mod icons;
 mod settings;
 mod toolbar;
+mod personaliza;
+mod textos_personaliza;
 mod organizacao;
 mod proximo;
 mod editor;
 mod render;
 mod render_efeitos;
+mod textos_linhas;
+mod textos_render;
 mod textos_efeitos;
 mod cena_ui;
+mod linhas;
+mod linhas_ui;
+mod render_cena;
+mod render_ui;
 mod textos_cena;
 mod demo_polimento;
 mod scene;
@@ -43,6 +53,11 @@ mod sup_loft;
 mod sup_spline;
 mod picking;
 mod realce_face;
+mod realce;
+mod estilo;
+mod faixa_instrucao;
+mod barra_comando;
+mod confirmar_perto;
 mod analise_janela;
 mod textos_analise;
 mod sup_qualidade;
@@ -143,7 +158,6 @@ mod arvore_soltura_ui;
 mod historico;
 mod diagnostico;
 mod barras_layout;
-mod caixa_comandos;
 mod paineis;
 mod paineis_demo;
 mod partida;
@@ -162,7 +176,16 @@ mod textos_interface2;
 mod textos_interface3;
 mod textos_interface4;
 mod textos_verificar;
+mod simulacao;
+mod escoamento_ui;
+mod textos_escoamento;
+mod simulacao_ui;
+mod textos_simulacao;
 mod verificar_ui;
+mod custos_ui;
+mod textos_custos;
+mod asm_instrucoes;
+mod textos_instrucoes;
 mod comparar_ui;
 mod forma_progresso;
 mod ajuda_cmd;
@@ -197,12 +220,16 @@ mod assoc_docs;
 mod textos_assoc;
 mod textos_malha;
 mod malha_ui;
+mod cam_cena;
+mod cam_demo;
+mod cam_ui;
 mod impressao_ui;
 mod textos_intercambio;
 mod textos_projeto;
 mod textos_desenho;
 mod textos_desenho_cotas;
 mod textos_desenho_tabelas;
+mod textos_carimbo;
 mod textos_desenho_esboco;
 mod textos_desenho_inspecao;
 mod textos_pmi_esquema;
@@ -268,6 +295,7 @@ mod asm_chaveta;
 mod calculo_ui;
 mod calculo_rotativos_ui;
 mod textos_calculo;
+mod textos_cam;
 mod textos_chaveta;
 mod asm_encaixe;
 mod textos_plm;
@@ -407,7 +435,7 @@ fn opcoes(modo: partida::Modo) -> eframe::NativeOptions {
     let mut wgpu_options = wgpu_options();
     partida::aplicar_modo(&mut wgpu_options, modo);
     eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([1360., 780.]).with_maximized(true).with_min_inner_size([900., 600.]).with_title(concat!("Fenkra CAD ", env!("CARGO_PKG_VERSION")))
+        viewport: egui::ViewportBuilder::default().with_inner_size(tamanho_de_captura().unwrap_or([1360., 780.])).with_maximized(tamanho_de_captura().is_none()).with_min_inner_size([900., 600.]).with_title(concat!("Fenkra CAD ", env!("CARGO_PKG_VERSION")))
             .with_icon(eframe::icon_data::from_png_bytes(include_bytes!("../../../assets/app/fenix-256.png")).unwrap_or_default()),
         renderer: eframe::Renderer::Wgpu,
         wgpu_options,
@@ -417,6 +445,13 @@ fn opcoes(modo: partida::Modo) -> eframe::NativeOptions {
 
 /// Abre a janela tentando, na ordem, o adaptador padrão, Vulkan, OpenGL e o modo seguro. Cada falha
 /// vai para o `partida.log`; se nenhuma funcionar, uma caixa de mensagem explica o que aconteceu.
+/// Desenvolvimento: `FENKRA_DEMO_TAMANHO=1280x720` abre a janela nesse tamanho, para a captura.
+fn tamanho_de_captura() -> Option<[f32; 2]> {
+    let t = std::env::var("FENKRA_DEMO_TAMANHO").ok()?;
+    let (l, a) = t.split_once('x')?;
+    Some([l.parse().ok()?, a.parse().ok()?])
+}
+
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
     // B393: o desenho projeta cada vista de montagem num processo deste mesmo executável

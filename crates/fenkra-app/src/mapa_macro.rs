@@ -98,6 +98,27 @@ pub const MAPAS: &[Mapa] = &[
         ],
     },
     Mapa {
+        bancada: Bench::Simulacao,
+        resumo: "Da peça pronta à resposta: ela aguenta a carga?",
+        etapas: &[
+            e("sim_preparar", "Abrir o estudo, conferir o material e prender as faces de apoio.", &["sim_estudo", "sim_fixar"]),
+            e("sim_carregar", "Aplicar força, pressão e o peso da própria peça.", &["sim_forca", "sim_pressao", "sim_peso"]),
+            e("sim_calcular_aula", "Calcular e ver tensão, deslocamento e segurança no 3D.", &["sim_calcular", "sim_resultado"]),
+            e("sim_conferir", "Comparar cargas com reações e refinar até a resposta parar de mudar.", &["sim_resultado"]),
+            e("esc_primeiro", "Ver por onde o fluido passa e quanto ele empurra ou perde de pressão.", &["esc_estudo", "esc_calcular", "esc_resultado"]),
+        ],
+    },
+    Mapa {
+        bancada: Bench::Cam,
+        resumo: "Da peça pronta ao programa da máquina, conferido na simulação.",
+        etapas: &[
+            e("cam_preparo", "Dizer de que lado a ferramenta entra, o tamanho do bloco, o zero e a máquina.", &["cam_preparo"]),
+            e("cam_operacoes", "Escolher faces e furos e criar o que a ferramenta faz em cada um.", &["cam_facear", "cam_contorno", "cam_bolsao", "cam_furar", "cam_corte2d"]),
+            e("cam_simular", "Ver a ferramenta tirar o material e comparar o que sobrou com a peça.", &["cam_simular"]),
+            e("cam_gcode", "Conferir os avisos e gravar o arquivo que a máquina lê.", &["cam_gcode"]),
+        ],
+    },
+    Mapa {
         bancada: Bench::Desenho,
         resumo: "Da folha em branco ao desenho exportado, com vistas ligadas ao modelo.",
         etapas: &[
@@ -134,14 +155,16 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
         Bench::Solidos => "Modelagem Sólida",
         Bench::Superficies => "Superfícies",
         Bench::FormaLivre => "Forma livre",
+        Bench::Cam => "Usinagem",
         Bench::Montagem => "Montagem",
         Bench::Chapa => "Chapa metálica",
         Bench::Estrutural => "Estrutural",
+        Bench::Simulacao => "Simulação",
         Bench::Desenho => "Desenho",
     }
 }
 
-pub const BANCADAS: [Bench; 7] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho];
+pub const BANCADAS: [Bench; 9] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Desenho];
 
 #[cfg(test)]
 mod testes {

@@ -15,7 +15,8 @@ use std::sync::OnceLock;
 const A_MAO: [&str; 5] = ["esboco", "extrusao", "furo", "filete", "chanfro"];
 
 /// (tipo, nome da ferramenta, título, descrição). Tipo fora desta tabela ganha `adicionar_<tipo>`.
-const TEXTOS: [(&str, &str, &str, &str); 13] = [
+const TEXTOS: [(&str, &str, &str, &str); 14] = [
+    ("solda", "soldar", "Cordão de solda", "Estrutural: cordão de filete onde dois conjuntos de faces se encontram. `faces1` e `faces2` são um ponto sobre cada face (use selecionar); `perna` em mm; `formato` plano, convexo ou concavo. Intermitente: `comprimento` de cada trecho e `passo` (ou `vao`), `alternado` entre os lados. As faces se tocam ou têm folga até `folga_max` (mm, padrão 1); a folga sai na lista de solda."),
     ("parede_chapa", "criar_parede_chapa", "Parede de chapa", "Chapa metálica: parede base com a espessura da peça a partir de um esboço fechado. Ligue a chapa antes com definir_chapa. `inverter` cresce para o outro lado do plano; `meio` divide a espessura pelos dois lados."),
     ("aba", "criar_aba", "Aba de chapa", "Chapa metálica: dobra e parede reta numa aresta reta da chapa. `aresta` é um ponto sobre a aresta (o meio dela; use selecionar). `angulo` em graus, `comprimento` da parte reta; `raio` ausente usa o da chapa. `recuo1` e `recuo2` encurtam as pontas, e `alivio` corta o alívio nelas."),
     ("bainha", "criar_bainha", "Bainha", "Chapa metálica: dobra de 180° na borda. `aresta` é um ponto sobre a aresta; `folga` 0 esmaga, maior que 0 deixa aberta; `forma` fechada, gota ou enrolada."),

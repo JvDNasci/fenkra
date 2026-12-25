@@ -29,6 +29,8 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_compasso::TEXTOS.iter())
             .chain(crate::textos_camera::TEXTOS.iter())
             .chain(crate::textos_abrir::TEXTOS.iter())
+            .chain(crate::textos_linhas::TEXTOS.iter())
+            .chain(crate::textos_render::TEXTOS.iter())
             .chain(crate::textos_validade::TEXTOS.iter())
             .chain(crate::textos_biblioteca::TEXTOS.iter())
             .chain(crate::textos_biblioteca3::TEXTOS.iter())
@@ -38,6 +40,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_biblioteca7::TEXTOS.iter())
             .chain(crate::textos_chaveta::TEXTOS.iter())
             .chain(crate::textos_calculo::TEXTOS.iter())
+            .chain(crate::textos_cam::TEXTOS.iter())
             .chain(crate::textos_transmissao::TEXTOS.iter())
             .chain(crate::textos_intercambio::TEXTOS.iter())
             .chain(crate::textos_conversor::TEXTOS.iter())
@@ -54,6 +57,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_desenho::TEXTOS.iter())
             .chain(crate::textos_desenho_cotas::TEXTOS.iter())
             .chain(crate::textos_desenho_tabelas::TEXTOS.iter())
+            .chain(crate::textos_carimbo::TEXTOS.iter())
             .chain(crate::textos_desenho_esboco::TEXTOS.iter())
             .chain(crate::textos_desenho_inspecao::TEXTOS.iter())
             .chain(crate::textos_pmi_esquema::TEXTOS.iter())
@@ -103,6 +107,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_mouse3d::TEXTOS.iter())
             .chain(crate::selecao_regras::TEXTOS.iter())
             .chain(crate::continuar::TEXTOS.iter())
+            .chain(crate::faixa_instrucao::TEXTOS.iter())
             .chain(crate::ajuda_f1::TEXTOS.iter())
             .chain(crate::scan::TEXTOS.iter())
             .chain(crate::textos_ger8::TEXTOS.iter())
@@ -117,6 +122,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_paineis::TEXTOS.iter())
             .chain(crate::textos_layout::TEXTOS.iter())
             .chain(crate::textos_barras::TEXTOS.iter())
+            .chain(crate::textos_personaliza::TEXTOS.iter())
             .chain(crate::textos_subelementos::TEXTOS.iter())
             .chain(crate::textos_elementos::TEXTOS.iter())
             .chain(crate::textos_rodada2::TEXTOS.iter())
@@ -128,6 +134,8 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_arvore_soltura::TEXTOS.iter())
             .chain(crate::textos_interface2::TEXTOS.iter())
             .chain(crate::textos_verificar::TEXTOS.iter())
+            .chain(crate::textos_simulacao::TEXTOS.iter())
+            .chain(crate::textos_escoamento::TEXTOS.iter())
             .chain(crate::engrenagens_verificar_ui::TEXTOS.iter())
             .chain(crate::engrenagens_abas_ui::TEXTOS.iter())
             .chain(crate::textos_features::TEXTOS.iter())
@@ -137,6 +145,8 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::pincel_aparencia::TEXTOS.iter())
             .chain(crate::preso::TEXTOS.iter())
             .chain(crate::textos_contrato::TEXTOS.iter())
+            .chain(crate::textos_custos::TEXTOS.iter())
+            .chain(crate::textos_instrucoes::TEXTOS.iter())
             .copied()
             .chain(crate::textos_campos::pares())
             .collect()
@@ -697,6 +707,8 @@ static TABLE: &[(&str, &str)] = &[
     ("Cianotipia Noturna", "Night Cyanotype"),
     ("Cianotipia Sépia", "Sepia Cyanotype"),
     ("Fênix", "Phoenix"),
+    ("Forja", "Forge"),
+    ("Prancheta Viva", "Vivid Drafting Board"),
     ("Esfera", "Sphere"),
     ("Espaçamento", "Spacing"),
     ("Espaçamento 2", "Spacing 2"),
@@ -2087,6 +2099,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Linhas guia (esqueleto)", "Guide lines (skeleton)"),
     ("Linhas ocultas (tracejadas)", "Hidden lines (dashed)"),
     ("Lista de corte", "Cut list"),
+    ("Lista de solda", "Weld list"),
     ("Lista de corte exportada", "Cut list exported"),
     ("Lista de materiais (BOM)", "Bill of materials (BOM)"),
     ("Marca de centro", "Center mark"),

@@ -2503,6 +2503,9 @@ pub struct StructWeld {
     /// material do metal de adição (vazio = o da peça)
     #[serde(default)]
     pub material: String,
+    /// folga de montagem aceita entre os dois conjuntos (mm); vazio = 1 mm
+    #[serde(default)]
+    pub max_gap: String,
 }
 
 impl StructWeld {
@@ -2523,6 +2526,7 @@ impl StructWeld {
             end_plane: None,
             end_keep_front: false,
             material: String::new(),
+            max_gap: String::new(),
         }
     }
 
@@ -4688,6 +4692,12 @@ pub struct Document {
     /// requisitos que a peça declara e `verificar` confere (B418)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requisitos: Vec<crate::requisitos::Requisito>,
+    /// estudos de simulação da peça (B159); fora do arquivo quando não há
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estudos: Vec<crate::estudo::Estudo>,
+    /// estudo de escoamento da peça (B603); fora do arquivo quando não há
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escoamento: Option<crate::estudo::EstudoEscoamento>,
     /// Migrações aplicadas ao abrir um arquivo antigo que mudam a geometria (ex.: `"B350"`): o
     /// recompute avisa nos comandos afetados. Só vale na sessão; não é gravado.
     #[serde(default, skip_serializing)]
@@ -4711,6 +4721,9 @@ pub struct Document {
     /// tangente). A lista de itens fica no próprio comando; aqui só o agrupamento.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub campos: Vec<crate::campo_dados::DadosCampo>,
+    /// B308: preparação e operações da bancada CAM; ausente = a peça nunca passou por ela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cam: Option<crate::cam::Cam>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -4771,6 +4784,8 @@ impl Document {
             rollback: 0,
             atualizacao: ModoAtualizacao::Automatica,
             requisitos: vec![],
+            estudos: vec![],
+            escoamento: None,
             migracoes: vec![],
             origem: None,
             malhas: Default::default(),
@@ -4779,6 +4794,7 @@ impl Document {
             medidas: vec![],
             soltos_do_gerador: vec![],
             campos: vec![],
+            cam: None,
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);

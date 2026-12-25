@@ -1,0 +1,678 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! Detalhamento sem interface: de um pedido (formato, escala, vistas, o que anotar) sai a folha
+//! pronta, com as vistas em grade (1º diedro: a superior embaixo da frente, a lateral esquerda à
+//! direita), cotas gerais e de furos, balões, símbolos de solda e tabelas numa coluna à direita.
+//!
+//! A folha é refeita inteira a partir do pedido. Assim quem monta em passos (linha de comando, MCP)
+//! nunca fica com vista velha ou tabela fora do lugar depois de acrescentar algo.
+
+use crate::baloes::{self, Lado};
+use crate::visivel;
+use crate::novo::ESCALAS_AUTO;
+use crate::source::{Model, Models};
+use crate::{automatico, geometria, layout, ocupacao, solda_cordao, Dim, DimKind, Dir, Drawing, Format, Note, NoteKind, Source, Table, TableKind, TitleStyle, View, ViewKind, V2, V3};
+use fenkra_core::Id;
+use fenkra_solidos::Status;
+
+/// Vista pedida para a folha.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Vista {
+    Frente,
+    Superior,
+    Lateral,
+    Isometrica,
+    /// corte pelo meio da frente: `horizontal` corta de lado a lado, senão de cima a baixo
+    Corte { horizontal: bool },
+    /// chapa desdobrada, com as linhas de dobra
+    Planificada,
+}
+
+impl Vista {
+    /// Casa da grade: (coluna, linha); a linha 0 é a de cima.
+    fn casa(self) -> (usize, usize) {
+        match self {
+            Vista::Frente => (0, 0),
+            Vista::Lateral => (1, 0),
+            Vista::Superior => (0, 1),
+            Vista::Isometrica => (1, 1),
+            Vista::Corte { .. } => (2, 0),
+            Vista::Planificada => (2, 1),
+        }
+    }
+
+    pub fn nome(self) -> &'static str {
+        match self {
+            Vista::Frente => "frente",
+            Vista::Superior => "superior",
+            Vista::Lateral => "lateral",
+            Vista::Isometrica => "isometrica",
+            Vista::Corte { .. } => "corte",
+            Vista::Planificada => "planificada",
+        }
+    }
+}
+
+/// O que se quer na folha.
+#[derive(Clone, Debug, Default)]
+pub struct Pedido {
+    pub nome: String,
+    /// `None`: A3, subindo para A2 ou A1 quando a escala ficaria pequena demais
+    pub formato: Option<Format>,
+    /// `None`: a maior escala padronizada que cabe
+    pub escala: Option<f64>,
+    pub norma: TitleStyle,
+    pub vistas: Vec<Vista>,
+    pub cotas: bool,
+    pub solda: bool,
+    pub baloes: bool,
+    pub tabelas: Vec<TableKind>,
+}
+
+/// Folha pronta.
+pub struct Detalhado {
+    pub desenho: Drawing,
+    pub escala: f64,
+    pub formato: Format,
+    pub avisos: Vec<String>,
+}
+
+/// Folga em volta da vista na grade (mm): esquerda, direita, baixo, cima.
+fn folga(v: Vista, anotada: bool) -> [f64; 4] {
+    match v {
+        _ if anotada => [18., 30., 12., 14.],
+        Vista::Isometrica => [6., 6., 10., 6.],
+        _ => [14., 8., 12., 14.],
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Medida {
+    vista: Vista,
+    lo: V2,
+    hi: V2,
+    centro: V2,
+}
+
+fn tipo_da_vista(v: Vista, frente: Option<(Id, V2, V2)>) -> Option<ViewKind> {
+    Some(match v {
+        Vista::Frente => ViewKind::Standard(Dir::Frente),
+        Vista::Superior => ViewKind::Standard(Dir::Topo),
+        Vista::Lateral => ViewKind::Standard(Dir::Esquerda),
+        Vista::Isometrica => ViewKind::Standard(Dir::Iso),
+        Vista::Planificada => ViewKind::Flat,
+        Vista::Corte { horizontal } => {
+            let (mae, lo, hi) = frente?;
+            let c = [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.];
+            let sobra = 0.08 * (hi[0] - lo[0]).max(hi[1] - lo[1]);
+            let (a, b) = if horizontal { ([lo[0] - sobra, c[1]], [hi[0] + sobra, c[1]]) } else { ([c[0], lo[1] - sobra], [c[0], hi[1] + sobra]) };
+            ViewKind::Section { parent: mae, a, b, label: "A".into() }
+        }
+    })
+}
+
+/// Extensão de cada vista em escala 1, numa cópia descartável do desenho.
+fn medir(d: &Drawing, fonte: &Source, m: &mut Models, vistas: &[Vista], avisos: &mut Vec<String>) -> Result<Vec<Medida>, String> {
+    let mut rascunho = d.clone();
+    // ids altos: o cache de projeções é por id e não pode confundir com as vistas reais
+    rascunho.reserve_ids(1 << 41);
+    let folha = rascunho.sheets[0].id;
+    let frente = rascunho.add_view(folha, fonte.clone(), ViewKind::Standard(Dir::Frente), [0., 0.], 1.);
+    let pf = m.proj(&rascunho, frente);
+    if let Some(e) = &pf.error {
+        return Err(e.clone());
+    }
+    let mut out = vec![];
+    for v in vistas {
+        let Some(tipo) = tipo_da_vista(*v, Some((frente, pf.lo, pf.hi))) else { continue };
+        let id = rascunho.add_view(folha, fonte.clone(), tipo, [0., 0.], 1.);
+        let p = m.proj(&rascunho, id);
+        if let Some(e) = &p.error {
+            avisos.push(format!("vista {}: {e}", v.nome()));
+            continue;
+        }
+        if p.lines.is_empty() {
+            avisos.push(format!("vista {} saiu vazia e ficou de fora", v.nome()));
+            continue;
+        }
+        out.push(Medida { vista: *v, lo: p.lo, hi: p.hi, centro: p.center });
+    }
+    if out.is_empty() {
+        return Err("nenhuma vista com geometria: confira se a peça tem sólido".into());
+    }
+    Ok(out)
+}
+
+/// Larguras e alturas da grade na escala `s`: por coluna `[folga antes, meio desenho, folga depois]`.
+struct Grade {
+    col: [[f64; 3]; 3],
+    lin: [[f64; 3]; 2],
+}
+
+impl Grade {
+    fn nova(medidas: &[Medida], s: f64, anotada: Option<Vista>) -> Grade {
+        let mut g = Grade { col: [[0.; 3]; 3], lin: [[0.; 3]; 2] };
+        for m in medidas {
+            let (c, l) = m.vista.casa();
+            let f = folga(m.vista, anotada == Some(m.vista));
+            let (w, h) = ((m.hi[0] - m.lo[0]) * s, (m.hi[1] - m.lo[1]) * s);
+            g.col[c] = [g.col[c][0].max(f[0]), g.col[c][1].max(w), g.col[c][2].max(f[1])];
+            g.lin[l] = [g.lin[l][0].max(f[3]), g.lin[l][1].max(h), g.lin[l][2].max(f[2])];
+        }
+        g
+    }
+    fn largura(&self) -> f64 {
+        self.col.iter().map(|c| c.iter().sum::<f64>()).sum()
+    }
+    fn altura(&self) -> f64 {
+        self.lin.iter().map(|c| c.iter().sum::<f64>()).sum()
+    }
+}
+
+/// Área das vistas e das tabelas: dentro da moldura e acima da legenda.
+fn area(formato: Format, norma: TitleStyle) -> (V2, V2) {
+    let [w, h] = formato.size();
+    let legenda = ocupacao::legenda_caixa(norma, [w, h]).1[1];
+    ([25., legenda + 6.], [w - 15., h - 15.])
+}
+
+/// Texto coberto ou cortado não se troca por chamada mais limpa: pesa mais que qualquer trecho
+/// sobre peça.
+fn texto_primeiro(custo: f64) -> f64 {
+    custo + if custo >= 1000. { 1e5 } else { 0. }
+}
+
+/// Balões dos itens (lista de corte ou de materiais). A ponta cai no ponto visível da própria peça
+/// com mais folga, na vista anotada ou, se ela não aparece ali, noutra; o balão vai para o lugar
+/// livre mais perto, sem a chamada passar por cima de outra peça.
+fn por_baloes(d: &mut Drawing, m: &mut Models, vistas: &[Id], fonte: &Source, avisos: &mut Vec<String>) -> usize {
+    let cena = visivel::cena(m, fonte);
+    let mut mapas: Vec<(View, crate::source::Proj, visivel::Mapa)> = vec![];
+    for id in vistas {
+        let Some(v) = d.view(*id).cloned() else { continue };
+        let p = m.proj(d, *id);
+        let Some(ax) = p.axes else { continue };
+        if !visivel::mostra_o_modelo(&v) {
+            continue;
+        }
+        let mapa = visivel::Mapa::novo(&cena, &ax, p.lo, p.hi);
+        mapas.push((v, p, mapa));
+    }
+    for (k, (item, _)) in cena.itens.iter().enumerate() {
+        let dono = k as u16 + 2;
+        let achado = mapas.iter().find_map(|(v, p, mapa)| Some((v, p, mapa, mapa.melhor(dono, p.axes.as_ref()?, v.scale)?)));
+        let Some((v, p, mapa, (q, mundo))) = achado else {
+            avisos.push(format!("balão {item}: a peça não aparece em nenhuma vista; o item fica sem balão"));
+            continue;
+        };
+        let ponta = layout::to_sheet(v, p, q);
+        let (lo, hi) = layout::view_rect(v, p);
+        let nid = d.alloc();
+        let modelo = Note { id: nid, sheet: v.sheet, kind: NoteKind::Balloon, leader: Some(ponta), text: item.clone(), view: Some(v.id), anchor3: Some(mundo), size: 3.5, ..Default::default() };
+        let obst = geometria::Obstaculos::da_folha(d, v.sheet, m);
+        let mut melhor: Option<(f64, Note)> = None;
+        for dist in [12., 18., 26., 36., 48., 64.] {
+            for k in 0..32 {
+                let ang = k as f64 * std::f64::consts::TAU / 32.;
+                let mut n = modelo.clone();
+                n.pos = [ponta[0] + dist * ang.cos(), ponta[1] + dist * ang.sin()];
+                // o balão fica fora do retângulo da vista
+                let dentro = (0..2).all(|i| n.pos[i] > lo[i] - 6. && n.pos[i] < hi[i] + 6.);
+                let tracos = layout::note_items(d, &n, m);
+                let nota = texto_primeiro(obst.custo(&tracos)) + mapa.sobre_pecas(v, p, &tracos, ponta, dono) * 250. + if dentro { 400. } else { 0. } + dist;
+                if melhor.as_ref().is_none_or(|x| nota < x.0) {
+                    melhor = Some((nota, n));
+                }
+            }
+        }
+        d.notes.extend(melhor.map(|x| x.1));
+    }
+    cena.itens.len()
+}
+
+/// Um símbolo de solda por cordão, com chamada curta: entre as vistas dadas e as posições em volta
+/// da ponta, a que não cobre nada, atravessa menos linhas e fica mais perto.
+fn por_solda(d: &mut Drawing, m: &mut Models, vistas: &[Id], fonte: &Source) -> usize {
+    let cordoes = match &m.load(fonte).model {
+        Model::Part(doc) => fenkra_solidos::weld_beads(doc),
+        Model::Asm(_) => vec![],
+    };
+    let cena = visivel::cena(m, fonte);
+    let mut mapas: std::collections::HashMap<Id, visivel::Mapa> = Default::default();
+    let mut feitos = 0;
+    for cordao in &cordoes {
+        let Some(c3) = cordao.caminhos.first() else { continue };
+        let (Some(a), Some(b)) = (c3.pts.first(), c3.pts.get(1)) else { continue };
+        let meio = [0, 1, 2].map(|i| (a[i] + b[i]) / 2.);
+        let nid = d.alloc();
+        let mut melhor: Option<(f64, Note)> = None;
+        for id in vistas {
+            let Some(v) = d.view(*id).cloned() else { continue };
+            let p = m.proj(d, *id);
+            let Some(ax) = p.axes else { continue };
+            let ponta = layout::to_sheet(&v, &p, ax.project(meio));
+            let obst = geometria::Obstaculos::da_folha(d, v.sheet, m);
+            let mapa = mapas.entry(*id).or_insert_with(|| visivel::Mapa::novo(&cena, &ax, p.lo, p.hi));
+            for dist in [7., 10., 14., 20., 28., 38.] {
+                for k in 0..32 {
+                    let ang = k as f64 * std::f64::consts::TAU / 32.;
+                    let pos = [ponta[0] + dist * ang.cos(), ponta[1] + dist * ang.sin()];
+                    let mut n = solda_cordao::nota_do_cordao(cordao, nid, v.sheet, pos, Some(ponta), 3.0);
+                    n.view = Some(*id);
+                    n.anchor3 = Some(meio);
+                    let tracos = layout::note_items(d, &n, m);
+                    let nota = texto_primeiro(obst.custo(&tracos)) + mapa.sobre_pecas(&v, &p, &tracos, ponta, 0) * 250. + dist;
+                    if melhor.as_ref().is_none_or(|x| nota < x.0) {
+                        melhor = Some((nota, n));
+                    }
+                }
+            }
+        }
+        if let Some((_, n)) = melhor {
+            d.notes.push(n);
+            feitos += 1;
+        }
+    }
+    feitos
+}
+
+/// Cotas de posição dos furos a partir da borda esquerda e da de baixo, empilhadas do lado de fora
+/// (a cota total passa para o nível de cima) e a chamada de diâmetro onde não cruza nada.
+fn cotar_furos(d: &mut Drawing, m: &mut Models) {
+    let diametros: Vec<Id> = d.dims.iter().filter(|x| x.kind == DimKind::Diameter && x.pmi.is_none()).map(|x| x.id).collect();
+    let Some(vista) = diametros.first().and_then(|i| d.dims.iter().find(|x| x.id == *i)).map(|x| x.view) else { return };
+    let Some(v) = d.view(vista).cloned() else { return };
+    let p = m.proj(d, vista);
+    let Some(ax) = p.axes else { return };
+    let circulos: Vec<(V2, f64)> = automatico::circulos(&p).into_iter().filter(|(_, r)| *r > 0.2).collect();
+    let vertices = layout::anchor_candidates(&p);
+    // canto de cima à esquerda (cotas horizontais, acima) e de baixo à esquerda (verticais, à esquerda)
+    let cmp = |a: &V2, b: &V2, k: usize, sinal: f64| a[k].total_cmp(&b[k]).then((sinal * a[1 - k]).total_cmp(&(sinal * b[1 - k])));
+    let Some(cima) = vertices.iter().copied().min_by(|a, b| cmp(a, b, 0, -1.)) else { return };
+    let Some(baixo) = vertices.iter().copied().min_by(|a, b| cmp(a, b, 1, 1.)) else { return };
+    for (kind, k, base) in [(DimKind::Horizontal, 0, cima), (DimKind::Vertical, 1, baixo)] {
+        let mut valores: Vec<V2> = circulos.iter().map(|c| c.0).collect();
+        // um centro por posição: o mais perto do lado da cota
+        valores.sort_by(|a, b| a[k].total_cmp(&b[k]).then_with(|| if k == 0 { b[1].total_cmp(&a[1]) } else { a[0].total_cmp(&b[0]) }));
+        valores.dedup_by(|a, b| (a[k] - b[k]).abs() < 0.05);
+        valores.retain(|c| (c[k] - base[k]).abs() > 0.05);
+        let niveis = valores.len();
+        for (i, c) in valores.into_iter().enumerate() {
+            let offset = automatico::fora_da_vista(&v, &p, kind, &[base, c], 8. + 7. * i as f64);
+            let id = d.alloc();
+            d.dims.push(Dim { id, view: vista, kind, anchors: vec![ax.unproject(base), ax.unproject(c)], offset, ..Default::default() });
+        }
+        let posicoes: Vec<Id> = d.dims.iter().rev().take(niveis).map(|x| x.id).collect();
+        for x in d.dims.iter_mut().filter(|x| x.view == vista && x.kind == kind && !posicoes.contains(&x.id)) {
+            x.offset += 7. * niveis as f64;
+        }
+    }
+    for id in diametros {
+        let Some(i) = d.dims.iter().position(|x| x.id == id) else { continue };
+        let original = d.dims.remove(i);
+        let (c, borda) = (ax.project(original.anchors[0]), ax.project(original.anchors[1]));
+        let r = ((borda[0] - c[0]).powi(2) + (borda[1] - c[1]).powi(2)).sqrt();
+        let obst = geometria::Obstaculos::da_folha(d, v.sheet, m);
+        let mut melhor: Option<(f64, Dim)> = None;
+        for centro in circulos.iter().filter(|x| (x.1 - r).abs() <= r * 0.01 + 1e-3).map(|x| x.0) {
+            for offset in [6., 10., 16., 24., 34.] {
+                for k in 0..16 {
+                    let ang = (k as f64 + 0.5) * std::f64::consts::TAU / 16.;
+                    let mut dm = original.clone();
+                    dm.anchors = vec![ax.unproject(centro), ax.unproject([centro[0] + r * ang.cos(), centro[1] + r * ang.sin()])];
+                    dm.offset = offset;
+                    let nota = obst.custo(&layout::dim_items(d, &dm, m)) + offset;
+                    if melhor.as_ref().is_none_or(|x| nota < x.0) {
+                        melhor = Some((nota, dm));
+                    }
+                }
+            }
+        }
+        d.dims.push(melhor.map_or(original, |x| x.1));
+    }
+}
+
+/// Largura e altura na planificada (as cotas gerais do automático não valem para ela).
+fn cotar_planificada(d: &mut Drawing, m: &mut Models, id: Id) {
+    let p = m.proj(d, id);
+    let Some(ax) = p.axes else { return };
+    let c = layout::anchor_candidates(&p);
+    if c.len() < 2 {
+        return;
+    }
+    for (kind, k) in [(DimKind::Horizontal, 0), (DimKind::Vertical, 1)] {
+        let mut o = c.clone();
+        o.sort_by(|a, b| a[k].total_cmp(&b[k]).then(a[1 - k].total_cmp(&b[1 - k])));
+        let (a, b) = (o[0], o[o.len() - 1]);
+        if (b[k] - a[k]).abs() > 1e-6 {
+            let nid = d.alloc();
+            let offset = d.view(id).map_or(8., |v| automatico::fora_da_vista(v, &p, kind, &[a, b], 8.));
+            d.dims.push(Dim { id: nid, view: id, kind, anchors: vec![ax.unproject(a), ax.unproject(b)], offset, ..Default::default() });
+        }
+    }
+}
+
+/// Monta a folha do pedido.
+pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado, String> {
+    let _memoria = fenkra_solidos::lembrar_estrutura();
+    let mut avisos = vec![];
+    {
+        let l = m.load(fonte);
+        if let Some(e) = &l.error {
+            return Err(e.clone());
+        }
+        if let Model::Part(doc) = &l.model {
+            let r = fenkra_solidos::recompute(doc);
+            if let Some(f) = doc.features.iter().find(|f| matches!(r.status.get(&f.id), Some(Status::Error(_)))) {
+                avisos.push(format!("o comando '{}' está com erro: o desenho sai sem ele", f.name));
+            }
+        }
+    }
+    let formatos: Vec<Format> = p.formato.map_or(vec![Format::A3, Format::A2, Format::A1], |f| vec![f]);
+    let mut base = Drawing::new(if p.nome.is_empty() { "Desenho" } else { &p.nome }, formatos[0]);
+    base.title.style = p.norma;
+    let medidas = medir(&base, fonte, m, &p.vistas, &mut avisos)?;
+    let tem = |v: Vista| medidas.iter().any(|x| x.vista == v);
+    // balões e solda vão para a isométrica; sem ela, para a frente
+    let anotada = if !(p.baloes || p.solda) {
+        None
+    } else if tem(Vista::Isometrica) {
+        Some(Vista::Isometrica)
+    } else {
+        Some(medidas[0].vista)
+    };
+
+    // tabelas: a medida não depende da escala das vistas
+    let mut tabelas = vec![];
+    for k in &p.tabelas {
+        let t = Table { id: Id(1 << 42), sheet: base.sheets[0].id, kind: k.clone(), source: fonte.clone(), pos: [0., 0.], level: Default::default(), cfg: Default::default() };
+        if m.table(&t, &base).rows.is_empty() {
+            avisos.push(format!("{}: nada a listar nesta peça", k.label()));
+            continue;
+        }
+        if let Some((lo, hi)) = layout::tabela_caixa(m, &base, &t, [0., 0.]) {
+            tabelas.push((k.clone(), hi[0] - lo[0], hi[1] - lo[1]));
+        }
+    }
+    let largura_tabelas = tabelas.iter().map(|t| t.1).fold(0., f64::max);
+    let coluna = if tabelas.is_empty() { 0. } else { largura_tabelas + 6. };
+
+    let trabalho = Trabalho { base: &base, fonte, medidas: &medidas, tabelas: &tabelas, coluna, anotada, pedido: p };
+    let mut reserva: Option<(Folha, Format, f64)> = None;
+    'formatos: for f in &formatos {
+        let (a, b) = area(*f, p.norma);
+        // tabelas numa coluna à direita ou numa faixa em cima: vale a que deixa a escala maior
+        let alto: f64 = tabelas.iter().map(|t| t.2 + 6.).sum();
+        let largura = b[0] - a[0];
+        for em_cima in [false, true] {
+            if em_cima && tabelas.is_empty() {
+                continue;
+            }
+            let (w, h) = if em_cima { (largura, b[1] - a[1] - alto) } else { (largura - coluna, b[1] - a[1]) };
+            let escalas: Vec<f64> = match p.escala {
+                Some(s) => vec![s],
+                None => ESCALAS_AUTO.iter().copied().filter(|s| {
+                    let g = Grade::nova(&medidas, *s, anotada);
+                    g.largura() <= w && g.altura() <= h
+                }).collect(),
+            };
+            for s in escalas {
+                // uma faixa em cima só interessa se ganhar escala
+                if reserva.as_ref().is_some_and(|(r, rf, atual)| r.coube && *rf == *f && s <= *atual) {
+                    break;
+                }
+                let folha = trabalho.montar(m, *f, s, em_cima, false);
+                if folha.coube {
+                    if reserva.as_ref().is_none_or(|(r, _, atual)| !r.coube || s > *atual) {
+                        reserva = Some((folha, *f, s));
+                    }
+                    break;
+                }
+            }
+        }
+        // 1:5 em A3 ainda se lê; menor que isso vale subir a folha
+        if reserva.as_ref().is_some_and(|r| r.0.coube && r.2 >= 0.2) {
+            break 'formatos;
+        }
+    }
+    let (folha, formato, escala) = match reserva {
+        Some(r) => r,
+        None => {
+            let f = formatos[formatos.len() - 1];
+            let s = p.escala.unwrap_or(ESCALAS_AUTO[ESCALAS_AUTO.len() - 1]);
+            (trabalho.montar(m, f, s, false, true), f, s)
+        }
+    };
+    if !folha.coube {
+        avisos.push(format!("as vistas não cabem em {} na escala {}: peça um formato maior ou uma escala menor", formato.label(), crate::scale_text(escala)));
+    }
+    avisos.extend(folha.avisos);
+    Ok(Detalhado { desenho: folha.desenho, escala, formato, avisos })
+}
+
+struct Trabalho<'a> {
+    base: &'a Drawing,
+    fonte: &'a Source,
+    medidas: &'a [Medida],
+    tabelas: &'a [(TableKind, f64, f64)],
+    coluna: f64,
+    anotada: Option<Vista>,
+    pedido: &'a Pedido,
+}
+
+struct Folha {
+    desenho: Drawing,
+    avisos: Vec<String>,
+    coube: bool,
+}
+
+impl Trabalho<'_> {
+    /// Folha completa num formato e numa escala. As vistas entram numa grade folgada, ganham cotas e
+    /// anotações e só então são arrumadas pelo tamanho que de fato ocupam.
+    fn montar(&self, m: &mut Models, formato: Format, escala: f64, em_cima: bool, sempre: bool) -> Folha {
+        let (p, fonte) = (self.pedido, self.fonte);
+        let mut avisos = vec![];
+        let mut d = self.base.clone();
+        d.sheets[0].format = formato;
+        let folha = d.sheets[0].id;
+        let (a, b) = area(formato, p.norma);
+        let g = Grade::nova(self.medidas, escala, self.anotada);
+        let mut ids: Vec<(Vista, Id)> = vec![];
+        // a frente primeiro: o corte nasce dela
+        let mut ordem = self.medidas.to_vec();
+        ordem.sort_by_key(|x| x.vista != Vista::Frente);
+        for med in &ordem {
+            let (c, l) = med.vista.casa();
+            // bem afastadas, para uma não atrapalhar a anotação da outra
+            let pos = [a[0] + c as f64 * (g.largura() + 150.), b[1] - l as f64 * (g.altura() + 150.)];
+            let mae = ids.iter().find(|x| x.0 == Vista::Frente).map(|x| x.1);
+            let tipo = match (med.vista, mae) {
+                (Vista::Superior, Some(parent)) => ViewKind::Projected { parent, dir: Dir::Topo },
+                (Vista::Lateral, Some(parent)) => ViewKind::Projected { parent, dir: Dir::Esquerda },
+                (Vista::Corte { .. }, mae) => {
+                    let Some(mae) = mae else {
+                        avisos.push("o corte precisa da vista de frente".into());
+                        continue;
+                    };
+                    let pm = m.proj(&d, mae);
+                    match tipo_da_vista(med.vista, Some((mae, pm.lo, pm.hi))) {
+                        Some(t) => t,
+                        None => continue,
+                    }
+                }
+                (v, _) => match tipo_da_vista(v, None) {
+                    Some(t) => t,
+                    None => continue,
+                },
+            };
+            let id = d.add_view(folha, fonte.clone(), tipo, pos, escala);
+            ids.push((med.vista, id));
+        }
+
+        // coluna de tabelas, de cima para baixo
+        let mut y = b[1];
+        for (kind, w, h) in self.tabelas {
+            let id = d.alloc();
+            let pos = [b[0] - w, y];
+            if y - h < a[1] - 1e-6 {
+                avisos.push(format!("{}: não coube na coluna de tabelas; use um formato maior", kind.label()));
+            }
+            d.tables.push(Table { id, sheet: folha, kind: kind.clone(), source: fonte.clone(), pos, level: Default::default(), cfg: Default::default() });
+            y -= h + 6.;
+        }
+
+        if p.cotas {
+            let r = automatico::completar(&mut d, folha, m);
+            avisos.extend(r.avisos);
+            if let Some((_, id)) = ids.iter().find(|x| x.0 == Vista::Planificada) {
+                cotar_planificada(&mut d, m, *id);
+            }
+            cotar_furos(&mut d, m);
+        }
+        let anotada = self.anotada.and_then(|v| ids.iter().find(|x| x.0 == v));
+        let livre = if em_cima { [b[0], b[1] - self.tabelas.iter().map(|t| t.2 + 6.).sum::<f64>()] } else { [b[0] - self.coluna, b[1]] };
+        // se já não cabe só com as cotas, nem procura lugar para balões e soldas
+        if !arrumar(&mut d, m, &ids, self.anotada, (a, livre)) && !sempre {
+            return Folha { desenho: d, avisos, coube: false };
+        }
+        if let Some((_, id)) = anotada {
+            // a anotada primeiro; as outras servem para o que ela esconde
+            let todas: Vec<Id> = std::iter::once(*id).chain(ids.iter().map(|x| x.1).filter(|x| x != id)).collect();
+            if p.baloes && por_baloes(&mut d, m, &todas, fonte, &mut avisos) == 0 {
+                avisos.push("balões: a peça não tem itens (membros estruturais ou componentes) para numerar".into());
+            }
+            if p.solda {
+                let mut vistas = vec![*id];
+                vistas.extend(ids.iter().filter(|x| x.0 == Vista::Frente && x.1 != *id).map(|x| x.1));
+                if por_solda(&mut d, m, &vistas, fonte) == 0 {
+                    avisos.push("solda: a peça não tem cordão de solda".into());
+                }
+            }
+        }
+        let coube = arrumar(&mut d, m, &ids, None, (a, livre));
+        Folha { desenho: d, avisos, coube }
+    }
+}
+
+/// O que sai para cada lado do desenho da vista (cotas, rótulo, balões, soldas): esquerda, direita,
+/// baixo, cima, com 1,5 mm de sobra (entre duas vistas ficam pelo menos 3 mm).
+fn margens(d: &Drawing, m: &mut Models, id: Id) -> Option<([f64; 4], V2, V2)> {
+    let v = d.view(id)?.clone();
+    let p = m.proj(d, id);
+    let (lo, hi) = (layout::to_sheet(&v, &p, p.lo), layout::to_sheet(&v, &p, p.hi));
+    let donos: Vec<Id> = std::iter::once(id)
+        .chain(d.dims.iter().filter(|x| x.view == id).map(|x| x.id))
+        .chain(d.notes.iter().filter(|x| x.view == Some(id)).map(|x| x.id))
+        .chain(d.centers.iter().filter(|x| x.view == id).map(|x| x.id))
+        .collect();
+    let (mut a, mut b) = (lo, hi);
+    for it in geometria::itens_sem_tabelas(d, v.sheet, m).iter().filter(|it| it.owner.is_some_and(|o| donos.contains(&o))) {
+        for q in geometria::pontos(it) {
+            for k in 0..2 {
+                a[k] = a[k].min(q[k]);
+                b[k] = b[k].max(q[k]);
+            }
+        }
+    }
+    let f = [lo[0] - a[0] + 1.5, b[0] - hi[0] + 1.5, lo[1] - a[1] + 1.5, b[1] - hi[1] + 1.5];
+    Some((f, lo, hi))
+}
+
+/// Põe as vistas na grade pelo espaço que ocupam, centrada na área. As anotações vão junto. Devolve
+/// se coube.
+fn arrumar(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], reservar: Option<Vista>, area: (V2, V2)) -> bool {
+    let mut g = Grade { col: [[0.; 3]; 3], lin: [[0.; 3]; 2] };
+    let mut vistas = vec![];
+    for (vista, id) in ids {
+        let Some((mut f, lo, hi)) = margens(d, m, *id) else { continue };
+        if reservar == Some(*vista) {
+            let minimo = folga(*vista, true);
+            for k in 0..4 {
+                f[k] = f[k].max(minimo[k]);
+            }
+        }
+        let (c, l) = vista.casa();
+        g.col[c] = [g.col[c][0].max(f[0]), g.col[c][1].max(hi[0] - lo[0]), g.col[c][2].max(f[1])];
+        g.lin[l] = [g.lin[l][0].max(f[3]), g.lin[l][1].max(hi[1] - lo[1]), g.lin[l][2].max(f[2])];
+        vistas.push((*id, c, l, [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.]));
+    }
+    let (a, b) = area;
+    let x0 = a[0] + ((b[0] - a[0] - g.largura()) / 2.).max(0.);
+    let y0 = b[1] - ((b[1] - a[1] - g.altura()) / 2.).max(0.);
+    for (id, c, l, meio) in vistas {
+        let x = x0 + g.col[..c].iter().map(|k| k.iter().sum::<f64>()).sum::<f64>() + g.col[c][0] + g.col[c][1] / 2.;
+        let y = y0 - g.lin[..l].iter().map(|k| k.iter().sum::<f64>()).sum::<f64>() - g.lin[l][0] - g.lin[l][1] / 2.;
+        let delta = [x - meio[0], y - meio[1]];
+        let mover = |q: &mut V2| {
+            q[0] += delta[0];
+            q[1] += delta[1];
+        };
+        if let Some(v) = d.views.iter_mut().find(|v| v.id == id) {
+            mover(&mut v.pos);
+        }
+        for n in d.notes.iter_mut().filter(|n| n.view == Some(id)) {
+            mover(&mut n.pos);
+            if let Some(q) = n.leader.as_mut() {
+                mover(q);
+            }
+        }
+    }
+    g.largura() <= b[0] - a[0] + 1e-6 && g.altura() <= b[1] - a[1] + 1e-6
+}
+
+/// Conferência da folha pronta: texto sobre texto, linha cortando texto (inclui texto que sai da
+/// célula) e coisas que saem da folha.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Conferencia {
+    pub textos: usize,
+    pub sobrepostos: Vec<(String, String)>,
+    pub fora: usize,
+    /// balões cuja ponta não está sobre o próprio item
+    pub baloes_errados: Vec<String>,
+    /// itens das listas sem balão numa folha que tem balões (peça que não aparece em nenhuma vista)
+    pub sem_balao: Vec<String>,
+}
+
+pub fn conferir(d: &Drawing, m: &mut Models) -> Conferencia {
+    let _memoria = fenkra_solidos::lembrar_estrutura();
+    let mut c = Conferencia::default();
+    for sh in &d.sheets {
+        let [w, h] = sh.size();
+        let itens = layout::sheet(d, sh.id, m);
+        c.fora += itens.iter().filter(|it| geometria::pontos(it).iter().any(|q| q[0] < -0.01 || q[1] < -0.01 || q[0] > w + 0.01 || q[1] > h + 0.01)).count();
+        let obst = geometria::Obstaculos::de(&itens);
+        c.textos += obst.textos.len();
+        c.sobrepostos.extend(obst.conflitos());
+        conferir_baloes(d, sh.id, m, &mut c);
+    }
+    c
+}
+
+/// A ponta de cada balão tem de cair no que se vê do próprio item naquela vista.
+fn conferir_baloes(d: &Drawing, folha: Id, m: &mut Models, c: &mut Conferencia) {
+    let baloes: Vec<&Note> = d.notes.iter().filter(|n| n.sheet == folha && n.kind == NoteKind::Balloon).collect();
+    let mut cenas: Vec<(Source, visivel::Cena)> = vec![];
+    let mut mapas: std::collections::HashMap<Id, visivel::Mapa> = Default::default();
+    for n in &baloes {
+        let (Some(id), Some(ponta)) = (n.view, n.leader) else { continue };
+        let Some(v) = d.view(id) else { continue };
+        let p = m.proj(d, id);
+        let Some(ax) = p.axes else { continue };
+        if !visivel::mostra_o_modelo(v) {
+            continue;
+        }
+        if !cenas.iter().any(|x| x.0 == v.source) {
+            cenas.push((v.source.clone(), visivel::cena(m, &v.source)));
+        }
+        let Some((_, cena)) = cenas.iter().find(|x| x.0 == v.source) else { continue };
+        let Some(k) = cena.itens.iter().position(|x| x.0 == n.text) else { continue };
+        let mapa = mapas.entry(id).or_insert_with(|| visivel::Mapa::novo(cena, &ax, p.lo, p.hi));
+        let q = layout::from_sheet(v, &p, ponta);
+        if !mapa.mostra(q, k as u16 + 2) {
+            let sob = (mapa.dono(q) as usize).checked_sub(2).and_then(|i| cena.itens.get(i));
+            c.baloes_errados.push(format!("balão {}: a ponta está sobre {}", n.text, sob.map_or("outra coisa".into(), |x| format!("o item {}", x.0))));
+        }
+    }
+    for (_, cena) in &cenas {
+        c.sem_balao.extend(cena.itens.iter().filter(|x| !baloes.iter().any(|n| n.text == x.0)).map(|x| x.0.clone()));
+    }
+}

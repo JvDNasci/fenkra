@@ -6,7 +6,7 @@ use super::*;
 use crate::ErroConv;
 use fenkra_core::formato::{aviso_futuro, preparar, Tipo};
 use fenkra_core::sketch::{Constraint, Curve, Kind, SkCurve, SkPoint, SketchPos, SplineTan};
-use fenkra_core::{Appearance, AxisRef, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, Unit};
+use fenkra_core::{Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
 use std::collections::HashMap;
 
 /// Documento remontado e o que a reancoragem achou.
@@ -344,6 +344,35 @@ impl<'a> Tabela<'a> {
                 },
                 holes: furos.as_ref().map(|f| PlateHoles { diameter: f.diametro.clone(), edge: f.borda.clone() }),
             }),
+            Comando::Solda { faces1, faces2, perna, formato, solido, comprimento, passo, vao, alternado, tangentes, material, folga_max } => {
+                if faces1.is_empty() || faces2.is_empty() {
+                    return Err(ErroConv::Leitura("a solda pede ao menos uma face em `faces1` e outra em `faces2`".into()));
+                }
+                let (pattern, spacing) = match (comprimento, passo, vao) {
+                    (None, None, None) => (BeadPattern::Continuo, String::new()),
+                    (Some(_), Some(p), None) => (BeadPattern::ComprimentoEPasso, p.clone()),
+                    (Some(_), None, Some(v)) => (BeadPattern::ComprimentoEVao, v.clone()),
+                    _ => return Err(ErroConv::Leitura("solda intermitente pede `comprimento` e um só entre `passo` e `vao`".into())),
+                };
+                let mut w = StructWeld::novo(perna);
+                w.faces = faces1.iter().chain(faces2).copied().collect();
+                w.face_keys = vec![None; w.faces.len()];
+                w.split = faces1.len();
+                w.tangent = *tangentes;
+                w.shape = match formato {
+                    FormatoCordao::Plano => BeadShape::Plano,
+                    FormatoCordao::Convexo => BeadShape::Convexo,
+                    FormatoCordao::Concavo => BeadShape::Concavo,
+                };
+                w.mode = if *solido { BeadMode::Solido } else { BeadMode::Cosmetico };
+                w.pattern = pattern;
+                w.seg_len = comprimento.clone().unwrap_or_default();
+                w.spacing = spacing;
+                w.staggered = *alternado;
+                w.material = material.clone();
+                w.max_gap = folga_max.clone().unwrap_or_default();
+                FeatureKind::StructWeld(w)
+            }
             Comando::Reforco { em, aba, espessura, chanfro, aba2, trocar, lado, posicao, afastamento, repeticao, quantidade, espacamento } => FeatureKind::StructGusset(StructGusset {
                 at: *em,
                 leg: aba.clone(),

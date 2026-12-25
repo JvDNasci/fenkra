@@ -58,7 +58,7 @@ pub struct BomRow {
 
 /// Chave estável de um arquivo: relativo à pasta da montagem de cima, com "/". A configuração
 /// (B102) entra na chave com `#`: a mesma peça em duas configurações é dois itens da lista.
-fn key_of(top: Option<&Path>, p: &Path, cfg: &str) -> String {
+pub(crate) fn key_of(top: Option<&Path>, p: &Path, cfg: &str) -> String {
     let r = top.and_then(|d| p.strip_prefix(d).ok()).unwrap_or(p);
     let base = r.to_string_lossy().replace('\\', "/");
     if cfg.is_empty() {
@@ -81,7 +81,7 @@ fn pn_da_peca(path: &Path, cfg: &str) -> (String, Option<String>) {
     }
 }
 
-fn load_sub(p: &Path) -> Option<Assembly> {
+pub(crate) fn load_sub(p: &Path) -> Option<Assembly> {
     std::fs::read_to_string(p).ok().and_then(|t| Assembly::from_json(&t).ok())
 }
 
@@ -105,7 +105,7 @@ fn direct(a: &Assembly, dir: Option<&Path>) -> Vec<(PathBuf, bool, u32, String, 
 }
 
 /// Peças de todos os níveis, somadas: (arquivo, quantidade, nome, configuração).
-fn flat(a: &Assembly, dir: Option<&Path>, mult: u32, depth: usize, out: &mut Vec<(PathBuf, u32, String, String)>) {
+pub(crate) fn flat(a: &Assembly, dir: Option<&Path>, mult: u32, depth: usize, out: &mut Vec<(PathBuf, u32, String, String)>) {
     if depth > 16 {
         return;
     }
@@ -147,7 +147,7 @@ impl Assembly {
 }
 
 /// Número de cada chave: o guardado, ou (para quem ainda não tem) o próximo livre, na ordem.
-fn numbering(a: &Assembly, keys: &[String]) -> Vec<u32> {
+pub(crate) fn numbering(a: &Assembly, keys: &[String]) -> Vec<u32> {
     let mut next = a.items.iter().map(|i| i.no).max().unwrap_or(0);
     let mut extra: Vec<(String, u32)> = vec![];
     keys.iter()

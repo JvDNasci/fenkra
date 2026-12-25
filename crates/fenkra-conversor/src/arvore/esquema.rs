@@ -149,6 +149,58 @@ fn conferir(raiz: &Value, esquema: &Value, v: &Value, caminho: &str) -> Resultad
     }
 }
 
+/// Quem escreve o JSON à mão manda `"perna": 3`; o esquema guarda medidas como texto. Só o que não
+/// passa e é número onde o esquema pede texto vira texto, então coordenada continua número.
+fn coagir(raiz: &Value, esquema: &Value, v: &mut Value) {
+    if conferir(raiz, esquema, v, "").is_ok() {
+        return;
+    }
+    if let Some(r) = esquema.get("$ref").and_then(Value::as_str) {
+        if let Ok(a) = alvo(raiz, r) {
+            coagir(raiz, a, v);
+        }
+        return;
+    }
+    if esquema.get("type").and_then(Value::as_str) == Some("string") {
+        if let Value::Number(n) = v {
+            *v = Value::String(n.to_string());
+        }
+        return;
+    }
+    if let Some(ramos) = esquema.get("oneOf").and_then(Value::as_array) {
+        match ramo_do_tipo(raiz, ramos, v) {
+            Some(r) => coagir(raiz, r, v),
+            None => ramos.iter().for_each(|r| coagir(raiz, r, v)),
+        }
+        return;
+    }
+    match v {
+        Value::Object(o) => {
+            for (k, x) in o.iter_mut() {
+                if let Some(s) = esquema.get("properties").and_then(|p| p.get(k)) {
+                    coagir(raiz, s, x);
+                }
+            }
+        }
+        Value::Array(l) => {
+            if let Some(s) = esquema.get("items") {
+                l.iter_mut().for_each(|x| coagir(raiz, s, x));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Converte para texto os números escritos onde o esquema da definição `def` (`comando`,
+/// `referencia`...) pede uma expressão.
+pub fn numeros_em_texto(def: &str, v: &mut Value) {
+    if let Ok(raiz) = serde_json::from_str::<Value>(super::ESQUEMA) {
+        if let Some(e) = raiz["$defs"].get(def) {
+            coagir(&raiz, e, v);
+        }
+    }
+}
+
 /// Confere `v` contra o esquema publicado.
 pub fn validar(v: &Value) -> Resultado {
     let raiz: Value = serde_json::from_str(super::ESQUEMA).map_err(|e| erro("", format!("esquema: {e}")))?;

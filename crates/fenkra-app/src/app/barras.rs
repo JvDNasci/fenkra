@@ -25,13 +25,15 @@ use crate::toolbar::Forma;
 const ICONE_TOPO: f32 = 18.;
 
 /// Bancadas na ordem das abas, com o ícone e o nome de cada uma.
-pub const BANCADAS: [(Bench, &str, &str); 7] = [
+pub const BANCADAS: [(Bench, &str, &str); 9] = [
     (Bench::Solidos, "banc_solidos", "Modelagem Sólida"),
     (Bench::Superficies, "banc_superficies", "Superfícies"),
     (Bench::Montagem, "banc_montagem", "Montagem"),
     (Bench::Chapa, "banc_chapa", "Chapa metálica"),
     (Bench::Estrutural, "banc_estrutural", "Estrutural"),
     (Bench::FormaLivre, "forma", "Forma livre"),
+    (Bench::Simulacao, "banc_simulacao", "Simulação"),
+    (Bench::Cam, "banc_cam", "Usinagem"),
     (Bench::Desenho, "banc_desenho", "Desenho"),
 ];
 
@@ -47,7 +49,7 @@ fn botao_icone(ui: &mut egui::Ui, icone: &str, nome: &str, ativo: bool) -> egui:
         } else if resp.hovered() {
             ui.painter().rect_filled(r, 4., ui.visuals().widgets.hovered.weak_bg_fill);
         }
-        egui::Image::new(crate::icons::get(icone)).paint_at(ui, Rect::from_center_size(r.center(), egui::vec2(ICONE_TOPO, ICONE_TOPO)));
+        crate::icons::pintar_em(ui, Rect::from_center_size(r.center(), egui::vec2(ICONE_TOPO, ICONE_TOPO)), icone, resp.id, resp.hovered() || resp.has_focus());
     }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, ativo, nome));
     resp
@@ -60,17 +62,6 @@ impl App {
     /// Menu num ícone só: abre os menus de sempre como submenus (B434).
     pub(super) fn icone_do_menu() -> egui::Image<'static> {
         egui::Image::new(crate::icons::get("menu")).fit_to_exact_size(egui::vec2(ICONE_TOPO, ICONE_TOPO))
-    }
-
-    /// Abas de bancada, só ícones; o nome fica na dica.
-    pub(super) fn abas_de_bancada(&mut self, ui: &mut egui::Ui) {
-        ui.spacing_mut().item_spacing.x = 2.;
-        for (b, icone, nome) in BANCADAS {
-            let r = botao_icone(ui, icone, tr(nome), self.settings.bench == b);
-            if r.on_hover_text(format!("{}\n{}", tr(nome), tr("As bancadas compartilham o mesmo modelo: sólidos e superfícies se conversam."))).clicked() {
-                self.settings.bench = b;
-            }
-        }
     }
 
     /// Lado direito do topo: Propriedades e o estado de versões/PLM. Chamado num layout da direita
@@ -421,7 +412,7 @@ mod tests {
             assert!(crate::icons::tem_modelo(icone), "sem ícone novo: {icone}");
             assert!(crate::i18n::tem_traducao(nome), "sem tradução: {nome}");
         }
-        assert_eq!(vistos.len(), 7);
+        assert_eq!(vistos.len(), 9);
         assert!(crate::icons::tem_modelo("menu"));
     }
 
@@ -434,7 +425,7 @@ mod tests {
         let celula = toolbar::celula(toolbar::tamanho_na_coluna(&s));
         assert_eq!(toolbar::colunas_para(20, 3, 900., celula.y), 1);
         assert_eq!(toolbar::colunas_para(40, 4, 900., celula.y), 2);
-        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam] {
             s.bench = b;
             for sketching in [false, true] {
                 let direita = toolbar::groups_at(&s, Dock::Direita, sketching);

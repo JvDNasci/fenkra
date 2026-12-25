@@ -23,6 +23,14 @@ mod arvore;
 mod coluna;
 mod barras;
 mod barras_soltas;
+pub use barras::BANCADAS;
+mod personaliza_abas;
+mod personaliza_menu;
+mod personaliza_janela;
+mod personaliza_barra;
+#[cfg(test)]
+mod personaliza_app_testes;
+pub use personaliza_menu::menu_do_comando;
 mod diag;
 mod gravar;
 mod gerenciador;
@@ -46,6 +54,8 @@ mod esc_sessao;
 #[cfg(test)]
 mod desselecionar_testes;
 #[cfg(test)]
+mod realce_fim_testes;
+#[cfg(test)]
 mod arvore_arraste_testes;
 #[cfg(test)]
 mod arvore_nivel_testes;
@@ -61,6 +71,7 @@ mod lote;
 mod plm;
 pub(crate) use plm::medidas_do_resultado;
 mod visualizador_plm;
+pub(crate) use visualizador_plm::abrir_no_sistema;
 mod arvore_produto_ui;
 mod liberacao_ui;
 mod polir;
@@ -216,9 +227,9 @@ pub struct App {
     macro_log: Vec<String>,
     /// janela "Personalizar comandos" e o grupo escolhido nela
     customize_open: bool,
+    personaliza: personaliza_janela::EstadoPersonaliza,
     /// painel do gerenciador de salvamento e exportação (B378)
     gerenciador_aberto: bool,
-    customize_sel: usize,
     /// janela de importação de publicações e peça escolhida (nome, caminho, publicações)
     link_open: bool,
     link_src: Option<(String, String, Vec<(String, LinkedGeo)>)>,
@@ -346,6 +357,13 @@ pub struct App {
     view_choice: Option<Vec3>,
     /// item sob o mouse na árvore (realce dinâmico na viewport)
     hover_item: Option<Id>,
+    /// B608: o que a última montagem da cena 3D acendeu (a prova de que nada fica aceso)
+    ultimos_realces: Vec<Id>,
+    /// B608: o recurso recém-concluído, marcado como atual só na árvore (o 3D não acende)
+    recem: Option<Id>,
+    /// B608: um comando acabou de fechar; a linha da árvore que reaparece sob o mouse não acende
+    fim_de_comando: bool,
+    arvore_parada: Option<egui::Pos2>,
     hover_now: std::cell::Cell<Option<Id>>,
     /// multisseleção na árvore (Ctrl soma/tira, Shift faixa) e a ordem das linhas desenhadas
     pub multi: std::cell::RefCell<Vec<Id>>,
@@ -478,7 +496,7 @@ impl App {
             macro_open: false,
             tex_key: vec![],
             macro_log: vec![],
-            customize_sel: 0,
+            personaliza: Default::default(),
             link_src: None,
             release_dialog: None,
             worker: Worker::spawn(cc.egui_ctx.clone()),
@@ -538,6 +556,10 @@ impl App {
             compasso: crate::compasso::Compasso::novo(),
             medir: None,
             hover_item: None,
+            ultimos_realces: vec![],
+            recem: None,
+            fim_de_comando: false,
+            arvore_parada: None,
             hover_now: std::cell::Cell::new(None),
             multi: Default::default(),
             coletor: Default::default(),
@@ -593,6 +615,18 @@ impl App {
         if let Some(e) = std::env::var("FENKRA_DEMO_EXEMPLO").ok().and_then(|n| n.parse::<usize>().ok()).and_then(|n| crate::examples::all().into_iter().nth(n)) {
             app.load_doc(e.doc, None, None);
             app.settings.bench = e.bench;
+            app.started = true;
+        }
+        // desenvolvimento: FENKRA_DEMO_SIMULACAO=<caso> abre a bancada Simulação com o suporte de exemplo
+        if std::env::var("FENKRA_DEMO_SIMULACAO").is_ok() {
+            app.load_doc(crate::simulacao::suporte(), None, None);
+            app.settings.bench = crate::settings::Bench::Simulacao;
+            app.started = true;
+        }
+        // desenvolvimento: FENKRA_DEMO_ESCOAMENTO=<caso> abre o escoamento com o bocal de exemplo
+        if std::env::var("FENKRA_DEMO_ESCOAMENTO").is_ok() {
+            app.load_doc(crate::escoamento_ui::bocal(), None, None);
+            app.settings.bench = crate::settings::Bench::Simulacao;
             app.started = true;
         }
         // desenvolvimento: FENKRA_DEMO_INICIO=1 mostra a tela inicial
@@ -1061,6 +1095,10 @@ impl App {
                 app.started = true;
             }
         }
+        // desenvolvimento: FENKRA_DEMO_CAM=<preparo|operacoes|simular|erro|comparar|gcode|laser> abre a bancada CAM
+        if let Ok(modo) = std::env::var("FENKRA_DEMO_CAM") {
+            crate::cam_demo::abrir(&mut app, &modo);
+        }
         // desenvolvimento: FENKRA_DEMO_IMPRESSAO=1 abre o preparo de impressão com a peça aberta
         if std::env::var("FENKRA_DEMO_IMPRESSAO").is_ok() {
             app.abrir_impressao();
@@ -1241,6 +1279,12 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let _ = std::fs::write(&f, d.to_json());
             let mut dst = crate::dwg_ui::DwgState::new(d, Some(f));
             crate::dwg_ui::demo_ajustar(&mut dst);
+            // B602: carimbo importado de um DXF montado em código
+            // B607: `camadas` e `destaque`
+            if let Some(m) = std::env::var("FENKRA_DEMO_DWG").ok().filter(|m| m.starts_with("carimbo") || m == "camadas" || m == "destaque") {
+                crate::dwg_ui::demo_carimbo(&mut dst, &m);
+                demo_sel = None;
+            }
             dst.sel = demo_sel.or(dst.sel);
             app.dwg = Some(dst);
             app.settings.bench = crate::settings::Bench::Desenho;
@@ -1360,6 +1404,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         self.hist.registrar(antes, &depois);
         self.open.modified = true;
         self.request_recompute();
+    }
+
+    /// Registra no desfazer uma mudança que não mexe na geometria (dados da bancada CAM): sem recálculo.
+    pub fn push_undo_sem_recalculo(&mut self, antes: Document) {
+        let depois = self.open.doc.clone();
+        self.hist.registrar(antes, &depois);
+        self.open.modified = true;
     }
 
     /// Câmera atual (para estados de exibição e animações).
@@ -1545,6 +1596,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     /// O cálculo pedido por último ainda não voltou?
+    /// Gravando a mídia de ajuda: os painéis ficam estreitos para a letra sair legível.
+    pub fn gravando(&self) -> bool {
+        self.gravador.is_some()
+    }
+
     pub fn calculando(&self) -> bool {
         self.gen_done < self.gen_sent
     }
@@ -2474,6 +2530,16 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             }
         }
+        // o sketch concluído há pouco (marcado como atual na árvore)
+        if matches!(self.sel, Sel::None) {
+            if let Some(f) = self.recem.and_then(|id| d.feature(id)).filter(|f| ok(f)) {
+                if let FeatureKind::Sketch(s) = &f.kind {
+                    if !s.data.curves.iter().all(|c| c.construction) {
+                        return Some(f.id);
+                    }
+                }
+            }
+        }
         // nada escolhido: o sketch recém-concluído (último da linha do tempo) com perfil
         if matches!(self.sel, Sel::None) || matches!(self.sel, Sel::Feature(id) if d.feature(id).is_some_and(|f| matches!(f.kind, FeatureKind::Sketch(_)))) {
             if let Some(f) = d.features.last().filter(|f| ok(f)) {
@@ -3027,6 +3093,14 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     }
                 }
             }
+            Cmd::Cam(a) => {
+                crate::cam_ui::acionar(self, a);
+                return;
+            }
+            Cmd::Render => {
+                crate::render_ui::abrir();
+                return;
+            }
             Cmd::Impressao => {
                 self.abrir_impressao();
                 return;
@@ -3169,10 +3243,14 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let msg = ["Clique; Ctrl + arrastar faz caixa", "Arrastar faz caixa janela (inteiro dentro)", "Arrastar faz caixa cruzada (toca)", "Arrastar faz caixa: direita = janela, esquerda = cruzada"][m.min(3) as usize];
                 self.toast(msg, false);
             }
-            Act::Customize => self.customize_open = true,
+            Act::Customize => self.abrir_personalizar(None),
             Act::Macros => self.macro_open = true,
             Act::Verificar => crate::verificar_ui::abrir(),
+            Act::Sim(a) => crate::simulacao_ui::acao(self, a),
+            Act::Esc(a) => crate::escoamento_ui::acao(self, a),
             Act::RegraPlastica => crate::plastico_ui::abrir(),
+            Act::Custos => crate::custos_ui::abrir(),
+            Act::Instrucoes => crate::asm_instrucoes::abrir(),
             Act::View(y, p) => {
                 if let Some(v) = self.viewport.as_mut() {
                     let before = v.camera;
@@ -3336,6 +3414,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             // B355: o recurso concluído não fica selecionado, senão a árvore o mantém no conjunto
             // único e a peça segue laranja até o próximo comando
             crate::selecao::limpar_ao_concluir(&mut self.sel, &mut self.multi.borrow_mut(), &mut self.picks, s.id);
+            self.recem = Some(s.id);
+            self.fim_de_comando = true;
             self.open.doc.hide_consumed(s.id);
             // concluir sempre atualiza (também no modo manual); a rosca modelada só vira sulco aqui (B351)
             if self.needs_recompute() || self.open.doc.feature(s.id).is_some_and(|f| fenkra_solidos::rosca_furo::modelada(&f.kind) || fenkra_solidos::previa_leve::cobre(&f.kind)) {
@@ -3353,6 +3433,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if s.is_new {
                 self.sel = Sel::None;
             }
+            self.multi.borrow_mut().retain(|x| *x != s.id);
+            self.picks.clear();
+            if matches!(self.sel, Sel::Feature(x) | Sel::Ref(x) if x == s.id) {
+                self.sel = Sel::None;
+                self.recem = Some(s.id);
+            }
+            self.fim_de_comando = true;
             self.request_recompute();
             self.scene_dirty = true;
         }
@@ -3384,6 +3471,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if let Some(v) = self.viewport.as_mut() {
                 v.camera.ortho = e.prev_ortho;
             }
+            // B608: o esboço fechado não fica aceso; segue como o atual da árvore
+            if self.sel == Sel::Feature(e.feature) {
+                self.sel = Sel::None;
+                self.recem = Some(e.feature);
+            }
+            self.multi.borrow_mut().retain(|x| *x != e.feature);
+            self.fim_de_comando = true;
             self.scene_dirty = true;
         }
     }
@@ -3481,7 +3575,20 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// realce de um item escolhido na árvore ficava preso (o conjunto que acende a peça soma os dois).
     pub(crate) fn limpar_toda_selecao(&mut self) {
         self.picks.clear();
+        self.recem = None;
         self.limpar_selecao_da_arvore();
+    }
+
+    /// B608: tudo o que a cena 3D acende agora: a linha da árvore sob o mouse (ou o comando em
+    /// edição), o conjunto selecionado e as linhas da lista de corte.
+    pub(crate) fn realces_3d(&self) -> Vec<Id> {
+        let montagem = self.in_asm();
+        let extra = match &self.asm {
+            Some(s) if montagem => &s.multi,
+            _ => &self.st_cut_hi,
+        };
+        let visto: &[Id] = if montagem { &[] } else { &self.selecao_extra.visto };
+        self.hover_item.or(self.session.as_ref().map(|s| s.id)).into_iter().chain(extra.iter().copied()).chain(visto.iter().copied()).collect()
     }
 
     /// B95: o conjunto único. Reúne a seleção da árvore e o dono de cada escolha do 3D; quando muda,
@@ -3661,130 +3768,6 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         if !open {
             self.macro_open = false;
-            self.settings.save();
-        }
-    }
-
-    /// Janela de personalização: esconder e reordenar comandos dos grupos e montar grupos próprios.
-    fn customize_window(&mut self, ctx: &egui::Context) {
-        use crate::settings::{CustomGroup, Group};
-        use crate::toolbar::{all_entries, entries, entry_key, entry_title};
-        if !self.customize_open {
-            return;
-        }
-        let mut open = true;
-        let groups: Vec<Group> = Group::ALL.iter().copied().filter(|g| *g != Group::SkRestricoes).collect();
-        let n_std = groups.len();
-        let c = &mut self.settings.custom;
-        let sel = &mut self.customize_sel;
-        egui::Window::new(tr("Personalizar comandos")).open(&mut open).default_width(520.).show(ctx, |ui| {
-            ui.columns(2, |cols| {
-                let ui = &mut cols[0];
-                ui.label(RichText::new(tr("Grupos")).strong());
-                for (i, g) in groups.iter().enumerate() {
-                    ui.selectable_value(sel, i, g.label());
-                }
-                ui.separator();
-                ui.label(RichText::new(tr("Meus grupos")).strong());
-                for (i, cg) in c.groups.iter().enumerate() {
-                    ui.selectable_value(sel, n_std + i, format!("★ {}", cg.name));
-                }
-                if ui.button(tr("+ Novo grupo")).clicked() {
-                    c.groups.push(CustomGroup { name: format!("{} {}", tr("Meu grupo"), c.groups.len() + 1), items: vec![], sketch: false });
-                    *sel = n_std + c.groups.len() - 1;
-                }
-                ui.add_space(8.);
-                if ui.button(tr("Restaurar padrões")).clicked() {
-                    *c = Default::default();
-                    *sel = 0;
-                }
-                let ui = &mut cols[1];
-                if *sel < n_std {
-                    let g = groups[*sel];
-                    ui.label(RichText::new(g.label()).strong());
-                    ui.label(RichText::new(tr("Marque o que aparece na barra; ▲▼ muda a ordem.")).weak().small());
-                    // ordem atual (inclui as ocultas)
-                    let mut keys: Vec<String> = entries(g).iter().map(entry_key).collect();
-                    if let Some((_, order)) = c.order.iter().find(|(x, _)| *x == g) {
-                        keys.sort_by_key(|k| order.iter().position(|o| o == k).unwrap_or(usize::MAX));
-                    }
-                    let all = entries(g);
-                    let mut mv: Option<(usize, isize)> = None;
-                    for (i, k) in keys.iter().enumerate() {
-                        let Some(e) = all.iter().find(|e| entry_key(e) == *k) else { continue };
-                        let (icon, brief) = entry_title(e);
-                        ui.horizontal(|ui| {
-                            let mut on = !c.hidden.contains(k);
-                            if ui.checkbox(&mut on, "").changed() {
-                                if on {
-                                    c.hidden.retain(|x| x != k);
-                                } else {
-                                    c.hidden.push(k.clone());
-                                }
-                            }
-                            ui.add(egui::Image::new(crate::icons::get(icon)).fit_to_exact_size(egui::vec2(20., 20.)));
-                            ui.label(tr(brief));
-                            if ui.small_button("▲").clicked() {
-                                mv = Some((i, -1));
-                            }
-                            if ui.small_button("▼").clicked() {
-                                mv = Some((i, 1));
-                            }
-                        });
-                    }
-                    if let Some((i, d)) = mv {
-                        let j = i as isize + d;
-                        if j >= 0 && (j as usize) < keys.len() {
-                            keys.swap(i, j as usize);
-                            c.order.retain(|(x, _)| *x != g);
-                            c.order.push((g, keys));
-                        }
-                    }
-                } else if let Some(idx) = Some(*sel - n_std).filter(|i| *i < c.groups.len()) {
-                    let all = all_entries();
-                    let mut remove_group = false;
-                    {
-                        let cg = &mut c.groups[idx];
-                        ui.horizontal(|ui| {
-                            ui.label(tr("Nome"));
-                            ui.text_edit_singleline(&mut cg.name);
-                        });
-                        ui.checkbox(&mut cg.sketch, tr("aparece no modo sketch"));
-                        // B502: caixa de comandos própria, montada arrastando ícones (R1.5)
-                        let id_filtro = egui::Id::unique("caixa_comandos_filtro");
-                        let mut filtro = ui.data(|d| d.get_temp::<String>(id_filtro)).unwrap_or_default();
-                        crate::caixa_comandos::caixa(ui, &mut cg.items, &all, &mut filtro);
-                        ui.data_mut(|d| d.insert_temp(id_filtro, filtro));
-                        // sem arrastar: o mesmo pelo teclado
-                        egui::ComboBox::from_id_salt("add_cmd").selected_text(tr("+ Adicionar comando")).width(260.).show_ui(ui, |ui| {
-                            for e in &all {
-                                let (icon, brief) = entry_title(e);
-                                let k = entry_key(e);
-                                if cg.items.contains(&k) {
-                                    continue;
-                                }
-                                let r = ui.horizontal(|ui| {
-                                    ui.add(egui::Image::new(crate::icons::get(icon)).fit_to_exact_size(egui::vec2(18., 18.)));
-                                    ui.selectable_label(false, tr(brief))
-                                });
-                                if r.inner.clicked() {
-                                    cg.items.push(k);
-                                }
-                            }
-                        });
-                        if ui.button(tr("🗑 Apagar grupo")).clicked() {
-                            remove_group = true;
-                        }
-                    }
-                    if remove_group {
-                        c.groups.remove(idx);
-                        *sel = 0;
-                    }
-                }
-            });
-        });
-        if !open {
-            self.customize_open = false;
             self.settings.save();
         }
     }
@@ -4118,7 +4101,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     });
                     ui.menu_button(tr("Barras de ferramentas"), |ui| self.menu_barras(ui));
                     if ui.button(tr("⚙ Personalizar comandos…")).clicked() {
-                        self.customize_open = true;
+                        self.abrir_personalizar(None);
                         ui.close();
                     }
                     if ui.button(tr("⚡ Automação (macros)…")).clicked() {
@@ -4658,8 +4641,18 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 ctx.data_mut(|m| m.insert_temp(k_blank, r));
             }
             2 => {
-                if let Some(path) = crate::dialogo_dono::novo().add_filter("DXF", &["dxf"]).set_file_name(format!("{}-planificada.dxf", self.open.doc.name)).save_file() {
-                    let r = fenkra_solidos::planificada::exportar_dxf(&self.open.doc, &path.to_string_lossy(), true);
+                if let Some(path) = crate::dialogo_dono::novo().add_filter("DXF", &["dxf"]).add_filter("DWG", &["dwg"]).set_file_name(format!("{}-planificada.dxf", self.open.doc.name)).save_file() {
+                    let r = if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")) {
+                        fenkra_solidos::planificada::planificar(&self.open.doc).and_then(|p| {
+                            if !p.valida() {
+                                return Err(p.problemas().join("; "));
+                            }
+                            fenkra_conversor::dwg::de_dxf(&fenkra_solidos::planificada::dxf(&p), &path).map_err(|e| e.to_string())?;
+                            Ok(p)
+                        })
+                    } else {
+                        fenkra_solidos::planificada::exportar_dxf(&self.open.doc, &path.to_string_lossy(), true)
+                    };
                     match &r {
                         Ok(_) => self.toast(format!("Exportado: {}", path.display()), false),
                         Err(e) => self.toast(format!("Falha ao exportar a planificada: {e}"), true),
@@ -5773,7 +5766,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         self.tree_order.borrow_mut().push(id);
         let in_multi = self.multi.borrow().contains(&id) && self.multi.borrow().len() > 1;
-        let r = ui.selectable_label(selected || in_multi || self.selecao_extra.visto.contains(&id), text);
+        let r = ui.selectable_label(selected || in_multi || self.selecao_extra.visto.contains(&id) || (self.recem == Some(id) && self.sel == Sel::None), text);
         crate::teclado::anotar_linha_da_arvore(ui.ctx(), id, r.id);
         if selected {
             crate::tree_ui::achar(r.rect);
@@ -6422,7 +6415,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     None => self.toast(tr("Este sketch não tem curvas nem pontos para extrair").to_string(), true),
                     Some(&ultimo) => {
                         self.toast(format!("{novos} {}", tr("elemento(s) extraído(s) para a pasta de geometria")), false);
-                        self.sel = Sel::Ref(ultimo);
+                        self.recem = Some(ultimo);
+                        self.sel = Sel::None;
                         self.scene_dirty = true;
                     }
                 }
@@ -6437,7 +6431,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let id = crate::sketch_pub::publicar_elemento(d, k);
                 let nome = d.name_of(id);
                 self.toast(format!("{} {nome}", tr("Publicado como")), false);
-                self.sel = Sel::Ref(id);
+                self.recem = Some(id);
+                self.sel = Sel::None;
                 self.scene_dirty = true;
             }
             TreeAction::OpenPublications => self.pub_open = true,
@@ -7149,7 +7144,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
         }
         self.toast(format!("{} elemento(s) extraído(s) para a pasta de geometria", made.len()), false);
-        self.sel = Sel::Ref(*made.last().unwrap());
+        self.recem = made.last().copied();
+        self.sel = Sel::None;
         self.picks.clear();
         self.scene_dirty = true;
     }
@@ -7228,7 +7224,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             last = Some(p);
         }
         if let Some(p) = last {
-            self.sel = Sel::Ref(p);
+            self.recem = Some(p);
+            self.sel = Sel::None;
         }
         self.scene_dirty = true;
         self.toast(format!("{n} ponto(s) criados na pasta de geometria"), false);
@@ -7556,16 +7553,41 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
     }
 
+    /// B601: o que o comando aberto espera da pessoa, na faixa única; o filete e o chanfro falam de
+    /// arestas, a casca e afins de faces.
+    fn propor_instrucao(&self, ui: &egui::Ui) {
+        let Some(id) = self.session.as_ref().map(|x| x.id) else { return };
+        let Some(k) = self.open.doc.feature(id).map(|f| &f.kind) else { return };
+        let ctx = ui.ctx();
+        let texto = match k {
+            FeatureKind::Fillet(o) | FeatureKind::Chamfer(o) => match &o.edges {
+                EdgeSel::Edges(lista) => crate::faixa_instrucao::arestas(lista.len()),
+                _ => return,
+            },
+            k if crate::feat_ui::wants_faces(k) && !crate::entradas::clique_vai_para_plano(ctx, id, k) => crate::faixa_instrucao::faces(crate::feat_ui::face_marks(k).len()),
+            _ => return,
+        };
+        let cor = crate::theme::accent(ui.visuals());
+        crate::faixa_instrucao::propor(ctx, crate::faixa_instrucao::Prioridade::Instrucao, texto, Some(cor));
+    }
+
     /// Status em uma linha sobre o modelo, sem painel.
     fn viewport(&mut self, root: &mut egui::Ui, frame: &eframe::Frame) {
         let ctx = root.ctx().clone();
+        let peca = match self.open.doc.appearance {
+            Some(a) if a.color != crate::theme::PECA_PADRAO => a.color,
+            _ => crate::theme::piece_colors().0.unwrap_or(crate::theme::PECA_PADRAO),
+        };
+        crate::estilo::definir_cena(self.settings.bg_top, self.settings.bg_bottom, peca, self.settings.intensidade_selecao);
         self.arvore_com_roda = ctx.input(|i| i.pointer.latest_pos()).is_some_and(|p| self.arvore.conteudo.contains(p)) && self.arvore.transborda();
         egui::CentralPanel::no_frame().show(root, |ui| {
             let rect = ui.max_rect();
             let resp = ui.allocate_rect(rect, egui::Sense::click_and_drag());
             let arvore_com_roda = self.arvore_com_roda;
+            self.propor_instrucao(ui);
             let Some(vp) = self.viewport.as_mut() else {
                 ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Viewport requer wgpu", egui::FontId::proportional(16.), Color32::WHITE);
+                crate::faixa_instrucao::mostrar(ui, rect);
                 return;
             };
 
@@ -7749,6 +7771,18 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let size = [(rect.width() * ppp) as u32, (rect.height() * ppp) as u32];
                 crate::demo_polimento::giro(&ctx, vp);
                 let mut style = self.settings.style();
+                // B601: o render mostra a peça sem as arestas pretas do desenho de trabalho
+                if crate::render_ui::aberto() && style.mode == crate::render::DisplayMode::SombreadoArestas {
+                    style.mode = crate::render::DisplayMode::Sombreado;
+                }
+                // entrar ou sair de um modo de cena limpa refaz a cena
+                let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto();
+                let id_limpa = egui::Id::new("cena_limpa");
+                if ctx.data(|d| d.get_temp::<bool>(id_limpa)) != Some(limpa) {
+                    ctx.data_mut(|d| d.insert_temp(id_limpa, limpa));
+                    self.scene_dirty = true;
+                }
+                style.ppp = ui.ctx().pixels_per_point();
                 style.navegando = vp.navegando();
                 style.mapa = crate::sup_inclinacao::escala_do_mapa(&self.settings, &ctx.global_style().visuals).map(|e| e.gpu()).or_else(|| crate::sup_qualidade::mapa_das_listras(&self.settings));
                 // B06: corte de seção para ver a parede da casca aberta
@@ -7773,6 +7807,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if let Some(e) = crate::cena_ui::no_estilo(&self.open.doc, &mut style, vp, rs) {
                     self.toasts.push((e, 0., true));
                 }
+                // B601: com as peças explodidas, a sombra projetada cai longe de quem a fez e parece
+                // um desenho solto na base; fica só a sombra de contato
+                if self.asm.as_ref().is_some_and(|a| self.settings.bench == crate::settings::Bench::Montagem && !a.live.offsets.is_empty()) {
+                    style.efeitos.sombra = false;
+                }
                 let tex = vp.render(rs, size, style);
                 crate::desempenho::marca("vp_render_cpu");
                 if let Some(m) = vp.aviso_efeitos.take() {
@@ -7793,7 +7832,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let ink = if light_bg { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(150) };
 
             // rótulos dos planos
-            if let (Some(r), true) = (&self.result, self.settings.filter.rotulos) {
+            let limpa = matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto();
+            if let (Some(r), true) = (&self.result, self.settings.filter.rotulos && !limpa) {
                 // só os planos visíveis agora (o resultado traz também os ocultos)
                 let d = &self.open.doc;
                 let flt = &self.settings.filter;
@@ -7852,7 +7892,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let cam = vp.camera;
             // comando em edição: entradas realçadas com o papel de cada uma
             if let (Some(r), Some(sid)) = (&self.result, self.session.as_ref().map(|x| x.id)) {
-                crate::roles::draw(&ui.painter_at(rect), &self.open.doc, r, &cam, rect, sid);
+                crate::roles::draw(ui, &self.open.doc, r, &cam, rect, sid);
             }
             // símbolos dos pontos em tamanho fixo na tela (estilo das configurações / do elemento)
             if let Some(r) = &self.result {
@@ -8170,20 +8210,6 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         st.ctx_act = Some(x);
                     }
                 }
-                // faces escolhidas do comando em edição
-                if let Some(Some(k)) = face_cmd.map(|id| self.open.doc.feature(id).map(|f| f.kind.clone())) {
-                    let marks = crate::feat_ui::face_marks(&k);
-                    ui.painter().text(rect.center_top() + egui::vec2(0., 30.), egui::Align2::CENTER_TOP,
-                        format!("Clique nas faces para acrescentá-las · {} escolhida(s) · Enter conclui", marks.len()), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), crate::theme::accent(ui.visuals()));
-                }
-                // arestas escolhidas do filete/chanfro em edição
-                if let Some(Some(FeatureKind::Fillet(o) | FeatureKind::Chamfer(o))) = edge_cmd.map(|id| self.open.doc.feature(id).map(|f| &f.kind)) {
-                    if let EdgeSel::Edges(list) = &o.edges {
-                        let n = list.len();
-                        ui.painter().text(rect.center_top() + egui::vec2(0., 30.), egui::Align2::CENTER_TOP,
-                            format!("{} · {n} {} · {}", tr("Clique nas arestas ou numa face (todas as arestas dela) para pôr/tirar do comando"), tr("escolhida(s)"), tr("Enter conclui")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), crate::theme::st_warn());
-                    }
-                }
                 let painter = ui.painter_at(rect);
                 for p in &self.picks {
                     crate::picking::draw(&painter, r, &cam, rect, p, true);
@@ -8197,7 +8223,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if !self.picks.is_empty() {
                     let n = self.picks.len();
                     let txt = if n == 1 { self.picks[0].label(&self.open.doc) } else { format!("{n} {}", tr("itens selecionados")) };
-                    ui.painter().text(rect.center_bottom() + egui::vec2(0., -32.), egui::Align2::CENTER_BOTTOM, format!("{} {txt}  ·  {}", tr("Seleção:"), tr("Esc limpa")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), crate::theme::st_warn());
+                    ui.painter().text(rect.center_bottom() + egui::vec2(0., -32.), egui::Align2::CENTER_BOTTOM, format!("{} {txt}  ·  {}", tr("Seleção:"), tr("Esc limpa")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), ui.visuals().text_color());
                 }
             }
             if self.sketch.is_none() {
@@ -8241,6 +8267,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 crate::feat_ui::cut_overlay(self, ui, rect, &cam);
                 crate::st_solda_ui::overlay(self, ui, rect, &cam);
                 crate::previa::overlay(self, ui, rect, &cam);
+                if !self.in_asm() {
+                    crate::simulacao_ui::overlay(ui, rect, &cam);
+                    crate::escoamento_ui::overlay(self, ui, rect, &cam);
+                }
                 crate::forma_ui::overlay(self, ui, rect, &cam, &resp);
             }
             // seta e cota 3D do comando aberto (fast 3D)
@@ -8253,6 +8283,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     crate::handles::overlay(self, ui, rect, cam);
                 }
             }
+            crate::confirmar_perto::mostrar(self, ui, rect, resp.id);
+            crate::faixa_instrucao::mostrar(ui, rect);
         });
     }
 
@@ -8550,6 +8582,10 @@ pub enum Cmd {
     BoundaryFill,
     /// painel de preparo de impressão
     Impressao,
+    /// bancada CAM (B308)
+    Cam(crate::cam_ui::AcaoCam),
+    /// painel Render: imagem e filme
+    Render,
     /// comando sobre o corpo de malha
     Malha(crate::malha_ui::AcaoMalha),
     MeshImport,
@@ -9029,9 +9065,17 @@ impl eframe::App for App {
         }
         crate::desempenho::marca("pre_avisos");
         crate::ajuda_cmd::publicar_atalhos(ctx, &self.settings.keys);
+        self.personaliza_inicio_do_quadro(ctx);
         crate::desempenho::marca("pre_atalhos");
         crate::ui_ext::definir_modo_roda(crate::ui_ext::ModoRoda::de_u8(self.settings.wheel_mode));
         crate::dica_anim::definir(self.settings.dica_simples, self.settings.acessibilidade.reduzir_movimento);
+        let segue = self.settings.icones_seguem_sistema;
+        crate::icone_anim::definir(crate::icone_anim::permitida(
+            self.settings.animar_icones,
+            self.settings.acessibilidade.reduzir_movimento,
+            segue,
+            segue && crate::tela_inicial::sistema_reduz_movimento(),
+        ));
         crate::ajuda_f1::definir_atraso(ctx, self.settings.atraso_dica_ms);
         crate::ajuda_f1::janela(ctx);
         // cores salvas: preferências ↔ paleta usada pelos painéis
@@ -9416,7 +9460,11 @@ impl eframe::App for App {
         // B503: sem comando, a árvore fica transparente sobre a vista; com comando, a coluna reserva espaço
         let arvore_sobre = self.coluna_esquerda(root, active, comando);
         // B434: recursos da bancada à direita, só ícones (B502: e o que mais a pessoa encaixar ali)
-        self.barra_de_borda(root, crate::barras_layout::Borda::Direita);
+        if self.personaliza.na_barra {
+            self.barra_em_personalizacao(root);
+        } else {
+            self.barra_de_borda(root, crate::barras_layout::Borda::Direita);
+        }
         // `area`: onde os painéis encaixam (direita e base). A vista fica com o que sobra dela
         let area = root.available_rect_before_wrap();
         crate::paineis::publicar(ctx, area, &self.settings);
@@ -9437,7 +9485,11 @@ impl eframe::App for App {
         crate::chapa_deformacao::legenda(self, ctx, area);
         crate::dfm_ui::painel(self, ctx, area);
         crate::verificar_ui::painel(self, ctx, area);
+        crate::simulacao_ui::painel(self, ctx, area);
+        crate::escoamento_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
+        crate::custos_ui::painel(self, ctx, area);
+        crate::asm_instrucoes::painel(self, ctx, area);
         crate::comparar_ui::painel(self, ctx, area);
         crate::forma_progresso::desenhar(ctx, area, self.gen_done < self.gen_sent);
         self.painel_importar(ctx, area);
@@ -9445,6 +9497,9 @@ impl eframe::App for App {
         self.painel_exportar(ctx, area);
         self.painel_visualizacao(ctx, area);
         self.painel_impressao(ctx, area);
+        crate::cam_ui::painel(self, ctx, area);
+        crate::render_ui::painel(self, ctx, area);
+        crate::linhas_ui::painel(self, ctx, area);
         self.painel_lote(ctx, area);
         crate::pmi_baloes_ui::janela(self, ctx, area);
         if let Some(id) = ctx.data(|m| m.get_temp::<Id>(egui::Id::unique("fenkra_props"))) {
@@ -9521,6 +9576,17 @@ impl eframe::App for App {
         }
         crate::paineis::recolher(ctx, &mut self.settings);
         crate::desempenho::marca("arvore_status");
+        // B608: ao fechar um comando a árvore reaparece sob o mouse parado; ela só volta a acender a
+        // peça quando a pessoa mexe o mouse
+        let mouse = ctx.input(|i| i.pointer.latest_pos());
+        if std::mem::take(&mut self.fim_de_comando) {
+            self.arvore_parada = mouse;
+        }
+        if !sem_correcao_b608() && self.arvore_parada.is_some_and(|p| mouse.is_none_or(|q| q.distance(p) < 6.)) {
+            self.hover_now.set(None);
+        } else {
+            self.arvore_parada = None;
+        }
         // realce dinâmico do item sob o mouse
         if self.hover_now.get() != self.hover_item {
             self.hover_item = self.hover_now.get();
@@ -9599,7 +9665,7 @@ impl eframe::App for App {
         for x in std::mem::take(&mut self.ctx_actions) {
             self.tree_action(x);
         }
-        self.customize_window(ctx);
+        self.janela_personalizar(ctx);
         self.macro_window(ctx);
         if let Some(id) = self.open_pending.take() {
             self.start_session(id, false, None);
@@ -9672,6 +9738,7 @@ impl eframe::App for App {
         if self.sel != sel_before || self.hidden_env != hidden_env_before {
             self.scene_dirty = true;
         }
+        self.personaliza_fim_do_quadro(ctx);
         if self.settings != settings_before {
             crate::desempenho::settings_mudou(&settings_before, &self.settings);
             if self.settings.theme != settings_before.theme || self.settings.theme_name != settings_before.theme_name || self.settings.ui_scale != settings_before.ui_scale || self.settings.animacoes != settings_before.animacoes || self.settings.acessibilidade != settings_before.acessibilidade {
@@ -9690,7 +9757,12 @@ impl eframe::App for App {
         if crate::chapa_deformacao::sincroniza(ctx, &mut self.settings.mostrar_deformacao) {
             self.scene_dirty = true;
         }
+        // o conjunto aceso é refeito aqui: um Concluir clicado neste quadro já saiu dele
+        if !sem_correcao_b608() {
+            self.atualizar_conjunto();
+        }
         if self.scene_dirty && !esperando_vista {
+            self.ultimos_realces = self.realces_3d();
             let forma_oculta = crate::forma_ui::oculta(self);
             let asm_view = if self.in_asm() { self.asm.as_ref().and_then(|s| s.view.as_ref().map(|v| (&s.view_doc, v))) } else { None };
             let (scene_doc, scene_res) = match asm_view {
@@ -9698,17 +9770,23 @@ impl eframe::App for App {
                 None => (&self.open.doc, self.result.as_ref()),
             };
             if let (Some(vp), Some(r), Some(rs)) = (self.viewport.as_mut(), scene_res, frame.wgpu_render_state()) {
+                // B601: na usinagem, simulação e render a cena é só a peça; a escolha gravada não muda
+                let mut filtro = self.settings.filter.clone();
+                if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() {
+                    filtro.sketches = false;
+                    filtro.planos_origem = false;
+                }
                 let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
                 let opts = scene::SceneOpts {
                     editing: self.sketch.as_ref().map(|e| e.feature),
                     sel: &self.sel,
-                    filter: &self.settings.filter,
+                    filter: &filtro,
                     hidden_env: self.hidden_env,
                     dark_edges: !matches!(self.settings.display, crate::render::DisplayMode::Arame) || lum(self.settings.bg_bottom) > 140.,
-                    tangent_edges: self.settings.tangent_edges || matches!(self.settings.display, crate::render::DisplayMode::Arame),
+                    tangent_edges: self.settings.tangent_edges || self.settings.linhas.tangentes != fenkra_core::linhas_cfg::ModoTangente::Oculta || matches!(self.settings.display, crate::render::DisplayMode::Arame),
                     hilite: self.hover_item.or(self.session.as_ref().map(|s| s.id)),
                     hilite_extra: &self.asm.as_ref().filter(|_| asm_view.is_some()).map_or(&self.st_cut_hi, |s| &s.multi).iter().chain(if asm_view.is_some() { &[][..] } else { &self.selecao_extra.visto[..] }).copied().collect::<Vec<Id>>(),
-                    line_w: self.settings.ref_line_width,
+                    line_w: self.settings.ref_line_width * self.settings.linhas.referencia.espessura,
                     line_dash: self.settings.ref_line_dash,
                     point_style: self.settings.point_style,
                     fantasma: crate::previa::da_sessao(self.session.as_ref().filter(|_| asm_view.is_none()), &ctx.global_style().visuals),
@@ -9725,10 +9803,17 @@ impl eframe::App for App {
                 }
                 crate::saida_faces::decorar(&self.settings, r, &ctx.global_style().visuals, &mut s);
                 crate::comparar_ui::decorar(&ctx.global_style().visuals, &mut s);
+                if asm_view.is_none() {
+                    crate::simulacao_ui::decorar(r, &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
+                    crate::escoamento_ui::decorar(r, &ctx.global_style().visuals, &mut s);
+                }
                 if let Some(sess) = self.session.as_mut().filter(|_| asm_view.is_none()) {
                     crate::previa::reter_ultima(&mut sess.ultima_valida, &mut s, r.status.get(&sess.id));
                 }
                 crate::impressao_ui::na_cena(self.impressao.as_ref(), &mut s);
+                if asm_view.is_none() {
+                    crate::cam_cena::na_cena(&ctx.global_style().visuals, &mut s);
+                }
                 crate::asm_ui::contexto_na_cena(self.asm.as_ref(), &mut s);
                 crate::asm_cmd::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                 crate::asm_interf::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
@@ -10035,6 +10120,8 @@ fn settings_page(ui: &mut egui::Ui, page: usize, s: &mut Settings) {
                 ui.checkbox(&mut s.acessibilidade.reduzir_movimento, tr("reduzir movimento")).on_hover_text(tr("A câmera salta em vez de deslizar e a interface não anima transições."));
                 crate::tela_inicial::opcao_ui(ui, s);
                 ui.add(crate::ui_ext::slider(&mut s.icon_size, 20.0..=48.0).text("tamanho dos ícones"));
+                ui.checkbox(&mut s.animar_icones, tr("Animar ícones")).on_hover_text(tr("Ao passar o mouse ou chegar pelo teclado, o desenho do comando se move uma vez."));
+                ui.add_enabled(s.animar_icones, egui::Checkbox::new(&mut s.icones_seguem_sistema, tr("parar os ícones quando o Windows pedir menos movimento")));
                 ui.checkbox(&mut s.show_labels, tr("mostrar o nome embaixo dos ícones"));
                 ui.checkbox(&mut s.dica_simples, tr("dicas simples (sem animação nem passo a passo)")).on_hover_text(tr("A dica mostra só o nome e a frase do comando. Desligada, parar o mouse sobre um botão mostra também a animação e o passo a passo."));
                 ui.add(crate::ui_ext::slider(&mut s.atraso_dica_ms, 100..=3000).text(tr("atraso das dicas (ms)"))).on_hover_text(tr("Quanto o mouse fica parado sobre um botão antes da dica aparecer. A animação e o passo a passo vêm 0,7 s depois."));
@@ -10184,6 +10271,11 @@ fn settings_page(ui: &mut egui::Ui, page: usize, s: &mut Settings) {
                 }
                 ui.checkbox(&mut s.edges_in_render, tr("arestas no semi-renderizado"));
                 ui.checkbox(&mut s.tangent_edges, tr("arestas de tangência (fim dos raios)"));
+                crate::linhas_ui::atalho(ui);
+                ui.horizontal(|ui| {
+                    ui.label(tr("Força do realce da seleção"));
+                    ui.add(crate::ui_ext::slider(&mut s.intensidade_selecao, 0.5..=2.0));
+                });
                 ui.checkbox(&mut s.ortho, tr("projeção ortogonal"));
                 graficos_ui(ui, s);
             }
@@ -10288,4 +10380,15 @@ fn demo_camera(c: &mut crate::render::Camera) {
         c.pitch = pitch.to_radians();
         c.dist *= fator;
     }
+}
+
+/// B608: só os testes desligam a correção, para mostrar que o realce fica preso sem ela.
+#[cfg(test)]
+pub(crate) static SEM_CORRECAO_B608: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn sem_correcao_b608() -> bool {
+    #[cfg(test)]
+    return SEM_CORRECAO_B608.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(test))]
+    false
 }

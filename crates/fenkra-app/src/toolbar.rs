@@ -51,8 +51,16 @@ pub enum Act {
     Display(DisplayMode),
     /// abre o painel de requisitos da peça (B418)
     Verificar,
+    /// comando da bancada Simulação (B159)
+    Sim(crate::simulacao_ui::AcaoSim),
+    /// comando do escoamento, na bancada Simulação (B603)
+    Esc(crate::escoamento_ui::AcaoEsc),
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
+    /// abre o painel de custos da peça ou da montagem (B118)
+    Custos,
+    /// abre as instruções de montagem (B124)
+    Instrucoes,
     /// B506: muda uma propriedade gráfica da seleção
     Grafico(crate::propriedades_graficas::Mudanca),
     /// B554: duplo clique no ícone prende o comando (repete ao concluir, até Esc)
@@ -115,13 +123,9 @@ pub fn entry_title(e: &Entry) -> (&'static str, &'static str) {
     }
 }
 
-/// Entradas do grupo com a personalização aplicada (ocultas fora, ordem do usuário).
+/// Entradas do grupo com a personalização aplicada (ocultas fora, movidas e ordem da pessoa).
 pub fn custom_entries(g: Group, s: &Settings) -> Vec<Entry> {
-    let mut list: Vec<Entry> = entries(g).into_iter().filter(|e| !s.custom.hidden.contains(&entry_key(e))).collect();
-    if let Some((_, order)) = s.custom.order.iter().find(|(x, _)| *x == g) {
-        list.sort_by_key(|e| order.iter().position(|k| *k == entry_key(e)).unwrap_or(usize::MAX));
-    }
-    list
+    crate::personaliza::todas_do_grupo(g, s).into_iter().filter(|e| !s.custom.hidden.contains(&entry_key(e))).collect()
 }
 
 /// Todas as entradas de todos os grupos (sem repetir).
@@ -173,6 +177,9 @@ fn tool(t: Tool) -> Item {
 
 pub fn entries(g: Group) -> Vec<Entry> {
     use crate::app::Cmd as C;
+    use crate::simulacao_ui::AcaoSim as S;
+    use crate::escoamento_ui::AcaoEsc as E;
+    use crate::cam_ui::AcaoCam as A;
     use Act::*;
     use Entry::{Family, One};
     match g {
@@ -297,6 +304,8 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("asm_repeticao", "Repetição", "Repetição inteligente de componente", "Copia componentes numa direção dada por aresta, eixo ou face, em volta de um eixo ou pelos furos de uma peça. Mostra as cópias antes de aceitar.", Cmd(C::AsmPattern))),
             One(it("asm_numerar", "Numerar", "Numeração automática", "Renumera os componentes em sequência, na ordem da árvore.", Cmd(C::AsmNumber))),
             One(it("asm_lista", "Lista de peças", "Lista de peças por nível", "Primeiro nível, só peças (todos os níveis) ou estruturada. Os números de item ficam fixos entre revisões e são os mesmos dos balões e da tabela do desenho.", Cmd(C::AsmBom))),
+            One(it("custos", "Custos", "Custos da peça ou da montagem", "Conta aberta de material, corte, dobra, furo, barra e solda, com as quantidades tiradas do modelo 3D e os seus preços. O que falta aparece como pendente.", Custos)),
+            One(it("asm_instrucoes", "Instruções", "Instruções de montagem", "Passos com peças, vista, texto e explosão. A lista de peças de cada passo é calculada, o programa avisa do que ficou de fora e o resultado sai numa página para imprimir.", Instrucoes)),
         ],
         Group::AsmRecursos => vec![
             Family("asm_recorte_peca", vec![
@@ -568,6 +577,19 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("hib_costurar", "Costurar", "Costurar superfície no corpo", "Acrescenta o volume entre a superfície e o corpo, ou remove o lado escolhido.", Cmd(C::SewSurface))),
             One(it("hib_preencher", "Preencher", "Preencher fronteiras", "Sólido dos volumes fechados por superfícies, faces e planos; escolha as células que ficam de fora.", Cmd(C::BoundaryFill))),
         ],
+        // B308: na ordem do trabalho: preparar, cortar, simular, gravar
+        Group::CamPreparo => vec![One(it("cam_preparo", "Preparação", "Preparar a usinagem", "Mostra o bloco bruto em volta da peça. Escolha de que lado a ferramenta entra, a sobra do bloco, o zero e a máquina.", Cmd(C::Cam(A::Preparo))))],
+        Group::CamOperacoes => vec![
+            One(it("cam_facear", "Faceamento", "Facear o topo", "Alisa o topo do bloco em faixas, até a altura da peça. Costuma ser a primeira operação.", Cmd(C::Cam(A::Facear)))),
+            One(it("cam_contorno", "Contorno", "Contornar a peça", "Segue a borda da face escolhida com a fresa ao lado da linha: por fora na peça, por dentro nos recortes.", Cmd(C::Cam(A::Contorno)))),
+            One(it("cam_bolsao", "Bolsão", "Esvaziar um bolsão", "Tira todo o material acima da face escolhida, sem tocar nas paredes nem nas ilhas.", Cmd(C::Cam(A::Bolsao)))),
+            One(it("cam_furar", "Furação", "Furar com broca", "Fura no centro das paredes cilíndricas escolhidas, de uma vez ou subindo para quebrar o cavaco.", Cmd(C::Cam(A::Furar)))),
+            One(it("cam_corte2d", "Corte 2D", "Cortar com laser ou plasma", "Corta o contorno e os furos da face escolhida, com desconto da largura do corte. Pede uma máquina de laser ou plasma.", Cmd(C::Cam(A::Corte2d)))),
+        ],
+        Group::CamSaida => vec![
+            One(it("cam_simular", "Simular", "Simular a usinagem", "Mostra a ferramenta tirando o material passo a passo, marca as batidas e compara o resultado com a peça.", Cmd(C::Cam(A::Simular)))),
+            One(it("cam_gcode", "G-code", "Conferir e gravar o G-code", "Lista os erros e avisos por operação e grava o arquivo da máquina quando não há erro grave.", Cmd(C::Cam(A::Gcode)))),
+        ],
         Group::Malha => vec![
             Family("hib_malha", vec![
                 it("hib_malha", "Malha", "Importar malha como corpo", "Traz STL, OBJ, PLY ou 3MF como corpo de malha, sem teto de triângulos e sem virar B-rep.", Cmd(C::MeshImport)),
@@ -593,7 +615,26 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(crate::medir_ui::item()),
             One(it("verificar", "Requisitos", "Verificar requisitos da peça", "Declare o que a peça precisa cumprir (massa, furos, folga, interferência, tamanho, parâmetro que chega na forma) e confira um a um, com o que foi medido.", Verificar)),
             One(it("pl_regra", "Regra plástica", "Regra plástica da peça", "Espessura, saída e raio que casca, nervura, saída e os recursos de plástico seguem, vindos de uma biblioteca versionada; a árvore avisa quando um recurso sai da regra.", RegraPlastica)),
+            One(it("custos", "Custos", "Custos da peça ou da montagem", "Conta aberta de material, corte, dobra, furo, barra e solda, com as quantidades tiradas do modelo 3D e os seus preços. O que falta aparece como pendente.", Custos)),
             One(it("an_sombreado", "Normal", "Voltar ao sombreado com arestas", "Sai da análise.", Display(DisplayMode::SombreadoArestas))),
+        ],
+        Group::SimEstudo => vec![
+            One(it("sim_estudo", "Estudo", "Abrir o estudo da peça", "Abra o painel do estudo. Siga os passos de 1 a 6. O estudo fica guardado na peça.", Sim(S::Estudo))),
+            One(it("sim_fixar", "Fixar", "Prender faces da peça", "Clique nas faces que não se movem. Confira o símbolo de apoio no 3D. Exemplo: a face encostada na parede.", Sim(S::Fixar))),
+        ],
+        Group::SimCarga => vec![
+            One(it("sim_forca", "Força", "Empurrar ou puxar uma face", "Clique na face que recebe a força. Digite o valor em newtons. Escolha a direção e confira a seta no 3D.", Sim(S::Forca))),
+            One(it("sim_pressao", "Pressão", "Pressão contra as faces", "Clique nas faces que recebem a pressão. Digite o valor em MPa. A pressão empurra sempre de frente para a face.", Sim(S::Pressao))),
+            One(it("sim_peso", "Peso próprio", "Peso da própria peça", "Acrescente o peso ao estudo. Confira para que lado fica o chão. A densidade vem do material.", Sim(S::Peso))),
+        ],
+        Group::SimResultado => vec![
+            One(it("sim_calcular", "Calcular", "Calcular tensão e deslocamento", "Confira se não falta nada em vermelho. Calcule e continue trabalhando. Leia o fator de segurança no painel.", Sim(S::Calcular))),
+            One(it("sim_resultado", "Resultado", "Mostrar ou esconder o resultado no 3D", "Escolha tensão, deslocamento ou segurança. Compare a cor com a legenda. Anime para ver como a peça se mexe.", Sim(S::Resultado))),
+        ],
+        Group::Escoamento => vec![
+            One(it("esc_estudo", "Escoamento", "Fluido em volta ou por dentro da peça", "Abra o painel e siga os passos de 1 a 5: fluido, entrada e saída, grade, calcular e resultado. Vale para fluido lento ou viscoso.", Esc(E::Estudo))),
+            One(it("esc_calcular", "Calcular escoamento", "Calcular o caminho do fluido", "Confira se o Reynolds está na faixa. Calcule e continue trabalhando. Leia a força ou a queda de pressão no painel.", Esc(E::Calcular))),
+            One(it("esc_resultado", "Linhas de corrente", "Mostrar ou esconder o fluido no 3D", "Siga as gotas pelas linhas. Troque a cor entre velocidade e pressão. Ligue o plano de corte para ver uma fatia.", Esc(E::Resultado))),
         ],
         Group::Organizacao => vec![
             One(it("parametro", "Parâmetro", "Novo parâmetro", "Parâmetro global da peça (nome = expressão), usável em qualquer cota ou comando.", Cmd(C::Param))),
@@ -630,6 +671,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("aparencia", "Material", "Aplicar material", "Aplica um material pronto (cor e acabamento) à seleção: faces, comandos, corpos e superfícies.", MaterialMenu)),
             One(it("origem", "Origem", "Mostrar ou esconder a origem  (Alt+O)", "Liga ou desliga os três planos e os eixos da origem de uma vez. A escolha fica gravada no arquivo; esconder não apaga nada.", Origem)),
             One(it("ortho", "Ortogonal", "Projeção ortogonal  (O)", "Perspectiva ou projeção ortogonal (ideal para sketches).", Ortho)),
+            One(it("render", "Render", "Render: imagem e filme", "Fotografa e filma a peça ou a montagem com luz de estúdio, materiais físicos e câmera. Sai em PNG, JPEG, GIF ou MP4.", Cmd(C::Render))),
         ],
         // B520: o pincel de aparência abre a barra; os campos vêm de `propriedades_graficas::barra`
         Group::Propriedades => vec![One(it("pincel_aparencia", "Pincel", "Pincel de aparência", "Copia a aparência de um elemento para outros: clique no pincel, no elemento de origem e depois nos destinos. Duplo clique no pincel o mantém ligado; Esc desliga.", Pincel(false)))],
@@ -714,7 +756,13 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Origem => st.origem_oculta,
         Act::Display(m) => s.display == m,
         Act::Verificar => crate::verificar_ui::aberto(),
+        Act::Sim(crate::simulacao_ui::AcaoSim::Estudo) => crate::simulacao_ui::aberto(),
+        Act::Sim(crate::simulacao_ui::AcaoSim::Resultado) => crate::simulacao_ui::mostrando(),
+        Act::Esc(crate::escoamento_ui::AcaoEsc::Estudo) => crate::escoamento_ui::aberto(),
+        Act::Esc(crate::escoamento_ui::AcaoEsc::Resultado) => crate::escoamento_ui::mostrando(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
+        Act::Custos => crate::custos_ui::aberto(),
+        Act::Instrucoes => crate::asm_instrucoes::aberto(),
         Act::Cmd(Cmd::SmUnfold) => st.chapa_plana,
         _ => false,
     }
@@ -817,7 +865,7 @@ pub fn show_group(ui: &mut egui::Ui, g: Group, s: &mut Settings, st: &ToolState,
 /// Como `show_group`, escolhendo se a barra tem alça (a flutuante tem a alça no cabeçalho).
 pub fn show_group_com(ui: &mut egui::Ui, g: Group, s: &mut Settings, st: &ToolState, forma: Forma, alca: bool) -> Vec<Act> {
     let list = if forma == Forma::Bloco { custom_entries(g, s) } else { entradas_na_barra(g, s) };
-    show_block(ui, Some(g), alca.then_some(Barra::Grupo(g)), g.label().to_string(), list, s, st, forma)
+    show_block(ui, Some(g), alca.then_some(Barra::Grupo(g)), s.nome_do_grupo(g), list, s, st, forma)
 }
 
 /// Lado da alça das barras (B502, R1.1).
@@ -853,6 +901,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
     let labels = s.show_labels && forma == Forma::Bloco;
     let mut body = |ui: &mut egui::Ui| {
         for e in list.clone() {
+            let chave = entry_key(&e);
             match e {
                 Entry::One(i) if i.act == Act::EstiloMenu => {
                     let r = tool_button(ui, i.icon, i.name, size, labels, false, i.brief, i.advanced);
@@ -894,6 +943,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                 Entry::One(i) => {
                     let r = tool_button(ui, i.icon, i.name, size, labels, is_selected(i.act, s, st), i.brief, i.advanced);
                     let r = crate::preso::marcar(ui, r, crate::preso::alvo_de(i.act).is_some_and(|a| st.preso == Some(a)));
+                    crate::app::menu_do_comando(&r, s, &chave, g, &title, &mut acts);
                     // B441: sem o passo anterior, o botão esmaece e o clique explica o que falta
                     crate::proximo::clique(ui, &r, i.act, &st.ctx, &mut acts);
                     // na coluna, o comando sem variações guarda o lugar da seta: os ícones ficam alinhados
@@ -913,6 +963,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                     let icones: Vec<&str> = items.iter().map(|x| x.icon).collect();
                     let r = crate::preso::marcar(ui, r, crate::preso::alvo_de(items[cur].act).is_some_and(|a| st.preso == Some(a)));
                     crate::curso_ui::destaque_em_familia(ui, r.rect, &icones, el.icone);
+                    crate::app::menu_do_comando(&r, s, &chave, g, &title, &mut acts);
                     crate::proximo::clique(ui, &r, items[cur].act, &st.ctx, &mut acts);
                     if forma == Forma::Coluna {
                         ui.allocate_exact_size(egui::vec2(SETA, size + 6.), egui::Sense::hover());
@@ -927,6 +978,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                     let icones: Vec<&str> = items.iter().map(|x| x.icon).collect();
                     let r = crate::preso::marcar(ui, r, crate::preso::alvo_de(i.act).is_some_and(|a| st.preso == Some(a)));
                     crate::curso_ui::destaque_em_familia(ui, r.rect, &icones, i.icon);
+                    crate::app::menu_do_comando(&r, s, &chave, g, &title, &mut acts);
                     crate::proximo::clique(ui, &r, i.act, &st.ctx, &mut acts);
                     // setinha: abre as variações da família
                     let arrow = seta_da_familia(ui, size).on_hover_text(tr("variações"));
@@ -1024,7 +1076,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                 ui.vertical(|ui| {
                     let row = ui.with_layout(egui::Layout::left_to_right(egui::Align::Min), |ui| body(ui)).response;
                     let (r, _) = ui.allocate_exact_size(egui::vec2(row.rect.width(), 12.), egui::Sense::hover());
-                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, &title, egui::FontId::proportional(10.5), ui.visuals().weak_text_color());
+                    ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, &title, egui::FontId::proportional(11.), ui.visuals().weak_text_color());
                 })
                 .response
             })
@@ -1062,7 +1114,9 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
 /// Separa os grupos da faixa: os do trabalho atual ficam à vista e o resto vai para o botão "Mais".
 /// O que o usuário fixou continua na faixa. Grupo nenhum some: `mais` é tudo que não ficou em `faixa`.
 pub fn contexto(s: &Settings, grupos: Vec<Group>, sketching: bool) -> (Vec<Group>, Vec<Group>) {
-    grupos.into_iter().partition(|g| s.barra_fixos.contains(g) || g.do_contexto(s.bench, sketching))
+    // aba própria (B597): tudo que a pessoa escolheu fica à vista
+    let propria = !sketching && s.minha_ativa().is_some();
+    grupos.into_iter().partition(|g| propria || s.barra_fixos.contains(g) || g.do_contexto(s.bench, sketching))
 }
 
 /// Botão "Mais": abre os grupos fora do contexto, cada um com a opção de ficar fixo na faixa.
@@ -1072,7 +1126,7 @@ pub fn mais(ui: &mut egui::Ui, grupos: &[Group], s: &mut Settings, st: &ToolStat
     egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         for g in grupos {
             let mut fixo = s.barra_fixos.contains(g);
-            if ui.checkbox(&mut fixo, RichText::new(g.label()).small().strong()).on_hover_text(tr("deixar sempre na faixa")).changed() {
+            if ui.checkbox(&mut fixo, RichText::new(s.nome_do_grupo(*g)).small().strong()).on_hover_text(tr("deixar sempre na faixa")).changed() {
                 s.barra_fixos.push(*g);
             }
             acts.extend(show_group(ui, *g, s, st, Forma::Bloco));

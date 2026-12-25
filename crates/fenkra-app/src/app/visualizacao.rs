@@ -9,12 +9,17 @@
 use super::*;
 use crate::paineis::{self, Encaixe, Painel};
 use fenkra_core::trabalho::Controle;
-use fenkra_pacote::{de_desenho, de_montagem, de_peca, pagina_html, Opcoes, Pacote};
+use fenkra_pacote::cliente::{self, Capa};
+use fenkra_pacote::{de_arquivo, de_desenho, de_montagem, de_peca, pagina_html, Opcoes, Pacote};
+use fenkra_project::visualizacao::OpcoesCliente;
 use std::path::Path;
 
 /// Fração de triângulos que a visualização simplificada mantém.
 const SIMPLIFICADA: f64 = 0.3;
 const LARGURA: f32 = 320.;
+
+/// Fundos da página do cliente: chave gravada e nome na tela (os mesmos de `web/cliente.js`).
+const FUNDOS: [(&str, &str); 5] = [("forja", "Grafite"), ("prancheta", "Papel"), ("ceu", "Céu"), ("noite", "Noite"), ("estudio", "Estúdio")];
 
 /// Entrega o arquivo ao navegador padrão (para `.html`).
 pub(crate) fn abrir_no_navegador(caminho: &Path) -> std::io::Result<()> {
@@ -44,8 +49,13 @@ struct Gravado {
 
 /// Geração do pacote numa thread (B427): o painel mostra o progresso e deixa cancelar, e a janela
 /// continua respondendo. Montagem grande leva minutos.
+/// O pacote pronto e o que ficou de fora dele.
+type Pronto = Result<(Pacote, Vec<String>), String>;
+
 struct Trabalho {
-    rx: std::sync::mpsc::Receiver<Result<Pacote, String>>,
+    rx: std::sync::mpsc::Receiver<Pronto>,
+    /// capa e se sai só a casca; `None` na página de engenharia
+    capa: Option<(Capa, bool)>,
     controle: Controle,
     caminho: PathBuf,
     saida: Saida,
@@ -63,6 +73,11 @@ pub struct Dialogo {
     /// incluir a análise no pacote (B400); `None` = acompanha a versão simplificada, que sai sem ela
     /// porque é o que leva mais de um minuto numa montagem grande
     analise: Option<bool>,
+    /// página para o cliente (B604): capa, botões grandes, sem nada interno
+    cliente: bool,
+    capa: OpcoesCliente,
+    /// desenhos `.fkd` que vão junto na página do cliente
+    desenhos: Vec<PathBuf>,
 }
 
 /// Quem gera o pacote do que está aberto, pronto para ir para a thread.
@@ -80,7 +95,7 @@ enum Acao {
 
 impl Dialogo {
     fn novo(simplificada: bool) -> Dialogo {
-        Dialogo { saida: Saida::Html, simplificada, avancado_aberto: false, gravado: None, trabalho: None, montagem: false, analise: None }
+        Dialogo { saida: Saida::Html, simplificada, avancado_aberto: false, gravado: None, trabalho: None, montagem: false, analise: None, cliente: false, capa: Default::default(), desenhos: vec![] }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) -> Acao {
@@ -100,7 +115,8 @@ impl Dialogo {
         ui.label(tr("O que sai"));
         ui.radio_value(&mut self.saida, Saida::Html, tr("Página web (.html)")).on_hover_text(tr("Um arquivo só, com o visualizador e o modelo dentro. Abre com duplo clique no navegador, sem internet e sem o Fenkra."));
         ui.checkbox(&mut self.simplificada, tr("Versão simplificada")).on_hover_text(tr("Reduz a malha e tira os pontos de medição exatos: protege a geometria e o arquivo fica menor."));
-        if self.montagem {
+        self.ui_cliente(ui);
+        if self.montagem && !self.cliente {
             let mut on = self.analise.unwrap_or(!self.simplificada);
             if ui.checkbox(&mut on, tr("Incluir análise de interferências e folgas")).on_hover_text(tr("Calcula as interferências e as folgas entre as peças e as grava no pacote. Numa montagem grande leva mais de um minuto; a versão simplificada sai sem ela, a menos que você marque.")).changed() {
                 self.analise = Some(on);
@@ -138,6 +154,97 @@ impl Dialogo {
         });
         acao
     }
+
+    /// Opção "Página para o cliente" e a capa dela.
+    fn ui_cliente(&mut self, ui: &mut egui::Ui) {
+        if self.saida != Saida::Html {
+            return;
+        }
+        ui.checkbox(&mut self.cliente, tr("Página para o cliente")).on_hover_text(tr("Capa com o seu nome e logotipo, botões grandes em português e inglês, sem termos de CAD. Funciona sem internet. Com a versão simplificada, só a casca de fora vai no arquivo."));
+        if !self.cliente {
+            return;
+        }
+        let c = &mut self.capa;
+        ui.indent("visualizacao_cliente", |ui| {
+            egui::Grid::new("visualizacao_capa").num_columns(2).show(ui, |ui| {
+                ui.label(tr("Quem envia"));
+                ui.add(egui::TextEdit::singleline(&mut c.remetente).desired_width(190.)).on_hover_text(tr("Nome que aparece na capa. Exemplo: Oficina Exemplo. Em branco, não aparece."));
+                ui.end_row();
+                ui.label(tr("Título"));
+                ui.add(egui::TextEdit::singleline(&mut c.titulo).desired_width(190.)).on_hover_text(tr("Exemplo: Bancada de montagem. Em branco, usa o nome do projeto; na versão simplificada, \"Projeto\"."));
+                ui.end_row();
+                ui.label(tr("Recado"));
+                ui.add(egui::TextEdit::multiline(&mut c.mensagem).desired_width(190.).desired_rows(2)).on_hover_text(tr("Frase curta da capa. Exemplo: Segue o projeto para sua aprovação."));
+                ui.end_row();
+                ui.label(tr("Logotipo"));
+                ui.horizontal(|ui| {
+                    let nome = Path::new(&c.logotipo).file_name().map(|n| n.to_string_lossy().into_owned());
+                    if ui.button(nome.as_deref().unwrap_or(tr("Escolher…"))).on_hover_text(tr("Imagem PNG, JPG, SVG ou WebP de até 512 KB.")).clicked() {
+                        if let Some(p) = crate::dialogo_dono::novo().add_filter(tr("Imagem"), &["png", "jpg", "jpeg", "svg", "webp"]).pick_file() {
+                            c.logotipo = p.display().to_string();
+                        }
+                    }
+                    if nome.is_some() && ui.small_button("✕").on_hover_text(tr("Tirar o logotipo")).clicked() {
+                        c.logotipo.clear();
+                    }
+                });
+                ui.end_row();
+                ui.label(tr("Fundo"));
+                let atual = FUNDOS.iter().find(|f| f.0 == c.fundo).unwrap_or(&FUNDOS[0]).1;
+                egui::ComboBox::from_id_salt("visualizacao_fundo").selected_text(tr(atual)).show_ui(ui, |ui| {
+                    for (chave, nome) in FUNDOS {
+                        ui.selectable_value(&mut c.fundo, chave.to_string(), tr(nome));
+                    }
+                }).response.on_hover_text(tr("Degradê atrás da peça. O cliente pode trocar."));
+                ui.end_row();
+            });
+            if !self.simplificada {
+                if ui.button(tr("Juntar um desenho…")).on_hover_text(tr("As folhas de um desenho (.fkd) vão no mesmo arquivo, no botão Desenhos.")).clicked() {
+                    if let Some(p) = crate::dialogo_dono::novo().add_filter(tr("Desenho"), &["fkd"]).pick_file() {
+                        self.desenhos.push(p);
+                    }
+                }
+                let mut tirar = None;
+                for (i, d) in self.desenhos.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new(d.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).small());
+                        if ui.small_button("✕").on_hover_text(tr("Tirar o desenho")).clicked() {
+                            tirar = Some(i);
+                        }
+                    });
+                }
+                if let Some(i) = tirar {
+                    self.desenhos.remove(i);
+                }
+            }
+        });
+    }
+
+    /// A capa e se sai só a casca, quando a página é para o cliente.
+    fn capa_escolhida(&self) -> Result<Option<(Capa, bool)>, String> {
+        if !self.cliente || self.saida != Saida::Html {
+            return Ok(None);
+        }
+        let c = &self.capa;
+        let logotipo = if c.logotipo.is_empty() { None } else { Some(std::fs::read(&c.logotipo).map_err(|e| format!("{}: {e}", c.logotipo))?) };
+        let capa = Capa { remetente: c.remetente.clone(), titulo: c.titulo.clone(), mensagem: c.mensagem.clone(), fundo: c.fundo.clone(), logotipo };
+        Ok(Some((capa, self.simplificada)))
+    }
+}
+
+/// Gera o pacote e, na página para o cliente, junta os desenhos e retira o que é interno.
+fn gerar_para(gerar: Gerador, o: &Opcoes, capa: &Option<(Capa, bool)>, desenhos: &[PathBuf]) -> Pronto {
+    let mut p = gerar(o)?;
+    let avisos = p.avisos();
+    if let Some((capa, simplificada)) = capa {
+        if !simplificada {
+            for d in desenhos {
+                cliente::anexar_desenho(&mut p, &de_arquivo(d, o)?)?;
+            }
+        }
+        p = cliente::preparar(&p, capa, *simplificada)?;
+    }
+    Ok((p, avisos))
 }
 
 impl App {
@@ -165,6 +272,10 @@ impl App {
     pub(super) fn exportar_visualizacao(&mut self, simplificada: bool) {
         let mut d = Dialogo::novo(simplificada);
         d.montagem = self.in_asm();
+        d.capa = self.settings.cliente.clone();
+        d.cliente = d.capa != OpcoesCliente::default();
+        // desenvolvimento: FENKRA_DEMO_VISUALIZACAO_CLIENTE=1 abre o painel já na página do cliente
+        d.cliente |= std::env::var_os("FENKRA_DEMO_VISUALIZACAO_CLIENTE").is_some();
         self.visualizacao_dialogo = Some(d);
     }
 
@@ -216,12 +327,21 @@ impl App {
 
     /// Escolhe o arquivo e começa a gerar numa thread; `concluir_visualizacao` grava quando acabar.
     fn gravar_visualizacao(&mut self, d: &mut Dialogo, ctx: &egui::Context) {
-        let analise = d.analise.unwrap_or(!d.simplificada);
+        let analise = !d.cliente && d.analise.unwrap_or(!d.simplificada);
         let o = if d.simplificada { Opcoes { decimar: Some(SIMPLIFICADA), capturas: false, analise, ..Default::default() } } else { Opcoes { analise, ..Default::default() } };
         let (nome, gerar) = match self.gerador_do_que_esta_aberto() {
             Ok(x) => x,
             Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
         };
+        let capa = match d.capa_escolhida() {
+            Ok(c) => c,
+            Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
+        };
+        let desenhos = d.desenhos.clone();
+        if capa.is_some() {
+            self.settings.cliente = d.capa.clone();
+            self.settings.save();
+        }
         // desenvolvimento: FENKRA_DEMO_VISUALIZACAO_ARQUIVO=<arquivo> grava sem perguntar
         let demo = std::env::var("FENKRA_DEMO_VISUALIZACAO_ARQUIVO").ok().map(PathBuf::from);
         let escolhido = demo.or_else(|| match d.saida {
@@ -235,15 +355,16 @@ impl App {
         let o = Opcoes { controle: Some(controle.clone()), ..o };
         let (tx, rx) = std::sync::mpsc::channel();
         let acordar = ctx.clone();
+        let capa_thread = capa.clone();
         let nasceu = std::thread::Builder::new().name("gerar-visualizacao".into()).spawn(move || {
             fenkra_kernel::reduzir_prioridade_da_thread();
-            let _ = tx.send(gerar(&o));
+            let _ = tx.send(gerar_para(gerar, &o, &capa_thread, &desenhos));
             acordar.request_repaint();
         });
         if let Err(e) = nasceu {
             return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true);
         }
-        d.trabalho = Some(Trabalho { rx, controle, caminho, saida: d.saida, nome });
+        d.trabalho = Some(Trabalho { rx, capa, controle, caminho, saida: d.saida, nome });
     }
 
     /// Recolhe o pacote pronto da thread, grava o arquivo e avisa.
@@ -254,7 +375,7 @@ impl App {
         let Some(t) = d.trabalho.take() else { return };
         let caminho = t.caminho;
         let saida = t.saida;
-        let pacote = match resultado {
+        let (pacote, avisos) = match resultado {
             Ok(p) => p,
             Err(e) if e == fenkra_pacote::CANCELADO => return self.toast(tr("Exportação cancelada: nada foi gravado.").to_string(), false),
             Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
@@ -263,15 +384,22 @@ impl App {
             Ok(b) => b,
             Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
         };
-        let r = match saida {
-            Saida::Html => std::fs::write(&caminho, pagina_html(Some(&bytes))),
-            Saida::Fkv => std::fs::write(&caminho, &bytes),
+        let pagina = match (saida, &t.capa) {
+            (Saida::Fkv, _) => None,
+            (Saida::Html, None) => Some(pagina_html(Some(&bytes))),
+            (Saida::Html, Some((capa, simplificada))) => match cliente::pagina(&pacote, capa, *simplificada) {
+                Ok(h) => Some(h),
+                Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
+            },
+        };
+        let r = match &pagina {
+            Some(h) => std::fs::write(&caminho, h),
+            None => std::fs::write(&caminho, &bytes),
         };
         match r {
             Ok(()) => {
                 let kb = std::fs::metadata(&caminho).map_or(bytes.len(), |m| m.len() as usize) / 1024;
                 self.toast(format!("{}: {} ({} KB)", tr("Exportado"), caminho.display(), kb), false);
-                let avisos = pacote.avisos();
                 if !avisos.is_empty() {
                     self.toast(format!("{}: {}", tr("Faltou no pacote"), avisos.join("; ")), true);
                 }
@@ -348,8 +476,33 @@ mod testes {
     }
 
     #[test]
+    fn pagina_para_o_cliente_mostra_a_capa_e_guarda_o_que_foi_escrito() {
+        let mut d = Dialogo::novo(false);
+        d.montagem = true;
+        assert!(textos(&mut d).contains("Página para o cliente") && !textos(&mut d).contains("Quem envia"));
+        assert!(d.capa_escolhida().unwrap().is_none());
+        d.cliente = true;
+        d.capa.remetente = "Oficina Exemplo".into();
+        let t = textos(&mut d);
+        assert!(t.contains("Quem envia") && t.contains("Juntar um desenho"), "{t}");
+        // a análise de interferências é interna: some do painel
+        assert!(!t.contains("Incluir análise"), "{t}");
+        d.simplificada = true;
+        let (capa, simplificada) = d.capa_escolhida().unwrap().unwrap();
+        assert!(simplificada && capa.remetente == "Oficina Exemplo" && capa.logotipo.is_none());
+        d.capa.logotipo = "nao-existe.png".into();
+        assert!(d.capa_escolhida().is_err());
+    }
+
+    #[test]
     fn textos_do_painel_tem_traducao() {
         for s in [
+            "Página para o cliente",
+            "Quem envia",
+            "Recado",
+            "Logotipo",
+            "Juntar um desenho…",
+            "Grafite",
             "O que sai",
             "Página web (.html)",
             "Pacote (.fkv)",

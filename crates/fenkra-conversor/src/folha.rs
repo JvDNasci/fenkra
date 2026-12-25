@@ -41,6 +41,29 @@ pub struct ResumoFolha {
     pub da_moldura: usize,
 }
 
+/// As folhas escolhidas em DWG: cada uma sai do DXF de sempre (cotas e tabelas como linhas e textos).
+/// Devolve os arquivos gravados; com mais de uma folha, o nome de cada uma entra no nome do arquivo.
+pub fn salvar_dwg(d: &fenkra_desenho::Drawing, m: &mut fenkra_desenho::source::Models, destino: &Path, o: &fenkra_desenho::opcoes::Opcoes, versao: crate::dwg::VersaoDwg) -> Result<Vec<String>, String> {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let temp = std::env::temp_dir().join(format!("fenkra-folha-dwg-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)));
+    std::fs::create_dir_all(&temp).map_err(|e| e.to_string())?;
+    let resultado = (|| {
+        let base = destino.file_stem().and_then(|n| n.to_str()).unwrap_or("desenho");
+        let dxfs = fenkra_desenho::opcoes::salvar_com(d, m, &temp.join(format!("{base}.dxf")).to_string_lossy(), o)?;
+        dxfs.iter()
+            .map(|f| {
+                let f = Path::new(f);
+                let alvo = destino.with_file_name(f.file_name().unwrap_or_default()).with_extension("dwg");
+                let texto = std::fs::read_to_string(f).map_err(|e| e.to_string())?;
+                crate::dwg::de_dxf_versao(&texto, &alvo, versao).map_err(|e| e.to_string())?;
+                Ok(alvo.to_string_lossy().into_owned())
+            })
+            .collect()
+    })();
+    let _ = std::fs::remove_dir_all(&temp);
+    resultado
+}
+
 /// Folga que junta duas pontas no mesmo ponto, em mm da folha.
 pub const TOLERANCIA_FOLHA: f64 = 1e-6;
 
@@ -230,7 +253,7 @@ fn chave(i: &Item) -> String {
 /// Fenkra gravou de uma folha traz tudo isso, e sem tirar cada número de zona viraria uma nota.
 fn sem_a_moldura(des: &mut Desenho, d: &Drawing, folha: Id) -> usize {
     let mut m = fenkra_desenho::source::Models::new(None);
-    let base = fenkra_desenho::export::dxf(&fenkra_desenho::layout::sheet(d, folha, &mut m));
+    let base = fenkra_desenho::export::dxf(&fenkra_desenho::layout::sheet_impressa(d, folha, &mut m));
     let Ok(base) = fenkra_dxf::ler(base.as_bytes()) else { return 0 };
     if des.unidade.em_mm().unwrap_or(1.) != 1. {
         return 0;

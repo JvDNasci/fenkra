@@ -1,0 +1,18 @@
+{"comando":"nova_peca","args":{"nome":"chapa inferior"}}
+{"comando":"criar_esboco","args":{"id":"perfil","plano":"XY","pontos":[{"id":"p0","x":-40,"y":-30},{"id":"p1","x":40,"y":-30},{"id":"p2","x":40,"y":30},{"id":"p3","x":-40,"y":30},{"id":"f0","x":-20,"y":0},{"id":"f1","x":20,"y":0}],"curvas":[{"id":"c0","geometria":{"tipo":"reta","a":"p0","b":"p1"}},{"id":"c1","geometria":{"tipo":"reta","a":"p1","b":"p2"}},{"id":"c2","geometria":{"tipo":"reta","a":"p2","b":"p3"}},{"id":"c3","geometria":{"tipo":"reta","a":"p3","b":"p0"}},{"id":"o0","geometria":{"tipo":"circulo","centro":"f0","raio":4.5}},{"id":"o1","geometria":{"tipo":"circulo","centro":"f1","raio":4.5}}]}}
+{"comando":"extrudar","args":{"esboco":"perfil","operacao":"unir","termino":{"tipo":"cego","distancia":8}}}
+{"comando":"salvar","args":{"arquivo":"inferior.fkp"}}
+{"comando":"nova_peca","args":{"nome":"chapa superior"}}
+{"comando":"criar_esboco","args":{"id":"perfil","plano":"XY","pontos":[{"id":"p0","x":-40,"y":-30},{"id":"p1","x":40,"y":-30},{"id":"p2","x":40,"y":30},{"id":"p3","x":-40,"y":30},{"id":"f0","x":-20,"y":0},{"id":"f1","x":20,"y":0}],"curvas":[{"id":"c0","geometria":{"tipo":"reta","a":"p0","b":"p1"}},{"id":"c1","geometria":{"tipo":"reta","a":"p1","b":"p2"}},{"id":"c2","geometria":{"tipo":"reta","a":"p2","b":"p3"}},{"id":"c3","geometria":{"tipo":"reta","a":"p3","b":"p0"}},{"id":"o0","geometria":{"tipo":"circulo","centro":"f0","raio":4.5}},{"id":"o1","geometria":{"tipo":"circulo","centro":"f1","raio":4.5}}]}}
+{"comando":"extrudar","args":{"esboco":"perfil","operacao":"unir","termino":{"tipo":"cego","distancia":8}}}
+{"comando":"salvar","args":{"arquivo":"superior.fkp"}}
+{"comando":"nova_montagem","args":{"nome":"uniao parafusada"}}
+{"comando":"inserir_componente","args":{"arquivo":"inferior.fkp","id":"inferior"}}
+{"comando":"inserir_componente","args":{"arquivo":"superior.fkp","id":"superior","origem":[0,0,8]}}
+{"comando":"inserir_da_biblioteca","args":{"familia":"iso4762","tamanho":"M8","comprimento":25,"arquivo":"m8x25.fkp","id":"m8a","origem":[-20,0,16]}}
+{"comando":"inserir_da_biblioteca","args":{"familia":"iso4762","tamanho":"M8","comprimento":25,"arquivo":"m8x25.fkp","id":"m8b","origem":[20,0,16]}}
+{"comando":"montagem","args":{}}
+{"comando":"bom","args":{}}
+{"comando":"salvar_montagem","args":{"arquivo":"uniao.fka"}}
+{"comando":"exportar","args":{"arquivo":"uniao.step","montagem":true}}
+{"comando":"detalhar","args":{"peca":"uniao.fka","saida":["uniao.pdf","uniao.svg","uniao.dxf"]}}

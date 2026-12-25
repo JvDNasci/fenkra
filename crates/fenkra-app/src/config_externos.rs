@@ -24,7 +24,7 @@ pub fn aplicar(s: &Settings) {
 
 pub fn pagina(ui: &mut egui::Ui, s: &mut Settings) {
     ui.label(RichText::new(tr("LibreDWG (DWG)")).strong());
-    ui.label(RichText::new(tr("Programa livre, instalado à parte, que o Fenkra chama para ler e gravar DWG. Ele roda em outro processo e não faz parte do Fenkra.")).weak().small());
+    ui.label(RichText::new(tr("Opcional: o Fenkra já lê e grava DWG sozinho. Este programa livre, instalado à parte, é a alternativa para o arquivo que o leitor próprio não abrir.")).weak().small());
     ui.horizontal(|ui| {
         ui.label(tr("Pasta"));
         ui.add(egui::TextEdit::singleline(&mut s.libredwg).desired_width(320.).hint_text(tr("vazio: procura no PATH"))).on_hover_text(tr("Pasta com dwg2dxf e dxf2dwg. Vazia, o Fenkra procura no PATH e nas pastas de instalação de costume."));

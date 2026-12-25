@@ -119,6 +119,11 @@ impl App {
     // ------------------------------------------------------------ pedir confirmação
 
     /// Executa `acao` já, ou pergunta antes quando há alterações que seriam perdidas.
+    /// Abre um exemplo pelo nome, perguntando antes se a peça aberta tem o que guardar.
+    pub fn abrir_exemplo_nomeado(&mut self, nome: &str) {
+        self.com_confirmacao(Acao::ExemploNomeado(nome.to_string()));
+    }
+
     pub fn com_confirmacao(&mut self, acao: Acao) {
         // B363: abrir, novo e exemplos vão para uma aba nova; o documento da frente não se perde
         if self.abrir_em_aba(&acao) {

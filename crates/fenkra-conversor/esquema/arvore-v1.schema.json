@@ -410,6 +410,26 @@
         },
         {
           "type": "object",
+          "required": ["tipo", "faces1", "faces2", "perna"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "solda" },
+            "faces1": { "type": "array", "items": { "$ref": "#/$defs/xyz" }, "minItems": 1 },
+            "faces2": { "type": "array", "items": { "$ref": "#/$defs/xyz" }, "minItems": 1 },
+            "perna": { "$ref": "#/$defs/expressao" },
+            "formato": { "enum": ["plano", "convexo", "concavo"] },
+            "solido": { "type": "boolean" },
+            "comprimento": { "$ref": "#/$defs/expressao" },
+            "passo": { "$ref": "#/$defs/expressao" },
+            "vao": { "$ref": "#/$defs/expressao" },
+            "alternado": { "type": "boolean" },
+            "tangentes": { "type": "boolean" },
+            "material": { "type": "string" },
+            "folga_max": { "$ref": "#/$defs/expressao" }
+          }
+        },
+        {
+          "type": "object",
           "required": ["tipo", "em", "aba", "espessura"],
           "additionalProperties": false,
           "properties": {

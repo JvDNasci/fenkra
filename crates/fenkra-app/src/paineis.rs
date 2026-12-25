@@ -251,6 +251,8 @@ pub struct Opcoes {
     /// na borda em que foi solto (ou na direita, pelo botão). O painel do comando usa a esquerda, que é
     /// a coluna dele.
     pub encaixe_ao_fixar: Option<Encaixe>,
+    /// B601: encaixado sozinho na direita, ocupa a altura toda (os painéis de bancada já são assim)
+    pub coluna: bool,
 }
 
 /// B507: canto do painel flutuante. A posição guardada (ou a padrão) volta para dentro da área, com
@@ -695,8 +697,40 @@ pub fn mostrar<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posica
     mostrar_com(ctx, area, cfg, posicao, Opcoes::default(), conteudo)
 }
 
+impl<R> Saida<Option<R>> {
+    fn achatar(self) -> Saida<R> {
+        Saida { conteudo: self.conteudo.flatten(), movido: self.movido, solto_em: self.solto_em, rect: self.rect }
+    }
+}
+
+/// Largura única dos painéis das bancadas (simulação, usinagem, custos, instruções e render).
+pub const LARGURA_BANCADA: f32 = 380.;
+
+/// Qual parte do painel de bancada desenhar: o corpo rola, o rodapé fica sempre à vista.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Parte {
+    Corpo,
+    Rodape,
+}
+
+/// B601: o painel das bancadas. Encaixado, é a coluna da direita de cima a baixo, com o título em
+/// cima, o conteúdo rolando e o rodapé com a ação principal. Continua podendo soltar e flutuar.
+pub fn mostrar_bancada(ctx: &egui::Context, area: Rect, nome: &str, titulo: String, posicao: Posicao, conteudo: impl FnMut(&mut egui::Ui, Parte)) -> Saida<()> {
+    let cfg = Painel { nome: nome.into(), titulo, padrao: abaixo_do_cubo(area, LARGURA_BANCADA), largura: LARGURA_BANCADA, redimensiona: true };
+    let mut conteudo = conteudo;
+    mostrar_todo(ctx, area, &cfg, posicao, Opcoes { flutua: true, ..Default::default() }, true, |ui, parte| {
+        conteudo(ui, parte);
+        Some(())
+    })
+}
+
 /// `mostrar` com ajustes.
 pub fn mostrar_com<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posicao, op: Opcoes, conteudo: impl FnOnce(&mut egui::Ui) -> R) -> Saida<R> {
+    let mut conteudo = Some(conteudo);
+    mostrar_todo(ctx, area, cfg, posicao, op, false, |ui, _| conteudo.take().map(|f| f(ui)))
+}
+
+fn mostrar_todo<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posicao, op: Opcoes, com_rodape: bool, mut conteudo: impl FnMut(&mut egui::Ui, Parte) -> Option<R>) -> Saida<R> {
     let mut posicao = posicao;
     let nr = ctx.cumulative_frame_nr();
     let mut saida = Saida { conteudo: None, movido: None, solto_em: None, rect: None };
@@ -720,7 +754,15 @@ pub fn mostrar_com<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Po
     }
     if posicao.encaixe == Encaixe::Janela {
         if !ctx.embed_viewports() {
-            return mostrar_janela(ctx, cfg, posicao, conteudo);
+            return mostrar_janela(ctx, cfg, posicao, |ui| {
+                let dentro = conteudo(ui, Parte::Corpo);
+                if com_rodape {
+                    ui.separator();
+                    conteudo(ui, Parte::Rodape);
+                }
+                dentro
+            })
+            .achatar();
         }
         // sistema sem janelas nativas: o painel fica encaixado na principal
         posicao.encaixe = Encaixe::Direita;
@@ -789,8 +831,18 @@ pub fn mostrar_com<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Po
     let outros = encaixados(ctx, nr, &cfg.nome, ordem);
     let alvo = if livre { posicao_livre(posicao.pos, cfg.padrao, tam, area) } else { colocar_empilhado(posicao, cfg.padrao, tam, area, &outros) };
     let extra = ctx.data(|d| d.get_temp::<f32>(id_extra)).unwrap_or(EXTRA_INICIAL);
-    let corpo_h = if posicao.minimizado { None } else { altura_viva.or(posicao.altura).map(|h| (h.min(max_alto) - extra).max(ALTURA_MIN - extra).max(30.)) };
-    let corpo_max = (max_alto - extra).max(40.);
+    // B601: o painel de bancada, sozinho na borda direita e sem altura escolhida, o painel é uma coluna de cima a baixo:
+    // o espaço que ele reserva fica todo dele, sem faixa vazia em volta
+    let coluna = (com_rodape || op.coluna) && !livre && !op.persiste && !posicao.minimizado && posicao.encaixe == Encaixe::Direita && posicao.altura.or(altura_viva).is_none();
+    let alvo = if coluna { egui::pos2(alvo.x, area.top() + MARGEM) } else { alvo };
+    // B601: a largura é a escolhida (ou a do painel), e o conteúdo quebra dentro dela em vez de alargar
+    let largura_do_corpo = (com_rodape && redim.is_none()).then(|| posicao.largura.map_or(cfg.largura, |w| w - 16. - 2. * estilo.visuals.window_stroke.width).min(max_largo));
+    let corpo_h = if posicao.minimizado { None } else if coluna { Some((max_alto - extra).max(30.)) } else { altura_viva.or(posicao.altura).map(|h| (h.min(max_alto) - extra).max(ALTURA_MIN - extra).max(30.)) };
+    // o rodapé sai da altura do corpo, para ficar sempre à vista
+    let id_rodape = id.with("rodape");
+    let rodape = if com_rodape && !posicao.minimizado { ctx.data(|d| d.get_temp::<f32>(id_rodape)).unwrap_or(44.) } else { 0. };
+    let corpo_h = corpo_h.map(|h| (h - rodape).max(30.));
+    let corpo_max = (max_alto - extra - rodape).max(40.);
 
     let minimizado = posicao.minimizado;
     let mut w = egui::Window::new(egui::RichText::new(&cfg.titulo).small().strong())
@@ -825,10 +877,26 @@ pub fn mostrar_com<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Po
             let out = sa.show(ui, |ui| {
                 // os rolamentos de dentro do painel enxergam a altura útil e rolam sozinhos
                 ui.set_max_height(teto.max(1.));
-                conteudo(ui)
+                if let Some(w) = largura_do_corpo {
+                    ui.set_max_width(w);
+                }
+                conteudo(ui, Parte::Corpo)
             });
             corpo = Some(out.inner_rect.top());
-            dentro = Some(out.inner);
+            dentro = out.inner;
+            if com_rodape {
+                let antes = ui.cursor().top();
+                ui.separator();
+                if let Some(w) = largura_do_corpo {
+                    ui.set_max_width(w);
+                }
+                conteudo(ui, Parte::Rodape);
+                let alto = ui.min_rect().bottom() - antes;
+                if (alto - rodape).abs() > 0.5 {
+                    ui.ctx().data_mut(|d| d.insert_temp(id_rodape, alto));
+                    ui.ctx().request_repaint();
+                }
+            }
         }
         (acao, dentro, corpo)
     });
@@ -1887,3 +1955,38 @@ mod tests {
         assert!(por_quadro < 8., "{por_quadro} ms por quadro");
     }
 }
+
+#[cfg(test)]
+mod testes_coluna {
+    use super::*;
+
+    /// Encaixado à direita: ocupa a altura toda e não alarga por causa de conteúdo que pede a largura
+    /// disponível (lista de faces da simulação).
+    #[test]
+    fn painel_encaixado_e_coluna_de_largura_fixa() {
+        let ctx = egui::Context::default();
+        let area = Rect::from_min_size(Pos2::ZERO, egui::vec2(1600., 900.));
+        let posicao = Posicao { encaixe: Encaixe::Direita, ..Default::default() };
+        let mut ultimo = Rect::NOTHING;
+        for i in 0..6 {
+            let entrada = egui::RawInput { screen_rect: Some(area), time: Some(i as f64 * 0.1), ..Default::default() };
+            let _ = ctx.run_ui(entrada, |ui| {
+                let saida = mostrar_bancada(ui.ctx(), area, "coluna", "Coluna".into(), posicao, |ui, parte| {
+                    if parte == Parte::Corpo {
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.button("x"));
+                        ui.label("texto longo ".repeat(30));
+                    } else {
+                        let _ = ui.button("rodapé");
+                    }
+                });
+                if let Some(r) = saida.rect {
+                    ultimo = r;
+                }
+            });
+        }
+        assert!(ultimo.width() <= 380. + 24., "largura {ultimo:?}");
+        assert!(ultimo.height() >= area.height() - 2. * MARGEM - 4., "altura {ultimo:?}");
+        assert!(ultimo.top() <= area.top() + MARGEM + 1., "topo {ultimo:?}");
+    }
+}
+

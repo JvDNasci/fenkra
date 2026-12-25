@@ -17,3 +17,5 @@ serde.workspace = true
 serde_json.workspace = true
 fenkra-project = { path = "../fenkra-project" }
 blake3 = "1"
+# figuras das instruções de montagem (B124)
+image = { version = "0.25", default-features = false, features = ["png"] }

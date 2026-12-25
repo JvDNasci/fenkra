@@ -120,7 +120,20 @@ impl App {
                             }
                         });
                         ui.label(RichText::new(&f.mensagem).small());
-                        ui.horizontal_wrapped(|ui| {
+                        // B601: uma ação principal (ir à causa ou corrigir); o resto fica recolhido
+                        match f.causa {
+                            Some(c) => {
+                                if crate::barra_comando::botao_principal(ui, tr("Ir à causa").to_string(), 120.).clicked() {
+                                    acao = Some((0, c));
+                                }
+                            }
+                            None => {
+                                if crate::barra_comando::botao_principal(ui, format!("{} {nome}", tr("Editar")), 120.).clicked() {
+                                    acao = Some((1, f.id));
+                                }
+                            }
+                        }
+                        egui::CollapsingHeader::new(tr("Mais ações")).id_salt(("diag", f.id.0)).show(ui, |ui| ui.horizontal_wrapped(|ui| {
                             for (k, rot) in [(0u8, "Realçar"), (1, "Editar"), (2, "Desativar"), (3, "Apagar"), (4, "Pais e filhos"), (5, "Reordenar")] {
                                 if ui.small_button(tr(rot)).clicked() {
                                     acao = Some((k, f.id));
@@ -143,12 +156,7 @@ impl App {
                                     }
                                 });
                             }
-                            if let Some(c) = f.causa {
-                                if ui.small_button(tr("Ir à causa")).clicked() {
-                                    acao = Some((0, c));
-                                }
-                            }
-                        });
+                        }));
                     });
                 }
             });

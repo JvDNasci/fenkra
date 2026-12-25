@@ -300,7 +300,7 @@ fn janela_exportar(ctx: &egui::Context, st: &mut DwgState) -> Option<(String, bo
                 if ex.cache.as_ref().is_none_or(|c| c.0 != chave || c.1 != ex.previa) {
                     if let Some(sh) = st.d.sheets.get(ex.previa) {
                         let (sid, tam) = (sh.id, sh.size());
-                        let items = o.aplicar(&layout::sheet(&st.d, sid, &mut st.models));
+                        let items = o.aplicar(&layout::sheet_impressa(&st.d, sid, &mut st.models));
                         ex.cache = Some((chave, ex.previa, items, tam));
                     }
                 }
@@ -323,9 +323,19 @@ fn janela_exportar(ctx: &egui::Context, st: &mut DwgState) -> Option<(String, bo
     let mut msg = None;
     if exportar {
         let nome = format!("{}.{}", st.d.name, ex.ext);
-        if let Some(p) = crate::dialogo_dono::novo().add_filter(ex.ext.to_uppercase(), &[ex.ext]).set_file_name(nome).save_file() {
+        let mut dialogo = crate::dialogo_dono::novo().add_filter(ex.ext.to_uppercase(), &[ex.ext]);
+        // quem pede DXF também pode gravar direto em DWG
+        if ex.ext == "dxf" {
+            dialogo = dialogo.add_filter("DWG", &["dwg"]);
+        }
+        if let Some(p) = dialogo.set_file_name(nome).save_file() {
             let o = ex.opcoes(&st.d);
-            msg = Some(match opcoes::salvar_com(&st.d, &mut st.models, &p.to_string_lossy(), &o) {
+            let gravado = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dwg")) {
+                fenkra_conversor::folha::salvar_dwg(&st.d, &mut st.models, &p, &o, Default::default())
+            } else {
+                opcoes::salvar_com(&st.d, &mut st.models, &p.to_string_lossy(), &o)
+            };
+            msg = Some(match gravado {
                 Ok(f) => (format!("{} {}", tr("Exportado:"), f.join(", ")), false),
                 Err(e) => (e, true),
             });

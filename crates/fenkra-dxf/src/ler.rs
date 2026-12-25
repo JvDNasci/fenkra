@@ -4,7 +4,7 @@
 //! de cada inserção, com teto de profundidade e de quantidade: um arquivo pode inserir um bloco que
 //! insere outro até estourar a memória.
 
-use crate::{Anexo, Camada, Desenho, Entidade, Item, TipoLinha, Unidade, Vertice, P2};
+use crate::{Anexo, Atributo, Camada, Desenho, Entidade, Item, TipoLinha, Unidade, Vertice, P2};
 use std::collections::HashMap;
 
 /// Profundidade máxima de blocos dentro de blocos.
@@ -450,6 +450,45 @@ fn texto(e: &Crua) -> Entidade {
     Entidade::Texto { pos, altura: e.f(40), angulo, anexo, texto: conteudo }
 }
 
+/// Desce a linha de base `fracao` de uma altura de texto, na direção do texto.
+fn baixar(e: Entidade, fracao: f64) -> Entidade {
+    match e {
+        Entidade::Texto { pos, altura, angulo, anexo, texto } => {
+            let (s, c) = angulo.to_radians().sin_cos();
+            let k = altura * fracao;
+            Entidade::Texto { pos: [pos[0] + k * s, pos[1] - k * c], altura, angulo, anexo, texto }
+        }
+        outra => outra,
+    }
+}
+
+/// Texto com o ponto de inserção levado à linha de base da primeira linha.
+fn texto_alinhado(e: &Crua) -> Entidade {
+    let fracao = if e.tipo == "MTEXT" {
+        match e.i(71) {
+            1..=3 => 1.,
+            // meio e baixo de um texto de várias linhas sobem a primeira linha
+            n @ 4..=9 => {
+                let cru: String = e.pares.iter().filter(|p| p.0 == 3 || p.0 == 1).map(|p| p.1).collect();
+                let extras = texto_de_mtext(&cru).matches('\n').count() as f64 * 1.66;
+                if n <= 6 {
+                    0.5 - extras / 2.
+                } else {
+                    -extras
+                }
+            }
+            _ => 0.,
+        }
+    } else {
+        match e.i(73) {
+            3 => 1.,
+            2 => 0.5,
+            _ => 0.,
+        }
+    };
+    baixar(texto(e), fracao)
+}
+
 /// Bloco: ponto de base e a sequência de pares das entidades.
 struct Bloco<'a> {
     base: P2,
@@ -480,6 +519,12 @@ struct Leitura<'a> {
     blocos: HashMap<&'a str, Bloco<'a>>,
     d: Desenho,
     insercoes: usize,
+    /// leitura de folha (B602): lê o espaço de papel no lugar do modelo e respeita o alinhamento
+    /// vertical do texto
+    papel: bool,
+    folha: bool,
+    /// a inserção aberta traz `ATTRIB` próprios: os `ATTDEF` do bloco não valem
+    preenchido: bool,
 }
 
 impl Leitura<'_> {
@@ -527,7 +572,10 @@ impl Leitura<'_> {
                     self.ignorar("INSERT acima do teto");
                     return;
                 }
+                let antes = self.preenchido;
+                self.preenchido = e.i(66) == 1;
                 self.corpo_do_bloco(nome, &camada, &m, nivel + 1);
+                self.preenchido = antes;
             }
         }
     }
@@ -545,10 +593,30 @@ impl Leitura<'_> {
         self.blocos.insert(chave, bloco);
     }
 
+    fn atributo(&mut self, e: &Crua, camada_pai: &str, t: &Afim) {
+        // bandeira 1: invisível
+        if e.i(70) & 1 != 0 || self.d.atributos.len() >= TETO {
+            return;
+        }
+        let alinhado = e.i(72) != 0 && e.s(11).is_some();
+        let anexo = match e.i(72) {
+            1 | 4 => Anexo::Centro,
+            2 => Anexo::Direita,
+            _ => Anexo::Esquerda,
+        };
+        let bruto = Entidade::Texto { pos: if alinhado { e.p(11) } else { e.p(10) }, altura: e.f(40), angulo: e.f(50), anexo, texto: texto_simples(e.s(1).unwrap_or_default()) };
+        // o `ATTDEF` guarda o alinhamento vertical no código 74, como o `ATTRIB`
+        let bruto = if self.folha { baixar(bruto, match e.i(74) { 3 => 1., 2 => 0.5, _ => 0. }) } else { bruto };
+        let Entidade::Texto { pos, altura, angulo, anexo, texto } = transformar(bruto, t) else { return };
+        let camada = e.s(8).filter(|c| *c != "0" || camada_pai.is_empty()).map(desfazer).unwrap_or_else(|| camada_pai.to_string());
+        self.d.atributos.push(Atributo { etiqueta: desfazer(e.s(2).unwrap_or_default()), valor: texto, pos, altura, angulo, anexo, camada });
+    }
+
     /// Lê uma entidade. `seguintes` serve à POLYLINE, cujos vértices são as entidades depois dela.
     fn uma(&mut self, e: &Crua, seguintes: &[Crua], camada_pai: &str, t: &Afim, nivel: usize) {
-        if e.i(67) == 1 {
-            return self.ignorar("espaço de papel");
+        // dentro de um bloco quem manda é a inserção, já filtrada
+        if nivel == 0 && (e.i(67) == 1) != self.papel {
+            return self.ignorar(if self.papel { "espaço do modelo" } else { "espaço de papel" });
         }
         let plano_e = plano(e);
         if plano_e == Plano::Fora {
@@ -570,7 +638,13 @@ impl Leitura<'_> {
             }
             "LWPOLYLINE" => lwpolyline(e),
             "SPLINE" => spline(e),
+            "TEXT" | "MTEXT" if self.folha => texto_alinhado(e),
             "TEXT" | "MTEXT" => texto(e),
+            "ATTRIB" => return self.atributo(e, camada_pai, &m),
+            // modelo de atributo solto, ou de um bloco inserido sem preencher
+            "ATTDEF" if nivel == 0 || (!self.preenchido && e.i(70) & 2 == 0) => return self.atributo(e, camada_pai, &m),
+            // atributo constante faz parte do desenho do bloco
+            "ATTDEF" if e.i(70) & 2 != 0 => texto(e),
             "HATCH" => match hatch(e) {
                 Some(h) => h,
                 None => return self.ignorar("HATCH sem contorno de polilinha"),
@@ -588,7 +662,7 @@ impl Leitura<'_> {
                     .collect();
                 Entidade::Polilinha { vertices, fechada: flags & 1 != 0 }
             }
-            "VERTEX" | "SEQEND" | "ATTRIB" | "ATTDEF" | "VIEWPORT" => return,
+            "VERTEX" | "SEQEND" | "ATTDEF" | "VIEWPORT" => return,
             "INSERT" => return self.inserir(e, camada_pai, &m, nivel),
             outro => return self.ignorar(outro),
         };
@@ -603,6 +677,16 @@ pub fn e_binario(bytes: &[u8]) -> bool {
 
 /// Lê o arquivo.
 pub fn ler(bytes: &[u8]) -> Result<Desenho, String> {
+    ler_como(bytes, false)
+}
+
+/// Lê um carimbo ou uma folha (B602): quando o arquivo tem espaço de papel, é a folha que vale, e o
+/// ponto de cada texto vira a linha de base dele.
+pub fn ler_folha(bytes: &[u8]) -> Result<Desenho, String> {
+    ler_como(bytes, true)
+}
+
+fn ler_como(bytes: &[u8], folha: bool) -> Result<Desenho, String> {
     if e_binario(bytes) {
         return Err("DXF binário não é lido: grave o arquivo em DXF de texto".into());
     }
@@ -618,8 +702,9 @@ pub fn ler(bytes: &[u8]) -> Result<Desenho, String> {
         tabelas(t, &mut d);
     }
     let blocos = mapa.get("BLOCKS").map(|b| blocos(b)).unwrap_or_default();
-    let mut l = Leitura { blocos, d, insercoes: 0 };
     let lista = entidades(ents);
+    let papel = folha && lista.iter().any(|e| e.i(67) == 1 && !matches!(e.tipo, "VIEWPORT" | "VERTEX" | "SEQEND"));
+    let mut l = Leitura { blocos, d, insercoes: 0, papel, folha, preenchido: false };
     for (i, e) in lista.iter().enumerate() {
         l.uma(e, &lista[i + 1..], "", &Afim::IDENTIDADE, 0);
     }

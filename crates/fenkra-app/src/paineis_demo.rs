@@ -6,7 +6,7 @@
 //! Passos separados por `;`, em pontos da janela: `clique:x,y`, `arrasto:x0,y0,x1,y1` (aperta, move em
 //! passos e solta) e `segura:x0,y0,x1,y1` (igual, mas deixa o botão apertado, para capturar a sombra do
 //! encaixe ou um redimensionamento em andamento) e `rolar:x,y,dy` (roda do mouse sobre o ponto, `dy` em
-//! pontos; negativo desce o conteúdo) e `pairar:x,y` (leva o ponteiro ao ponto e para, para a dica aparecer),
+//! pontos; negativo desce o conteúdo) e `direito:x,y` (botão direito) e `pairar:x,y` (leva o ponteiro ao ponto e para, para a dica aparecer),
 //! `ctrl:x,y` e `shift:x,y` (clique com o modificador apertado) e `tecla:F2` (aperta e solta a tecla, pelo
 //! nome do egui). Começam 4 s depois da abertura.
 
@@ -26,6 +26,8 @@ enum Passo {
     Pairar(Pos2),
     /// clique com Ctrl ou Shift apertado (B368: seleção como nas peças)
     CliqueCom(Pos2, egui::Modifiers),
+    /// clique com o botão direito (B597: menu do comando)
+    Direito(Pos2),
     /// tecla solta (B368: F2 renomeia; Esc, Enter, Tab)
     Tecla(egui::Key),
 }
@@ -43,6 +45,7 @@ fn ler_passo(t: &str) -> Option<Passo> {
     match (nome, n.as_slice()) {
         ("clique", [x, y]) => Some(Passo::Clique(egui::pos2(*x, *y))),
         ("arrasto", [a, b, c, d]) => Some(Passo::Arrasto(egui::pos2(*a, *b), egui::pos2(*c, *d), true)),
+        ("direito", [x, y]) => Some(Passo::Direito(egui::pos2(*x, *y))),
         ("pairar", [x, y]) => Some(Passo::Pairar(egui::pos2(*x, *y))),
         ("ctrl", [x, y]) => Some(Passo::CliqueCom(egui::pos2(*x, *y), egui::Modifiers::COMMAND)),
         ("shift", [x, y]) => Some(Passo::CliqueCom(egui::pos2(*x, *y), egui::Modifiers::SHIFT)),
@@ -56,6 +59,10 @@ fn quadros(p: Passo) -> VecDeque<Vec<Event>> {
     let botao = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
     match p {
         Passo::Pairar(q) => [vec![Event::PointerMoved(q)], vec![]].into(),
+        Passo::Direito(q) => {
+            let b = |pressed| Event::PointerButton { pos: q, button: PointerButton::Secondary, pressed, modifiers: Default::default() };
+            [vec![Event::PointerMoved(q)], vec![b(true)], vec![b(false)], vec![]].into()
+        }
         Passo::CliqueCom(q, m) => {
             let b = |pressed| Event::PointerButton { pos: q, button: PointerButton::Primary, pressed, modifiers: m };
             [vec![Event::PointerMoved(q), Event::ModifiersChanged(m)], vec![b(true)], vec![b(false)], vec![Event::ModifiersChanged(Default::default())], vec![]].into()

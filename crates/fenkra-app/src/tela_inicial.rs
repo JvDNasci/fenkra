@@ -334,10 +334,12 @@ fn bancada(b: crate::settings::Bench) -> &'static str {
         B::Chapa => "Chapa metálica",
         B::Estrutural => "Estrutural",
         B::FormaLivre => "Forma livre",
+        B::Cam => "Usinagem",
         B::Superficies => "Superfícies",
         B::Montagem => "Montagem",
         B::Desenho => "Desenho",
         B::Solidos => "Sólidos",
+        B::Simulacao => "Simulação",
     })
 }
 

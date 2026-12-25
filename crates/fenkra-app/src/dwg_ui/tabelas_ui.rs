@@ -39,8 +39,12 @@ pub fn controles(ui: &mut egui::Ui, t: &mut Table, todas: &[String], vistas: &[(
     let mut mover: Option<(usize, isize)> = None;
     let mut tirar: Option<usize> = None;
     let so_uma = mostradas.len() == 1;
+    let mut soltar: Option<(usize, usize)> = None;
     for (i, c) in mostradas.iter().enumerate() {
-        ui.horizontal(|ui| {
+        let linha = ui.horizontal(|ui| {
+            ui.dnd_drag_source(egui::Id::new(("tab_col", t.id.0, i)), i, |ui| {
+                ui.label(RichText::new("☰").weak()).on_hover_text(tr("arraste para mudar a ordem"));
+            });
             let mut on = true;
             if ui.add_enabled(!so_uma, egui::Checkbox::new(&mut on, tr(c))).on_hover_text(tr("tirar a coluna: a tabela reflui")).changed() {
                 tirar = Some(i);
@@ -52,6 +56,9 @@ pub fn controles(ui: &mut egui::Ui, t: &mut Table, todas: &[String], vistas: &[(
                 mover = Some((i, 1));
             }
         });
+        if let Some(de) = linha.response.dnd_release_payload::<usize>() {
+            soltar = Some((*de, i));
+        }
     }
     let mut nova = mostradas.clone();
     if let Some(i) = tirar {
@@ -60,6 +67,11 @@ pub fn controles(ui: &mut egui::Ui, t: &mut Table, todas: &[String], vistas: &[(
     }
     if let Some((i, d)) = mover {
         nova.swap(i, (i as isize + d) as usize);
+        mudou = true;
+    }
+    if let Some((de, para)) = soltar.filter(|(de, para)| de != para && *de < nova.len()) {
+        let c = nova.remove(de);
+        nova.insert(para.min(nova.len()), c);
         mudou = true;
     }
     for c in &escondidas {

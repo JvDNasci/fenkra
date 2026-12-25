@@ -74,6 +74,7 @@ mod tests {
             vao: if padrao == BeadPattern::Continuo { 0. } else { 10. },
             caminhos: vec![CaminhoCordao { pts: vec![[0., 0., 0.], [160., 0., 0.]], comprimento: 160., fechado: false, trechos: (0..trechos).map(t).collect(), pernas: vec![] }],
             volume: 0.,
+            folga: 0.,
         }
     }
 

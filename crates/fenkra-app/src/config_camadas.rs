@@ -123,8 +123,13 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("graficos", Maquina),
     ("modo_leve", Maquina),
     ("leve_anterior", Maquina),
+    ("cliente", Sessao),
+    ("linhas", Interface),
+    ("intensidade_selecao", Interface),
     ("animacoes", Maquina),
     ("animar_inicio", Interface),
+    ("animar_icones", Interface),
+    ("icones_seguem_sistema", Interface),
     ("limite_quadros", Maquina),
     ("vsync", Maquina),
     ("contador_fps", Interface),
@@ -134,6 +139,9 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("curso", Interface),
     ("paineis", Interface),
     ("barra_fixos", Interface),
+    ("perfis", Sessao),
+    ("perfil_atual", Sessao),
+    ("aba_propria", Sessao),
 ];
 
 /// Chaves que o documento pode guardar. `qualidade_malha` é virtual: junta `graficos.preset` e

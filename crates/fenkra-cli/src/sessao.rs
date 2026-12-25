@@ -2,6 +2,8 @@
 //! A sessão de trabalho: uma peça aberta e a lista fechada de comandos sobre ela.
 
 use crate::checador::{self, Tolerancias};
+use crate::desenho::{self, Folha, Origem};
+use crate::exportar::{self, Conteudo};
 use crate::montagem::{Formas, Montagem};
 use crate::filho;
 use crate::pasta::Pasta;
@@ -16,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 39] = [
+pub const COMANDOS: [&str; 52] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -56,10 +58,24 @@ pub const COMANDOS: [&str; 39] = [
     "salvar_montagem",
     "lista_de_corte",
     "inserir_da_biblioteca",
+    "ajuda",
+    "soldar",
+    "lista_de_solda",
+    "detalhar",
+    "criar_desenho",
+    "adicionar_vista",
+    "cotar",
+    "anotar_solda",
+    "balonar",
+    "adicionar_tabela",
+    "desenho",
+    "exportar_desenho",
+    "salvar_desenho",
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
-pub const COMANDOS_DE_MODELO: [&str; 17] = [
+pub const COMANDOS_DE_MODELO: [&str; 18] = [
+    "soldar",
     "nova_peca",
     "definir_parametro",
     "criar_plano",
@@ -81,7 +97,6 @@ pub const COMANDOS_DE_MODELO: [&str; 17] = [
 
 const LEITURA_PECA: [&str; 2] = ["fkx", "fkp"];
 const LEITURA_ALVO: [&str; 4] = ["step", "stp", "fkx", "fkp"];
-const GRAVACAO_STEP: [&str; 2] = ["step", "stp"];
 
 /// Onde roda a leitura de STEP.
 #[derive(Clone, Debug)]
@@ -120,6 +135,8 @@ pub struct Sessao {
     montagem: Option<Montagem>,
     /// forma de cada peça usada na montagem, por arquivo
     formas: Formas,
+    /// desenho em edição
+    folha: Option<Folha>,
 }
 
 fn arquivo_de(peca: &Peca) -> Arquivo {
@@ -190,6 +207,7 @@ impl Sessao {
             ultima_comparacao: None,
             montagem: None,
             formas: Formas::default(),
+            folha: None,
         }
     }
 
@@ -221,6 +239,8 @@ impl Sessao {
 
     /// Executa um comando da lista. Só o que deu certo e muda o modelo entra no registro.
     pub fn executar(&mut self, comando: &str, args: &Value) -> Result<Value, ErroApi> {
+        // um comando de desenho consulta a mesma peça dezenas de vezes
+        let _memoria = fenkra_solidos::lembrar_estrutura();
         let args = if args.is_null() { &json!({}) } else { args };
         if !args.is_object() {
             return Err(ErroApi::argumento("`args` deve ser um objeto"));
@@ -229,7 +249,25 @@ impl Sessao {
             "versao" => Ok(
                 json!({ "api": API_VERSAO, "programa": env!("CARGO_PKG_VERSION"), "kernel": fenkra_kernel::AVAILABLE }),
             ),
-            "comandos" => Ok(json!({ "comandos": COMANDOS.as_slice() })),
+            "comandos" => Ok(json!({ "comandos": COMANDOS.as_slice(), "ajuda": "use ajuda com `comando` para ver os campos e um exemplo de cada um" })),
+            "ajuda" => crate::ajuda::comando(args.get("comando").and_then(Value::as_str)),
+            "soldar" => self.adicionar("solda", "solda", "Solda", args),
+            "lista_de_solda" => self.lista_de_solda(),
+            "detalhar" => self.detalhar(args),
+            "criar_desenho" => self.criar_desenho(args),
+            "adicionar_vista" | "cotar" | "anotar_solda" | "balonar" | "adicionar_tabela" => self.mudar_folha(comando, args),
+            "desenho" => self.folha()?.estado(),
+            "exportar_desenho" => {
+                campos(args, &["arquivo", "sobrescrever", "versao_dwg"])?;
+                let arquivo = texto(args, "arquivo")?;
+                let versao = desenho::versao_dwg(&args["versao_dwg"])?;
+                self.folha()?.exportar(&self.pasta, &arquivo, args["sobrescrever"].as_bool().unwrap_or(false), versao)
+            }
+            "salvar_desenho" => {
+                campos(args, &["arquivo", "sobrescrever"])?;
+                let arquivo = texto(args, "arquivo")?;
+                self.folha()?.salvar(&self.pasta, &arquivo, args["sobrescrever"].as_bool().unwrap_or(false))
+            }
             "nova_peca" => self.nova_peca(args),
             "abrir" => self.abrir(args),
             "salvar" => self.salvar(args),
@@ -284,7 +322,7 @@ impl Sessao {
             "verificar" => self.verificar(args),
             _ => Err(ErroApi::novo(
                 "comando_desconhecido",
-                format!("comando '{comando}' não existe; veja `comandos`"),
+                format!("comando '{comando}' não existe; {}", crate::ajuda::parecidos(comando)),
             )),
         }?;
         if self.registrar && COMANDOS_DE_MODELO.contains(&comando) {
@@ -438,15 +476,179 @@ impl Sessao {
     fn exportar(&mut self, args: &Value) -> Result<Value, ErroApi> {
         let arquivo = texto(args, "arquivo")?;
         let sobrescrever = args["sobrescrever"].as_bool().unwrap_or(false);
+        let versao = desenho::versao_dwg(&args["versao_dwg"])?;
+        // a montagem vai quando pedida, ou quando é o único que há para exportar
+        let montagem = args["montagem"].as_bool().unwrap_or(self.modelo.is_none() && self.montagem.is_some());
+        if montagem {
+            let (nome, forma) = self.forma_da_montagem()?;
+            return exportar::exportar(&self.pasta, &Conteudo::Montagem(nome, forma), &arquivo, sobrescrever, versao);
+        }
         let forma = self.forma()?;
-        self.pasta
-            .gravar(&arquivo, &GRAVACAO_STEP, sobrescrever, |p| {
-                let caminho = p
-                    .to_str()
-                    .ok_or_else(|| ErroApi::novo("gravacao", "caminho com caracteres inválidos"))?;
-                Ok(forma.export_step(caminho)?)
-            })?;
-        Ok(json!({ "arquivo": arquivo }))
+        let doc = self.calcular()?.doc.clone();
+        exportar::exportar(&self.pasta, &Conteudo::Peca(&doc, forma), &arquivo, sobrescrever, versao)
+    }
+
+    fn forma_da_montagem(&mut self) -> Result<(String, Shape), ErroApi> {
+        let m = self.montagem_mut()?;
+        let asm = m.asm.clone();
+        let mut tudo = Shape::empty();
+        for n in &asm.nodes {
+            let fenkra_montagem::NodeKind::Part { path } = &n.kind else { continue };
+            let Some(s) = self.formas.0.get(path).and_then(|s| fenkra_montagem::view::posicionado(s.clone(), &n.placement)) else { continue };
+            tudo = if tudo.is_null() { s } else { tudo.compound(&s) };
+        }
+        if tudo.is_null() {
+            return Err(ErroApi::novo("sem_solido", "a montagem não tem componentes: use inserir_componente"));
+        }
+        Ok((asm.name.clone(), tudo))
+    }
+
+    // ------------------------------------------------------------------ solda
+
+    /// Um item por cordão: perna, padrão, caminhos, comprimento e quanto é de fato soldado.
+    fn lista_de_solda(&mut self) -> Result<Value, ErroApi> {
+        let c = self.calcular()?;
+        let doc = c.doc.clone();
+        // cordão que não saiu não some calado da lista
+        let mut falhas = vec![];
+        for f in &doc.features {
+            if let (FeatureKind::StructWeld(_), Some(Status::Error(m) | Status::Warning(m))) = (&f.kind, c.r.status.get(&f.id)) {
+                falhas.push(json!({ "nome": f.name, "mensagem": m }));
+            }
+        }
+        let cordoes = fenkra_solidos::weld_beads(&doc);
+        if cordoes.is_empty() && falhas.is_empty() {
+            return Err(ErroApi::novo("sem_solda", "a peça não tem cordão de solda: use soldar com um ponto em cada face (selecionar alvo=faces dá os pontos)"));
+        }
+        let linhas: Vec<Value> = cordoes
+            .iter()
+            .enumerate()
+            .map(|(i, c)| {
+                json!({
+                    "item": i + 1, "nome": doc.feature(c.feature).map(|f| f.name.clone()), "tipo": "filete", "perna": r6(c.perna),
+                    "intermitente": c.intermitente(), "trecho": r6(c.comprimento_trecho), "vao": r6(c.vao), "alternado": c.alternado,
+                    "caminhos": c.caminhos.len(), "trechos": c.trechos(), "comprimento": r6(c.comprimento_total()),
+                    "comprimento_soldado": r6(c.comprimento_soldado()), "volume": r6(c.volume), "folga": r6(c.folga),
+                })
+            })
+            .collect();
+        let total: f64 = cordoes.iter().map(|c| c.comprimento_soldado()).sum();
+        let mut saida = json!({ "linhas": linhas, "comprimento_soldado_total": r6(total) });
+        if !falhas.is_empty() {
+            saida["com_problema"] = json!(falhas);
+        }
+        Ok(saida)
+    }
+
+    // ------------------------------------------------------------------ desenho 2D
+
+    fn folha(&self) -> Result<&Folha, ErroApi> {
+        self.folha.as_ref().ok_or_else(|| ErroApi::novo("sem_desenho", "nenhum desenho em edição: use detalhar (tudo de uma vez) ou criar_desenho"))
+    }
+
+    /// Origem do desenho: o arquivo pedido em `peca`, senão a peça aberta, senão a montagem.
+    fn origem_do_desenho(&mut self, args: &Value) -> Result<Origem, ErroApi> {
+        if let Some(a) = args["peca"].as_str() {
+            let minusculo = a.to_ascii_lowercase();
+            if minusculo.ends_with(".fkx") {
+                let mut outra = Sessao::nova(self.pasta.clone(), Isolamento::Local);
+                outra.abrir(&json!({ "arquivo": a }))?;
+                return Origem::da_peca(&outra.calcular()?.doc);
+            }
+            let caminho = self.pasta.para_ler(a, &["fkp", "fka", "fkx"])?;
+            return Ok(Origem::Arquivo(a.to_string(), caminho));
+        }
+        let montagem = args["montagem"].as_bool().unwrap_or(self.modelo.is_none() && self.montagem.is_some());
+        if !montagem {
+            return Origem::da_peca(&self.calcular()?.doc);
+        }
+        let raiz = self.pasta.raiz().to_path_buf();
+        let mut asm = self.montagem_mut()?.asm.clone();
+        // a cópia mora fora da pasta: os componentes vão pelo caminho inteiro
+        for n in &mut asm.nodes {
+            if let fenkra_montagem::NodeKind::Part { path } = &mut n.kind {
+                *path = raiz.join(path.as_str()).to_string_lossy().into_owned();
+            }
+        }
+        let t = desenho::Temporaria::nova()?;
+        let p = t.0.join("montagem.fka");
+        std::fs::write(&p, asm.to_json()).map_err(|e| ErroApi::novo("gravacao", e.to_string()))?;
+        Ok(Origem::Copia(t, p))
+    }
+
+    fn criar_desenho(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, &["peca", "montagem", "nome", "formato", "escala", "norma"])?;
+        let origem = self.origem_do_desenho(args)?;
+        let f = Folha::nova(origem, args, false)?;
+        let r = json!({ "nome": f.pedido.nome, "proximo": "adicionar_vista (frente, superior, lateral, isometrica, corte, planificada)" });
+        self.folha = Some(f);
+        Ok(r)
+    }
+
+    fn mudar_folha(&mut self, comando: &str, args: &Value) -> Result<Value, ErroApi> {
+        let mut pedido = self.folha()?.pedido.clone();
+        match comando {
+            "adicionar_vista" => {
+                campos(args, &["vista", "corte"])?;
+                let v = desenho::vista(&texto(args, "vista")?, args["corte"].as_str())?;
+                pedido.vistas.retain(|x| x.nome() != v.nome());
+                pedido.vistas.push(v);
+            }
+            "cotar" => {
+                campos(args, &[])?;
+                pedido.cotas = true;
+            }
+            "anotar_solda" => {
+                campos(args, &[])?;
+                pedido.solda = true;
+            }
+            "balonar" => {
+                campos(args, &[])?;
+                pedido.baloes = true;
+            }
+            _ => {
+                campos(args, &["tabela"])?;
+                let t = desenho::tabela(&texto(args, "tabela")?)?;
+                if !pedido.tabelas.contains(&t) {
+                    pedido.tabelas.push(t);
+                }
+            }
+        }
+        let folha = self.folha.as_mut().expect("conferido acima");
+        let anterior = std::mem::replace(&mut folha.pedido, pedido);
+        // sem vista ainda não há o que montar
+        if folha.pedido.vistas.is_empty() {
+            return Ok(json!({ "proximo": "adicionar_vista" }));
+        }
+        folha.estado().inspect_err(|_| folha.pedido = anterior)
+    }
+
+    /// O atalho: folha, vistas, cotas, balões, solda, tabelas e, com `saida`, os arquivos.
+    fn detalhar(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, &["peca", "montagem", "saida", "sobrescrever", "nome", "formato", "escala", "norma", "vistas", "corte", "tabelas", "cotas", "solda", "baloes", "versao_dwg"])?;
+        let versao = desenho::versao_dwg(&args["versao_dwg"])?;
+        let origem = self.origem_do_desenho(args)?;
+        let f = Folha::nova(origem, args, true)?;
+        let sobrescrever = args["sobrescrever"].as_bool().unwrap_or(false);
+        let saidas: Vec<String> = match &args["saida"] {
+            Value::Null => vec![],
+            Value::String(s) => vec![s.clone()],
+            Value::Array(l) => l.iter().map(|x| x.as_str().map(str::to_string).ok_or_else(|| ErroApi::argumento("`saida` é um caminho ou uma lista de caminhos"))).collect::<Result<_, _>>()?,
+            _ => return Err(ErroApi::argumento("`saida` é um caminho ou uma lista de caminhos")),
+        };
+        let mut resposta = None;
+        for s in &saidas {
+            resposta = Some(f.exportar(&self.pasta, s, sobrescrever, versao)?);
+        }
+        let mut r = match resposta {
+            Some(r) => r,
+            None => f.estado()?,
+        };
+        if saidas.len() > 1 {
+            r["arquivos"] = json!(saidas);
+        }
+        self.folha = Some(f);
+        Ok(r)
     }
 
     // ------------------------------------------------------------------ parâmetros
@@ -545,6 +747,11 @@ impl Sessao {
             .and_then(|v| v.as_str().map(str::to_string))
             .unwrap_or_else(|| format!("{nome_padrao} {}", peca.arvore.len() + 1));
         comando.insert("tipo".into(), json!(tipo));
+        if tipo == "membro" {
+            crate::biblioteca::completar_membro(&mut comando)?;
+        }
+        let mut comando = Value::Object(comando);
+        arvore::numeros_em_texto("comando", &mut comando);
         let mut v = serde_json::to_value(arquivo_de(peca))
             .map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
         v["pecas"][0]["arvore"]
@@ -732,7 +939,7 @@ impl Sessao {
         let tamanho = texto(args, "tamanho")?;
         let comprimento = match &args["comprimento"] {
             Value::Null => None,
-            v => Some(v.as_f64().ok_or_else(|| ErroApi::argumento("`comprimento` é um número em mm"))?),
+            v => Some(v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().replace(',', ".").parse().ok())).ok_or_else(|| ErroApi::argumento("`comprimento` é um número em mm"))?),
         };
         let doc = fenkra_solidos::fixadores::fixador_documento(&familia, &tamanho, comprimento)
             .map_err(|e| ErroApi::novo("biblioteca", format!("{e}; consulte consultar_biblioteca")))?;
@@ -813,7 +1020,7 @@ impl Sessao {
     /// ponta iguais, com quantidade, barras de matéria-prima e o ângulo de cada ponta.
     fn lista_de_corte(&mut self) -> Result<Value, ErroApi> {
         let doc = self.calcular()?.doc.clone();
-        let linhas = fenkra_solidos::cut_list(&doc);
+        let linhas = fenkra_solidos::linhas_de_corte(&doc);
         if linhas.is_empty() {
             return Err(ErroApi::novo("sem_membros", "a peça não tem membro estrutural; crie com criar_membro"));
         }
@@ -1085,6 +1292,14 @@ fn nome_de_arquivo(nome: &str) -> String {
     }
     let s = s.trim_end_matches('-').replace('.', "_");
     if s.is_empty() { "peca-da-biblioteca".into() } else { s }
+}
+
+/// Campo desconhecido é erro: um nome digitado errado seria ignorado calado.
+fn campos(args: &Value, aceitos: &[&str]) -> Result<(), ErroApi> {
+    match args.as_object().and_then(|o| o.keys().find(|k| !aceitos.contains(&k.as_str()))) {
+        Some(k) => Err(ErroApi::argumento(format!("campo '{k}' não existe neste comando; aceitos: {}", if aceitos.is_empty() { "nenhum".to_string() } else { aceitos.join(", ") }))),
+        None => Ok(()),
+    }
 }
 
 fn com_padrao(args: &Value, chave: &str, padrao: Value) -> Value {

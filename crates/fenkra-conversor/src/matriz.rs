@@ -73,7 +73,7 @@ impl Registro {
             .into_iter()
             .filter_map(|formato| match self.provedor(formato) {
                 Ok(p) => Some(LinhaMatriz { formato, provedor: p.id().into(), capacidades: p.capacidades(formato) }),
-                Err(_) => internas(formato).map(|capacidades| LinhaMatriz { formato, provedor: if formato == Formato::Dwg { "LibreDWG (externo)" } else { "Fenkra" }.into(), capacidades }),
+                Err(_) => internas(formato).map(|capacidades| LinhaMatriz { formato, provedor: if formato == Formato::Dwg { "acadrust (nativo) ou LibreDWG (externo)" } else { "Fenkra" }.into(), capacidades }),
             })
             .collect()
     }

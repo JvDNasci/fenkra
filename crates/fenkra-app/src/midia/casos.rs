@@ -8,6 +8,10 @@ use fenkra_core::*;
 /// lista de anotações (`/0/offset/1`, `/0/style/arc_r`).
 pub const CASOS_PMI: [&str; 9] = ["pmi_linear", "pmi_ordenada", "pmi_cadeia", "pmi_base", "pmi_raio", "pmi_diametro", "pmi_feature", "pmi_angulo", "pmi_arco"];
 
+/// Casos de painel (B118, B124): a mídia mostra o painel trabalhando sobre uma peça ou montagem. O roteiro
+/// anima `/q` e quem sabe o que ele faz é o módulo do painel (`gravar::painel_da_midia`).
+pub const CASOS_PAINEL: [&str; 2] = ["painel_custos", "painel_instrucoes"];
+
 /// Nomes dos casos, na ordem em que a esteira gera as mídias.
 pub const CASOS: [&str; 16] = ["extrusao", "revolucao", "casca", "espessura", "rosca", "prim_caixa", "prim_cilindro", "prim_esfera", "prim_cone", "reforco", "filete", "chanfro", "furo", "saida", "recorte", "padrao_linear"];
 

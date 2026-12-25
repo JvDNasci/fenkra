@@ -124,6 +124,11 @@ fn caixas_das_vistas(m: &mut Models, d: &Drawing, folha: Id) -> Vec<(V2, V2)> {
 /// lugar, sem cobrir vistas nem outras tabelas. Devolve a posição nova (canto superior esquerdo),
 /// ou `None` quando nem a folha vazia comporta a tabela (aí só resta avisar).
 pub fn posicao_livre(m: &mut Models, d: &Drawing, id: Id) -> Option<V2> {
+    posicao(m, d, id, true).or_else(|| posicao(m, d, id, false))
+}
+
+/// Posição livre; `estrito` também foge das vistas e das outras tabelas.
+fn posicao(m: &mut Models, d: &Drawing, id: Id, estrito: bool) -> Option<V2> {
     let t = d.tables.iter().find(|t| t.id == id)?;
     let sh = d.sheet(t.sheet)?;
     let (lo, hi) = layout::tabela_caixa(m, d, t, t.pos)?;
@@ -136,13 +141,36 @@ pub fn posicao_livre(m: &mut Models, d: &Drawing, id: Id) -> Option<V2> {
     // acima da legenda à direita, acima da legenda à esquerda
     let (x_esq, x_dir) = (area.0[0] + FOLGA, area.1[0] - FOLGA - w);
     let (y_alto, y_baixo) = (area.1[1] - FOLGA, legenda.1[1] + FOLGA + h);
-    let candidatos = [[x_dir, y_alto], [x_esq, y_alto], [x_dir, y_baixo], [x_esq, y_baixo]];
+    // e, por último, do outro lado do carimbo, rente à moldura de baixo (B602)
+    let candidatos = [[x_dir, y_alto], [x_esq, y_alto], [x_dir, y_baixo], [x_esq, y_baixo], [x_esq, area.0[1] + FOLGA + h]];
     let caixa = |p: V2| ([p[0], p[1] - h], [p[0] + w, p[1]]);
     let valido = |p: V2, estrito: bool| {
         let c = caixa(p);
         dentro(c, area) && !cruza(c, legenda) && (!estrito || (!vistas.iter().any(|v| cruza(c, *v)) && !outras.iter().any(|o| cruza(c, *o))))
     };
-    candidatos.iter().copied().find(|p| valido(*p, true)).or_else(|| candidatos.iter().copied().find(|p| valido(*p, false)))
+    candidatos.iter().copied().find(|p| valido(*p, estrito))
+}
+
+/// B602: acha lugar para a tabela sem mexer no carimbo: primeiro trocando de lado, depois dividindo
+/// em 2 a 5 blocos. Devolve a posição e as linhas por bloco.
+pub fn acomodar_tabela(m: &mut Models, d: &Drawing, id: Id) -> Option<(V2, usize)> {
+    let t = d.tables.iter().find(|t| t.id == id)?.clone();
+    let linhas = crate::tabela::dados(m, &t, d).data.rows.len();
+    let mut divisoes = vec![t.cfg.dividir];
+    divisoes.extend((2..=5).map(|k| linhas.div_ceil(k)).filter(|n| *n > 0 && *n < linhas));
+    let mut c = d.clone();
+    for estrito in [true, false] {
+        for &n in &divisoes {
+            if let Some(t) = c.tables.iter_mut().find(|t| t.id == id) {
+                t.cfg.dividir = n;
+                t.cfg.em_folhas = false;
+            }
+            if let Some(p) = posicao(m, &c, id, estrito) {
+                return Some((p, n));
+            }
+        }
+    }
+    None
 }
 
 /// Realoca as tabelas que caem sobre a legenda ou fora da folha. Devolve as que mudaram de lugar.
@@ -160,6 +188,26 @@ pub fn realocar_tabelas(m: &mut Models, d: &mut Drawing) -> Vec<Id> {
     mudou
 }
 
+/// B602: menor folha e escala padronizada para três vistas de uma peça de `dims` = [largura,
+/// profundidade, altura] mm. Prefere 1:1 (ou ampliado); peça grande fica na menor folha, a partir do
+/// A3, em que a redução não passa de 1:5.
+pub fn formato_sugerido(dims: [f64; 3]) -> (crate::Format, f64) {
+    use crate::Format::{A0, A1, A2, A3, A4};
+    // frente + lateral lado a lado; frente + superior uma sobre a outra
+    let (w, h) = (dims[0] + dims[1], dims[2] + dims[1]);
+    let escala = |f: crate::Format| {
+        let s = f.size();
+        // moldura 20/10/10/10, 30 mm entre vistas e 40 mm do carimbo
+        escala_que_cabe(w, h, s[0] - 30. - 30., s[1] - 20. - 30. - 40.).0
+    };
+    let todos = [A4, A3, A2, A1, A0];
+    if let Some(f) = todos.into_iter().find(|f| escala(*f) >= 1.) {
+        return (f, escala(f));
+    }
+    let f = todos[1..].iter().copied().find(|f| escala(*f) >= 0.2).unwrap_or(A0);
+    (f, escala(f))
+}
+
 /// Maior escala da lista padronizada em que um conjunto de `largura` x `altura` (mm do modelo, em
 /// escala 1) cabe na área `area_w` x `area_h` (mm da folha). Considera os dois lados; se nem a
 /// menor da lista serve, devolve a menor e `false`.
@@ -170,5 +218,43 @@ pub fn escala_que_cabe(largura: f64, altura: f64, area_w: f64, area_h: f64) -> (
     match ESCALAS_AUTO.iter().copied().find(|s| largura * s <= area_w && altura * s <= area_h) {
         Some(s) => (s, true),
         None => (ESCALAS_AUTO[ESCALAS_AUTO.len() - 1], false),
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use crate::{Format, Source, Table, TableKind};
+
+    #[test]
+    fn formato_sugerido_pelo_tamanho_da_peca() {
+        // A4 deitado: área útil 237 x 120; peça 60 x 40 x 30 pede 100 x 70: cabe em 1:1 ou mais
+        let (f, e) = formato_sugerido([60., 40., 30.]);
+        assert!(f == Format::A4 && e >= 1.);
+        // 150 + 100 = 250 > 237 no A4; no A3 (360 x 207) cabe em 1:1
+        assert_eq!(formato_sugerido([150., 100., 80.]), (Format::A3, 1.));
+        // chassi de 3 m: redução
+        let (f, e) = formato_sugerido([3000., 800., 900.]);
+        assert!(e < 1. && f != Format::A4, "{f:?} {e}");
+    }
+
+    #[test]
+    fn tabela_comprida_troca_de_lado_ou_divide_sem_tocar_no_carimbo() {
+        let mut d = Drawing::new("D", Format::A4);
+        let sheet = d.sheets[0].id;
+        for i in 0..50 {
+            d.revisoes.push(crate::modelo_folha::Revisao { rev: i.to_string(), ..Default::default() });
+        }
+        let id = d.alloc();
+        // 50 linhas de 5,32 mm passam dos 190 mm de moldura do A4: tem de dividir
+        d.tables.push(Table { id, sheet, kind: TableKind::Revisoes, source: Source { path: String::new(), display_state: String::new(), hidden: vec![] }, pos: [100., 100.], level: Default::default(), cfg: Default::default() });
+        let mut m = Models::new(None);
+        assert!(!avisos_de_tabelas(&mut m, &d).is_empty());
+        let (pos, n) = acomodar_tabela(&mut m, &d, id).expect("cabe dividida");
+        assert!(n > 0 && n < 50);
+        let t = d.tables.last_mut().unwrap();
+        t.pos = pos;
+        t.cfg.dividir = n;
+        assert!(avisos_de_tabelas(&mut m, &d).is_empty());
     }
 }

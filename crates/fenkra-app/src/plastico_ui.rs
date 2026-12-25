@@ -177,7 +177,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             ui.horizontal(|ui| {
                 let nomes: Vec<String> = e.biblioteca.iter().map(|r| format!("{} (v{})", r.nome, r.versao)).collect();
                 let i = e.escolhida.min(nomes.len().saturating_sub(1));
-                egui::ComboBox::from_id_salt("pl_bib").width(180.).selected_text(nomes.get(i).cloned().unwrap_or_default()).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("pl_bib").width(crate::ui_ext::largura_lista(ui, 180.)).truncate().selected_text(nomes.get(i).cloned().unwrap_or_default()).show_ui(ui, |ui| {
                     for (k, n) in nomes.iter().enumerate() {
                         ui.selectable_value(&mut e.escolhida, k, n);
                     }

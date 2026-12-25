@@ -281,7 +281,7 @@ pub fn aplicar_fonte(ctx: &eframe::egui::Context, a: &Acessibilidade) {
     ctx.global_style_mut(|s| {
         for (ts, f) in s.text_styles.iter_mut() {
             if let Some(b) = base.text_styles.get(ts) {
-                f.size = b.size * k;
+                f.size = crate::theme::tamanho_de_letra(ts).unwrap_or(b.size) * k;
             }
         }
     });

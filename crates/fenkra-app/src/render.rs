@@ -18,7 +18,7 @@ struct U {
     bg_bottom: vec4<f32>,  // w = 1 → degradê
     paper: vec4<f32>,      // cor das faces no estilo "linhas ocultas"
     tex_scale: array<vec4<f32>, 2>,  // tamanho (mm) de uma repetição de cada textura
-    qual: vec4<f32>,       // x = 1 → iluminação realista (três pontos, ambiente hemisférico, gama)
+    qual: vec4<f32>,       // x = 1 → iluminação realista (três pontos, ambiente hemisférico, gama); y = contraste da luz
     secao: vec4<f32>,      // plano de corte da prévia: xyz = normal (zero = sem corte), w = distância
     mapa: vec4<f32>,       // mapa por pixel: x = tipo de curvatura, y = raio da escala, z = saída mínima (°), w = tampa (°); zebra e isofotas: z = faixas, w = estilo
     mapa_dir: vec4<f32>,   // direção de abertura da inclinação; eixo das listras da zebra; luz das isofotas
@@ -36,6 +36,8 @@ struct U {
     luz_cor: vec4<f32>,    // rgb = cor × intensidade da luz principal; w = 1 usa a direção de `luz`
     chao: vec4<f32>,       // xy = centro, z = altura, w = meio lado
     chao2: vec4<f32>,      // x = ligado, y = reflexo, z = sombra no chão, w = faces refletem a imagem
+    contato: vec4<f32>,    // B609: sombra de contato (centro xy, meias medidas)
+    contato2: vec4<f32>,   // x = altura, y = largura da borda
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var tex: texture_2d_array<f32>;
@@ -113,7 +115,7 @@ fn shade_realistic(base_s: vec3<f32>, n: vec3<f32>, v: vec3<f32>, rough: f32, me
     let spec = pow(max(dot(n, normalize(key + v)), 0.0), shin) * (1.0 - rough * 0.8);
     c = c + mix(vec3<f32>(1.0), base, metal) * u.luz_cor.rgb * spec * 0.30 * kd;
     c = c + base * metal * amb * 0.5;
-    return to_display(c);
+    return revelar(c);
 }
 
 // B139: material físico. Microfacetas GGX com sombreamento de Smith (Schlick-GGX) e Fresnel de
@@ -165,8 +167,10 @@ fn shade_pbr(base_s: vec3<f32>, n: vec3<f32>, v: vec3<f32>, rough_in: f32, metal
     // B182: com a imagem panorâmica (fora do nível Rápido) o reflexo é a própria imagem, que tende à
     // cor média conforme a rugosidade cresce
     if (u.chao2.w > 0.5) { env = mix(pow(ceu(rf), vec3<f32>(2.2)), sky * 0.8, rough * rough); }
+    // B609: sem imagem de cena, o reflexo vem do estúdio calculado
+    if (u.qual.z > 0.5 && u.chao2.w < 0.5) { env = ambiente_estudio(rf, v, right, up, rough) * u.cena.w; }
     c = c + brdf_ambiente(f0, rough, max(dot(n, v), 1e-3)) * env * 0.9 * ao;
-    return to_display(c);
+    return revelar(c);
 }
 
 // B425: cor de baixa luminância ganha luz de preenchimento e um contorno claro na silhueta; cor
@@ -218,7 +222,7 @@ struct BOut { @builtin(position) clip: vec4<f32>, @location(0) y: f32, @location
     }
     var c = u.bg_bottom.rgb;
     if (u.bg_bottom.w > 0.5) { c = mix(u.bg_bottom.rgb, u.bg_top.rgb, clamp(i.y, 0.0, 1.0)); }
-    return vec4<f32>(c, 1.0);
+    return vec4<f32>(pontilhar(c, i.clip.xy), 1.0);
 }
 
 // ---------- faces
@@ -361,6 +365,8 @@ fn cor_da_face(i: MOut, g: vec3<f32>, efeitos: bool) -> vec4<f32> {
         let spec = pow(d, 48.0) * 0.22 * (1.0 - rough);
         c = base * (0.30 + 0.55 * d + fill) + vec3<f32>(spec);
     }
+    // B599: contraste entre faces vizinhas (1 = como era)
+    if (u.qual.y > 0.0) { c = max(base * 0.7 + (c - base * 0.7) * u.qual.y, vec3<f32>(0.0)); }
     c = realce_de_contraste(c, base, n, v);
     if (mode > 3.5 && mode < 4.5) {
         // raio-X
@@ -689,6 +695,10 @@ pub struct ViewStyle {
     pub efeitos: crate::render_efeitos::Efeitos,
     /// cena de apresentação do documento (B182): luz principal, ambiente, chão e reflexo
     pub cena: crate::render_efeitos::CenaVista,
+    /// linhas do 3D (B599)
+    pub linhas: fenkra_core::linhas_cfg::EstiloLinhas,
+    /// pixels da tela por pixel lógico (escala do Windows)
+    pub ppp: f32,
 }
 
 /// O que o shader precisa para pintar o mapa de curvatura ou de inclinação por pixel.
@@ -776,6 +786,8 @@ struct Uniforms {
     luz_cor: [f32; 4],
     chao: [f32; 4],
     chao2: [f32; 4],
+    contato: [f32; 4],
+    contato2: [f32; 4],
 }
 
 /// Camadas do array de texturas (cada imagem é reduzida para TEX × TEX).
@@ -949,6 +961,8 @@ pub(crate) struct Pipes {
     espelho: wgpu::RenderPipeline,
     espelho_i: wgpu::RenderPipeline,
     chao: wgpu::RenderPipeline,
+    /// B609: sombra de contato
+    contato: wgpu::RenderPipeline,
 }
 
 type Buf = Option<(wgpu::Buffer, u32)>;
@@ -961,6 +975,10 @@ pub struct Viewport {
     /// contagens de amostras que a placa aceita para cor e profundidade (sempre inclui 1)
     suportadas: Vec<u32>,
     wb: Buf,
+    /// faixas das linhas (B599); `None` = placa sem armazenamento no vértice (linhas de 1 px)
+    fitas: Option<crate::linhas::Fitas>,
+    /// triângulos curvos da cena plana, para o contorno
+    cb: Buf,
     ubuf: wgpu::Buffer,
     bind: wgpu::BindGroup,
     vb: Option<(wgpu::Buffer, wgpu::Buffer, u32)>,
@@ -1003,7 +1021,8 @@ pub struct Viewport {
 
 /// Fonte do shader: o base (sombra e oclusão valem 1) ou o dos efeitos (B139).
 pub(crate) fn fonte_shader(efeitos: bool) -> String {
-    SHADER.replace(crate::render_efeitos::MARCA, if efeitos { crate::render_efeitos::EFEITOS_WGSL } else { crate::render_efeitos::STUB_WGSL })
+    let base = SHADER.replace(crate::render_efeitos::MARCA, if efeitos { crate::render_efeitos::EFEITOS_WGSL } else { crate::render_efeitos::STUB_WGSL });
+    base + include_str!("acabamento.wgsl")
 }
 
 /// Grupo 0 de recursos: uniforme, texturas e amostrador.
@@ -1151,8 +1170,8 @@ pub(crate) fn testar_pipelines(dev: &wgpu::Device, q: &wgpu::Queue, cap: crate::
     })
 }
 
-const FMT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub(crate) const FMT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+pub(crate) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Quanto tempo depois do último movimento a câmera ainda conta como "navegando".
 pub const PAUSA_NAVEGACAO: std::time::Duration = std::time::Duration::from_millis(220);
 
@@ -1273,6 +1292,7 @@ pub(crate) fn make_pipes(dev: &wgpu::Device, module: &wgpu::ShaderModule, layout
         espelho: pipe("vs_espelho", "fs_espelho", &mesh_attrs, ms, T::TriangleList, C::Less, true),
         espelho_i: copia("vs_espelho_i", "fs_espelho", T::TriangleList, C::Less, true, true),
         chao: pipe("vs_chao", "fs_chao", &[], 0, T::TriangleList, C::LessEqual, false),
+        contato: pipe("vs_contato", "fs_contato", &[], 0, T::TriangleList, C::LessEqual, false),
     }
 }
 
@@ -1438,7 +1458,12 @@ impl Viewport {
         let pano = textura_pano(dev, &rs.queue, 1, 1, &[128, 128, 128, 255]);
         let bind = grupo0_bind(dev, &bgl, &ubuf, &tex_view, &sampler, &pano);
         let layout = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&bgl)], ..Default::default() });
+        let fitas = crate::linhas::Fitas::novo(dev, &bgl);
+        let mut inst = crate::instancias::Instanciador::default();
+        inst.ligar_fitas(fitas.as_ref().map(|f| f.bgl_dados.clone()));
         Viewport {
+            fitas,
+            cb: None,
             module,
             layout,
             pipes: vec![],
@@ -1462,7 +1487,7 @@ impl Viewport {
             last: None,
             scene_gen: 0,
             cena_grande: false,
-            inst: Default::default(),
+            inst,
             bounds: None,
             bgl,
             efeitos: None,
@@ -1518,6 +1543,11 @@ impl Viewport {
             )
         });
         self.eb = lines(&s.edges);
+        self.cb = self.fitas.as_ref().and_then(|_| {
+            let t = crate::linhas::contorno_da_cena(&s.mesh, &s.indices);
+            (!t.is_empty() && (std::mem::size_of_val(t.as_slice()) as u64) <= dev.limits().max_buffer_size)
+                .then(|| (mk(bytemuck::cast_slice(&t), wgpu::BufferUsages::VERTEX), (t.len() / crate::linhas::FLOATS_TRI) as u32))
+        });
         self.fb = (!s.fill.is_empty()).then(|| (mk(bytemuck::cast_slice(&s.fill), wgpu::BufferUsages::VERTEX), s.fill.len() as u32));
         self.lb = lines(&s.lines);
         self.ob = lines(&s.overlay);
@@ -1588,6 +1618,9 @@ impl Viewport {
         let usar: Vec<u32> = if style.simplificar && repouso > 1 { vec![repouso, 1] } else { vec![repouso] };
         let amostras = if style.simplificar && style.navegando { 1 } else { repouso };
         self.ensure_targets(rs, size, &usar);
+        if let Some(f) = self.fitas.as_mut() {
+            usar.iter().for_each(|n| f.preparar(&rs.device, *n));
+        }
         let key = (self.camera, size, self.scene_gen, style);
         if self.last == Some(key) && !self.inst.subindo {
             return self.targets.as_ref().unwrap().tex_id;
@@ -1612,6 +1645,9 @@ impl Viewport {
         let uc = crate::render_efeitos::uniforme_cena(&cv, cq, vp, self.bounds, self.panoramica.as_ref().map_or([128; 3], |p| p.1));
         let mut bottom = lin(style.bg_bottom);
         bottom[3] = if style.gradient { 1. } else { 0. };
+        let acabado = crate::acabamento::ligado(&style);
+        // o chão da cena já dá a sombra: a de contato fica de fora
+        let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !cq.chao && style.secao.is_none());
         let u = Uniforms {
             view_proj: vp.to_cols_array_2d(),
             eye: [e.x, e.y, e.z, 1.],
@@ -1620,7 +1656,7 @@ impl Viewport {
             bg_bottom: bottom,
             paper: [0.96, 0.96, 0.95, 1.],
             tex_scale: self.tex_scale,
-            qual: [if style.realista { 1. } else { 0. }, 0., 0., 0.],
+            qual: [if style.realista { 1. } else { 0. }, style.linhas.luz, if acabado { 1. } else { 0. }, 0.],
             secao: style.secao.unwrap_or([0.; 4]),
             mapa: style.mapa.map_or([0.; 4], |m| [m.tipo, m.raio, m.minimo, m.tampa]),
             mapa_dir: style.mapa.map_or([0., 0., 1., 0.], |m| [m.dir[0], m.dir[1], m.dir[2], 0.]),
@@ -1636,8 +1672,16 @@ impl Viewport {
             luz_cor: uc.luz_cor,
             chao: uc.chao,
             chao2: uc.chao2,
+            contato: contato.map_or([0.; 4], |c| c.0),
+            contato2: contato.map_or([0.; 4], |c| c.1),
         };
         rs.queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
+        // contorno das faces: tom escuro, ou claro no arame sobre fundo escuro
+        let claro = style.mode == DisplayMode::Arame && style.bg_bottom.iter().map(|c| *c as u32).sum::<u32>() < 420;
+        if let Some(f) = &self.fitas {
+            let h = crate::scene::hilite();
+            f.escrever(&rs.queue, &style.linhas, style.ppp, [h[0], h[1], h[2]], if claro { 0.82 } else { 0.08 });
+        }
 
         let (Some(ms), Some(p)) = (t.ms.iter().find(|m| m.samples == amostras), self.pipes.iter().find(|p| p.samples == amostras)) else { return t.tex_id };
         let mut enc = rs.device.create_command_encoder(&Default::default());
@@ -1711,6 +1755,10 @@ impl Viewport {
                 pass.set_pipeline(if m == DisplayMode::RaioX { &p.xray_i } else { mesh_i });
                 self.inst.faces(&mut pass);
             }
+            if contato.is_some() {
+                pass.set_pipeline(&p.contato);
+                pass.draw(0..6, 0..1);
+            }
             // o chão depois das faces opacas: a peça o esconde onde está na frente dele
             if uc.chao2[0] > 0.5 {
                 pass.set_pipeline(chao);
@@ -1721,6 +1769,45 @@ impl Viewport {
                 pass.set_vertex_buffer(0, fb.slice(..));
                 pass.draw(0..*n, 0..1);
             }
+            if let Some(f) = &self.fitas {
+                use crate::linhas::{Base, Profundidade as Z};
+                let soltas = |pass: &mut wgpu::RenderPass<'_>, b: &Buf, base, z| {
+                    if let Some((buf, n)) = b {
+                        f.soltas(pass, amostras, buf, *n, base, z);
+                    }
+                };
+                if edges {
+                    let z = if edges_always { Z::Sempre } else { Z::Normal };
+                    // as escondidas vêm antes, tracejadas, só onde a face está na frente
+                    if style.linhas.oculta.opacidade > 0. && !edges_always {
+                        soltas(&mut pass, &self.eb, Base::Oculta, Z::Atras);
+                        if f.iniciar_copias(&mut pass, amostras, Base::Oculta, Z::Atras) {
+                            self.inst.arestas_fitas(&mut pass, false);
+                        }
+                    }
+                    if faces {
+                        if let Some((buf, n)) = &self.cb {
+                            f.silhueta(&mut pass, amostras, buf, *n);
+                        }
+                        if !(style.simplificar && style.navegando) && f.iniciar_copias(&mut pass, amostras, Base::Silhueta, Z::Normal) {
+                            self.inst.contornos(&mut pass);
+                        }
+                    }
+                    soltas(&mut pass, &self.eb, Base::Aresta, z);
+                    if f.iniciar_copias(&mut pass, amostras, Base::Aresta, z) {
+                        self.inst.arestas_fitas(&mut pass, false);
+                    }
+                    if self.inst.tangentes() && f.iniciar_copias(&mut pass, amostras, Base::Tangente, z) {
+                        self.inst.arestas_fitas(&mut pass, true);
+                    }
+                }
+                soltas(&mut pass, &self.lb, Base::Traco, Z::Normal);
+                if let Some((buf, n)) = &self.wb {
+                    pass.set_pipeline(&p.wide);
+                    pass.set_vertex_buffer(0, buf.slice(..));
+                    pass.draw(0..*n, 0..1);
+                }
+            } else {
             let mut lines = |b: &Buf, p: &wgpu::RenderPipeline| {
                 if let Some((buf, n)) = b {
                     pass.set_pipeline(p);
@@ -1737,6 +1824,7 @@ impl Viewport {
                 pass.set_pipeline(if edges_always { &p.overlay_i } else { &p.line_i });
                 self.inst.arestas(&mut pass);
             }
+            }
             // o fantasma vem depois de tudo que é opaco e antes das marcas sempre visíveis
             if let Some((gb, n)) = &self.gb {
                 pass.set_vertex_buffer(0, gb.slice(..));
@@ -1746,9 +1834,13 @@ impl Viewport {
                 pass.draw(0..*n, 0..1);
             }
             if let Some((ob, n)) = &self.ob {
-                pass.set_pipeline(&p.overlay);
-                pass.set_vertex_buffer(0, ob.slice(..));
-                pass.draw(0..*n, 0..1);
+                if let Some(f) = &self.fitas {
+                    f.soltas(&mut pass, amostras, ob, *n, crate::linhas::Base::Traco, crate::linhas::Profundidade::Sempre);
+                } else {
+                    pass.set_pipeline(&p.overlay);
+                    pass.set_vertex_buffer(0, ob.slice(..));
+                    pass.draw(0..*n, 0..1);
+                }
             }
         }
         rs.queue.submit([enc.finish()]);

@@ -18,11 +18,16 @@ path = "src/bin/fenkra_conv.rs"
 
 [dependencies]
 fenkra-core = { path = "../fenkra-core" }
+fenkra-custos = { path = "../fenkra-custos" }
 fenkra-tolerancias = { path = "../fenkra-tolerancias" }
+fenkra-cam = { path = "../fenkra-cam" }
 fenkra-kernel = { path = "../fenkra-kernel" }
 fenkra-conversor = { path = "../fenkra-conversor" }
 fenkra-malha = { path = "../fenkra-malha" }
+fenkra-render = { path = "../fenkra-render" }
 fenkra-solidos = { path = "../fenkra-solidos" }
+fenkra-simulacao = { path = "../fenkra-simulacao" }
+fenkra-escoamento = { path = "../fenkra-escoamento" }
 fenkra-project = { path = "../fenkra-project" }
 fenkra-montagem = { path = "../fenkra-montagem" }
 fenkra-desenho = { path = "../fenkra-desenho" }

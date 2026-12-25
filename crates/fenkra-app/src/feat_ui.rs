@@ -222,7 +222,7 @@ pub(crate) fn sketch_pick(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docu
     ui.horizontal(|ui| {
         ui.add_sized([96., 18.], egui::Label::new(label));
         let text = crate::editor::profile_text(doc, *s);
-        egui::ComboBox::from_id_salt(salt).selected_text(text).width(170.).show_ui(ui, |ui| crate::editor::profile_options(ui, doc, before, s));
+        egui::ComboBox::from_id_salt(salt).selected_text(text).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| crate::editor::profile_options(ui, doc, before, s));
     });
 }
 
@@ -503,7 +503,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             section(ui, "Rosca");
             ui.horizontal(|ui| {
                 ui.add_sized([96., 18.], egui::Label::new(tr("Norma e tamanho")));
-                egui::ComboBox::from_id_salt("th_spec").selected_text(&t.spec).width(170.).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("th_spec").selected_text(&t.spec).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
                     for std in fenkra_solidos::hardware::STANDARDS {
                         ui.label(RichText::new(std).weak().small());
                         for s in fenkra_solidos::hardware::threads_of(std) {
@@ -555,7 +555,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             ui.horizontal(|ui| {
                 ui.add_sized([96., 18.], egui::Label::new(tr("Corpo ferramenta")));
                 let name = doc.collectors.iter().find(|x| x.id == c.tool).map(|x| x.name.clone()).unwrap_or_else(|| "⚠ perdido".into());
-                egui::ComboBox::from_id_salt("cb_tool").selected_text(name).width(170.).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("cb_tool").selected_text(name).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
                     for col in &doc.collectors {
                         ui.selectable_value(&mut c.tool, col.id, &col.name);
                     }
@@ -625,31 +625,34 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 }
             });
             crate::inverter::botao(ui, &mut fl.flip);
-            section(ui, "Avançado");
-            // os recuos só valem na aba de aresta: no laço a extensão lateral faz esse papel
-            expr(ui, "Recuo início", &mut fl.off1, vars, "mm");
-            expr(ui, "Recuo fim", &mut fl.off2, vars, "mm");
-            crate::editor::check(ui, &mut fl.miter, "pontas em meia-esquadria (45°) para a aba vizinha");
-            crate::editor::check(ui, &mut fl.min_gap, "recuo mínimo para aba vizinha (0,0001)").on_hover_text(tr("abas em arestas vizinhas sem recuo: planifica sem sobrepor"));
-            let mut rel = fl.relief.is_some();
-            ui.horizontal(|ui| {
-                if crate::editor::check(ui, &mut rel, "alívio de canto nas pontas recuadas").changed() {
-                    fl.relief = rel.then(|| "2".to_string());
-                }
-                // cadeado: alívio próprio da aba no lugar do alívio padrão do estilo (B283)
-                if crate::chapa_estilo_ui::cadeado_comando(ui, doc, fl.relief.is_some()) {
-                    fl.relief = None;
-                }
-            });
-            if let Some(w) = &mut fl.relief {
-                expr(ui, "Largura do alívio", w, vars, "mm");
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(tr("Tipo"));
-                    for (k, n) in [(0u8, "retangular"), (1, "redondo"), (2, "rasgo")] {
-                        ui.selectable_value(&mut fl.relief_kind, k, tr(n));
+            // B601: opção rara, recolhida; abre sozinha quando a aba já a usa
+            let usado = fl.miter || [&fl.off1, &fl.off2].iter().any(|v| !matches!(v.trim(), "" | "0"));
+            egui::CollapsingHeader::new(tr("Avançado")).id_salt("aba_avancado").default_open(usado).show(ui, |ui| {
+                // os recuos só valem na aba de aresta: no laço a extensão lateral faz esse papel
+                expr(ui, "Recuo início", &mut fl.off1, vars, "mm");
+                expr(ui, "Recuo fim", &mut fl.off2, vars, "mm");
+                crate::editor::check(ui, &mut fl.miter, "pontas em meia-esquadria (45°) para a aba vizinha");
+                crate::editor::check(ui, &mut fl.min_gap, "recuo mínimo para aba vizinha (0,0001)").on_hover_text(tr("abas em arestas vizinhas sem recuo: planifica sem sobrepor"));
+                let mut rel = fl.relief.is_some();
+                ui.horizontal(|ui| {
+                    if crate::editor::check(ui, &mut rel, "alívio de canto nas pontas recuadas").changed() {
+                        fl.relief = rel.then(|| "2".to_string());
+                    }
+                    // cadeado: alívio próprio da aba no lugar do alívio padrão do estilo (B283)
+                    if crate::chapa_estilo_ui::cadeado_comando(ui, doc, fl.relief.is_some()) {
+                        fl.relief = None;
                     }
                 });
-            }
+                if let Some(w) = &mut fl.relief {
+                    expr(ui, "Largura do alívio", w, vars, "mm");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(tr("Tipo"));
+                        for (k, n) in [(0u8, "retangular"), (1, "redondo"), (2, "rasgo")] {
+                            ui.selectable_value(&mut fl.relief_kind, k, tr(n));
+                        }
+                    });
+                }
+            });
         }
         FeatureKind::SmFlangeLoop(lp) => crate::chapa_laco_ui::painel(ui, doc, lp, vars),
         FeatureKind::SmHem(h) => {
@@ -720,7 +723,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             }
             ui.horizontal(|ui| {
                 ui.add_sized([96., 18.], egui::Label::new(tr("A linha marca")));
-                egui::ComboBox::from_id_salt("smb_pos").selected_text(tr(fenkra_core::SM_BEND_POSITIONS[b.position.min(3) as usize])).width(170.).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("smb_pos").selected_text(tr(fenkra_core::SM_BEND_POSITIONS[b.position.min(3) as usize])).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
                     for (i, n) in fenkra_core::SM_BEND_POSITIONS.iter().enumerate() {
                         ui.selectable_value(&mut b.position, i as u8, tr(n));
                     }
@@ -778,7 +781,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         }
         FeatureKind::SmStamp(s) => {
             section(ui, "Estampo");
-            egui::ComboBox::from_id_salt("sms_tipo").selected_text(tr(fenkra_core::SM_STAMP_KINDS[s.kind.min(4) as usize])).width(220.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("sms_tipo").selected_text(tr(fenkra_core::SM_STAMP_KINDS[s.kind.min(4) as usize])).width(crate::ui_ext::largura_lista(ui, 220.)).truncate().show_ui(ui, |ui| {
                 for (k, n) in fenkra_core::SM_STAMP_KINDS.iter().enumerate() {
                     ui.selectable_value(&mut s.kind, k as u8, tr(n));
                 }
@@ -834,7 +837,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             // tabela de série + linhas cadastradas pelo usuário
             let user = user_holes();
             let cur = if h.standard.is_empty() { tr("medidas à mão").to_string() } else { h.standard.clone() };
-            egui::ComboBox::from_id_salt("smf_tab").selected_text(cur).width(160.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("smf_tab").selected_text(cur).width(crate::ui_ext::largura_lista(ui, 160.)).truncate().show_ui(ui, |ui| {
                 ui.selectable_value(&mut h.standard, String::new(), tr("medidas à mão"));
                 for r in fenkra_core::FLANGED_HOLES {
                     ui.selectable_value(&mut h.standard, r.0.to_string(), format!("{} — Ø{} × {}", r.0, crate::app::fmt(r.1), crate::app::fmt(r.2)));

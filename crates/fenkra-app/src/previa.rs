@@ -87,7 +87,7 @@ pub fn da_sessao<'a>(s: Option<&'a Session>, v: &egui::Visuals) -> Option<Fantas
     Some(Fantasma {
         id: s.id,
         cor: rgb(c),
-        entrada: rgb(crate::theme::st_warn()),
+        entrada: crate::estilo::atual().referencia.cor,
         erro: rgb(crate::theme::st_err()),
         retirada: rgb(crate::theme::papel_retirada()),
         ferramenta: rgb(crate::theme::papel_ferramenta()),
@@ -131,7 +131,7 @@ pub fn decorar(doc: &Document, r: &RecomputeResult, f: &Fantasma, s: &mut crate:
     if let Some(m) = malha_de_entrada(r, f, feat.target) {
         for p in crate::feat_ui::face_marks(&feat.kind).into_iter().filter(|p| *p != [0.; 3]) {
             if let Some((fi, _)) = crate::picking::face_e_distancia(m, p).filter(|x| x.1 < SOBRE_A_FACE) {
-                face_fantasma(&mut s.ghost, m, fi, if falhou { f.erro } else { f.entrada });
+                crate::realce::face_escolhida(s, m, fi, falhou.then_some(f.erro));
             }
         }
     }
@@ -278,6 +278,11 @@ pub fn chave_secao() -> egui::Id {
 
 /// Acrescenta os triângulos da face `fi` à camada de fantasma.
 pub fn face_fantasma(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3]) {
+    face_fantasma_com(dst, m, fi, cor, ALFA)
+}
+
+/// Uma face na camada de fantasma, com opacidade própria.
+pub fn face_fantasma_com(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3], alfa: f32) {
     let c = cor_f(cor);
     let start = m.face_ranges[fi] as usize;
     let end = m.face_ranges.get(fi + 1).map(|x| *x as usize).unwrap_or(m.indices.len());
@@ -286,7 +291,7 @@ pub fn face_fantasma(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3
         dst.push(MeshVertex {
             pos: [m.positions[k], m.positions[k + 1], m.positions[k + 2]],
             nrm: [m.normals[k], m.normals[k + 1], m.normals[k + 2]],
-            col: [c[0], c[1], c[2], ALFA],
+            col: [c[0], c[1], c[2], alfa],
             mat: [1., 0., 1., 0.],
         });
     }
@@ -554,17 +559,13 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::rend
     }
     rotulos(app, ui, rect, cam, s.id);
     let Some(a) = aviso(app.status_of(s.id), app.calculando()) else { return };
-    let (texto, cor) = match &a {
-        Aviso::Erro(e) => (format!("{}: {e}", crate::i18n::tr("Prévia inválida")), crate::theme::st_err()),
-        Aviso::Atencao(w) => (w.clone(), crate::theme::st_warn()),
-        Aviso::Calculando => (crate::i18n::tr("Atualizando a prévia…").to_string(), crate::theme::accent(ui.visuals())),
+    use crate::faixa_instrucao::Prioridade;
+    let (texto, cor, p) = match &a {
+        Aviso::Erro(e) => (format!("{}: {e}", crate::i18n::tr("Prévia inválida")), crate::theme::st_err(), Prioridade::Erro),
+        Aviso::Atencao(w) => (w.clone(), crate::theme::st_warn(), Prioridade::Atencao),
+        Aviso::Calculando => (crate::i18n::tr("Atualizando a prévia…").to_string(), crate::theme::accent(ui.visuals()), Prioridade::Calculando),
     };
-    let painter = ui.painter_at(rect);
-    let g = painter.layout(texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), cor, (rect.width() - 260.).clamp(200., 620.));
-    let caixa = egui::Rect::from_center_size(rect.center_top() + egui::vec2(0., 62. + g.size().y / 2.), g.size() + egui::vec2(16., 8.));
-    painter.rect_filled(caixa, 4., ui.visuals().extreme_bg_color.gamma_multiply(0.92));
-    painter.rect_stroke(caixa, 4., egui::Stroke::new(1., cor), egui::StrokeKind::Inside);
-    painter.galley(caixa.min + egui::vec2(8., 4.), g, cor);
+    crate::faixa_instrucao::propor(ui.ctx(), p, texto, Some(cor));
 }
 
 #[cfg(test)]
@@ -713,6 +714,11 @@ mod tests {
         c.ghost.iter().any(|v| (0..3).all(|i| (v.col[i] - cor[i] as f32 / 255.).abs() < 1e-6))
     }
 
+    /// B608: a face escolhida é um contorno (véu leve por dentro): há traço opaco onde ela termina.
+    fn contorno_em(c: &Scene, onde: impl Fn(&[f32; 3]) -> bool) -> bool {
+        !c.wide.is_empty() && c.overlay.iter().filter(|v| v.col[3] == 1. && onde(&v.pos)).count() >= 8
+    }
+
     /// B06: a face aberta da casca sai na cor própria; se a casca falha, a mesma face sai na cor de erro.
     #[test]
     fn casca_mostra_a_face_aberta_e_a_regiao_do_erro() {
@@ -728,7 +734,7 @@ mod tests {
         let v = r.bodies[0].mass.volume;
         assert!(v < 40. * 40. * 20. * 0.5, "a casca tira material: {v}");
         let c = cena(&d, &r, casca, &base);
-        assert!(tem_cor(&c, [40, 50, 60]), "face aberta na cor de entrada");
+        assert!(contorno_em(&c, |p| (p[2] - 20.).abs() < 1e-3 && (p[0].abs() - 20.).abs() < 1e-3), "contorno da face aberta");
         assert!(tem_cor(&c, [10, 20, 30]), "paredes novas na cor da prévia");
         // expressão inválida: o cálculo falha e a face escolhida vira a marca do erro
         if let Some(FeatureKind::Shell(sh)) = d.feature_mut(casca).map(|f| &mut f.kind) {
@@ -1019,7 +1025,7 @@ mod tests {
         let r = recompute(&d);
         assert!(matches!(r.status.get(&th), Some(Status::Warning(w)) if w.contains('≠')), "{:?}", r.status.get(&th));
         let c = cena(&d, &r, th, &base);
-        assert!(tem_cor(&c, [40, 50, 60]), "a face escolhida realça");
+        assert!(contorno_em(&c, |p| p[2].abs() < 1e-3 || (p[2] - 30.).abs() < 1e-3), "contorno da face escolhida nas duas bordas");
         let h = r.roscas.iter().find(|x| x.feature == th).expect("posição da rosca");
         assert!((h.radius - 5.).abs() < 1e-6 && (h.len - 10.).abs() < 1e-6);
         assert!(c.overlay.len() > 200, "hélice e anéis");
@@ -1063,7 +1069,8 @@ mod tests {
         assert!(valido(r.status.get(&e)), "{:?}", r.status.get(&e));
         assert!((r.bodies[0].mass.volume - 40. * 40. * 25.).abs() < 1., "{}", r.bodies[0].mass.volume);
         let c = cena(&d, &r, e, &base);
-        assert!(tem_cor(&c, [10, 20, 30]) && tem_cor(&c, [40, 50, 60]));
+        assert!(tem_cor(&c, [10, 20, 30]), "o acréscimo no fantasma");
+        assert!(contorno_em(&c, |p| (p[2] - 20.).abs() < 1e-3), "contorno da face escolhida");
         assert!(c.bounds.is_some_and(|(_, hi)| (hi.z - 25.).abs() < 1e-3), "a prévia entra no enquadramento");
     }
 

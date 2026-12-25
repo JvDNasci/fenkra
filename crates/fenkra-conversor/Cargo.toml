@@ -7,6 +7,8 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+# DWG nativo, MPL-2.0 (ADR 0111); sem recursos padrão: nada de render, export, import ou civil
+acadrust = { version = "=0.6.9", default-features = false }
 fenkra-3dm = { path = "../fenkra-3dm" }
 fenkra-core = { path = "../fenkra-core" }
 fenkra-desenho = { path = "../fenkra-desenho" }

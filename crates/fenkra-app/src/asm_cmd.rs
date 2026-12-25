@@ -385,14 +385,14 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     let acc = crate::theme::accent(&visuais);
     let completo = pen.c.completo();
     let pode = completo && pen.previa().is_some_and(|p| !p.falhou());
-    ui.horizontal(|ui| {
-        if ui.add_enabled(pode, egui::Button::new(RichText::new(tr("✔ Aceitar")).strong()).min_size(egui::vec2(96., 28.))).on_hover_text(tr("Enter: grava e continua no comando")).clicked() {
+    ui.horizontal_wrapped(|ui| {
+        if ui.add_enabled_ui(pode, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Criar e continuar").to_string(), 96.)).inner.on_hover_text(tr("Enter: grava e continua no comando")).clicked() {
             acao = Some(0);
         }
-        if ui.add(egui::Button::new(tr("✔ Concluir")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Grava o que estiver pronto e fecha o comando")).clicked() {
+        if crate::barra_comando::discreto(ui, tr(if pode { "✔ Criar e fechar" } else { "Fechar" }).to_string(), 90.).on_hover_text(tr("Grava o que estiver pronto e fecha o comando")).clicked() {
             acao = Some(if pode { 1 } else { 2 });
         }
-        if ui.add(egui::Button::new(tr("✖ Cancelar")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Esc: fecha sem mudar a montagem")).clicked() {
+        if crate::barra_comando::discreto(ui, tr("✖ Cancelar").to_string(), 90.).on_hover_text(tr("Esc: fecha sem mudar a montagem")).clicked() {
             acao = Some(2);
         }
     });
@@ -866,6 +866,14 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     }
     if nome == "repeticao" {
         crate::asm_repeticao::demo(st);
+        return;
+    }
+    if nome == "custos" {
+        crate::custos_ui::demo(st);
+        return;
+    }
+    if nome.starts_with("instrucoes") {
+        crate::asm_instrucoes::demo(st, nome);
         return;
     }
     if nome == "bom_config" {

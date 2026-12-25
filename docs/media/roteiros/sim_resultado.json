@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "sim_resultado",
+  "caso": "sim_resultado",
+  "tema": "Escuro",
+  "camera": [
+    -65,
+    12,
+    260,
+    61.6,
+    -19.3,
+    33
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    320,
+    180,
+    540,
+    330
+  ],
+  "fps": 12,
+  "duracao": 3.5,
+  "animacoes": [
+    {
+      "campo": "/andamento",
+      "de": 0,
+      "ate": 1,
+      "t0": 0.2,
+      "t1": 3.0
+    }
+  ]
+}

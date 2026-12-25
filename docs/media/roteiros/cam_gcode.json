@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "cam_gcode",
+  "caso": "cam_gcode",
+  "tema": "Escuro",
+  "camera": [
+    -40,
+    35,
+    260,
+    50,
+    35,
+    12
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    591,
+    110,
+    589,
+    360
+  ],
+  "fps": 12,
+  "duracao": 4.0,
+  "animacoes": [
+    {
+      "campo": "/quadro",
+      "de": 0,
+      "ate": 1,
+      "t0": 0.2,
+      "t1": 3.5
+    }
+  ]
+}

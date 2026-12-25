@@ -23,6 +23,13 @@ use super::*;
 
 const EPS: f64 = 1e-9;
 
+/// Folga de montagem aceita quando o comando não diz outra (mm).
+pub const FOLGA_PADRAO: f64 = 1.;
+
+/// Quanto o conjunto deslocado passa do outro, para o kernel achar o cruzamento (mm). Cobre o erro
+/// dos vértices da malha, que são de precisão simples.
+const PENETRA: f64 = 1e-3;
+
 /// Um caminho de solda com as direções das pernas em cada segmento.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Trilha {
@@ -250,6 +257,8 @@ pub struct CordaoCalculado {
     pub caminhos: Vec<CaminhoCordao>,
     /// metal depositado (mm³); 0 no cosmético
     pub volume: f64,
+    /// folga de montagem entre os dois conjuntos (mm); 0 = faces encostadas
+    pub folga: f64,
 }
 
 impl CordaoCalculado {
@@ -279,9 +288,11 @@ pub fn weld_beads(doc: &Document) -> Vec<CordaoCalculado> {
     if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructWeld(_))) {
         return vec![];
     }
-    WELD_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
-    let _ = final_shape(doc);
-    WELD_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    crate::lembrado(doc, |l| &mut l.cordoes, || {
+        WELD_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
+        let _ = final_shape(doc);
+        WELD_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    })
 }
 
 fn opcional(src: &str, vars: &Vars, campo: &str) -> Result<f64, String> {
@@ -338,11 +349,32 @@ impl Ctx<'_> {
         let pts = self.resolve_faces("cordão de solda", f, &corpo, &owners, &roles, &w.faces, &w.face_keys)?;
         let (q1, q2) = pts.split_at(p1.len());
         let (s1, s2) = (self.faces_do_conjunto(&corpo, q1, w.tangent)?, self.faces_do_conjunto(&corpo, q2, w.tangent)?);
-        let caminhos = s1.section(&s2).map_err(|_| match distancia_aproximada(&s1, &s2) {
-            // kart CV-EST: dizer quão longe um conjunto está do outro ajuda a achar a face errada
-            Some(d) if d > 0.05 => format!("os dois conjuntos de faces não se encontram: o conjunto 1 fica a cerca de {d:.1} mm do conjunto 2 (as faces precisam se tocar); confira as faces escolhidas"),
-            _ => "os dois conjuntos de faces não se encontram: não há caminho para o cordão".to_string(),
-        })?;
+        // faces encostadas cruzam direto; com folga, o conjunto 1 anda até o 2 e o caminho sai na
+        // face do conjunto 2
+        let limite = if w.max_gap.trim().is_empty() { FOLGA_PADRAO } else { ev(&w.max_gap, &self.vars, "folga máxima")? };
+        if limite < 0. {
+            return Err("a folga máxima não pode ser negativa".into());
+        }
+        let mut s1 = s1;
+        let mut folga = 0.;
+        let caminhos = match s1.section(&s2) {
+            Ok(c) if !c.is_empty() => c,
+            _ => match folga_entre(&s1, &s2) {
+                Some((d, _)) if d > limite && d > 0.05 => {
+                    return Err(format!("os dois conjuntos de faces não se encontram: o conjunto 1 fica a cerca de {d:.1} mm do conjunto 2, acima da folga máxima de {} mm; confira as faces, encoste as peças ou aumente folga_max — até lá o cordão não é aplicado", num_curto(limite)));
+                }
+                Some((d, v)) if d > 1e-6 && d <= limite => {
+                    s1 = s1.moved(Xform::Translate(geo3d::mul(v, (d + PENETRA) / d))).map_err(k)?;
+                    folga = d;
+                    let c = s1.section(&s2).unwrap_or_default();
+                    if c.is_empty() {
+                        return Err(format!("há uma folga de {d:.2} mm entre os conjuntos, mas deslocados eles não formam um canto: confira as faces escolhidas"));
+                    }
+                    c
+                }
+                _ => return Err("os dois conjuntos de faces não se encontram: não há caminho para o cordão".into()),
+            },
+        };
         // término em plano
         let mut caminhos = caminhos;
         if let Some(pl) = &w.end_plane {
@@ -364,6 +396,7 @@ impl Ctx<'_> {
             vao,
             caminhos: vec![],
             volume: 0.,
+            folga,
         };
         let mut solidos = Shape::empty();
         let mut n_item = 0usize;
@@ -440,18 +473,24 @@ pub fn num_curto(v: f64) -> String {
     }
 }
 
-/// Menor distância entre os vértices das malhas de dois conjuntos de faces (aproximada pela
-/// malha; serve só para a mensagem de erro).
-fn distancia_aproximada(a: &Shape, b: &Shape) -> Option<f64> {
-    let pts = |s: &Shape| -> Option<Vec<[f64; 3]>> {
-        let m = s.mesh_angle(0.5, 0.35).ok()?;
-        Some(m.positions.chunks(3).map(|v| [v[0] as f64, v[1] as f64, v[2] as f64]).collect())
-    };
-    let (pa, pb) = (pts(a)?, pts(b)?);
-    if pa.is_empty() || pb.is_empty() || pa.len().saturating_mul(pb.len()) > 4_000_000 {
-        return None;
+/// Menor vão entre dois conjuntos de faces e o vetor que leva o primeiro até o segundo: cada vértice
+/// da malha de um lado é projetado nas faces do outro. Exato nas faces planas (o mais perto é um
+/// vértice); aproximado entre superfícies curvas.
+fn folga_entre(a: &Shape, b: &Shape) -> Option<(f64, V3)> {
+    let mut melhor: Option<(f64, V3)> = None;
+    for (de, para, sinal) in [(a, b, 1.), (b, a, -1.)] {
+        let m = de.mesh_angle(0.5, 0.35).ok()?;
+        let n = m.positions.len() / 3;
+        for v in m.positions.chunks(3).step_by(n / 2000 + 1) {
+            let p = [v[0] as f64, v[1] as f64, v[2] as f64];
+            let q = para.surface_near(p).ok()?.0;
+            let d = geo3d::dist(p, q);
+            if melhor.is_none_or(|x| d < x.0) {
+                melhor = Some((d, geo3d::mul(geo3d::sub(q, p), sinal)));
+            }
+        }
     }
-    pa.iter().flat_map(|p| pb.iter().map(move |q| geo3d::dist(*p, *q))).min_by(f64::total_cmp)
+    melhor
 }
 
 #[cfg(test)]

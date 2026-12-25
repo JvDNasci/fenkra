@@ -36,6 +36,7 @@ flowchart LR
       IN[Interface]
       KE[Kernel]
       MA[Malha]
+      SI[Simulação]
     end
     subgraph Crates
       APP["fenkra-app (egui, wgpu, painéis)"]
@@ -43,6 +44,8 @@ flowchart LR
       SOL["fenkra-solidos (recompute)"]
       KER["fenkra-kernel (fachada cxx do OCCT)"]
       MAL["fenkra-malha"]
+      SIM["fenkra-simulacao (elementos finitos, sem OCCT)"]
+      ESC["fenkra-escoamento (fluido laminar, sem OCCT)"]
       MON["fenkra-montagem"]
       DES["fenkra-desenho"]
       PRO["fenkra-project"]
@@ -60,6 +63,9 @@ flowchart LR
     PM --> CORE
     PL --> PRO
     IN --> APP
+    SI --> SIM
+    SI --> ESC
+    SI --> CORE
     KE --> KER
     MA --> MAL
     APP --> CORE

@@ -31,6 +31,9 @@ allow = [
     "LGPL-2.1-or-later",
 ]
 
+# MPL-2.0 só para o leitor e gravador de DWG (ADR 0111): copyleft por arquivo, usado sem alteração.
+exceptions = [{ allow = ["MPL-2.0"], crate = "acadrust@0.6.9" }]
+
 # self_cell é Apache-2.0 OR GPL-2.0-only: o cargo-deny aceita a expressão pela alternativa permitida.
 # A GPL só é usada se não houver alternativa; não há exceção para GPL, AGPL nem SSPL.
 

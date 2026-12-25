@@ -67,11 +67,46 @@ pub struct Item {
     pub bold: bool,
     /// objeto com problema (âncora quebrada): a tela pinta com a cor de erro do tema
     pub alert: bool,
+    /// camada do item, quando o desenho tem camadas (B607)
+    pub camada: Option<String>,
 }
 
-/// Largura aproximada do texto (fonte sem serifa).
+/// Altura de maiúscula em relação ao corpo da fonte: `size` das primitivas é a altura da maiúscula.
+pub const CORPO: f64 = 0.72;
+
+/// Larguras da Helvetica (milésimos do corpo) para os códigos 32 a 126.
+const HELVETICA: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+
+fn largura_do_glifo(c: char) -> u16 {
+    let c = match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+        'é' | 'ê' | 'è' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => return 278,
+        'ó' | 'ô' | 'õ' | 'ò' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ç' => 'c',
+        'Á' | 'À' | 'Â' | 'Ã' => 'A',
+        'É' | 'Ê' => 'E',
+        'Í' => 'I',
+        'Ó' | 'Ô' | 'Õ' => 'O',
+        'Ú' => 'U',
+        'Ç' => 'C',
+        'Ø' => return 778,
+        '×' | '±' => return 584,
+        '°' => return 400,
+        'º' | 'ª' => return 370,
+        c => c,
+    };
+    (c as usize).checked_sub(32).and_then(|i| HELVETICA.get(i)).copied().unwrap_or(833)
+}
+
+/// Largura do texto na Helvetica do PDF (mm), com `size` = altura da maiúscula.
 pub fn text_width(t: &str, size: f64) -> f64 {
-    t.chars().count() as f64 * size * 0.62
+    t.chars().map(|c| largura_do_glifo(c) as f64).sum::<f64>() / 1000. * size / CORPO
 }
 
 #[derive(Default)]
@@ -110,7 +145,7 @@ impl Out {
     }
     fn push(&mut self, prim: Prim, text: bool) {
         let color = if text { self.tcolor } else { self.color };
-        self.items.push(Item { owner: self.owner, prim, color, width: if text { None } else { self.width }, bold: text && self.bold, alert: self.alert });
+        self.items.push(Item { owner: self.owner, prim, color, width: if text { None } else { self.width }, bold: text && self.bold, alert: self.alert, camada: None });
     }
     fn line(&mut self, pts: Vec<V2>, style: Style) {
         if pts.len() >= 2 {
@@ -310,8 +345,40 @@ pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
     }
 }
 
+/// Texto preso a uma linha (dobra da planificada): deitado junto dela, do lado de fora do centro da
+/// vista e além das linhas paralelas vizinhas. Sem linha por perto, fica ao lado do ponto.
+fn rotulo_de_linha(o: &mut Out, v: &View, p: &Proj, q: V2, texto: &str, s: f64) {
+    let pe = to_sheet(v, p, q);
+    let segmentos: Vec<(V2, V2)> = p.lines.iter().flat_map(|(l, _)| l.windows(2).map(|w| (to_sheet(v, p, w[0]), to_sheet(v, p, w[1])))).collect();
+    let dist = |a: V2, b: V2| {
+        let ab = v2sub(b, a);
+        let t = (dot2(v2sub(pe, a), ab) / dot2(ab, ab).max(1e-12)).clamp(0., 1.);
+        v2len(v2sub(pe, v2add(a, v2mul(ab, t))))
+    };
+    let Some(mut u) = segmentos.iter().filter(|(a, b)| dist(*a, *b) < 0.05 && v2len(v2sub(*b, *a)) > 1.).max_by(|x, y| v2len(v2sub(x.1, x.0)).total_cmp(&v2len(v2sub(y.1, y.0)))).map(|(a, b)| v2unit(v2sub(*b, *a))) else {
+        o.text([pe[0] + 1., pe[1] + 1.], texto.to_string(), s, 0., Align::Left);
+        return;
+    };
+    if u[0] < -1e-9 || (u[0].abs() <= 1e-9 && u[1] < 0.) {
+        u = v2mul(u, -1.);
+    }
+    let cima = [-u[1], u[0]];
+    let (lo, hi) = view_rect(v, p);
+    let para_fora = dot2(v2sub(pe, v2mul(v2add(lo, hi), 0.5)), cima) >= 0.;
+    let n = if para_fora { cima } else { v2mul(cima, -1.) };
+    // além das paralelas da mesma dobra (linha de centro e limites do arco)
+    let longe = segmentos
+        .iter()
+        .filter(|(a, b)| v2len(v2sub(*b, *a)) > 1. && dot2(v2unit(v2sub(*b, *a)), cima).abs() < 1e-3)
+        .map(|(a, _)| dot2(v2sub(*a, pe), n))
+        .filter(|d| *d > 0. && *d < 5.)
+        .fold(0., f64::max);
+    let afasta = longe + 1. + if para_fora { 0. } else { s };
+    o.text(v2add(pe, v2mul(n, afasta)), texto.to_string(), s, u[1].atan2(u[0]).to_degrees(), Align::Center);
+}
+
 /// Primitivas de uma vista (linhas, sombreado, hachura, rótulo e marcas de corte/detalhe).
-fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64) {
+fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&[crate::camadas::Aparencia]>) {
     o.reset(Some(v.id));
     // sombreado (por baixo das arestas)
     if v.render != Render::Arestas {
@@ -320,8 +387,9 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64) {
             o.fill(t.iter().map(|q| to_sheet(v, p, *q)).collect());
         }
     }
-    o.color = v.color;
-    for (pl, k) in &p.lines {
+    for (i, (pl, k)) in p.lines.iter().enumerate() {
+        let a = ap.and_then(|a| a.get(i)).copied().unwrap_or_default();
+        o.color = a.cor.or(v.color);
         let style = match k {
             3 | 7 => Style::Hidden,
             4 | 6 => Style::Thin,
@@ -332,14 +400,19 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64) {
         if v.render == Render::Sombreado && *k != 4 && *k != 7 {
             continue;
         }
-        o.width = (style == Style::Visible && v.line_width > 0.).then_some(v.line_width);
+        o.width = a.espessura.or((style == Style::Visible && v.line_width > 0.).then_some(v.line_width));
+        let style = match a.tipo {
+            None => style,
+            Some(crate::camadas::TipoTraco::Continua) => Style::Visible,
+            Some(crate::camadas::TipoTraco::Tracejada) => Style::Hidden,
+            Some(crate::camadas::TipoTraco::TracoPonto) => Style::Center,
+        };
         o.line(pl.iter().map(|q| to_sheet(v, p, *q)).collect(), style);
     }
     o.width = None;
     o.color = None;
     for (q, t) in &p.labels {
-        let s = to_sheet(v, p, *q);
-        o.text([s[0] + 1., s[1] + 1.], t.clone(), th * 0.7, 0., Align::Left);
+        rotulo_de_linha(o, v, p, *q, t, th * 0.7);
     }
     // hachura: padrão, ângulo e passo da vista; no corte de montagem cada peça alterna o ângulo
     if !p.hatch.is_empty() {
@@ -451,7 +524,9 @@ pub fn view_items(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
     let Some(v) = d.view(id) else { return vec![] };
     let p = m.proj(d, id);
     let mut o = Out::default();
-    view_into(&mut o, d, v, &p, d.text_height);
+    let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
+    view_into(&mut o, d, v, &p, d.text_height, ap.as_deref());
+    crate::camadas_desenho::aplicar(d, &mut o.items);
     o.items
 }
 
@@ -677,6 +752,7 @@ pub fn centro_items(d: &Drawing, mc: &crate::centros::MarcaCentro, m: &mut Model
 
 /// Todas as primitivas da folha.
 pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
+    let _memoria = fenkra_solidos::lembrar_estrutura();
     let mut o = Out::default();
     let Some(sh) = d.sheet(sheet) else { return vec![] };
     let fields = sheet_fields(d, sh, m);
@@ -685,7 +761,8 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
     let views: Vec<&View> = d.views.iter().filter(|v| v.sheet == sheet).collect();
     for v in &views {
         let p = m.proj(d, v.id);
-        view_into(&mut o, d, v, &p, th);
+        let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
+        view_into(&mut o, d, v, &p, th, ap.as_deref());
     }
     // cotas
     for dm in &d.dims {
@@ -762,7 +839,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
             let r = th * 0.75;
             // logo depois do texto da característica (na direção dele); sem texto, no canto da caixa
             let texto = o.items.iter().filter(|it| it.owner == Some(c.dono)).find_map(|it| match &it.prim {
-                Prim::Text { pos, text, size, angle, align } => Some((*pos, text.chars().count() as f64 * size * 0.55, *size, *angle, *align)),
+                Prim::Text { pos, text, size, angle, align } => Some((*pos, text_width(text, *size), *size, *angle, *align)),
                 _ => None,
             });
             let texto = texto.filter(|_| c.tipo == crate::inspecao::TipoCarac::Dimensao);
@@ -787,7 +864,15 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
             o.text([centro[0], centro[1] - th * 0.35], c.numero.to_string(), th * 0.7, 0., Align::Center);
         }
     }
+    crate::camadas_desenho::aplicar(d, &mut o.items);
     o.items
+}
+
+/// A folha como vai para o papel e para os arquivos: sem as camadas marcadas para não imprimir.
+pub fn sheet_impressa(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
+    let mut itens = sheet(d, id, m);
+    crate::camadas_desenho::so_o_que_imprime(d, &mut itens);
+    itens
 }
 
 /// Valores dos campos automáticos da folha (propriedades da origem da primeira vista).
@@ -858,6 +943,11 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
     o.rect([0., 0.], [w, h], Style::Thin);
     // margem de arquivamento à esquerda (ISO 5457); o modelo de folha (B512) pode mudar as quatro
     let modelo = d.modelo_da_folha(sh);
+    // folha importada inteira (B602): ela já traz moldura, marcas e zoneamento
+    if let Some(a) = modelo.and_then(|m| m.arte.as_ref()).filter(|a| a.inteira) {
+        arte_importada(o, a, [0., 0.], fields);
+        return;
+    }
     let mg = modelo.map(|m| m.margens).unwrap_or_default();
     let (l, rr, top, bot) = (mg.esquerda, mg.direita, mg.cima, mg.baixo);
     o.rect([l, bot], [w - rr, h - top], Style::Thick);
@@ -900,7 +990,10 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
         o.rect([l - 4., bot - 4.], [w - rr + 4., h - top + 4.], Style::Thin);
     }
     if let Some(m) = modelo {
-        bloco_do_modelo(o, d, m, [w, h], fields, dir);
+        match &m.arte {
+            Some(a) => arte_importada(o, a, m.origem_da_arte([w, h]), fields),
+            None => bloco_do_modelo(o, d, m, [w, h], fields, dir),
+        }
         return;
     }
     let r = 10.;
@@ -1020,7 +1113,75 @@ fn simbolo_diedro(o: &mut Out, d: &Drawing, sx: f64, sy: f64, sw: f64, k: f64) {
     let ex = sx + sw * if terceiro { 0.28 } else { 0.72 };
     o.line(crate::source::circle([ex, cy], 5. * k), Style::Visible);
     o.line(crate::source::circle([ex, cy], 3. * k), Style::Visible);
-    o.text([sx + sw / 2., sy + 1.2 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
+    o.text([sx + sw / 2., sy + 0.2 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
+}
+
+/// Carimbo ou folha importados (B602): o desenho do arquivo, com a aparência da linha sobre a da
+/// camada, e os valores nos campos ligados.
+fn arte_importada(o: &mut Out, a: &crate::carimbo::Arte, origem: V2, fields: &std::collections::HashMap<String, String>) {
+    use crate::camadas::{Aparencia, TipoTraco};
+    use crate::carimbo::{encaixar_campo, TextoArte, FOLGA};
+    use crate::modelo_folha::Alinhamento;
+    let p = |q: V2| [q[0] + origem[0], q[1] + origem[1]];
+    let ligada = |c: &str| a.camada(c).is_none_or(|k| k.ligada);
+    let da_camada = |c: &str| a.camada(c).map(|k| k.estilo).unwrap_or_default();
+    let alinha = |al: Alinhamento| match al {
+        Alinhamento::Esquerda => Align::Left,
+        Alinhamento::Centro => Align::Center,
+        Alinhamento::Direita => Align::Right,
+    };
+    o.reset(None);
+    for (camada, pts) in a.cheios.iter().filter(|c| ligada(&c.0)) {
+        o.color = da_camada(camada).cor;
+        o.fill(pts.iter().map(|q| p(*q)).collect());
+    }
+    for t in a.tracos.iter().filter(|t| ligada(&t.camada)) {
+        let ap: Aparencia = t.estilo.sobre(&da_camada(&t.camada));
+        o.color = ap.cor;
+        o.width = ap.espessura.filter(|w| *w > 0.);
+        let style = match ap.tipo {
+            Some(TipoTraco::Tracejada) => Style::Hidden,
+            Some(TipoTraco::TracoPonto) => Style::Center,
+            _ => Style::Thin,
+        };
+        o.line(t.pts.iter().map(|q| p(*q)).collect(), style);
+    }
+    o.reset(None);
+    let fixo = |o: &mut Out, t: &TextoArte| {
+        o.tcolor = t.cor;
+        let (s, c) = t.angulo.to_radians().sin_cos();
+        for (i, l) in t.texto.lines().enumerate() {
+            let desce = i as f64 * t.altura * 1.4;
+            o.text(p([t.pos[0] + desce * s, t.pos[1] - desce * c]), l.to_string(), t.altura, t.angulo, alinha(t.alinhar));
+        }
+    };
+    for t in a.textos.iter().filter(|t| ligada(&t.camada)) {
+        fixo(o, t);
+    }
+    for c in &a.campos {
+        if !c.ligado || c.propriedade.is_empty() {
+            if let Some(t) = c.amostra.as_ref().filter(|t| ligada(&t.camada)) {
+                fixo(o, t);
+            }
+            continue;
+        }
+        let e = encaixar_campo(c, &crate::resolve(&c.propriedade, fields));
+        let (lo, hi) = c.caixa;
+        let x = match c.alinhar {
+            Alinhamento::Esquerda => lo[0] + FOLGA,
+            Alinhamento::Centro => (lo[0] + hi[0]) / 2.,
+            Alinhamento::Direita => hi[0] - FOLGA,
+        };
+        let topo = (lo[1] + hi[1]) / 2. + e.alto() / 2.;
+        o.tcolor = c.amostra.as_ref().and_then(|t| t.cor);
+        let antes = o.bold;
+        o.bold = c.negrito;
+        for (i, l) in e.linhas.iter().enumerate() {
+            o.text(p([x, topo - e.altura - i as f64 * e.altura * 1.4]), l.clone(), e.altura, 0., alinha(c.alinhar));
+        }
+        o.bold = antes;
+    }
+    o.reset(None);
 }
 
 /// Bloco de título montado por caixas (B512): contorno grosso, divisórias finas e o conteúdo de cada
@@ -1068,8 +1229,17 @@ fn bloco_do_modelo(o: &mut Out, d: &Drawing, m: &crate::modelo_folha::ModeloFolh
                 let base0 = (lo[1] + util_hi) / 2. + alto / 2. - s;
                 let antes = o.bold;
                 o.bold = cel.negrito;
-                for (i, l) in linhas.iter().enumerate() {
-                    o.text([x, base0 - i as f64 * s * 1.4], l.to_string(), s, 0., al);
+                // nem no menor tamanho coube: quebra ou corta, sem passar da caixa (B602)
+                if s <= 1.4 && (largura(s) > cw - 2.4 || n * s * 1.4 > util_hi - lo[1] - 0.8) {
+                    let e = crate::carimbo::encaixar(&valor, cw - 2.4, util_hi - lo[1] - 0.8, s, s);
+                    let topo = (lo[1] + util_hi) / 2. + e.alto() / 2.;
+                    for (i, l) in e.linhas.iter().enumerate() {
+                        o.text([x, topo - e.altura - i as f64 * e.altura * 1.4], l.clone(), e.altura, 0., al);
+                    }
+                } else {
+                    for (i, l) in linhas.iter().enumerate() {
+                        o.text([x, base0 - i as f64 * s * 1.4], l.to_string(), s, 0., al);
+                    }
                 }
                 o.bold = antes;
             }
@@ -2058,7 +2228,7 @@ pub fn owner_boxes(items: &[Item]) -> Vec<(Id, V2, V2)> {
 fn inspecao(o: &mut Out, desde: usize, th: f64) {
     let Some((pos, w, angle)) = o.items[desde..].iter().find_map(|it| match &it.prim {
         Prim::Text { pos, text, size, angle, align } => {
-            let w = text.chars().count() as f64 * size * 0.55;
+            let w = text_width(text, *size);
             let (s, c) = angle.to_radians().sin_cos();
             // centro do texto ao longo da linha de base
             let desl = match align {

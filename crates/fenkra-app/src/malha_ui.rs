@@ -107,7 +107,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut MeshOp, vars: &
             ui.horizontal(|ui| {
                 ui.add_sized([96., 18.], egui::Label::new(tr("Corpo ferramenta")));
                 let nome = doc.collectors.iter().find(|x| x.id == b.tool).map(|x| x.name.clone()).unwrap_or_default();
-                egui::ComboBox::from_id_salt("malha_ferramenta").selected_text(nome).width(170.).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("malha_ferramenta").selected_text(nome).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
                     for c in &doc.collectors {
                         ui.selectable_value(&mut b.tool, c.id, &c.name);
                     }
@@ -185,7 +185,7 @@ fn conferir(ui: &mut egui::Ui, doc: &Document, me: Id) {
         ui.horizontal(|ui| {
             ui.add_sized([96., 18.], egui::Label::new(tr("Comparar com")));
             let nome = brep.iter().find(|c| c.id == atual).map(|c| c.name.clone()).unwrap_or_default();
-            egui::ComboBox::from_id_salt(("malha_comparar_cb", me)).selected_text(nome).width(170.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt(("malha_comparar_cb", me)).selected_text(nome).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
                 for c in &brep {
                     ui.selectable_value(&mut atual, c.id, &c.name);
                 }

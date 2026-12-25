@@ -13,7 +13,7 @@ use crate::toolbar::{entries, Act, Entry};
 fn abre_dialogo_ou_outro_documento(c: Cmd) -> bool {
     let nome = format!("{c:?}");
     const EXATOS: &[&str] = &["ImportarArquivo", "MeshImport", "StCutList", "StLibrary", "Impressao"];
-    EXATOS.contains(&nome.as_str()) || ["Asm", "Dwg", "Pmi", "Malha"].iter().any(|p| nome.starts_with(p))
+    EXATOS.contains(&nome.as_str()) || ["Asm", "Dwg", "Pmi", "Malha", "Cam"].iter().any(|p| nome.starts_with(p))
 }
 
 fn comandos_da_barra() -> Vec<(&'static str, Cmd)> {

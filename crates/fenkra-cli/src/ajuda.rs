@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! Ajuda por comando: o que faz, os campos, um exemplo que funciona e o passo seguinte. Sai como
+//! texto em `fenkra-cli ajuda COMANDO` e como JSON no comando `ajuda` de `servir` e do MCP.
+
+use crate::{ErroApi, COMANDOS};
+use serde_json::{json, Value};
+
+/// (comando, o que faz, campos, exemplo de `args`, próximo passo)
+type Linha = (&'static str, &'static str, &'static str, &'static str, &'static str);
+
+#[rustfmt::skip]
+pub const AJUDAS: &[Linha] = &[
+    ("versao", "Versão do programa e da API.", "", "{}", "comandos"),
+    ("comandos", "Lista os comandos da sessão.", "", "{}", "ajuda"),
+    ("ajuda", "Explica um comando.", "comando (opcional)", r#"{"comando":"detalhar"}"#, ""),
+    ("nova_peca", "Começa uma peça vazia.", "nome", r#"{"nome":"quadro"}"#, "criar_esboco"),
+    ("abrir", "Abre uma peça da pasta.", "arquivo (.fkx ou .fkp)", r#"{"arquivo":"quadro.fkx"}"#, "arvore"),
+    ("salvar", "Grava a peça.", "arquivo (.fkx ou .fkp), sobrescrever", r#"{"arquivo":"quadro.fkp"}"#, "exportar"),
+    ("exportar", "Exporta pela extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) e dxf ou dwg (chapa planificada). Com montagem em edição e sem peça, ou com montagem=true, exporta a montagem.", "arquivo, sobrescrever, montagem, versao_dwg (2018 ou 2000)", r#"{"arquivo":"quadro.step"}"#, "detalhar"),
+    ("arvore", "Devolve a árvore .fkx da peça.", "", "{}", ""),
+    ("relatorio", "Status de cada item, com o motivo dos erros.", "", "{}", "desfazer"),
+    ("parametros", "Parâmetros da peça e valores.", "", "{}", "definir_parametro"),
+    ("definir_parametro", "Cria ou muda um parâmetro.", "nome, expressao", r#"{"nome":"largura","expressao":"800"}"#, "recalcular"),
+    ("criar_plano", "Plano deslocado para apoiar um esboço.", "deslocamento, base, id, nome", r#"{"base":"XY","deslocamento":"100"}"#, "criar_esboco"),
+    ("criar_esboco", "Esboço com pontos e curvas num plano.", "id, nome, plano, pontos, curvas", r#"{"id":"e1","plano":"XY","pontos":[{"id":"p1","x":0,"y":0},{"id":"p2","x":100,"y":0}],"curvas":[{"id":"c1","geometria":{"tipo":"reta","a":"p1","b":"p2"}}]}"#, "extrudar ou adicionar tipo=membro"),
+    ("adicionar", "Acrescenta qualquer item do formato da árvore: membro, placa_extremidade, aba, parede_chapa, padrao, solda...", "tipo, id, nome e os campos do tipo. Em membro, `designacao` sozinha traz a seção e as cotas do catálogo", r#"{"tipo":"membro","caminhos":[{"esboco":"e1","curva":"c1"}],"designacao":"40x3","familia":"Tubo quadrado"}"#, "soldar"),
+    ("extrudar", "Extrusão de um esboço.", "esboco, operacao, termino", r#"{"esboco":"e1","operacao":"unir","termino":{"tipo":"cego","distancia":"10"}}"#, "furar"),
+    ("furar", "Furos nos pontos de um esboço.", "esboco, diametro, termino, forma", r#"{"esboco":"f1","diametro":"9","termino":{"tipo":"atravessar"}}"#, ""),
+    ("filetar", "Arredonda arestas, dadas por pontos sobre elas.", "raio, arestas", r#"{"raio":"3","arestas":[[0,0,5]]}"#, "selecionar"),
+    ("chanfrar", "Chanfra arestas.", "distancia, arestas", r#"{"distancia":"1","arestas":[[0,0,5]]}"#, "selecionar"),
+    ("definir_chapa", "Espessura, raio e fator K da chapa.", "espessura, raio, fator_k, planificada", r#"{"espessura":"2","raio":"2","fator_k":"0.44"}"#, "adicionar tipo=parede_chapa"),
+    ("soldar", "Cordão de solda de filete entre duas faces que se encontram. Cada face é dada por um ponto sobre ela. Para cordão intermitente, informe comprimento e passo (ou vao).", "faces1, faces2, perna, formato (plano, convexo, concavo), comprimento, passo ou vao, alternado, tangentes, solido, material, folga_max (mm, padrão 1)", r#"{"faces1":[[20,0,250]],"faces2":[[30,30,0]],"perna":"3"}"#, "lista_de_solda"),
+    ("lista_de_solda", "Cordões com perna, comprimento total e comprimento soldado.", "", "{}", "detalhar"),
+    ("lista_de_corte", "Itens estruturais agrupados, com comprimento e ângulos de corte.", "", "{}", "detalhar"),
+    ("biblioteca", "Catálogo de fixadores e de perfis estruturais.", "busca, ou familia e tamanho; furo", r#"{"busca":"M8"}"#, "inserir_da_biblioteca"),
+    ("inserir_da_biblioteca", "Gera o fixador, grava o .fkp e, com montagem aberta, insere.", "familia, tamanho, comprimento, arquivo, id, origem, rotacao", r#"{"familia":"iso4762","tamanho":"M8","comprimento":30}"#, "restringir"),
+    ("nova_montagem", "Começa uma montagem.", "nome", r#"{"nome":"conjunto"}"#, "inserir_componente"),
+    ("inserir_componente", "Insere uma peça .fkp da pasta.", "arquivo, id, nome, origem, rotacao, fixo", r#"{"arquivo":"base.fkp"}"#, "restringir"),
+    ("restringir", "Restrição entre dois componentes.", "tipo, a, b, valor, invertida", r#"{"tipo":"coincidente","a":{"componente":"c1","plano":"XY"},"b":{"componente":"c2","plano":"XY"}}"#, "montagem"),
+    ("mover_componente", "Muda origem e rotação de um componente.", "componente, origem, rotacao", r#"{"componente":"c2","origem":[0,0,10]}"#, "montagem"),
+    ("montagem", "Componentes, restrições e graus de liberdade.", "", "{}", "bom"),
+    ("bom", "Lista de materiais da montagem.", "nivel", "{}", "detalhar"),
+    ("salvar_montagem", "Grava a montagem .fka.", "arquivo, sobrescrever", r#"{"arquivo":"conjunto.fka"}"#, "detalhar"),
+    ("detalhar", "Desenho completo de uma vez: folha, vistas em 1º diedro, cotas, balões, símbolos de solda, tabelas e exportação (pdf, svg, dxf, dwg).", "saida (um caminho ou lista), peca (arquivo; padrão: o que está aberto), formato (A4..A0), escala (\"1:5\"), vistas, corte (vertical ou horizontal), tabelas (materiais, corte, solda, dobras, furos), cotas, solda, baloes, norma (iso, abnt, ansi), nome, sobrescrever, versao_dwg", r#"{"saida":["desenho.pdf","desenho.dxf"]}"#, "salvar_desenho"),
+    ("criar_desenho", "Folha vazia, para montar em passos.", "peca, montagem, formato, escala, norma, nome", r#"{"formato":"A3","escala":"1:5"}"#, "adicionar_vista"),
+    ("adicionar_vista", "Vista na folha.", "vista (frente, superior, lateral, isometrica, corte, planificada), corte (vertical ou horizontal)", r#"{"vista":"frente"}"#, "cotar"),
+    ("cotar", "Cotas gerais e de furos.", "", "{}", "balonar"),
+    ("anotar_solda", "Símbolo de solda de cada cordão.", "", "{}", "adicionar_tabela"),
+    ("balonar", "Balões com o número de item.", "", "{}", "adicionar_tabela"),
+    ("adicionar_tabela", "Tabela na folha.", "tabela (materiais, corte, solda, dobras, furos)", r#"{"tabela":"corte"}"#, "exportar_desenho"),
+    ("desenho", "Estado da folha: escala, cotas, tabelas e conferência de sobreposição.", "", "{}", "exportar_desenho"),
+    ("exportar_desenho", "Grava a folha em pdf, svg, dxf ou dwg (dwg nativo, versão 2018 ou 2000).", "arquivo, sobrescrever, versao_dwg", r#"{"arquivo":"desenho.pdf"}"#, ""),
+    ("salvar_desenho", "Grava o desenho editável .fkd, que o aplicativo abre.", "arquivo, sobrescrever", r#"{"arquivo":"desenho.fkd"}"#, ""),
+    ("desfazer", "Desfaz o último comando.", "", "{}", ""),
+    ("recalcular", "Reconstrói a peça e traz status, volume e caixa.", "", "{}", "medir"),
+    ("medir", "Volume, área, centroide, inércia e caixa.", "", "{}", ""),
+    ("ver", "Imagem PNG da peça.", "saida, vista, corte, zoom, largura, altura", r#"{"saida":"peca.png","vista":"todas"}"#, ""),
+    ("selecionar", "Faces ou arestas por lado, tipo e raio; devolve pontos.", "alvo (faces ou arestas), lado, tipo, raio", r#"{"alvo":"faces","lado":"+Z"}"#, "soldar ou filetar"),
+    ("topologia", "Faces, cilindros, planos e caixa de um arquivo.", "arquivo, secoes", r#"{"arquivo":"quadro.step","secoes":["caixa"]}"#, ""),
+    ("features", "Features inferidas de um arquivo.", "arquivo", r#"{"arquivo":"peca.step"}"#, ""),
+    ("comparar", "Similaridade entre a peça e um alvo.", "alvo, arquivo, exato", r#"{"alvo":"original.step"}"#, ""),
+    ("verificar", "Requisitos da peça, um resultado por requisito.", "requisitos", r#"{"requisitos":[{"nome":"leve","tipo":"massa","max":10}]}"#, ""),
+    ("reproduzir", "Refaz uma sequência de comandos gravada.", "arquivo (.jsonl)", r#"{"arquivo":"comandos/sessao-001.jsonl"}"#, "salvar"),
+    ("registro", "Comandos registrados na sessão.", "", "{}", "reproduzir"),
+];
+
+fn linha(nome: &str) -> Option<&'static Linha> {
+    AJUDAS.iter().find(|l| l.0 == nome)
+}
+
+/// "comando 'exportr' não existe; " + o que fazer.
+pub fn parecidos(nome: &str) -> String {
+    let perto: Vec<&str> = COMANDOS.iter().copied().filter(|c| c.contains(nome) || nome.contains(c) || distancia(c, nome) <= 2).collect();
+    if perto.is_empty() {
+        "veja `comandos` ou `ajuda`".into()
+    } else {
+        format!("quis dizer {}? Veja `ajuda`", perto.join(" ou "))
+    }
+}
+
+/// Distância de edição, para sugerir o comando certo.
+fn distancia(a: &str, b: &str) -> usize {
+    let b: Vec<char> = b.chars().collect();
+    let mut linha: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.chars().enumerate() {
+        let mut diagonal = linha[0];
+        linha[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            let troca = diagonal + usize::from(ca != *cb);
+            diagonal = linha[j + 1];
+            linha[j + 1] = troca.min(linha[j] + 1).min(diagonal + 1);
+        }
+    }
+    linha[b.len()]
+}
+
+pub(crate) fn comando(nome: Option<&str>) -> Result<Value, ErroApi> {
+    let Some(nome) = nome else {
+        let lista: Vec<Value> = AJUDAS.iter().map(|l| json!({ "comando": l.0, "faz": l.1 })).collect();
+        return Ok(json!({ "comandos": lista, "exemplos_prontos": "exemplos/cli/" }));
+    };
+    let l = linha(nome).ok_or_else(|| ErroApi::novo("comando_desconhecido", format!("comando '{nome}' não existe; {}", parecidos(nome))))?;
+    let args: Value = serde_json::from_str(l.3).unwrap_or_default();
+    Ok(json!({ "comando": l.0, "faz": l.1, "campos": l.2, "exemplo": { "comando": l.0, "args": args }, "depois": l.4 }))
+}
+
+/// A ajuda de um comando em texto, para o terminal. `None` se o comando não existe.
+pub fn texto(nome: &str) -> Option<String> {
+    let l = linha(nome)?;
+    let mut t = format!("{}: {}\n", l.0, l.1);
+    if !l.2.is_empty() {
+        t += &format!("\ncampos: {}\n", l.2);
+    }
+    t += &format!("\nexemplo (uma linha em `fenkra-cli --pasta DIR servir`):\n  {{\"comando\":\"{}\",\"args\":{}}}\n", l.0, l.3);
+    if nome == "detalhar" {
+        t += "\nnuma linha de comando:\n  fenkra-cli --pasta DIR detalhar quadro.fkp --saida desenho.pdf --saida desenho.dxf\n  opções: --formato A3 --escala 1:5 --vistas frente,superior,isometrica --tabelas corte,solda --corte vertical --norma abnt\n";
+    }
+    if !l.4.is_empty() {
+        t += &format!("\ndepois: {}\n", l.4);
+    }
+    Some(t)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn todo_comando_tem_ajuda_com_exemplo_valido() {
+        for c in COMANDOS {
+            let l = linha(c).unwrap_or_else(|| panic!("falta a ajuda de {c}"));
+            assert!(serde_json::from_str::<Value>(l.3).is_ok_and(|v| v.is_object()), "exemplo de {c}");
+        }
+        assert_eq!(AJUDAS.len(), COMANDOS.len());
+        assert!(parecidos("exportr").contains("exportar"));
+    }
+}

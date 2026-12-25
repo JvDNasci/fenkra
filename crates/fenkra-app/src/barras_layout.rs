@@ -208,7 +208,7 @@ impl Settings {
     /// Nome da barra para a tela.
     pub fn nome_da_barra(&self, b: Barra) -> String {
         match b {
-            Barra::Grupo(g) => g.label().to_string(),
+            Barra::Grupo(g) => self.nome_do_grupo(g),
             Barra::Minha(i) => self.custom.groups.get(i).map(|c| c.name.clone()).unwrap_or_default(),
         }
     }
@@ -236,7 +236,7 @@ impl Settings {
         self.limpar_layout_vazio();
     }
 
-    fn limpar_layout_vazio(&mut self) {
+    pub(crate) fn limpar_layout_vazio(&mut self) {
         self.barras.retain(|l| !l.barras.is_empty() || l.tamanhos != TamPaineis::default());
     }
 
@@ -303,7 +303,13 @@ impl Settings {
 
     /// Todas as barras da bancada (abertas e fechadas): o que o menu Janela lista.
     pub fn barras_da_bancada(&self, sketching: bool) -> Vec<Barra> {
-        let comandos = if sketching { crate::organizacao::DO_SKETCH.to_vec() } else { crate::organizacao::ordem(self.bench) };
+        // B597: a aba própria mostra só os grupos e as caixas escolhidos
+        let propria = if sketching { None } else { self.minha_ativa() };
+        let comandos = match propria {
+            _ if sketching => crate::organizacao::DO_SKETCH.to_vec(),
+            Some(m) => m.grupos.iter().filter_map(|k| if let ChaveBarra::Grupo(g) = k { Some(*g) } else { None }).collect(),
+            None => crate::organizacao::ordem(self.bench),
+        };
         // B547: a barra de propriedades gráficas fica também no sketch (lá ela pinta item a item)
         let navegacao = [Group::Vista, Group::Selecao, Group::Propriedades].into_iter().filter(|g| match g {
             Group::Vista => sketching || g.in_bench(self.bench),
@@ -311,7 +317,8 @@ impl Settings {
             _ => !sketching && g.in_bench(self.bench),
         });
         let mut v: Vec<Barra> = comandos.into_iter().filter(|g| !g.de_navegacao()).chain(navegacao).map(Barra::Grupo).collect();
-        v.extend(self.custom.groups.iter().enumerate().filter(|(_, c)| c.sketch == sketching).map(|(i, _)| Barra::Minha(i)));
+        let escolhida = |nome: &str| propria.is_none_or(|m| m.grupos.iter().any(|k| *k == ChaveBarra::Minha(nome.into())));
+        v.extend(self.custom.groups.iter().enumerate().filter(|(_, c)| c.sketch == sketching && escolhida(&c.name)).map(|(i, _)| Barra::Minha(i)));
         v
     }
 

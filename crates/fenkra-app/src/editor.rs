@@ -157,6 +157,15 @@ pub(crate) fn dica_do_campo(ui: &mut egui::Ui, rotulo_pt: &str, unit: &str) {
     }
 }
 
+/// Campos em que o vazio quer dizer "automático", com o valor que o cálculo usa.
+pub(crate) fn automatico(rotulo: &str) -> Option<&'static str> {
+    match rotulo {
+        "Profundidade da rosca" => Some("= furo − folga"),
+        "Ângulo de início" => Some("= 0°"),
+        _ => None,
+    }
+}
+
 pub(crate) fn expr(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Vars, unit: &str) {
     expr_lim(ui, label, s, vars, unit, None)
 }
@@ -168,7 +177,9 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
     let label = tr(label);
     ui.horizontal(|ui| {
         let icon = param_icon(label);
-        let lr = ui.add_sized([118., 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).truncate().sense(egui::Sense::click_and_drag()));
+        // B601: o nome do campo usa o que sobra do painel; só corta se o painel for estreitado
+        let largura = (crate::ui_ext::sobra(ui) - 180.).clamp(118., 190.);
+        let lr = ui.add_sized([largura, 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).truncate().sense(egui::Sense::click_and_drag()));
         // valor ao abrir o campo: o duplo clique no rótulo e o menu do campo voltam a ele
         let ini_id = lr.id.with("valor_inicial");
         let inicial: String = ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(ini_id, || s.clone()).clone());
@@ -198,13 +209,19 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             (Err(_), Some(v)) => Ok(v),
             (r, _) => r,
         };
-        let bad = r.is_err();
+        // B601: vazio que significa automático não é erro
+        let auto = if s.trim().is_empty() { automatico(rotulo_pt) } else { None };
+        let bad = r.is_err() && auto.is_none();
         // fora da faixa válida (B31): vermelho e o limite escrito
         let fora = match (&r, lim) {
             (Ok(v), Some((a, b))) => *v < a - 1e-9 || *v > b + 1e-9,
             _ => false,
         };
-        let mut te = egui::TextEdit::singleline(s).desired_width(110.);
+        // B601: o campo cede largura para a unidade não sair do painel estreito
+        let mut te = egui::TextEdit::singleline(s).desired_width((crate::ui_ext::sobra(ui) - 46.).clamp(40., 110.));
+        if auto.is_some() {
+            te = te.hint_text(tr("automático"));
+        }
         if bad || fora {
             te = te.text_color(crate::theme::st_err());
         }
@@ -248,10 +265,15 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             Ok(_) => {
                 ui.label(RichText::new(unit).weak());
             }
-            Err(e) => {
-                resp.on_hover_text(e.to_string());
-                ui.label(RichText::new(tr("⚠")).color(crate::theme::st_err()));
-            }
+            Err(e) => match auto {
+                Some(valor) => {
+                    ui.label(RichText::new(tr(valor)).weak());
+                }
+                None => {
+                    resp.on_hover_text(e.to_string());
+                    ui.label(RichText::new(tr("⚠")).color(crate::theme::st_err()));
+                }
+            },
         }
         if let (true, Some((a, b))) = (fora, lim) {
             let faixa = if b.is_finite() { format!("{} {} {} {} {unit}", tr("válido de"), fmt(a), tr("até"), fmt(b)) } else { format!("{} {} {unit}", tr("válido a partir de"), fmt(a)) };
@@ -502,7 +524,7 @@ pub(crate) fn status_chip(ui: &mut egui::Ui, txt: &str, col: Color32) {
 pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut PlaneRef, exclude: Option<Id>) {
     // sem o próprio elemento e sem quem depende dele (evita ciclos)
     let deps = exclude.map(|x| doc.dependents(x)).unwrap_or_default();
-    egui::ComboBox::from_id_salt(id).selected_text(plane_ref_name(doc, p)).width(150.).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(plane_ref_name(doc, p)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
         for o in [OriginPlane::XY, OriginPlane::XZ, OriginPlane::YZ] {
             ui.selectable_value(p, PlaneRef::Origin(o), format!("Origem · {}", plane_name(o)));
         }
@@ -514,7 +536,7 @@ pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut P
 
 fn sketch_combo(ui: &mut egui::Ui, id: &str, doc: &Document, before: usize, s: &mut Id) {
     let text = profile_text(doc, *s);
-    egui::ComboBox::from_id_salt(id).selected_text(text).width(200.).show_ui(ui, |ui| profile_options(ui, doc, before, s));
+    egui::ComboBox::from_id_salt(id).selected_text(text).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| profile_options(ui, doc, before, s));
 }
 
 /// Nome do perfil escolhido (sketch ou curva do wireframe), em laranja quando falta escolher.
@@ -592,6 +614,17 @@ pub(crate) fn extent_ui(ui: &mut egui::Ui, _id: &str, e: &mut Extent, vars: &Var
         Extent::Blind(d) | Extent::Symmetric(d) | Extent::TwoSides(d, _) => d.clone(),
         _ => "20".into(),
     };
+    // B601: o valor principal vem antes das oito variantes de término
+    let com_valor = matches!(e, Extent::Blind(_) | Extent::Symmetric(_) | Extent::TwoSides(..));
+    match e {
+        Extent::Blind(d) => expr(ui, "Distância", d, vars, "mm"),
+        Extent::Symmetric(d) => expr(ui, "Total", d, vars, "mm"),
+        Extent::TwoSides(a, b) => {
+            expr(ui, "Sentido 1", a, vars, "mm");
+            expr(ui, "Sentido 2", b, vars, "mm");
+        }
+        _ => {}
+    }
     ui.label(RichText::new(tr("Término")).weak());
     let info = |n: &str| match n {
         "Cego" => ("ext_cego", "Distância fixa a partir do plano do sketch"),
@@ -626,11 +659,11 @@ pub(crate) fn extent_ui(ui: &mut egui::Ui, _id: &str, e: &mut Extent, vars: &Var
         }
     }
     match e {
-        Extent::Blind(d) => expr(ui, "Distância", d, vars, "mm"),
-        Extent::Symmetric(d) => expr(ui, "Total", d, vars, "mm"),
-        Extent::TwoSides(a, b) => {
-            expr(ui, "Sentido 1", a, vars, "mm");
-            expr(ui, "Sentido 2", b, vars, "mm");
+        // já escritos acima; trocado o término neste quadro, o campo aparece no seguinte
+        Extent::Blind(_) | Extent::Symmetric(_) | Extent::TwoSides(..) => {
+            if !com_valor {
+                ui.ctx().request_repaint();
+            }
         }
         Extent::ThroughAll => {
             ui.label(RichText::new(tr("atravessa todo o corpo de destino")).weak().small());
@@ -763,16 +796,16 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
     match sel {
         Sel::None => {
             if app.settings.bench == crate::settings::Bench::Chapa {
-                ui.heading(tr("Chapa metálica"));
+                crate::theme::titulo_de_painel(ui, tr("Chapa metálica"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("▭ Parâmetros (espessura, raio, fator K) → sketch → Parede base → abas, bainhas, joggles, estampos e furos flangeados nas arestas e faces. Dobrar/Desdobrar alterna com o planificado.")).weak());
             } else if app.settings.bench == crate::settings::Bench::FormaLivre {
-                ui.heading(tr("Forma livre"));
+                crate::theme::titulo_de_painel(ui, tr("Forma livre"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("Escolha uma primitiva e arraste no plano. Depois clique num nó, aresta ou face e puxe as setas: a superfície lisa acompanha a gaiola.")).weak());
             } else if app.settings.bench == crate::settings::Bench::Superficies {
-                ui.heading(tr("Superfícies"));
+                crate::theme::titulo_de_painel(ui, tr("Superfícies"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("Wireframe (Referências) → superfícies → operações → Volume para virar sólido. As superfícies ficam na pasta de geometria e servem de entrada para os comandos de sólido.")).weak());
             } else {
-                ui.heading(tr("Modelagem Sólida"));
+                crate::theme::titulo_de_painel(ui, tr("Modelagem Sólida"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("Escolha um comando na barra ou clique num plano/face na viewport.")).weak());
             }
             ui.add_space(6.);
@@ -781,7 +814,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
         }
 
         Sel::Part => {
-            ui.heading(tr("Peça"));
+            crate::theme::titulo_de_painel(ui, tr("Peça"), egui::TextStyle::Heading);
             ui.horizontal(|ui| {
                 ui.add_sized([96., 18.], egui::Label::new(tr("Nome")));
                 ui.text_edit_singleline(&mut doc.name);
@@ -1238,27 +1271,12 @@ fn aplicar_acao(app: &mut App, sess_act: Option<u8>, sel: Sel) {
 
 /// Barra do comando aberto: Concluir (Enter), Cancelar (Esc, só em edição) e Excluir.
 fn command_bar(ui: &mut egui::Ui, editing: bool, continuar: bool, act: &mut Option<u8>) {
-    egui::Frame::NONE.fill(ui.visuals().faint_bg_color).inner_margin(6.).corner_radius(6.).show(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            if ui.add(egui::Button::new(RichText::new(tr("✔ Concluir")).strong()).min_size(egui::vec2(100., 28.))).on_hover_text(tr("Enter")).clicked() {
-                *act = Some(0);
-            }
-            // B20: repete o comando com os mesmos valores para a próxima escolha
-            if continuar
-                && ui
-                    .add(egui::Button::new(tr("↻ Aplicar e continuar")).min_size(egui::vec2(90., 28.)))
-                    .on_hover_text(tr("Conclui este comando e abre outro igual, com os mesmos valores, para a próxima escolha.  Ctrl+Enter"))
-                    .clicked()
-            {
-                *act = Some(4);
-            }
-            if editing && ui.add(egui::Button::new(tr("✖ Cancelar")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Esc")).clicked() {
-                *act = Some(1);
-            }
-            if ui.add(egui::Button::new(tr("🗑 Excluir")).min_size(egui::vec2(80., 28.))).on_hover_text(tr("Del")).clicked() {
-                *act = Some(3);
-            }
-        });
+    use crate::barra_comando::Acao;
+    *act = crate::barra_comando::desenhar(ui, editing, continuar).map(|a| match a {
+        Acao::Concluir => 0,
+        Acao::Cancelar => 1,
+        Acao::Excluir => 3,
+        Acao::Continuar => 4,
     });
 }
 
@@ -1315,7 +1333,7 @@ pub(crate) fn color_table(ui: &mut egui::Ui, id: &str, color: &mut [u8; 3]) {
     };
     ui.horizontal(|ui| {
         ui.add_sized([96., 18.], egui::Label::new(tr("Tabela")));
-        egui::ComboBox::from_id_salt((id, "tabela_cores")).selected_text(name_of(*color).unwrap_or_else(|| tr("— escolher —").to_string())).width(170.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt((id, "tabela_cores")).selected_text(name_of(*color).unwrap_or_else(|| tr("— escolher —").to_string())).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
             let swatch = |ui: &mut egui::Ui, n: &str, c: [u8; 3], cur: &mut [u8; 3]| {
                 ui.horizontal_wrapped(|ui| {
                     let (r, _) = ui.allocate_exact_size(egui::vec2(14., 14.), egui::Sense::hover());
@@ -1626,7 +1644,7 @@ fn feature_ui(
                 AxisRef::Face { .. } | AxisRef::Edge { .. } => crate::ref_nome::eixo(doc, a),
                 AxisRef::Planes { .. } => tr("Interseção de planos").to_string(),
             };
-            egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(&r.axis)).width(200.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(&r.axis)).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| {
                 for a in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
                     ui.selectable_value(&mut r.axis, AxisRef::Origin(a), axis_name(&AxisRef::Origin(a)));
                 }
@@ -1880,7 +1898,7 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
     section(ui, "Medida");
     ui.horizontal(|ui| {
         ui.add_sized([60., 18.], egui::Label::new(tr("Norma")));
-        egui::ComboBox::from_id_salt("norma_rosca").selected_text(norma.clone()).width(190.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("norma_rosca").selected_text(norma.clone()).width(crate::ui_ext::largura_lista(ui, 190.)).truncate().show_ui(ui, |ui| {
             for s in hardware::STANDARDS {
                 if ui.selectable_label(norma == s, s).clicked() && norma != s {
                     norma = s.to_string();
@@ -1891,7 +1909,7 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
     });
     ui.horizontal(|ui| {
         ui.add_sized([60., 18.], egui::Label::new(tr("Tamanho")));
-        egui::ComboBox::from_id_salt("tam_rosca").selected_text(size.clone()).width(190.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("tam_rosca").selected_text(size.clone()).width(crate::ui_ext::largura_lista(ui, 190.)).truncate().show_ui(ui, |ui| {
             for t in hardware::threads_of(&norma) {
                 ui.selectable_value(&mut size, t.name.to_string(), t.name);
             }

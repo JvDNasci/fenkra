@@ -149,6 +149,7 @@ pub use chapa_laco::{descreve_laco, laco_de_malha, recuos_extensao, LacoDesc};
 pub mod planificada;
 pub mod motores;
 pub mod nesting;
+pub mod cam_geo;
 pub mod chapa_dobra_sim;
 pub use chapa_flat::{passos_planificados, PassoPlanificado};
 pub mod st_frames;
@@ -838,13 +839,13 @@ pub struct EixoDobra {
 }
 
 impl BendLine {
-    /// Rótulo para a planificação ("↑ 90° R2").
+    /// Rótulo para a planificação ("P/ CIMA 90° R2"): só texto, a fonte do PDF não tem setas.
     pub fn label(&self) -> String {
         let f = |v: f64| {
             let s = format!("{v:.1}");
             s.trim_end_matches('0').trim_end_matches('.').replace('.', ",")
         };
-        format!("{} {}° R{}", if self.up { "↑" } else { "↓" }, f(self.angle), f(self.radius))
+        format!("{} {}° R{}", if self.up { "P/ CIMA" } else { "P/ BAIXO" }, f(self.angle), f(self.radius))
     }
 }
 
@@ -6969,7 +6970,7 @@ impl Ctx<'_> {
                     let aviso = chapa_aba_diag::diagnosticar(&pts, n, out, r, sp.t, ba + len).aviso(ba);
                     let a = ang.to_radians();
                     let alt = len + r + sp.t;
-                    let mut viz = previa_leve::PreviaViz { feature: f.id, arestas: vec![], valor: alt, chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![] };
+                    let mut viz = previa_leve::PreviaViz { feature: f.id, arestas: vec![], valor: alt, chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![], triangulos: vec![] };
                     let topo: Vec<V3> = (0..pts.len())
                         .map(|i| {
                             let tg = geo3d::unit(geo3d::sub(pts[(i + 1).min(pts.len() - 1)], pts[i.saturating_sub(1)])).unwrap_or(tan);
@@ -8958,6 +8959,63 @@ thread_local! {
     static MEMBER_LOG: RefCell<Option<Vec<MemberSolid>>> = const { RefCell::new(None) };
 }
 
+/// Quantos documentos a memória guarda de uma vez (as peças de uma montagem em desenho).
+const DOCS_LEMBRADOS: usize = 8;
+
+#[derive(Default)]
+struct Lembranca {
+    membros: Vec<(Document, Vec<MemberSolid>)>,
+    cordoes: Vec<(Document, Vec<st_solda::CordaoCalculado>)>,
+}
+
+thread_local! {
+    static LEMBRANCA: RefCell<Option<Lembranca>> = const { RefCell::new(None) };
+}
+
+/// Enquanto viver, as consultas à estrutura (membros e cordões) de um documento igual não refazem a
+/// peça. Só para uma operação fechada, como gerar um desenho: arquivo externo que mude nesse meio
+/// tempo não é relido.
+#[must_use]
+pub struct MemoriaDaEstrutura {
+    dona: bool,
+}
+
+pub fn lembrar_estrutura() -> MemoriaDaEstrutura {
+    LEMBRANCA.with(|l| {
+        let mut l = l.borrow_mut();
+        let dona = l.is_none();
+        l.get_or_insert_with(Default::default);
+        MemoriaDaEstrutura { dona }
+    })
+}
+
+impl Drop for MemoriaDaEstrutura {
+    fn drop(&mut self) {
+        if self.dona {
+            LEMBRANCA.with(|l| l.borrow_mut().take());
+        }
+    }
+}
+
+/// Resposta guardada para `doc`, ou `calcula`, guardando se houver memória aberta.
+fn lembrado<T: Clone>(doc: &Document, lista: fn(&mut Lembranca) -> &mut Vec<(Document, Vec<T>)>, calcula: impl FnOnce() -> Vec<T>) -> Vec<T> {
+    let achado = LEMBRANCA.with(|l| l.borrow_mut().as_mut().and_then(|l| lista(l).iter().find(|(d, _)| d == doc).map(|x| x.1.clone())));
+    if let Some(v) = achado {
+        return v;
+    }
+    let v = calcula();
+    LEMBRANCA.with(|l| {
+        if let Some(l) = l.borrow_mut().as_mut() {
+            let itens = lista(l);
+            if itens.len() == DOCS_LEMBRADOS {
+                itens.remove(0);
+            }
+            itens.push((doc.clone(), v.clone()));
+        }
+    });
+    v
+}
+
 fn logging_members() -> bool {
     MEMBER_LOG.with(|l| l.borrow().is_some())
 }
@@ -9133,9 +9191,11 @@ pub fn structural_members(doc: &Document) -> Vec<MemberSolid> {
     if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_))) {
         return vec![];
     }
-    MEMBER_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
-    let _ = final_shape(doc);
-    MEMBER_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    lembrado(doc, |l| &mut l.membros, || {
+        MEMBER_LOG.with(|l| *l.borrow_mut() = Some(vec![]));
+        let _ = final_shape(doc);
+        MEMBER_LOG.with(|l| l.borrow_mut().take()).unwrap_or_default()
+    })
 }
 
 /// Agrupa os sólidos de mesma assinatura; o número do item segue a ordem de perfil e comprimento.
@@ -9162,14 +9222,49 @@ pub fn structural_groups(doc: &Document) -> Vec<StructGroup> {
     group_members(&structural_members(doc))
 }
 
+/// Lista de corte com as barras iguais juntas e numeradas em sequência. Numa seção simétrica, a
+/// barra com pelo menos uma ponta reta é a mesma peça virada: (0°, 45°) e (45°, 0°) são uma linha só.
+/// Com as duas pontas inclinadas não se junta (trapézio e paralelogramo têm os mesmos ângulos).
+pub fn linhas_de_corte(doc: &Document) -> Vec<CutRow> {
+    use fenkra_core::SectionKind as S;
+    let simetrica = |id: Id| {
+        matches!(doc.feature(id).map(|f| &f.kind), Some(FeatureKind::StructMember(m)) if matches!(m.kind, S::TuboQuadrado | S::TuboRetangular | S::TuboRedondo | S::BarraChata | S::BarraRedonda | S::BarraQuadrada))
+    };
+    let mut out: Vec<CutRow> = vec![];
+    for r in cut_list(doc) {
+        let igual = out.iter_mut().find(|x| {
+            let (Some(a), Some(b), Some(c), Some(d)) = (x.angle1, x.angle2, r.angle1, r.angle2) else { return false };
+            let virada = (a - d).abs() < 0.05 && (b - c).abs() < 0.05;
+            let direta = (a - c).abs() < 0.05 && (b - d).abs() < 0.05;
+            x.tubo.is_none() && r.tubo.is_none() && !x.encaixe1 && !x.encaixe2 && !r.encaixe1 && !r.encaixe2
+                && simetrica(x.feature) && simetrica(r.feature)
+                && (direta || virada) && a.min(b) < 0.05
+                && x.designation == r.designation && x.material == r.material && x.bars == r.bars
+                && (x.length - r.length).abs() < 0.05 && (x.long - r.long).abs() < 0.15
+        });
+        match igual {
+            Some(x) => {
+                x.count += r.count;
+                x.members.extend(r.members);
+            }
+            None => out.push(r),
+        }
+    }
+    for (i, r) in out.iter_mut().filter(|r| r.item > 0).enumerate() {
+        r.item = i + 1;
+    }
+    out
+}
+
 /// Centro, no espaço da peça, do primeiro membro de cada item da lista de corte (âncora dos balões).
 pub fn item_centers(doc: &Document) -> Vec<(usize, V3)> {
     let groups = structural_groups(doc);
-    cut_list(doc)
+    linhas_de_corte(doc)
         .iter()
         .filter(|r| r.item > 0)
         .filter_map(|r| {
-            let g = groups.iter().find(|g| g.item == r.item)?;
+            let m = r.members.first()?;
+            let g = groups.iter().find(|g| g.members.iter().any(|x| (x.feature, x.index) == *m))?;
             let (lo, hi) = g.shape.bbox()?;
             let c = [0, 1, 2].map(|i| (lo[i] + hi[i]) / 2.);
             let f = &g.members.first()?.frame;
@@ -9616,7 +9711,7 @@ pub struct BendRow {
     pub deduction: f64,
     /// posição da dobra no mapa (1, 2, 3...): a mesma ordem das linhas de dobra da vista
     pub ordem: usize,
-    /// etiqueta da vista ("↑ 90° R2"), igual à que a planificada mostra sobre a linha
+    /// etiqueta da vista ("P/ CIMA 90° R2"), igual à que a planificada mostra sobre a linha
     pub rotulo: String,
 }
 
@@ -10158,6 +10253,22 @@ mod tests {
             m.joints.push(StructJoint { mine: 1, other: f, other_path: 0, mode: CornerMode::Aparar, first: false, gap: None, bend: None, fit: None });
         }
         let gs2 = structural_groups(&d);
+        {
+            // a memória responde igual, não mistura documentos e some com a guarda
+            let fora = lembrar_estrutura();
+            let assina = |d: &Document| structural_members(d).iter().map(|m| (m.index, m.signature.clone())).collect::<Vec<_>>();
+            let livre = assina(&d);
+            assert_eq!(assina(&d), livre);
+            drop(lembrar_estrutura());
+            assert!(LEMBRANCA.with(|l| l.borrow().as_ref().is_some_and(|l| l.membros.len() == 1)), "a guarda de dentro não apaga");
+            let mut outro = d.clone();
+            outro.props.material = "outro material".into();
+            let _ = structural_members(&outro);
+            assert!(LEMBRANCA.with(|l| l.borrow().as_ref().is_some_and(|l| l.membros.len() == 2)));
+            drop(fora);
+            assert!(LEMBRANCA.with(|l| l.borrow().is_none()));
+            assert_eq!(assina(&d), livre);
+        }
         assert!(gs2.len() > 2, "pontas diferentes separam os grupos: {}", gs2.len());
         assert!(cut_list(&d).len() > 2);
         assert_eq!(gs2.iter().map(|g| g.members.len()).sum::<usize>(), 4);

@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "sim_peso",
+  "caso": "sim_peso",
+  "tema": "Escuro",
+  "camera": [
+    -50,
+    24,
+    250,
+    64,
+    -17,
+    45
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    320,
+    180,
+    540,
+    330
+  ],
+  "fps": 12,
+  "duracao": 3.5,
+  "animacoes": [
+    {
+      "campo": "/andamento",
+      "de": 0,
+      "ate": 1,
+      "t0": 0.2,
+      "t1": 3.0
+    }
+  ]
+}

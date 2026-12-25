@@ -256,7 +256,7 @@ fn grafico(ui: &mut egui::Ui, titulo: &str, unidade: &str, pts: &[(f64, f64)], t
     let p = ui.painter_at(r);
     let vis = ui.visuals();
     p.rect_filled(r, 4., vis.extreme_bg_color);
-    let fonte = egui::FontId::proportional(10.);
+    let fonte = egui::FontId::proportional(11.);
     let texto = vis.weak_text_color();
     let grade = egui::Stroke::new(0.5, vis.widgets.noninteractive.bg_stroke.color);
     // área do traço: margem à esquerda para os valores e embaixo para o tempo

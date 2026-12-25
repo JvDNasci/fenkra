@@ -9,6 +9,7 @@
 //! editar altera o objeto no lugar e as referências apontam para o `Id`, nunca para posições.
 
 pub mod aba_unif;
+pub mod cam;
 pub mod campo_dados;
 pub mod arvore_nivel;
 pub mod arvore_soltura;
@@ -18,6 +19,7 @@ pub mod configuracoes;
 pub mod doc;
 pub mod edicao_direta;
 pub mod estilo_chapa;
+pub mod estudo;
 pub mod expr;
 pub mod formato;
 pub mod macros;
@@ -43,6 +45,8 @@ pub mod qualidade;
 pub mod regras;
 pub mod regra_plastica;
 pub mod recurso_plastico;
+pub mod linhas_cfg;
+pub mod render_cfg;
 pub mod requisitos;
 pub mod sketch;
 pub mod spline;

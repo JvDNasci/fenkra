@@ -89,7 +89,7 @@ pub fn seletor(ui: &mut egui::Ui, fams: &[Family], m: &mut StructMember) {
     }
     ui.horizontal(|ui| {
         ui.add_sized([96., 18.], egui::Label::new(tr("Norma")));
-        egui::ComboBox::from_id_salt("st_norma_cb").selected_text(tr(&norma)).width(180.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("st_norma_cb").selected_text(tr(&norma)).width(crate::ui_ext::largura_lista(ui, 180.)).truncate().show_ui(ui, |ui| {
             for n in &lista {
                 if ui.selectable_label(*n == norma, tr(n)).clicked() {
                     norma = n.clone();
@@ -104,7 +104,7 @@ pub fn seletor(ui: &mut egui::Ui, fams: &[Family], m: &mut StructMember) {
     let da_norma: Vec<&Family> = fams.iter().filter(|f| f.norm == norma).collect();
     ui.horizontal(|ui| {
         ui.add_sized([96., 18.], egui::Label::new(tr("Tipo")));
-        egui::ComboBox::from_id_salt("st_fam").selected_text(&m.family).width(180.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("st_fam").selected_text(&m.family).width(crate::ui_ext::largura_lista(ui, 180.)).truncate().show_ui(ui, |ui| {
             for f in &da_norma {
                 if ui.selectable_label(f.name == m.family, &f.name).clicked() && f.name != m.family {
                     escolher(m, f, 0);
@@ -116,18 +116,24 @@ pub fn seletor(ui: &mut egui::Ui, fams: &[Family], m: &mut StructMember) {
     ui.label(RichText::new(tr("Tamanho")).small());
     let escala = escala_da_familia(f);
     egui::ScrollArea::vertical().id_salt("st_tamanhos").max_height(150.).show(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            for (i, (n, d)) in f.sizes.iter().enumerate() {
-                ui.vertical(|ui| {
-                    ui.set_width(52.);
-                    let r = miniatura(ui, f.kind, d, escala, 48., *n == m.designation);
-                    ui.label(RichText::new(n).small());
-                    if r.on_hover_text(format!("{} · {}", f.name, n)).clicked() {
-                        escolher(m, f, i);
-                    }
-                });
-            }
-        });
+        // colunas contadas: a quebra automática só percebe a falta de espaço depois de desenhar a
+        // miniatura, e a última de cada linha passava da borda e alargava o painel inteiro
+        let vao = ui.spacing().item_spacing.x;
+        let colunas = (((crate::ui_ext::sobra(ui) - 8. + vao) / (52. + vao)).floor() as usize).max(1);
+        for (l, linha) in f.sizes.chunks(colunas).enumerate() {
+            ui.horizontal_top(|ui| {
+                for (k, (n, d)) in linha.iter().enumerate() {
+                    ui.vertical(|ui| {
+                        ui.set_width(52.);
+                        let r = miniatura(ui, f.kind, d, escala, 48., *n == m.designation);
+                        ui.label(RichText::new(n).small());
+                        if r.on_hover_text(format!("{} · {}", f.name, n)).clicked() {
+                            escolher(m, f, l * colunas + k);
+                        }
+                    });
+                }
+            });
+        }
     });
 }
 

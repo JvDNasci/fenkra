@@ -292,6 +292,9 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
             Modo::Ambiente => ambiente(ui, &mut c, tema),
             Modo::Aparencias => aparencias(ui, &mut c, alvo.as_ref().map(|a| a.0), &mut e.preset),
         }
+        if ui.button(RichText::new(tr("Render: imagem e filme")).strong()).on_hover_text(tr("Fotografa e filma com luz de estúdio, materiais físicos e câmera.")).clicked() {
+            crate::render_ui::abrir();
+        }
         // 4. avançado
         ui.add_space(4.);
         egui::CollapsingHeader::new(tr("Avançado")).id_salt("cena_avancado").show(ui, |ui| {

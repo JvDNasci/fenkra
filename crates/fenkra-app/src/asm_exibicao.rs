@@ -59,7 +59,7 @@ fn v3(p: V3) -> Vec3 {
 }
 
 /// Centro de cada peça montada. Peça sem malha carregada usa a origem dela.
-fn centros(st: &AsmState) -> HashMap<Id, V3> {
+pub(crate) fn centros(st: &AsmState) -> HashMap<Id, V3> {
     let mut c = crate::asm_ui::centers(st);
     for n in &st.asm.nodes {
         c.entry(n.id).or_insert(n.placement.origin);
@@ -485,6 +485,18 @@ fn aba_animacao(ui: &mut egui::Ui, st: &mut AsmState, cam: Option<Cam>) {
     ui.label(RichText::new(tr("Monte a cena (oculte peças, exploda, gire a câmera) e grave um quadro; repita em outro tempo. A animação interpola a explosão e a câmera.")).weak().small());
 }
 
+/// Componentes escolhidos na árvore e na vista.
+pub(crate) fn selecao(app: &App) -> Vec<Id> {
+    app.asm.as_ref().map_or(vec![], |st| {
+        let mut s = st.comps_of(&app.picks);
+        s.extend(st.multi.iter().copied());
+        s.extend(st.sel.filter(|id| st.asm.node(*id).is_some()));
+        s.sort_by_key(|i| i.0);
+        s.dedup();
+        s
+    })
+}
+
 /// Painel de exibição.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if app.settings.bench != crate::settings::Bench::Montagem {
@@ -492,14 +504,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
     let cam = app.camera_get();
     let posicao = app.settings.painel(PAINEL, Encaixe::Direita);
-    let selecao = app.asm.as_ref().map_or(vec![], |st| {
-        let mut s = st.comps_of(&app.picks);
-        s.extend(st.multi.iter().copied());
-        s.extend(st.sel.filter(|id| st.asm.node(*id).is_some()));
-        s.sort_by_key(|i| i.0);
-        s.dedup();
-        s
-    });
+    let selecao = selecao(app);
     let Some(st) = app.asm.as_mut() else { return };
     if !st.display_open {
         return;

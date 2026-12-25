@@ -1,0 +1,30 @@
+{
+  "esquema": 1,
+  "versao": "2026.12.1",
+  "nota": "Valores de partida conservadores, só para começar. Confira sempre no catálogo da ferramenta e no manual da máquina.",
+  "materiais": [
+    { "nome": "MDF e compensado", "vc": 250, "avanco_por_dente": 0.012, "passe_z": 0.5, "avanco_por_volta": 0.03 },
+    { "nome": "Acrílico", "vc": 180, "avanco_por_dente": 0.01, "passe_z": 0.35, "avanco_por_volta": 0.02 },
+    { "nome": "Alumínio", "vc": 120, "avanco_por_dente": 0.005, "passe_z": 0.2, "avanco_por_volta": 0.015 },
+    { "nome": "Aço baixo carbono", "vc": 50, "avanco_por_dente": 0.003, "passe_z": 0.1, "avanco_por_volta": 0.012 }
+  ],
+  "ferramentas": [
+    { "numero": 1, "nome": "Fresa de topo 6", "tipo": "Topo", "diametro": 6, "corte_util": 20, "cabo_diametro": 6, "balanco": 35, "suporte_diametro": 28, "dentes": 2, "corta_centro": true, "corte": { "rpm": 10000, "avanco": 600, "avanco_z": 150, "passe_z": 1.5, "passo_lateral": 0.4 } },
+    { "numero": 2, "nome": "Fresa de topo 3", "tipo": "Topo", "diametro": 3, "corte_util": 12, "cabo_diametro": 6, "balanco": 30, "suporte_diametro": 28, "dentes": 2, "corta_centro": true, "corte": { "rpm": 14000, "avanco": 400, "avanco_z": 100, "passe_z": 0.6, "passo_lateral": 0.4 } },
+    { "numero": 3, "nome": "Fresa de facear 20", "tipo": "Topo", "diametro": 20, "corte_util": 12, "cabo_diametro": 12, "balanco": 40, "suporte_diametro": 35, "dentes": 3, "corta_centro": false, "corte": { "rpm": 5000, "avanco": 700, "avanco_z": 100, "passe_z": 0.5, "passo_lateral": 0.5 } },
+    { "numero": 4, "nome": "Broca 5", "tipo": "Broca", "diametro": 5, "corte_util": 50, "cabo_diametro": 5, "balanco": 60, "suporte_diametro": 28, "dentes": 2, "corta_centro": true, "angulo_ponta": 118, "corte": { "rpm": 3000, "avanco": 200, "avanco_z": 100, "passe_z": 3, "passo_lateral": 0.5 } },
+    { "numero": 5, "nome": "Broca 8", "tipo": "Broca", "diametro": 8, "corte_util": 70, "cabo_diametro": 8, "balanco": 85, "suporte_diametro": 32, "dentes": 2, "corta_centro": true, "angulo_ponta": 118, "corte": { "rpm": 2000, "avanco": 150, "avanco_z": 80, "passe_z": 4, "passo_lateral": 0.5 } },
+    { "numero": 6, "nome": "Laser, corte de 0,2", "tipo": "Feixe", "diametro": 0.2, "corte": { "rpm": 1000, "avanco": 800, "avanco_z": 500, "passe_z": 1, "passo_lateral": 0.5 } },
+    { "numero": 7, "nome": "Plasma, corte de 1,5", "tipo": "Feixe", "diametro": 1.5, "corte": { "rpm": 1000, "avanco": 2000, "avanco_z": 1000, "passe_z": 1, "passo_lateral": 0.5 } }
+  ],
+  "maquinas": [
+    { "nome": "Router 3 eixos 600 × 400", "tipo": "Fresadora", "curso": [600, 400, 100], "rpm_min": 6000, "rpm_max": 24000, "avanco_max": [3000, 1000], "rapido": [3000, 1000] },
+    { "nome": "Fresadora 3 eixos 500 × 400", "tipo": "Fresadora", "curso": [500, 400, 400], "rpm_min": 60, "rpm_max": 8000, "avanco_max": [8000, 5000], "rapido": [15000, 10000] },
+    { "nome": "Laser ou plasma 1300 × 900", "tipo": "CorteTermico", "curso": [1300, 900, 100], "rpm_min": 0, "rpm_max": 1000, "avanco_max": [10000, 2000], "rapido": [15000, 2000] }
+  ],
+  "pos": [
+    { "nome": "G-code comum, troca manual (M0)" },
+    { "nome": "G-code comum, com trocador (M6)", "troca": "Trocador", "rodape": "G49\nM30" },
+    { "nome": "Sem arcos, comentário com ponto e vírgula", "arcos": false, "parenteses": false, "cabecalho": ";{programa}\n;{maquina}\n{aviso}\n{bloco}\n{ferramentas}\nG21\nG17\nG90\nG94" }
+  ]
+}

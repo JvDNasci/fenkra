@@ -31,6 +31,10 @@ pub struct Gravador {
     base: Option<serde_json::Value>,
     /// B185: caso de cota; o roteiro anima a lista de anotações em vez de um comando
     pmi: Option<Vec<fenkra_core::pmi::Pmi>>,
+    /// B159: caso da bancada Simulação; o roteiro anima só o andamento da cena
+    simulacao: bool,
+    /// B308: caso da bancada CAM; o roteiro anima a etapa e o instante da simulação
+    cam: bool,
     captura: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
 }
 
@@ -65,7 +69,7 @@ impl Gravador {
             eprintln!("gravar: {}: {e}", pasta.display());
             std::process::exit(2);
         }
-        Some(Gravador { roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, captura: Default::default() })
+        Some(Gravador { cam: crate::cam_demo::caso(&r.caso).is_some(), roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, simulacao: false, captura: Default::default() })
     }
 }
 
@@ -73,6 +77,17 @@ impl App {
     /// Documento de partida do roteiro (chamado ao criar o app).
     pub(super) fn gravar_preparar(&mut self) {
         let Some(g) = self.gravador.as_ref() else { return };
+        // B118, B124: caso de painel
+        if casos::CASOS_PAINEL.contains(&g.roteiro.caso.as_str()) {
+            let (caso, dir) = (g.roteiro.caso.clone(), g.pasta.clone());
+            self.painel_da_midia(&caso, None, &dir);
+            self.started = true;
+            self.settings.animacoes = false;
+            if let Some(g) = self.gravador.as_mut() {
+                g.base = Some(serde_json::json!({ "q": 0.0 }));
+            }
+            return;
+        }
         // B185: caso de cota do PMI 3D
         if let Some((doc, lista)) = casos::montar_pmi(&g.roteiro.caso) {
             self.load_doc(doc, None, None);
@@ -82,6 +97,31 @@ impl App {
                 g.base = serde_json::to_value(&lista).ok();
                 g.pmi = Some(lista);
             }
+            return;
+        }
+        if crate::simulacao_ui::CASOS_MIDIA.contains(&g.roteiro.caso.as_str()) {
+            self.load_doc(crate::simulacao::suporte(), None, None);
+            self.started = true;
+            self.settings.animacoes = false;
+            if let Some(g) = self.gravador.as_mut() {
+                g.simulacao = true;
+            }
+            return;
+        }
+        // B603: o escoamento grava pelo mesmo caminho, com o bocal de exemplo
+        if crate::escoamento_ui::CASOS_MIDIA.contains(&g.roteiro.caso.as_str()) {
+            self.load_doc(crate::escoamento_ui::bocal(), None, None);
+            self.started = true;
+            self.settings.animacoes = false;
+            if let Some(g) = self.gravador.as_mut() {
+                g.simulacao = true;
+            }
+            return;
+        }
+        // B308: caso da bancada CAM
+        if let Some(modo) = crate::cam_demo::caso(&g.roteiro.caso) {
+            crate::cam_demo::abrir(self, modo);
+            self.settings.animacoes = false;
             return;
         }
         let Some((doc, kind)) = casos::montar(&g.roteiro.caso) else {
@@ -97,13 +137,49 @@ impl App {
         self.gravar_caso = Some(kind);
     }
 
+    /// Caso de painel: sem `q`, monta o que o painel mostra; com `q`, leva ao ponto do roteiro.
+    fn painel_da_midia(&mut self, caso: &str, q: Option<f64>, dir: &std::path::Path) {
+        match (caso, q) {
+            ("painel_custos", None) => {
+                crate::custos_ui::midia();
+                self.load_doc(crate::custos_ui::suporte(crate::custos_ui::LARGURA_DA_MIDIA[0]), None, None);
+            }
+            ("painel_custos", Some(q)) => {
+                let [a, b] = crate::custos_ui::LARGURA_DA_MIDIA;
+                self.open.doc = crate::custos_ui::suporte((a + (b - a) * q).round());
+                self.request_recompute();
+                self.scene_dirty = true;
+            }
+            (_, None) => {
+                let mut st = crate::asm_ui::AsmState::new(fenkra_montagem::Assembly::new("Caixa"), Some(dir.join("caixa.fka")));
+                crate::asm_instrucoes::demo(&mut st, "instrucoes");
+                self.asm = Some(st);
+                self.settings.bench = crate::settings::Bench::Montagem;
+            }
+            (_, Some(q)) => {
+                if let Some(st) = self.asm.as_mut() {
+                    crate::asm_instrucoes::midia(st, q);
+                }
+            }
+        }
+    }
+
+    /// O que o caso de painel precisa ter pronto antes do primeiro quadro e entre um quadro e outro.
+    fn painel_pronto(&self) -> bool {
+        match &self.asm {
+            Some(st) => st.view.is_some() && !st.dirty,
+            None => self.result.is_some() && !self.calculando() && !crate::custos_ui::medindo(),
+        }
+    }
+
     /// Uma etapa por quadro da interface.
     pub(super) fn gravar_passo(&mut self, ctx: &egui::Context) {
         let Some(mut g) = self.gravador.take() else { return };
         ctx.request_repaint();
         let agora = ctx.input(|i| i.time);
+        let painel = casos::CASOS_PAINEL.contains(&g.roteiro.caso.as_str());
         // câmera fixa do roteiro, sobre qualquer enquadramento automático
-        if g.id.is_some() {
+        if g.id.is_some() || g.cam {
             let [yaw, pitch, dist, x, y, z] = g.roteiro.camera;
             if let Some(vp) = self.viewport.as_mut() {
                 vp.camera.yaw = yaw.to_radians();
@@ -120,9 +196,25 @@ impl App {
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
                 g.fase = if n >= 8 { Fase::Base } else { Fase::Janela(n + 1) };
             }
+            Fase::Base if painel => {
+                if self.painel_pronto() {
+                    // só para a câmera fixa valer; não há comando aberto
+                    g.id = Some(Id(0));
+                    g.fase = Fase::Aplicar;
+                }
+            }
             Fase::Base => {
                 if self.result.is_some() && !self.calculando() {
-                    if let Some(lista) = g.pmi.take() {
+                    if g.cam {
+                        crate::cam_ui::calcular_agora(self, ctx);
+                        g.fase = Fase::Aplicar;
+                    } else if g.simulacao {
+                        if crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) || crate::escoamento_ui::midia_pronta(self, &g.roteiro.caso) {
+                            g.id = Some(Id(0));
+                            g.base = Some(serde_json::json!({ "andamento": 0. }));
+                            g.fase = Fase::Aplicar;
+                        }
+                    } else if let Some(lista) = g.pmi.take() {
                         g.id = lista.first().map(|p| p.id);
                         self.open.doc.pmi = lista;
                         self.scene_dirty = true;
@@ -140,11 +232,35 @@ impl App {
                     }
                 }
             }
+            Fase::Aplicar if painel => {
+                let mut v = g.base.clone().unwrap_or_default();
+                if let Err(e) = g.roteiro.aplicar(&mut v, g.roteiro.tempo(g.quadro)) {
+                    eprintln!("gravar: {e}");
+                    std::process::exit(3);
+                }
+                self.painel_da_midia(&g.roteiro.caso, v["q"].as_f64(), &g.pasta);
+                g.fase = Fase::Assentar(agora);
+            }
+            Fase::Aplicar if g.cam => {
+                let u = g.roteiro.animacoes.first().map_or(0., |a| Roteiro::valor(a, g.roteiro.tempo(g.quadro)));
+                if crate::cam_demo::quadro(self, &g.roteiro.caso, u) {
+                    g.fase = Fase::Assentar(agora);
+                }
+            }
             Fase::Aplicar => {
                 let t = g.roteiro.tempo(g.quadro);
                 let mut mudou = false;
                 let cota = casos::montar_pmi(&g.roteiro.caso).is_some();
-                if let (true, Some(base)) = (cota, g.base.clone()) {
+                if let (true, Some(mut v)) = (g.simulacao, g.base.clone()) {
+                    if let Err(e) = g.roteiro.aplicar(&mut v, t) {
+                        eprintln!("gravar: {e}");
+                        std::process::exit(3);
+                    }
+                    let andamento = v["andamento"].as_f64().unwrap_or(0.) as f32;
+                    crate::simulacao_ui::midia_quadro(andamento);
+                    crate::escoamento_ui::midia_quadro(andamento);
+                    self.scene_dirty = true;
+                } else if let (true, Some(base)) = (cota, g.base.clone()) {
                     let mut v = base;
                     if let Err(e) = g.roteiro.aplicar(&mut v, t) {
                         eprintln!("gravar: {e}");
@@ -185,7 +301,7 @@ impl App {
                 }
                 // B60: campos de outro comando ou de uma referência da peça (ferramenta da booleana,
                 // plano de término)
-                if !cota {
+                if !cota && !g.simulacao {
                     match g.roteiro.aplicar_doc(&mut self.open.doc, t) {
                         Ok(m) => mudou |= m,
                         Err(e) => {
@@ -201,7 +317,7 @@ impl App {
                 g.fase = Fase::Assentar(agora);
             }
             Fase::Assentar(desde) => {
-                if self.calculando() {
+                if self.calculando() || (painel && !self.painel_pronto()) || (g.cam && crate::cam_ui::com(|e| e.calculando())) {
                     g.fase = Fase::Assentar(agora);
                 } else if agora - desde >= ASSENTAR_S {
                     let slot = g.captura.clone();
@@ -277,6 +393,17 @@ mod testes {
         for (arq, r) in roteiros {
             let nome = arq.file_stem().unwrap().to_string_lossy().to_string();
             assert_eq!(nome, r.comando, "o arquivo deve se chamar como o comando");
+            if r.externo {
+                assert!(r.animacoes.is_empty(), "{nome}: mídia externa não anima campo");
+                continue;
+            }
+            // B118, B124: caso de painel; só `/q` se move
+            if casos::CASOS_PAINEL.contains(&r.caso.as_str()) {
+                let mut v = serde_json::json!({ "q": 0.0 });
+                r.aplicar(&mut v, r.duracao).unwrap_or_else(|e| panic!("{nome}: {e}"));
+                assert!(v["q"].as_f64().is_some_and(|q| q > 0.), "{nome}: o roteiro não move nada");
+                continue;
+            }
             // B185: caso de cota; a lista de anotações tem de mudar e continuar válida
             if let Some((_, lista)) = casos::montar_pmi(&r.caso) {
                 let base = serde_json::to_value(&lista).unwrap();
@@ -286,6 +413,20 @@ mod testes {
                 let a: Vec<fenkra_core::pmi::Pmi> = serde_json::from_value(ini).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 let b: Vec<fenkra_core::pmi::Pmi> = serde_json::from_value(fim).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 assert_ne!(a, b, "{nome}: o roteiro não move nada");
+                continue;
+            }
+            // B159: a cena da simulação só tem o andamento, de 0 a 1
+            if crate::simulacao_ui::CASOS_MIDIA.contains(&r.caso.as_str()) || crate::escoamento_ui::CASOS_MIDIA.contains(&r.caso.as_str()) {
+                let mut v = serde_json::json!({ "andamento": -1. });
+                r.aplicar(&mut v, 0.).unwrap_or_else(|e| panic!("{nome}: {e}"));
+                assert_eq!(v["andamento"], 0.);
+                r.aplicar(&mut v, r.duracao).unwrap_or_else(|e| panic!("{nome}: {e}"));
+                assert_eq!(v["andamento"], 1.);
+                continue;
+            }
+            // B308: a animação da bancada CAM move a etapa e o tempo da simulação
+            if crate::cam_demo::caso(&r.caso).is_some() {
+                assert_eq!(r.animacoes.first().map(|a| (a.de, a.ate)), Some((0., 1.)), "{nome}");
                 continue;
             }
             let (doc, kind) = casos::montar(&r.caso).unwrap_or_else(|| panic!("{nome}: caso {} desconhecido", r.caso));
@@ -314,6 +455,9 @@ mod testes {
         let roteiros = midia::ler_roteiros(&midia::pasta_docs().join("roteiros")).expect("roteiros");
         let mut falhas = vec![];
         for (_, r) in roteiros {
+            if r.externo {
+                continue;
+            }
             // as cotas não mudam o sólido (o caso de cota tem teste próprio em `casos`)
             let Some((doc0, kind)) = casos::montar(&r.caso) else { continue };
             let base = serde_json::to_value(&kind).unwrap();

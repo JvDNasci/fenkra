@@ -1,0 +1,9 @@
+{
+  "versao": 1,
+  "comando": "render",
+  "caso": "render",
+  "externo": true,
+  "camera": [0, 0, 1, 0, 0, 0],
+  "fps": 12,
+  "duracao": 3.0
+}

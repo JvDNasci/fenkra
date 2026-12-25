@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! Temas da interface: cores dos painéis, janelas, texto, destaque, faixas da barra e fundo da
-//! viewport. Dez temas prontos e os do usuário (arquivos .json em
+//! viewport. Doze temas prontos e os do usuário (arquivos .json em
 //! %APPDATA%\Fenkra\temas — uma extensão é só um arquivo desses).
 
 use eframe::egui::{self, Color32, Stroke};
@@ -27,6 +27,8 @@ pub enum Fonte {
     Prancheta,
     /// Barlow (texto), Barlow Condensed (títulos) e JetBrains Mono (valores)
     Cianotipia,
+    /// Fenkra Título (só nos títulos); texto corrido e valores seguem na fonte padrão
+    Fenkra,
 }
 
 fn d_canto() -> u8 {
@@ -94,6 +96,16 @@ pub struct ThemeDef {
     /// fios de arabesco nos separadores da tela inicial e nos estados vazios (B314)
     #[serde(default)]
     pub arabesco: bool,
+    // ---- B596: acabamento da Forja e da Prancheta Viva; sem estes campos o tema fica como era ----
+    /// cor do botão principal cheio (padrão: o destaque)
+    #[serde(default)]
+    pub principal: Option<[u8; 3]>,
+    /// título de painel em linha de cota, com a linha, o ponto e as marcas nesta cor (padrão: título simples)
+    #[serde(default)]
+    pub titulo_cota: Option<[u8; 3]>,
+    /// item ativo da árvore com fundo cheio e barra na cor do botão principal
+    #[serde(default)]
+    pub item_marcado: bool,
 }
 
 fn hex(v: u32) -> [u8; 3] {
@@ -136,6 +148,9 @@ fn tema(name: &str, dark: bool, fundo: u32, painel: u32, texto: u32, destaque: u
         icone_resultado: Some(destaque),
         fonte: if dark && canto > 0 { Fonte::Cianotipia } else if canto == 0 { Fonte::Prancheta } else { Fonte::Padrao },
         arabesco: false,
+        principal: None,
+        titulo_cota: None,
+        item_marcado: false,
     }
 }
 
@@ -150,7 +165,7 @@ pub fn arabesco_ativo() -> bool {
 /// Nome do tema padrão (e do que recebe quem tinha um tema removido).
 pub const PADRAO: &str = "Prancheta Fria";
 
-/// Temas prontos: duas opções neutras e sete com estilo próprio (cantos, contornos, densidade, sombra e peça).
+/// Temas prontos: duas opções neutras e dez com estilo próprio (cantos, contornos, densidade, sombra e peça).
 pub fn builtin() -> Vec<ThemeDef> {
     let neutro = |name: &str, dark: bool, panel: [u8; 3], window: [u8; 3], field: [u8; 3], text: [u8; 3], accent: [u8; 3], band_a: [u8; 3], band_b: [u8; 3], bg_top: [u8; 3], bg_bottom: [u8; 3]| ThemeDef {
         name: name.into(),
@@ -176,6 +191,9 @@ pub fn builtin() -> Vec<ThemeDef> {
         icone_resultado: None,
         fonte: Fonte::Padrao,
         arabesco: false,
+        principal: None,
+        titulo_cota: None,
+        item_marcado: false,
     };
     vec![
         // fundo da viewport, painel, texto, destaque, linha, peça, canto, sombra, densidade
@@ -193,6 +211,26 @@ pub fn builtin() -> Vec<ThemeDef> {
         ThemeDef { arabesco: true, icone_base: Some(hex(0x7A6E66)), ..tema(FENIX, false, 0xE9E3DB, 0xEFEAE3, 0x2A2321, 0xB4461E, 0xCDC3B8, 0xA39384, 4, false, 1.0) },
         neutro("Escuro", true, [27, 29, 33], [32, 34, 39], [14, 15, 18], [225, 228, 234], [70, 140, 230], [30, 32, 37], [40, 43, 50], [74, 84, 100], [26, 29, 34]),
         ThemeDef { peca: Some([118, 122, 170]), ..neutro("Claro", false, [238, 240, 243], [248, 249, 251], [255, 255, 255], [24, 28, 34], [30, 110, 220], [228, 231, 236], [240, 242, 246], [214, 222, 232], [158, 170, 186]) },
+        // B596: grafite quente. A brasa fica no botão principal e na marca do título; o destaque é
+        // aço frio porque ele também pinta seleção, prévia e item ativo, que nunca são laranja (B608)
+        ThemeDef {
+            fonte: Fonte::Fenkra,
+            icone_base: Some(hex(0x9A918A)),
+            icone_resultado: Some(hex(0xEDE5DA)),
+            principal: Some(hex(0xF5793B)),
+            titulo_cota: Some(hex(0xF5793B)),
+            item_marcado: true,
+            ..tema("Forja", true, 0x2E2A28, 0x1F1C1A, 0xEDE5DA, 0x6FA3BF, 0x4A423D, 0xA8A09A, 6, true, 1.0)
+        },
+        // B596: papel, tinta azul e cota laranja
+        ThemeDef {
+            fonte: Fonte::Fenkra,
+            icone_base: Some(hex(0x728595)),
+            principal: Some(hex(0x245EEA)),
+            titulo_cota: Some(hex(0xE8501F)),
+            item_marcado: true,
+            ..tema("Prancheta Viva", false, 0xEFEADD, 0xF7F5EC, 0x192F42, 0x245EEA, 0xB9C0C4, 0x9EA3A8, 4, true, 1.0)
+        },
     ]
 }
 
@@ -283,9 +321,22 @@ pub fn theme_rev() -> u64 {
 /// Cores dos ícones do tema em uso: (base, resultado).
 pub fn icon_colors() -> ([u8; 3], [u8; 3]) {
     match current() {
-        Some(d) => (d.icone_base.unwrap_or(d.text), d.icone_resultado.unwrap_or(d.accent)),
+        Some(d) => cores_dos_icones(&d),
         None => ([225, 228, 234], [70, 140, 230]),
     }
+}
+
+/// Base e resultado do tema, garantidos legíveis (3:1) no painel e nas janelas.
+pub fn cores_dos_icones(d: &ThemeDef) -> ([u8; 3], [u8; 3]) {
+    let fundos = [d.panel, d.window];
+    (legivel(d.icone_base.unwrap_or(d.text), fundos), legivel(d.icone_resultado.unwrap_or(d.accent), fundos))
+}
+
+/// A cor do tema, clareada ou escurecida só o necessário para ter 3:1 nos dois fundos.
+fn legivel(cor: [u8; 3], fundos: [[u8; 3]; 2]) -> [u8; 3] {
+    let basta = |c| fundos.iter().all(|&f| crate::acessibilidade::contraste(c, f) >= 3.0);
+    let polo = if crate::acessibilidade::luminancia(fundos[0]) < 0.18 { [255; 3] } else { [0; 3] };
+    (0..=25).map(|i| mixa(cor, polo, i as f32 / 25.0)).find(|&c| basta(c)).unwrap_or(polo)
 }
 
 /// Cor da face da peça e das arestas definidas pelo tema (None = usa a do documento / padrão da cena).
@@ -302,6 +353,14 @@ fn fonts_for(f: Fonte, base: &egui::FontDefinitions) -> egui::FontDefinitions {
     let mut fd = base.clone();
     let lista: &[(&str, &'static [u8])] = match f {
         Fonte::Padrao => return fd,
+        // só a família de título é nova; o que faltar nela cai na fonte de sempre
+        Fonte::Fenkra => {
+            let mut familia = vec!["tema_titulo".to_string()];
+            familia.extend(fd.families.get(&egui::FontFamily::Proportional).cloned().unwrap_or_default());
+            fd.font_data.insert("tema_titulo".into(), font_data(include_bytes!("../../../assets/fonts/FenkraTitulo-SemiBold.ttf")));
+            fd.families.insert(egui::FontFamily::Name(TITULO.into()), familia);
+            return fd;
+        }
         Fonte::Prancheta => &[
             ("tema_corpo", include_bytes!("../../../assets/fonts/IBMPlexSans-Regular.ttf")),
             ("tema_titulo", include_bytes!("../../../assets/fonts/IBMPlexSans-SemiBold.ttf")),
@@ -406,6 +465,8 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     ctx.set_visuals(v);
     // densidade: escala os espaçamentos a partir dos padrões do egui (não acumula entre trocas)
     let k = def.densidade.clamp(0.7, 1.4);
+    // o fator de fonte da acessibilidade, já aplicado, não se perde na troca de tema
+    let escala = ctx.global_style().text_styles.get(&egui::TextStyle::Body).map_or(1., |f| f.size / egui::Style::default().text_styles[&egui::TextStyle::Body].size);
     let base = egui::Style::default();
     let titulo = if def.fonte == Fonte::Padrao { egui::FontFamily::Proportional } else { egui::FontFamily::Name(TITULO.into()) };
     ctx.global_style_mut(|s| {
@@ -413,6 +474,12 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
         s.spacing.button_padding = base.spacing.button_padding * k;
         s.spacing.window_margin = egui::Margin::same((base.spacing.window_margin.left as f32 * k).round() as i8);
         s.spacing.menu_margin = egui::Margin::same((base.spacing.menu_margin.left as f32 * k).round() as i8);
+        // B601: escala única de letra (título, controle, auxiliar); nada abaixo de 11 px a 100%
+        for (ts, f) in s.text_styles.iter_mut() {
+            if let Some(t) = tamanho_de_letra(ts) {
+                f.size = t * escala;
+            }
+        }
         if let Some(h) = s.text_styles.get_mut(&egui::TextStyle::Heading) {
             h.family = titulo;
         }
@@ -427,6 +494,25 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     }
 }
 
+/// Tamanho de cada papel de letra a 100%; o que não está aqui segue o padrão da biblioteca.
+pub fn tamanho_de_letra(t: &egui::TextStyle) -> Option<f32> {
+    match t {
+        egui::TextStyle::Heading => Some(16.),
+        egui::TextStyle::Small => Some(11.),
+        _ => None,
+    }
+}
+
+/// Cor de tela a partir de um papel calculado (`estilo`): a conversão mora no tema.
+pub fn cor_de(c: [u8; 3]) -> Color32 {
+    Color32::from_rgb(c[0], c[1], c[2])
+}
+
+/// O mesmo com opacidade (0 a 255).
+pub fn cor_com_alfa(c: [u8; 3], a: u8) -> Color32 {
+    Color32::from_rgba_unmultiplied(c[0], c[1], c[2], a)
+}
+
 /// Cor de destaque cheia do tema (botões ativos, ícones de cabeçalho); sem tema, a da seleção.
 pub fn accent(v: &egui::Visuals) -> Color32 {
     current().map(|d| c(d.accent)).unwrap_or(v.selection.stroke.color)
@@ -435,6 +521,70 @@ pub fn accent(v: &egui::Visuals) -> Color32 {
 /// Cor de status legível no fundo do painel: no claro, escurece (verde/amarelo claros somem).
 pub fn readable(col: Color32, v: &egui::Visuals) -> Color32 {
     if v.dark_mode { col } else { col.lerp_to_gamma(Color32::BLACK, 0.45) }
+}
+
+/// Cor do botão principal cheio: a do tema ou, sem ela, o destaque.
+pub fn cor_principal(v: &egui::Visuals) -> Color32 {
+    current().and_then(|d| d.principal).map(c).unwrap_or_else(|| accent(v))
+}
+
+/// Fundo do item ativo da árvore nos temas que o marcam: cheio, para o nome ler sobre a peça.
+fn fundo_marcado(d: &ThemeDef) -> [u8; 3] {
+    mixa(d.panel, d.accent, if d.dark { 0.42 } else { 0.18 })
+}
+
+/// Barra do item ativo: a cor do botão principal (brasa na Forja, azul na Viva). O fundo, que é a
+/// seleção, segue o destaque.
+fn cor_da_barra(d: &ThemeDef) -> [u8; 3] {
+    d.principal.unwrap_or(d.accent)
+}
+
+/// (fundo, barra) do item ativo da árvore, quando o tema em uso o marca.
+pub fn item_ativo() -> Option<(Color32, Color32)> {
+    current().filter(|d| d.item_marcado).map(|d| (c(fundo_marcado(&d)), c(cor_da_barra(&d))))
+}
+
+/// Letra de um título pintado à mão (nome da bancada na aba): a fonte própria nos temas que a usam, a
+/// proporcional de sempre nos outros. O desenho dela foi conferido a partir de 14 px.
+pub fn fonte_de_titulo(ui: &egui::Ui, tamanho: f32) -> egui::FontId {
+    if current().is_some_and(|d| d.fonte == Fonte::Fenkra) {
+        egui::FontId::new(tamanho.max(14.), egui::TextStyle::Heading.resolve(ui.style()).family)
+    } else {
+        egui::FontId::proportional(tamanho)
+    }
+}
+
+/// Título de painel ou nome de bancada. No tema com `titulo_cota`, na fonte de títulos sobre uma linha
+/// de cota; nos outros, o texto de sempre no papel pedido (`Heading` puro, os demais em negrito).
+pub fn titulo_de_painel(ui: &mut egui::Ui, texto: &str, papel: egui::TextStyle) -> egui::Response {
+    let Some(marca) = current().and_then(|d| d.titulo_cota).map(c) else {
+        if papel == egui::TextStyle::Heading {
+            return ui.heading(texto);
+        }
+        return ui.add(egui::Label::new(egui::RichText::new(texto).text_style(papel).strong()).truncate().selectable(false));
+    };
+    const PONTO: f32 = 5.;
+    const RECUO: f32 = 14.;
+    let fonte = fonte_de_titulo(ui, papel.resolve(ui.style()).size);
+    let tinta = ui.visuals().text_color();
+    let largura = ui.available_width();
+    let rico = egui::RichText::new(texto).font(fonte).color(tinta);
+    let galeria = egui::WidgetText::from(rico).into_galley(ui, Some(egui::TextWrapMode::Truncate), (largura - RECUO - 8.).max(24.), egui::TextStyle::Heading);
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(largura.max(RECUO + 8. + galeria.size().x), galeria.size().y + 7.), egui::Sense::hover());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, texto));
+    if ui.is_rect_visible(r) {
+        let p = ui.painter();
+        let y = r.bottom() - 3.;
+        let (a, b) = (r.left() + 4., r.right() - 4.);
+        p.line_segment([egui::pos2(a, y), egui::pos2(b, y)], Stroke::new(1., marca));
+        for x in [a, b] {
+            p.line_segment([egui::pos2(x - 3., y + 3.), egui::pos2(x + 3., y - 3.)], Stroke::new(1.5, marca));
+        }
+        let meio = r.top() + galeria.size().y / 2.;
+        p.rect_filled(egui::Rect::from_center_size(egui::pos2(r.left() + 6., meio), egui::Vec2::splat(PONTO)), 0., marca);
+        p.galley(egui::pos2(r.left() + RECUO, r.top()), galeria, tinta);
+    }
+    resp
 }
 
 /// Faixas da barra (fundo A, fundo B, destaque) do tema em uso.
@@ -467,6 +617,11 @@ pub fn swatch(ui: &mut egui::Ui, def: &ThemeDef, selected: bool) -> egui::Respon
     }
     for i in 0..4 {
         p.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(6., 22. + i as f32 * 9.), egui::vec2(22., 4.)), 1., mix(def.panel, def.text, 0.4));
+    }
+    // o título em linha de cota aparece também na amostra
+    if let Some(m) = def.titulo_cota {
+        let y = r.top() + 18.5;
+        p.line_segment([egui::pos2(r.left() + 6., y), egui::pos2(r.left() + 28., y)], Stroke::new(1.5, c(m)));
     }
     // peça na viewport
     let cc = vp.center();
@@ -568,7 +723,7 @@ mod tests {
     #[test]
     fn temas_prontos_tem_contraste_e_peca_distinta() {
         let b = builtin();
-        assert_eq!(b.len(), 10);
+        assert_eq!(b.len(), 12);
         for t in &b {
             for (nome, fundo) in [("painel", t.panel), ("janela", t.window), ("campo", t.field)] {
                 let r = contraste(t.text, fundo);
@@ -603,6 +758,23 @@ mod tests {
         let res = t.icone_resultado.expect("resultado");
         assert!(lum(base) > lum(res) * 1.5, "base perto demais do resultado");
         assert!(contraste(base, t.panel) >= 2.2, "base some no fundo");
+    }
+
+    #[test]
+    fn icones_tem_contraste_no_painel_em_todo_tema() {
+        let antigo: ThemeDef = serde_json::from_str(
+            r#"{"name":"Meu","dark":true,"panel":[20,20,20],"window":[30,30,30],"field":[7,8,9],"text":[90,90,90],"accent":[40,40,120],"band_a":[0,0,0],"band_b":[0,0,0],"bg_top":[0,0,0],"bg_bottom":[0,0,0]}"#,
+        )
+        .unwrap();
+        for t in builtin().into_iter().chain([antigo]) {
+            let (base, res) = cores_dos_icones(&t);
+            for (nome, c) in [("base", base), ("resultado", res)] {
+                for f in [t.panel, t.window] {
+                    let r = contraste(c, f);
+                    assert!(r >= 3.0, "{}: ícone ({nome}) com contraste {r:.2}", t.name);
+                }
+            }
+        }
     }
 
     #[test]
@@ -653,5 +825,68 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// B596: os dois temas novos ligam o acabamento; nenhum outro muda.
+    fn novos() -> Vec<ThemeDef> {
+        ["Forja", "Prancheta Viva"].map(|n| find(n).expect("tema novo existe")).into()
+    }
+
+    #[test]
+    fn acabamento_novo_so_nos_dois_temas() {
+        for t in builtin() {
+            let novo = ["Forja", "Prancheta Viva"].contains(&t.name.as_str());
+            assert_eq!((t.principal.is_some(), t.titulo_cota.is_some(), t.item_marcado, t.fonte == Fonte::Fenkra), (novo, novo, novo, novo), "{}", t.name);
+        }
+        assert_eq!(novos().iter().map(|t| t.dark).collect::<Vec<_>>(), [true, false]);
+    }
+
+    /// B608: laranja é cota, aviso ou botão; nunca seleção, item ativo nem recurso pronto.
+    #[test]
+    fn laranja_nunca_seleciona_nos_temas_novos() {
+        use crate::estilo::{contraste, e_quente, paleta, Cena};
+        for t in novos() {
+            let cena = Cena { fundo_alto: t.bg_top, fundo_baixo: t.bg_bottom, peca: t.peca.unwrap(), intensidade: 1. };
+            let p = paleta(&t, &cena);
+            let (base, resultado) = cores_dos_icones(&t);
+            for (nome, cor) in [("destaque", t.accent), ("seleção", p.selecao.cor), ("mouse", p.mouse.cor), ("referência", p.referencia.cor), ("item ativo", fundo_marcado(&t)), ("ícone", base), ("resultado", resultado)] {
+                assert!(!e_quente(cor), "{}: {nome} {cor:?} é laranja", t.name);
+            }
+            assert!(contraste(t.text, fundo_marcado(&t)) >= 4.5, "{}: nome do item ativo não lê", t.name);
+            assert!(contraste(cor_da_barra(&t), fundo_marcado(&t)) >= 2., "{}: barra some no item ativo", t.name);
+            for f in [t.panel, t.window] {
+                assert!(contraste(t.titulo_cota.unwrap(), f) >= 3., "{}: marca do título some", t.name);
+            }
+            let (fundo, texto) = crate::barra_comando::principal(t.principal.unwrap());
+            assert!(contraste(fundo, texto) >= 4.5 && contraste(fundo, t.panel) >= 3., "{}: botão principal", t.name);
+        }
+    }
+
+    #[test]
+    fn fonte_propria_so_no_titulo_e_com_reserva() {
+        let base = egui::FontDefinitions::default();
+        let fd = fonts_for(Fonte::Fenkra, &base);
+        for fam in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+            assert_eq!(fd.families[&fam], base.families[&fam], "{fam:?} mudou");
+        }
+        let titulo = &fd.families[&egui::FontFamily::Name(TITULO.into())];
+        assert_eq!(titulo[0], "tema_titulo");
+        assert_eq!(titulo[1..], base.families[&egui::FontFamily::Proportional][..]);
+        let com_glifos = |fd: egui::FontDefinitions, texto: &str| {
+            let ctx = egui::Context::default();
+            ctx.set_fonts(fd);
+            let mut saida = ctx.run_ui(Default::default(), |_| {});
+            saida.textures_delta.clear();
+            let id = egui::FontId::new(16., egui::FontFamily::Name(TITULO.into()));
+            for ch in texto.chars() {
+                assert!(ctx.fonts_mut(|x| x.has_glyph(&id, ch)), "sem {ch}");
+            }
+        };
+        // sozinha, sem reserva, cobre o português e os símbolos técnicos
+        let mut so_ela = fd.clone();
+        so_ela.families.insert(egui::FontFamily::Name(TITULO.into()), vec!["tema_titulo".into()]);
+        com_glifos(so_ela, "ØØ±°áâãàçéêíóõôúÁÂÃÀÇÉÊÍÓÕÔÚ⌀·—");
+        // letra grega não existe nela: vem da reserva
+        com_glifos(fd, "Ωλ");
     }
 }

@@ -10,7 +10,8 @@
 O usuário escolheu duas famílias de tema, **Prancheta** (claras e uma noturna, fonte de texto humanista e
 fonte mono para valores) e **Cianotipia** (fundos azulados escuros, destaque quente, fonte condensada nos
 títulos). Estão implementadas em `crates/fenkra-app/src/theme.rs` (B313): Prancheta Fria, Papel e
-Noturna; Cianotipia Azul, Petróleo, Noturna e Sépia. O que segue registra o porquê e o que ainda medir.
+Noturna; Cianotipia Azul, Petróleo, Noturna e Sépia. O B596 somou **Forja** (grafite quente e brasa) e **Prancheta Viva** (papel, azul e cota
+laranja), com a fonte própria nos títulos. O que segue registra o porquê e o que ainda medir.
 
 ## 1. Como cada família de software resolve o visual
 

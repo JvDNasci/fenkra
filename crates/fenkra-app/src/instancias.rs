@@ -76,6 +76,9 @@ struct NivelGpu {
     n_vivas: u32,
     n_todas: u32,
     bytes: u64,
+    /// dados das faixas (B599): arestas (vivas primeiro) e triângulos curvos
+    segmentos: Option<wgpu::BindGroup>,
+    curvos: Option<(wgpu::BindGroup, u32)>,
     /// último quadro em que foi desenhado
     uso: u64,
 }
@@ -114,6 +117,8 @@ pub struct Instanciador {
     /// protótipo maior que o maior buffer da placa, nem no nível mais grosso
     pub grande_demais: bool,
     pub contagem: Contagem,
+    /// layout dos dados das faixas (B599); `None` = linhas de 1 px
+    fitas: Option<wgpu::BindGroupLayout>,
 }
 
 /// Malha de um nível em forma de buffers: arestas vivas primeiro.
@@ -145,7 +150,7 @@ fn bytes_do_nivel(n: &Nivel) -> u64 {
     (std::mem::size_of_val(m.positions.as_slice()) * 2 + std::mem::size_of_val(m.indices.as_slice()) + std::mem::size_of_val(m.edges.as_slice())) as u64
 }
 
-fn subir(dev: &wgpu::Device, n: &Nivel) -> Option<NivelGpu> {
+fn subir(dev: &wgpu::Device, n: &Nivel, fitas: Option<&wgpu::BindGroupLayout>) -> Option<NivelGpu> {
     let m = &n.malha;
     let bytes = bytes_do_nivel(n);
     if bytes > dev.limits().max_buffer_size || m.indices.is_empty() {
@@ -162,8 +167,48 @@ fn subir(dev: &wgpu::Device, n: &Nivel) -> Option<NivelGpu> {
     let nrm = parte(bytemuck::cast_slice(&m.normals));
     let idx = parte(bytemuck::cast_slice(&m.indices));
     let ar = parte(bytemuck::cast_slice(&arestas));
-    let buf = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("instancia"), contents: &dados, usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX });
-    Some(NivelGpu { buf, pos, nrm, idx, arestas: ar, n_idx: m.indices.len() as u32, n_vivas, n_todas: (arestas.len() / 3) as u32, bytes, uso: 0 })
+    // os trechos ligados como armazenamento começam alinhados
+    let curvos = fitas.map(|_| {
+        crate::linhas::triangulos_curvos(&m.indices, |i| {
+            let tres = |v: &[f32]| [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]];
+            (tres(&m.positions), tres(&m.normals))
+        })
+    });
+    let curvos = curvos.map(|c| {
+        dados.resize(dados.len().next_multiple_of(crate::linhas::ALINHAMENTO), 0);
+        let inicio = dados.len() as u64;
+        dados.extend_from_slice(bytemuck::cast_slice(&c));
+        (inicio..dados.len() as u64, (c.len() / crate::linhas::FLOATS_TRI) as u32)
+    });
+    // cópia alinhada das arestas para ligar como armazenamento
+    let segs = fitas.map(|_| {
+        dados.resize(dados.len().next_multiple_of(crate::linhas::ALINHAMENTO), 0);
+        let inicio = dados.len() as u64;
+        let copia = dados[ar.start as usize..ar.end as usize].to_vec();
+        dados.extend_from_slice(&copia);
+        inicio..dados.len() as u64
+    });
+    let mut usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::INDEX;
+    if fitas.is_some() {
+        usage |= wgpu::BufferUsages::STORAGE;
+    }
+    let buf = dev.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("instancia"), contents: &dados, usage });
+    let ligar = |r: &std::ops::Range<u64>| {
+        let layout = fitas?;
+        let tamanho = wgpu::BufferSize::new(r.end - r.start)?;
+        if tamanho.get() > dev.limits().max_storage_buffer_binding_size as u64 {
+            return None;
+        }
+        Some(dev.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout,
+            entries: &[wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &buf, offset: r.start, size: Some(tamanho) }) }],
+        }))
+    };
+    let segmentos = segs.as_ref().and_then(ligar);
+    let curvos = curvos.and_then(|(r, n)| Some((ligar(&r)?, n)));
+    let bytes = dados.len() as u64;
+    Some(NivelGpu { buf, pos, nrm, idx, arestas: ar, n_idx: m.indices.len() as u32, n_vivas, n_todas: (arestas.len() / 3) as u32, bytes, segmentos, curvos, uso: 0 })
 }
 
 /// Planos do volume de visão (normal para dentro), da matriz de projeção e vista.
@@ -200,6 +245,47 @@ impl Instanciador {
         self.protos.retain(|id, _| lotes.iter().any(|l| l.prototipo.id == *id));
         self.lotes = lotes;
         self.tangentes = tangentes;
+    }
+
+    pub fn ligar_fitas(&mut self, layout: Option<wgpu::BindGroupLayout>) {
+        self.fitas = layout;
+    }
+
+    pub fn tangentes(&self) -> bool {
+        self.tangentes
+    }
+
+    /// Arestas das cópias como faixas: as vivas, ou as tangentes.
+    pub fn arestas_fitas(&self, pass: &mut wgpu::RenderPass<'_>, tangentes: bool) {
+        let Some(inst) = &self.inst else { return };
+        pass.set_vertex_buffer(0, inst.slice(..));
+        for d in &self.desenhos {
+            let Some(n) = self.protos.get(&d.proto).and_then(|p| p.niveis[d.nivel].as_ref()) else { continue };
+            let Some(dados) = &n.segmentos else { continue };
+            // seis vértices por segmento de dois pontos
+            let faixa = if tangentes { n.n_vivas * 3..n.n_todas * 3 } else { 0..n.n_vivas * 3 };
+            if !faixa.is_empty() {
+                pass.set_bind_group(2, dados, &[]);
+                pass.draw(faixa, d.primeira..d.primeira + d.qtd);
+            }
+        }
+    }
+
+    /// Contorno das faces curvas das cópias, até o teto que o quadro aguenta.
+    pub fn contornos(&self, pass: &mut wgpu::RenderPass<'_>) {
+        let Some(inst) = &self.inst else { return };
+        pass.set_vertex_buffer(0, inst.slice(..));
+        let mut gasto = 0u64;
+        for d in &self.desenhos {
+            let Some(n) = self.protos.get(&d.proto).and_then(|p| p.niveis[d.nivel].as_ref()) else { continue };
+            let Some((dados, tri)) = &n.curvos else { continue };
+            gasto += *tri as u64 * d.qtd as u64;
+            if gasto > crate::linhas::TETO_CONTORNO {
+                break;
+            }
+            pass.set_bind_group(2, dados, &[]);
+            pass.draw(0..tri * 6, d.primeira..d.primeira + d.qtd);
+        }
     }
 
     pub fn tem_lotes(&self) -> bool {
@@ -280,7 +366,7 @@ impl Instanciador {
             if !self.abrir_espaco(bytes) && !primeiro {
                 continue;
             }
-            match subir(dev, &p.niveis[n]) {
+            match subir(dev, &p.niveis[n], self.fitas.as_ref()) {
                 Some(g) => {
                     cota = cota.saturating_sub(bytes);
                     if let Some(x) = self.protos.get_mut(&p.id) {

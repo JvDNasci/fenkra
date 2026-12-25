@@ -168,16 +168,16 @@ pub(super) fn fantasma(st: &mut DwgState, m: V2) -> Option<ghost::Ghost> {
     let pts = sem_repeticao(&pts);
     let mut g = ghost::Ghost { items: vec![], guides: vec![] };
     if traca_linha(st, tool) {
-        let cor = layout::Item { owner: None, prim: layout::Prim::Line { pts: pts.clone(), style: Style::Center }, color: None, width: None, bold: false, alert: false };
+        let cor = layout::Item { owner: None, prim: layout::Prim::Line { pts: pts.clone(), style: Style::Center }, color: None, width: None, bold: false, alert: false, camada: None };
         g.items.push(cor);
         if tool == c::DETAIL && pts.len() >= 3 {
             let mut f = pts.clone();
             f.push(pts[0]);
-            g.items.push(layout::Item { owner: None, prim: layout::Prim::Line { pts: f, style: Style::Thin }, color: None, width: None, bold: false, alert: false });
+            g.items.push(layout::Item { owner: None, prim: layout::Prim::Line { pts: f, style: Style::Thin }, color: None, width: None, bold: false, alert: false, camada: None });
         }
     } else if tool == c::DETAIL && st.clicks.len() == 1 {
         let r = ((m[0] - st.clicks[0][0]).powi(2) + (m[1] - st.clicks[0][1]).powi(2)).sqrt();
-        g.items.push(layout::Item { owner: None, prim: layout::Prim::Line { pts: fenkra_desenho::source::circle(st.clicks[0], r), style: Style::Thin }, color: None, width: None, bold: false, alert: false });
+        g.items.push(layout::Item { owner: None, prim: layout::Prim::Line { pts: fenkra_desenho::source::circle(st.clicks[0], r), style: Style::Thin }, color: None, width: None, bold: false, alert: false, camada: None });
         return Some(g);
     }
     let minimo = if tool == c::SECTION { 2 } else if st.detalhe_perfil { 3 } else { 2 };

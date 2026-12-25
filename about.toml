@@ -27,3 +27,7 @@ accepted = [
     "Ubuntu-font-1.0",
     "LGPL-2.1-or-later",
 ]
+
+# MPL-2.0 só para este crate (ADR 0112)
+[acadrust]
+accepted = ["MPL-2.0", "MIT", "Apache-2.0"]

@@ -296,14 +296,25 @@ def em_dia(roteiro, m):
     return g.exists() and fnv(g.read_bytes()) == e["hash_gif"]
 
 
-def gerar_todos(exe, forcar):
+def gerar_todos(exe, forcar, so=""):
     m = ler_manifesto()
+    quais = tuple(x for x in so.split(",") if x)
     for r in roteiros():
-        if not forcar and em_dia(r, m):
+        if quais and not r.stem.startswith(quais):
+            continue
+        # quadros gerados fora do app (ex.: crates/fenkra-render/examples/dica_render.rs)
+        if json.loads(r.read_text(encoding="utf-8")).get("externo"):
+            print(f"{r.stem}: externo; gere os quadros e use `montar {r.stem} <pasta>`")
+            continue
+        if not forcar and not quais and em_dia(r, m):
             print(f"{r.stem}: em dia")
             continue
         with tempfile.TemporaryDirectory(prefix="fenkra_midia_") as tmp:
             env = dict(os.environ, FENKRA_DEMO_GRAVAR=r.stem, FENKRA_DEMO_GRAVAR_SAIDA=tmp, FENKRA_DEMO_ROTEIROS=str(DOCS / "roteiros"))
+            # perfil limpo: as configuracoes de quem grava (idioma, tema, abas) nao entram na dica
+            perfil = Path(tmp) / "perfil"
+            perfil.mkdir()
+            env.update(APPDATA=str(perfil), USERPROFILE=str(perfil))
             print(f"{r.stem}: gravando...", flush=True)
             subprocess.run([exe], env=env, check=True, timeout=900)
             if not (Path(tmp) / "pronto.txt").exists():
@@ -331,6 +342,7 @@ def main():
     g = sp.add_parser("gerar-todos")
     g.add_argument("--exe", required=True)
     g.add_argument("--forcar", action="store_true")
+    g.add_argument("--so", default="", help="so os comandos que comecam assim (separados por virgula), mesmo em dia")
     mo = sp.add_parser("montar")
     mo.add_argument("comando")
     mo.add_argument("pasta")
@@ -338,7 +350,7 @@ def main():
     sp.add_parser("verificar")
     a = ap.parse_args()
     if a.cmd == "gerar-todos":
-        gerar_todos(a.exe, a.forcar)
+        gerar_todos(a.exe, a.forcar, a.so)
     elif a.cmd == "montar":
         montar_comando(a.comando, a.pasta)
     elif a.cmd == "empacotar":

@@ -34,9 +34,10 @@ pub fn svg(items: &[Item], size: V2) -> String {
                 let t = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
                 let _ = writeln!(
                     s,
-                    r#"<text x="{:.3}" y="{:.3}" font-family="Arial, Helvetica, sans-serif" font-size="{size}" fill="{col}"{} text-anchor="{anchor}" transform="rotate({:.3} {:.3} {:.3})">{t}</text>"#,
+                    r#"<text x="{:.3}" y="{:.3}" font-family="Arial, Helvetica, sans-serif" font-size="{:.3}" fill="{col}"{} text-anchor="{anchor}" transform="rotate({:.3} {:.3} {:.3})">{t}</text>"#,
                     pos[0],
                     fy(pos[1]),
+                    size / crate::layout::CORPO,
                     if it.bold { r#" font-weight="bold""# } else { "" },
                     -angle,
                     pos[0],
@@ -73,10 +74,31 @@ pub fn dxf(items: &[Item]) -> String {
         ..Default::default()
     };
     for it in items {
+        let tipo = match &it.prim {
+            Prim::Line { style: Style::Hidden, .. } => "HIDDEN",
+            Prim::Line { style: Style::Center, .. } => "CENTER",
+            _ => "Continuous",
+        };
+        let propria = it.camada.as_deref().map(|c| {
+            let base: String = c.chars().map(|x| if "<>/\\\":;?*|=`,".contains(x) { '_' } else { x }).collect();
+            let mut nome = base.clone();
+            // uma camada do DXF tem um tipo de linha só: o traço diferente vai para uma irmã
+            if d.camadas.iter().any(|k| k.nome == nome && k.tipo_linha != tipo) {
+                nome = format!("{base} ({tipo})");
+            }
+            if !d.camadas.iter().any(|k| k.nome == nome) {
+                d.camadas.push(Camada { espessura: Some(25), ..Camada::nova(&nome, 7, tipo) });
+            }
+            nome
+        });
+        let largura = it.width.or(match &it.prim {
+            Prim::Line { style, .. } if propria.is_some() => Some(style.width()),
+            _ => None,
+        });
         let mut por = |nome: &str, e: Entidade| {
-            let mut item = fenkra_dxf::Item::novo(nome, e);
+            let mut item = fenkra_dxf::Item::novo(propria.as_deref().unwrap_or(nome), e);
             item.cor = it.color.map(cor_indexada);
-            item.espessura = it.width.map(|w| (w * 100.).round() as i16);
+            item.espessura = largura.map(|w| (w * 100.).round() as i16);
             d.itens.push(item);
         };
         match &it.prim {
@@ -153,8 +175,7 @@ pub fn pdf(pages: &[(V2, Vec<Item>)]) -> Vec<u8> {
                     c.extend_from_slice(b"h f\n");
                 }
                 Prim::Text { pos, text, size, angle, align } => {
-                    // Helvetica: largura média ~0,55 da altura (só para centralizar/alinhar)
-                    let w = crate::layout::text_width(text, *size) * 1.1;
+                    let w = crate::layout::text_width(text, *size);
                     let dx = match align {
                         Align::Left => 0.,
                         Align::Center => -w / 2.,
@@ -164,7 +185,7 @@ pub fn pdf(pages: &[(V2, Vec<Item>)]) -> Vec<u8> {
                     let x = pos[0] + dx * co;
                     let y = pos[1] + dx * s;
                     // fonte em pt dentro do espaço em mm: tamanho em mm / 0,72 (altura de maiúscula)
-                    let fs = size / 0.72;
+                    let fs = size / crate::layout::CORPO;
                     let f = if it.bold { "F2" } else { "F1" };
                     let _ = write!(Bytes(&mut c), "BT /{f} {fs:.3} Tf {co:.6} {s:.6} {:.6} {co:.6} {x:.3} {y:.3} Tm ", -s);
                     c.extend(pdf_str(text));
@@ -221,11 +242,11 @@ pub fn save(d: &Drawing, sheet: Id, m: &mut crate::source::Models, path: &str) -
         return Err("há vistas ainda em cálculo: espere a barra de progresso terminar e exporte de novo".into());
     }
     let r = if lower.ends_with(".pdf") {
-        let pages: Vec<(V2, Vec<Item>)> = d.sheets.iter().map(|s| (s.size(), crate::layout::sheet(d, s.id, m))).collect();
+        let pages: Vec<(V2, Vec<Item>)> = d.sheets.iter().map(|s| (s.size(), crate::layout::sheet_impressa(d, s.id, m))).collect();
         std::fs::write(path, pdf(&pages))
     } else {
         let sh = d.sheet(sheet).ok_or("folha não encontrada")?;
-        let items = crate::layout::sheet(d, sheet, m);
+        let items = crate::layout::sheet_impressa(d, sheet, m);
         if lower.ends_with(".svg") {
             std::fs::write(path, svg(&items, sh.size()))
         } else if lower.ends_with(".dxf") {

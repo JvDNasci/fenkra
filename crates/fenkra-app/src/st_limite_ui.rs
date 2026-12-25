@@ -106,7 +106,7 @@ pub fn secao(ui: &mut egui::Ui, app: &App, novo: &mut Option<Acao3d>, aviso: &mu
         let atual = e.membro.and_then(|m| linhas.iter().find(|l| (l.0, l.1) == m)).unwrap();
         ui.horizontal_wrapped(|ui| {
             ui.label(tr("Membro"));
-            egui::ComboBox::from_id_salt("st_limite_membro").selected_text(nome(app, atual.0, atual.1)).width(190.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("st_limite_membro").selected_text(nome(app, atual.0, atual.1)).width(crate::ui_ext::largura_lista(ui, 190.)).truncate().show_ui(ui, |ui| {
                 for l in &linhas {
                     if ui.selectable_label(Some((l.0, l.1)) == e.membro, nome(app, l.0, l.1)).clicked() {
                         e.membro = Some((l.0, l.1));
@@ -164,7 +164,7 @@ pub fn secao(ui: &mut egui::Ui, app: &App, novo: &mut Option<Acao3d>, aviso: &mu
                         e.outro = Some((outros[0].0, outros[0].1));
                     }
                     let o = outros.iter().find(|l| Some((l.0, l.1)) == e.outro).unwrap();
-                    egui::ComboBox::from_id_salt("st_limite_outro").selected_text(nome(app, o.0, o.1)).width(190.).show_ui(ui, |ui| {
+                    egui::ComboBox::from_id_salt("st_limite_outro").selected_text(nome(app, o.0, o.1)).width(crate::ui_ext::largura_lista(ui, 190.)).truncate().show_ui(ui, |ui| {
                         for l in &outros {
                             if ui.selectable_label(Some((l.0, l.1)) == e.outro, nome(app, l.0, l.1)).clicked() {
                                 e.outro = Some((l.0, l.1));

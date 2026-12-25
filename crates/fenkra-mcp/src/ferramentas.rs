@@ -118,6 +118,76 @@ fn e_exportar() -> Value {
     arquivo_e_sobrescrever("caminho .step ou .stp relativo à pasta do projeto")
 }
 
+fn t_exportar_step(a: &Value) -> Result<Value, ErroApi> {
+    so_step(a["arquivo"].as_str().unwrap_or_default())?;
+    Ok(a.clone())
+}
+
+fn e_exportar_arquivo() -> Value {
+    objeto(
+        json!({
+            "arquivo": { "type": "string", "description": "destino relativo à pasta; a extensão escolhe: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf/dwg (chapa planificada)" },
+            "sobrescrever": { "type": "boolean" },
+            "montagem": { "type": "boolean", "description": "exporta a montagem em vez da peça" },
+            "versao_dwg": { "enum": ["2018", "2000"] },
+        }),
+        &["arquivo"],
+    )
+}
+
+/// Campos comuns de `detalhar` e `criar_desenho`.
+fn campos_da_folha() -> Value {
+    json!({
+        "peca": { "type": "string", "description": "arquivo .fkp, .fkx ou .fka da pasta; ausente, a peça ou montagem em edição" },
+        "montagem": { "type": "boolean", "description": "desenha a montagem em edição" },
+        "nome": { "type": "string" },
+        "formato": { "enum": ["auto", "A4", "A3", "A2", "A1", "A0"] },
+        "escala": { "type": ["string", "number"], "description": "\"1:5\", \"2:1\" ou auto" },
+        "norma": { "enum": ["iso", "abnt", "ansi"], "description": "legenda" },
+    })
+}
+
+fn e_criar_desenho() -> Value {
+    objeto(campos_da_folha(), &[])
+}
+
+fn e_detalhar() -> Value {
+    let mais = json!({
+        "saida": { "type": ["string", "array"], "items": { "type": "string" }, "description": "um ou mais arquivos pdf, svg, dxf ou dwg" },
+        "sobrescrever": { "type": "boolean" },
+        "versao_dwg": { "enum": ["2018", "2000"] },
+        "vistas": { "type": "array", "items": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada"] } },
+        "corte": { "enum": ["vertical", "horizontal"] },
+        "tabelas": { "type": "array", "items": { "enum": ["materiais", "corte", "solda", "dobras", "furos"] } },
+        "cotas": { "type": "boolean" },
+        "solda": { "type": "boolean", "description": "símbolos de solda" },
+        "baloes": { "type": "boolean" },
+    });
+    objeto(juntar(campos_da_folha(), mais), &[])
+}
+
+fn e_vista() -> Value {
+    objeto(json!({ "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada"] }, "corte": { "enum": ["vertical", "horizontal"] } }), &["vista"])
+}
+
+fn e_tabela() -> Value {
+    objeto(json!({ "tabela": { "enum": ["materiais", "corte", "solda", "dobras", "furos"] } }), &["tabela"])
+}
+
+fn e_exportar_desenho() -> Value {
+    let mut e = arquivo_e_sobrescrever("caminho .pdf, .svg, .dxf ou .dwg (DWG nativo) relativo à pasta do projeto");
+    e["properties"]["versao_dwg"] = json!({ "enum": ["2018", "2000"] });
+    e
+}
+
+fn e_salvar_desenho() -> Value {
+    arquivo_e_sobrescrever("caminho .fkd (desenho que o aplicativo abre) relativo à pasta do projeto")
+}
+
+fn e_ajuda() -> Value {
+    objeto(json!({ "comando": { "type": "string", "description": "nome do comando da sessão; ausente, lista todos" } }), &[])
+}
+
 fn e_consultar() -> Value {
     objeto(
         json!({
@@ -478,7 +548,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 33] = [
+pub const FERRAMENTAS: [Ferramenta; 46] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -501,7 +571,20 @@ pub const FERRAMENTAS: [Ferramenta; 33] = [
     leitura("reconhecer_features", "Reconhecer features", "O que a geometria da peça em edição mostra: furos passantes e cegos (com rebaixo, escareado e ponta), filetes e chanfros, com medidas e centro. É inferência da forma, não histórico.", "features", e_topologia_sem_secoes, t_topologia),
     leitura("verificar", "Verificar requisitos", "Confere os requisitos da peça, um resultado por requisito com o que foi medido: massa, furos, folga e interferência entre corpos, caixa máxima e se um parâmetro trocado chega na forma. Serve de critério quando não há STEP alvo. Não muda a peça.", "verificar", e_verificar, igual),
     leitura("consultar_biblioteca", "Consultar biblioteca de normas", "Famílias de fixadores normalizados, tamanhos, medidas e a faixa do furo de passagem. Use antes de furar para um parafuso.", "biblioteca", e_biblioteca, igual),
-    edicao("exportar_step", "Exportar STEP", "Grava o sólido em STEP. Nunca troca um arquivo que existe sem `sobrescrever`.", "exportar", e_exportar, igual),
+    edicao("exportar_step", "Exportar STEP", "Grava o sólido em STEP. Nunca troca um arquivo que existe sem `sobrescrever`.", "exportar", e_exportar, t_exportar_step),
+    edicao("exportar", "Exportar", "Grava a peça ou a montagem no formato da extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf (chapa planificada). Formato que não se aplica à peça devolve erro. Desenho 2D sai por detalhar.", "exportar", e_exportar_arquivo, igual),
+    leitura("lista_de_solda", "Lista de solda", "Cordões com perna, padrão, número de caminhos, comprimento total e comprimento de fato soldado.", "lista_de_solda", sem_args, igual),
+    edicao("detalhar", "Detalhar", "Faz o desenho 2D inteiro de uma vez: folha e legenda, vistas em 1º diedro e isométrica, cotas, balões, símbolos de solda, tabelas (peças, corte, solda, dobras) e grava em `saida`. Devolve a escala, as cotas, as tabelas e a conferência de sobreposição.", "detalhar", e_detalhar, igual),
+    edicao("criar_desenho", "Criar desenho", "Folha vazia para montar em passos: depois adicionar_vista, cotar, anotar_solda, balonar, adicionar_tabela e exportar_desenho.", "criar_desenho", e_criar_desenho, igual),
+    edicao("adicionar_vista", "Adicionar vista", "Acrescenta uma vista à folha; a escala e a posição se ajustam.", "adicionar_vista", e_vista, igual),
+    edicao("cotar", "Cotar", "Cotas gerais e de furos nas vistas.", "cotar", sem_args, igual),
+    edicao("anotar_solda", "Anotar solda", "Um símbolo de solda por cordão.", "anotar_solda", sem_args, igual),
+    edicao("balonar", "Balonar", "Balões com o número de item da lista de corte ou de materiais.", "balonar", sem_args, igual),
+    edicao("adicionar_tabela", "Adicionar tabela", "Tabela de materiais, corte, solda, dobras ou furos na folha.", "adicionar_tabela", e_tabela, igual),
+    leitura("estado_desenho", "Estado do desenho", "Escala, cotas, tabelas, avisos e conferência da folha em edição.", "desenho", sem_args, igual),
+    edicao("exportar_desenho", "Exportar desenho", "Grava a folha em pdf, svg, dxf ou dwg.", "exportar_desenho", e_exportar_desenho, igual),
+    edicao("salvar_desenho", "Salvar desenho", "Grava o desenho editável .fkd.", "salvar_desenho", e_salvar_desenho, igual),
+    leitura("ajuda", "Ajuda", "Campos, exemplo e próximo passo de cada comando.", "ajuda", e_ajuda, igual),
     edicao("definir_chapa", "Definir chapa", "Liga a chapa metálica na peça ou muda espessura, raio de dobra, fator K e compensação. Só os campos informados mudam; a primeira vez parte de 2 mm, raio 2 e K 0,44. Com `planificada` verdadeiro a peça é medida e mostrada desdobrada. Depois use criar_parede_chapa, criar_aba, criar_bainha e dobrar_chapa.", "definir_chapa", e_chapa, t_chapa),
     edicao("nova_montagem", "Nova montagem", "Começa uma montagem vazia, ao lado da peça em edição. Peças entram por inserir_componente a partir de arquivos .fkp da pasta.", "nova_montagem", e_nova, igual),
     edicao("inserir_componente", "Inserir componente", "Põe uma peça .fkp da pasta na montagem, na posição dada. A primeira entra fixa. Devolve o id do componente.", "inserir_componente", e_inserir, igual),

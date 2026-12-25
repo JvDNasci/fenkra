@@ -17,8 +17,8 @@ mod ler;
 mod montagem;
 mod reancorar;
 
-pub use esquema::{validar, ErroEsquema};
-pub use exportar::{exportar_peca, Exportado, Fora};
+pub use esquema::{numeros_em_texto, validar, ErroEsquema};
+pub use exportar::{exportar_peca, nome_da_secao, Exportado, Fora};
 pub use ler::{ler_peca, ler_texto, Remontada};
 pub(crate) use montagem::nome_de_arquivo;
 pub use montagem::{exportar_montagem, gravar_em_pasta, remontar, Conjunto};
@@ -264,6 +264,15 @@ pub struct FurosPlaca {
     pub diametro: String,
     /// do centro do furo à borda da placa
     pub borda: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FormatoCordao {
+    #[default]
+    Plano,
+    Convexo,
+    Concavo,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -688,6 +697,36 @@ pub enum Comando {
         sobra_em: SobraEm,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         furos: Option<FurosPlaca>,
+    },
+    /// estrutural: cordão de solda entre dois conjuntos de faces
+    Solda {
+        /// um ponto sobre cada face do primeiro conjunto
+        faces1: Vec<[f64; 3]>,
+        /// um ponto sobre cada face do segundo conjunto, que encosta no primeiro
+        faces2: Vec<[f64; 3]>,
+        /// perna do filete (mm)
+        perna: String,
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        formato: FormatoCordao,
+        /// gera o metal depositado como corpo separado; sem isto a solda é só símbolo e comprimento
+        #[serde(default, skip_serializing_if = "falso")]
+        solido: bool,
+        /// comprimento de cada trecho: presente, o cordão é intermitente e pede `passo` ou `vao`
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        comprimento: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        passo: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vao: Option<String>,
+        #[serde(default, skip_serializing_if = "falso")]
+        alternado: bool,
+        #[serde(default, skip_serializing_if = "falso")]
+        tangentes: bool,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        material: String,
+        /// folga de montagem aceita entre os conjuntos (mm); ausente = 1
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folga_max: Option<String>,
     },
     /// estrutural: reforço entre dois membros
     Reforco {

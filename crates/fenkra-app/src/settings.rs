@@ -75,10 +75,20 @@ pub enum Group {
     DesGerar,
     /// B506: propriedades gráficas da seleção (cor, transparência, linha, símbolo, material, textura)
     Propriedades,
+    /// B159: estudo, condições e resultado da simulação
+    SimEstudo,
+    SimCarga,
+    SimResultado,
+    /// B603: fluido em volta ou por dentro da peça
+    Escoamento,
+    // B308: bancada CAM, na ordem do trabalho
+    CamPreparo,
+    CamOperacoes,
+    CamSaida,
 }
 
 impl Group {
-    pub const ALL: [Group; 44] = [
+    pub const ALL: [Group; 51] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -123,6 +133,13 @@ impl Group {
         Group::Biblioteca,
         Group::DesGerar,
         Group::Propriedades,
+        Group::SimEstudo,
+        Group::SimCarga,
+        Group::SimResultado,
+        Group::Escoamento,
+        Group::CamPreparo,
+        Group::CamOperacoes,
+        Group::CamSaida,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -198,6 +215,13 @@ impl Group {
             Group::AsmRecursos => tr("Recursos de montagem"),
             Group::Biblioteca => tr("Biblioteca"),
             Group::DesGerar => tr("Gerar cotas"),
+            Group::SimEstudo => tr("Estudo"),
+            Group::SimCarga => tr("Cargas"),
+            Group::SimResultado => tr("Resultado"),
+            Group::Escoamento => tr("Escoamento"),
+            Group::CamPreparo => tr("Preparação"),
+            Group::CamOperacoes => tr("Operações de corte"),
+            Group::CamSaida => tr("Simulação e G-code"),
         }
     }
 }
@@ -215,6 +239,10 @@ pub enum Bench {
     Desenho,
     /// modelagem orgânica por subdivisão
     FormaLivre,
+    /// análise estática de uma peça (B159)
+    Simulacao,
+    /// usinagem 2.5D e corte 2D (B308)
+    Cam,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação
@@ -457,6 +485,9 @@ pub struct LayoutAnterior {
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// capa da página para o cliente (B604), lembrada de uma exportação para a outra; `logotipo` é
+    /// o caminho completo da imagem escolhida
+    pub cliente: fenkra_project::visualizacao::OpcoesCliente,
     /// árvore solta: arrastar o fundo a desloca (travada por padrão)
     pub arvore_solta: bool,
     /// da árvore só ficam os controles do topo
@@ -520,6 +551,11 @@ pub struct Settings {
     pub edges_in_render: bool,
     /// arestas de tangência visíveis (padrão: escondidas, como numa peça real)
     pub tangent_edges: bool,
+    /// linhas do 3D (B599)
+    pub linhas: fenkra_core::linhas_cfg::EstiloLinhas,
+    /// B608: força do véu e do contorno da seleção no 3D (1 = padrão)
+    #[serde(default = "um")]
+    pub intensidade_selecao: f32,
     pub ortho: bool,
     pub filter: Filter,
     pub docks: Vec<(Group, Dock)>,
@@ -572,6 +608,11 @@ pub struct Settings {
     pub english: bool,
     /// personalização dos grupos de comandos
     pub custom: Customization,
+    /// B597: perfis de disposição guardados (o em uso está em `custom` e `barras`)
+    pub perfis: Vec<crate::personaliza::Perfil>,
+    pub perfil_atual: String,
+    /// B597: aba própria em uso
+    pub aba_propria: Option<String>,
     /// famílias de perfis cadastradas pelo usuário (biblioteca estrutural)
     #[serde(default)]
     pub user_profiles: Vec<UserFamily>,
@@ -626,6 +667,10 @@ pub struct Settings {
     /// B455: realce e fundo animados da tela inicial (desligam sozinhos no modo leve, no adaptador
     /// por software e com "reduzir movimento")
     pub animar_inicio: bool,
+    /// B595: o ícone se move uma vez quando o mouse entra ou o foco chega nele
+    pub animar_icones: bool,
+    /// B595: parar os ícones quando o Windows pede menos movimento
+    pub icones_seguem_sistema: bool,
     /// B347: no máximo quantos quadros por segundo enquanto algo se move
     pub limite_quadros: crate::desempenho::Limite,
     /// B347: sincronismo vertical (cada quadro espera a tela atualizar)
@@ -655,6 +700,12 @@ pub struct Customization {
     /// ordem das entradas por grupo (chaves)
     pub order: Vec<(Group, Vec<String>)>,
     pub groups: Vec<CustomGroup>,
+    /// B597: comandos que saíram do grupo de origem (`None`: moram só nas caixas próprias)
+    pub movidos: Vec<(String, Option<Group>)>,
+    /// B597: nomes que a pessoa deu aos grupos do programa
+    pub nomes: Vec<(Group, String)>,
+    /// B597: abas do topo (ordem, ocultas, próprias e modo de exibição)
+    pub abas: crate::personaliza::Abas,
 }
 
 /// Grupo de comandos montado pelo usuário (fica na barra de cima).
@@ -670,6 +721,7 @@ pub struct CustomGroup {
 impl Default for Settings {
     fn default() -> Self {
         Settings {
+            cliente: Default::default(),
             arvore_solta: false,
             arvore_minimizada: false,
             arvore_fechada: false,
@@ -699,6 +751,8 @@ impl Default for Settings {
             analise_sup: Default::default(),
             edges_in_render: true,
             tangent_edges: false,
+            linhas: Default::default(),
+            intensidade_selecao: 1.0,
             ortho: false,
             filter: Filter::default(),
             docks: Group::ALL.iter().map(|g| (*g, Dock::Direita)).collect(),
@@ -758,6 +812,8 @@ impl Default for Settings {
             leve_anterior: None,
             animacoes: true,
             animar_inicio: true,
+            animar_icones: true,
+            icones_seguem_sistema: false,
             limite_quadros: Default::default(),
             vsync: true,
             contador_fps: false,
@@ -767,6 +823,9 @@ impl Default for Settings {
             curso: Default::default(),
             paineis: vec![],
             barra_fixos: vec![],
+            perfis: vec![],
+            perfil_atual: String::new(),
+            aba_propria: None,
         }
     }
 }
@@ -815,6 +874,9 @@ impl Settings {
         crate::elementos::migrar_lista(&mut self.custom.hidden);
         for (_, o) in &mut self.custom.order {
             crate::elementos::migrar_lista(o);
+        }
+        for (k, _) in &mut self.custom.movidos {
+            *k = crate::elementos::chave_atual(k).into();
         }
         self
     }
@@ -897,7 +959,7 @@ impl Settings {
 
     pub fn save(&self) {
         // execuções de demonstração/teste (variáveis FENKRA_DEMO_*, FENKRA_ABRIR) não mexem nas preferências
-        if std::env::vars().any(|(k, _)| k.starts_with("FENKRA_DEMO") || k == "FENKRA_ABRIR" || k == "FENKRA_BANCADA") {
+        if cfg!(test) || std::env::vars().any(|(k, _)| k.starts_with("FENKRA_DEMO") || k == "FENKRA_ABRIR" || k == "FENKRA_BANCADA") {
             return;
         }
         // com backup do arquivo anterior; se falhar, o aviso aparece na interface (B100)
@@ -940,8 +1002,9 @@ impl Settings {
     pub fn style(&self) -> ViewStyle {
         ViewStyle {
             mode: self.display,
-            bg_top: self.bg_top,
-            bg_bottom: self.bg_bottom,
+            // o estilo de linhas pode trocar o fundo (o de alto contraste usa branco)
+            bg_top: self.linhas.fundo_topo.unwrap_or(self.bg_top),
+            bg_bottom: self.linhas.fundo_base.unwrap_or(self.bg_bottom),
             gradient: self.gradient,
             edges_in_render: self.edges_in_render,
             msaa: self.graficos.msaa.amostras(),
@@ -953,6 +1016,8 @@ impl Settings {
             mapa: None,
             efeitos: crate::render_efeitos::demo(self.graficos.efeitos),
             cena: Default::default(),
+            linhas: self.linhas,
+            ppp: 1.,
         }
     }
 
@@ -1119,4 +1184,8 @@ mod tests {
         g.escolher(PresetMalha::Personalizada);
         assert_eq!(g.qualidade(), QualidadeMalha::ALTA, "a Personalizada parte dos valores do ajuste anterior");
     }
+}
+
+fn um() -> f32 {
+    1.0
 }
