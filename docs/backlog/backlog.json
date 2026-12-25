@@ -1,36 +1,36 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 135910,
+ "tokens_total_k": 138790,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
    "versao": "0.1.0-alpha.28 a .30",
    "tokens_k": 7180,
-   "pct": 5.3
+   "pct": 5.2
   },
   "1": {
    "titulo": "Onda 1 — bugs do design review",
    "versao": "0.1.0-alpha.31",
    "tokens_k": 11610,
-   "pct": 8.5
+   "pct": 8.4
   },
   "2": {
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 23.8
+   "pct": 23.3
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 18.2
+   "pct": 17.8
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 58570,
-   "pct": 43.1
+   "tokens_k": 61450,
+   "pct": 44.3
   }
  },
  "itens": [
@@ -530,7 +530,7 @@
    "teste": "Auto",
    "area": "PDM / PLM",
    "status": "feito",
-   "pct": 0.3
+   "pct": 0.2
   },
   {
    "id": "B47",
@@ -2211,7 +2211,7 @@
    "tokens_k": 300,
    "teste": "Auto",
    "area": "PDM / PLM",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.2
   },
   {
@@ -2307,7 +2307,7 @@
    "tokens_k": 300,
    "teste": "Auto",
    "area": "Geral",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.2
   },
   {
@@ -2724,7 +2724,7 @@
    "tokens_k": 400,
    "teste": "Auto",
    "area": "Biblioteca de normas",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.3
   },
   {
@@ -2826,17 +2826,17 @@
   {
    "id": "B157",
    "onda": 4,
-   "prio": "P2",
-   "titulo": "Bancada Render: iluminação, ambientes, materiais e imagem final",
-   "oque": "Bancada Render reduzida a cerca de 300 k, em tempo real sobre o B139: ambientes HDRI e fundos, chão com reflexo e sombra, luzes de estúdio, biblioteca PBR de materiais com ativos CC0, câmeras salvas, profundidade de campo, imagem em alta resolução por ladrilhos e turntable. A qualidade vem de acumulação progressiva de quadros, sem path tracing próprio. O path tracing opcional vai para item novo, com Cycles (Apache-2.0) ou Blender como processo externo. Aparências, câmeras e luzes vivem no nó Cena da árvore, publicável.",
+   "prio": "P1",
+   "titulo": "Bancada Render: luz, qualidade, imagem final e filmagem",
+   "oque": "Pedido do usuário em 25/12: renderização mais detalhada, com controle de iluminação, nível de qualidade e filmagem, no nível dos softwares de modelagem CAD avançados. Parte da Cena que já existe (B182: câmeras, luzes, ambiente e aparências). (1) Imagem final por traçado de caminhos progressivo em processador, com qualidade rascunho, boa, alta e máxima, tempo restante e cancelar; (2) luzes de estúdio prontas e editáveis, sol por hora e lugar, ambiente por imagem, exposição e balanço de branco; (3) materiais físicos com textura; (4) câmera com distância focal, foco e proporção; (5) saída até 8K, fundo transparente. O tempo real continua para trabalhar. Aceite: cenas com resposta conhecida (forno branco, esfera sob luz pontual) e captura das telas.",
    "origem": [
-    "USR-RENDER"
+    "USR-CHECK"
    ],
    "catalogo": [],
    "tokens_k": 450,
-   "teste": "Visual",
+   "teste": "Auto + Visual",
    "area": "Navegação",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.3
   },
   {
@@ -2868,7 +2868,7 @@
    "tokens_k": 450,
    "teste": "Auto + Visual",
    "area": "Geral",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.3
   },
   {
@@ -2939,17 +2939,17 @@
    "id": "B164",
    "onda": 4,
    "prio": "P1",
-   "titulo": "Bancada Manufatura aditiva (impressão 3D completa)",
-   "oque": "Bancada de manufatura aditiva a partir do B-rep: biblioteca JSON de máquinas e processos (volume, camada, ângulo crítico, parede e furo mínimos, folga), análise de balanço por faces analíticas com mapa de cor, orientação por amostragem que pontua área de suporte, contato com a mesa, altura e cabimento no volume (diferente do CAD avançado D, que ignora o volume), parede fina, estimativa de massa e material, tempo e material reais lidos de fatiador externo por linha de comando (PrusaSlicer, Orca, Bambu, CuraEngine são AGPL, só como processo), exportação 3MF via B119. Geometria de suportes (árvore e linear) e resistência por eixo ficam em item separado.",
+   "titulo": "Análise para impressão 3D (sem fatiador)",
+   "oque": "Decisão do usuário em 25/12: nada de fatiamento, suporte ou G-code de impressora, porque há programas próprios para isso. O Fenkra só responde se a peça está pronta para imprimir. Análise simples sobre o preparo do B119: malha fechada, parede fina, balanço sem apoio, furo e detalhe pequenos demais, folga entre partes, vazio fechado que prende pó ou resina, cabimento na mesa e melhor posição. Perfis por processo (FDM, resina, pó), semáforo por item, cor no 3D, clique leva ao ponto e cada item diz como corrigir. Exporta 3MF e STL. Aceite: peças de teste com parede, furo e balanço conhecidos dão o resultado calculado à mão.",
    "origem": [
-    "USR-AM"
+    "USR-CHECK"
    ],
    "catalogo": [],
-   "tokens_k": 450,
+   "tokens_k": 150,
    "teste": "Auto + Visual",
    "area": "Geral",
    "status": "a fazer",
-   "pct": 0.3
+   "pct": 0.1
   },
   {
    "id": "B165",
@@ -5256,7 +5256,7 @@
    "tokens_k": 450,
    "teste": "Auto + Visual",
    "area": "Geral",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.3
   },
   {
@@ -8137,7 +8137,7 @@
    "tokens_k": 400,
    "teste": "Auto + Visual",
    "area": "Estrutural e soldas",
-   "status": "a fazer",
+   "status": "em andamento",
    "pct": 0.3
   },
   {
@@ -8554,7 +8554,7 @@
    "teste": "Auto",
    "area": "Kernel",
    "status": "feito",
-   "pct": 0.7
+   "pct": 0.6
   },
   {
    "id": "B517",
@@ -9276,7 +9276,7 @@
    "teste": "Auto + Visual",
    "area": "Interface",
    "status": "em andamento",
-   "pct": 0.7
+   "pct": 0.6
   },
   {
    "id": "B562",
@@ -9484,7 +9484,7 @@
    "teste": "Auto + Visual",
    "area": "Estrutural e soldas",
    "status": "a fazer",
-   "pct": 0.6
+   "pct": 0.5
   },
   {
    "id": "B575",
@@ -9613,6 +9613,198 @@
    "area": "Chapa metálica",
    "status": "a fazer",
    "pct": 0.3
+  },
+  {
+   "id": "B583",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Motor: booleana em vários fios e cópias sobrepostas",
+   "oque": "Booleana do OpenCASCADE em vários fios, com resultado idêntico, e composto de sólidos sobrepostos tratado como uma ferramenta por sólido (antes o corte não removia nada e saía válido). ADR 0110. Medido: cascas de spline de 34,8 s para 5,8 s; nervura em asa enflechada de 465 s para 209 s.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 120,
+   "teste": "Auto",
+   "area": "Kernel",
+   "status": "em andamento",
+   "pct": 0.1
+  },
+  {
+   "id": "B584",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "CLI: projeto e detalhamento completos",
+   "oque": "Teste do usuário em 25/12 na alpha.43: pelo CLI há membro, placa, lista de corte, biblioteca e lista de peças, mas não há solda, desenho 2D nem exportação além de STEP. Entregar solda na árvore com lista, folha com vistas, cotas automáticas, símbolos e tabelas, exportação pela extensão, ajuda por comando e três exemplos que rodam em teste. Inclui estudo do que os programas abertos oferecem sem interface.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 500,
+   "teste": "Auto",
+   "area": "Geral",
+   "status": "em andamento",
+   "pct": 0.4
+  },
+  {
+   "id": "B585",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "DWG nativo, sem programa externo",
+   "oque": "Gravar e ler DWG com a biblioteca aberta acadrust (MPL-2.0, autorizada pelo usuário em 25/12), no CLI, no desenho e na chapa planificada. DXF continua como caminho seguro. Aceite: arquivo aberto e auditado em outro programa, com contagem, camadas e coordenadas iguais.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 200,
+   "teste": "Auto + Manual",
+   "area": "Desenho técnico",
+   "status": "em andamento",
+   "pct": 0.1
+  },
+  {
+   "id": "B586",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Filmagem: vídeo de apresentação",
+   "oque": "Linha do tempo simples na Cena: giro em volta da peça, voo entre câmeras salvas, vista explodida e movimento de junta, com duração, quadros por segundo, suavização e prévia. Sai em sequência PNG e GIF sem programa extra, e em MP4 quando houver codificador no computador. Aceite: número de quadros, primeiro e último iguais aos calculados.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 250,
+   "teste": "Auto + Visual",
+   "area": "Navegação",
+   "status": "em andamento",
+   "pct": 0.2
+  },
+  {
+   "id": "B587",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Torneamento: desbaste, acabamento, canal e rosca",
+   "oque": "Continuação do B308 pedida pelo interesse do usuário em usinagem: peça de revolução com castanha, ferramenta e simulação do material removido, com o mesmo aviso de colisão.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 350,
+   "teste": "Auto + Visual",
+   "area": "Geral",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B588",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "CAM 3 eixos em superfície",
+   "oque": "Desbaste em níveis e acabamento por passes paralelos sobre superfície curva, com altura de crista controlada e comparação com a peça modelada. Depois do B308.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 450,
+   "teste": "Auto + Visual",
+   "area": "Geral",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B589",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Costura própria para asa enflechada e volume da aba",
+   "oque": "A dobra por laço em asa enflechada ainda leva 209 s, porque as bordas não casam com precisão para a costura própria, e o volume da aba sai 4,1% abaixo do esperado. Aceite: menos de 20 s e erro abaixo de 1%.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 250,
+   "teste": "Auto",
+   "area": "Kernel",
+   "status": "a fazer",
+   "pct": 0.2
+  },
+  {
+   "id": "B590",
+   "onda": 4,
+   "prio": "P2",
+   "titulo": "Uniões em lista e uma interseção só por par",
+   "oque": "Uniões em série viram uma operação com lista; comum e corte do mesmo par reaproveitam a interseção. Medir antes e depois em peças reais, com nomes de face estáveis.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 150,
+   "teste": "Auto",
+   "area": "Kernel",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B591",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Animação da dica em todos os comandos",
+   "oque": "Hoje 313 comandos não têm animação na dica. Pedido do usuário em 25/12: tudo didático, com ícones animados. Gerar por família, começando pelos comandos mais usados, e baixar o teto do teste a cada leva.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 400,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B592",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Verificação automática do GitHub verde",
+   "oque": "A verificação nunca passou. Falta: cache do OpenCASCADE gravado mesmo quando um passo falha, nova tentativa de download e testes que dependem do kernel separados na rodada sem ele, sem deixar de rodar na rodada completa.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 80,
+   "teste": "Auto",
+   "area": "Geral",
+   "status": "em andamento",
+   "pct": 0.1
+  },
+  {
+   "id": "B593",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Hospedagem Fenkra: rede local, servidor do cliente e serviço pago",
+   "oque": "Definição de 25/12: um programa servidor só, em três lugares: pasta de rede ou PC da empresa, servidor alugado pelo cliente e hospedagem nossa por assinatura. Instalação em um comando, cópia de segurança, atualização e migração entre os três sem perder histórico. O serviço pago só depois de empresa, contrato e LGPD. Usa o B215.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 350,
+   "teste": "Auto + Manual",
+   "area": "PDM / PLM",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B594",
+   "onda": 4,
+   "prio": "P2",
+   "titulo": "Avaliar o OpenCASCADE 8.0.2",
+   "oque": "Compilar em pasta à parte, rodar a suíte e comparar tempo e resultado antes de decidir a troca.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 80,
+   "teste": "Auto",
+   "area": "Kernel",
+   "status": "a fazer",
+   "pct": 0.1
   }
  ]
 }
