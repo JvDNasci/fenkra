@@ -16,6 +16,11 @@ path = "src/main.rs"
 name = "fenkra-conv"
 path = "src/bin/fenkra_conv.rs"
 
+# prova do avião agrícola: roda o roteiro em JSON de validacao/aviao/aviao.py
+[[example]]
+name = "oficina_aviao"
+path = "../../validacao/aviao/oficina.rs"
+
 [dependencies]
 fenkra-core = { path = "../fenkra-core" }
 fenkra-custos = { path = "../fenkra-custos" }

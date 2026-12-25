@@ -1016,6 +1016,28 @@ mod tests {
         assert_eq!(volta, l);
     }
 
+    /// Leme acoplado à bequilha, com as peças desenhadas nas coordenadas do avião: a origem de cada uma
+    /// fica a uns 7 m do próprio eixo. O leme parava em 18° dos 20° pedidos, sem convergir.
+    #[test]
+    fn junta_longe_da_origem_da_peca_chega_ao_angulo_pedido() {
+        let mut a = Assembly::new("cauda");
+        let mut peca = |n: &str| a.add_component(n, NodeKind::Part { path: n.into() }, Placement::default(), None);
+        let (base, leme, garfo, roda) = (peca("Fuselagem"), peca("Leme"), peca("Garfo"), peca("Roda"));
+        let q = |comp, o, z, x| JRef { comp, frame: JFrame { o, z, x } };
+        let (z, x, y) = ([0., 0., 1.], [1., 0., 0.], [0., 1., 0.]);
+        let mut junta = |c, o, f, p, d| a.add_joint(JointKind::Revolute, q(c, o, d, y), q(f, p, d, y));
+        let jl = junta(base, [0., 6930., 470.], leme, [0., 6930., 470.], z);
+        let jb = junta(base, [0., 6780., -120.], garfo, [0., 6780., -120.], z);
+        junta(garfo, [0., 6850., -300.], roda, [0.; 3], x);
+        a.add_coupling(CouplingKind::Gear, jl, jb, "1");
+        assert!(crate::solve::solve(&mut a).converged);
+        for v in [20., -25.] {
+            let r = levar_a(&mut a, jl, Grau::Giro, v);
+            assert!(r.converged && r.iterations < 60, "{v}: {r:?}");
+            assert!((giro(&a, jl) - v).abs() < 1e-4 && (giro(&a, jb) - v).abs() < 1e-4, "{v}: {} e {}", giro(&a, jl), giro(&a, jb));
+        }
+    }
+
     #[test]
     fn levar_a_nao_deixa_comando_gravado() {
         let (mut a, _, j) = manivela();

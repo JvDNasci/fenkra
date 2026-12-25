@@ -737,7 +737,7 @@ impl<'a> Sistema<'a> {
             let corpos: Vec<usize> = g.corpos.iter().copied().filter(|k| dono[k] == *d).collect();
             Bloco { pivo: b.base[corpos[0]].origin, corpos }
         });
-        let blocos: Vec<Bloco> = blocos.collect();
+        let mut blocos: Vec<Bloco> = blocos.collect();
         // o que ficou dentro de um bloco está satisfeito e assim continua: sai das contas
         let mut escopo = Escopo::default();
         for (item, comps) in itens(a, &g.escopo, vars) {
@@ -746,6 +746,15 @@ impl<'a> Sistema<'a> {
             d.dedup();
             if d.len() > 1 {
                 item.entrar(&mut escopo);
+            }
+        }
+        // Corpo preso por junta gira em torno dela, e não da origem da peça, que pode estar a metros dali
+        // (peças desenhadas nas coordenadas do conjunto). Com o pivô longe, cada passo de giro precisa de
+        // uma translação enorme para compensar e o cálculo esgota as iterações antes de chegar.
+        for (bl, d) in blocos.iter_mut().zip(&donos) {
+            let pts: Vec<V3> = escopo.juntas.iter().flat_map(|i| [a.joints[*i].a, a.joints[*i].b]).filter(|r| quem(&dono, &r.comp) == *d).filter_map(|r| Some(a.lugar(r.comp)?.point(r.frame.o))).collect();
+            if !pts.is_empty() {
+                bl.pivo = [0, 1, 2].map(|i| pts.iter().map(|p| p[i]).sum::<f64>() / pts.len() as f64);
             }
         }
         // a peça puxada precisa estar à vista mesmo sem nenhuma linha
