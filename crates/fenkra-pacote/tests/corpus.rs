@@ -71,12 +71,12 @@ fn placa() -> Document {
     d.pmi_captures.push(PmiCapture {
         id: cap,
         name: "Furo em detalhe".into(),
-        view: NamedView { name: "Furo".into(), target: [48., 24., 10.], yaw: -0.5, pitch: 0.9, dist: 90., ortho: false },
+        view: NamedView { name: "Furo".into(), target: [48., 24., 10.], yaw: -0.5, pitch: 0.9, dist: 90., ortho: false, corte: None },
         shown: vec![id],
         hidden: vec![],
         with_model: false,
     });
-    d.views.push(NamedView { name: "Topo".into(), target: [0., 0., 5.], yaw: 0., pitch: 1.5, dist: 300., ortho: true });
+    d.views.push(NamedView { name: "Topo".into(), target: [0., 0., 5.], yaw: 0., pitch: 1.5, dist: 300., ortho: true, corte: None });
     d
 }
 

@@ -238,7 +238,7 @@ pub fn plano_da_camera(v: &NamedView) -> (P3, P3) {
 
 /// Câmera padrão do Fenkra (isométrica): o plano de leitura de quem não tem plano nem captura.
 pub fn camera_padrao() -> NamedView {
-    NamedView { name: String::new(), target: [0.; 3], yaw: -0.785, pitch: 0.6, dist: 300., ortho: false }
+    NamedView { name: String::new(), target: [0.; 3], yaw: -0.785, pitch: 0.6, dist: 300., ortho: false, corte: None }
 }
 
 /// A captura do PMI como vista salva do STEP: olho, visada, cima e janela, como a câmera do Fenkra.

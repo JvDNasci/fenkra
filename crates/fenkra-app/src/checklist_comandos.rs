@@ -243,7 +243,8 @@ mod tests {
     /// B520 (Pincel de aparência) entra sem GIF pelo mesmo motivo: +1, e volta a 297 com os GIFs do B519.
     /// B526 (botão Origem) entra sem GIF pelo mesmo motivo: +1, e volta a 297 com os GIFs do B519.
     /// B550 (retângulo por 3 pontos, paralelogramo e círculo tangente a 3) também: +3.
-    const TETO_FORA_SEM_GIF: usize = 313;
+    /// B611 (botão Corte 3D): +1; cai quando o GIF `corte3d` (roteiro nas notas da interface) entrar no pacote.
+    const TETO_FORA_SEM_GIF: usize = 314;
     const TETO_FORA_SEM_ICONE: usize = 0;
     const TETO_FORA_SEM_TOOLTIP: usize = 10;
 

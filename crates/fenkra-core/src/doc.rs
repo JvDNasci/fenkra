@@ -580,6 +580,23 @@ pub struct NamedView {
     pub pitch: f64,
     pub dist: f64,
     pub ortho: bool,
+    /// B611: o corte 3D que estava ligado quando a vista foi guardada
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corte: Option<CorteSalvo>,
+}
+
+/// Plano de corte da vista (B611). Só muda o que se vê, nunca a geometria.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct CorteSalvo {
+    /// normal do plano; o lado para onde ela aponta some (com `inverte`, o outro)
+    pub normal: [f64; 3],
+    /// posição do plano ao longo da normal, em mm
+    pub pos: f64,
+    #[serde(default)]
+    pub inverte: bool,
+    /// corpos ou componentes que ficam inteiros
+    #[serde(default)]
+    pub nao_cortam: Vec<Id>,
 }
 
 /// Estado de um link com outra peça (ADR 0006).

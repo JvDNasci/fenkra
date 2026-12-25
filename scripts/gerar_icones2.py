@@ -556,6 +556,9 @@ SO_INTERFACE |= {"render"}  # B157
 # medir (B509): paquímetro; medida mantida na árvore e medida órfã (referência perdida)
 PAQ = Q(6, 8, 36, 7) + L((13, 15), (13, 30), (8, 36), (8, 15)) + Q(26, 6, 10, 11) + L((26, 17), (26, 36), (31, 30), (31, 17))
 ic("medir", B=PAQ, R=S2(15, 25, 24, 25, 3.5) + "M16 8v3M20 8v3")
+# corte 3D (B611): bloco cortado, com a face do corte hachurada
+ic("corte3d", B=Z((8, 22), (8, 36), (28, 42), (28, 28)) + Z((28, 28), (28, 42), (40, 33), (40, 19)), R=Z((8, 22), (20, 13), (40, 19), (28, 28)) + L((16, 21), (23, 16)) + L((23, 23), (30, 18)) + L((29, 25), (35, 20)))
+SO_INTERFACE |= {"corte3d"}
 ic("medida", B=PAQ, R=Q(18, 30, 24, 12) + "M22 36h16")
 ic("medida_orfa", B=PAQ, R=C(35, 35, 8) + "M35 31v5", pr=[(35, 39.5)])
 SO_INTERFACE |= {"des_esboco"}

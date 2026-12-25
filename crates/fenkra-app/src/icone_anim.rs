@@ -226,9 +226,10 @@ mod tests {
         let id = egui::Id::new("x");
         let passo = |tempo: f64, engajado: bool| {
             let mut p = None;
-            let _ = ctx.run_ui(egui::RawInput { time: Some(tempo), ..Default::default() }, |ui| {
+            let mut saida = ctx.run_ui(egui::RawInput { time: Some(tempo), ..Default::default() }, |ui| {
                 p = progresso(ui.ctx(), id, engajado);
             });
+            saida.textures_delta.clear();
             p
         };
         definir(true);

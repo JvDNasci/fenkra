@@ -227,6 +227,9 @@ mod tests {
 
     #[test]
     fn placa_tem_o_volume_da_conta() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         // 100·70·12 = 84000; bolsão (60·40 − 16·14)·5 = 10880; quatro furos π·4²·12 = 2412,74
         let r = fenkra_solidos::recompute(&placa());
         let v: f64 = r.bodies.iter().map(|b| b.mass.volume).sum();
@@ -235,6 +238,9 @@ mod tests {
 
     #[test]
     fn placa_usinada_confere_com_o_modelo() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let mut d = placa();
         d.cam = Some(operacoes(&d));
         assert_eq!(d.cam.as_ref().unwrap().operacoes[2].alvos.len(), 4, "quatro furos iguais");
@@ -248,6 +254,9 @@ mod tests {
 
     #[test]
     fn suporte_curto_bate_e_vira_evento_no_tempo() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let p = programa_com_erro();
         assert!(p.problemas.iter().any(|x| x.codigo == fenkra_cam::Codigo::CaboNoMaterial && x.op == Some(2)));
         assert!(!p.eventos.is_empty());
@@ -255,6 +264,9 @@ mod tests {
 
     #[test]
     fn laser_da_placa_nao_tem_erro_grave() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
         let mut d = placa();
         let mut c = operacoes(&d);
         laser(&mut c);

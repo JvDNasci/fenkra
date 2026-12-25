@@ -192,7 +192,13 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                         let alpha = alpha * opacidade(doc.transparencia(collector));
                         let c = rgb(if app.color == crate::theme::PECA_PADRAO { peca_tema.unwrap_or(app.color) } else { app.color });
                         let textura = app.texture.filter(|t| (*t as u32) < crate::render::TEX_LAYERS).map(|t| t as f32 + 1.).unwrap_or(0.);
-                        let (copia, (lo, hi)) = copia_de(i, prototipo, c, [rough, metal, alpha, textura], if body_sel { hilite() } else { edge_col });
+                        let mut aresta = if body_sel { hilite() } else { edge_col };
+                        let mut rough = rough;
+                        if crate::corte3d::nao_corta(collector) {
+                            rough += 2.;
+                            aresta[0] += 2.;
+                        }
+                        let (copia, (lo, hi)) = copia_de(i, prototipo, c, [rough, metal, alpha, textura], aresta);
                         grow(&mut bounds, lo);
                         grow(&mut bounds, hi);
                         match s.lotes.iter_mut().find(|l| l.prototipo.id == prototipo.id) {
@@ -203,6 +209,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                 }
                 continue;
             }
+            let (v0, e0) = (s.mesh.len(), s.edges.len());
             let nfaces = m.face_ranges.len();
             // B579: mapa de deformação: o campo de cada aba desta malha (pelos vértices das faces dela)
             let mut campos: HashMap<Id, Option<crate::chapa_deformacao::Campo>> = HashMap::new();
@@ -270,6 +277,9 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                     // a peça mantém a cor: o realce é só das arestas do item, nunca da área
                     _ => arestas_com_realce(&mut s.edges, &mut s.lines, m, o.tangent_edges, crate::contraste::aresta_para(edge_col, rgb(if base.color == crate::theme::PECA_PADRAO { peca_tema.unwrap_or(base.color) } else { base.color })), |face| body_sel || face_owner.get(face as usize).is_some_and(|w| hi(*w))),
                 }
+            }
+            if crate::corte3d::nao_corta(collector) {
+                crate::corte3d::marcar(&mut s.mesh[v0..], &mut s.edges[e0..]);
             }
         }
     }

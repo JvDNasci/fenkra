@@ -56,7 +56,7 @@ fn peca_com_pmi() -> Document {
         d.pmi_captures.push(PmiCapture {
             id: cid,
             name: format!("Captura {k}"),
-            view: NamedView { name: String::new(), target: [0., 0., 5.], yaw: -0.5 * k as f64, pitch: 0.8, dist: 200., ortho: false },
+            view: NamedView { name: String::new(), target: [0., 0., 5.], yaw: -0.5 * k as f64, pitch: 0.8, dist: 200., ortho: false, corte: None },
             shown: ids[..k.min(ids.len())].to_vec(),
             hidden: vec![],
             with_model: false,

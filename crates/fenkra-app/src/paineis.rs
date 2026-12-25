@@ -1970,7 +1970,7 @@ mod testes_coluna {
         let mut ultimo = Rect::NOTHING;
         for i in 0..6 {
             let entrada = egui::RawInput { screen_rect: Some(area), time: Some(i as f64 * 0.1), ..Default::default() };
-            let _ = ctx.run_ui(entrada, |ui| {
+            let mut saida = ctx.run_ui(entrada, |ui| {
                 let saida = mostrar_bancada(ui.ctx(), area, "coluna", "Coluna".into(), posicao, |ui, parte| {
                     if parte == Parte::Corpo {
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| ui.button("x"));
@@ -1983,6 +1983,7 @@ mod testes_coluna {
                     ultimo = r;
                 }
             });
+            saida.textures_delta.clear();
         }
         assert!(ultimo.width() <= 380. + 24., "largura {ultimo:?}");
         assert!(ultimo.height() >= area.height() - 2. * MARGEM - 4., "altura {ultimo:?}");

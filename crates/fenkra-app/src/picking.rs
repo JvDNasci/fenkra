@@ -453,7 +453,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
         for (ti, t) in m.indices.chunks_exact(3).enumerate() {
             let p = |i: u32| v3(&m.positions[i as usize * 3..i as usize * 3 + 3]);
             if let Some(dist) = ray_tri(o, d, p(t[0]), p(t[1]), p(t[2])) {
-                if mk.is_some_and(|x| x.tri(m, ti)) {
+                if mk.is_some_and(|x| x.tri(m, ti)) || crate::corte3d::escondido(*code, o + d * dist) || dist > crate::corte3d::barreira(o, d) {
                     continue;
                 }
                 if best_face.is_none_or(|(bd, _, _)| dist < bd) {
@@ -462,7 +462,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
             }
         }
     }
-    let depth_limit = best_face.map(|(t, ..)| t * 1.002 + 0.05).unwrap_or(f32::MAX);
+    let depth_limit = best_face.map(|(t, ..)| t * 1.002 + 0.05).unwrap_or(f32::MAX).min(crate::corte3d::barreira(o, d));
     let depth = |p: Vec3| (p - o).dot(d);
 
     if f.vertices {
@@ -473,7 +473,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
                 let w = v3(p);
                 let Some(s) = cam.project(rect, w) else { continue };
                 let dd = (s - pos).length();
-                if dd < 8. && depth(w) <= depth_limit && best.is_none_or(|(bd, _)| dd < bd) && !mk.is_some_and(|x| x.vertices[vi]) {
+                if dd < 8. && depth(w) <= depth_limit && best.is_none_or(|(bd, _)| dd < bd) && !mk.is_some_and(|x| x.vertices[vi]) && !crate::corte3d::escondido(*code, w) {
                     best = Some((dd, Pick::Vertex { body: *code, pos: [p[0], p[1], p[2]] }));
                 }
             }
@@ -558,7 +558,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
                 let (a, c) = (v3(&sgm[0..3]), v3(&sgm[3..6]));
                 let (Some(sa), Some(sc)) = (cam.project(rect, a), cam.project(rect, c)) else { continue };
                 let (dd, t) = seg_dist(pos, sa, sc);
-                if dd < 6. && depth(a.lerp(c, t)) <= depth_limit && best.is_none_or(|(bd, _)| dd < bd) {
+                if dd < 6. && depth(a.lerp(c, t)) <= depth_limit && best.is_none_or(|(bd, _)| dd < bd) && !crate::corte3d::escondido(*code, a.lerp(c, t)) {
                     let e = m.edge_ranges.partition_point(|&x| x as usize <= si).saturating_sub(1);
                     if masc.get(code).is_some_and(|x| x.arestas.get(e).copied().unwrap_or(false)) {
                         continue;

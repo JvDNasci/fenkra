@@ -166,13 +166,15 @@ impl Precond {
             (g, m.len())
         };
         let (mut grupo, mut ng) = agrupa(lado);
-        while n > 200 {
-            let (g, q) = agrupa(lado * 0.8);
-            if q > 220 || q * 30 > n {
-                break;
+        if n > 200 {
+            loop {
+                let (g, q) = agrupa(lado * 0.8);
+                if q > 220 || q * 30 > n {
+                    break;
+                }
+                lado *= 0.8;
+                (grupo, ng) = (g, q);
             }
-            lado *= 0.8;
-            (grupo, ng) = (g, q);
         }
         let mut c = vec![([0.; 3], 0.); ng];
         for (p, g) in pos.iter().zip(&grupo) {

@@ -145,6 +145,9 @@ mod ui_ext;
 mod sketch_ext;
 mod dwg_ui;
 mod measure;
+mod corte3d;
+mod corte3d_ui;
+mod repetir;
 mod medir;
 mod medir_ui;
 #[cfg(test)]
@@ -184,6 +187,7 @@ mod textos_simulacao;
 mod verificar_ui;
 mod custos_ui;
 mod textos_custos;
+mod textos_corte3d;
 mod asm_instrucoes;
 mod textos_instrucoes;
 mod comparar_ui;
