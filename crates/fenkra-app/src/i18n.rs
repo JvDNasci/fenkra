@@ -102,6 +102,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_pmi_captura::TEXTOS.iter())
             .chain(crate::textos_pmi_nota::TEXTOS.iter())
             .chain(crate::textos_config::TEXTOS.iter())
+            .chain(crate::textos_ajustes::TEXTOS.iter())
             .chain(crate::textos_desempenho::TEXTOS.iter())
             .chain(crate::textos_acessibilidade::TEXTOS.iter())
             .chain(crate::textos_mouse3d::TEXTOS.iter())

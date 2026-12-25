@@ -661,27 +661,6 @@ impl Recursos {
 }
 
 /// Controles na seção Gráficos das configurações: nível e um interruptor por efeito, com dica.
-pub fn ui(ui: &mut egui::Ui, e: &mut Efeitos, realista: bool) {
-    let antes = *e;
-    ui.add_enabled_ui(realista, |ui| {
-        ui.horizontal(|ui| {
-            ui.label(tr("Efeitos da vista")).on_hover_text(tr("Quanto a vista gasta com sombra e oclusão. Rápido desliga as duas; Alto usa um mapa de sombra maior, borda mais suave e mais pontos de oclusão."));
-            egui::ComboBox::from_id_salt("nivel_efeitos").selected_text(e.nivel.label()).show_ui(ui, |ui| {
-                for n in Nivel::TODOS {
-                    ui.selectable_value(&mut e.nivel, n, n.label());
-                }
-            });
-        });
-        ui.checkbox(&mut e.sombra, tr("Sombra suave")).on_hover_text(tr("A luz principal projeta sombra de borda suave na própria peça. Custa uma passada a mais por quadro."));
-        ui.checkbox(&mut e.oclusao, tr("Oclusão de ambiente")).on_hover_text(tr("Escurece cantos e frestas onde a luz do ambiente chega menos. Custa uma passada em meia resolução."));
-        ui.checkbox(&mut e.pbr, tr("Material físico (PBR)")).on_hover_text(tr("Brilho e reflexo calculados pela rugosidade e pela metalicidade do material. Não custa passada a mais."));
-    });
-    ui.label(egui::RichText::new(tr("Precisam da iluminação realista. No modo leve e em placa sem suporte ficam desligados; ao girar com \"Simplificar ao girar\" a vista usa o nível Rápido.")).weak().small());
-    if *e != antes {
-        e.escolhidos = true;
-    }
-}
-
 #[cfg(test)]
 mod testes {
     use super::*;

@@ -245,18 +245,6 @@ pub const RESUMO: [(&str, &str); 7] = [
     ("Esc", "cancela o comando ou solta o foco"),
 ];
 
-/// Resumo das teclas nas Preferências de aparência e acessibilidade.
-pub fn resumo_ui(ui: &mut egui::Ui) {
-    ui.label(egui::RichText::new(crate::i18n::tr("Uso por teclado")).strong());
-    egui::Grid::new("resumo_teclado").num_columns(2).spacing([10., 2.]).show(ui, |ui| {
-        for (k, d) in RESUMO {
-            ui.label(egui::RichText::new(k).monospace());
-            ui.label(egui::RichText::new(crate::i18n::tr(d)).small());
-            ui.end_row();
-        }
-    });
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

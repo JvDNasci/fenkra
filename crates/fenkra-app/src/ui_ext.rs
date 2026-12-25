@@ -29,7 +29,7 @@ impl ModoRoda {
         }
     }
 
-    fn nome(self) -> &'static str {
+    pub(crate) fn nome(self) -> &'static str {
         match self {
             ModoRoda::Foco => "Só depois de clicar no campo (padrão)",
             ModoRoda::Ctrl => "Só com Ctrl pressionado",
@@ -37,32 +37,13 @@ impl ModoRoda {
         }
     }
 
-    fn explicacao(self) -> &'static str {
+    pub(crate) fn explicacao(self) -> &'static str {
         match self {
             ModoRoda::Foco => "Rolar o painel com o mouse por cima de um campo não altera valores; clique no campo para liberar a roda.",
             ModoRoda::Ctrl => "A roda só altera o campo com Ctrl pressionado; sem Ctrl o painel rola normalmente.",
             ModoRoda::Sempre => "A roda altera o campo sob o mouse, sem clicar. Rápido, mas rolar o painel pode mudar valores sem querer.",
         }
     }
-}
-
-/// Página de Configurações do modo da roda. Aplica na hora e traz um campo de teste para sentir a regra.
-pub fn modo_roda_ui(ui: &mut egui::Ui, modo: &mut u8) {
-    use crate::i18n::tr;
-    ui.label(egui::RichText::new(tr("Roda do mouse nos campos numéricos")).strong());
-    for m in ModoRoda::TODOS {
-        ui.radio_value(modo, m as u8, tr(m.nome()));
-    }
-    let atual = ModoRoda::de_u8(*modo);
-    ui.label(egui::RichText::new(tr(atual.explicacao())).weak().small());
-    definir_modo_roda(atual);
-    let chave = egui::Id::new("teste_roda_campo");
-    let mut x: f64 = ui.ctx().data(|d| d.get_temp(chave)).unwrap_or(10.);
-    ui.horizontal(|ui| {
-        ui.label(tr("Campo de teste:"));
-        ui.add(dv(&mut x).speed(1.).range(0.0..=1000.0).suffix(" mm"));
-    });
-    ui.ctx().data_mut(|d| d.insert_temp(chave, x));
 }
 
 static MODO: AtomicU8 = AtomicU8::new(0);
@@ -338,6 +319,15 @@ impl<'a, N: egui::emath::Numeric> Deslizante<'a, N> {
     }
     pub fn show_value(mut self, v: bool) -> Self {
         self.sl = self.sl.show_value(v);
+        self
+    }
+    /// Onde a faixa vale: nas preferências só na edição, para desenhar não mudar o que está gravado.
+    pub fn clamping(mut self, c: egui::SliderClamping) -> Self {
+        self.sl = self.sl.clamping(c);
+        self
+    }
+    pub fn fixed_decimals(mut self, casas: usize) -> Self {
+        self.sl = self.sl.fixed_decimals(casas);
         self
     }
 }

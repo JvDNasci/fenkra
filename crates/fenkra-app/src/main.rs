@@ -55,6 +55,8 @@ mod picking;
 mod realce_face;
 mod realce;
 mod estilo;
+mod ajuste_ui;
+mod textos_ajustes;
 mod faixa_instrucao;
 mod barra_comando;
 mod confirmar_perto;

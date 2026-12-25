@@ -8,7 +8,7 @@
 use crate::editor;
 use crate::render::Viewport;
 use crate::scene;
-use crate::settings::{Dock, Settings, Theme, BACKGROUNDS};
+use crate::settings::{Dock, Settings};
 use crate::toolbar::{self, Act};
 use eframe::egui::{self, Color32, Rect, RichText};
 use glam::Vec3;
@@ -44,6 +44,10 @@ mod estado_doc;
 mod exportar;
 mod visualizacao;
 mod controle_visual;
+mod config_barras;
+mod config_janela;
+mod config_opcoes;
+pub(crate) use config_opcoes::nome_da_opcao;
 mod barra_vistas;
 mod janelas;
 mod docs_abertos;
@@ -378,6 +382,8 @@ pub struct App {
     pub props_target: Option<AppTarget>,
     /// página da janela de configurações
     settings_page: usize,
+    /// B626: busca e confirmação da janela Configurações
+    config: config_janela::EstadoConfig,
     /// documento do último pedido de cálculo e do último resultado (para marcar o que está desatualizado)
     sent_doc: Option<Document>,
     result_doc: Option<Document>,
@@ -569,6 +575,7 @@ impl App {
             renaming: None,
             props_target: None,
             settings_page: 0,
+            config: Default::default(),
             sent_doc: None,
             result_doc: None,
             sweep_t0: -10.,
@@ -705,7 +712,7 @@ impl App {
         // desenvolvimento: FENKRA_DEMO_DESEMPENHO=1 abre as configurações na seção Desempenho, com o contador ligado
         if std::env::var("FENKRA_DEMO_DESEMPENHO").is_ok() {
             app.settings_open = true;
-            app.settings_page = 4;
+            app.settings_page = 5;
             app.settings.contador_fps = true;
             app.started = true;
         }
@@ -4778,75 +4785,6 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         if !open {
             self.wizard_open = false;
         }
-    }
-
-    /// Configurações em páginas (lista com ícones à esquerda, conteúdo com rolagem à direita).
-    fn settings_window(&mut self, ctx: &egui::Context) {
-        if !self.settings_open {
-            return;
-        }
-        const PAGES: [(&str, &str); 11] = [
-            ("🖥", "Interface"),
-            ("🎨", "Fundo da viewport"),
-            ("⌨", "Atalhos"),
-            ("🖱", "Navegação e seleção"),
-            ("👁", "Exibição"),
-            ("🧰", "Barras e painéis"),
-            ("⟳", "Recálculo"),
-            ("📐", "Cotagem"),
-            ("✏", "Sketch"),
-            ("🗂", "Camadas e perfil"),
-            ("🔌", "Programas externos"),
-        ];
-        // desenvolvimento: com `FENKRA_DEMO_JANELA=config_<página>`, desce a página para a foto
-        let demo_rolagem = std::env::var("FENKRA_DEMO_ROLAR").ok().and_then(|v| v.parse::<f32>().ok());
-        let mut open = true;
-        let page = &mut self.settings_page;
-        let s = &mut self.settings;
-        let doc_cfg = &mut self.open.doc;
-        egui::Window::new(tr("⚙ Configurações"))
-            .id(egui::Id::unique("janela_config"))
-            .open(&mut open)
-            .default_size([760., 520.])
-            .min_size([560., 360.])
-            .resizable(true)
-            .show(ctx, |ui| {
-                ui.horizontal_top(|ui| {
-                    // lista de páginas
-                    ui.vertical(|ui| {
-                        ui.set_width(190.);
-                        for (k, (icon, name)) in PAGES.iter().enumerate() {
-                            let b = egui::Button::selectable(*page == k, RichText::new(format!("{icon}  {}", tr(name))).size(14.)).min_size(egui::vec2(186., 30.));
-                            if ui.add(b).clicked() {
-                                *page = k;
-                            }
-                        }
-                        ui.add_space(12.);
-                        if ui.button(tr("Restaurar padrões")).clicked() {
-                            *s = Settings::default();
-                        }
-                    });
-                    ui.separator();
-                    ui.vertical(|ui| {
-                        ui.heading(format!("{}  {}", PAGES[*page].0, tr(PAGES[*page].1)));
-                        ui.separator();
-                        let mut rolagem = egui::ScrollArea::vertical().id_salt("pagina_config").auto_shrink([false, false]);
-                        if let Some(y) = demo_rolagem {
-                            rolagem = rolagem.vertical_scroll_offset(y);
-                        }
-                        rolagem.show(ui, |ui| {
-                            if *page == 9 {
-                                crate::config_ui::pagina(ui, s, doc_cfg);
-                            } else if *page == 10 {
-                                crate::config_externos::pagina(ui, s);
-                            } else {
-                                settings_page(ui, *page, s);
-                            }
-                        });
-                    });
-                });
-            });
-        self.settings_open = open;
     }
 
     /// Curso, mapa de macroprocessos e pergunta "de onde você vem?". Só desenha e devolve pedidos; o
@@ -9538,7 +9476,7 @@ impl eframe::App for App {
         // B502: barras flutuantes e o arraste de uma barra pela alça
         self.barras_flutuantes(ctx);
         self.arraste_de_barra(ctx);
-        self.settings_window(ctx);
+        self.janela_configuracoes(ctx);
         self.about_window(ctx);
         self.curso_quadro(ctx, area);
         if let Some(a) = self.busca_cmd.ui(ctx) {
@@ -9988,361 +9926,6 @@ pub fn line_style_ui(ui: &mut egui::Ui, st: &mut fenkra_core::LineStyle, lines: 
             ui.label(tr("Tamanho do símbolo"));
             ui.add(crate::ui_ext::slider(&mut st.size, 3.0..=24.0).suffix(" px"));
         });
-    }
-}
-
-/// Seção "Gráficos" (página Exibição): qualidade da malha, anti-serrilhamento e iluminação.
-fn graficos_ui(ui: &mut egui::Ui, s: &mut Settings) {
-    use fenkra_core::PresetMalha as P;
-    ui.add_space(10.);
-    ui.separator();
-    ui.label(RichText::new(tr("Gráficos")).strong());
-    let mut leve = s.modo_leve;
-    if ui.checkbox(&mut leve, tr("Modo leve (computador fraco)")).on_hover_text(tr("Malha de rascunho, sem anti-serrilhamento, simplificar ao girar, iluminação simples, 2 fios no malhador e sem animações. Volume e medidas não mudam.")).changed() {
-        s.definir_modo_leve(leve);
-    }
-    ui.label(RichText::new(tr("Combina os ajustes abaixo. Desligar devolve cada um ao que estava antes.")).weak().small());
-    let g = &mut s.graficos;
-    let nome = |p: P| match p {
-        P::Rascunho => tr("Rascunho"),
-        P::Normal => tr("Normal"),
-        P::Alta => tr("Alta"),
-        P::Personalizada => tr("Personalizada"),
-    };
-    ui.horizontal(|ui| {
-        ui.label(tr("Qualidade da malha"));
-        let mut p = g.preset;
-        egui::ComboBox::from_id_salt("preset_malha").selected_text(nome(p)).show_ui(ui, |ui| {
-            for o in P::TODOS {
-                ui.selectable_value(&mut p, o, nome(o));
-            }
-        });
-        if p != g.preset {
-            g.escolher(p);
-        }
-    });
-    if g.preset == P::Personalizada {
-        let (mut rel, mut ang) = ((g.livre.desvio_rel * 1000.) as f32, g.livre.angulo_graus as f32);
-        let (r0, r1) = ((QualidadeMalha::REL_MIN * 1000.) as f32, (QualidadeMalha::REL_MAX * 1000.) as f32);
-        if ui.add(crate::ui_ext::slider(&mut rel, r0..=r1).text(tr("Desvio máximo (‰ da diagonal)"))).changed() {
-            g.livre.desvio_rel = rel as f64 / 1000.;
-        }
-        if ui.add(crate::ui_ext::slider(&mut ang, QualidadeMalha::ANG_MIN as f32..=QualidadeMalha::ANG_MAX as f32).text(tr("Ângulo máximo entre triângulos (°)"))).changed() {
-            g.livre.angulo_graus = ang as f64;
-        }
-        g.livre = g.livre.saneada();
-    }
-    let q = g.qualidade();
-    ui.label(RichText::new(format!("{:.2} ‰ · {:.0}°", q.desvio_rel * 1000., q.angulo_graus)).weak().small());
-    ui.label(RichText::new(tr("Malha mais fina deixa as curvas mais lisas, mas pesa mais. Vale para peças e montagens e só refaz a exibição, não o modelo.")).weak().small());
-    ui.horizontal(|ui| {
-        ui.label(tr("Anti-serrilhamento (MSAA)"));
-        egui::ComboBox::from_id_salt("msaa").selected_text(g.msaa.label()).show_ui(ui, |ui| {
-            for m in crate::render::Msaa::ALL {
-                ui.selectable_value(&mut g.msaa, m, m.label());
-            }
-        });
-    });
-    ui.label(RichText::new(tr("Se a placa de vídeo não aceitar o valor, usa o maior que ela aceita.")).weak().small());
-    ui.checkbox(&mut g.simplificar_ao_girar, tr("Simplificar ao girar"));
-    ui.label(RichText::new(tr("Durante órbita, pan e zoom desenha sem anti-serrilhamento e volta à qualidade total ao parar.")).weak().small());
-    ui.checkbox(&mut g.iluminacao_realista, tr("Iluminação realista"));
-    ui.label(RichText::new(tr("Sombreado com luz de três pontos, ambiente de céu e chão e brilho suave. Desligado usa o sombreado simples.")).weak().small());
-    let realista = g.iluminacao_realista;
-    crate::render_efeitos::ui(ui, &mut g.efeitos, realista);
-    desempenho_ui(ui, s);
-}
-
-/// Seção "Desempenho" (B347): limite de quadros, sincronismo vertical e contador. Cada campo tem a
-/// dica no texto de apoio e no balão; as três opções valem na hora, sem reiniciar.
-fn desempenho_ui(ui: &mut egui::Ui, s: &mut Settings) {
-    ui.add_space(10.);
-    ui.separator();
-    let titulo = ui.label(RichText::new(tr("Desempenho")).strong());
-    if std::env::var_os("FENKRA_DEMO_DESEMPENHO").is_some() {
-        titulo.scroll_to_me(Some(egui::Align::TOP));
-    }
-    let dica_limite = tr("Quantos quadros por segundo o Fenkra desenha, no máximo, enquanto algo se move (girar, animar, arrastar). Parado, ele não desenha nada. Um limite menor poupa a placa de vídeo e a bateria.");
-    ui.horizontal(|ui| {
-        ui.label(tr("Limite de quadros")).on_hover_text(dica_limite);
-        egui::ComboBox::from_id_salt("limite_quadros").selected_text(s.limite_quadros.label()).show_ui(ui, |ui| {
-            for l in crate::desempenho::Limite::ALL {
-                ui.selectable_value(&mut s.limite_quadros, l, l.label());
-            }
-        });
-    });
-    ui.label(RichText::new(dica_limite).weak().small());
-    let dica_vsync = tr("Liga: cada quadro espera a tela atualizar, sem rasgos na imagem e com a placa descansando entre os quadros. Desliga: desenha o mais rápido que o limite deixar, o que pode rasgar a imagem e esquentar a placa. Vale na hora.");
-    ui.checkbox(&mut s.vsync, tr("Sincronismo vertical (vsync)")).on_hover_text(dica_vsync);
-    ui.label(RichText::new(dica_vsync).weak().small());
-    let dica_contador = tr("Mostra na barra de baixo quantos quadros por segundo o Fenkra está desenhando. Parado, mostra \"em repouso\".");
-    ui.checkbox(&mut s.contador_fps, tr("Mostrar contador de quadros")).on_hover_text(dica_contador);
-    ui.label(RichText::new(dica_contador).weak().small());
-}
-
-fn settings_page(ui: &mut egui::Ui, page: usize, s: &mut Settings) {
-    match page {
-        0 => {
-                ui.label(RichText::new(tr("Tema")).strong());
-                ui.horizontal_wrapped(|ui| {
-                    for def in crate::theme::all() {
-                        if crate::theme::swatch(ui, &def, s.theme_name == def.name).on_hover_text(tr("aplicar este tema (cores, barra e fundo da viewport)")).clicked() {
-                            s.theme_name = def.name.clone();
-                            s.theme = if def.dark { Theme::Escuro } else { Theme::Claro };
-                            s.bg_top = def.bg_top;
-                            s.bg_bottom = def.bg_bottom;
-                            s.menu_theme = 4;
-                        }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    if ui.button(tr("＋ Criar tema a partir deste")).on_hover_text(tr("grava um .json editável na pasta de temas (extensão)")).clicked() {
-                        if let Some(def) = crate::theme::find(&s.theme_name) {
-                            if let Ok(p) = crate::theme::export_template(&def) {
-                                if let Some(d) = p.parent() {
-                                    let _ = std::process::Command::new("explorer").arg(d).spawn();
-                                }
-                            }
-                        }
-                    }
-                    if ui.button(tr("📂 Pasta de temas")).clicked() {
-                        if let Some(d) = crate::theme::user_dir() {
-                            let _ = std::fs::create_dir_all(&d);
-                            let _ = std::process::Command::new("explorer").arg(d).spawn();
-                        }
-                    }
-                    if ui.button(tr("⟳ Recarregar")).on_hover_text(tr("relê os temas da pasta (extensões instaladas)")).clicked() {
-                        crate::theme::reload_user();
-                    }
-                });
-                ui.horizontal(|ui| {
-                    ui.label(tr("Idioma"));
-                    ui.radio_value(&mut s.english, false, "Português");
-                    ui.radio_value(&mut s.english, true, "English");
-                });
-                ui.add(crate::ui_ext::slider(&mut s.ui_scale, 0.75..=1.75).text("escala (fontes e controles)"));
-                ui.add(crate::ui_ext::slider(&mut s.acessibilidade.escala_fonte, 0.8..=1.6).text(tr("escala só da fonte"))).on_hover_text(tr("Aumenta ou diminui só o texto, além da escala da interface."));
-                ui.checkbox(&mut s.acessibilidade.paleta_segura, tr("cores seguras para daltonismo")).on_hover_text(tr("Troca verde e vermelho por azul e laranja em ok, aviso, erro e na prévia. Todo estado também tem símbolo."));
-                ui.checkbox(&mut s.acessibilidade.reduzir_movimento, tr("reduzir movimento")).on_hover_text(tr("A câmera salta em vez de deslizar e a interface não anima transições."));
-                crate::tela_inicial::opcao_ui(ui, s);
-                ui.add(crate::ui_ext::slider(&mut s.icon_size, 20.0..=48.0).text("tamanho dos ícones"));
-                ui.checkbox(&mut s.animar_icones, tr("Animar ícones")).on_hover_text(tr("Ao passar o mouse ou chegar pelo teclado, o desenho do comando se move uma vez."));
-                ui.add_enabled(s.animar_icones, egui::Checkbox::new(&mut s.icones_seguem_sistema, tr("parar os ícones quando o Windows pedir menos movimento")));
-                ui.checkbox(&mut s.show_labels, tr("mostrar o nome embaixo dos ícones"));
-                ui.checkbox(&mut s.dica_simples, tr("dicas simples (sem animação nem passo a passo)")).on_hover_text(tr("A dica mostra só o nome e a frase do comando. Desligada, parar o mouse sobre um botão mostra também a animação e o passo a passo."));
-                ui.add(crate::ui_ext::slider(&mut s.atraso_dica_ms, 100..=3000).text(tr("atraso das dicas (ms)"))).on_hover_text(tr("Quanto o mouse fica parado sobre um botão antes da dica aparecer. A animação e o passo a passo vêm 0,7 s depois."));
-                crate::teclado::resumo_ui(ui);
-                ui.separator();
-                ui.label(RichText::new(tr("Seções da árvore")).strong());
-                ui.horizontal_wrapped(|ui| {
-                    for (k, n) in TREE_SECTIONS {
-                        let mut on = !s.tree_hidden.iter().any(|x| x == k);
-                        if ui.checkbox(&mut on, tr(n)).changed() {
-                            if on {
-                                s.tree_hidden.retain(|x| x != k);
-                            } else {
-                                s.tree_hidden.push(k.to_string());
-                            }
-                        }
-                    }
-                });
-            }
-        1 => {
-                ui.checkbox(&mut s.gradient, tr("degradê de duas cores"));
-                ui.horizontal(|ui| {
-                    ui.label(if s.gradient { "Topo" } else { "Cor" });
-                    if s.gradient {
-                        ui.color_edit_button_srgb(&mut s.bg_top);
-                        ui.label(tr("Base"));
-                    }
-                    ui.color_edit_button_srgb(&mut s.bg_bottom);
-                });
-                ui.horizontal_wrapped(|ui| {
-                    for (n, t, b) in BACKGROUNDS {
-                        if ui.small_button(n).clicked() {
-                            s.bg_top = t;
-                            s.bg_bottom = b;
-                            s.gradient = t != b;
-                        }
-                    }
-                });
-                ui.separator();
-                ui.label(RichText::new(tr("Pontos, linhas e curvas de referência")).strong());
-                let mut st = fenkra_core::LineStyle { width: s.ref_line_width, dash: s.ref_line_dash, point: s.point_style, size: s.point_size };
-                line_style_ui(ui, &mut st, true, true);
-                (s.ref_line_width, s.ref_line_dash, s.point_style, s.point_size) = (st.width, st.dash, st.point, st.size);
-                ui.horizontal(|ui| {
-                    ui.label(tr("Centro de furo no sketch"));
-                    for (i, n) in ["✳ asterisco", "✛ cruz", "⊕ círculo com cruz"].iter().enumerate() {
-                        ui.selectable_value(&mut s.hole_mark, i as u8, tr(n));
-                    }
-                });
-                ui.label(RichText::new(tr("Cada elemento pode ter estilo próprio: botão direito → Exibição → Propriedades gráficas.")).weak().small());
-                ui.separator();
-                ui.checkbox(&mut s.sketch_in_geometry, tr("sketch novo num plano vai para a pasta de geometria (numa face do corpo fica na linha do tempo)"));
-            }
-        2 => {
-                use crate::keymap::{Binding, KeyAction, Preset};
-                ui.horizontal(|ui| {
-                    ui.label(tr("Adaptar ao meu CAD:"));
-                    let cur = s.keys.preset;
-                    egui::ComboBox::from_id_salt("preset").selected_text(cur.label()).show_ui(ui, |ui| {
-                        for p in Preset::ALL {
-                            if ui.selectable_label(cur == p, p.label()).clicked() {
-                                s.keys.preset = p;
-                                s.keys.custom.clear();
-                                s.nav = p.nav();
-                            }
-                        }
-                    });
-                });
-                if ui.button(tr("Editar a roda de comandos…")).clicked() {
-                    crate::roda::ui::pedir_abrir(ui.ctx());
-                }
-                ui.label(RichText::new(tr("Troca o teclado e o mouse juntos, com base nos atalhos de fábrica de cada software. Clique num atalho para gravar outro (Esc cancela, Delete remove).")).weak().small());
-                let capturing: Option<KeyAction> = ui.ctx().data(|d| d.get_temp(egui::Id::unique("captura_atalho")));
-                egui::ScrollArea::vertical().max_height(260.).id_salt("atalhos").show(ui, |ui| {
-                    egui::Grid::new("grade_atalhos").num_columns(3).striped(true).show(ui, |ui| {
-                        let mut group = "";
-                        for a in KeyAction::ALL {
-                            if a.group() != group {
-                                group = a.group();
-                                ui.label(RichText::new(group).strong());
-                                ui.end_row();
-                            }
-                            ui.label(a.label());
-                            let txt = if capturing == Some(a) { "pressione…".to_string() } else { s.keys.binding(a).map(|b| b.text()).unwrap_or_else(|| "—".into()) };
-                            if ui.add(egui::Button::new(txt).min_size(egui::vec2(110., 0.))).clicked() {
-                                ui.ctx().data_mut(|d| d.insert_temp(egui::Id::unique("captura_atalho"), a));
-                            }
-                            let conf = s.keys.conflicts(a);
-                            if conf.is_empty() {
-                                ui.label(tr(""));
-                            } else {
-                                ui.label(RichText::new(format!("⚠ igual a {}", conf[0].label())).color(Color32::from_rgb(255, 170, 60)).small());
-                            }
-                            ui.end_row();
-                        }
-                    });
-                });
-                if let Some(a) = capturing {
-                    let got = ui.ctx().input(|i| {
-                        i.events.iter().find_map(|e| match e {
-                            egui::Event::Key { key, pressed: true, modifiers, .. } => Some((*key, *modifiers)),
-                            _ => None,
-                        })
-                    });
-                    if let Some((key, m)) = got {
-                        match key {
-                            egui::Key::Escape => {}
-                            egui::Key::Delete | egui::Key::Backspace if !m.any() => s.keys.set(a, None),
-                            _ => s.keys.set(a, Some(Binding { key: key.name().to_string(), ctrl: m.command, shift: m.shift, alt: m.alt })),
-                        }
-                        ui.ctx().data_mut(|d| d.remove::<KeyAction>(egui::Id::unique("captura_atalho")));
-                    }
-                }
-                if ui.small_button(tr("Restaurar atalhos da predefinição")).clicked() {
-                    s.keys.custom.clear();
-                }
-            }
-        3 => {
-                egui::ComboBox::from_id_salt("nav").selected_text(s.nav.label()).show_ui(ui, |ui| {
-                    for n in crate::settings::NavStyle::ALL {
-                        ui.selectable_value(&mut s.nav, n, n.label());
-                    }
-                });
-                ui.label(RichText::new(s.nav.help()).weak().small());
-                // B440: o que cada botão faz no perfil, tirado da mesma função que move a câmera
-                crate::nav_perfil::tabela_ui(ui, s.nav, s.invert_zoom);
-                ui.checkbox(&mut s.invert_zoom, tr("inverter o sentido do zoom"));
-                let mut livre = !s.orbita_limitada;
-                ui.checkbox(&mut livre, tr("órbita livre (360° em qualquer direção)")).on_hover_text(tr("Ligada (padrão), a câmera passa do polo e gira por cima e por baixo sem limite, com a vista de cabeça para baixo. Desligada, a inclinação para em 90° como numa mesa giratória. Atalho: Alt+L. Para definir o centro da órbita: Alt+C ou duplo clique no botão do meio sobre o modelo."));
-                s.orbita_limitada = !livre;
-                ui.checkbox(&mut s.zoom_no_cursor, tr("zoom em direção ao cursor")).on_hover_text(tr("A roda aproxima o ponto sob o cursor, também enquanto uma alça 3D é arrastada. Desligado, o zoom fecha sobre o centro da vista."));
-                ui.separator();
-                crate::ui_ext::modo_roda_ui(ui, &mut s.wheel_mode);
-                ui.separator();
-                crate::mouse3d::painel(ui, &mut s.mouse3d);
-                ui.separator();
-                ui.horizontal(|ui| {
-                    ui.label(tr("Selecionar:"));
-                    ui.checkbox(&mut s.sel_faces, tr("faces"));
-                    ui.checkbox(&mut s.sel_edges, tr("arestas"));
-                    ui.checkbox(&mut s.sel_vertices, tr("vértices"));
-                });
-            }
-        4 => {
-                for m in crate::render::DisplayMode::ALL {
-                    ui.radio_value(&mut s.display, m, m.label());
-                }
-                ui.checkbox(&mut s.edges_in_render, tr("arestas no semi-renderizado"));
-                ui.checkbox(&mut s.tangent_edges, tr("arestas de tangência (fim dos raios)"));
-                crate::linhas_ui::atalho(ui);
-                ui.horizontal(|ui| {
-                    ui.label(tr("Força do realce da seleção"));
-                    ui.add(crate::ui_ext::slider(&mut s.intensidade_selecao, 0.5..=2.0));
-                });
-                ui.checkbox(&mut s.ortho, tr("projeção ortogonal"));
-                graficos_ui(ui, s);
-            }
-        5 => {
-                for g in crate::settings::Group::ALL {
-                    ui.horizontal(|ui| {
-                        ui.add_sized([110., 18.], egui::Label::new(g.label()));
-                        let antes = s.dock(g);
-                        let mut d = antes;
-                        egui::ComboBox::from_id_salt(("dock", g.label())).selected_text(d.label()).show_ui(ui, |ui| {
-                            for o in Dock::ALL {
-                                ui.selectable_value(&mut d, o, o.label());
-                            }
-                        });
-                        if d != antes {
-                            s.set_dock(g, d);
-                        }
-                    });
-                }
-                ui.label(RichText::new(tr("Dica: arraste a alça de um grupo para soltá-lo e solte perto de uma borda para encaixar. O clique direito no grupo também escolhe o lugar. O lugar vale para a bancada atual.")).weak().small());
-            
-            ui.add_space(8.);
-            ui.label(RichText::new(tr("Painéis")).strong());
-            if ui.button(tr("Restaurar a posição dos painéis")).on_hover_text(tr("Volta painéis e barras desta bancada ao lugar padrão")).clicked() {
-                s.restaurar_paineis();
-                s.restaurar_barras();
-                crate::barras_layout::esquecer_tamanhos(ui.ctx());
-            }
-            ui.label(RichText::new(tr("Barras soltas encaixam quando soltas perto de qualquer borda; arraste a alça de uma barra encaixada para soltá-la. Posições e tamanhos ficam salvos por bancada.")).weak().small());
-        }
-        6 => {
-            ui.checkbox(&mut s.auto_update, tr("atualizar automaticamente a cada mudança"));
-            ui.horizontal(|ui| {
-                ui.label(tr("Memória do histórico de desfazer (MB, 0 = sem limite)"));
-                ui.add(crate::ui_ext::dv(&mut s.historico_mb).range(0..=4096));
-            });
-            ui.label(RichText::new(tr("Desligado: o que mudou fica em vermelho (⟳) na árvore até você atualizar (botão ⟳ ou F5). Ctrl+F5 reconstrói tudo do zero. Os botões ⏮ ◀ ▶ ⏭ da barra de status reconstroem passo a passo, comando a comando.")).weak().small());
-        }
-        7 => {
-                ui.horizontal(|ui| {
-                    ui.label(tr("Norma"));
-                    egui::ComboBox::from_id_salt("norma").selected_text(s.dim_standard.clone()).show_ui(ui, |ui| {
-                        for n in ["ABNT NBR 10126", "ISO 129-1", "ASME Y14.5"] {
-                            ui.selectable_value(&mut s.dim_standard, n.to_string(), n);
-                        }
-                    });
-                });
-                ui.add(crate::ui_ext::slider(&mut s.dim_decimals, 0..=4).text("casas decimais"));
-                ui.add(crate::ui_ext::slider(&mut s.dim_text_height, 1.8..=7.0).text("altura do texto (mm)"));
-                ui.label(RichText::new(tr("Usado pela ferramenta de cotagem do sketch e pelo desenho técnico.")).weak().small());
-            }
-        _ => {
-                ui.checkbox(&mut s.grid, tr("grade"));
-                ui.add(crate::ui_ext::slider(&mut s.grid_step, 1.0..=50.0).text("passo da grade (mm)"));
-                ui.checkbox(&mut s.snaps, tr("snaps"));
-                ui.checkbox(&mut s.auto_constraints, tr("restrições automáticas"));
-                ui.checkbox(&mut s.snap_restringe, tr("Snap vira restrição")).on_hover_text(tr(crate::sketch_snap::DICA_RESTRINGE));
-                ui.checkbox(&mut s.juntar_ao_soltar, tr("Juntar pontos ao soltar")).on_hover_text(tr(crate::sketch_snap::DICA_JUNTAR));
-                ui.checkbox(&mut s.auto_dims, tr("cotas automáticas"));
-                ui.label(RichText::new(tr("Aplicado pelo editor de sketch interativo (próxima alpha).")).weak().small());
-            }
     }
 }
 

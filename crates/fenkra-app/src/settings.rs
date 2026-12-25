@@ -689,6 +689,8 @@ pub struct Settings {
     pub paineis: Vec<crate::paineis::PainelSalvo>,
     /// grupos fora do contexto que o usuário deixou sempre na faixa
     pub barra_fixos: Vec<Group>,
+    /// B626: tamanho que a pessoa deu à janela Configurações
+    pub janela_config: Option<[f32; 2]>,
 }
 
 /// Comandos ocultos, ordem própria em cada grupo e grupos criados pelo usuário.
@@ -823,6 +825,7 @@ impl Default for Settings {
             curso: Default::default(),
             paineis: vec![],
             barra_fixos: vec![],
+            janela_config: None,
             perfis: vec![],
             perfil_atual: String::new(),
             aba_propria: None,

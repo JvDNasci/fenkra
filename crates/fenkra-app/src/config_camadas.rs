@@ -139,6 +139,7 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("curso", Interface),
     ("paineis", Interface),
     ("barra_fixos", Interface),
+    ("janela_config", Maquina),
     ("perfis", Sessao),
     ("perfil_atual", Sessao),
     ("aba_propria", Sessao),
