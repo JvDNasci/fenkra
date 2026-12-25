@@ -3016,25 +3016,6 @@ pub struct SmCornerRelief {
     pub kind: u8,
 }
 
-/// Material da tabela de chapas: raio mínimo (× espessura), fator K e rampa mínima de joggle
-/// (× espessura) — valores usuais de dobra no ar.
-pub const SHEET_MATERIALS: [(&str, f64, f64, f64); 11] = [
-    ("Aço carbono (SAE 1010/1020)", 1.0, 0.42, 3.0),
-    ("Aço galvanizado", 1.0, 0.42, 3.0),
-    ("Aço alta resistência (S355)", 1.5, 0.45, 4.0),
-    ("Aço inox 304", 1.5, 0.45, 4.0),
-    ("Aço inox 430", 1.0, 0.44, 3.0),
-    ("Alumínio 1100-H14", 0.5, 0.40, 2.5),
-    // raio: AC 43.13-1B, tabela 4-6 (FAA), o maior da faixa de espessuras da liga
-    ("Alumínio 5052-H32", 1.5, 0.43, 3.0),
-    ("Alumínio 6061-T6", 4.0, 0.45, 4.0),
-    ("Cobre", 0.5, 0.40, 2.5),
-    ("Latão", 0.8, 0.42, 3.0),
-    // raio: ficha Smiths Metal Centres do grau 5 (4,5 t abaixo de 1,78 mm e 5 t acima: vale o maior);
-    // fator K e joggle são valores de partida, sem fonte própria
-    ("Titânio Ti-6Al-4V", 5.0, 0.45, 4.0),
-];
-
 /// Espessuras comerciais (mm).
 pub const SHEET_GAUGES: [f64; 12] = [0.5, 0.75, 0.9, 1.2, 1.5, 2.0, 2.25, 2.65, 3.0, 3.75, 4.75, 6.35];
 
@@ -3141,11 +3122,6 @@ pub fn sheet_k(method: u8, k: f64, t: f64, r: f64, allowance: f64) -> f64 {
         _ => return k,
     };
     ((ba / q - r) / t.max(1e-9)).clamp(0., 1.)
-}
-
-/// Raio e fator K sugeridos pela tabela para o material e a espessura.
-pub fn sheet_suggest(material: &str, t: f64) -> Option<(f64, f64, f64)> {
-    SHEET_MATERIALS.iter().find(|m| m.0 == material).map(|m| ((m.1 * t * 100.).round() / 100., m.2, m.3 * t))
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
@@ -6085,7 +6061,7 @@ pub fn rename_ident(src: &str, old: &str, new: &str) -> String {
 mod tests {
     #[test]
     fn raio_minimo_de_dobra_por_material() {
-        let r = |m: &str| super::sheet_suggest(m, 2.).unwrap().0;
+        let r = |m: &str| crate::sheet_suggest(m, 2.).unwrap().0;
         assert_eq!(r("Alumínio 5052-H32"), 3.);
         assert_eq!(r("Alumínio 6061-T6"), 8.);
         assert_eq!(r("Titânio Ti-6Al-4V"), 10.);

@@ -1,0 +1,7 @@
+{
+  "descricao": "Com Chapa > Parâmetros aberto e o cursor no campo Buscar material, filtra a biblioteca e tira o mouse de cima (B570).",
+  "passos": [
+    {"acao": "digitar", "texto": "7075", "nome": "material_busca"},
+    {"acao": "mover", "x": 1500, "y": 900, "nome": "material_filtrado"}
+  ]
+}

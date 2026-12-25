@@ -4473,13 +4473,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
                 crate::chapa_estilo_ui::topo(ui, &estilos, &estilo_atual, &mut acoes);
                 editor::section(ui, "Material");
+                let busca = crate::chapa_material_ui::busca(ui);
                 ui.horizontal(|ui| {
-                    egui::ComboBox::from_id_salt("chapa_material").selected_text(if sp.material.is_empty() { tr("(à mão)").to_string() } else { sp.material.clone() }).width(220.).show_ui(ui, |ui| {
-                        ui.selectable_value(&mut sp.material, String::new(), tr("(à mão)"));
-                        for m in fenkra_core::SHEET_MATERIALS {
-                            ui.selectable_value(&mut sp.material, m.0.to_string(), m.0);
-                        }
-                    });
+                    crate::chapa_material_ui::lista(ui, &busca, &mut sp.material);
                     crate::chapa_estilo_ui::cadeado(ui, &estilo_atual, &sobrescritas, "material", &mut acoes);
                 });
                 ui.horizontal(|ui| {
@@ -4502,6 +4498,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         sp.k = fmt(k);
                     }
                 }
+                crate::chapa_material_ui::procedencia(ui, &sp.material);
+                fenkra_core::chapa_materiais::aplica_tabela(&antes, sp, &vars);
                 ui.horizontal(|ui| {
                     editor::expr(ui, "Raio de dobra", &mut sp.radius, &vars, "mm");
                     crate::chapa_estilo_ui::cadeado(ui, &estilo_atual, &sobrescritas, "raio", &mut acoes);

@@ -111,6 +111,7 @@ pub mod rosca_furo;
 pub mod previa_leve;
 pub mod chapa_animacao;
 pub mod chapa_linha;
+mod chapa_arvore;
 mod chapa_dobra_curva;
 mod chapa_aba_diag;
 pub mod chapa_fechada;
@@ -149,6 +150,8 @@ mod chapa_canto_tests;
 mod chapa_fluxo_tests;
 #[cfg(test)]
 mod chapa_b558_tests;
+#[cfg(test)]
+mod chapa_b488_tests;
 pub use chapa_laco::{descreve_laco, laco_de_malha, recuos_extensao, LacoDesc};
 pub mod planificada;
 pub mod motores;
@@ -4459,12 +4462,22 @@ impl Ctx<'_> {
 
     /// Aba/bainha: no estado planificado, a aresta clicada precisa existir na chapa plana — senão
     /// avisa que o planificado não é exato (aba sobre aba) em vez de inventar a geometria.
-    fn sheet_tool(&mut self, f: &Feature, edge: V3, from_flat: bool, p: fenkra_kernel::SheetFlange, colide: bool) -> Result<Option<String>, String> {
+    fn sheet_tool(&mut self, f: &Feature, edge: V3, from_flat: bool, mut p: fenkra_kernel::SheetFlange, colide: bool) -> Result<Option<String>, String> {
         let k = |e: KernelError| e.0;
         let b = self.body(f.target).ok_or("a aba precisa de uma parede de chapa antes")?.clone();
         // a aresta foi escolhida num estado (dobrado ou planificado): leva ao estado atual
         let edge = self.map_point(edge, from_flat, p.flat);
-        let (mut tool, info) = b.sm_flange(edge, p).map_err(k)?;
+        let (mut tool, mut info) = b.sm_flange(edge, p).map_err(k)?;
+        // B488: aresta lateral de aba escolhida na dobrada: na planificada ela segue pela zona da dobra,
+        // e a aba nova continua só do comprimento do trecho reto
+        if p.flat && !from_flat {
+            let (a, z) = chapa_arvore::alem_da_perna(&self.sheet_maps, edge, info.ends);
+            if a > 1e-3 || z > 1e-3 {
+                p.off1 += a;
+                p.off2 += z;
+                (tool, info) = b.sm_flange(edge, p).map_err(k)?;
+            }
+        }
         self.last_sheet = Some(info);
         if std::mem::take(&mut self.miter_next) {
             // pontas a 45° no plano da aba: encontram a aba vizinha em meia-esquadria
@@ -4490,7 +4503,8 @@ impl Ctx<'_> {
             }
         }
         // registra a dobra no espaço dobrado (no planificado, volta pelas dobras anteriores)
-        let back = |q: V3| if p.flat { self.map_point(q, true, false) } else { q };
+        let volta = chapa_arvore::volta_de(&self.sheet_maps, geo3d::lerp(info.ends[0], info.ends[1], 0.5));
+        let back = |q: V3| if p.flat { volta(q) } else { q };
         let (c0, c1) = (back(info.ends[0]), back(info.ends[1]));
         let (n, u) = if p.flat {
             let tip = |v: V3| geo3d::sub(back(geo3d::add(info.ends[0], v)), c0);
@@ -4498,6 +4512,7 @@ impl Ctx<'_> {
         } else {
             (info.normal, info.out)
         };
+        drop(volta);
         let a = p.angle.to_radians();
         self.sheet_maps.push(SheetMap {
             c0,
@@ -5174,21 +5189,7 @@ impl Ctx<'_> {
         if from_flat == to_flat || self.sheet_maps.is_empty() {
             return p;
         }
-        let mut q = p;
-        if to_flat {
-            for m in self.sheet_maps.iter().rev() {
-                if m.holds(q, false) {
-                    q = m.to_flat(q);
-                }
-            }
-        } else {
-            for m in self.sheet_maps.iter() {
-                if m.holds(q, true) {
-                    q = m.to_folded(q);
-                }
-            }
-        }
-        q
+        chapa_arvore::leva_ponto(&self.sheet_maps, p, to_flat, false)
     }
 
     /// Como `map_point`, mas os pontos que caem na zona de uma dobra também seguem o arco: serve a
@@ -5197,81 +5198,7 @@ impl Ctx<'_> {
         if from_flat == to_flat || self.sheet_maps.is_empty() {
             return p;
         }
-        let mut q = p;
-        if to_flat {
-            for m in self.sheet_maps.iter().rev() {
-                // a zona vem antes: `holds` trata o arco como perna reta
-                if let Some(z) = m.zone_unfold(q) {
-                    q = z;
-                } else if m.holds(q, false) {
-                    q = m.to_flat(q);
-                }
-            }
-        } else {
-            for m in self.sheet_maps.iter() {
-                if let Some(z) = m.zone_fold(q) {
-                    q = z;
-                } else if m.holds(q, true) {
-                    q = m.to_folded(q);
-                }
-            }
-        }
-        q
-    }
-
-    /// Leva a ferramenta de um comando para o estado atual da chapa: o pedaço que cai em cada aba
-    /// gira junto com ela (dobrado ↔ planificado); o resto fica onde está.
-    fn map_tool(&self, tool: Shape, from_flat: bool, to_flat: bool) -> Result<Shape, String> {
-        if from_flat == to_flat || self.sheet_maps.is_empty() || tool.is_null() {
-            return Ok(tool);
-        }
-        let k = |e: KernelError| e.0;
-        let order: Vec<&SheetMap> = if to_flat { self.sheet_maps.iter().rev().collect() } else { self.sheet_maps.iter().collect() };
-        let mut tool = tool;
-        let live = |s: &Shape| !s.is_null() && s.face_count() > 0;
-        for m in order {
-            // perna reta da aba: gira junto com ela
-            let reg = m.region(from_flat)?;
-            let leg = tool.boolean(&reg, Bool::Common).map_err(k)?;
-            let mut moved_leg = None;
-            let mut rest = tool.clone();
-            if live(&leg) {
-                rest = tool.boolean(&reg, Bool::Cut).map_err(k)?;
-                moved_leg = Some(if to_flat {
-                    leg.transformed(Xform::Rotate(m.o, m.axis, -m.a.to_degrees())).map_err(k)?.transformed(Xform::Translate(geo3d::mul(m.u, m.ba))).map_err(k)?
-                } else {
-                    leg.transformed(Xform::Translate(geo3d::mul(m.u, -m.ba))).map_err(k)?.transformed(Xform::Rotate(m.o, m.axis, m.a.to_degrees())).map_err(k)?
-                });
-            }
-            // zona da dobra (planificado -> dobrado): cada fatia vai pelo arco, e o contorno atravessa
-            // o raio da dobra. O que a ferramenta tem sobre a zona fora das lajes é descartado: é ar
-            // dentro da dobra no planificado e cairia sobre a aba no dobrado.
-            if from_flat && !to_flat && live(&rest) {
-                let mut moved: Vec<Shape> = vec![];
-                for (um, phi, slab) in m.bend_slices()? {
-                    let part = rest.boolean(&slab, Bool::Common).map_err(k)?;
-                    if live(&part) {
-                        moved.push(m.move_slice(part, um, phi, false)?);
-                    }
-                }
-                if !moved.is_empty() {
-                    let outside = rest.boolean(&m.slab(0., m.ba, Some(1e4))?, Bool::Cut).map_err(k)?;
-                    // as fatias se sobrepõem de propósito (sem frestas na face externa): funde tudo
-                    // numa peça só, senão a ferramenta teria sólidos que se cruzam
-                    let mut zone = moved[0].clone();
-                    for p in moved.iter().skip(1).chain(live(&outside).then_some(&outside)) {
-                        zone = zone.boolean(p, Bool::Fuse).map_err(k)?;
-                    }
-                    rest = zone;
-                }
-            }
-            tool = match moved_leg {
-                Some(l) if live(&rest) => rest.compound(&l),
-                Some(l) => l,
-                None => rest,
-            };
-        }
-        Ok(tool)
+        chapa_arvore::leva_ponto(&self.sheet_maps, p, to_flat, true)
     }
 
     /// O comando foi feito no outro estado da chapa (e não é ele mesmo um comando de chapa)?
@@ -6472,7 +6399,7 @@ impl Ctx<'_> {
                     own.push(map);
                     if sp.flat {
                         // planificada: o mapa vai para o espaço dobrado, pelas dobras já registradas
-                        let back = |q: V3| self.map_point(q, true, false);
+                        let back = chapa_arvore::volta_de(&self.sheet_maps, geo3d::add(map.c0, geo3d::mul(map.ev, map.l / 2.)));
                         let c0 = back(map.c0);
                         let c1 = back(geo3d::add(map.c0, geo3d::mul(map.ev, map.l)));
                         let tip = |v: V3| geo3d::sub(back(geo3d::add(map.c0, v)), c0);
@@ -6483,6 +6410,7 @@ impl Ctx<'_> {
                         map.l = geo3d::dist(c0, c1);
                         map.o = geo3d::add(c0, geo3d::mul(map.n, r));
                         map.axis = fenkra_kernel::cross(map.u, map.n);
+                        drop(back);
                     }
                     self.sheet_maps.push(map);
                 }
@@ -8447,15 +8375,7 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
     let mut bend_lines: Vec<BendLine> = (0..cx.sheet_maps.len())
         .map(|i| {
             let m = cx.sheet_maps[i];
-            let up_to = |q: V3| {
-                let mut q = q;
-                for mm in cx.sheet_maps[..i].iter().rev() {
-                    if mm.holds(q, false) {
-                        q = mm.to_flat(q);
-                    }
-                }
-                q
-            };
+            let up_to = |q: V3| chapa_arvore::linha_no_plano(&cx.sheet_maps, i, q);
             let line = |du: f64| {
                 let a = geo3d::add(m.c0, geo3d::mul(m.u, du));
                 [up_to(a), up_to(geo3d::add(a, geo3d::mul(m.ev, m.l)))]
