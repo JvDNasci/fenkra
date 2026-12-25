@@ -73,6 +73,10 @@ impl App {
                 self.wizard_open = true;
             }
             "resumo" => crate::st_montagem_ui::abrir(self),
+            // B597: janela Personalizar, o modo na barra e uma aba própria de exemplo
+            "personalizar" => self.abrir_personalizar(None),
+            "personalizar_barra" => self.personaliza.na_barra = true,
+            "personalizar_aba" => self.nova_aba(),
             "roda" => {
                 let r = ctx.content_rect();
                 self.roda.fase = crate::roda::Fase::Fixa { p0: [r.center().x, r.center().y] };

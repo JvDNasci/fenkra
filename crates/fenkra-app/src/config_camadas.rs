@@ -134,6 +134,9 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("curso", Interface),
     ("paineis", Interface),
     ("barra_fixos", Interface),
+    ("perfis", Sessao),
+    ("perfil_atual", Sessao),
+    ("aba_propria", Sessao),
 ];
 
 /// Chaves que o documento pode guardar. `qualidade_malha` é virtual: junta `graficos.preset` e

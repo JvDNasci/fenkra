@@ -62,17 +62,6 @@ impl App {
         egui::Image::new(crate::icons::get("menu")).fit_to_exact_size(egui::vec2(ICONE_TOPO, ICONE_TOPO))
     }
 
-    /// Abas de bancada, só ícones; o nome fica na dica.
-    pub(super) fn abas_de_bancada(&mut self, ui: &mut egui::Ui) {
-        ui.spacing_mut().item_spacing.x = 2.;
-        for (b, icone, nome) in BANCADAS {
-            let r = botao_icone(ui, icone, tr(nome), self.settings.bench == b);
-            if r.on_hover_text(format!("{}\n{}", tr(nome), tr("As bancadas compartilham o mesmo modelo: sólidos e superfícies se conversam."))).clicked() {
-                self.settings.bench = b;
-            }
-        }
-    }
-
     /// Lado direito do topo: Propriedades e o estado de versões/PLM. Chamado num layout da direita
     /// para a esquerda.
     pub(super) fn auxiliares_do_topo(&mut self, ui: &mut egui::Ui) {
