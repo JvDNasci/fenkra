@@ -1,0 +1,11 @@
+[package]
+name = "fenkra-render"
+description = "Traçador de caminhos em processador: imagem final, filme, PNG, GIF e MP4 (B157, B586)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+glam.workspace = true
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

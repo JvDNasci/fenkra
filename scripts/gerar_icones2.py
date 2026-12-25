@@ -258,6 +258,7 @@ def desenhos():
        R=F_TOPO(24, 3, 16, 8) + L((8, 11), (8, 16), (24, 24), (40, 16), (40, 11)))
     ic("coletor", B="M6 22v18h36V22", R=Q(10, 8, 11, 11) + Q(26, 12, 11, 11) + S(24, 26, 24, 36, 5))
     ic("conexao", B="M6 12h12M30 36h12", R="M18 12c14 0-2 24 12 24", pr=[(18, 12), (30, 36)])
+    ic("render", B="M6 16h8l3-6h14l3 6h8v24H6z", R=C(24, 28, 8) + "M38 6v6M35 9h6")
     ic("ortho", B=Q(26, 12, 16, 24), R=S(6, 14, 22, 14) + S(6, 24, 22, 24) + S(6, 34, 22, 34))
     ic("ajustar", B="M6 16V6h10M32 6h10v10M42 32v10H32M16 42H6V32", R=CUBO(24, 12, 10, 5, 10))
     ic("mostrar", B=OLHO, R=C(24, 24, 6))
@@ -777,6 +778,7 @@ SO_INTERFACE |= {"asm_chaveta", "asm_calculo", "pmi_captura", "pmi_captura_model
 SO_INTERFACE |= {"asm_conjunto", "asm_regras_cor"}
 SO_INTERFACE |= {"verificar"}
 SO_INTERFACE |= {"origem"}  # B526
+SO_INTERFACE |= {"render"}  # B157
 
 # medir (B509): paquímetro; medida mantida na árvore e medida órfã (referência perdida)
 PAQ = Q(6, 8, 36, 7) + L((13, 15), (13, 30), (8, 36), (8, 15)) + Q(26, 6, 10, 11) + L((26, 17), (26, 36), (31, 30), (31, 17))

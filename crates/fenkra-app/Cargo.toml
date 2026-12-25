@@ -22,6 +22,7 @@ fenkra-tolerancias = { path = "../fenkra-tolerancias" }
 fenkra-kernel = { path = "../fenkra-kernel" }
 fenkra-conversor = { path = "../fenkra-conversor" }
 fenkra-malha = { path = "../fenkra-malha" }
+fenkra-render = { path = "../fenkra-render" }
 fenkra-solidos = { path = "../fenkra-solidos" }
 fenkra-project = { path = "../fenkra-project" }
 fenkra-montagem = { path = "../fenkra-montagem" }

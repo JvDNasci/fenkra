@@ -520,6 +520,8 @@ pub struct Settings {
     pub edges_in_render: bool,
     /// arestas de tangência visíveis (padrão: escondidas, como numa peça real)
     pub tangent_edges: bool,
+    /// linhas do 3D (B599)
+    pub linhas: fenkra_core::linhas_cfg::EstiloLinhas,
     pub ortho: bool,
     pub filter: Filter,
     pub docks: Vec<(Group, Dock)>,
@@ -699,6 +701,7 @@ impl Default for Settings {
             analise_sup: Default::default(),
             edges_in_render: true,
             tangent_edges: false,
+            linhas: Default::default(),
             ortho: false,
             filter: Filter::default(),
             docks: Group::ALL.iter().map(|g| (*g, Dock::Direita)).collect(),
@@ -940,8 +943,9 @@ impl Settings {
     pub fn style(&self) -> ViewStyle {
         ViewStyle {
             mode: self.display,
-            bg_top: self.bg_top,
-            bg_bottom: self.bg_bottom,
+            // o estilo de linhas pode trocar o fundo (o de alto contraste usa branco)
+            bg_top: self.linhas.fundo_topo.unwrap_or(self.bg_top),
+            bg_bottom: self.linhas.fundo_base.unwrap_or(self.bg_bottom),
             gradient: self.gradient,
             edges_in_render: self.edges_in_render,
             msaa: self.graficos.msaa.amostras(),
@@ -953,6 +957,8 @@ impl Settings {
             mapa: None,
             efeitos: crate::render_efeitos::demo(self.graficos.efeitos),
             cena: Default::default(),
+            linhas: self.linhas,
+            ppp: 1.,
         }
     }
 

@@ -18,7 +18,7 @@ struct U {
     bg_bottom: vec4<f32>,  // w = 1 → degradê
     paper: vec4<f32>,      // cor das faces no estilo "linhas ocultas"
     tex_scale: array<vec4<f32>, 2>,  // tamanho (mm) de uma repetição de cada textura
-    qual: vec4<f32>,       // x = 1 → iluminação realista (três pontos, ambiente hemisférico, gama)
+    qual: vec4<f32>,       // x = 1 → iluminação realista (três pontos, ambiente hemisférico, gama); y = contraste da luz
     secao: vec4<f32>,      // plano de corte da prévia: xyz = normal (zero = sem corte), w = distância
     mapa: vec4<f32>,       // mapa por pixel: x = tipo de curvatura, y = raio da escala, z = saída mínima (°), w = tampa (°); zebra e isofotas: z = faixas, w = estilo
     mapa_dir: vec4<f32>,   // direção de abertura da inclinação; eixo das listras da zebra; luz das isofotas
@@ -361,6 +361,8 @@ fn cor_da_face(i: MOut, g: vec3<f32>, efeitos: bool) -> vec4<f32> {
         let spec = pow(d, 48.0) * 0.22 * (1.0 - rough);
         c = base * (0.30 + 0.55 * d + fill) + vec3<f32>(spec);
     }
+    // B599: contraste entre faces vizinhas (1 = como era)
+    if (u.qual.y > 0.0) { c = max(base * 0.7 + (c - base * 0.7) * u.qual.y, vec3<f32>(0.0)); }
     c = realce_de_contraste(c, base, n, v);
     if (mode > 3.5 && mode < 4.5) {
         // raio-X
@@ -689,6 +691,10 @@ pub struct ViewStyle {
     pub efeitos: crate::render_efeitos::Efeitos,
     /// cena de apresentação do documento (B182): luz principal, ambiente, chão e reflexo
     pub cena: crate::render_efeitos::CenaVista,
+    /// linhas do 3D (B599)
+    pub linhas: fenkra_core::linhas_cfg::EstiloLinhas,
+    /// pixels da tela por pixel lógico (escala do Windows)
+    pub ppp: f32,
 }
 
 /// O que o shader precisa para pintar o mapa de curvatura ou de inclinação por pixel.
@@ -961,6 +967,10 @@ pub struct Viewport {
     /// contagens de amostras que a placa aceita para cor e profundidade (sempre inclui 1)
     suportadas: Vec<u32>,
     wb: Buf,
+    /// faixas das linhas (B599); `None` = placa sem armazenamento no vértice (linhas de 1 px)
+    fitas: Option<crate::linhas::Fitas>,
+    /// triângulos curvos da cena plana, para o contorno
+    cb: Buf,
     ubuf: wgpu::Buffer,
     bind: wgpu::BindGroup,
     vb: Option<(wgpu::Buffer, wgpu::Buffer, u32)>,
@@ -1151,8 +1161,8 @@ pub(crate) fn testar_pipelines(dev: &wgpu::Device, q: &wgpu::Queue, cap: crate::
     })
 }
 
-const FMT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
-const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
+pub(crate) const FMT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
+pub(crate) const DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
 /// Quanto tempo depois do último movimento a câmera ainda conta como "navegando".
 pub const PAUSA_NAVEGACAO: std::time::Duration = std::time::Duration::from_millis(220);
 
@@ -1438,7 +1448,12 @@ impl Viewport {
         let pano = textura_pano(dev, &rs.queue, 1, 1, &[128, 128, 128, 255]);
         let bind = grupo0_bind(dev, &bgl, &ubuf, &tex_view, &sampler, &pano);
         let layout = dev.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: None, bind_group_layouts: &[Some(&bgl)], ..Default::default() });
+        let fitas = crate::linhas::Fitas::novo(dev, &bgl);
+        let mut inst = crate::instancias::Instanciador::default();
+        inst.ligar_fitas(fitas.as_ref().map(|f| f.bgl_dados.clone()));
         Viewport {
+            fitas,
+            cb: None,
             module,
             layout,
             pipes: vec![],
@@ -1462,7 +1477,7 @@ impl Viewport {
             last: None,
             scene_gen: 0,
             cena_grande: false,
-            inst: Default::default(),
+            inst,
             bounds: None,
             bgl,
             efeitos: None,
@@ -1518,6 +1533,11 @@ impl Viewport {
             )
         });
         self.eb = lines(&s.edges);
+        self.cb = self.fitas.as_ref().and_then(|_| {
+            let t = crate::linhas::contorno_da_cena(&s.mesh, &s.indices);
+            (!t.is_empty() && (std::mem::size_of_val(t.as_slice()) as u64) <= dev.limits().max_buffer_size)
+                .then(|| (mk(bytemuck::cast_slice(&t), wgpu::BufferUsages::VERTEX), (t.len() / crate::linhas::FLOATS_TRI) as u32))
+        });
         self.fb = (!s.fill.is_empty()).then(|| (mk(bytemuck::cast_slice(&s.fill), wgpu::BufferUsages::VERTEX), s.fill.len() as u32));
         self.lb = lines(&s.lines);
         self.ob = lines(&s.overlay);
@@ -1588,6 +1608,9 @@ impl Viewport {
         let usar: Vec<u32> = if style.simplificar && repouso > 1 { vec![repouso, 1] } else { vec![repouso] };
         let amostras = if style.simplificar && style.navegando { 1 } else { repouso };
         self.ensure_targets(rs, size, &usar);
+        if let Some(f) = self.fitas.as_mut() {
+            usar.iter().for_each(|n| f.preparar(&rs.device, *n));
+        }
         let key = (self.camera, size, self.scene_gen, style);
         if self.last == Some(key) && !self.inst.subindo {
             return self.targets.as_ref().unwrap().tex_id;
@@ -1620,7 +1643,7 @@ impl Viewport {
             bg_bottom: bottom,
             paper: [0.96, 0.96, 0.95, 1.],
             tex_scale: self.tex_scale,
-            qual: [if style.realista { 1. } else { 0. }, 0., 0., 0.],
+            qual: [if style.realista { 1. } else { 0. }, style.linhas.luz, 0., 0.],
             secao: style.secao.unwrap_or([0.; 4]),
             mapa: style.mapa.map_or([0.; 4], |m| [m.tipo, m.raio, m.minimo, m.tampa]),
             mapa_dir: style.mapa.map_or([0., 0., 1., 0.], |m| [m.dir[0], m.dir[1], m.dir[2], 0.]),
@@ -1638,6 +1661,12 @@ impl Viewport {
             chao2: uc.chao2,
         };
         rs.queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
+        // contorno das faces: tom escuro, ou claro no arame sobre fundo escuro
+        let claro = style.mode == DisplayMode::Arame && style.bg_bottom.iter().map(|c| *c as u32).sum::<u32>() < 420;
+        if let Some(f) = &self.fitas {
+            let h = crate::scene::HILITE;
+            f.escrever(&rs.queue, &style.linhas, style.ppp, [h[0], h[1], h[2]], if claro { 0.82 } else { 0.08 });
+        }
 
         let (Some(ms), Some(p)) = (t.ms.iter().find(|m| m.samples == amostras), self.pipes.iter().find(|p| p.samples == amostras)) else { return t.tex_id };
         let mut enc = rs.device.create_command_encoder(&Default::default());
@@ -1721,6 +1750,45 @@ impl Viewport {
                 pass.set_vertex_buffer(0, fb.slice(..));
                 pass.draw(0..*n, 0..1);
             }
+            if let Some(f) = &self.fitas {
+                use crate::linhas::{Base, Profundidade as Z};
+                let soltas = |pass: &mut wgpu::RenderPass<'_>, b: &Buf, base, z| {
+                    if let Some((buf, n)) = b {
+                        f.soltas(pass, amostras, buf, *n, base, z);
+                    }
+                };
+                if edges {
+                    let z = if edges_always { Z::Sempre } else { Z::Normal };
+                    // as escondidas vêm antes, tracejadas, só onde a face está na frente
+                    if style.linhas.oculta.opacidade > 0. && !edges_always {
+                        soltas(&mut pass, &self.eb, Base::Oculta, Z::Atras);
+                        if f.iniciar_copias(&mut pass, amostras, Base::Oculta, Z::Atras) {
+                            self.inst.arestas_fitas(&mut pass, false);
+                        }
+                    }
+                    if faces {
+                        if let Some((buf, n)) = &self.cb {
+                            f.silhueta(&mut pass, amostras, buf, *n);
+                        }
+                        if !(style.simplificar && style.navegando) && f.iniciar_copias(&mut pass, amostras, Base::Silhueta, Z::Normal) {
+                            self.inst.contornos(&mut pass);
+                        }
+                    }
+                    soltas(&mut pass, &self.eb, Base::Aresta, z);
+                    if f.iniciar_copias(&mut pass, amostras, Base::Aresta, z) {
+                        self.inst.arestas_fitas(&mut pass, false);
+                    }
+                    if self.inst.tangentes() && f.iniciar_copias(&mut pass, amostras, Base::Tangente, z) {
+                        self.inst.arestas_fitas(&mut pass, true);
+                    }
+                }
+                soltas(&mut pass, &self.lb, Base::Traco, Z::Normal);
+                if let Some((buf, n)) = &self.wb {
+                    pass.set_pipeline(&p.wide);
+                    pass.set_vertex_buffer(0, buf.slice(..));
+                    pass.draw(0..*n, 0..1);
+                }
+            } else {
             let mut lines = |b: &Buf, p: &wgpu::RenderPipeline| {
                 if let Some((buf, n)) = b {
                     pass.set_pipeline(p);
@@ -1737,6 +1805,7 @@ impl Viewport {
                 pass.set_pipeline(if edges_always { &p.overlay_i } else { &p.line_i });
                 self.inst.arestas(&mut pass);
             }
+            }
             // o fantasma vem depois de tudo que é opaco e antes das marcas sempre visíveis
             if let Some((gb, n)) = &self.gb {
                 pass.set_vertex_buffer(0, gb.slice(..));
@@ -1746,9 +1815,13 @@ impl Viewport {
                 pass.draw(0..*n, 0..1);
             }
             if let Some((ob, n)) = &self.ob {
-                pass.set_pipeline(&p.overlay);
-                pass.set_vertex_buffer(0, ob.slice(..));
-                pass.draw(0..*n, 0..1);
+                if let Some(f) = &self.fitas {
+                    f.soltas(&mut pass, amostras, ob, *n, crate::linhas::Base::Traco, crate::linhas::Profundidade::Sempre);
+                } else {
+                    pass.set_pipeline(&p.overlay);
+                    pass.set_vertex_buffer(0, ob.slice(..));
+                    pass.draw(0..*n, 0..1);
+                }
             }
         }
         rs.queue.submit([enc.finish()]);

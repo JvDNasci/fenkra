@@ -107,13 +107,16 @@ pub struct Cena {
     pub luzes: Vec<Luz>,
     pub ambiente: Ambiente,
     pub aparencias: Vec<AparenciaCena>,
+    /// ajustes do Render e da filmagem (B157); ausente = de fábrica
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render: Option<Box<crate::render_cfg::ConfigRender>>,
 }
 
 impl Default for Cena {
     /// Cena de fábrica: uma luz presa à câmera, fundo do tema, sem chão. É exatamente a vista de
     /// antes do B182, então ligar a cena não muda nada até a pessoa mexer.
     fn default() -> Self {
-        Cena { publicada: false, camera_ativa: None, luzes: vec![Luz::default()], ambiente: Ambiente::default(), aparencias: vec![] }
+        Cena { publicada: false, camera_ativa: None, luzes: vec![Luz::default()], ambiente: Ambiente::default(), aparencias: vec![], render: None }
     }
 }
 
