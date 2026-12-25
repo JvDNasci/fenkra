@@ -59,22 +59,28 @@ pub(crate) fn corpo_da_selecao(d: &Document, sel: Sel) -> Option<Id> {
 impl App {
     /// Conteúdo do controle visual, em três seções. As ações que já existem passam por `acts`.
     pub(super) fn controle_visual(&mut self, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
-        let fraco = |ui: &mut egui::Ui, t: &str| {
-            ui.label(RichText::new(tr(t)).small().weak());
+        let alto = (ui.ctx().content_rect().height() - 90.).max(240.);
+        ui.set_width(320.);
+        egui::ScrollArea::vertical().id_salt("controle_visual").max_height(alto).min_scrolled_height(alto).auto_shrink([false, true]).show(ui, |ui| self.corpo_do_controle_visual(ui, acts));
+    }
+
+    fn corpo_do_controle_visual(&mut self, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
+        use crate::ajuste_ui as ui_a;
+        let secao = |ui: &mut egui::Ui, t: &str| {
+            let c = ui_a::cores(ui);
+            ui.add_space(4.);
+            ui.label(RichText::new(tr(t)).size(12.).strong().color(c.fraco));
         };
+        ui.spacing_mut().item_spacing.y = 4.;
         let ortho = self.viewport.as_ref().is_some_and(|v| v.camera.ortho);
-        fraco(ui, "Projeção");
-        if ui.selectable_label(!ortho, tr("Perspectiva")).clicked() && ortho {
+        secao(ui, "Projeção");
+        let mut novo = ortho;
+        if ui_a::segmentado(ui, &mut novo, &[(false, tr("Perspectiva")), (true, tr("Ortogonal"))], 320.) {
             acts.push(Act::Ortho);
         }
-        if ui.selectable_label(ortho, tr("Ortogonal")).clicked() && !ortho {
-            acts.push(Act::Ortho);
-        }
-        ui.separator();
-        fraco(ui, "Estilo de exibição");
-        for m in crate::render::DisplayMode::ALL.into_iter().filter(|m| !m.e_analise()) {
-            ui.radio_value(&mut self.settings.display, m, m.label());
-        }
+        secao(ui, "Estilo de exibição");
+        let modos: Vec<_> = crate::render::DisplayMode::ALL.into_iter().filter(|m| !m.e_analise()).collect();
+        ui_a::estilos(ui, &mut self.settings.display, &modos, 96.);
         ui.menu_button(tr("Análise"), |ui| {
             crate::acabamento_ui::menu(ui);
             for m in crate::render::DisplayMode::ALL.into_iter().filter(|m| m.e_analise()) {
@@ -82,14 +88,14 @@ impl App {
             }
         });
         ui.separator();
-        fraco(ui, "Esconder e mostrar");
+        secao(ui, "Esconder e mostrar");
         let tem_sel = !matches!(self.sel, Sel::None | Sel::Part | Sel::Params) || self.multi.borrow().len() > 1;
-        if ui.add_enabled(tem_sel, egui::Button::new(tr("Esconder ou mostrar a seleção   H"))).clicked() {
+        if acao(ui, tr("Esconder ou mostrar a seleção   H"), tem_sel, false).clicked() {
             self.toggle_hide_selected();
             ui.close();
         }
         let corpo = corpo_da_selecao(&self.open.doc, self.sel);
-        if ui.add_enabled(corpo.is_some() && self.open.doc.collectors.len() > 1, egui::Button::new(tr("Esconder os outros corpos"))).on_hover_text(tr("Deixa à vista só o corpo selecionado, para trabalhar nele sem os outros na frente.")).clicked() {
+        if acao(ui, tr("Esconder os outros corpos"), corpo.is_some() && self.open.doc.collectors.len() > 1, false).on_hover_text(tr("Deixa à vista só o corpo selecionado, para trabalhar nele sem os outros na frente.")).clicked() {
             if let Some(c) = corpo {
                 isolar_corpo(&mut self.open.doc, c);
                 self.scene_dirty = true;
@@ -97,22 +103,43 @@ impl App {
             ui.close();
         }
         let ocultos = corpos_ocultos(&self.open.doc);
-        if ui.add_enabled(ocultos > 0, egui::Button::new(format!("{} ({ocultos})", tr("Mostrar todos os corpos")))).clicked() {
+        if acao(ui, &format!("{} ({ocultos})", tr("Mostrar todos os corpos")), ocultos > 0, false).clicked() {
             mostrar_todos_os_corpos(&mut self.open.doc);
             self.scene_dirty = true;
             ui.close();
         }
         let rotulo_origem = if self.open.doc.origin_visible { "Esconder a origem   Alt+O" } else { "Mostrar a origem   Alt+O" };
-        if ui.button(tr(rotulo_origem)).on_hover_text(tr("Liga ou desliga os três planos e os eixos da origem de uma vez. A escolha fica gravada no arquivo; esconder não apaga nada.")).clicked() {
+        if acao(ui, tr(rotulo_origem), true, false).on_hover_text(tr("Liga ou desliga os três planos e os eixos da origem de uma vez. A escolha fica gravada no arquivo; esconder não apaga nada.")).clicked() {
             acts.push(Act::Origem);
             ui.close();
         }
         ui.separator();
-        fraco(ui, "Espaço dos ocultos");
-        if ui.selectable_label(self.hidden_env, tr("Ambiente de ocultos   Shift+H")).on_hover_text(tr("Mostra só o que está oculto, para achar e trazer de volta o que foi escondido. Clique de novo para voltar ao normal.")).clicked() {
+        secao(ui, "Espaço dos ocultos");
+        if acao(ui, tr("Ambiente de ocultos   Shift+H"), true, self.hidden_env).on_hover_text(tr("Mostra só o que está oculto, para achar e trazer de volta o que foi escondido. Clique de novo para voltar ao normal.")).clicked() {
             acts.push(Act::HiddenEnv);
         }
     }
+}
+
+/// Linha de ação em largura toda; o atalho (depois de três espaços no rótulo) vai à direita.
+fn acao(ui: &mut egui::Ui, rotulo: &str, ligada: bool, marcada: bool) -> egui::Response {
+    let c = crate::ajuste_ui::cores(ui);
+    let (nome, atalho) = rotulo.split_once("   ").unwrap_or((rotulo, ""));
+    let sentido = if ligada { egui::Sense::click() } else { egui::Sense::hover() };
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.), sentido);
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, ligada, marcada, rotulo));
+    let cor = if ligada { c.texto } else { c.fraco.gamma_multiply(0.7) };
+    if marcada {
+        ui.painter().rect_filled(r, c.raio(), c.veu);
+        ui.painter().rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(0., 5.), egui::vec2(3., r.height() - 10.)), 0., c.destaque);
+    } else if ligada && resp.hovered() {
+        ui.painter().rect_filled(r, c.raio(), c.controle);
+    }
+    let fonte = egui::FontId::proportional(13.);
+    ui.painter().text(egui::pos2(r.left() + 10., r.center().y), egui::Align2::LEFT_CENTER, nome, fonte, cor);
+    ui.painter().text(egui::pos2(r.right() - 8., r.center().y), egui::Align2::RIGHT_CENTER, atalho.trim(), egui::FontId::monospace(11.), c.fraco);
+    crate::teclado::anel_de_foco(ui, &resp, r);
+    resp
 }
 
 impl App {

@@ -688,6 +688,23 @@ impl Models {
         } else {
             shape
         };
+        let mut locais = vec![];
+        let target = if v.locais.is_empty() {
+            target
+        } else {
+            match crate::vistas::rasgar(&target, &axes, &v.locais) {
+                Ok(r) => {
+                    out.hatch_group.extend(r.hachura.iter().map(|_| 0));
+                    out.hatch.extend(r.hachura);
+                    locais = r.contornos;
+                    r.alvo
+                }
+                Err(e) => {
+                    out.error = Some(format!("corte local: {e}"));
+                    target
+                }
+            }
+        };
         // sombreado: triângulos da malha projetados, do fundo para a frente (pintor)
         if v.render != Render::Arestas {
             if let Ok(m) = target.mesh(fenkra_core::qualidade::desvio_com_fator(big, 0.002)) {
@@ -714,7 +731,7 @@ impl Models {
                 out.shade = tris.into_iter().map(|(_, t, g)| (t, g)).collect();
             }
         }
-        Etapa::Hlr(Box::new(Hlr { out, alvo: target, axes, hidden, tangent, bends, explosao: linhas_explosao, tamanho: big }))
+        Etapa::Hlr(Box::new(Hlr { out, alvo: target, axes, hidden, tangent, bends, explosao: linhas_explosao, tamanho: big, locais }))
     }
 
     /// Lote de vistas da thread de projeção (B393): carrega a montagem uma vez e roda as linhas
@@ -1338,6 +1355,8 @@ struct Hlr {
     bends: Vec<fenkra_solidos::BendLine>,
     explosao: Vec<Vec<V3>>,
     tamanho: f64,
+    /// contornos do corte local (B614)
+    locais: Vec<Vec<V2>>,
 }
 
 /// Linhas da prévia pelo mapa de profundidade (B393, `hlr_rapida`): uma malha por forma distinta,
@@ -1376,7 +1395,7 @@ fn linhas_rapidas(hlrs: &[&Hlr], desvio: f64) -> Vec<fenkra_kernel::KResult<Vec<
 
 /// Termina a vista com as linhas ocultas: tangentes, linhas de dobra e de explosão, limites.
 fn concluir(h: Hlr, linhas: fenkra_kernel::KResult<Vec<(Vec<V2>, u8)>>) -> Proj {
-    let Hlr { mut out, axes, tangent, bends, explosao, .. } = h;
+    let Hlr { mut out, axes, tangent, bends, explosao, locais, tamanho, .. } = h;
     match linhas {
         Ok(lines) => out.lines = lines.into_iter().filter(|(_, k)| tangent || *k != 1).collect(),
         Err(e) => out.error = Some(e.0),
@@ -1393,6 +1412,9 @@ fn concluir(h: Hlr, linhas: fenkra_kernel::KResult<Vec<(Vec<V2>, u8)>>) -> Proj 
         out.lines.push((pr(b.end), 6));
         let m = [(b.center[0][0] + b.center[1][0]) / 2., (b.center[0][1] + b.center[1][1]) / 2., (b.center[0][2] + b.center[1][2]) / 2.];
         out.labels.push((axes.project(m), b.label()));
+    }
+    if !locais.is_empty() {
+        crate::vistas::acabar(&mut out, &locais, tamanho);
     }
     out.lines.extend(explosao.iter().map(|l| (l.iter().map(|p| axes.project(*p)).collect(), 7u8)));
     out.bounds();

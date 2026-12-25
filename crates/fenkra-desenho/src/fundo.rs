@@ -194,7 +194,7 @@ impl Fundo {
 /// A parte da chave de cache de uma vista que não depende dos arquivos lidos.
 pub(crate) fn chave_da_vista(v: &View, mae: Option<&Proj>, h: &mut impl std::hash::Hasher) {
     use std::hash::Hash;
-    serde_json::to_string(&(&v.source, &v.kind, v.hidden_lines, v.tangent_edges, v.render, &v.corte, &v.detalhe)).unwrap_or_default().hash(h);
+    serde_json::to_string(&(&v.source, &v.kind, v.hidden_lines, v.tangent_edges, v.render, &v.corte, &v.detalhe, &v.locais)).unwrap_or_default().hash(h);
     if let Some(pp) = mae {
         format!("{:?}{:?}", pp.axes, pp.center).hash(h);
         pp.lines.len().hash(h);

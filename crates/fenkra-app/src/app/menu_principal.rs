@@ -87,16 +87,12 @@ impl App {
         }
     }
 
-    /// Desenvolvimento: `FENKRA_DEMO_JANELA=aparencia3d` ou `menus`, redesenhada a cada quadro.
-    pub(super) fn demo_acabamento(&mut self, ctx: &egui::Context, nome: &str) {
+    /// Desenvolvimento: `FENKRA_DEMO_JANELA=menus`, redesenhada a cada quadro.
+    pub(super) fn demo_acabamento(&mut self, ctx: &egui::Context) {
         if ctx.input(|i| i.time) < 2. {
             return;
         }
         self.started = true;
-        if nome == "aparencia3d" {
-            egui::Window::new(tr("Aparência do 3D")).fixed_pos([320., 100.]).fixed_size([360., 560.]).show(ctx, |ui| crate::acabamento_ui::pagina_aparencia_3d(ui, &mut self.settings));
-            return;
-        }
         for (k, x) in [320., 700.].into_iter().enumerate() {
             egui::Area::new(egui::Id::unique(("demo_menu", k))).order(egui::Order::Foreground).fixed_pos([x, 100.]).show(ctx, |ui| {
                 egui::containers::menu::menu_style(ui.style_mut());

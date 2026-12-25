@@ -25,6 +25,8 @@ pub enum Vista {
     Corte { horizontal: bool },
     /// chapa desdobrada, com as linhas de dobra
     Planificada,
+    /// auxiliar pela aresta inclinada mais comprida da frente (B614)
+    Auxiliar,
 }
 
 impl Vista {
@@ -37,6 +39,7 @@ impl Vista {
             Vista::Isometrica => (1, 1),
             Vista::Corte { .. } => (2, 0),
             Vista::Planificada => (2, 1),
+            Vista::Auxiliar => (2, 1),
         }
     }
 
@@ -48,6 +51,7 @@ impl Vista {
             Vista::Isometrica => "isometrica",
             Vista::Corte { .. } => "corte",
             Vista::Planificada => "planificada",
+            Vista::Auxiliar => "auxiliar",
         }
     }
 }
@@ -66,6 +70,10 @@ pub struct Pedido {
     pub solda: bool,
     pub baloes: bool,
     pub tabelas: Vec<TableKind>,
+    /// encurta peça comprida (vista interrompida) onde não há detalhe (B614)
+    pub interromper: bool,
+    /// no lugar das cotas gerais, a frente sai cotada em lote pelas pontas e furos (B614)
+    pub cotas_em: Option<crate::lote::Modo>,
 }
 
 /// Folha pronta.
@@ -91,6 +99,8 @@ struct Medida {
     lo: V2,
     hi: V2,
     centro: V2,
+    /// trecho que a vista interrompida pode tirar (B614)
+    vao: Option<(usize, f64, f64)>,
 }
 
 fn tipo_da_vista(v: Vista, frente: Option<(Id, V2, V2)>) -> Option<ViewKind> {
@@ -107,7 +117,30 @@ fn tipo_da_vista(v: Vista, frente: Option<(Id, V2, V2)>) -> Option<ViewKind> {
             let (a, b) = if horizontal { ([lo[0] - sobra, c[1]], [hi[0] + sobra, c[1]]) } else { ([c[0], lo[1] - sobra], [c[0], hi[1] + sobra]) };
             ViewKind::Section { parent: mae, a, b, label: "A".into() }
         }
+        // nasce da aresta da frente, por `auxiliar`
+        Vista::Auxiliar => return None,
     })
+}
+
+/// Vista auxiliar pela aresta inclinada mais comprida da frente.
+fn auxiliar(d: &mut Drawing, m: &mut Models, frente: Id) -> Option<Id> {
+    let p = m.proj(d, frente);
+    let (a, b) = crate::vistas::aresta_inclinada(&p)?;
+    let v = d.view(frente)?.clone();
+    // o cursor fica do lado de fora da peça, visto da aresta
+    let meio = [(a[0] + b[0]) / 2., (a[1] + b[1]) / 2.];
+    let c = [(p.lo[0] + p.hi[0]) / 2., (p.lo[1] + p.hi[1]) / 2.];
+    let mut n = [a[1] - b[1], b[0] - a[0]];
+    if n[0] * (meio[0] - c[0]) + n[1] * (meio[1] - c[1]) < 0. {
+        n = [-n[0], -n[1]];
+    }
+    // no 1º diedro a vista fica do lado oposto ao de quem olha
+    if d.projection == crate::novo::Projecao::Primeiro {
+        n = [-n[0], -n[1]];
+    }
+    let q = crate::layout::to_sheet(&v, &p, meio);
+    let l = n[0].hypot(n[1]).max(1e-9);
+    crate::vistas::criar_auxiliar(d, m, frente, a, b, [q[0] + n[0] / l * 100., q[1] + n[1] / l * 100.])
 }
 
 /// Extensão de cada vista em escala 1, numa cópia descartável do desenho.
@@ -123,8 +156,23 @@ fn medir(d: &Drawing, fonte: &Source, m: &mut Models, vistas: &[Vista], avisos: 
     }
     let mut out = vec![];
     for v in vistas {
-        let Some(tipo) = tipo_da_vista(*v, Some((frente, pf.lo, pf.hi))) else { continue };
-        let id = rascunho.add_view(folha, fonte.clone(), tipo, [0., 0.], 1.);
+        // as duas ocupam a mesma casa da grade
+        if *v == Vista::Auxiliar && vistas.contains(&Vista::Planificada) {
+            avisos.push("vista auxiliar: fica de fora porque a planificada usa o mesmo lugar".into());
+            continue;
+        }
+        let id = if *v == Vista::Auxiliar {
+            match auxiliar(&mut rascunho, m, frente) {
+                Some(id) => id,
+                None => {
+                    avisos.push("vista auxiliar: a frente não tem aresta inclinada".into());
+                    continue;
+                }
+            }
+        } else {
+            let Some(tipo) = tipo_da_vista(*v, Some((frente, pf.lo, pf.hi))) else { continue };
+            rascunho.add_view(folha, fonte.clone(), tipo, [0., 0.], 1.)
+        };
         let p = m.proj(&rascunho, id);
         if let Some(e) = &p.error {
             avisos.push(format!("vista {}: {e}", v.nome()));
@@ -134,7 +182,8 @@ fn medir(d: &Drawing, fonte: &Source, m: &mut Models, vistas: &[Vista], avisos: 
             avisos.push(format!("vista {} saiu vazia e ficou de fora", v.nome()));
             continue;
         }
-        out.push(Medida { vista: *v, lo: p.lo, hi: p.hi, centro: p.center });
+        let interrompe = !matches!(v, Vista::Isometrica | Vista::Planificada | Vista::Auxiliar);
+        out.push(Medida { vista: *v, lo: p.lo, hi: p.hi, centro: p.center, vao: crate::vistas::maior_vao(&p).filter(|_| interrompe) });
     }
     if out.is_empty() {
         return Err("nenhuma vista com geometria: confira se a peça tem sólido".into());
@@ -149,12 +198,14 @@ struct Grade {
 }
 
 impl Grade {
-    fn nova(medidas: &[Medida], s: f64, anotada: Option<Vista>) -> Grade {
+    fn nova(medidas: &[Medida], s: f64, anotada: Option<Vista>, interromper: bool) -> Grade {
         let mut g = Grade { col: [[0.; 3]; 3], lin: [[0.; 3]; 2] };
         for m in medidas {
             let (c, l) = m.vista.casa();
             let f = folga(m.vista, anotada == Some(m.vista));
-            let (w, h) = ((m.hi[0] - m.lo[0]) * s, (m.hi[1] - m.lo[1]) * s);
+            let q = m.vao.filter(|_| interromper).and_then(|v| crate::vistas::quebra_no_vao(v, s));
+            let menos = crate::vistas::encolhimento(q.as_slice(), s);
+            let (w, h) = ((m.hi[0] - m.lo[0] - menos[0]) * s, (m.hi[1] - m.lo[1] - menos[1]) * s);
             g.col[c] = [g.col[c][0].max(f[0]), g.col[c][1].max(w), g.col[c][2].max(f[1])];
             g.lin[l] = [g.lin[l][0].max(f[3]), g.lin[l][1].max(h), g.lin[l][2].max(f[2])];
         }
@@ -410,8 +461,8 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
             let (w, h) = if em_cima { (largura, b[1] - a[1] - alto) } else { (largura - coluna, b[1] - a[1]) };
             let escalas: Vec<f64> = match p.escala {
                 Some(s) => vec![s],
-                None => ESCALAS_AUTO.iter().copied().filter(|s| {
-                    let g = Grade::nova(&medidas, *s, anotada);
+                None => ESCALAS_AUTO.iter().copied().filter(|s| !(p.interromper && *s > 1. && medidas.iter().any(|m| m.vao.is_some()))).filter(|s| {
+                    let g = Grade::nova(&medidas, *s, anotada, p.interromper);
                     g.largura() <= w && g.altura() <= h
                 }).collect(),
             };
@@ -475,7 +526,7 @@ impl Trabalho<'_> {
         d.sheets[0].format = formato;
         let folha = d.sheets[0].id;
         let (a, b) = area(formato, p.norma);
-        let g = Grade::nova(self.medidas, escala, self.anotada);
+        let g = Grade::nova(self.medidas, escala, self.anotada, p.interromper);
         let mut ids: Vec<(Vista, Id)> = vec![];
         // a frente primeiro: o corte nasce dela
         let mut ordem = self.medidas.to_vec();
@@ -499,12 +550,26 @@ impl Trabalho<'_> {
                         None => continue,
                     }
                 }
+                (Vista::Auxiliar, _) => ViewKind::Standard(Dir::Frente),
                 (v, _) => match tipo_da_vista(v, None) {
                     Some(t) => t,
                     None => continue,
                 },
             };
-            let id = d.add_view(folha, fonte.clone(), tipo, pos, escala);
+            let id = if med.vista == Vista::Auxiliar {
+                let Some(id) = mae.and_then(|f| auxiliar(&mut d, m, f)) else { continue };
+                if let Some(v) = d.views.iter_mut().find(|v| v.id == id) {
+                    v.pos = pos;
+                }
+                id
+            } else {
+                d.add_view(folha, fonte.clone(), tipo, pos, escala)
+            };
+            if let Some(q) = med.vao.filter(|_| p.interromper).and_then(|v| crate::vistas::quebra_no_vao(v, escala)) {
+                if let Some(v) = d.views.iter_mut().find(|v| v.id == id) {
+                    v.quebras = vec![q];
+                }
+            }
             ids.push((med.vista, id));
         }
 
@@ -527,6 +592,9 @@ impl Trabalho<'_> {
                 cotar_planificada(&mut d, m, *id);
             }
             cotar_furos(&mut d, m);
+        }
+        if let (Some(modo), Some(frente)) = (p.cotas_em, ids.iter().find(|x| x.0 == Vista::Frente).map(|x| x.1)) {
+            cotar_em_lote(&mut d, m, frente, modo);
         }
         let anotada = self.anotada.and_then(|v| ids.iter().find(|x| x.0 == v));
         let livre = if em_cima { [b[0], b[1] - self.tabelas.iter().map(|t| t.2 + 6.).sum::<f64>()] } else { [b[0] - self.coluna, b[1]] };
@@ -553,19 +621,48 @@ impl Trabalho<'_> {
     }
 }
 
+/// Frente cotada em lote pelas pontas e furos, no lugar da largura geral; na cadeia a largura total
+/// continua, um degrau por fora.
+fn cotar_em_lote(d: &mut Drawing, m: &mut Models, frente: Id, modo: crate::lote::Modo) {
+    use crate::lote::{self, Modo};
+    let gerais: Vec<Id> = d.dims.iter().filter(|x| x.view == frente && x.kind == DimKind::Horizontal).map(|x| x.id).collect();
+    let feitas = lote::gerar(d, m, frente, &[], modo, false, 1.);
+    if feitas.is_empty() {
+        return;
+    }
+    d.dims.retain(|x| !gerais.contains(&x.id));
+    if modo == Modo::Cadeia && feitas.len() > 1 {
+        let p = m.proj(d, frente);
+        let pontas: Vec<V2> = lote::pontos_da_vista(&p, false).into_iter().filter(|q| (q[0] - p.lo[0]).abs() < 1e-3 || (q[0] - p.hi[0]).abs() < 1e-3).collect();
+        let degrau = 2. * d.text_height + 5.;
+        for id in lote::gerar(d, m, frente, &pontas, Modo::Base, false, 1.) {
+            if let Some(x) = d.dims.iter_mut().find(|x| x.id == id) {
+                x.offset += degrau;
+            }
+        }
+    }
+}
+
 /// O que sai para cada lado do desenho da vista (cotas, rótulo, balões, soldas): esquerda, direita,
 /// baixo, cima, com 1,5 mm de sobra (entre duas vistas ficam pelo menos 3 mm).
 fn margens(d: &Drawing, m: &mut Models, id: Id) -> Option<([f64; 4], V2, V2)> {
     let v = d.view(id)?.clone();
     let p = m.proj(d, id);
     let (lo, hi) = (layout::to_sheet(&v, &p, p.lo), layout::to_sheet(&v, &p, p.hi));
-    let donos: Vec<Id> = std::iter::once(id)
-        .chain(d.dims.iter().filter(|x| x.view == id).map(|x| x.id))
+    // a vista em si vem de `view_items`: as marcas dela na mãe (linha de corte, seta da auxiliar) têm a
+    // filha como dona e, contadas aqui, a caixa da filha iria até a mãe e nada caberia na folha
+    let proprios = layout::view_items(d, id, m);
+    let donos: Vec<Id> = d
+        .dims
+        .iter()
+        .filter(|x| x.view == id)
+        .map(|x| x.id)
         .chain(d.notes.iter().filter(|x| x.view == Some(id)).map(|x| x.id))
         .chain(d.centers.iter().filter(|x| x.view == id).map(|x| x.id))
         .collect();
     let (mut a, mut b) = (lo, hi);
-    for it in geometria::itens_sem_tabelas(d, v.sheet, m).iter().filter(|it| it.owner.is_some_and(|o| donos.contains(&o))) {
+    let folha = geometria::itens_sem_tabelas(d, v.sheet, m);
+    for it in proprios.iter().chain(folha.iter().filter(|it| it.owner.is_some_and(|o| donos.contains(&o)))) {
         for q in geometria::pontos(it) {
             for k in 0..2 {
                 a[k] = a[k].min(q[k]);

@@ -156,18 +156,20 @@ fn e_detalhar() -> Value {
         "saida": { "type": ["string", "array"], "items": { "type": "string" }, "description": "um ou mais arquivos pdf, svg, dxf ou dwg" },
         "sobrescrever": { "type": "boolean" },
         "versao_dwg": { "enum": ["2018", "2000"] },
-        "vistas": { "type": "array", "items": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada"] } },
+        "vistas": { "type": "array", "items": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada", "auxiliar"] } },
         "corte": { "enum": ["vertical", "horizontal"] },
         "tabelas": { "type": "array", "items": { "enum": ["materiais", "corte", "solda", "dobras", "furos"] } },
         "cotas": { "type": "boolean" },
         "solda": { "type": "boolean", "description": "símbolos de solda" },
         "baloes": { "type": "boolean" },
+        "interromper": { "type": "boolean", "description": "encurta peça comprida (vista interrompida); a cota continua com o comprimento real" },
+        "cotas_em": { "enum": ["gerais", "cadeia", "base", "ordenada"], "description": "como cotar a frente pelas pontas e furos" },
     });
     objeto(juntar(campos_da_folha(), mais), &[])
 }
 
 fn e_vista() -> Value {
-    objeto(json!({ "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada"] }, "corte": { "enum": ["vertical", "horizontal"] } }), &["vista"])
+    objeto(json!({ "vista": { "enum": ["frente", "superior", "lateral", "isometrica", "corte", "planificada", "auxiliar"] }, "corte": { "enum": ["vertical", "horizontal"] } }), &["vista"])
 }
 
 fn e_tabela() -> Value {

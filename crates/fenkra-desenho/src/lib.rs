@@ -44,6 +44,8 @@ pub mod setas_nota;
 pub mod simbolos;
 pub mod solda_cordao;
 pub mod tabela;
+pub mod lote;
+pub mod vistas;
 pub mod source;
 
 use fenkra_core::Id;
@@ -413,6 +415,15 @@ pub struct View {
     /// aparência por vista e por peça (B607)
     #[serde(default, skip_serializing_if = "camadas_desenho::AparenciaVista::vazia")]
     pub aparencia: camadas_desenho::AparenciaVista,
+    /// vista interrompida: faixas tiradas (B614)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub quebras: Vec<vistas::Quebra>,
+    /// cortes locais por contorno (B614)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub locais: Vec<vistas::CorteLocal>,
+    /// vista auxiliar: de que aresta veio (B614)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aux: Option<vistas::Auxiliar>,
 }
 
 /// Padrão da hachura da face cortada.
@@ -1039,7 +1050,7 @@ impl Drawing {
             ViewKind::Schematic(_) => "Esquema cinemático".into(),
             ViewKind::Camera { .. } => "Vista da câmera".into(),
         };
-        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default() });
+        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default(), quebras: vec![], locais: vec![], aux: None });
         id
     }
 
@@ -1066,7 +1077,7 @@ impl Drawing {
                 .filter(|v| !kill.contains(&v.id))
                 .filter(|v| match &v.kind {
                     ViewKind::Projected { parent, .. } | ViewKind::Section { parent, .. } | ViewKind::Detail { parent, .. } => kill.contains(parent),
-                    _ => false,
+                    _ => v.aux.as_ref().is_some_and(|a| kill.contains(&a.mae)),
                 })
                 .map(|v| v.id)
                 .collect();

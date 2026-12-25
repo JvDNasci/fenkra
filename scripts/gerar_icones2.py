@@ -254,6 +254,7 @@ def desenhos():
     ic("macro", B=PAGINA() + "M16 22h8M16 29h6", R=Z((24, 25), (24, 39), (36, 32)))
     ic("idioma", B=C(24, 24, 18), R=E(24, 24, 8, 18) + "M6 24h36")
     ic("navegacao", B=C(24, 24, 8), R=SA(24, 24, 17, 200, 340) + SA(24, 24, 17, 20, 160))
+    ic("atalhos", B=Q(4, 12, 40, 24) + "M14 30h20", R=Q(10, 17, 6, 6) + Q(21, 17, 6, 6) + Q(32, 17, 6, 6))
     ic("aparencia", B=CUBO(20, 13, 13, 6.5, 13), R="M36 6c-4 6-6 8-6 11a6 6 0 0 0 12 0c0-3-2-5-6-11z")
     ic("filtro", B="M6 9h36L30 24H18z", R="M18 24v13l12 5V24")
     ic("estilo", B=CUBO(), R=L((24, 26), (32, 22)) + L((24, 33), (40, 25)) + L((24, 40), (40, 32)))
@@ -467,6 +468,16 @@ def desenhos():
     ic("des_tab_dobras", B=TABELA(6, 8, 36, 16, 2, 2), R="M6 40h20a8 8 0 0 0 8-8v-2")
     ic("des_tab_furos", B=TABELA(6, 8, 36, 16, 2, 2), R=C(24, 35, 7) + "M24 25v3M24 42v3M14 35h3M31 35h3")
 
+    # B614: vista interrompida (os dois pedaços e os traços de ruptura), corte local e auxiliar
+    ic("des_interrompida", B="M18 14H6v20h12M30 14h12v20H30", R="M18 10v11l-3 2 6 2-3 2v11M30 10v11l-3 2 6 2-3 2v11")
+    ic("des_corte_local", B=Q(6, 8, 36, 32), R="M16 24c0-7 8-9 13-6s8 8 3 13-10 4-13 1-3-4-3-8zM19 27l7-7M23 31l9-9M29 32l4-4", fr="M16 24c0-7 8-9 13-6s8 8 3 13-10 4-13 1-3-4-3-8z")
+    ic("des_auxiliar", B=Z((6, 42), (30, 42), (6, 24)), R=Z((22, 10), (30, 4), (44, 22), (36, 28)) + S(19, 32, 28, 21, 4.5), fr=Z((22, 10), (30, 4), (44, 22), (36, 28)))
+
+    # cotas em lote: a linha numa só altura, os degraus da base e as chamadas da ordenada
+    ic("des_cota_cadeia", B=Q(6, 28, 36, 14), R="M6 24V8M20 24V8M42 24V8" + S2(7, 13, 19, 13, 4) + S2(21, 13, 41, 13, 4))
+    ic("des_cota_base", B=Q(6, 30, 36, 12), R="M6 26V6M22 26V15M42 26V6" + S2(7, 20, 21, 20, 4) + S2(7, 10, 41, 10, 4))
+    ic("des_cota_ordenada", B=Q(6, 28, 36, 14), R="M8 24V12M22 24V12M40 24V12M5 8h6M19 8h6M37 8h6", pr=[(8, 28)])
+
     # cotas de desenho: a mesma cota, agora sobre uma peça
     ic("des_cota_h", B=Q(10, 22, 28, 20), R="M10 18V8M38 18V8" + S2(11, 12, 37, 12, 4.5))
     ic("des_cota_v", B=Q(6, 10, 20, 28), R="M30 10h12M30 38h12" + S2(36, 11, 36, 37, 4.5))
@@ -540,7 +551,7 @@ ic("furo_escareado", B="M6 10h3M39 10h3M6 10v30h13M42 10v30H29", R="M9 10l10 14v
 ic("furo_contrafurado", B="M6 10h8M34 10h8M6 10v30h13M42 10v30H29", R="M14 10v10l5 16v4M34 10v10l-5 16v4", fb="M6 10h8v10l5 16v4H6zM42 10h-8v10l-5 16v4h13z", fr="M14 10h20v10l-5 16H19l-5-16z")
 ic("furo_roscado", B="M6 10h10M32 10h10M6 38h10M32 38h10M6 10v28M42 10v28", R=DENTES(16, 10, 38, 6, 8) + DENTES(32, 10, 38, -6, 8), b="M24 4v40", fb=Q(6, 10, 10, 28) + Q(32, 10, 10, 28), fr="")
 
-SO_INTERFACE = {"sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob", "importar_arquivo", "asm_catalogo", "arvore_zoom_mais", "arvore_zoom_menos", "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais", "exportar_arquivo", "liberar_revisao", "onde_usado", "comparar", "estado_sem_revisao", "estado_liberada", "estado_editado", "estado_leitura", "estado_conflito", "forma", "forma_caixa", "forma_esfera", "forma_cilindro", "forma_plano", "forma_anel", "forma_extrudar", "forma_laco", "forma_aresta", "forma_borda", "forma_tangencia", "forma_simetria", "forma_converter", "des_cota_inteligente", "curso", "mapa_macro", "perfil_fluxo", "an_conexao", "an_desvio", "an_pente", "sup_regrada", "st_solda", "conversao_lote", "formatos_suportados", "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete"}
+SO_INTERFACE = {"atalhos", "sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob", "importar_arquivo", "asm_catalogo", "arvore_zoom_mais", "arvore_zoom_menos", "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais", "exportar_arquivo", "liberar_revisao", "onde_usado", "comparar", "estado_sem_revisao", "estado_liberada", "estado_editado", "estado_leitura", "estado_conflito", "forma", "forma_caixa", "forma_esfera", "forma_cilindro", "forma_plano", "forma_anel", "forma_extrudar", "forma_laco", "forma_aresta", "forma_borda", "forma_tangencia", "forma_simetria", "forma_converter", "des_cota_inteligente", "curso", "mapa_macro", "perfil_fluxo", "an_conexao", "an_desvio", "an_pente", "sup_regrada", "st_solda", "conversao_lote", "formatos_suportados", "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete"}
 
 SO_INTERFACE |= {"filete_assimetrico"}
 SO_INTERFACE |= {"an_inclinacao", "an_isofotas", "an_dfm"}
@@ -561,6 +572,7 @@ SO_INTERFACE |= {"corte3d"}
 ic("medida", B=PAQ, R=Q(18, 30, 24, 12) + "M22 36h16")
 ic("medida_orfa", B=PAQ, R=C(35, 35, 8) + "M35 31v5", pr=[(35, 39.5)])
 SO_INTERFACE |= {"des_esboco"}
+SO_INTERFACE |= {"des_interrompida", "des_corte_local", "des_auxiliar", "des_cota_cadeia", "des_cota_base", "des_cota_ordenada"}
 SO_INTERFACE |= {"des_automatico"}
 SO_INTERFACE |= {"des_bloco_titulo"}
 SO_INTERFACE |= {"pmi_empilhamento"}

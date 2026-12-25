@@ -77,13 +77,6 @@ pub fn contexto_de(s: &crate::settings::Settings) -> Contexto {
 
 /// Opção "Animações da tela inicial" na página Geral das configurações, com a dica e o aviso de
 /// quando ela está marcada mas desligada por outro motivo.
-pub fn opcao_ui(ui: &mut egui::Ui, s: &mut crate::settings::Settings) {
-    ui.checkbox(&mut s.animar_inicio, tr("Animações da tela inicial")).on_hover_text(tr(DICA_OPCAO));
-    if s.animar_inicio && !animacao_ligada(contexto_de(s)) {
-        ui.label(egui::RichText::new(tr("desligada agora: modo leve, adaptador por software ou reduzir movimento")).weak().small());
-    }
-}
-
 /// Dica da opção (também o texto de apoio).
 pub const DICA_OPCAO: &str = "Realce suave ao passar o mouse e grade do fundo deslizando devagar. Fica desligada no modo leve, no adaptador gráfico por software e com \"reduzir movimento\" (do Fenkra ou do sistema).";
 

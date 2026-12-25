@@ -25,6 +25,7 @@ mod automatico_ui;
 mod centros_ui;
 mod cota_inteligente;
 mod corte_ui;
+mod vistas_ui;
 mod cordao;
 mod esboco_ui;
 mod fundo_ui;
@@ -76,6 +77,13 @@ pub mod c {
     pub const DATUM: u8 = 37;
     /// esboço na vista ou na folha (B352)
     pub const ESBOCO: u8 = 38;
+    /// vista interrompida, corte local, vista auxiliar e cotas em lote (B614)
+    pub const QUEBRA: u8 = 52;
+    pub const LOCAL: u8 = 53;
+    pub const AUX: u8 = 54;
+    pub const CADEIA: u8 = 55;
+    pub const BASE: u8 = 56;
+    pub const ORDENADA: u8 = 57;
     pub const T_BOM: u8 = 40;
     pub const T_HOLES: u8 = 41;
     pub const T_BENDS: u8 = 42;
@@ -408,6 +416,7 @@ pub fn demo_ajustar(st: &mut DwgState) {
     esboco_ui::demo(st);
     inspecao_ui::demo(st);
     automatico_ui::demo(st);
+    vistas_ui::demo(st);
     baloes_ui::demo(st);
     match std::env::var("FENKRA_DEMO_DWG_SIMBOLO").unwrap_or_default().as_str() {
         kind @ ("rug" | "solda") => {
@@ -490,7 +499,7 @@ fn current_source(app: &App) -> Option<Source> {
 }
 
 fn needs_parent(tool: u8) -> bool {
-    matches!(tool, c::PROJ | c::SECTION | c::DETAIL)
+    matches!(tool, c::PROJ | c::SECTION | c::DETAIL) || vistas_ui::e_daqui(tool)
 }
 
 fn needs_source(tool: u8) -> bool {
@@ -1091,7 +1100,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             }
         } else if let Some(tool) = st.tool {
             let blocked = block_reason(st);
-            painter.text(rect.center_top() + Vec2::new(0., 10.), egui::Align2::CENTER_TOP, format!("{}   (Esc {})", tr(blocked.unwrap_or_else(|| corte_ui::dica(st).unwrap_or_else(|| if tool == c::CENTER { centros_ui::dica(st) } else { hint(tool, st.clicks.len()) }))), tr("cancela")), egui::FontId::proportional(14.), if dark { Color32::from_rgb(255, 210, 120) } else { Color32::from_rgb(120, 60, 0) });
+            painter.text(rect.center_top() + Vec2::new(0., 10.), egui::Align2::CENTER_TOP, format!("{}   (Esc {})", tr(blocked.unwrap_or_else(|| corte_ui::dica(st).or_else(|| vistas_ui::dica(st)).unwrap_or_else(|| if tool == c::CENTER { centros_ui::dica(st) } else { hint(tool, st.clicks.len()) }))), tr("cancela")), egui::FontId::proportional(14.), if dark { Color32::from_rgb(255, 210, 120) } else { Color32::from_rgb(120, 60, 0) });
             let dim_tool = (c::DIM_H..=c::DIM_ANG).contains(&tool);
             // marcador do snap sob o mouse
             if let Some(m) = mouse_mm {
@@ -1107,6 +1116,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
                     painter.line_segment([to_scr(*last), to_scr(m)], Stroke::new(1., Color32::from_rgb(255, 120, 0)));
                 }
                 corte_ui::guia(&painter, st, &to_scr, m, crate::theme::accent(ui.visuals()));
+                vistas_ui::guia(&painter, st, &to_scr, m, crate::theme::accent(ui.visuals()));
             }
             // fantasma preso ao cursor (nada é criado antes da confirmação)
             st.ctrl_livre = ui.ctx().input(|i| i.modifiers.ctrl);
@@ -1126,7 +1136,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             }
             if enter && tool == c::AUTO_BALLOONS {
                 st.toast = Some(baloes_ui::terminar(st));
-            } else if enter && (corte_ui::terminar(st) || centros_ui::terminar(st)) {
+            } else if enter && (corte_ui::terminar(st) || centros_ui::terminar(st) || vistas_ui::terminar(st)) {
                 // Enter conclui a linha de corte (ou o contorno do detalhe): o clique seguinte posiciona
             } else if resp.clicked_by(egui::PointerButton::Primary) || (enter && resp.hovered()) {
                 if let Some(m) = mouse_mm {
@@ -1654,6 +1664,7 @@ fn click(app: &mut App, m: V2, snap: &SnapFn, view_at: &ViewAt) {
             corte_ui::clique(st, m);
         }
         c::AUTO_BALLOONS => baloes_ui::clique(st, m),
+        t if vistas_ui::e_daqui(t) => vistas_ui::clique(st, m, snap),
         c::DIM_H | c::DIM_V | c::DIM_A | c::DIM_ANG => {
             let hit = snap(st, m, st.tool_view);
             // clique solto (sem vértice): a cota não tem âncora para conferir depois
@@ -2134,6 +2145,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             camadas_ui::destaque(ui, st, id);
             selecao_ui::linha(ui, st, id);
         }
+        let sugestao = st.d.view(id).map(|v| v.scale).and_then(|s| fenkra_desenho::vistas::sugerir(&st.models.proj(&st.d, id), s));
         if let Some(v) = st.d.views.iter_mut().find(|v| v.id == id) {
             ui.heading(tr("Vista"));
             let state = st.states.get(&id).copied().unwrap_or(ViewState::Atualizada);
@@ -2165,6 +2177,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             if matches!(v.kind, ViewKind::Section { .. }) {
                 hatch_ui(ui, &mut v.hatch, id);
             }
+            vistas_ui::painel(ui, v, sugestao);
             let nomes_pecas: Vec<String> = { let src = v.source.clone(); st.models.load(&src).piece_names.clone() };
             match &mut v.kind {
                 ViewKind::Camera { toward, x } => {
