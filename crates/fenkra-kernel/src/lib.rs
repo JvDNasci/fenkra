@@ -1341,6 +1341,15 @@ mod imp {
         }
     }
 
+    /// Booleana em vários fios, com o mesmo teto do malhador. Vale para o processo todo.
+    pub fn definir_booleana_paralela(ligar: bool) {
+        b::set_parallel_boolean(ligar);
+    }
+
+    pub fn booleana_paralela() -> bool {
+        b::parallel_boolean()
+    }
+
     /// Escolhe o algoritmo do malhador: `true` usa o Delabella. Existe só para medir (B235); o padrão
     /// do programa continua o do OpenCASCADE. Quem troca deve chamar `discard_mesh` antes de comparar.
     pub fn definir_malhador_delabella(ligar: bool) {
@@ -1817,6 +1826,10 @@ mod imp {
     }
 
     pub fn definir_fios_malhador(_: Option<usize>) {}
+    pub fn definir_booleana_paralela(_: bool) {}
+    pub fn booleana_paralela() -> bool {
+        false
+    }
 
     pub fn ligar_cancelamento(_: std::sync::Arc<std::sync::atomic::AtomicBool>) -> GuardaCancelamento {
         GuardaCancelamento
@@ -1856,7 +1869,7 @@ pub struct VistaHlr<'a> {
     pub prioridade_baixa: bool,
 }
 
-pub use imp::{hlr_varias, limitar_tempo, GuardaPrazo, ligar_cancelamento, GuardaCancelamento, definir_fios_malhador, definir_malhador_delabella, malhador_delabella, fios_aplicados, fios_malhador, version, Shape, AVAILABLE};
+pub use imp::{hlr_varias, limitar_tempo, GuardaPrazo, ligar_cancelamento, GuardaCancelamento, definir_fios_malhador, definir_booleana_paralela, booleana_paralela, definir_malhador_delabella, malhador_delabella, fios_aplicados, fios_malhador, version, Shape, AVAILABLE};
 
 /// Põe a thread atual abaixo da prioridade normal, para o cálculo não disputar processador com a
 /// interface. Chame uma vez, dentro da thread de cálculo. Devolve se a prioridade mudou.

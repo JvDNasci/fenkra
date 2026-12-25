@@ -536,26 +536,57 @@ std::unique_ptr<Shape> revolve(const Shape& face, double ox, double oy, double o
     });
 }
 
+// Booleana em vários fios. Usa o mesmo pool do malhador, por isso entra pela mesma trava: o pool não
+// pode mudar de tamanho com tarefa ativa.
+static std::shared_lock<std::shared_mutex> enter_mesher();
+static std::atomic<bool> g_bool_paralela{true};
+void set_parallel_boolean(bool on) { g_bool_paralela.store(on); }
+bool parallel_boolean() { return g_bool_paralela.load(); }
+
+static bool so_solidos(const TopoDS_Shape& s, TopTools_ListOfShape& out) {
+    if (s.ShapeType() == TopAbs_SOLID) {
+        out.Append(s);
+        return true;
+    }
+    if (s.ShapeType() != TopAbs_COMPOUND) return false;
+    for (TopoDS_Iterator it(s); it.More(); it.Next())
+        if (!so_solidos(it.Value(), out)) return false;
+    return true;
+}
+
+// Composto de sólidos entra como uma ferramenta por sólido. O OCCT exige que cada argumento não cruze
+// a si mesmo: num composto com cópias sobrepostas o corte não cortava nada e ainda saía válido.
+static TopTools_ListOfShape ferramentas(const TopoDS_Shape& s) {
+    TopTools_ListOfShape l;
+    if (!s.IsNull() && so_solidos(s, l) && !l.IsEmpty()) return l;
+    l.Clear();
+    l.Append(s);
+    return l;
+}
+
+static std::unique_ptr<BRepAlgoAPI_BooleanOperation> rodar_booleana(const TopoDS_Shape& a, const TopoDS_Shape& b, uint8_t op) {
+    std::unique_ptr<BRepAlgoAPI_BooleanOperation> m;
+    if (op == 0) m = std::make_unique<BRepAlgoAPI_Fuse>();
+    else if (op == 1) m = std::make_unique<BRepAlgoAPI_Cut>();
+    else m = std::make_unique<BRepAlgoAPI_Common>();
+    TopTools_ListOfShape args, tools = ferramentas(b);
+    args.Append(a);
+    m->SetArguments(args);
+    m->SetTools(tools);
+    std::shared_lock<std::shared_mutex> trava;
+    if (parallel_boolean()) {
+        trava = enter_mesher();
+        m->SetRunParallel(Standard_True);
+    }
+    m->Build(faixa_cancelavel());
+    falhar_se_cancelado();
+    if (m->HasErrors() || m->Shape().IsNull()) throw std::runtime_error("a operação booleana falhou");
+    return m;
+}
+
 std::unique_ptr<Shape> boolean(const Shape& a, const Shape& b, uint8_t op) {
     return guard("booleana", [&] {
-        TopoDS_Shape r;
-        bool err = false;
-        if (op == 0) {
-            BRepAlgoAPI_Fuse m(a.s, b.s, faixa_cancelavel());
-            err = m.HasErrors();
-            r = m.Shape();
-        } else if (op == 1) {
-            BRepAlgoAPI_Cut m(a.s, b.s, faixa_cancelavel());
-            err = m.HasErrors();
-            r = m.Shape();
-        } else {
-            BRepAlgoAPI_Common m(a.s, b.s, faixa_cancelavel());
-            err = m.HasErrors();
-            r = m.Shape();
-        }
-        falhar_se_cancelado();
-        if (err || r.IsNull()) throw std::runtime_error("a operação booleana falhou");
-        return wrap(unify(r));
+        return wrap(unify(rodar_booleana(a.s, b.s, op)->Shape()));
     });
 }
 
@@ -574,9 +605,9 @@ std::unique_ptr<Shape> copia_profunda(const Shape& s) {
 
 std::unique_ptr<Shape> comum_medida(const Shape& a, const Shape& b, bool copiar) {
     return guard("booleana", [&] {
-        TopTools_ListOfShape args, tools;
+        TopTools_ListOfShape args;
         args.Append(copiar ? BRepBuilderAPI_Copy(a.s, Standard_True, Standard_False).Shape() : a.s);
-        tools.Append(copiar ? BRepBuilderAPI_Copy(b.s, Standard_True, Standard_False).Shape() : b.s);
+        const TopTools_ListOfShape tools = ferramentas(copiar ? BRepBuilderAPI_Copy(b.s, Standard_True, Standard_False).Shape() : b.s);
         BRepAlgoAPI_Common m;
         m.SetArguments(args);
         m.SetTools(tools);
@@ -734,12 +765,7 @@ std::unique_ptr<Shape> edge_op_t(const char* what, const Shape& s, double v, rus
 std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
                                  rust::Vec<int32_t>& out_b) {
     return guard("booleana", [&] {
-        std::unique_ptr<BRepAlgoAPI_BooleanOperation> m;
-        if (op == 0) m.reset(new BRepAlgoAPI_Fuse(a.s, b.s, faixa_cancelavel()));
-        else if (op == 1) m.reset(new BRepAlgoAPI_Cut(a.s, b.s, faixa_cancelavel()));
-        else m.reset(new BRepAlgoAPI_Common(a.s, b.s, faixa_cancelavel()));
-        falhar_se_cancelado();
-        if (m->HasErrors() || m->Shape().IsNull()) throw std::runtime_error("a operação booleana falhou");
+        const std::unique_ptr<BRepAlgoAPI_BooleanOperation> m = rodar_booleana(a.s, b.s, op);
         const TopoDS_Shape r = m->Shape();
         auto modified = [&](const TopoDS_Shape& f) -> const TopTools_ListOfShape& { return m->Modified(f); };
         auto t1 = carry(a.s, to_vec(tags), r, modified, -1);

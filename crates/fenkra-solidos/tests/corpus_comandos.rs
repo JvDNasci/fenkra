@@ -546,6 +546,32 @@ fn padrao_linear_repete_o_comando_na_direcao() {
 }
 
 #[test]
+fn padrao_linear_com_copias_sobrepostas_vale_a_uniao() {
+    precisa_kernel!();
+    // passo 6 com peça de 10: cada cópia cruza a vizinha
+    let padrao = |b: Id| FeatureKind::Pattern(Pattern { kind: PatternKind::Linear { dir: AxisRef::Origin(OriginAxis::X), count: s("n"), spacing: s("6"), dir2: None, count2: s("1"), spacing2: s("0"), total: false }, sources: vec![b], skip: Default::default() });
+    let mut d = Document::new("padrão sobreposto");
+    param(&mut d, "n", "4");
+    let b = bloco_pequeno(&mut d);
+    d.add_feature(padrao(b));
+    let e = |n: f64| Esperado { vol: (10. + 6. * (n - 1.)) * 50., tol_vol: 1e-4, tam: [10. + 6. * (n - 1.), 10., 5.], tol_tam: 1e-3, minimo: None, via_malha: false };
+    ciclo("padrão sobreposto", &mut d, "n", "6", &e(4.), &e(6.));
+
+    // o mesmo no corte: rasgo aberto na placa
+    let mut d = Document::new("corte sobreposto");
+    param(&mut d, "n", "4");
+    let sk = sk_rect(&mut d, XY, [-20., -20.], [80., 20.]);
+    d.add_feature(ext(sk, BoolOp::Add, "5"));
+    let sk = sk_rect(&mut d, XY, [0., 0.], [10., 10.]);
+    // o corte entra contra a normal do plano: `reverse` leva o recorte para dentro da placa
+    let FeatureKind::Extrude(corte) = ext(sk, BoolOp::Cut, "5") else { unreachable!() };
+    let c = d.add_feature(FeatureKind::Extrude(Extrude { reverse: true, ..corte }));
+    d.add_feature(padrao(c));
+    let e = |n: f64| Esperado { vol: 20000. - (10. + 6. * (n - 1.)) * 50., tol_vol: 1e-4, tam: [100., 40., 5.], tol_tam: 1e-3, minimo: None, via_malha: false };
+    ciclo("corte sobreposto", &mut d, "n", "6", &e(4.), &e(6.));
+}
+
+#[test]
 fn padrao_circular_distribui_as_copias_em_volta_do_eixo() {
     precisa_kernel!();
     let mut d = Document::new("padrão circular");
