@@ -700,3 +700,15 @@ fn ligacao_volta_com_as_mesmas_pecas() {
     let nomes = |d: &Document| fenkra_solidos::structural_members(d).iter().map(|x| x.name.clone()).collect::<Vec<_>>();
     assert_eq!(nomes(&lida), nomes(&d));
 }
+
+/// B630: acrescentar um item no fim não renumera os anteriores; é o que deixa o cálculo reaproveitar
+/// o que já fez.
+#[test]
+fn acrescentar_item_nao_renumera_o_que_ja_estava() {
+    let cheia = ler_texto(&gravar(&caixa_com_bolso())).unwrap().pecas.remove(0);
+    let mut curta = cheia.clone();
+    curta.arvore.pop();
+    let (a, b) = (ler_peca(&curta).unwrap().doc, ler_peca(&cheia).unwrap().doc);
+    assert!(!a.features.is_empty() && b.features.len() == a.features.len() + 1);
+    assert_eq!(a.features[..], b.features[..a.features.len()]);
+}

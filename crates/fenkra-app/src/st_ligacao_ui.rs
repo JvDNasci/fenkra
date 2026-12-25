@@ -23,7 +23,7 @@ fn icone(t: TipoLigacao) -> &'static str {
 fn ajuda(t: TipoLigacao) -> &'static str {
     match t {
         TipoLigacao::PlacaDeBase => "Chapa sob a ponta do pilar, com chumbadores, solda e nervuras opcionais.",
-        TipoLigacao::Emenda => "Chapas de alma e de mesas parafusadas unindo duas vigas alinhadas.",
+        TipoLigacao::Emenda => "Chapas de alma e de mesas unindo duas vigas alinhadas; em tubos, placas de topo.",
         TipoLigacao::PlacaDeTopo => "Chapa soldada na ponta da viga e parafusada no apoio ou na chapa da outra viga.",
         TipoLigacao::Cantoneira => "Cantoneiras na alma da viga, presas à face do apoio.",
         TipoLigacao::Dobradica => "Duas folhas e um pino entre dois montantes paralelos, parafusadas ou soldadas.",
@@ -158,7 +158,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, _seed: &Seed) 
         }
     }
     campo(ui, "Parafuso", &mut l.parafuso, "", "Tamanho métrico. Ex.: M16.");
-    if l.tipo != TipoLigacao::Emenda {
+    {
         campo(ui, "Perna da solda", &mut l.perna, "mm", "Perna do filete. Ex.: 5.");
     }
     match l.tipo {

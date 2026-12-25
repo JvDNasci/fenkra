@@ -12,7 +12,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Cantoneira de ligação", "Clip angle"),
     ("Dobradiça", "Hinge"),
     ("Chapa sob a ponta do pilar, com chumbadores, solda e nervuras opcionais.", "Plate under the column end, with anchor bolts, weld and optional stiffeners."),
-    ("Chapas de alma e de mesas parafusadas unindo duas vigas alinhadas.", "Bolted web and flange plates joining two aligned beams."),
+    ("Chapas de alma e de mesas unindo duas vigas alinhadas; em tubos, placas de topo.", "Web and flange plates joining two aligned beams; end plates on tubes."),
     ("Chapa soldada na ponta da viga e parafusada no apoio ou na chapa da outra viga.", "Plate welded to the beam end and bolted to the support or to the other beam's plate."),
     ("Cantoneiras na alma da viga, presas à face do apoio.", "Angles on the beam web, fixed to the support face."),
     ("Duas folhas e um pino entre dois montantes paralelos, parafusadas ou soldadas.", "Two leaves and a pin between two parallel posts, bolted or welded."),

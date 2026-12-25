@@ -578,6 +578,11 @@ fn parametros(d: &mut Document, peca: &Peca) -> Result<(), ErroConv> {
     Ok(())
 }
 
+const BLOCO: u64 = 1 << 20;
+const BLOCO_DAS_REFERENCIAS: u64 = 1 << 44;
+const BLOCO_DOS_ITENS: u64 = 1 << 45;
+const DEPOIS_DOS_BLOCOS: u64 = 1 << 46;
+
 /// Remonta a peça, sem reancorar: serve a quem só quer a árvore.
 fn montar(peca: &Peca) -> Result<Document, ErroConv> {
     let mut d = Document::new(&peca.nome);
@@ -585,26 +590,42 @@ fn montar(peca: &Peca) -> Result<Document, ErroConv> {
     let mut t = Tabela { peca, global: HashMap::new(), esbocos: HashMap::new() };
     corpos(&mut d, &mut t, peca)?;
     parametros(&mut d, peca)?;
-    // ids antes do conteúdo: referência pode apontar para esboço e esboço para referência
-    let ids_refs: Vec<Id> = peca.referencias.iter().map(|r| t.novo(&mut d, &r.id)).collect::<Result<_, _>>()?;
-    let ids_itens: Vec<Id> = peca.arvore.iter().map(|i| t.novo(&mut d, &i.id)).collect::<Result<_, _>>()?;
-    for i in &peca.arvore {
-        let Comando::Esboco(e) = &i.comando else { continue };
-        let mut m = HashMap::new();
-        for id in e.pontos.iter().map(|p| &p.id).chain(e.curvas.iter().map(|c| &c.id)) {
-            if m.insert(id.as_str(), d.alloc()).is_some() {
-                return Err(erro(peca, format!("id '{id}' repetido no esboço '{}'", i.id)));
-            }
-        }
-        t.esbocos.insert(&i.id, m);
+    // ids antes do conteúdo: referência pode apontar para esboço e esboço para referência.
+    // B630: cada referência e cada item tem o seu bloco de ids. Numerados em sequência, acrescentar um
+    // item renumerava os pontos dos esboços anteriores, o cálculo não reconhecia nada do que já
+    // estava feito e cada comando refazia a peça inteira.
+    let mut ids_refs = vec![];
+    let mut das_refs = vec![];
+    for (j, r) in peca.referencias.iter().enumerate() {
+        d.ir_para_id(BLOCO_DAS_REFERENCIAS + j as u64 * BLOCO);
+        ids_refs.push(t.novo(&mut d, &r.id)?);
+        das_refs.push(d.peek_id());
     }
-    for (r, id) in peca.referencias.iter().zip(ids_refs) {
+    let mut ids_itens = vec![];
+    let mut dos_itens = vec![];
+    for (k, i) in peca.arvore.iter().enumerate() {
+        d.ir_para_id(BLOCO_DOS_ITENS + k as u64 * BLOCO);
+        ids_itens.push(t.novo(&mut d, &i.id)?);
+        if let Comando::Esboco(e) = &i.comando {
+            let mut m = HashMap::new();
+            for id in e.pontos.iter().map(|p| &p.id).chain(e.curvas.iter().map(|c| &c.id)) {
+                if m.insert(id.as_str(), d.alloc()).is_some() {
+                    return Err(erro(peca, format!("id '{id}' repetido no esboço '{}'", i.id)));
+                }
+            }
+            t.esbocos.insert(&i.id, m);
+        }
+        dos_itens.push(d.peek_id());
+    }
+    for ((r, id), proximo) in peca.referencias.iter().zip(ids_refs).zip(das_refs) {
+        d.ir_para_id(proximo);
         let kind = t.definicao(&r.definicao)?;
         let name = nome_livre(&d, &r.nome);
         d.references.push(RefElement { id, name, kind, visible: true, folder: None, published: false, appearance: None });
     }
     let primeiro = d.active_collector;
-    for (i, id) in peca.arvore.iter().zip(ids_itens) {
+    for ((i, id), proximo) in peca.arvore.iter().zip(ids_itens).zip(dos_itens) {
+        d.ir_para_id(proximo);
         let kind = t.comando(&mut d, &i.id, &i.comando)?;
         let target = i.corpo.as_deref().map(|c| t.achar(c)).transpose()?.unwrap_or(primeiro);
         if !d.collectors.iter().any(|k| k.id == target) {
@@ -615,6 +636,8 @@ fn montar(peca: &Peca) -> Result<Document, ErroConv> {
         d.features.push(Feature { id, name, kind, suppressed: i.suprimido, suppress_if: i.suprimir_se.clone(), folder: None, target, hidden: i.oculto, appearance, flat_space: false, ancoras: vec![] });
     }
     d.rollback = peca.ativos.unwrap_or(d.features.len()).min(d.features.len());
+    // o que vier depois (no programa ou na sessão) não cai dentro de bloco nenhum
+    d.ir_para_id(DEPOIS_DOS_BLOCOS);
     Ok(d)
 }
 

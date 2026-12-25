@@ -223,7 +223,7 @@ impl Ctx<'_> {
     /// Recua a ponta das vigas que as ligações do documento pedem (placa de topo e cantoneira).
     pub(super) fn aparar_para_ligacoes(&self, id: Id, geo: &mut [MemberGeom]) {
         for (_, l) in ativas(self.doc) {
-            if !matches!(l.tipo, TipoLigacao::PlacaDeTopo | TipoLigacao::Cantoneira) {
+            if !matches!(l.tipo, TipoLigacao::PlacaDeTopo | TipoLigacao::Cantoneira | TipoLigacao::Emenda) {
                 continue;
             }
             let Some(rb) = l.b else { continue };
@@ -235,7 +235,7 @@ impl Ctx<'_> {
             let Ok(Some(t)) = plano::recuo_da_viga(l, &self.vars, &a, Some(&b)) else { continue };
             let Ok(meio) = plano::encontro(&a, &b) else { continue };
             let alinhadas = plano::face_do_apoio(&a, &b).is_none();
-            for (r, q, sentido, vale) in [(l.a, &a, 1., true), (rb, &b, -1., alinhadas && l.tipo == TipoLigacao::PlacaDeTopo)] {
+            for (r, q, sentido, vale) in [(l.a, &a, 1., true), (rb, &b, -1., alinhadas && l.tipo != TipoLigacao::Cantoneira)] {
                 if r.membro != id || !vale {
                     continue;
                 }

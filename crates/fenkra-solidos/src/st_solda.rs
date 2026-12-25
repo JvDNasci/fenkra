@@ -21,6 +21,10 @@
 
 use super::*;
 
+#[path = "st_solda_tangente.rs"]
+mod tangente;
+pub use tangente::secao_tangente;
+
 const EPS: f64 = 1e-9;
 
 /// Folga de montagem aceita quando o comando não diz outra (mm).
@@ -394,10 +398,18 @@ impl Ctx<'_> {
         if limite < 0. {
             return Err("a folga máxima não pode ser negativa".into());
         }
+        // B629: tubo redondo de tangência numa face não tem canto; o cordão sai da reta de contato
+        let contatos = tangente::contatos(&corpo, q1, q2, limite);
+        if !contatos.is_empty() {
+            return self.solda_tangente(f, w, perna, seg, vao, &contatos);
+        }
+        // o cruzamento de superfícies quase tangentes pode não terminar: para e avisa
+        let _prazo = fenkra_kernel::limitar_tempo(60.);
         let mut s1 = s1;
         let mut folga = 0.;
         let caminhos = match s1.section(&s2) {
             Ok(c) if !c.is_empty() => c,
+            Err(e) if e.0.contains("limite de tempo") || e.0.contains("cancelado") => return Err(e.0),
             _ => match folga_entre(&s1, &s2) {
                 Some((d, _)) if d > limite && d > 0.05 => {
                     return Err(format!("os dois conjuntos de faces não se encontram: o conjunto 1 fica a cerca de {d:.1} mm do conjunto 2, acima da folga máxima de {} mm; confira as faces, encoste as peças ou aumente folga_max — até lá o cordão não é aplicado", num_curto(limite)));

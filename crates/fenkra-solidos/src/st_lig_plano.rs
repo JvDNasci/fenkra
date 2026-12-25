@@ -112,7 +112,7 @@ impl Ponta {
     pub fn centro(&self) -> V3 {
         self.centro_em(self.guia())
     }
-    fn tubular(&self) -> bool {
+    pub(super) fn tubular(&self) -> bool {
         matches!(self.kind, SectionKind::TuboQuadrado | SectionKind::TuboRetangular | SectionKind::TuboRedondo)
     }
     fn lacos(&self) -> Vec<Vec<[f64; 2]>> {
@@ -411,6 +411,7 @@ fn base(l: &Ligacao, c: &Campos, a: &Ponta) -> Result<Plano, String> {
     p.pecas.push(chapa("Placa de base", ret(centro, a.g.x, a.g.y, w, alt), geo3d::mul(fora, t), furos));
     let fina = t.min(a.tf.max(a.tw));
     let perna = c.perna.unwrap_or_else(|| perna_minima(fina));
+    avisar_perna(&mut p, perna, fina);
     p.cordoes.push(contorno_soldado(a, centro, sobe, perna));
     if l.nervuras {
         let tn = chapa_comercial(8.);
@@ -500,10 +501,32 @@ pub(super) fn encontro(a: &Ponta, b: &Ponta) -> Result<V3, String> {
     }
 }
 
+/// Espessura e largura útil da face do apoio de normal `n`: a mesa do I ou U, a alma entre as mesas,
+/// ou a parede do tubo.
+fn face_util(b: &Ponta, n: V3) -> (f64, f64) {
+    let lado = geo3d::unit(fenkra_kernel::cross(b.g.z, n)).unwrap_or(b.g.x);
+    let largura = b.alcance(lado) + b.alcance(geo3d::mul(lado, -1.));
+    match b.kind {
+        SectionKind::PerfilI | SectionKind::PerfilU if geo3d::dot(n, b.g.x).abs() > 0.999 => (b.tw, largura - 2. * b.tf),
+        SectionKind::PerfilI | SectionKind::PerfilU => (b.tf, largura),
+        _ => (b.tw, largura),
+    }
+}
+
+/// Avisa quando a perna digitada fica abaixo da mínima para a peça mais fina da junta (`fina`).
+fn avisar_perna(p: &mut Plano, perna: f64, fina: f64) {
+    let min = perna_minima(fina);
+    if perna < min - 1e-9 {
+        p.avisos.push(format!("perna de {perna:.1} mm abaixo da mínima de {min:.0} mm para peça de {fina:.2} mm"));
+    }
+}
+
 /// Espaço que a ligação pede entre a ponta da viga e o encontro (`None` = não apara).
 pub(super) fn recuo_da_viga(l: &Ligacao, vars: &Vars, a: &Ponta, b: Option<&Ponta>) -> Result<Option<f64>, String> {
     Ok(match l.tipo {
         TipoLigacao::PlacaDeTopo if b.is_some() => Some(espessura_de_topo(l, &campos(l, vars)?, a)?),
+        // a emenda de tubos é feita por placas de topo
+        TipoLigacao::Emenda if b.is_some() && a.tubular() => Some(espessura_de_topo(l, &campos(l, vars)?, a)?),
         TipoLigacao::Cantoneira => Some(10.),
         _ => None,
     })
@@ -544,28 +567,37 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
     let meio = encontro(a, b)?;
     let fora = a.fora();
     let parafusada = l.fixacao == Fixacao::Parafusado;
-    // colunas simétricas em relação à alma
+    // tubo fechado: os parafusos ficam por fora, onde a porca e a chave entram
+    let fechado = a.tubular();
+    let parede = a.tf.max(a.tw);
+    let perna = c.perna.unwrap_or_else(|| perna_minima(t.min(parede)));
+    let (t_apoio, larg_apoio) = face.map_or((b.tf.max(b.tw), f64::INFINITY), |n| face_util(b, n));
+    let perna_apoio = c.perna.unwrap_or_else(|| perna_minima(t.min(t_apoio)));
+    // colunas simétricas em relação à alma (ou por fora do tubo)
     let livre = a.tw + m.arruela_d + 6.;
-    let mut gabarito = cima(livre.max(bf - 2. * borda).min(livre.max(90.)), 5.);
+    let mut gabarito = if fechado { cima(bf + 2. * (perna + m.arruela_d / 2. + 2.), 5.) } else { cima(livre.max(bf - 2. * borda).min(livre.max(90.)), 5.) };
     if let Some(n) = face {
-        let lado = geo3d::unit(fenkra_kernel::cross(b.g.z, n)).unwrap_or(a.g.x);
-        let larg = 2. * b.alcance(lado);
-        if larg > 0. && !b.tubular() {
+        if !fechado && !b.tubular() {
             gabarito = gabarito.max(cima(b.tw + m.arruela_d + 4., 5.));
         }
-        if gabarito + 2. * borda > larg + 1e-6 {
+        let (_, larg) = face_util(b, n);
+        if parafusada && !fechado && gabarito + 2. * borda > larg + 1e-6 {
             p.avisos.push(format!("a face do apoio ({larg:.0} mm) é estreita para as duas colunas"));
         }
     }
-    let linhas = c.linhas.unwrap_or(4);
+    let linhas = c.linhas.unwrap_or(if fechado { 2 } else { 4 });
     if linhas < 2 {
         return Err("a placa de topo precisa de pelo menos 2 parafusos por coluna".into());
     }
     let dentro = h / 2. - a.tf - (m.arruela_d / 2. + 3.);
     let pmin = 2.7 * m.d;
     let cabe = |n: usize| n < 2 || (dentro > 0. && 2. * dentro / (n - 1) as f64 >= pmin - 1e-9);
-    let estendida = !cabe(linhas);
-    let ys: Vec<f64> = if !estendida {
+    let estendida = !fechado && !cabe(linhas);
+    let ys: Vec<f64> = if fechado {
+        // fora do tubo na largura, a altura fica livre: do meio da borda para cada lado
+        let passo = c.passo.unwrap_or_else(|| (2. * (h / 2. - borda) / (linhas - 1) as f64).max(pmin));
+        (0..linhas).map(|i| passo * (i as f64 - (linhas - 1) as f64 / 2.)).collect()
+    } else if !estendida {
         let passo = c.passo.unwrap_or(2. * dentro / (linhas - 1) as f64);
         (0..linhas).map(|i| passo * (i as f64 - (linhas - 1) as f64 / 2.)).collect()
     } else {
@@ -580,15 +612,43 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
         ys.push(fora_mesa);
         ys
     };
-    let w = c.largura.unwrap_or_else(|| cima((bf + 2. * perna_minima(t) + 6.).max(gabarito + 2. * borda), 5.));
-    let alt = c.altura.unwrap_or_else(|| cima(if estendida { h + 4. * borda } else { h + 20. }, 5.));
+    // o que a placa precisa cobrir: o filete da viga e, parafusada, os furos com a borda mínima
+    let minimo = if parafusada { (bf + 2. * perna).max(gabarito + 2.5 * m.d) } else { bf + 2. * perna };
+    let sugerida = if fechado && !parafusada { bf + 2. * perna + 6. } else { (bf + 2. * perna_minima(t) + 6.).max(gabarito + 2. * borda) };
+    let mut w = c.largura.unwrap_or_else(|| cima(sugerida, 5.));
+    if parafusada && w < gabarito + m.d + 1.5 {
+        return Err(format!("com largura de {w:.0} mm os furos ficam fora da placa: use pelo menos {:.0} mm", cima(gabarito + 2.5 * m.d, 1.)));
+    }
+    if face.is_some() {
+        // soldada, o filete das bordas da placa corre por fora dela, sobre a face do apoio
+        let filete = if parafusada { 0. } else { 2. * perna_apoio };
+        let livre_na_face = larg_apoio - filete;
+        if c.largura.is_none() && w > livre_na_face && livre_na_face >= minimo {
+            w = livre_na_face.floor().max(minimo);
+        }
+        if w > livre_na_face + 1e-6 {
+            let pede = cima(minimo + filete, 1.);
+            if parafusada && fechado && gabarito + 2.5 * m.d > larg_apoio + 1e-6 {
+                return Err(format!("os parafusos por fora do tubo pedem uma face de pelo menos {:.0} mm e a do apoio tem {larg_apoio:.0} mm: use um apoio mais largo ou solde a placa", cima(gabarito + 2.5 * m.d, 1.)));
+            }
+            p.avisos.push(format!("a placa de {w:.0} mm passa da face do apoio ({larg_apoio:.0} mm): cabe até {:.0} mm de largura; esta viga pede uma face de pelo menos {pede:.0} mm", livre_na_face.max(0.)));
+        }
+    }
+    avisar_perna(&mut p, perna, t.min(parede));
+    if face.is_some() && !parafusada {
+        avisar_perna(&mut p, perna_apoio, t.min(t_apoio));
+    }
+    let alt = c.altura.unwrap_or_else(|| {
+        let ymax = ys.iter().fold(0f64, |a, y| a.max(y.abs()));
+        cima(if estendida { h + 4. * borda } else if fechado && parafusada { (h + 20.).max(2. * (ymax + borda)) } else { h + 20. }, 5.)
+    });
     let ymax = ys.iter().fold(0f64, |a, y| a.max(y.abs()));
     let borda_real = (w / 2. - gabarito / 2.).min(alt / 2. - ymax);
     let pares = ys.windows(2).map(|y| y[1] - y[0]).fold(f64::MAX, f64::min);
     let xs = [-gabarito / 2., gabarito / 2.];
     if parafusada {
         conferir_distancias(&mut p, m.d, borda_real, Some(pares.min(gabarito)));
-        if gabarito / 2. - m.arruela_d / 2. < a.tw / 2. {
+        if !fechado && gabarito / 2. - m.arruela_d / 2. < a.tw / 2. {
             p.avisos.push("a arruela encosta na alma da viga".into());
         }
     }
@@ -617,24 +677,28 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
             }
         }
     }
-    let perna = c.perna.unwrap_or_else(|| perna_minima(t.min(a.tf.max(a.tw))));
     p.pecas.push(chapa("Placa de topo", ret(face_a, a.g.x, a.g.y, w, alt), geo3d::mul(fora, t), furos_a));
     p.cordoes.push(contorno_soldado(a, face_a, atras, perna));
     if face.is_none() {
         p.pecas.push(chapa("Placa de topo", ret(centro, a.g.x, a.g.y, w, alt), geo3d::mul(fora, t), furos_b));
-        p.cordoes.push(contorno_soldado(b, b.centro_em(soma(meio, &[(fora, t)])), fora, perna));
+        let perna_b = c.perna.unwrap_or_else(|| perna_minima(t.min(b.tf.max(b.tw))));
+        p.cordoes.push(contorno_soldado(b, b.centro_em(soma(meio, &[(fora, t)])), fora, perna_b));
     } else if !parafusada {
         let (x, y) = (a.g.x, a.g.y);
         for s in [-1., 1.] {
             let q = soma(centro, &[(x, s * w / 2.)]);
-            p.cordoes.push(reta(soma(q, &[(y, -alt / 2.)]), soma(q, &[(y, alt / 2.)]), geo3d::mul(x, s), atras, perna));
+            p.cordoes.push(reta(soma(q, &[(y, -alt / 2.)]), soma(q, &[(y, alt / 2.)]), geo3d::mul(x, s), atras, perna_apoio));
         }
     }
     let n_par = p.apertos.len();
     p.adotado.push(if parafusada {
         format!("Placa {w:.0} × {alt:.0} × {t} mm; {n_par} parafusos {tam}; filete {perna:.0} mm")
     } else {
-        format!("Placa {w:.0} × {alt:.0} × {t} mm soldada; filete {perna:.0} mm")
+        if (perna_apoio - perna).abs() > 1e-9 {
+            format!("Placa {w:.0} × {alt:.0} × {t} mm soldada; filete {perna:.0} mm na viga e {perna_apoio:.0} mm no apoio")
+        } else {
+            format!("Placa {w:.0} × {alt:.0} × {t} mm soldada; filete {perna:.0} mm")
+        }
     });
     if parafusada && (c.v != 0. || c.n != 0. || c.m != 0.) {
         let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 };
@@ -658,8 +722,15 @@ fn emenda(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String
     if face_do_apoio(a, b).is_some() || geo3d::dist(a.guia(), b.guia()) > 60. {
         return Err("a emenda une duas vigas alinhadas, ponta com ponta".into());
     }
+    // tubo fechado não recebe chapa por dentro: placas de topo nas duas pontas, parafusos por fora
+    if a.tubular() {
+        if !b.tubular() {
+            return Err("a emenda de tubo liga dois tubos: escolha outro tubo alinhado".into());
+        }
+        return topo(l, c, a, b);
+    }
     if !matches!(a.kind, SectionKind::PerfilI | SectionKind::PerfilU) {
-        return Err("a emenda por chapas de alma e mesas é para perfis I e U: use a placa de topo".into());
+        return Err("a emenda é para perfis I e U (chapas de alma e mesas) e para tubos (placas de topo): use a placa de topo".into());
     }
     if l.sem_alma && l.sem_mesas {
         return Err("ligue as chapas de alma, de mesas ou as duas".into());
@@ -777,6 +848,20 @@ fn cantoneira(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, St
     let ys: Vec<f64> = (0..nl).map(|i| passo * (i as f64 - (nl - 1) as f64 / 2.)).collect();
     let perna = c.perna.unwrap_or_else(|| perna_minima(t.min(a.tw)).min(t - 1.5));
     conferir_distancias(&mut p, m.d, borda, (nl > 1).then_some(passo));
+    let (t_apoio, larg_apoio) = face_util(b, n);
+    let perna_apoio = c.perna.unwrap_or_else(|| perna_minima(t.min(t_apoio)).min(t - 1.5));
+    if !parafusada {
+        avisar_perna(&mut p, perna, t.min(a.tw));
+        avisar_perna(&mut p, perna_apoio, t.min(t_apoio));
+    }
+    // largura da face que as cantoneiras ocupam, medida a partir do eixo do apoio
+    let lado = geo3d::unit(fenkra_kernel::cross(b.g.z, n)).unwrap_or(x);
+    let deslocado = geo3d::dot(geo3d::sub(centro, b.centro_em(b.g.start)), lado);
+    let filete = if parafusada { 0. } else { perna_apoio };
+    let ocupa = lados.iter().map(|s| 2. * (deslocado + (alma + s * (a.tw / 2. + aba + filete)) * geo3d::dot(x, lado)).abs()).fold(0., f64::max);
+    if ocupa > larg_apoio + 0.5 {
+        p.avisos.push(format!("as cantoneiras{} pedem uma face de pelo menos {:.0} mm e a do apoio tem {larg_apoio:.0} mm: parte {} fica no ar; use um apoio mais largo ou a placa de topo", if parafusada { "" } else { " soldadas" }, cima(ocupa, 1.), if parafusada { "da cantoneira" } else { "do cordão" }));
+    }
     for s in lados {
         let face = soma(centro, &[(x, alma + s * a.tw / 2.)]);
         // seção em L no plano (x, n), extrudada na altura
@@ -796,9 +881,10 @@ fn cantoneira(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, St
                 furos.push(Furo { p: soma(face, &[(z, gab), (y, *yy), (x, -s * 1.)]), eixo: geo3d::mul(x, *s), d: m.d + 1.5, comp: t + 2. });
             }
         } else {
-            for (u, v, ua, ub) in [(aba, 0., geo3d::mul(x, *s), z), (0., aba, z, geo3d::mul(x, *s))] {
+            // a ponta da aba contra o apoio e a ponta da aba na alma, cada uma com a sua perna
+            for (u, v, ua, ub, pn) in [(aba, 0., geo3d::mul(x, *s), z, perna_apoio), (0., aba, z, geo3d::mul(x, *s), perna)] {
                 let q = soma(face, &[(x, s * u), (z, v)]);
-                p.cordoes.push(reta(soma(q, &[(y, -alt / 2.)]), soma(q, &[(y, alt / 2.)]), ua, ub, perna));
+                p.cordoes.push(reta(soma(q, &[(y, -alt / 2.)]), soma(q, &[(y, alt / 2.)]), ua, ub, pn));
             }
         }
         p.pecas.push(chapa("Cantoneira L 76x76x6,3", pts, geo3d::mul(y, alt), furos));
