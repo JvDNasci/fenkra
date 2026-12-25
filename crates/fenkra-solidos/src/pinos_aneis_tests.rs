@@ -217,6 +217,9 @@ fn oring_as568_com_duas_fontes_gera_o_toro() {
     // -210: diâmetro interno 0,734 pol e seção 0,139 pol nas duas tabelas
     let (d1, d2) = (0.734 * POL, 0.139 * POL);
     assert!((v("as568", "-210", "d1") - d1).abs() < 1e-3 && (v("as568", "-210", "d2") - d2).abs() < 1e-3);
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (vol, lo, hi) = medir(&fixador_documento("as568", "-210", None).unwrap());
     let (r, maior) = (d2 / 2., (d1 + d2) / 2.);
     let esp = 2. * PI * PI * maior * r * r;
