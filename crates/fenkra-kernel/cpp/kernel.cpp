@@ -1595,6 +1595,12 @@ MeshData tessellate_view(const Shape& s, double deflection, double angle, double
     });
 }
 
+// cópia sem a triangulação: medir a partir dela dá o mesmo de uma forma recém-calculada
+std::unique_ptr<Shape> sem_malha(const Shape& s) {
+    if (s.s.IsNull()) return wrap(s.s);
+    return wrap(BRepBuilderAPI_Copy(s.s, true, false).Shape());
+}
+
 rust::Vec<double> bounding_box(const Shape& s) {
     rust::Vec<double> v;
     if (s.s.IsNull()) return v;

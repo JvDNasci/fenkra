@@ -98,8 +98,8 @@ fn gravar_chaves(doc: &mut Document, chaves: &std::collections::HashMap<Id, Prom
     }
 }
 
-fn perdidas(doc: &Document) -> (Vec<(String, String)>, std::collections::HashMap<Id, Promoted>) {
-    let r = recompute(doc);
+fn perdidas(doc: &Document, total: &mut Cache) -> (Vec<(String, String)>, std::collections::HashMap<Id, Promoted>) {
+    let r = recompute_cached(doc, total);
     let lista = doc
         .features
         .iter()
@@ -113,6 +113,12 @@ fn perdidas(doc: &Document) -> (Vec<(String, String)>, std::collections::HashMap
 
 /// Leva os pontos de aresta para o médio da aresta achada e grava as chaves.
 pub fn reancorar(doc: &mut Document) -> Reancoragem {
+    reancorar_com(doc, &mut Cache::default())
+}
+
+/// `reancorar` aproveitando o cálculo de quem chama: `total` guarda a peça inteira, e um assistente
+/// que a monta a cada comando não refaz o que já está pronto.
+pub fn reancorar_com(doc: &mut Document, total: &mut Cache) -> Reancoragem {
     let mut cache = Cache::default();
     let mut reancoradas = 0;
     for i in 0..doc.features.len() {
@@ -132,7 +138,7 @@ pub fn reancorar(doc: &mut Document) -> Reancoragem {
             o.edges = EdgeSel::Edges(novos);
         }
     }
-    let (lista, chaves) = perdidas(doc);
+    let (lista, chaves) = perdidas(doc, total);
     gravar_chaves(doc, &chaves);
     Reancoragem { reancoradas, perdidas: lista }
 }

@@ -615,6 +615,11 @@ mod imp {
         pub fn compound(&self, other: &Shape) -> Shape {
             Shape(b::compound(&self.0, &other.0))
         }
+        /// Cópia sem a triangulação: a caixa envolvente de uma forma já desenhada sai da malha e
+        /// cresce pela tolerância dela.
+        pub fn sem_malha(&self) -> Shape {
+            Shape(b::sem_malha(&self.0))
+        }
 
         /// Booleana que propaga etiquetas de face: devolve (resultado, etiqueta de cada face; -1 = nova).
         pub fn boolean_tagged(&self, other: &Shape, op: Bool, tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
@@ -1478,6 +1483,9 @@ mod imp {
             no()
         }
         pub fn compound(&self, _: &Shape) -> Shape {
+            Shape
+        }
+        pub fn sem_malha(&self) -> Shape {
             Shape
         }
         pub fn boolean_tagged(&self, _: &Shape, _: Bool, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
