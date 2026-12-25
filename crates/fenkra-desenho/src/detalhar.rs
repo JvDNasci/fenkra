@@ -8,6 +8,7 @@
 
 use crate::baloes::{self, Lado};
 use crate::visivel;
+use crate::arranjo;
 use crate::novo::ESCALAS_AUTO;
 use crate::source::{Model, Models};
 use crate::{automatico, geometria, layout, ocupacao, solda_cordao, Dim, DimKind, Dir, Drawing, Format, Note, NoteKind, Source, Table, TableKind, TitleStyle, View, ViewKind, V2, V3};
@@ -101,6 +102,8 @@ struct Medida {
     centro: V2,
     /// trecho que a vista interrompida pode tirar (B614)
     vao: Option<(usize, f64, f64)>,
+    /// mostra círculos: a tabela de furos vai entrar na folha
+    circulos: bool,
 }
 
 fn tipo_da_vista(v: Vista, frente: Option<(Id, V2, V2)>) -> Option<ViewKind> {
@@ -183,7 +186,8 @@ fn medir(d: &Drawing, fonte: &Source, m: &mut Models, vistas: &[Vista], avisos: 
             continue;
         }
         let interrompe = !matches!(v, Vista::Isometrica | Vista::Planificada | Vista::Auxiliar);
-        out.push(Medida { vista: *v, lo: p.lo, hi: p.hi, centro: p.center, vao: crate::vistas::maior_vao(&p).filter(|_| interrompe) });
+        let circulos = matches!(v, Vista::Frente | Vista::Superior | Vista::Lateral) && automatico::circulos(&p).iter().any(|c| c.1 > 0.2);
+        out.push(Medida { vista: *v, lo: p.lo, hi: p.hi, centro: p.center, vao: crate::vistas::maior_vao(&p).filter(|_| interrompe), circulos });
     }
     if out.is_empty() {
         return Err("nenhuma vista com geometria: confira se a peça tem sólido".into());
@@ -232,6 +236,52 @@ fn texto_primeiro(custo: f64) -> f64 {
     custo + if custo >= 1000. { 1e5 } else { 0. }
 }
 
+/// Distância mínima entre os centros de dois balões (mm): o diâmetro e uma folga.
+const BALOES_DISTANTES: f64 = 13.;
+
+/// Texto de cota cortado por linha ou em cima de outro texto (cota curta demais para o número, linha
+/// de chamada de outra cota) escorrega ao longo da cota, ou sai com chamada, até ficar livre.
+fn soltar_textos(d: &mut Drawing, m: &mut Models) {
+    let cotas: Vec<(Id, Id)> = d.dims.iter().filter_map(|x| Some((x.id, d.view(x.view)?.sheet))).collect();
+    for (id, folha) in cotas {
+        let Some(i) = d.dims.iter().position(|x| x.id == id) else { continue };
+        let original = d.dims[i].clone();
+        if original.text_pos.is_some() || original.opcoes.ordenada {
+            continue;
+        }
+        let mut itens = geometria::itens_sem_tabelas(d, folha, m);
+        // a moldura fica de fora: antes de arrumar, as vistas estão espalhadas e passam por cima dela
+        itens.retain(|it| it.owner.is_some_and(|o| o != id));
+        let obst = geometria::Obstaculos::de(&itens);
+        // só o que estraga o texto desta cota: o que as linhas dela fazem não muda ao mover o texto
+        let do_texto = |mut itens: Vec<layout::Item>| {
+            let tudo = obst.custo(&itens);
+            itens.retain(|it| !matches!(it.prim, layout::Prim::Text { .. }));
+            tudo - obst.custo(&itens)
+        };
+        let antes = do_texto(layout::dim_items(d, &original, m));
+        if antes < 1000. {
+            continue;
+        }
+        let mut melhor = (antes, None);
+        'busca: for passo in 2..40 {
+            let s = passo as f64 * 1.5;
+            for desvio in [[-s, 0.], [0., -s], [s, 0.], [0., s], [-s, -s], [s, s], [-s, s], [s, -s]] {
+                let mut dm = original.clone();
+                dm.text_pos = Some(desvio);
+                let custo = do_texto(layout::dim_items(d, &dm, m));
+                if custo < melhor.0 {
+                    melhor = (custo, Some(desvio));
+                    if custo < 1000. {
+                        break 'busca;
+                    }
+                }
+            }
+        }
+        d.dims[i].text_pos = melhor.1;
+    }
+}
+
 /// Balões dos itens (lista de corte ou de materiais). A ponta cai no ponto visível da própria peça
 /// com mais folga, na vista anotada ou, se ela não aparece ali, noutra; o balão vai para o lugar
 /// livre mais perto, sem a chamada passar por cima de outra peça.
@@ -269,7 +319,8 @@ fn por_baloes(d: &mut Drawing, m: &mut Models, vistas: &[Id], fonte: &Source, av
                 // o balão fica fora do retângulo da vista
                 let dentro = (0..2).all(|i| n.pos[i] > lo[i] - 6. && n.pos[i] < hi[i] + 6.);
                 let tracos = layout::note_items(d, &n, m);
-                let nota = texto_primeiro(obst.custo(&tracos)) + mapa.sobre_pecas(v, p, &tracos, ponta, dono) * 250. + if dentro { 400. } else { 0. } + dist;
+                let sobre_balao = d.notes.iter().filter(|o| o.sheet == n.sheet && o.kind == NoteKind::Balloon).any(|o| (o.pos[0] - n.pos[0]).hypot(o.pos[1] - n.pos[1]) < BALOES_DISTANTES);
+                let nota = texto_primeiro(obst.custo(&tracos)) + mapa.sobre_pecas(v, p, &tracos, ponta, dono) * 250. + if dentro { 400. } else { 0. } + if sobre_balao { 2e5 } else { 0. } + dist;
                 if melhor.as_ref().is_none_or(|x| nota < x.0) {
                     melhor = Some((nota, n));
                 }
@@ -418,7 +469,10 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
             }
         }
     }
-    let formatos: Vec<Format> = p.formato.map_or(vec![Format::A3, Format::A2, Format::A1], |f| vec![f]);
+    let formatos: Vec<Format> = match p.formato {
+        Some(f) => std::iter::once(f).chain(maiores(f).iter().copied()).collect(),
+        None => vec![Format::A3, Format::A2, Format::A1],
+    };
     let mut base = Drawing::new(if p.nome.is_empty() { "Desenho" } else { &p.nome }, formatos[0]);
     base.title.style = p.norma;
     let medidas = medir(&base, fonte, m, &p.vistas, &mut avisos)?;
@@ -434,7 +488,12 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
 
     // tabelas: a medida não depende da escala das vistas
     let mut tabelas = vec![];
-    for k in &p.tabelas {
+    let mut pedidas = p.tabelas.clone();
+    // a automática cria a tabela de furos: ela entra na conta do lugar como as pedidas
+    if p.cotas && !pedidas.contains(&TableKind::Holes) && medidas.iter().any(|x| x.circulos) && !m.furos(fonte).is_empty() {
+        pedidas.push(TableKind::Holes);
+    }
+    for k in &pedidas {
         let t = Table { id: Id(1 << 42), sheet: base.sheets[0].id, kind: k.clone(), source: fonte.clone(), pos: [0., 0.], level: Default::default(), cfg: Default::default() };
         if m.table(&t, &base).rows.is_empty() {
             avisos.push(format!("{}: nada a listar nesta peça", k.label()));
@@ -448,56 +507,77 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
     let coluna = if tabelas.is_empty() { 0. } else { largura_tabelas + 6. };
 
     let trabalho = Trabalho { base: &base, fonte, medidas: &medidas, tabelas: &tabelas, coluna, anotada, pedido: p };
-    let mut reserva: Option<(Folha, Format, f64)> = None;
-    'formatos: for f in &formatos {
-        let (a, b) = area(*f, p.norma);
-        // tabelas numa coluna à direita ou numa faixa em cima: vale a que deixa a escala maior
-        let alto: f64 = tabelas.iter().map(|t| t.2 + 6.).sum();
-        let largura = b[0] - a[0];
-        for em_cima in [false, true] {
-            if em_cima && tabelas.is_empty() {
-                continue;
-            }
-            let (w, h) = if em_cima { (largura, b[1] - a[1] - alto) } else { (largura - coluna, b[1] - a[1]) };
-            let escalas: Vec<f64> = match p.escala {
-                Some(s) => vec![s],
-                None => ESCALAS_AUTO.iter().copied().filter(|s| !(p.interromper && *s > 1. && medidas.iter().any(|m| m.vao.is_some()))).filter(|s| {
-                    let g = Grade::nova(&medidas, *s, anotada, p.interromper);
-                    g.largura() <= w && g.altura() <= h
-                }).collect(),
-            };
-            for s in escalas {
-                // uma faixa em cima só interessa se ganhar escala
-                if reserva.as_ref().is_some_and(|(r, rf, atual)| r.coube && *rf == *f && s <= *atual) {
+    let reservas: &[Reserva] = if tabelas.is_empty() { &[Reserva::Nada] } else { &[Reserva::Coluna, Reserva::Faixa, Reserva::Nada] };
+    let mut melhor: Option<(Folha, Format, f64)> = None;
+    for f in &formatos {
+        for r in reservas {
+            for s in trabalho.escalas(*f, *r) {
+                // outra reserva no mesmo formato só interessa se ganhar escala
+                if melhor.as_ref().is_some_and(|(_, mf, atual)| *mf == *f && s <= *atual) {
                     break;
                 }
-                let folha = trabalho.montar(m, *f, s, em_cima, false);
+                let folha = trabalho.montar(m, *f, s, *r, false);
                 if folha.coube {
-                    if reserva.as_ref().is_none_or(|(r, _, atual)| !r.coube || s > *atual) {
-                        reserva = Some((folha, *f, s));
+                    if melhor.as_ref().is_none_or(|(_, _, atual)| s > *atual) {
+                        melhor = Some((folha, *f, s));
                     }
                     break;
                 }
             }
         }
-        // 1:5 em A3 ainda se lê; menor que isso vale subir a folha
-        if reserva.as_ref().is_some_and(|r| r.0.coube && r.2 >= 0.2) {
-            break 'formatos;
+        // 1:5 em A3 ainda se lê; menor que isso vale subir a folha (a não ser que o formato ou a
+        // escala tenham sido pedidos)
+        if melhor.as_ref().is_some_and(|x| p.formato.is_some() || p.escala.is_some() || x.2 >= 0.2) {
+            break;
         }
     }
-    let (folha, formato, escala) = match reserva {
+    let (folha, formato, escala) = match melhor {
         Some(r) => r,
         None => {
+            // nem o maior formato comporta: vai para folhas de continuação, na escala pedida ou na
+            // maior em que as vistas cabem
             let f = formatos[formatos.len() - 1];
-            let s = p.escala.unwrap_or(ESCALAS_AUTO[ESCALAS_AUTO.len() - 1]);
-            (trabalho.montar(m, f, s, false, true), f, s)
+            let s = trabalho.escalas(f, Reserva::Nada).first().copied().unwrap_or(p.escala.unwrap_or(ESCALAS_AUTO[ESCALAS_AUTO.len() - 1]));
+            (trabalho.montar(m, f, s, Reserva::Nada, true), f, s)
         }
     };
+    if let Some(pedido) = p.formato.filter(|x| *x != formato) {
+        avisos.push(format!("o desenho não cabe em {}: a folha saiu em {}, na escala {}", pedido.label(), formato.label(), crate::scale_text(escala)));
+    }
     if !folha.coube {
         avisos.push(format!("as vistas não cabem em {} na escala {}: peça um formato maior ou uma escala menor", formato.label(), crate::scale_text(escala)));
     }
+    if folha.desenho.sheets.len() > 1 {
+        avisos.push(format!("o desenho continua em {} folhas", folha.desenho.sheets.len()));
+    }
     avisos.extend(folha.avisos);
     Ok(Detalhado { desenho: folha.desenho, escala, formato, avisos })
+}
+
+/// Formatos maiores que `f`, na mesma família.
+fn maiores(f: Format) -> &'static [Format] {
+    use Format::*;
+    match f {
+        A5 => &[A4, A3, A2, A1, A0],
+        A4 => &[A3, A2, A1, A0],
+        A3 => &[A2, A1, A0],
+        A2 => &[A1, A0],
+        A1 => &[A0],
+        AnsiA => &[AnsiB, AnsiC, AnsiD, AnsiE],
+        AnsiB => &[AnsiC, AnsiD, AnsiE],
+        AnsiC => &[AnsiD, AnsiE],
+        AnsiD => &[AnsiE],
+        _ => &[],
+    }
+}
+
+/// Onde se guarda lugar para as tabelas antes de arrumar as vistas.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reserva {
+    Coluna,
+    Faixa,
+    /// elas se encaixam no que sobrar
+    Nada,
 }
 
 struct Trabalho<'a> {
@@ -517,15 +597,45 @@ struct Folha {
 }
 
 impl Trabalho<'_> {
+    /// Área das vistas com a reserva das tabelas.
+    fn livre(&self, formato: Format, reserva: Reserva) -> (V2, V2) {
+        let (a, b) = area(formato, self.pedido.norma);
+        match reserva {
+            Reserva::Coluna => (a, [b[0] - self.coluna, b[1]]),
+            Reserva::Faixa => (a, [b[0], b[1] - self.tabelas.iter().map(|t| t.2 + 6.).sum::<f64>()]),
+            Reserva::Nada => (a, b),
+        }
+    }
+
+    /// Escalas a tentar, da maior para a menor; a pedida é a única.
+    fn escalas(&self, formato: Format, reserva: Reserva) -> Vec<f64> {
+        let p = self.pedido;
+        if let Some(s) = p.escala {
+            return vec![s];
+        }
+        let (a, b) = self.livre(formato, reserva);
+        let comprida = p.interromper && self.medidas.iter().any(|m| m.vao.is_some());
+        ESCALAS_AUTO
+            .iter()
+            .copied()
+            .filter(|s| !(comprida && *s > 1.))
+            .filter(|s| {
+                let g = Grade::nova(self.medidas, *s, self.anotada, p.interromper);
+                g.largura() <= b[0] - a[0] && g.altura() <= b[1] - a[1]
+            })
+            .collect()
+    }
+
     /// Folha completa num formato e numa escala. As vistas entram numa grade folgada, ganham cotas e
     /// anotações e só então são arrumadas pelo tamanho que de fato ocupam.
-    fn montar(&self, m: &mut Models, formato: Format, escala: f64, em_cima: bool, sempre: bool) -> Folha {
+    fn montar(&self, m: &mut Models, formato: Format, escala: f64, reserva: Reserva, continuar: bool) -> Folha {
         let (p, fonte) = (self.pedido, self.fonte);
         let mut avisos = vec![];
         let mut d = self.base.clone();
         d.sheets[0].format = formato;
         let folha = d.sheets[0].id;
         let (a, b) = area(formato, p.norma);
+        let livre = self.livre(formato, reserva);
         let g = Grade::nova(self.medidas, escala, self.anotada, p.interromper);
         let mut ids: Vec<(Vista, Id)> = vec![];
         // a frente primeiro: o corte nasce dela
@@ -573,16 +683,10 @@ impl Trabalho<'_> {
             ids.push((med.vista, id));
         }
 
-        // coluna de tabelas, de cima para baixo
-        let mut y = b[1];
-        for (kind, w, h) in self.tabelas {
+        // as tabelas entram já, para a automática não criar outra; o lugar delas vem no fim
+        for (kind, _, _) in self.tabelas {
             let id = d.alloc();
-            let pos = [b[0] - w, y];
-            if y - h < a[1] - 1e-6 {
-                avisos.push(format!("{}: não coube na coluna de tabelas; use um formato maior", kind.label()));
-            }
-            d.tables.push(Table { id, sheet: folha, kind: kind.clone(), source: fonte.clone(), pos, level: Default::default(), cfg: Default::default() });
-            y -= h + 6.;
+            d.tables.push(Table { id, sheet: folha, kind: kind.clone(), source: fonte.clone(), pos: [a[0], b[1]], level: Default::default(), cfg: Default::default() });
         }
 
         if p.cotas {
@@ -596,10 +700,13 @@ impl Trabalho<'_> {
         if let (Some(modo), Some(frente)) = (p.cotas_em, ids.iter().find(|x| x.0 == Vista::Frente).map(|x| x.1)) {
             cotar_em_lote(&mut d, m, frente, modo);
         }
+        soltar_textos(&mut d, m);
         let anotada = self.anotada.and_then(|v| ids.iter().find(|x| x.0 == v));
-        let livre = if em_cima { [b[0], b[1] - self.tabelas.iter().map(|t| t.2 + 6.).sum::<f64>()] } else { [b[0] - self.coluna, b[1]] };
         // se já não cabe só com as cotas, nem procura lugar para balões e soldas
-        if !arrumar(&mut d, m, &ids, self.anotada, (a, livre)) && !sempre {
+        if !arrumar(&mut d, m, &ids, self.anotada, livre) && !continuar {
+            return Folha { desenho: d, avisos, coube: false };
+        }
+        if !continuar && !arranjo::colocar_tabelas(m, &mut d.clone(), folha).is_empty() {
             return Folha { desenho: d, avisos, coube: false };
         }
         if let Some((_, id)) = anotada {
@@ -616,9 +723,69 @@ impl Trabalho<'_> {
                 }
             }
         }
-        let coube = arrumar(&mut d, m, &ids, None, (a, livre));
+        if continuar {
+            let coube = distribuir(&mut d, m, &ids, livre);
+            let mut falta = arranjo::colocar_tabelas(m, &mut d, folha);
+            falta = arranjo::continuar(m, &mut d, falta);
+            for t in d.tables.iter().filter(|t| falta.contains(&t.id)) {
+                avisos.push(format!("{}: é mais larga que a folha; use um formato maior ou menos colunas", t.kind.label()));
+            }
+            let coube = coube && falta.is_empty();
+            return Folha { desenho: d, avisos, coube };
+        }
+        let mut coube = arrumar(&mut d, m, &ids, None, livre);
+        // as vistas não passam por cima da legenda nem do símbolo de projeção
+        let fixos = arranjo::fixos(&d, &d.sheets[0]);
+        if coube && sobre_fixos(&d, m, &fixos) {
+            let topo = fixos.iter().map(|x| x.hi[1] + arranjo::VAO).fold(livre.0[1], f64::max);
+            coube = arrumar(&mut d, m, &ids, None, ([livre.0[0], topo], livre.1)) && !sobre_fixos(&d, m, &fixos);
+        }
+        let coube = arranjo::colocar_tabelas(m, &mut d, folha).is_empty() && coube;
         Folha { desenho: d, avisos, coube }
     }
+}
+
+/// Alguma vista cruza a legenda ou o símbolo de projeção?
+fn sobre_fixos(d: &Drawing, m: &mut Models, fixos: &[arranjo::Bloco]) -> bool {
+    let folha = d.sheets[0].id;
+    let itens = geometria::itens_sem_tabelas(d, folha, m);
+    d.views.iter().filter(|v| v.sheet == folha).any(|v| {
+        arranjo::caixa_da_vista(d, m, v.id, &itens).is_some_and(|(lo, hi)| fixos.iter().any(|f| f.cruza(&arranjo::Bloco { folha, tipo: arranjo::Tipo::Vista, dono: Some(v.id), lo, hi })))
+    })
+}
+
+/// Vistas que não cabem juntas numa folha se repartem por folhas de continuação, na ordem em que
+/// foram pedidas. Devolve se cada grupo coube.
+fn distribuir(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], area: (V2, V2)) -> bool {
+    let mut grupos: Vec<Vec<(Vista, Id)>> = vec![vec![]];
+    for x in ids {
+        let mut junto = grupos.last().cloned().unwrap_or_default();
+        junto.push(*x);
+        if junto.len() == 1 || arrumar(&mut d.clone(), m, &junto, None, area) {
+            if let Some(g) = grupos.last_mut() {
+                *g = junto;
+            }
+        } else {
+            grupos.push(vec![*x]);
+        }
+    }
+    let primeira = d.sheets[0].id;
+    let mut coube = true;
+    for (i, g) in grupos.iter().enumerate() {
+        if i > 0 {
+            let nova = d.add_sheet_como(primeira);
+            for (_, id) in g {
+                if let Some(v) = d.views.iter_mut().find(|v| v.id == *id) {
+                    v.sheet = nova;
+                }
+                for n in d.notes.iter_mut().filter(|n| n.view == Some(*id)) {
+                    n.sheet = nova;
+                }
+            }
+        }
+        coube &= arrumar(d, m, g, None, area);
+    }
+    coube
 }
 
 /// Frente cotada em lote pelas pontas e furos, no lugar da largura geral; na cadeia a largura total
@@ -649,27 +816,9 @@ fn margens(d: &Drawing, m: &mut Models, id: Id) -> Option<([f64; 4], V2, V2)> {
     let v = d.view(id)?.clone();
     let p = m.proj(d, id);
     let (lo, hi) = (layout::to_sheet(&v, &p, p.lo), layout::to_sheet(&v, &p, p.hi));
-    // a vista em si vem de `view_items`: as marcas dela na mãe (linha de corte, seta da auxiliar) têm a
-    // filha como dona e, contadas aqui, a caixa da filha iria até a mãe e nada caberia na folha
-    let proprios = layout::view_items(d, id, m);
-    let donos: Vec<Id> = d
-        .dims
-        .iter()
-        .filter(|x| x.view == id)
-        .map(|x| x.id)
-        .chain(d.notes.iter().filter(|x| x.view == Some(id)).map(|x| x.id))
-        .chain(d.centers.iter().filter(|x| x.view == id).map(|x| x.id))
-        .collect();
-    let (mut a, mut b) = (lo, hi);
     let folha = geometria::itens_sem_tabelas(d, v.sheet, m);
-    for it in proprios.iter().chain(folha.iter().filter(|it| it.owner.is_some_and(|o| donos.contains(&o)))) {
-        for q in geometria::pontos(it) {
-            for k in 0..2 {
-                a[k] = a[k].min(q[k]);
-                b[k] = b[k].max(q[k]);
-            }
-        }
-    }
+    let (a, b) = arranjo::caixa_da_vista(d, m, id, &folha)?;
+    let (a, b) = ([a[0].min(lo[0]), a[1].min(lo[1])], [b[0].max(hi[0]), b[1].max(hi[1])]);
     let f = [lo[0] - a[0] + 1.5, b[0] - hi[0] + 1.5, lo[1] - a[1] + 1.5, b[1] - hi[1] + 1.5];
     Some((f, lo, hi))
 }

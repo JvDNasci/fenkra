@@ -25,6 +25,15 @@ pub fn legenda_caixa(estilo: TitleStyle, folha: V2) -> (V2, V2) {
     ([x1 - largura, y0], [x1, y0 + altura])
 }
 
+/// Caixa do símbolo do método de projeção quando ele fica fora da legenda (acima dela, à direita).
+pub fn simbolo_caixa(estilo: TitleStyle, folha: V2) -> Option<(V2, V2)> {
+    if estilo == TitleStyle::Abnt {
+        return None;
+    }
+    let topo = legenda_caixa(estilo, folha).1[1];
+    Some(([folha[0] - 40., topo + 2.], [folha[0] - 12., topo + 15.]))
+}
+
 /// Área dentro da moldura (margem de arquivamento de 20 mm à esquerda, 10 mm nos demais lados).
 pub fn area_moldura(sh: &Sheet) -> (V2, V2) {
     let [w, h] = sh.size();

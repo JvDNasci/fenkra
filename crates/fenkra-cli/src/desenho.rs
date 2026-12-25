@@ -311,8 +311,25 @@ impl Folha {
             }
             export::save(d, folha, &mut m, caminho).map_err(|e| ErroApi::novo("gravacao", e))
         })?;
+        // o PDF leva todas as folhas; os outros formatos têm uma por arquivo
+        let mut continuacao = vec![];
+        for (i, sh) in d.sheets.iter().enumerate().skip(1).filter(|_| ext != "pdf") {
+            let nome = format!("{}_folha{}.{ext}", &arquivo[..arquivo.len() - ext.len() - 1], i + 1);
+            pasta.gravar(&nome, &EXTENSOES, sobrescrever, |p| {
+                let caminho = p.to_str().ok_or_else(|| ErroApi::novo("gravacao", "caminho com caracteres inválidos"))?;
+                if ext == "dwg" {
+                    let itens = fenkra_desenho::layout::sheet(d, sh.id, &mut m);
+                    fenkra_conversor::dwg::de_dxf_versao(&export::dxf(&itens), p, versao)?;
+                    return Ok(());
+                }
+                export::save(d, sh.id, &mut m, caminho).map_err(|e| ErroApi::novo("gravacao", e))
+            })?;
+            continuacao.push(nome);
+        }
         let mut r = Self::resumo(&det, &mut m);
         r["arquivo"] = json!(arquivo);
+        r["folhas"] = json!(d.sheets.len());
+        r["continuacao"] = json!(continuacao);
         Ok(r)
     }
 
