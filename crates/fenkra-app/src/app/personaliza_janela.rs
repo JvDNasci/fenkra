@@ -49,7 +49,7 @@ enum Feito {
 fn nome_e_icone(chave: &str, todos: &[Entry]) -> (&'static str, String) {
     // B505: chave de versão anterior aparece como o comando atual
     let atual = crate::elementos::chave_atual(chave);
-    todos.iter().find(|e| entry_key(e) == atual).map(|e| (entry_title(e).0, tr(entry_title(e).1).to_string())).unwrap_or_else(|| ("barra_mais", tr("Comando indisponível nesta versão").to_string()))
+    todos.iter().find(|e| entry_key(e) == atual).map(|e| (entry_title(e).0, ui_a::esboco(tr(entry_title(e).1)).into_owned())).unwrap_or_else(|| ("barra_mais", tr("Comando indisponível nesta versão").to_string()))
 }
 
 /// Campo de nome: só grava ao sair dele (Enter, Tab ou clique fora).
@@ -100,6 +100,17 @@ fn titulo(ui: &mut egui::Ui, t: &str) {
     let cor = ui_a::cores(ui).fraco;
     ui.label(RichText::new(tr(t)).size(12.).strong().color(cor));
     ui.add_space(2.);
+}
+
+/// Divisória arrastável entre duas colunas; devolve quanto andou.
+fn divisoria(ui: &mut egui::Ui, altura: f32, id: &str) -> f32 {
+    let (r, _) = ui.allocate_exact_size(vec2(12., altura), Sense::hover());
+    let resp = ui.interact(r, egui::Id::unique(id), Sense::drag());
+    let ativa = resp.hovered() || resp.dragged();
+    let c = ui_a::cores(ui);
+    let cor = if ativa { c.destaque } else { c.borda };
+    ui.painter().line_segment([pos2(r.center().x, r.center().y - 16.), pos2(r.center().x, r.center().y + 16.)], Stroke::new(if ativa { 3. } else { 2. }, cor));
+    resp.on_hover_and_drag_cursor(egui::CursorIcon::ResizeHorizontal).drag_delta().x
 }
 
 /// Uma coluna da janela, em cartão do tema.
@@ -259,11 +270,21 @@ impl App {
                 }
                 resp.on_hover_cursor(egui::CursorIcon::Grab);
             }
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if chaves.is_empty() { 72. } else { 8. }), Sense::hover());
-            if chaves.is_empty() {
+            // na janela, o resto da coluna diz onde soltar e recebe o comando
+            let encher = self.customize_open && !self.personaliza.na_barra;
+            let sobra = if encher { (ui.available_height() - 6.).floor() } else { 0. };
+            let altura = if chaves.is_empty() { sobra.max(72.) } else if sobra >= 56. { sobra } else { 8. };
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), altura), Sense::hover());
+            if altura >= 56. {
                 let c = ui_a::cores(ui);
-                ui.painter().rect(r.shrink(2.), c.raio_cartao(), c.controle, Stroke::new(1.5, c.destaque), egui::StrokeKind::Inside);
-                ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, tr("Vazio: arraste comandos para cá."), egui::FontId::proportional(11.5), ui.visuals().weak_text_color());
+                let arrastando = egui::DragAndDrop::has_payload_of_type::<Carga>(ui.ctx());
+                let a = r.shrink(4.);
+                let cantos = [a.left_top(), a.right_top(), a.right_bottom(), a.left_bottom(), a.left_top()];
+                let traco = Stroke::new(if arrastando { 2. } else { 1. }, if arrastando { c.destaque } else { c.borda });
+                ui.painter().extend(egui::Shape::dashed_line(&cantos, traco, 6., 4.));
+                let texto = if chaves.is_empty() { tr("Vazio: arraste comandos para cá.") } else { tr("Solte aqui um comando para pôr no fim do grupo") };
+                let g = ui.painter().layout(texto.to_string(), egui::FontId::proportional(12.5), c.fraco, (a.width() - 16.).max(40.));
+                ui.painter().galley(a.center() - g.size() / 2., g, c.fraco);
             }
         });
         // prévia do destino: a linha entre os comandos onde o arrastado vai cair
@@ -332,26 +353,33 @@ impl App {
             ui.set_width(largura);
             self.cabecalho_personalizar(ui, &aba);
             ui.separator();
-            let (e, d) = (230., 310.);
-            let m = largura - e - d - 16.;
+            // 250 / 390 / 400 na largura cheia; arrastando as divisórias, o meio fica com a sobra
+            let id_colunas = egui::Id::unique("pers_colunas");
+            let (mut e, mut d): (f32, f32) = ui.data(|x| x.get_temp(id_colunas)).unwrap_or((250., (largura * 0.38).min(400.)));
+            e = e.clamp(200., (largura - 560.).max(200.));
+            d = d.clamp(250., (largura - e - 276.).max(250.));
+            let m = largura - e - d - 24.;
             ui.horizontal_top(|ui| {
                 // sem isto as colunas tomam a altura da tela: a janela estoura e anda sozinha
                 ui.set_max_height(altura);
-                ui.spacing_mut().item_spacing.x = 8.;
+                ui.spacing_mut().item_spacing.x = 0.;
                 cartao(ui, e, altura, |ui| {
                     egui::ScrollArea::vertical().id_salt("pers_esq").auto_shrink([false, false]).show(ui, |ui| self.coluna_das_abas(ui, &aba, &grupos));
                 });
+                e += divisoria(ui, altura, "pers_div_e");
                 cartao(ui, m, altura, |ui| {
                     egui::ScrollArea::vertical().id_salt("pers_meio").auto_shrink([false, false]).show(ui, |ui| self.coluna_do_grupo(ui, &aba, grupo.as_ref()));
                 });
+                d -= divisoria(ui, altura, "pers_div_d");
                 cartao(ui, d, altura, |ui| self.coluna_da_busca(ui, grupo.as_ref()));
             });
+            ui.data_mut(|x| x.insert_temp(id_colunas, (e, d)));
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label(tr("Abas do topo:"));
                 ui_a::segmentado(ui, &mut self.settings.custom.abas.modo, &[(ModoAba::Icone, tr("Só ícone")), (ModoAba::IconeNome, tr("Ícone com nome")), (ModoAba::Nome, tr("Só nome"))], 360.);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(RichText::new(tr("Grava sozinho. A barra atrás é a prévia.")).small().weak());
+                    ui.label(RichText::new(tr("As mudanças são salvas na hora. A barra atrás mostra como fica.")).small().weak());
                 });
             });
         });
@@ -534,13 +562,14 @@ impl App {
         titulo(ui, "GRUPOS");
         ui.horizontal(|ui| {
             let mut s = self.personaliza.sketch;
-            if ui_a::segmentado(ui, &mut s, &[(false, tr("Da aba")), (true, tr("Do sketch"))], ui.available_width()) {
+            if ui_a::segmentado(ui, &mut s, &[(false, tr("Da aba")), (true, tr("Do esboço"))], ui.available_width()) {
                 self.personaliza.sketch = s;
                 self.personaliza.grupo = None;
             }
         });
         for g in grupos {
             let nome = self.settings.nome_da_chave(g);
+            let nome = if matches!(g, ChaveBarra::Grupo(_)) { ui_a::esboco(&nome).into_owned() } else { nome };
             let caixa = matches!(g, ChaveBarra::Minha(_));
             let marcada = self.personaliza.grupo.as_ref() == Some(g);
             let r = linha(ui, egui::Id::unique(("pers_grupo", format!("{g:?}"))), marcada, 28., |ui| {
@@ -639,6 +668,7 @@ impl App {
         };
         ui.horizontal(|ui| {
             let atual = self.settings.nome_da_chave(g);
+            let atual = if matches!(g, ChaveBarra::Grupo(_)) { ui_a::esboco(&atual).into_owned() } else { atual };
             if let Some(n) = campo_nome(ui, egui::Id::unique(("pers_nome_grupo", format!("{g:?}"))), &atual, 210.) {
                 match g {
                     ChaveBarra::Grupo(x) => self.settings.renomear_grupo(*x, &n),
@@ -690,7 +720,7 @@ impl App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         por = ui.add_enabled(grupo.is_some() && !ja, egui::Button::new(RichText::new("+").size(15.)).min_size(vec2(26., 24.))).clicked();
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                            let t = RichText::new(tr(frase));
+                            let t = RichText::new(&*ui_a::esboco(tr(frase)));
                             ui.add(egui::Label::new(if ja { t.weak() } else { t }).truncate());
                         });
                     });
@@ -701,7 +731,6 @@ impl App {
                 if resp.drag_started() {
                     egui::DragAndDrop::set_payload(ui.ctx(), Carga { chave: k.clone(), de: None });
                 }
-                resp.on_hover_text(tr(frase));
             }
         });
     }

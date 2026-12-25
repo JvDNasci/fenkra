@@ -37,15 +37,20 @@ pub fn libredwg(ui: &mut egui::Ui, s: &mut Settings, nome: &str, ajuda: &str) {
         });
         aplicar(s);
         let (ler, gravar) = (dwg::programa("dwg2dxf"), dwg::programa("dxf2dwg"));
-        for (nome, achado) in [("dwg2dxf", &ler), ("dxf2dwg", &gravar)] {
-            let (texto, cor) = match achado {
-                Some(p) => (format!("✔ {nome}: {}", p.display()), crate::theme::st_ok()),
-                None => (format!("✖ {nome}: {}", tr("não encontrado")), ui_a::cores(ui).fraco),
-            };
-            ui.add(egui::Label::new(RichText::new(texto).small().color(crate::theme::readable(cor, ui.visuals()))).wrap());
-        }
-        if ler.is_none() || gravar.is_none() {
-            ui_a::nota(ui, tr("Para instalar: baixe o pacote do LibreDWG para Windows no site do projeto GNU, descompacte e escolha aqui a pasta que tem os dois programas."));
-        }
+        let pronto = ler.is_some() && gravar.is_some();
+        let (texto, cor) = if pronto { (format!("✔ {}", tr("LibreDWG instalado")), crate::theme::st_ok()) } else { (tr("LibreDWG não instalado").to_string(), ui_a::cores(ui).fraco) };
+        ui.label(RichText::new(texto).color(crate::theme::readable(cor, ui.visuals())));
+        egui::CollapsingHeader::new(tr("Detalhes")).id_salt("libredwg_detalhes").show(ui, |ui| {
+            for (nome, achado) in [("dwg2dxf", &ler), ("dxf2dwg", &gravar)] {
+                let texto = match achado {
+                    Some(p) => format!("{nome}: {}", p.display()),
+                    None => format!("{nome}: {}", tr("não encontrado")),
+                };
+                ui.add(egui::Label::new(RichText::new(texto).small()).wrap());
+            }
+            if !pronto {
+                ui_a::nota(ui, tr("Para instalar: baixe o pacote do LibreDWG para Windows no site do projeto GNU, descompacte e escolha aqui a pasta que tem os dois programas."));
+            }
+        });
     });
 }

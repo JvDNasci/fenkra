@@ -111,7 +111,7 @@ pub fn grupo(ui: &mut Ui, titulo: &str, restaurar: bool, rotulo_restaurar: &str,
         if !titulo.is_empty() {
             let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 26.), Sense::hover());
             let fonte = crate::theme::fonte_de_titulo(ui, 14.5);
-            ui.painter().text(pos2(r.left(), r.center().y - 2.), egui::Align2::LEFT_CENTER, titulo, fonte, c.texto);
+            ui.painter().text(pos2(r.left(), r.center().y - 2.), egui::Align2::LEFT_CENTER, esboco(titulo), fonte, c.texto);
             if restaurar {
                 let g = ui.painter().layout_no_wrap(rotulo_restaurar.to_string(), egui::FontId::proportional(12.), c.texto);
                 let area = Rect::from_min_max(pos2(r.right() - g.size().x - 16., r.top()), pos2(r.right(), r.top() + 24.));
@@ -132,6 +132,23 @@ pub fn grupo(ui: &mut Ui, titulo: &str, restaurar: bool, rotulo_restaurar: &str,
     clicou
 }
 
+/// Na interface em português, estas janelas dizem "esboço", e não "sketch".
+pub fn esboco(t: &str) -> std::borrow::Cow<'_, str> {
+    if crate::i18n::english() || !(t.contains("ketch")) {
+        return t.into();
+    }
+    t.replace("Sketches", "Esboços").replace("sketches", "esboços").replace("Sketch", "Esboço").replace("sketch", "esboço").into()
+}
+
+/// Balão com o nome só quando o desenho o cortou: repetir o que está à vista só atrapalha.
+pub fn dica_se_cortado(r: Response, cortado: bool, texto: &str) -> Response {
+    if cortado {
+        r.on_hover_text(texto)
+    } else {
+        r
+    }
+}
+
 /// Fio entre duas linhas do mesmo grupo.
 pub fn fio(ui: &mut Ui) {
     let c = cores(ui);
@@ -141,6 +158,8 @@ pub fn fio(ui: &mut Ui) {
 
 fn textos(ui: &Ui, nome: &str, ajuda: &str, largura: f32) -> (std::sync::Arc<egui::Galley>, Option<std::sync::Arc<egui::Galley>>) {
     let c = cores(ui);
+    let (nome, ajuda) = (esboco(nome), esboco(ajuda));
+    let (nome, ajuda) = (&*nome, &*ajuda);
     let corpo = egui::TextStyle::Body.resolve(ui.style());
     let n = ui.painter().layout(nome.to_string(), egui::FontId::new(corpo.size + 0.5, corpo.family.clone()), c.texto, largura);
     let a = (!ajuda.is_empty()).then(|| ui.painter().layout(ajuda.to_string(), egui::FontId::new((corpo.size - 1.).max(11.), corpo.family), c.fraco, largura));
@@ -201,6 +220,7 @@ pub fn bloco(ui: &mut Ui, nome: &str, ajuda: &str, conteudo: impl FnOnce(&mut Ui
 pub fn nota(ui: &mut Ui, texto: &str) {
     let c = cores(ui);
     let largura = ui.available_width();
+    let texto = &*esboco(texto);
     let g = ui.painter().layout(texto.to_string(), egui::FontId::proportional(12.), c.fraco, largura);
     let (r, resp) = ui.allocate_exact_size(vec2(largura.min(g.size().x.ceil()), g.size().y.ceil()), Sense::hover());
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, texto));
@@ -256,12 +276,13 @@ pub fn segmentado<T: PartialEq + Copy>(ui: &mut Ui, valor: &mut T, opcoes: &[(T,
             ui.painter().rect_filled(parte.shrink(2.), c.raio(), c.veu);
         }
         let cor_texto = if marcado { c.sobre_destaque } else { c.texto };
-        let mut job = egui::text::LayoutJob::simple_singleline(nome.to_string(), fonte.clone(), cor_texto);
+        let mut job = egui::text::LayoutJob::simple_singleline(esboco(nome).into_owned(), fonte.clone(), cor_texto);
         job.wrap = egui::text::TextWrapping::truncate_at_width(cada - 8.);
         let g = ui.painter().layout_job(job);
+        let cortado = g.elided;
         ui.painter().galley(parte.center() - g.size() / 2., g, cor_texto);
         foco(ui, &resp, parte);
-        if resp.on_hover_text(*nome).clicked() && !marcado {
+        if dica_se_cortado(resp, cortado, nome).clicked() && !marcado {
             *valor = *v;
             mudou = true;
         }
@@ -370,9 +391,10 @@ pub fn item_nav(ui: &mut Ui, icone: &str, nome: &str, marcado: bool, apagado: bo
     let mut job = egui::text::LayoutJob::simple_singleline(nome.to_string(), egui::FontId::proportional(13.5), if apagado { c.fraco } else { c.texto });
     job.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 40.);
     let g = ui.painter().layout_job(job);
+    let cortado = g.elided;
     ui.painter().galley(pos2(r.left() + 36., r.center().y - g.size().y / 2.), g, c.texto);
     foco(ui, &resp, r);
-    resp.on_hover_text(nome)
+    dica_se_cortado(resp, cortado, nome)
 }
 
 /// Miniatura desenhada de um estilo de exibição: um cubo em vista isométrica.
@@ -433,25 +455,27 @@ pub fn miniatura_estilo(p: &egui::Painter, r: Rect, modo: crate::render::Display
 }
 
 /// Grade de estilos de exibição com miniatura; o nome vai embaixo, por extenso.
-pub fn estilos(ui: &mut Ui, valor: &mut crate::render::DisplayMode, modos: &[crate::render::DisplayMode], minimo: f32) {
+pub fn estilos(ui: &mut Ui, valor: &mut crate::render::DisplayMode, modos: &[crate::render::DisplayMode], por_linha: usize) {
     let total = ui.available_width();
-    let colunas = ((total + 8.) / (minimo + 8.)).floor().max(1.);
-    let largura = ((total - 8. * (colunas - 1.)) / colunas).floor();
+    // o pedido, ou menos quando a janela é estreita (cartão de 90 px no mínimo)
+    let colunas = ((total + 8.) / 98.).floor().min(por_linha as f32).max(1.);
+    let largura = ((total - 8. * (colunas - 1.)) / colunas).floor().min(210.);
     let c = cores(ui);
     // todas com a altura do nome mais alto, para nenhum sair da caixa
-    let nomes: Vec<_> = modos.iter().map(|m| ui.painter().layout(m.label().to_string(), egui::FontId::proportional(11.5), c.texto, largura - 8.)).collect();
+    let nomes: Vec<_> = modos.iter().map(|m| ui.painter().layout(m.label().to_string(), egui::FontId::proportional(12.), c.texto, largura - 8.)).collect();
     let alto = nomes.iter().map(|g| g.size().y).fold(28., f32::max).ceil();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8., 8.);
+        ui.set_max_width(colunas * (largura + 8.) - 8. + 0.5);
         for (m, g) in modos.iter().zip(nomes) {
             let nome = m.label();
-            let (r, resp) = ui.allocate_exact_size(vec2(largura, 64. + alto), Sense::click());
+            let (r, resp) = ui.allocate_exact_size(vec2(largura, 72. + alto), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, *valor == *m, nome));
             let marcado = *valor == *m;
             let borda = if marcado { Stroke::new(2., c.destaque) } else if resp.hovered() { Stroke::new(1.5, c.destaque) } else { c.traco() };
             ui.painter().rect(r, c.raio(), if marcado { c.veu } else { c.cartao }, borda, egui::StrokeKind::Inside);
-            miniatura_estilo(ui.painter(), Rect::from_min_size(r.min + vec2(4., 4.), vec2(largura - 8., 56.)), *m, &c);
-            let y = r.top() + 62. + (alto - g.size().y) / 2.;
+            miniatura_estilo(ui.painter(), Rect::from_min_size(r.min + vec2(4., 4.), vec2(largura - 8., 64.)), *m, &c);
+            let y = r.top() + 70. + (alto - g.size().y) / 2.;
             ui.painter().galley(pos2(r.center().x - g.size().x / 2., y), g, c.texto);
             foco(ui, &resp, r);
             if resp.clicked() {

@@ -64,7 +64,9 @@ pub fn editor(ui: &mut Ui, ajuda: &str, s: &mut Settings, sketching: bool, pode_
                 crate::barras_layout::esquecer_tamanhos(ui.ctx());
             }
         });
+        ui.add_space(8.);
         mapa(ui, s, sketching, e);
+        ui.add_space(12.);
         ui.horizontal(|ui| {
             let largura = (ui.available_width() - 250.).clamp(150., 260.);
             ui_a::busca(ui, egui::Id::unique("config_busca_barra"), &mut e.busca, tr("Buscar barra…"), largura);
@@ -131,9 +133,10 @@ fn tabela(ui: &mut Ui, s: &mut Settings, lista: &[Barra], e: &mut EstadoBarras) 
             ui.painter().rect_filled(r, c.raio(), c.controle);
         }
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, marcada, nome.as_str()));
-        let mut job = egui::text::LayoutJob::simple_singleline(nome.clone(), egui::FontId::proportional(13.), c.texto);
+        let mut job = egui::text::LayoutJob::simple_singleline(ui_a::esboco(&nome).into_owned(), egui::FontId::proportional(13.), c.texto);
         job.wrap = egui::text::TextWrapping::truncate_at_width(rn.width() - 14.);
         let g = ui.painter().layout_job(job);
+        let cortado = g.elided;
         ui.painter().galley(pos2(rn.left() + 10., rn.center().y - g.size().y / 2.), g, c.texto);
         if resp.clicked() {
             e.marcada = Some(*b);
@@ -142,7 +145,7 @@ fn tabela(ui: &mut Ui, s: &mut Settings, lista: &[Barra], e: &mut EstadoBarras) 
             e.marcada = Some(*b);
             egui::DragAndDrop::set_payload(ui.ctx(), *b);
         }
-        resp.on_hover_text(&nome).on_hover_cursor(egui::CursorIcon::Grab);
+        ui_a::dica_se_cortado(resp, cortado, &nome).on_hover_cursor(egui::CursorIcon::Grab);
 
         let mut visivel = s.doca_da_barra(*b) != Dock::Oculta;
         let antes = visivel;
@@ -181,8 +184,9 @@ struct Zonas {
 fn zonas(r: Rect) -> Zonas {
     let r = r.shrink(4.);
     let menu = 12.;
-    let topo = Rect::from_min_size(pos2(r.left(), r.top() + menu + 3.), vec2(r.width(), 28.));
-    let baixo = Rect::from_min_max(pos2(r.left(), r.bottom() - 28.), r.max);
+    let faixa = 34.;
+    let topo = Rect::from_min_size(pos2(r.left(), r.top() + menu + 3.), vec2(r.width(), faixa));
+    let baixo = Rect::from_min_max(pos2(r.left(), r.bottom() - faixa), r.max);
     let meio = Rect::from_min_max(pos2(r.left(), topo.bottom() + 3.), pos2(r.right(), baixo.top() - 3.));
     let esquerda = Rect::from_min_size(meio.min, vec2(meio.width() * 0.19, meio.height()));
     let arvore = Rect::from_min_size(pos2(esquerda.right() + 3., meio.top()), vec2(meio.width() * 0.13, meio.height()));
@@ -208,10 +212,12 @@ fn ficha(ui: &mut Ui, r: Rect, nome: &str, barra: Option<Barra>, e: &mut EstadoB
     let marcada = barra.is_some() && e.marcada == barra;
     let fundo = if marcada { c.destaque } else if resp.hovered() { c.veu } else { c.controle };
     let cor = if marcada { c.sobre_destaque } else { c.texto };
-    ui.painter().rect(r, c.raio(), fundo, if marcada { Stroke::new(1.5, c.destaque) } else { c.traco() }, egui::StrokeKind::Inside);
-    let mut job = egui::text::LayoutJob::simple_singleline(nome.to_string(), egui::FontId::proportional(10.5), cor);
+    let borda = if marcada { Stroke::new(1.5, c.destaque) } else if c.alto_contraste { Stroke::new(1., c.borda) } else { c.traco() };
+    ui.painter().rect(r, c.raio(), fundo, borda, egui::StrokeKind::Inside);
+    let mut job = egui::text::LayoutJob::simple_singleline(ui_a::esboco(nome).into_owned(), egui::FontId::proportional(12.), cor);
     job.wrap = egui::text::TextWrapping::truncate_at_width(r.width() - 6.);
     let g = ui.painter().layout_job(job);
+    let cortado = g.elided;
     ui.painter().galley(r.center() - g.size() / 2., g, cor);
     if let Some(b) = barra {
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, marcada, nome));
@@ -223,21 +229,21 @@ fn ficha(ui: &mut Ui, r: Rect, nome: &str, barra: Option<Barra>, e: &mut EstadoB
         if resp.drag_started() {
             egui::DragAndDrop::set_payload(ui.ctx(), b);
         }
-        resp.on_hover_text(nome).on_hover_cursor(egui::CursorIcon::Grab);
+        ui_a::dica_se_cortado(resp, cortado, nome).on_hover_cursor(egui::CursorIcon::Grab);
     } else {
-        resp.on_hover_text(nome);
+        let _ = ui_a::dica_se_cortado(resp, cortado, nome);
     }
 }
 
-/// Fichas empilhadas (bordas em pé) ou em fileira (topo e base); o que não cabe vira "+N".
+/// Fichas empilhadas (bordas em pé) ou em fileira (topo e base); o que não cabe vira "Mais N barras".
 fn fichas(ui: &mut Ui, area: Rect, deitadas: bool, barras: &[Barra], s: &Settings, e: &mut EstadoBarras) {
-    const ALTA: f32 = 17.;
+    const ALTA: f32 = 24.;
     let area = area.shrink(3.);
     let n = barras.len();
     if n == 0 {
         return;
     }
-    let cabem = if deitadas { (((area.width() + 3.) / 73.).floor() as usize).max(1) } else { (((area.height() + 3.) / (ALTA + 3.)).floor() as usize).max(1) };
+    let cabem = if deitadas { (((area.width() + 3.) / 99.).floor() as usize).max(1) } else { (((area.height() + 3.) / (ALTA + 3.)).floor() as usize).max(1) };
     let mostra = if n > cabem { cabem - 1 } else { n };
     let largura = if deitadas { ((area.width() + 3.) / mostra.max(1).max(n.min(cabem)) as f32 - 3.).min(120.) } else { area.width() };
     let lugar = |k: usize| {
@@ -255,7 +261,7 @@ fn fichas(ui: &mut Ui, area: Rect, deitadas: bool, barras: &[Barra], s: &Setting
         let resto: Vec<String> = barras[mostra..].iter().map(|b| s.nome_da_barra(*b)).collect();
         let c = ui_a::cores(ui);
         let r = lugar(mostra);
-        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, format!("+{}", n - mostra), egui::FontId::proportional(11.), c.fraco);
+        ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, tr("Mais {n} barras").replace("{n}", &(n - mostra).to_string()), egui::FontId::proportional(12.), c.fraco);
         ui.interact(r, egui::Id::unique(("mapa_resto", r.min.x as i32, r.min.y as i32)), Sense::hover()).on_hover_text(resto.join("\n"));
     }
 }
@@ -263,7 +269,7 @@ fn fichas(ui: &mut Ui, area: Rect, deitadas: bool, barras: &[Barra], s: &Setting
 fn mapa(ui: &mut Ui, s: &mut Settings, sketching: bool, e: &mut EstadoBarras) {
     let c = ui_a::cores(ui);
     let largura = ui.available_width();
-    let alto = if largura < 480. { 200. } else { 240. };
+    let alto = if largura < 480. { 240. } else { 300. };
     let (r, _) = ui.allocate_exact_size(vec2(largura, alto), Sense::hover());
     let z = zonas(r);
     ui.painter().rect(r, c.raio_cartao(), c.fundo, c.traco(), egui::StrokeKind::Inside);
@@ -273,9 +279,11 @@ fn mapa(ui: &mut Ui, s: &mut Settings, sketching: bool, e: &mut EstadoBarras) {
     for k in 0..6 {
         ui.painter().rect_filled(Rect::from_min_size(pos2(r.left() + 30. + k as f32 * 12., y - 3.), vec2(8., 6.)), 0., c.destaque.gamma_multiply(if k == 0 { 1. } else { 0.45 }));
     }
+    // alto contraste: o quadro de fora basta; contorno em cada zona só durante o arraste
+    let contorno = if c.alto_contraste { Stroke::NONE } else { c.traco() };
     for (area, rotulo) in [(z.arvore, "Árvore"), (z.vista, "Vista 3D")] {
-        ui.painter().rect(area, c.raio(), c.cartao, c.traco(), egui::StrokeKind::Inside);
-        let mut job = egui::text::LayoutJob::simple_singleline(tr(rotulo).to_string(), egui::FontId::proportional(11.), c.fraco);
+        ui.painter().rect(area, c.raio(), c.cartao, contorno, egui::StrokeKind::Inside);
+        let mut job = egui::text::LayoutJob::simple_singleline(tr(rotulo).to_string(), egui::FontId::proportional(12.), c.fraco);
         job.wrap = egui::text::TextWrapping::truncate_at_width(area.width() - 4.);
         let g = ui.painter().layout_job(job);
         ui.painter().galley(area.center() - g.size() / 2., g, c.fraco);
@@ -283,10 +291,10 @@ fn mapa(ui: &mut Ui, s: &mut Settings, sketching: bool, e: &mut EstadoBarras) {
     let visiveis = s.barras_da_bancada(sketching);
     for d in [Dock::Topo, Dock::Lateral, Dock::Direita, Dock::Baixo] {
         let area = zona_de(&z, d);
-        ui.painter().rect_stroke(area, c.raio(), c.traco(), egui::StrokeKind::Inside);
+        ui.painter().rect_stroke(area, c.raio(), contorno, egui::StrokeKind::Inside);
         let aqui: Vec<Barra> = visiveis.iter().copied().filter(|b| s.doca_da_barra(*b) == d).collect();
         if aqui.is_empty() {
-            ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, nome_do_lugar(d), egui::FontId::proportional(10.5), c.fraco);
+            ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, nome_do_lugar(d), egui::FontId::proportional(12.), c.fraco);
         }
         fichas(ui, area, matches!(d, Dock::Topo | Dock::Baixo), &aqui, s, e);
     }
@@ -294,7 +302,7 @@ fn mapa(ui: &mut Ui, s: &mut Settings, sketching: bool, e: &mut EstadoBarras) {
     let tela = ui.ctx().content_rect();
     for (k, b) in visiveis.iter().filter(|b| s.doca_da_barra(**b) == Dock::Flutuante).enumerate() {
         let p = s.canto_da_barra(*b).map(|p| vec2((p.x / tela.width()).clamp(0., 1.), (p.y / tela.height()).clamp(0., 1.))).unwrap_or(vec2(0.1, 0.1 + 0.1 * k as f32));
-        let tam = vec2(84., 17.);
+        let tam = vec2(96., 24.);
         let canto = z.vista.min + vec2(p.x * (z.vista.width() - tam.x).max(0.), p.y * (z.vista.height() - tam.y).max(0.));
         let nome = s.nome_da_barra(*b);
         ficha(ui, Rect::from_min_size(canto, tam), &nome, Some(*b), e, egui::Id::unique(("mapa_barra", nome.as_str())));
@@ -306,8 +314,8 @@ fn mapa(ui: &mut Ui, s: &mut Settings, sketching: bool, e: &mut EstadoBarras) {
             ui.label(egui::RichText::new(tr("Ocultas:")).size(12.).color(c.fraco));
             for b in &ocultas {
                 let nome = s.nome_da_barra(*b);
-                let l = ui.painter().layout_no_wrap(nome.clone(), egui::FontId::proportional(10.5), c.texto).size().x;
-                let (q, _) = ui.allocate_exact_size(vec2((l + 14.).min(150.), 20.), Sense::hover());
+                let l = ui.painter().layout_no_wrap(nome.clone(), egui::FontId::proportional(12.), c.texto).size().x;
+                let (q, _) = ui.allocate_exact_size(vec2((l + 14.).min(170.), 24.), Sense::hover());
                 ficha(ui, q, &nome, Some(*b), e, egui::Id::unique(("mapa_oculta", nome.as_str())));
             }
         });
