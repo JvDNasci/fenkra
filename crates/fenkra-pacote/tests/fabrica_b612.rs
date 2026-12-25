@@ -7,7 +7,7 @@ use fenkra_core::sketch::Curve;
 use fenkra_core::*;
 use fenkra_desenho::{Drawing, Format, Source};
 use fenkra_montagem::{Assembly, NodeKind, Placement};
-use fenkra_pacote::fabrica::{conferir, do_projeto, exige_confirmacao, gerar, gravar, nome_por_regra, regra_invalida, Grau, OpcoesFabrica, REGRA};
+use fenkra_pacote::fabrica::{conferir, de_documentos, do_projeto, PecaFabrica, COM_ERRO, COMPRIMENTO_ERRADO, exige_confirmacao, gerar, gravar, nome_por_regra, regra_invalida, Grau, OpcoesFabrica, REGRA};
 use fenkra_project::pacote::ler_zip;
 use fenkra_project::Project;
 use fenkra_solidos::{recompute, Status};
@@ -185,9 +185,20 @@ fn projeto_com_duas_chapas_e_um_quadro() {
         let (_, b) = arquivo(&z, "step/", &pn[i]);
         perto(volume_do_step(b), v, 1., "volume do STEP");
     }
-    // um PDF por peça
-    for i in 0..3 {
-        assert!(arquivo(&z, "pdf/", &pn[i]).1.starts_with(b"%PDF"));
+    // um PDF por peça, conferido por dentro: páginas, medidas principais e material no carimbo.
+    // O suporte sai do desenho do projeto (sem cotas); os outros, do automático cotado.
+    for (i, medidas) in [(0, vec![]), (1, vec!["200", "120"]), (2, vec![])] {
+        let (n, b) = arquivo(&z, "pdf/", &pn[i]);
+        let (paginas, textos) = ler_pdf(b);
+        println!("{n}: {paginas} pagina(s), textos {textos:?}");
+        assert_eq!(paginas, 1, "{n}");
+        for m in medidas {
+            assert!(textos.iter().any(|t| t == m), "{n}: falta a medida {m} em {textos:?}");
+        }
+        if i < 2 {
+            assert!(textos.iter().any(|t| t == "Aço 1020"), "{n}: falta o material em {textos:?}");
+        }
+        assert!(!textos.iter().any(|t| t.contains("INCOMPLETO")), "{n}");
     }
     // NC1: dois itens (600 e 400 pelo eixo, ponta longa 640 e 440), dois de cada
     let nc: Vec<_> = z.iter().filter(|(n, _)| n.starts_with("nc1/")).collect();
@@ -213,10 +224,17 @@ fn projeto_com_duas_chapas_e_um_quadro() {
     assert!(corte.contains(";chapa;;2;144.52;50;;Aço 1020;2"), "{corte}");
     assert_eq!(corte.lines().filter(|l| l.contains(";perfil;")).count(), 2, "{corte}");
 
-    // pasta em vez de ZIP
+    // pasta em vez de ZIP: os mesmos arquivos, byte a byte
     let pasta = dir.join("fabrica/pasta");
     gravar(&pacote, &pasta).unwrap();
-    assert!(pasta.join("listas/lista_de_corte.csv").is_file() && pasta.join("manifesto.json").is_file());
+    for (n, b) in &z {
+        assert_eq!(&std::fs::read(pasta.join(n)).unwrap(), b, "{n}");
+    }
+    let mut na_pasta = 0;
+    for e in std::fs::read_dir(&pasta).unwrap().flatten() {
+        na_pasta += if e.path().is_dir() { std::fs::read_dir(e.path()).unwrap().count() } else { 1 };
+    }
+    assert_eq!(na_pasta, z.len());
 
     // falta de dado avisa antes de gerar: material vazio e peça sem revisão
     let mut sem = chapa("Sem material", "1", [50., 50.], None);
@@ -234,4 +252,61 @@ fn projeto_com_duas_chapas_e_um_quadro() {
     c.cancelar();
     assert!(gerar(&origem, &o, &c).is_err());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Quantidade de páginas e os textos escritos (WinAnsi = Latin-1) de um PDF do programa.
+fn ler_pdf(b: &[u8]) -> (usize, Vec<String>) {
+    let t: String = b.iter().map(|&c| c as char).collect();
+    let paginas = t.split("/Count ").nth(1).and_then(|x| x.split_whitespace().next()).and_then(|x| x.parse().ok()).unwrap();
+    let textos = t.lines().filter_map(|l| l.strip_suffix(") Tj ET")).filter_map(|l| l.split_once(" Tm (").map(|x| x.1.replace('\\', ""))).collect();
+    (paginas, textos)
+}
+
+/// Comando em erro: os arquivos só saem marcados; corte posterior no membro: o NC1 não sai.
+#[test]
+fn comando_com_erro_marca_incompleto_e_nc1_errado_nao_sai() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let corte = |d: &mut Document, prof: &str| {
+        let sk = retangulo(d, [50., 50.], None);
+        d.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind(s(prof)), reverse: false, taper: s("0"), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+    };
+    let mut ruim = chapa("Com erro", "2", [100., 80.], None);
+    corte(&mut ruim, "nao_existe");
+    let o = OpcoesFabrica::default();
+    let origem = de_documentos("Erro", vec![PecaFabrica::solta(ruim, 1)]);
+    let l = conferir(&origem, &o, &Controle::novo()).unwrap();
+    assert!(l.iter().any(|x| x.motivo == COM_ERRO && x.grau == Grau::Falta), "{l:?}");
+    let p = gerar(&origem, &o, &Controle::novo()).unwrap();
+    for (n, _) in p.arquivos.iter().filter(|(n, _)| !n.starts_with("listas/") && n != "manifesto.json") {
+        assert!(n.rsplit_once('.').unwrap().0.ends_with("_INCOMPLETO"), "{n}");
+    }
+    let (paginas, textos) = ler_pdf(arquivo(&p.arquivos, "pdf/", "INCOMPLETO").1);
+    assert_eq!(paginas, 1);
+    assert!(textos.iter().any(|t| t == "INCOMPLETO") && textos.iter().any(|t| t.starts_with("INCOMPLETO: ")), "{textos:?}");
+    let m: serde_json::Value = serde_json::from_slice(&p.arquivos[0].1).unwrap();
+    assert_eq!(m["incompletos"][0]["peca"], "Com erro", "{m}");
+
+    // membro reto de 1000 em pé; um corte posterior tira 100 mm de baixo: o sólido final tem 900,
+    // o comando de membro ainda diz 1000
+    let mut q = Document::new("Pe cortado");
+    let caminho = CurveRef::Ref(q.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([0., 0., 0.]), b: PointRef::Fixed([0., 0., 1000.]), start: s("0"), end: s("0") }));
+    q.add_feature(FeatureKind::StructMember(StructMember { paths: vec![caminho], family: s("Tubo quadrado"), designation: s("TQ 40x3"), kind: SectionKind::TuboQuadrado, dims: vec![s("40"), s("3")], anchor: 0, angle: s("0"), off_x: s("0"), off_y: s("0"), ext1: s("0"), ext2: s("0"), corner: CornerMode::Nenhum, gap: s("0"), joints: vec![], material: String::new(), mirror: false, tube_bend: None, fit: Default::default() }));
+    // o retângulo vai de 0 a 50 e o tubo de -20 a 20: desloca o corte para pegar a seção toda
+    let mut data = SketchData::default();
+    let mut al = || q.alloc();
+    data.add_rect(&mut al, [-50., -50.], [50., 50.], false);
+    let sk = q.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
+    q.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind(s("100")), reverse: false, taper: s("0"), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+    let r = recompute(&q);
+    assert!(r.status.values().all(|s| matches!(s, Status::Ok)), "{:?}", r.status);
+    let origem = de_documentos("Corte", vec![PecaFabrica::solta(q, 1)]);
+    let l = conferir(&origem, &o, &Controle::novo()).unwrap();
+    let x = l.iter().find(|x| x.motivo == COMPRIMENTO_ERRADO).unwrap_or_else(|| panic!("{l:?}"));
+    assert_eq!(x.grau, Grau::Impede);
+    println!("corte posterior: {}", x.detalhe);
+    assert!(x.detalhe.contains("NC1 1000.00 mm, sólido 900.00 mm"), "{}", x.detalhe);
+    let p = gerar(&origem, &o, &Controle::novo()).unwrap();
+    assert!(!p.arquivos.iter().any(|(n, _)| n.starts_with("nc1/")));
 }

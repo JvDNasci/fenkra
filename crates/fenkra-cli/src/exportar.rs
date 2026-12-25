@@ -59,6 +59,9 @@ fn gravar_em(temp: &Path, arquivo: &str, c: &Conteudo, ext: &str, versao: Versao
             if pecas.is_empty() {
                 return Err(ErroApi::novo("formato", "NC1 é a linguagem de máquina de perfil de aço: esta peça não tem membro estrutural (crie com adicionar tipo=membro)"));
             }
+            if let Some(p) = pecas.iter().find(|p| p.impede.is_some()) {
+                return Err(ErroApi::novo("comprimento", format!("item {}: o comprimento não bate com o sólido ({})", p.item, p.impede.as_deref().unwrap_or_default())));
+            }
             let tronco = base.file_stem().and_then(|n| n.to_str()).unwrap_or("item");
             let pasta_rel = base.parent().filter(|p| !p.as_os_str().is_empty()).map(|p| format!("{}/", p.to_string_lossy().replace('\\', "/"))).unwrap_or_default();
             let mut feitos = vec![];

@@ -205,3 +205,56 @@ fn entalhe_de_perfil_i_vira_contorno_ak() {
     assert_eq!(ak, 7 + 5 + 5, "{t}");
     assert!(t.contains("  v       0.00u       0.00"), "{t}");
 }
+
+/// B612: o comprimento do NC1 é o do sólido final do membro, medido no eixo, nos quatro casos.
+#[test]
+fn comprimento_do_nc1_e_o_do_solido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let tq = |d: &mut Document, paths, corner| {
+        d.add_feature(FeatureKind::StructMember(membro(paths, "Tubo quadrado", "40x3", SectionKind::TuboQuadrado, &["40", "3"], corner)));
+    };
+    let conferir = |caso: &str, d: &Document, esperados: &[f64]| {
+        let r = recompute(d);
+        assert!(r.status.values().all(|s| *s == Status::Ok), "{caso}: {:?}", r.status);
+        let pecas = pecas_nc(d);
+        let mut lidos = vec![];
+        for p in pecas.iter().filter(|p| p.kind == SectionKind::TuboQuadrado) {
+            let (a, b) = extensao_no_eixo(&p.forma).unwrap();
+            let t = nc1(p, "p", "p");
+            let no_arquivo: f64 = t.lines().filter(|l| l.starts_with("  ")).nth(8).unwrap().trim().parse().unwrap();
+            println!("{caso}: sólido {:.2} mm, NC1 {no_arquivo:.2} mm", b - a);
+            assert!((no_arquivo - (b - a)).abs() < 0.1 && p.impede.is_none(), "{caso}: {:?}", p.impede);
+            lidos.push(no_arquivo);
+        }
+        lidos.sort_by(f64::total_cmp);
+        assert_eq!(lidos.len(), esperados.len(), "{caso}: {lidos:?}");
+        for (l, e) in lidos.iter().zip(esperados) {
+            assert!((l - e).abs() < 0.1, "{caso}: {l} (esperado {e})");
+        }
+    };
+    // meia-esquadria: L de 600 + 600 pelo eixo; a ponta longa passa meia seção do nó: 600 + 40/2 = 620
+    let mut d = Document::new("Esquadria");
+    let paths = vec![linha(&mut d, [0., 0., 0.], [600., 0., 0.]), linha(&mut d, [600., 0., 0.], [600., 600., 0.])];
+    tq(&mut d, paths, CornerMode::MeiaEsquadria);
+    conferir("meia-esquadria", &d, &[620.]);
+    // aparado: o primeiro vai até a face de fora (600 + 20 = 620) e o segundo para nele (600 - 20 = 580)
+    let mut d = Document::new("Aparado");
+    let paths = vec![linha(&mut d, [0., 0., 0.], [600., 0., 0.]), linha(&mut d, [600., 0., 0.], [600., 600., 0.])];
+    tq(&mut d, paths, CornerMode::Aparar);
+    conferir("aparado", &d, &[580., 620.]);
+    // boca de lobo: travessa nó a nó 800 entre tubos redondos de R = 30,15; a sela entra menos nas
+    // bordas de fora da seção (y = ±20): x = sqrt(30,15² - 20²) = 22,56, e a peça mede 800 - 2 × 22,56 = 754,89
+    let mut d = Document::new("Sela");
+    let montantes = vec![linha(&mut d, [0., 0., 0.], [0., 0., 600.]), linha(&mut d, [800., 0., 0.], [800., 0., 600.])];
+    d.add_feature(FeatureKind::StructMember(membro(montantes, "Tubo redondo", "60,3x3,6", SectionKind::TuboRedondo, &["60.3", "3.6"], CornerMode::Nenhum)));
+    let t = vec![linha(&mut d, [0., 0., 300.], [800., 0., 300.])];
+    tq(&mut d, t, CornerMode::Encaixe);
+    conferir("boca de lobo", &d, &[800. - 2. * (30.15f64 * 30.15 - 400.).sqrt()]);
+    // reto, sem canto: o próprio comprimento da linha
+    let mut d = Document::new("Reto");
+    let t = vec![linha(&mut d, [0., 0., 0.], [1000., 0., 0.])];
+    tq(&mut d, t, CornerMode::Nenhum);
+    conferir("reto", &d, &[1000.]);
+}

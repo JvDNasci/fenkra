@@ -90,6 +90,47 @@ pub struct PecaNc {
     pub faltas: Vec<String>,
     /// sólido cortado no referencial local
     pub forma: Shape,
+    /// o comprimento não bate com o sólido final de algum membro do item: o arquivo não pode sair
+    pub impede: Option<String>,
+    /// tubo dobrado: `comprimento` é o da barra reta, antes das dobras
+    pub dobrado: bool,
+}
+
+/// Maior diferença aceita entre o comprimento do NC1 e o sólido (mm).
+pub const TOLERANCIA_COMPRIMENTO: f64 = 0.1;
+
+/// Início e fim do sólido ao longo do eixo (Z local), pelos vértices de uma malha fina: a caixa do
+/// OpenCASCADE vem folgada pela tolerância.
+pub fn extensao_no_eixo(sh: &Shape) -> Option<(f64, f64)> {
+    caixa_justa(sh).map(|(lo, hi)| (lo[2], hi[2]))
+}
+
+/// Confere cada membro contra o sólido final da peça (cortes feitos por comandos posteriores não
+/// passam pelo comando de membro). Devolve o motivo por item divergente.
+fn conferir_comprimentos(doc: &Document, pecas: &mut [PecaNc], grupos: &[StructGroup]) {
+    let Some(final_) = crate::final_shape(doc) else { return };
+    let membros = crate::structural_members(doc);
+    for (p, g) in pecas.iter_mut().filter_map(|p| grupos.iter().find(|g| g.item == p.item).map(|g| (p, g))) {
+        // tubo dobrado: o comprimento é o desenvolvido, que não é a extensão do sólido
+        if p.dobrado {
+            continue;
+        }
+        for r in &g.members {
+            let Some(m) = membros.iter().find(|m| m.feature == r.feature && m.index == r.index) else { continue };
+            let real = crate::to_local(&final_, &m.frame)
+                .ok()
+                .and_then(|f| m.shape.boolean(&f, fenkra_kernel::Bool::Common).ok())
+                .and_then(|c| extensao_no_eixo(&c))
+                .map(|(a, b)| b - a);
+            let motivo = match real {
+                Some(x) if (x - p.comprimento).abs() <= TOLERANCIA_COMPRIMENTO => continue,
+                Some(x) => format!("NC1 {:.2} mm, sólido {x:.2} mm", p.comprimento),
+                None => "não deu para medir o sólido final do membro".into(),
+            };
+            p.impede = Some(motivo);
+            break;
+        }
+    }
 }
 
 /// Normal externa média de cada ponta plana (referencial local, Z ao longo da barra).
@@ -226,7 +267,7 @@ fn furos(sh: &Shape, kind: SectionKind, raio: f64, faltas: &mut Vec<String>) -> 
 
 /// Caixa envolvente pelos vértices da malha: justa nas faces planas, ao contrário de `bbox`.
 fn caixa_justa(sh: &Shape) -> Option<(V3, V3)> {
-    let mesh = sh.mesh_angle(0.2, 0.2).ok()?;
+    let mesh = sh.mesh_angle(0.02, 0.05).ok()?;
     let mut lo = [f64::MAX; 3];
     let mut hi = [f64::MIN; 3];
     for v in mesh.positions.chunks(3) {
@@ -559,9 +600,14 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             quantidade: g.members.len(),
             kind: m.kind,
             dims,
-            // B612: o comprimento do DSTV é o da serra. A meia-esquadria passa do nó (ponta longa),
-            // e o comprimento pelo eixo cortaria a barra curta; só o tubo dobrado leva o desenvolvido
-            comprimento: linha.map(|r| if r.tubo.is_some() { r.length } else { r.length.max(r.long) }).unwrap_or(g.signature.length_mm()),
+            // B612: o comprimento do DSTV é o da serra, medido no sólido do membro (meia-esquadria,
+            // aparo e boca de lobo incluídos); só o tubo dobrado leva o desenvolvido
+            comprimento: match linha.filter(|r| r.tubo.is_some()) {
+                Some(r) => r.length,
+                None => extensao_no_eixo(&g.shape).map_or(g.signature.length_mm(), |(a, b)| b - a),
+            },
+            impede: None,
+            dobrado: linha.is_some_and(|r| r.tubo.is_some()),
             kg_m,
             pintura_m,
             cortes,
@@ -571,6 +617,7 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             forma: g.shape.clone(),
         });
     }
+    conferir_comprimentos(doc, &mut out, &grupos);
     out
 }
 
@@ -665,6 +712,9 @@ pub fn gravar_saidas(doc: &Document, pasta: &std::path::Path) -> Result<Vec<std:
     let pecas = pecas_nc(doc);
     if pecas.is_empty() {
         return Err("a peça não tem membros estruturais calculados".into());
+    }
+    if let Some(p) = pecas.iter().find(|p| p.impede.is_some()) {
+        return Err(format!("item {}: o comprimento não bate com o sólido ({})", p.item, p.impede.as_deref().unwrap_or_default()));
     }
     std::fs::create_dir_all(pasta).map_err(|e| e.to_string())?;
     let mut out = vec![];

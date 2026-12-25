@@ -24,6 +24,7 @@ use crate::liberacao::{csv, escolher_pecas, seguro, step_de};
 use fenkra_core::trabalho::Controle;
 use fenkra_core::{Document, PartType};
 use fenkra_desenho::detalhar::{detalhar, Pedido, Vista};
+use fenkra_desenho::layout::{Align, Item, Prim};
 use fenkra_desenho::source::Models;
 use fenkra_desenho::{Drawing, Source, TableKind, TitleStyle};
 use fenkra_montagem::bom::{bom, BomLevel};
@@ -129,6 +130,10 @@ pub fn exige_confirmacao(l: &[Pendencia]) -> bool {
 }
 
 pub const SEM_LIBERADA: &str = "nenhuma peça liberada no projeto";
+/// Motivo de quem sai marcado [`INCOMPLETO`] se a pessoa confirmar.
+pub const COM_ERRO: &str = "comando com erro: o arquivo sai marcado INCOMPLETO, sem esse comando";
+pub const INCOMPLETO: &str = "INCOMPLETO";
+pub const COMPRIMENTO_ERRADO: &str = "o comprimento do NC1 não bate com o sólido: o NC1 não sai";
 
 fn canonico(p: &Path) -> PathBuf {
     std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
@@ -341,8 +346,11 @@ fn examinar(p: &PecaFabrica, o: &OpcoesFabrica) -> Exame {
         falta(Grau::Impede, "parâmetro inválido", e.clone());
     }
     for f in &p.doc.features {
-        if let Some(Status::Error(m)) = r.status.get(&f.id) {
-            falta(Grau::Falta, "comando com erro: os arquivos saem sem ele", format!("{}: {m}", f.name));
+        match r.status.get(&f.id) {
+            Some(Status::Error(m)) => falta(Grau::Falta, COM_ERRO, format!("{}: {m}", f.name)),
+            // membro em que só parte das linhas gerou sólido
+            Some(Status::Warning(m)) if m.contains(fenkra_solidos::MEMBRO_FALHOU) => falta(Grau::Falta, COM_ERRO, format!("{}: {m}", f.name)),
+            _ => {}
         }
     }
     let tem_solido = fenkra_solidos::final_shape(&p.doc).is_some_and(|s| s.mass().volume > 1e-9);
@@ -361,6 +369,9 @@ fn examinar(p: &PecaFabrica, o: &OpcoesFabrica) -> Exame {
     let perfis = fenkra_solidos::st_dstv::pecas_nc(&p.doc);
     if o.nc1 {
         for x in &perfis {
+            if let Some(m) = &x.impede {
+                falta(Grau::Impede, COMPRIMENTO_ERRADO, format!("item {}: {m}", x.item));
+            }
             for f in &x.faltas {
                 falta(Grau::Falta, "o NC1 não descreve um detalhe do perfil", format!("item {}: {f}", x.item));
             }
@@ -411,8 +422,29 @@ impl Drop for Temporaria {
     }
 }
 
-fn pdf_do_desenho(d: &Drawing, m: &mut Models) -> Result<Vec<u8>, String> {
-    let paginas: Vec<_> = d.sheets.iter().map(|s| (s.size(), fenkra_desenho::layout::sheet_impressa(d, s.id, m))).collect();
+/// Aviso em vermelho no alto e atravessado na folha: a peça tem comando com erro.
+fn carimbar_incompleto(tam: [f64; 2], itens: &mut Vec<Item>, motivo: &str) {
+    let curto: String = motivo.chars().take(100).collect();
+    for (pos, text, size, angle) in [
+        ([tam[0] / 2., tam[1] - 7.], format!("{INCOMPLETO}: {curto}. Não fabricar sem conferir."), 4., 0.),
+        ([tam[0] / 2., tam[1] / 2.], INCOMPLETO.to_string(), 22., 30.),
+    ] {
+        itens.push(Item { owner: None, prim: Prim::Text { pos, text, size, angle, align: Align::Center }, color: Some([200, 0, 0]), width: None, bold: true, alert: false, camada: None });
+    }
+}
+
+fn pdf_do_desenho(d: &Drawing, m: &mut Models, incompleto: Option<&str>) -> Result<Vec<u8>, String> {
+    let paginas: Vec<_> = d
+        .sheets
+        .iter()
+        .map(|s| {
+            let mut itens = fenkra_desenho::layout::sheet_impressa(d, s.id, m);
+            if let Some(motivo) = incompleto {
+                carimbar_incompleto(s.size(), &mut itens, motivo);
+            }
+            (s.size(), itens)
+        })
+        .collect();
     if paginas.is_empty() {
         return Err("desenho sem folhas".into());
     }
@@ -421,7 +453,7 @@ fn pdf_do_desenho(d: &Drawing, m: &mut Models) -> Result<Vec<u8>, String> {
 
 /// Desenho feito na hora para a peça sem desenho no projeto: três vistas e isométrica cotadas, a
 /// planificada e a tabela de dobras na chapa, a lista de corte no quadro.
-fn desenho_automatico(p: &PecaFabrica, fonte: &Source) -> Result<Vec<u8>, String> {
+fn desenho_automatico(p: &PecaFabrica, fonte: &Source, incompleto: Option<&str>) -> Result<Vec<u8>, String> {
     let mut pedido = Pedido {
         nome: if p.codigo.is_empty() { p.nome.clone() } else { format!("{} {}", p.codigo, p.nome) },
         vistas: vec![Vista::Frente, Vista::Superior, Vista::Lateral, Vista::Isometrica],
@@ -439,7 +471,7 @@ fn desenho_automatico(p: &PecaFabrica, fonte: &Source) -> Result<Vec<u8>, String
     }
     let mut m = Models::new(None);
     let det = detalhar(fonte, &mut m, &pedido)?;
-    pdf_do_desenho(&det.desenho, &mut m)
+    pdf_do_desenho(&det.desenho, &mut m, incompleto)
 }
 
 #[derive(Clone, Debug)]
@@ -455,7 +487,8 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
     if let Some(c) = regra_invalida(&o.regra) {
         return Err(format!("a regra de nome tem um campo que não existe: {c} (use {{codigo}}, {{nome}}, {{rev}}, {{esp}}, {{material}}, {{qtd}})"));
     }
-    ctl.definir_total((origem.pecas.len() + origem.desenhos.len()) as u32);
+    // duas passadas pelas peças: conferir e gravar
+    ctl.definir_total((2 * origem.pecas.len() + origem.desenhos.len()) as u32);
     let temp = Temporaria::nova()?;
     let mut nomes = Nomes { regra: &o.regra, usados: HashSet::new() };
     let mut arquivos: Vec<(String, Vec<u8>)> = vec![];
@@ -464,10 +497,28 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
     // peças que já têm PDF saído de um desenho do projeto
     let mut com_pdf = vec![false; origem.pecas.len()];
     let fontes: Vec<Option<Source>> = origem.pecas.iter().enumerate().map(|(i, p)| temp.peca(i, p).ok()).collect();
+    // os exames vêm antes dos nomes: peça com comando em erro leva INCOMPLETO no nome
+    let mut exames = vec![];
+    for p in &origem.pecas {
+        if ctl.cancelado() {
+            return Err(crate::CANCELADO.into());
+        }
+        exames.push(examinar(p, o));
+        ctl.avancar();
+    }
+    let incompletos: Vec<Option<String>> = exames
+        .iter()
+        .map(|e| {
+            let m: Vec<&str> = e.pendencias.iter().filter(|x| x.motivo == COM_ERRO).map(|x| x.detalhe.as_str()).collect();
+            (!m.is_empty()).then(|| m.join("; "))
+        })
+        .collect();
+    let marcar = |nome: String, sim: bool| if sim && !nome.ends_with(INCOMPLETO) { format!("{nome}_{INCOMPLETO}") } else { nome };
     let bases: Vec<String> = origem
         .pecas
         .iter()
-        .map(|p| nomes.peca(p, &p.codigo, &espessura_de(&p.doc).map(|e| format!("{}mm", numero(e))).unwrap_or_default(), &material_de(&p.doc), p.quantidade))
+        .zip(&incompletos)
+        .map(|(p, i)| marcar(nomes.peca(p, &p.codigo, &espessura_de(&p.doc).map(|e| format!("{}mm", numero(e))).unwrap_or_default(), &material_de(&p.doc), p.quantidade), i.is_some()))
         .collect();
 
     // desenhos do projeto: o da peça leva o nome da peça e é desenhado sobre a revisão do pacote
@@ -514,9 +565,11 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
         copia.views.iter_mut().for_each(|v| trocar(&mut v.source));
         copia.tables.iter_mut().for_each(|t| trocar(&mut t.source));
         let mut m = Models::new(Some(dir.to_path_buf()));
-        match pdf_do_desenho(&copia, &mut m) {
+        let aviso: Vec<&str> = meus.iter().filter_map(|&i| incompletos[i].as_deref()).collect();
+        let aviso = (!aviso.is_empty()).then(|| aviso.join("; "));
+        match pdf_do_desenho(&copia, &mut m, aviso.as_deref()) {
             Ok(b) => {
-                let base = meus.first().map_or(stem.clone(), |&i| bases[i].clone());
+                let base = marcar(meus.first().map_or(stem.clone(), |&i| bases[i].clone()), aviso.is_some());
                 arquivos.push((nomes.caminho("pdf", &base, "pdf"), b));
                 meus.iter().for_each(|&i| com_pdf[i] = true);
             }
@@ -525,16 +578,16 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
     }
 
     let mut corte = vec![];
-    for (i, p) in origem.pecas.iter().enumerate() {
+    for (i, (p, ex)) in origem.pecas.iter().zip(exames).enumerate() {
         if ctl.cancelado() {
             return Err(crate::CANCELADO.into());
         }
-        let ex = examinar(p, o);
         pendencias.extend(ex.pendencias);
         let base = &bases[i];
         let material = material_de(&p.doc);
         let esp = espessura_de(&p.doc);
         let codigo = if p.codigo.is_empty() { &p.nome } else { &p.codigo };
+        let incompleto = incompletos[i].as_deref();
         let mut meus: Vec<String> = arquivos.iter().filter(|(n, _)| com_pdf[i] && n.starts_with(&format!("pdf/{base}."))).map(|(n, _)| n.clone()).collect();
         if ex.tem_solido {
             if o.step {
@@ -548,7 +601,7 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
                 }
             }
             if o.pdf && !com_pdf[i] {
-                match fontes[i].as_ref().ok_or_else(|| "pasta temporária".to_string()).and_then(|f| desenho_automatico(p, f)) {
+                match fontes[i].as_ref().ok_or_else(|| "pasta temporária".to_string()).and_then(|f| desenho_automatico(p, f, incompleto)) {
                     Ok(b) => {
                         let n = nomes.caminho("pdf", base, "pdf");
                         meus.push(n.clone());
@@ -580,8 +633,8 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
                 let mut x = x.clone();
                 x.quantidade *= p.quantidade;
                 let designacao = x.designacao.clone();
-                if o.nc1 {
-                    let nome = nomes.peca(p, &format!("{codigo}-i{:02}", x.item), &designacao, &x.material, x.quantidade);
+                if o.nc1 && x.impede.is_none() {
+                    let nome = marcar(nomes.peca(p, &format!("{codigo}-i{:02}", x.item), &designacao, &x.material, x.quantidade), incompleto.is_some());
                     let n = nomes.caminho("nc1", &nome, "nc1");
                     meus.push(n.clone());
                     arquivos.push((n, fenkra_solidos::st_dstv::nc1(&x, &origem.titulo, codigo).into_bytes()));
@@ -591,7 +644,7 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
                     "perfil".into(),
                     format!("{} {designacao}", x.item),
                     String::new(),
-                    numero(x.comprimento),
+                    if x.impede.is_some() { "CONFERIR".into() } else { numero(x.comprimento) },
                     String::new(),
                     format!("{}/{}", numero(x.cortes[0].abs().max(x.cortes[2].abs())), numero(x.cortes[1].abs().max(x.cortes[3].abs()))),
                     x.material.clone(),
@@ -636,6 +689,7 @@ pub fn gerar(origem: &Origem, o: &OpcoesFabrica, ctl: &Controle) -> Result<Pacot
         "regra": o.regra,
         "arquivos": arquivos.iter().map(|(n, b)| json!({"nome": n, "bytes": b.len(), "blake3": blake3::hash(b).to_hex().to_string()})).collect::<Vec<_>>(),
         "pendencias": pendencias.iter().map(Pendencia::texto).collect::<Vec<_>>(),
+        "incompletos": pendencias.iter().filter(|x| x.motivo == COM_ERRO).map(|x| json!({"peca": x.peca, "motivo": x.detalhe})).collect::<Vec<_>>(),
     });
     arquivos.insert(0, ("manifesto.json".into(), serde_json::to_vec_pretty(&manifesto).map_err(|e| e.to_string())?));
     Ok(Pacote { arquivos, pendencias })
