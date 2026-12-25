@@ -625,31 +625,34 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 }
             });
             crate::inverter::botao(ui, &mut fl.flip);
-            section(ui, "Avançado");
-            // os recuos só valem na aba de aresta: no laço a extensão lateral faz esse papel
-            expr(ui, "Recuo início", &mut fl.off1, vars, "mm");
-            expr(ui, "Recuo fim", &mut fl.off2, vars, "mm");
-            crate::editor::check(ui, &mut fl.miter, "pontas em meia-esquadria (45°) para a aba vizinha");
-            crate::editor::check(ui, &mut fl.min_gap, "recuo mínimo para aba vizinha (0,0001)").on_hover_text(tr("abas em arestas vizinhas sem recuo: planifica sem sobrepor"));
-            let mut rel = fl.relief.is_some();
-            ui.horizontal(|ui| {
-                if crate::editor::check(ui, &mut rel, "alívio de canto nas pontas recuadas").changed() {
-                    fl.relief = rel.then(|| "2".to_string());
-                }
-                // cadeado: alívio próprio da aba no lugar do alívio padrão do estilo (B283)
-                if crate::chapa_estilo_ui::cadeado_comando(ui, doc, fl.relief.is_some()) {
-                    fl.relief = None;
-                }
-            });
-            if let Some(w) = &mut fl.relief {
-                expr(ui, "Largura do alívio", w, vars, "mm");
-                ui.horizontal_wrapped(|ui| {
-                    ui.label(tr("Tipo"));
-                    for (k, n) in [(0u8, "retangular"), (1, "redondo"), (2, "rasgo")] {
-                        ui.selectable_value(&mut fl.relief_kind, k, tr(n));
+            // B601: opção rara, recolhida; abre sozinha quando a aba já a usa
+            let usado = fl.miter || [&fl.off1, &fl.off2].iter().any(|v| !matches!(v.trim(), "" | "0"));
+            egui::CollapsingHeader::new(tr("Avançado")).id_salt("aba_avancado").default_open(usado).show(ui, |ui| {
+                // os recuos só valem na aba de aresta: no laço a extensão lateral faz esse papel
+                expr(ui, "Recuo início", &mut fl.off1, vars, "mm");
+                expr(ui, "Recuo fim", &mut fl.off2, vars, "mm");
+                crate::editor::check(ui, &mut fl.miter, "pontas em meia-esquadria (45°) para a aba vizinha");
+                crate::editor::check(ui, &mut fl.min_gap, "recuo mínimo para aba vizinha (0,0001)").on_hover_text(tr("abas em arestas vizinhas sem recuo: planifica sem sobrepor"));
+                let mut rel = fl.relief.is_some();
+                ui.horizontal(|ui| {
+                    if crate::editor::check(ui, &mut rel, "alívio de canto nas pontas recuadas").changed() {
+                        fl.relief = rel.then(|| "2".to_string());
+                    }
+                    // cadeado: alívio próprio da aba no lugar do alívio padrão do estilo (B283)
+                    if crate::chapa_estilo_ui::cadeado_comando(ui, doc, fl.relief.is_some()) {
+                        fl.relief = None;
                     }
                 });
-            }
+                if let Some(w) = &mut fl.relief {
+                    expr(ui, "Largura do alívio", w, vars, "mm");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(tr("Tipo"));
+                        for (k, n) in [(0u8, "retangular"), (1, "redondo"), (2, "rasgo")] {
+                            ui.selectable_value(&mut fl.relief_kind, k, tr(n));
+                        }
+                    });
+                }
+            });
         }
         FeatureKind::SmFlangeLoop(lp) => crate::chapa_laco_ui::painel(ui, doc, lp, vars),
         FeatureKind::SmHem(h) => {

@@ -356,11 +356,7 @@ fn linha_overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
                 }
             }
         }
-        let g = painter.layout_no_wrap(dica.to_string(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), ui.visuals().text_color());
-        let r = Rect::from_center_size(rect.center_top() + egui::vec2(0., 40.), g.size() + egui::vec2(16., 8.));
-        painter.rect_filled(r, 4., ui.visuals().extreme_bg_color);
-        painter.rect_stroke(r, 4., Stroke::new(1., normal_cor), egui::StrokeKind::Inside);
-        painter.galley(r.min + egui::vec2(8., 4.), g, ui.visuals().text_color());
+        crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, dica.to_string(), Some(normal_cor));
         ui.ctx().data_mut(|d| d.insert_temp(chave, est));
         return false;
     }

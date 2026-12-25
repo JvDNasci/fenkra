@@ -140,7 +140,7 @@ pub fn atender(app: &mut App, ui: &egui::Ui, rect: Rect, id: Id) {
         Pedido::Borda { aresta: None, .. } => "Clique na aresta do modelo que a borda da forma vai seguir. Esc desiste.",
         Pedido::Borda { .. } => "Clique na face vizinha, a que a forma continua. Esc desiste.",
     };
-    ui.painter_at(rect).text(rect.center_top() + egui::vec2(0., 34.), egui::Align2::CENTER_TOP, tr(dica), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), ui.visuals().text_color());
+    crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr(dica), None);
     let Some(p) = app.picks.last().copied() else { return };
     app.picks.clear();
     let sel = gaiola(app, id).map_or(vec![], |g| fe::nos_de(g, &app.forma.sel));

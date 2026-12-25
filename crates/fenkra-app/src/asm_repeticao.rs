@@ -424,8 +424,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let pronto = e.pronto();
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
         ui.horizontal(|ui| {
-            ok = ui.add_enabled(pronto, egui::Button::new(RichText::new(tr("✔ Aceitar")).strong())).clicked();
-            nao = ui.button(tr("Cancelar")).clicked();
+            ok = ui.add_enabled_ui(pronto, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Concluir").to_string(), 100.)).inner.clicked();
+            nao = crate::barra_comando::discreto(ui, tr("✖ Cancelar").to_string(), 88.).clicked();
         });
         ui.separator();
         mudou = conteudo(ui, st, &mut e, &vars);
