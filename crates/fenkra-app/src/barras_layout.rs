@@ -383,6 +383,7 @@ pub fn painel_na_borda<R>(root: &mut egui::Ui, nome: &str, borda: Borda, salvo: 
     // o painel do egui mede o conteúdo: ocupar o retângulo inteiro faz valer o tamanho escolhido
     let r = painel.resizable(true).default_size(tam).size_range(lo..=hi).frame(quadro).show(root, |ui| {
         let tudo = ui.max_rect();
+        crate::acabamento_ui::brilho(ui);
         let saida = conteudo(ui);
         ui.expand_to_include_rect(tudo);
         saida

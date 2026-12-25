@@ -77,7 +77,9 @@ pub fn etiquetas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         }
         let Some(p) = lista.iter().find(|p| p.id == id) else { continue };
         let Some(base) = ponto_do_rotulo(p).and_then(|q| cam.project(rect, v3(q))) else { continue };
-        let pos = base + egui::vec2(-8., 16.);
+        // ao lado do quadro já desenhado, nunca em cima da tolerância
+        let rotulo: Option<Rect> = ui.ctx().data(|d| d.get_temp(egui::Id::unique(("pmi_rotulo", id.0))));
+        let pos = rotulo.map_or(base + egui::vec2(-8., 16.), |r| r.right_top() + egui::vec2(6., 0.));
         if !rect.contains(pos) {
             continue;
         }
@@ -86,9 +88,18 @@ pub fn etiquetas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
             _ => (crate::theme::st_warn(), "⚠"),
         };
         let mais = if n > 1 { format!("  (+{})", n - 1) } else { String::new() };
+        // recolhida na marca; abre com o mouse perto ou com a anotação escolhida
+        let id_aberta = egui::Id::unique(("pmi_consultor_aberta", id.0));
+        let antes: Option<Rect> = ui.ctx().data(|d| d.get_temp(id_aberta));
+        let marca_r = Rect::from_min_size(pos, egui::vec2(34., 22.));
+        let mouse = ui.input(|i| i.pointer.latest_pos());
+        let aberta = app.pmi_focus == Some(id) || mouse.is_some_and(|m| antes.unwrap_or(marca_r).expand(8.).contains(m));
         let area = egui::Area::new(egui::Id::new(("pmi_consultor_etiqueta", id.0))).order(egui::Order::Middle).fixed_pos(pos).constrain_to(rect);
         let r = area.show(ui.ctx(), |ui| {
             egui::Frame::popup(ui.style()).inner_margin(egui::Margin::symmetric(6, 3)).stroke(Stroke::new(1.2, cor)).show(ui, |ui| {
+                if !aberta {
+                    return ui.add(egui::Label::new(RichText::new(format!("{marca} {n}")).color(cor).small()).sense(egui::Sense::click())).clicked();
+                }
                 ui.set_max_width(260.);
                 let topo = ui.add(egui::Label::new(RichText::new(format!("{marca} {}{mais}", tr(&a.aviso.msg))).color(cor).small()).sense(egui::Sense::click()));
                 let acao = (!a.aviso.acao.is_empty()).then(|| ui.add(egui::Label::new(RichText::new(format!("→ {}", tr(&a.aviso.acao))).small()).sense(egui::Sense::click())));
@@ -102,6 +113,13 @@ pub fn etiquetas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
                 clicou
             })
             .inner
+        });
+        ui.ctx().data_mut(|d| {
+            if aberta {
+                d.insert_temp(id_aberta, r.response.rect);
+            } else {
+                d.remove::<Rect>(id_aberta);
+            }
         });
         if r.inner {
             enquadrar = Some(id);

@@ -120,6 +120,11 @@ pub fn publicar_atalhos(ctx: &egui::Context, km: &crate::keymap::Keymap) {
     ctx.data_mut(|d| d.insert_temp(chave_atalhos(), mapa));
 }
 
+/// B598: a pessoa escolheu não ver as teclas nas dicas e menus.
+pub fn esquecer_atalhos(ctx: &egui::Context) {
+    ctx.data_mut(|d| d.remove::<std::collections::HashMap<String, String>>(chave_atalhos()));
+}
+
 /// Atalho atual do comando (vazio se não tem).
 pub fn atalho_do_comando(ctx: &egui::Context, icone: &str) -> Option<String> {
     ctx.data(|d| d.get_temp::<std::collections::HashMap<String, String>>(chave_atalhos())).and_then(|m| m.get(icone).cloned())

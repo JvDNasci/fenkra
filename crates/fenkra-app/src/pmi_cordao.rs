@@ -44,17 +44,27 @@ pub fn desenhar(p: &egui::Painter, cam: &Camera, rect: Rect, perna: f64, segs: &
         (Some(a), Some(b)) => (b - a).length(),
         _ => return,
     };
-    let larg = (perna as f32 * ppm).clamp(3., 90.);
-    let largo = Stroke::new(larg, cor.gamma_multiply(0.45));
-    let fio = Stroke::new(1.5, cor);
+    // os trechos seguidos viram uma linha só: pintados um a um, com pontas redondas, a cor
+    // translúcida se acumulava numa bola opaca no canto da peça
+    let mut cadeias: Vec<Vec<Pos2>> = vec![];
+    let mut fim: Option<[f32; 3]> = None;
     for (a, b) in segs {
-        let (Some(a), Some(b)) = (cam.project(rect, Vec3::from(*a)), cam.project(rect, Vec3::from(*b))) else { continue };
-        p.line_segment([a, b], largo);
-        p.line_segment([a, b], fio);
-        // pontas arredondadas: a linha do egui termina reta
-        for q in [a, b] {
-            p.circle_filled(q as Pos2, larg / 2., largo.color);
+        let (Some(pa), Some(pb)) = (cam.project(rect, Vec3::from(*a)), cam.project(rect, Vec3::from(*b))) else {
+            fim = None;
+            continue;
+        };
+        match cadeias.last_mut() {
+            Some(c) if fim == Some(*a) => c.push(pb),
+            _ => cadeias.push(vec![pa, pb]),
         }
+        fim = Some(*b);
+    }
+    // um cordão mais largo do que um terço do comprimento vira mancha: afina em aresta curta
+    let comprimento: f32 = cadeias.iter().flat_map(|c| c.windows(2)).map(|s| (s[1] - s[0]).length()).sum();
+    let larg = (perna as f32 * ppm).min(comprimento / 3.).clamp(3., 90.);
+    for c in cadeias {
+        p.add(egui::Shape::line(c.clone(), Stroke::new(larg, cor.gamma_multiply(0.45))));
+        p.add(egui::Shape::line(c, Stroke::new(1.5, cor)));
     }
 }
 

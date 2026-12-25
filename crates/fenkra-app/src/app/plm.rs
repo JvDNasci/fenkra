@@ -257,6 +257,7 @@ impl App {
         let Some(hash) = hash else { return };
         let hash_atual = self.project.as_ref().and_then(|p| p.entry(sel).ok()).and_then(|e| e.versions.last().map(|v| v.hash.clone()));
         let r = ui.menu_button("⋯", |ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("Abrir somente leitura")).clicked() {
                 self.open_entry(sel, Some((hash.clone(), format!("v{numero}"))));
                 ui.close();
@@ -282,6 +283,7 @@ impl App {
             }
             if total > 1 {
                 ui.menu_button(tr("Comparar com outra"), |ui| {
+                    crate::acabamento_ui::menu(ui);
                     for outra in (1..=total).rev().filter(|&o| o != numero) {
                         if ui.button(format!("v{outra}")).clicked() {
                             self.abrir_comparacao(ui.ctx(), sel, numero, outra);

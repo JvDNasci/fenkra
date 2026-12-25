@@ -158,39 +158,16 @@ fn escrever(app: &mut App, id: Id, c: Campo, v: f64) {
     }
 }
 
-/// Rótulo com a leitura do valor, junto da alça.
-fn leitura(ui: &egui::Ui, rect: Rect, at: egui::Pos2, texto: String, cor: Color32) {
-    leitura_ancorada(ui, rect, at, egui::Vec2::ZERO, texto, cor);
-}
-
 /// Rótulo com o ponto `at` no lugar dado por `ancora` dentro do retângulo (0,0 = canto de cima à
-/// esquerda; 1,1 = canto de baixo à direita).
-fn leitura_ancorada(ui: &egui::Ui, rect: Rect, at: egui::Pos2, ancora: egui::Vec2, texto: String, cor: Color32) {
-    let painter = ui.painter_at(rect);
-    let g = painter.layout_no_wrap(texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), ui.visuals().strong_text_color());
+/// esquerda; 1,1 = canto de baixo à direita). Só aparece quando importa (`etiquetas3d`).
+#[allow(clippy::too_many_arguments)]
+fn leitura_ancorada(ui: &egui::Ui, rect: Rect, at: egui::Pos2, ancora: egui::Vec2, texto: String, cor: Color32, chave: egui::Id) {
+    let e = crate::estilo::etiqueta_atual(crate::estilo::atual().selecao.cor);
+    let g = ui.painter().layout_no_wrap(texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), e.texto);
     let tam = g.size() + egui::vec2(10., 6.);
-    let mut r = Rect::from_min_size(at - tam * ancora, tam);
-    // as leituras de deslocamento, rotação e prolongamento nascem juntas no mesmo ponto: cada uma desce até não cobrir outra
-    thread_local! {
-        static USADAS: std::cell::RefCell<(u64, Vec<Rect>)> = const { std::cell::RefCell::new((0, Vec::new())) };
-    }
-    let quadro = ui.ctx().cumulative_pass_nr();
-    USADAS.with(|u| {
-        let mut u = u.borrow_mut();
-        if u.0 != quadro {
-            *u = (quadro, Vec::new());
-        }
-        for _ in 0..10 {
-            if !u.1.iter().any(|o| o.intersects(r)) {
-                break;
-            }
-            r = r.translate(egui::vec2(0., r.height() + 2.));
-        }
-        u.1.push(r);
-    });
-    painter.rect_filled(r, 4., ui.visuals().extreme_bg_color);
-    painter.rect_stroke(r, 4., Stroke::new(1., cor), egui::StrokeKind::Inside);
-    painter.galley(r.min + egui::vec2(5., 3.), g, ui.visuals().strong_text_color());
+    let r = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_min_size(at - tam * ancora, tam), rect);
+    crate::chapa_manip_ui::pinta_rotulo(r, e.fundo, Stroke::new(1., cor), g, e.texto);
+    crate::etiquetas3d::posta(ui, chave, r);
 }
 
 /// Texto da leitura: valor com unidade, ou a expressão travada.
@@ -206,7 +183,7 @@ fn texto_leitura(c: Campo, expr: &str, valor: f64, trava: bool) -> String {
 /// medida no eixo `origem_eixo + dir·t`, menos `deslocamento_da_ponta` (a ponta fica adiante do
 /// valor). Devolve o novo valor, ao passo do zoom, quando o mouse arrasta.
 #[allow(clippy::too_many_arguments)]
-fn alca_linear(ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id, salt: u8, c: Campo, origem_eixo: Vec3, dir: Vec3, haste: Vec3, ponta: Vec3, expr: &str, valor: f64, deslocamento_da_ponta: f64) -> Option<f64> {
+fn alca_linear(ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id, salt: u8, c: Campo, origem_eixo: Vec3, dir: Vec3, haste: Vec3, ponta: Vec3, expr: &str, valor: f64, deslocamento_da_ponta: f64, com_rotulo: bool) -> Option<f64> {
     let (sb, st) = (cam.project(rect, haste)?, cam.project(rect, ponta)?);
     let (o1, s1) = (cam.project(rect, origem_eixo)?, cam.project(rect, origem_eixo + dir)?);
     let ppm = (s1 - o1).length().max(1e-3);
@@ -218,15 +195,20 @@ fn alca_linear(ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id, salt: u8, c:
     let painter = ui.painter_at(rect);
     let d = if (st - sb).length() > 1. { (st - sb).normalized() } else { (s1 - o1).normalized() };
     let n = egui::vec2(-d.y, d.x);
-    painter.line_segment([sb, st], Stroke::new(2.5, cor));
-    painter.add(egui::Shape::convex_polygon(vec![st + d * 14., st + n * 7., st - n * 7.], cor, Stroke::NONE));
-    painter.circle_stroke(st, PEGA / 2., Stroke::new(1.5, cor));
-    if c == Campo::RaioDobra {
+    crate::seta3d::seta(&painter, sb, st, cor, ativo);
+    if ativo {
+        painter.circle_stroke(st, PEGA / 2., Stroke::new(1.5, cor));
+    }
+    // uma etiqueta por campo: a seta dupla e os nós dividem a chave do valor que mexem
+    let chave = egui::Id::unique(("st_rotulo", id.0, if c == Campo::RaioDobra { salt } else { c as u8 }));
+    let mostra = com_rotulo && crate::etiquetas3d::visivel(ui, chave, st, hr.hovered(), hr.dragged(), 1);
+    if !mostra {
+    } else if c == Campo::RaioDobra {
         // o raio aponta para o centro da curva: o rótulo vai adiante da ponta, fora das pernas
         let ancora = egui::vec2(if d.x < -0.3 { 1. } else if d.x > 0.3 { 0. } else { 0.5 }, if d.y < -0.3 { 1. } else if d.y > 0.3 { 0. } else { 0.5 });
-        leitura_ancorada(ui, rect, st + d * 24., ancora, texto_leitura(c, expr, valor, trava), cor);
+        leitura_ancorada(ui, rect, st + d * 24., ancora, texto_leitura(c, expr, valor, trava), cor, chave);
     } else {
-        leitura(ui, rect, st + n * 22. + d * 10., texto_leitura(c, expr, valor, trava), cor);
+        leitura_ancorada(ui, rect, st + n * 22. + d * 10., egui::Vec2::ZERO, texto_leitura(c, expr, valor, trava), cor, chave);
     }
     if hr.dragged() {
         ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
@@ -251,9 +233,13 @@ fn alcas_de_deslocamento(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Cam
     // cada seta dupla tem duas pontas; o eixo de medida passa pelo centro da linha, deslocado pelo outro eixo
     let eixos = [(Campo::OffX, x, y * fr.off[1] as f32, fr.off[0], 0u8), (Campo::OffY, y, x * fr.off[0] as f32, fr.off[1], 2u8)];
     for (campo, dir, lado, valor, salt) in eixos {
+        // a etiqueta vai na ponta mais perto do mouse
+        let mouse = ui.input(|i| i.pointer.latest_pos());
+        let longe = |s: f64| mouse.zip(cam.project(rect, p + dir * (s * meia) as f32)).map_or(0., |(m, q)| (m - q).length());
+        let com_rotulo = if longe(-1.) < longe(1.) { 1 } else { 0 };
         for (k, sinal) in [1f64, -1.].into_iter().enumerate() {
             let ponta = p + dir * (sinal * meia) as f32;
-            if let Some(v) = alca_linear(ui, rect, cam, id, salt + k as u8, campo, c + lado, dir, p, ponta, expressao(m, campo), valor, sinal * meia) {
+            if let Some(v) = alca_linear(ui, rect, cam, id, salt + k as u8, campo, c + lado, dir, p, ponta, expressao(m, campo), valor, sinal * meia, k == com_rotulo) {
                 escrever(app, id, campo, v);
             }
         }
@@ -269,12 +255,9 @@ fn alca_de_rotacao(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, i
     let em = |a: f64| c + (x0 * (a.to_radians() as f32).cos() + y0 * (a.to_radians() as f32).sin()) * raio;
     let trava = !arrastavel(&m.angle);
     let painter = ui.painter_at(rect);
-    // marcas dos múltiplos de 45° (as paradas do ímã)
-    let marca = ui.visuals().weak_text_color();
-    for k in -3..=4 {
-        if let (Some(a), Some(b)) = (cam.project(rect, c + (em(k as f64 * 45.) - c) * 0.93), cam.project(rect, c + (em(k as f64 * 45.) - c) * 1.07)) {
-            painter.line_segment([a, b], Stroke::new(1., marca));
-        }
+    // anel graduado: riscos a cada 15°, os maiores são as paradas do ímã (45°)
+    if let Some(centro) = cam.project(rect, c) {
+        painter.extend(crate::seta3d::graduacao(|a| cam.project(rect, em(a)), centro, ui.visuals().weak_text_color()));
     }
     let fim = fr.angle;
     let passos = 48;
@@ -284,9 +267,11 @@ fn alca_de_rotacao(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, i
     let hr = ui.interact(Rect::from_center_size(ponta, egui::vec2(PEGA, PEGA)), hid, if trava { egui::Sense::hover() } else { egui::Sense::drag() });
     let cor = if hr.hovered() || hr.dragged() { crate::theme::st_warn() } else { crate::theme::accent(ui.visuals()) };
     painter.add(egui::Shape::line(pts, Stroke::new(2.5, cor)));
-    painter.circle_stroke(ponta, 9., Stroke::new(1.5, cor));
-    painter.circle_filled(ponta, 4., cor);
-    leitura(ui, rect, ponta + egui::vec2(14., -10.), texto_leitura(Campo::Angulo, &m.angle, fim, trava), cor);
+    crate::handles::vocab::Forma::Anel.pinta(&painter, ponta, egui::Vec2::X, cor, if hr.hovered() || hr.dragged() { 2.25 } else { 1.5 });
+    let chave = egui::Id::unique(("st_rotulo", id.0, Campo::Angulo as u8));
+    if crate::etiquetas3d::visivel(ui, chave, ponta, hr.hovered(), hr.dragged(), 2) {
+        leitura_ancorada(ui, rect, ponta + egui::vec2(14., -10.), egui::Vec2::ZERO, texto_leitura(Campo::Angulo, &m.angle, fim, trava), cor, chave);
+    }
     if hr.dragged() {
         if let Some(mouse) = ui.input(|i| i.pointer.interact_pos()) {
             let (ro, rd) = cam.ray(rect, mouse);
@@ -307,7 +292,7 @@ fn alcas_de_prolongar(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera
     let casos = [(Campo::Ext1, a, -z, fr.ext.0, 4u8), (Campo::Ext2, b, z, fr.ext.1, 5u8)];
     for (campo, base, dir, valor, salt) in casos {
         let ponta = base + dir * valor as f32;
-        if let Some(v) = alca_linear(ui, rect, cam, id, salt, campo, base, dir, base, ponta, expressao(m, campo), valor, 0.) {
+        if let Some(v) = alca_linear(ui, rect, cam, id, salt, campo, base, dir, base, ponta, expressao(m, campo), valor, 0., true) {
             escrever(app, id, campo, v);
         }
     }
@@ -345,7 +330,7 @@ fn alcas_de_raio(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
         let valor = app.open.doc.eval_params().ok().and_then(|v| fenkra_core::expr::eval_str(expr.trim(), &v).ok()).or_else(|| expr.trim().replace(',', ".").parse().ok()).unwrap_or(0.);
         let Some((no, dir, centro)) = geometria_do_raio(a, b, valor) else { continue };
         let salt = 16u8.wrapping_add(k as u8);
-        if let Some(v) = alca_linear(ui, rect, cam, id, salt, Campo::RaioDobra, no, dir, no, centro, &expr, valor, 0.) {
+        if let Some(v) = alca_linear(ui, rect, cam, id, salt, Campo::RaioDobra, no, dir, no, centro, &expr, valor, 0., true) {
             let v = v.max(0.5);
             if let Some(FeatureKind::StructMember(mm)) = app.open.doc.feature_mut(id).map(|f| &mut f.kind) {
                 if let Some(b) = mm.joints.get_mut(k).and_then(|j| j.bend.as_mut()) {
@@ -356,27 +341,19 @@ fn alcas_de_raio(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
     }
 }
 
-/// Botões de espelhar a seção e alinhar a uma aresta, junto do centro do membro.
-fn botoes(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id, m: &StructMember, fr: &MemberFrame) {
-    let _ = (cam, fr);
-    // fixos no canto do viewport: junto do centro do membro caíam em cima das leituras de deslocamento e rotação
-    let canto = egui::pos2(rect.right() - 100., rect.bottom() - 74.);
-    let fg = ui.visuals().strong_text_color();
-    let espelhar = crate::handles::tag(ui, rect, canto + egui::vec2(0., -24.), format!("⇋ {}{}", tr("Espelhar a seção"), if m.mirror { " ✓" } else { "" }), fg, ("st_espelhar", id.0))
-        .on_hover_text(tr("Inverte a seção de lado (perfis U, L e T): o contorno vira imagem no espelho em torno do eixo vertical da seção."));
-    if espelhar.clicked() {
-        if let Some(FeatureKind::StructMember(mm)) = app.open.doc.feature_mut(id).map(|f| &mut f.kind) {
-            mm.mirror = !mm.mirror;
-        }
+/// O painel do membro pede; quem conhece a seleção do 3D atende aqui.
+pub fn pedido_de_alinhar() -> egui::Id {
+    egui::Id::unique("st_alinhar_pedido")
+}
+
+fn alinhar_pedido(app: &mut App, ui: &egui::Ui, id: Id, fr: &MemberFrame) {
+    if ui.ctx().data(|d| d.get_temp::<Id>(pedido_de_alinhar())) != Some(id) {
+        return;
     }
-    let arestas = direcoes_das_arestas(app);
-    let alinhar = crate::handles::tag(ui, rect, canto, format!("∥ {}", tr("Alinhar à aresta")), if arestas.is_empty() { ui.visuals().weak_text_color() } else { fg }, ("st_alinhar", id.0))
-        .on_hover_text(tr("Gira a seção para o eixo X dela ficar paralelo à aresta selecionada no 3D. Selecione uma aresta e clique."));
-    if alinhar.clicked() {
-        match arestas.first().and_then(|e| align_angle(fr.z, fr.x0, *e)) {
-            Some(a) => escrever(app, id, Campo::Angulo, (a * 1000.).round() / 1000.),
-            None => app.toast(tr("Selecione no 3D uma aresta que não seja paralela ao membro"), true),
-        }
+    ui.ctx().data_mut(|d| d.remove::<Id>(pedido_de_alinhar()));
+    match direcoes_das_arestas(app).first().and_then(|e| align_angle(fr.z, fr.x0, *e)) {
+        Some(a) => escrever(app, id, Campo::Angulo, (a * 1000.).round() / 1000.),
+        None => app.toast(tr("Selecione no 3D uma aresta que não seja paralela ao membro"), true),
     }
 }
 
@@ -395,7 +372,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
     alcas_de_prolongar(app, ui, rect, cam, id, &m, &fr);
     let frames = member_frames(&app.open.doc, id);
     alcas_de_raio(app, ui, rect, cam, id, &m, &frames);
-    botoes(app, ui, rect, cam, id, &m, &fr);
+    alinhar_pedido(app, ui, id, &fr);
 }
 
 #[cfg(test)]

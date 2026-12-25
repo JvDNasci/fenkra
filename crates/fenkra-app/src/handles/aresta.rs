@@ -90,12 +90,11 @@ pub(super) fn inverter(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camer
         let Some((p, dir, _)) = seta_da_primeira_medida(m, e, extra.flip(i)) else { continue };
         let (Some(sp), Some(sq)) = (cam.project(rect, p), cam.project(rect, p + dir)) else { continue };
         let Some(d2) = (sq - sp).try_normalized_or_none() else { continue };
-        let (ponta, n) = (sp + d2 * 38., egui::vec2(-d2.y, d2.x));
+        let ponta = sp + d2 * 38.;
         let r = Rect::from_two_pos(sp, ponta).expand(PEGA / 2.);
         let resp = ui.interact(r, egui::Id::unique(("filete_inverte", id.0, i)), egui::Sense::click());
         let c = if resp.hovered() { crate::theme::st_warn() } else { cor };
-        painter.line_segment([sp, ponta], Stroke::new(3., c));
-        painter.add(egui::Shape::convex_polygon(vec![ponta + d2 * 10., ponta + n * 6., ponta - n * 6.], c, Stroke::NONE));
+        crate::seta3d::seta(&painter, sp, ponta, c, resp.hovered());
         painter.circle_filled(sp, 4., c);
         let g = painter.layout_no_wrap(format!("1ª · {}", i + 1), egui::FontId::proportional(11.), c);
         painter.galley(ponta + d2 * 12. - egui::vec2(g.size().x / 2., g.size().y / 2.), g, c);

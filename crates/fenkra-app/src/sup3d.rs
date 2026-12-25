@@ -680,9 +680,7 @@ fn na_tela(rect: Rect, cam: &Camera, base: Vec3, dir: Vec3) -> Option<(Pos2, Vec
 }
 
 fn pintar_seta(p: &egui::Painter, s: Pos2, d: Vec2, comprimento: f32, cor: Color32) {
-    let (ponta, n) = (s + d * comprimento, egui::vec2(-d.y, d.x));
-    p.line_segment([s, ponta], Stroke::new(2., cor));
-    p.add(egui::Shape::convex_polygon(vec![ponta + d * 10., ponta + n * 5.5, ponta - n * 5.5], cor, Stroke::NONE));
+    crate::seta3d::seta(p, s, s + d * comprimento, cor, false);
 }
 
 /// Etiqueta depois da ponta da seta, sempre para o lado de fora: nunca em cima da própria seta.

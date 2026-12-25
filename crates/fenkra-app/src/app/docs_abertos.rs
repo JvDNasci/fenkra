@@ -849,6 +849,7 @@ fn aba_ui(ui: &mut egui::Ui, l: &Linha) -> Option<PedidoLista> {
                 pedido = Some(PedidoLista::Fechar(l.id));
             }
             r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
                 if ui.button(tr("Fechar documento")).clicked() {
                     pedido = Some(PedidoLista::Fechar(l.id));
                     ui.close();

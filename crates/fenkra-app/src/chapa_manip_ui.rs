@@ -122,9 +122,16 @@ fn alca(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id, nth:
     let tcol = ui.visuals().text_color();
     let g = painter.layout_no_wrap(txt, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), tcol);
     let lr = Rect::from_min_size(rot_pos, g.size() + egui::vec2(10., 6.));
-    let lr = reserva_rotulo(ui, lr, rect);
-    pinta_rotulo(lr, fundo, Stroke::new(1., normal), g, tcol);
-    let resp = ui.interact(lr, egui::Id::new(("chapa_rotulo", id.0, nth)), egui::Sense::click());
+    let id_rotulo = egui::Id::unique(("chapa_rotulo", id.0, nth));
+    let usando = ui.ctx().data(|d| d.get_temp::<String>(egui::Id::unique(("chapa_edita", id.0, nth)))).is_some();
+    let arrastando = ui.ctx().dragged_id().is_some() && ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| (p - rot_pos).length() < crate::handles::PEGA * 1.5);
+    let mostra = crate::etiquetas3d::visivel(ui, id_rotulo, rot_pos, usando, arrastando, if nth == 0 { 2 } else { 1 });
+    let lr = if mostra { reserva_rotulo(ui, lr, rect) } else { lr };
+    if mostra {
+        pinta_rotulo(lr, fundo, Stroke::new(1., normal), g, tcol);
+        crate::etiquetas3d::posta(ui, id_rotulo, lr);
+    }
+    let resp = ui.interact(if mostra { lr } else { Rect::NOTHING }, id_rotulo, egui::Sense::click());
     let chave = egui::Id::new(("chapa_edita", id.0, nth));
     let mut editando: Option<String> = ui.ctx().data(|d| d.get_temp(chave));
     if resp.clicked() {
@@ -274,8 +281,7 @@ fn ponto_no_plano(ui: &egui::Ui, rect: Rect, cam: &Camera, mouse: Pos2, origem: 
 fn seta(painter: &egui::Painter, a: Pos2, b: Pos2, cor: Color32) {
     painter.line_segment([a, b], Stroke::new(2., cor));
     let d = (b - a).normalized();
-    let n = egui::vec2(-d.y, d.x);
-    painter.add(egui::Shape::convex_polygon(vec![b + d * 9., b + n * 5., b - n * 5.], cor, Stroke::NONE));
+    painter.extend(crate::seta3d::cone(b, d, cor, 0.7));
 }
 
 /// Desenha e edita a linha de dobra do comando. Devolve `true` quando a linha existe (as demais

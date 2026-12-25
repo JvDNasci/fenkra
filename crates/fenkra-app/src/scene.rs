@@ -373,12 +373,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         if !selected && (!allowed || !shows(!visible_flag, env)) {
             continue;
         }
-        let col = match (p.id, p.name.as_str()) {
-            (Some(_), _) => [0.95, 0.7, 0.3, 0.6],
-            (_, "XY") => [0.4, 0.55, 1.0, 0.5],
-            (_, "XZ") => [0.4, 0.85, 0.45, 0.5],
-            _ => [1.0, 0.45, 0.4, 0.5],
-        };
+        // B571: uma cor só, do tema; discretos fora de edição
+        let col = crate::origem3d::cor(if p.id.is_some() { 0.6 } else { 0.35 });
         // B601: com um comando aberto, os planos da origem recuam para não disputar com a prévia
         let col = if o.fantasma.is_some() && p.id.is_none() { [col[0], col[1], col[2], 0.14] } else { col };
         let f = &p.frame;
@@ -387,7 +383,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             Vec3::from(f.x.map(|v| v as f32)),
             Vec3::from(f.y().map(|v| v as f32)),
         );
-        let h = size * if p.id.is_some() { 0.45 } else { 0.5 };
+        let h = crate::origem3d::meia_atual(size * if p.id.is_some() { 0.45 } else { 0.5 });
         let c = [o3 + (x + yv) * h, o3 + (x - yv) * h, o3 + (-x - yv) * h, o3 + (-x + yv) * h];
         // B228: o plano do comando aberto é um retângulo translúcido com borda, não só um contorno
         let previa = o.fantasma.as_ref().filter(|f| Some(f.id) == p.id);
@@ -505,9 +501,11 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
 
     // eixos da Origem
     if o.filter.eixos && shows(!doc.origin_visible, env) {
-        for (ax, col) in [(Vec3::X, EIXO_COR[0]), (Vec3::Y, EIXO_COR[1]), (Vec3::Z, EIXO_COR[2])] {
+        let col = crate::origem3d::cor(1.);
+        let h = crate::origem3d::meia_atual(size * 0.5) * 0.55;
+        for ax in [Vec3::X, Vec3::Y, Vec3::Z] {
             s.overlay.push(lv([0.; 3], col));
-            s.overlay.push(lv((ax * size * 0.25).into(), col));
+            s.overlay.push(lv((ax * h).into(), col));
         }
     }
 

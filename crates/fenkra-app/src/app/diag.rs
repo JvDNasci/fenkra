@@ -148,6 +148,7 @@ impl App {
                             let opcoes = dg::trocas(&self.open.doc, f.id);
                             if !opcoes.is_empty() {
                                 ui.menu_button(tr("Substituir"), |ui| {
+                                    crate::acabamento_ui::menu(ui);
                                     for t in opcoes {
                                         if ui.button(&t.rotulo).clicked() {
                                             troca = Some(t);

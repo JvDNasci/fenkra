@@ -99,10 +99,7 @@ fn snap(v: f64, s: f64) -> f64 {
 }
 
 pub(crate) fn arrow(p: &egui::Painter, a: Pos2, b: Pos2, c: Color32) {
-    p.line_segment([a, b], Stroke::new(2.5, c));
-    let d = if (b - a).length() > 1. { (b - a).normalized() } else { Vec2::X };
-    let n = egui::vec2(-d.y, d.x);
-    p.add(egui::Shape::convex_polygon(vec![b + d * 12., b + n * 6., b - n * 6.], c, Stroke::new(1., Color32::from_black_alpha(120))));
+    crate::seta3d::seta(p, a, b, c, false);
 }
 
 fn label(p: &egui::Painter, at: Pos2, txt: String, c: Color32) {
@@ -249,6 +246,9 @@ pub(crate) fn rotate_arc_col(ui: &mut egui::Ui, rect: Rect, cam: &Camera, salt: 
     let hot = r.hovered() || r.dragged();
     let col = if locked { Color32::GRAY } else if hot { hot_cor() } else { base };
     painter.add(egui::Shape::line(ring, Stroke::new(if hot { 2.4 } else { 1.6 }, col.gamma_multiply(if hot { 0.9 } else { 0.65 }))));
+    if let Some(centro) = cam.project(rect, foot) {
+        painter.extend(crate::seta3d::graduacao(|a| cam.project(rect, at(a)), centro, col));
+    }
     let sweep: Vec<Pos2> = (0..=32).filter_map(|i| cam.project(rect, at(angle * i as f64 / 32.))).collect();
     painter.add(egui::Shape::line(sweep, Stroke::new(3., col)));
     Forma::Anel.pinta(&painter, tip, Vec2::X, col, if hot { 2.25 } else { 1.5 });

@@ -294,6 +294,7 @@ impl App {
         });
         let mut janela = false;
         linha.response.interact(egui::Sense::click()).context_menu(|ui| {
+            crate::acabamento_ui::menu(ui);
             if ui.button(tr("Flutuar sobre a vista")).on_hover_text(tr(paineis::DICA_FLUTUAR)).clicked() {
                 flutuar = true;
                 ui.close();
@@ -460,6 +461,7 @@ impl App {
             self.arvore.recolher = true;
         }
         let opcoes = barra.menu_button(RichText::new("⋯").weak(), |ui| {
+            crate::acabamento_ui::menu(ui);
             let solta = self.settings.arvore_solta;
             if ui.checkbox(&mut self.settings.arvore_solta, tr("Soltar a árvore")).on_hover_text(tr("Solta: arrastar o fundo desloca a árvore. Travada: ela fica no lugar e a roda do mouse rola a lista.")).changed() && solta {
                 self.arvore.pan = egui::Vec2::ZERO;
@@ -596,6 +598,7 @@ impl App {
             self.arvore.recolher = true;
         }
         let opcoes = barra.menu_button(RichText::new("⋯").weak(), |ui| {
+            crate::acabamento_ui::menu(ui);
             let solta = self.settings.arvore_solta;
             if ui.checkbox(&mut self.settings.arvore_solta, tr("Soltar a árvore")).on_hover_text(tr("Solta: arrastar o fundo desloca a árvore. Travada: ela fica no lugar e a roda do mouse rola a lista.")).changed() && solta {
                 self.arvore.pan = egui::Vec2::ZERO;

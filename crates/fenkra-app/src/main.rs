@@ -11,6 +11,10 @@
 #[macro_use]
 mod por_teste;
 mod acabamento;
+mod acabamento_ui;
+mod etiquetas3d;
+mod origem3d;
+mod seta3d;
 mod app;
 mod examples;
 mod theme;
@@ -26,6 +30,7 @@ mod editor;
 mod render;
 mod render_efeitos;
 mod textos_linhas;
+mod textos_acabamento;
 mod textos_render;
 mod textos_efeitos;
 mod cena_ui;

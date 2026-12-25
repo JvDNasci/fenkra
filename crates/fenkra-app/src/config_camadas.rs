@@ -84,6 +84,7 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("show_labels", Interface),
     ("dica_simples", Interface),
     ("atraso_dica_ms", Interface),
+    ("acabamento", Interface),
     ("dim_standard", Documento),
     ("dim_decimals", Documento),
     ("dim_text_height", Documento),
