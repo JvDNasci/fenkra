@@ -24,8 +24,11 @@ Cada comando das barras (413 no [levantamento](../benchmark/detalhe/checklist_co
 | Resultado | teste automático com volume, medida ou conta à mão |
 | Uso com mouse | roteiro em `scripts/teste_interface`: abrir, preencher, confirmar, cancelar, desfazer e editar |
 | Erro | entrada errada dá mensagem que diz o que corrigir |
-| Aparência | captura olhada em tema claro, escuro e alto contraste |
+| Aparência | captura em tema claro, escuro e alto contraste, criticada por um modelo de imagem independente; nota 8 ou mais |
 | Gravação | salvar, fechar e abrir dá o mesmo resultado |
+
+Comando novo ou alterado passa pelas cinco provas antes de entrar na versão, não só na rodada final. A crítica visual
+segue o ciclo fotografar, criticar, corrigir e fotografar de novo; as capturas vão sem nome de pessoa nem caminho do PC.
 
 Comando que reprova volta para correção e é testado de novo. O estado de cada um é: passou, reprovou ou não testado;
 "não testado" nunca conta como passou.
