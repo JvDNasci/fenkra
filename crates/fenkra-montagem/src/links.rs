@@ -508,8 +508,10 @@ fn atualizar_link(ctx: Contexto, cache: &mut PartCache, gatilho: Gatilho, comp: 
         (Some(n), Some(v)) => !xf_igual(n, v),
         _ => false,
     };
+    // empate conta como nova: duas gravações no mesmo instante do relógio têm o mesmo carimbo, e a peça
+    // ficaria com o valor velho; reler não regrava nada se o valor for igual
     let origem_nova = match (modificado(&src), modificado(full)) {
-        (Some(s), Some(t)) => s > t,
+        (Some(s), Some(t)) => s >= t,
         _ => true,
     };
     let forca = gatilho == Gatilho::Manual || (gatilho == Gatilho::Abrir && e.state == LinkState::Quebrado);
@@ -650,6 +652,33 @@ mod tests {
         let rel = atualizar(&a, Some(&dir), &mut cache, Gatilho::Manual);
         assert_eq!(rel.atualizados, 1, "{rel:?}");
         assert!((caixa(&dir).0 - 25.).abs() < 1e-6);
+    }
+
+    #[test]
+    fn origem_gravada_no_mesmo_instante_ainda_atualiza() {
+        let dir = pasta("empate");
+        let grava = |v: &str| {
+            let mut d = Document::new("Mestre");
+            let id = d.alloc();
+            d.params.push(fenkra_core::Parameter { published: true, ..fenkra_core::Parameter::novo(id, "EE", v, fenkra_core::Unit::Comprimento) });
+            std::fs::write(dir.join("mestre.fkp"), d.to_json()).unwrap();
+        };
+        let mut f = Document::new("Filha");
+        f.add_link("Mestre", dir.join("mestre.fkp").to_str().unwrap(), "EE", LinkedGeo::Value(20.));
+        std::fs::write(dir.join("filha.fkp"), f.to_json()).unwrap();
+        grava("35");
+        let agora = SystemTime::now();
+        for n in ["mestre.fkp", "filha.fkp"] {
+            std::fs::OpenOptions::new().write(true).open(dir.join(n)).unwrap().set_modified(agora).unwrap();
+        }
+        let mut a = Assembly::new("Links");
+        a.add_component("Mestre", NodeKind::Part { path: "mestre.fkp".into() }, Placement::default(), None);
+        a.add_component("Filha", NodeKind::Part { path: "filha.fkp".into() }, Placement::default(), None);
+        let mut cache = PartCache::default();
+        assert_eq!(atualizar(&a, Some(&dir), &mut cache, Gatilho::Abrir).atualizados, 1);
+        assert_eq!(filha(&dir).external[0].snapshot, Some(LinkedGeo::Value(35.)));
+        // valor igual no empate: não regrava
+        assert!(atualizar(&a, Some(&dir), &mut cache, Gatilho::Abrir).pecas.is_empty());
     }
 
     #[test]
