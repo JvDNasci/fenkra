@@ -212,7 +212,7 @@ fn referencias_de_parede_e_de_face_mudam_a_curva_e_a_validacao_confere_com_o_ker
         ("auto, face média do tubo que recebe", FitWall::Auto, FitFace::Middle),
         ("auto, face interna do tubo que recebe", FitWall::Auto, FitFace::Inner),
     ] {
-        let fit = FitOptions { cut: FitCut::Normal, wall, face };
+        let fit = FitOptions { cut: FitCut::Normal, wall, face, ..Default::default() };
         let (d, h, b) = t_doc(REDONDO_88, REDONDO_60, 45., fit);
         let st = status_de(&d, b);
         assert!(!matches!(st, Status::Error(_)), "{nome}: {st:?}");

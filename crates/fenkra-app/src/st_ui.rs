@@ -57,6 +57,14 @@ pub fn member_panel(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut StructMem
         m.corner = [CornerMode::MeiaEsquadria, CornerMode::Aparar, CornerMode::Encaixe, CornerMode::Nenhum][i];
     }
     expr(ui, "Folga de solda", &mut m.gap, vars, "mm");
+    // B574: ordem de montagem no nó, escolhida pela pessoa
+    if matches!(m.corner, CornerMode::Aparar | CornerMode::Encaixe) || m.fit.ordem > 0 {
+        ui.horizontal(|ui| {
+            ui.add_sized([118., 18.], egui::Label::new(tr("Ordem de montagem")));
+            let r = ui.add(crate::ui_ext::dv(&mut m.fit.ordem).speed(0.1).range(0..=99).dica(tr("Nos cantos Aparar e Encaixe, o membro de número menor é montado antes e o outro para nele. 0 deixa sem número: vem depois dos numerados, na ordem do histórico. Uma regra própria do canto vale mais que este número.")));
+            crate::ui_ext::wheel(ui, &r, &mut m.fit.ordem);
+        });
+    }
     // B574: encaixe com corte normal à parede, padrão do membro (cada canto pode ter o seu)
     if m.corner == CornerMode::Encaixe || m.joints.iter().any(|j| j.mode == CornerMode::Encaixe) {
         section(ui, "Encaixe do tubo (boca de lobo)");

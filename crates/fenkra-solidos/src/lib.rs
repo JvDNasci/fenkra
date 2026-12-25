@@ -48,6 +48,8 @@ pub mod st_limite;
 pub mod st_encaixe;
 pub mod st_encaixe_doc;
 pub mod st_boca_lobo;
+#[path = "st_rasgo.rs"]
+mod st_rasgo;
 #[cfg(test)]
 mod st_encaixe_tests;
 pub mod st_dobra;
@@ -3785,7 +3787,8 @@ impl Ctx<'_> {
         let (mode, late_first, gap) = match hit {
             Some((mode, first, gap)) => (mode, first, gap.unwrap_or_else(|| m.gap.clone())),
             None if dobra_do_tubo => (CornerMode::Dobra, true, "0".to_string()),
-            None => (m.corner, false, m.gap.clone()),
+            // B574: sem regra própria no canto, a ordem de montagem escolhida decide quem continua
+            None => (m.corner, self.anterior_vem_depois(early.0, late.0), m.gap.clone()),
         };
         let gap = ev(&gap, &self.vars, "folga de solda")?;
         Ok((mode, if a == late { late_first } else { !late_first }, gap))
@@ -3802,6 +3805,12 @@ impl Ctx<'_> {
         if let Some(FeatureKind::StructMember(e)) = self.doc.feature(early.0).map(|f| &f.kind) {
             if let Some(j) = e.joints.iter().find(|j| j.mine == early.1 && j.other == late.0 && j.other_path == late.1) {
                 return j.fit.unwrap_or(e.fit);
+            }
+        }
+        // a ordem de montagem pode mandar cortar o anterior: valem as opções dele
+        if self.anterior_vem_depois(early.0, late.0) {
+            if let Some(FeatureKind::StructMember(e)) = self.doc.feature(early.0).map(|f| &f.kind) {
+                return e.fit;
             }
         }
         m.fit
@@ -7286,6 +7295,8 @@ impl Ctx<'_> {
                     if !normais.is_empty() {
                         sh = self.encaixes_normais(sh, m, g, i, mid(g), &normais, &avisos_boca)?;
                     }
+                    // B574: rasgos dos tubos que entram ou atravessam esta linha
+                    sh = self.rasgos_de_passagem(sh, (f.id, i, my_k), g, &lines, &avisos_boca)?;
                     Ok(sh)
                     })();
                     match built {

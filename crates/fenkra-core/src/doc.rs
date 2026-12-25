@@ -2163,12 +2163,32 @@ pub enum FitFace {
     Inner,
 }
 
+/// Rasgo na parede do tubo que recebe, para o tubo que chega entrar ou atravessar (B574). O nome diz
+/// qual medida do tubo que chega vira o furo.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum FitSlot {
+    /// só encosta, sem rasgo
+    #[default]
+    Nenhum,
+    Externo,
+    Interno,
+    /// externo menos uma espessura de parede
+    ExternoMenosParede,
+}
+
 /// Opções do encaixe de um canto (B574). Os números aceitam o padrão do kernel: tudo em mm.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub struct FitOptions {
     pub cut: FitCut,
     pub wall: FitWall,
     pub face: FitFace,
+    #[serde(default)]
+    pub slot: FitSlot,
+    /// ordem de montagem deste membro nos nós (cantos Aparar e Encaixe): o de número menor é montado
+    /// antes e o outro para nele; 0 = sem número (depois dos numerados, na ordem do histórico). Vale só
+    /// no `fit` do membro, não no de um canto.
+    #[serde(default)]
+    pub ordem: u8,
 }
 
 impl FitOptions {

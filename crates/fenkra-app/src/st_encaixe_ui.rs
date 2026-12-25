@@ -15,7 +15,7 @@ use crate::app::App;
 use crate::i18n::tr;
 use crate::theme;
 use eframe::egui::{self, Color32, RichText};
-use fenkra_core::{FitCut, FitFace, FitOptions, FitWall};
+use fenkra_core::{FitCut, FitFace, FitOptions, FitSlot, FitWall};
 use fenkra_solidos::st_cantos::Canto;
 use fenkra_solidos::st_dobra_saida;
 use fenkra_solidos::st_encaixe::{ModoParede, Opcoes, Parede};
@@ -154,6 +154,22 @@ pub fn campos_do_fit(ui: &mut egui::Ui, fit: &mut FitOptions, id: &str) -> bool 
             .on_hover_text(tr("Superfície do tubo que recebe usada como encosto: face externa (a solda de sempre), meio da parede ou face interna (o tubo que chega entra até o furo do outro)."));
         });
     }
+    ui.horizontal(|ui| {
+        ui.label(tr("Rasgo no tubo que recebe"));
+        let nome = |s: FitSlot| match s {
+            FitSlot::Nenhum => tr("Sem rasgo"),
+            FitSlot::Externo => tr("Diâmetro externo"),
+            FitSlot::Interno => tr("Diâmetro interno"),
+            FitSlot::ExternoMenosParede => tr("Externo menos a parede"),
+        };
+        egui::ComboBox::from_id_salt((id, "rasgo")).selected_text(nome(fit.slot)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
+            for s in [FitSlot::Nenhum, FitSlot::Externo, FitSlot::Interno, FitSlot::ExternoMenosParede] {
+                ui.selectable_value(&mut fit.slot, s, nome(s));
+            }
+        })
+        .response
+        .on_hover_text(tr("Abre um furo no tubo que recebe com a medida escolhida do tubo que chega, na direção dele, para ele entrar ou atravessar. Em tubo retangular, a medida vale nos dois lados da seção."));
+    });
     *fit != antes
 }
 
