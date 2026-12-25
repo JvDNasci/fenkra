@@ -1,0 +1,17 @@
+{
+  "descricao": "B573 Converter e Interseção. Começa na tela inicial, sem o preparo: abre o exemplo Placa simples e cria um esboço na face que está no meio da vista. Esperado: a aresta clicada vira curva fixa e ligada ao modelo; na interseção entra a curva em que a face corta o plano, ou uma mensagem dizendo que ela não corta. As fotos conferir_* vêm antes de cada escolha no 3D: ajuste os pontos por elas. A posição das linhas do menu da seta foi calculada pelo código, não medida: confira a foto menu_* antes do clique seguinte.",
+  "passos": [
+    {"acao": "clicar", "x": 1295, "y": 442, "nome": "exemplo_aberto"},
+    {"acao": "esperar", "s": 3, "nome": "conferir_face"},
+    {"acao": "clicar", "x": 1828, "y": 111, "nome": "escolher_face"},
+    {"acao": "clicar", "x": 1061, "y": 527, "nome": "esboco_na_face"},
+    {"acao": "esperar", "s": 2, "nome": "conferir_arestas"},
+    {"acao": "clicar", "x": 1853, "y": 385, "nome": "menu_converter"},
+    {"acao": "clicar", "x": 1715, "y": 424, "nome": "ferramenta_converter"},
+    {"acao": "mover", "x": 1061, "y": 300, "esperar": 1, "nome": "aresta_sob_o_mouse"},
+    {"acao": "clicar", "x": 1061, "y": 300, "nome": "convertida"},
+    {"acao": "clicar", "x": 1853, "y": 385, "nome": "menu_intersecao"},
+    {"acao": "clicar", "x": 1715, "y": 449, "nome": "ferramenta_intersecao"},
+    {"acao": "clicar", "x": 1061, "y": 527, "nome": "intersecao"}
+  ]
+}

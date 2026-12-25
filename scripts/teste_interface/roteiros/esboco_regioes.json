@@ -1,0 +1,23 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B493 Regiões: retângulo e círculo que se cruzam, extrusão só da parte comum pelo clique no 3D. Esperado: com o mouse em cima, a região acende; depois do clique, só ela vira sólido; Concluir apaga o realce. As fotos conferir_* vêm antes de cada clique no 3D, porque a vista muda ao sair do esboço.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "r", "foto": false},
+    {"acao": "clicar", "x": 700, "y": 350, "foto": false},
+    {"acao": "clicar", "x": 1061, "y": 650, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 1061, "y": 527, "foto": false},
+    {"acao": "clicar", "x": 1181, "y": 527, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "esc", "nome": "esboco_fechado"},
+    {"acao": "tecla", "tecla": "e", "foto": false},
+    {"acao": "esperar", "s": 2, "nome": "conferir_regioes"},
+    {"acao": "mover", "x": 1030, "y": 527, "esperar": 1, "nome": "regiao_sob_o_mouse"},
+    {"acao": "clicar", "x": 1030, "y": 527, "nome": "so_a_parte_comum"},
+    {"acao": "clicar", "x": 61, "y": 160, "nome": "concluido"}
+  ]
+}

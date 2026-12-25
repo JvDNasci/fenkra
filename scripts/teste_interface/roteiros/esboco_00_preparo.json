@@ -1,0 +1,11 @@
+{
+  "descricao": "B573: abre o esboço usado pelos outros roteiros esboco_*. Começa na tela inicial, janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo e tema padrão. A última foto mostra o esboço vazio, visto de frente, sem grade. Se o clique no plano XY não acertar a borda, escolha o plano XY pela árvore.",
+  "passos": [
+    {"acao": "clicar", "x": 474, "y": 157, "nome": "peca_nova"},
+    {"acao": "esperar", "s": 2, "nome": "peca_vazia"},
+    {"acao": "clicar", "x": 1828, "y": 111, "nome": "escolher_plano"},
+    {"acao": "clicar", "x": 1200, "y": 554, "nome": "plano_xy"},
+    {"acao": "esperar", "s": 2, "nome": "esboco_aberto"},
+    {"acao": "tecla", "tecla": "g", "nome": "sem_grade"}
+  ]
+}

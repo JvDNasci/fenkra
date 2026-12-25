@@ -1,0 +1,20 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Espelhar: círculo e linha de simetria inclinada. Esperado: a cópia fica do outro lado, à mesma distância, e nada fica aceso.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 620, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 690, "y": 400, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 900, "y": 250, "foto": false},
+    {"acao": "clicar", "x": 1000, "y": 800, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "shift+m", "foto": false},
+    {"acao": "clicar", "x": 690, "y": 400, "foto": false},
+    {"acao": "mover", "x": 927, "y": 400, "esperar": 1, "nome": "previa_espelhar"},
+    {"acao": "clicar", "x": 927, "y": 400, "nome": "espelhado"}
+  ]
+}

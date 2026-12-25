@@ -1,0 +1,27 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Rasgo, Polígono e Ponto. Esperado: rasgo com dois arcos tangentes às retas; hexágono pelo vértice e, com M, pelo meio do lado; ponto isolado. A posição das linhas do menu da seta foi calculada pelo código, não medida: confira a foto menu_* antes do clique seguinte.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "clicar", "x": 1903, "y": 183, "nome": "menu_rasgo"},
+    {"acao": "clicar", "x": 1780, "y": 222, "nome": "ferramenta_rasgo"},
+    {"acao": "clicar", "x": 480, "y": 350, "foto": false},
+    {"acao": "clicar", "x": 760, "y": 350, "foto": false},
+    {"acao": "mover", "x": 760, "y": 420, "esperar": 1, "nome": "previa_rasgo"},
+    {"acao": "clicar", "x": 760, "y": 420, "nome": "rasgo"},
+    {"acao": "clicar", "x": 1903, "y": 183, "nome": "menu_poligono"},
+    {"acao": "clicar", "x": 1780, "y": 247, "nome": "ferramenta_poligono"},
+    {"acao": "clicar", "x": 560, "y": 720, "foto": false},
+    {"acao": "mover", "x": 680, "y": 720, "esperar": 1, "nome": "previa_inscrito"},
+    {"acao": "clicar", "x": 680, "y": 720, "nome": "poligono_inscrito"},
+    {"acao": "clicar", "x": 1903, "y": 183, "nome": "menu_poligono_2"},
+    {"acao": "clicar", "x": 1780, "y": 247, "nome": "ferramenta_poligono_2"},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 650, "foto": false},
+    {"acao": "mover", "x": 1420, "y": 650, "esperar": 1, "nome": "previa_circunscrito"},
+    {"acao": "clicar", "x": 1420, "y": 650, "nome": "poligono_circunscrito"},
+    {"acao": "tecla", "tecla": "p", "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 300, "nome": "ponto"}
+  ]
+}

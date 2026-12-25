@@ -1,0 +1,32 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Retângulo, os quatro modos pela tecla M: 2 cantos, pelo centro, 3 pontos e paralelogramo. Esperado: quatro figuras fechadas com sombra; na de 3 pontos os lados são perpendiculares.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "r", "foto": false},
+    {"acao": "clicar", "x": 420, "y": 240, "foto": false},
+    {"acao": "mover", "x": 700, "y": 400, "esperar": 1, "nome": "previa_2_cantos"},
+    {"acao": "clicar", "x": 700, "y": 400, "nome": "ret_2_cantos"},
+    {"acao": "tecla", "tecla": "r", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 320, "foto": false},
+    {"acao": "mover", "x": 1450, "y": 400, "esperar": 1, "nome": "previa_centro"},
+    {"acao": "clicar", "x": 1450, "y": 400, "nome": "ret_centro"},
+    {"acao": "tecla", "tecla": "r", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 420, "y": 700, "foto": false},
+    {"acao": "clicar", "x": 650, "y": 640, "foto": false},
+    {"acao": "mover", "x": 690, "y": 800, "esperar": 1, "nome": "previa_3_pontos"},
+    {"acao": "clicar", "x": 690, "y": 800, "nome": "ret_3_pontos"},
+    {"acao": "tecla", "tecla": "r", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 1150, "y": 760, "foto": false},
+    {"acao": "clicar", "x": 1400, "y": 760, "foto": false},
+    {"acao": "mover", "x": 1480, "y": 600, "esperar": 1, "nome": "previa_paralelogramo"},
+    {"acao": "clicar", "x": 1480, "y": 600, "nome": "paralelogramo"}
+  ]
+}

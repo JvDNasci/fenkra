@@ -1,0 +1,14 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 e B613 Elipse: centro, ponta de um eixo e abertura do outro. Esperado: elipse com os dois eixos em construção. A posição das linhas do menu da seta foi calculada pelo código, não medida: confira a foto menu_* antes do clique seguinte.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "clicar", "x": 1903, "y": 147, "nome": "menu_elipse"},
+    {"acao": "clicar", "x": 1703, "y": 261, "nome": "ferramenta_elipse"},
+    {"acao": "clicar", "x": 1000, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 400, "foto": false},
+    {"acao": "mover", "x": 1000, "y": 250, "esperar": 1, "nome": "previa_elipse"},
+    {"acao": "clicar", "x": 1000, "y": 250, "nome": "elipse"}
+  ]
+}
