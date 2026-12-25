@@ -464,9 +464,9 @@ pub struct ParedeFina {
 #[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum FormaFuro {
     Simples,
-    Rebaixado { #[serde(default)] diametro: String, #[serde(default)] profundidade: String },
-    Escareado { #[serde(default)] diametro: String, #[serde(default)] angulo: String },
-    Contrafurado { #[serde(default)] diametro: String, #[serde(default)] profundidade: String, #[serde(default)] angulo: String },
+    Rebaixado { #[serde(default, skip_serializing_if = "String::is_empty")] diametro: String, #[serde(default, skip_serializing_if = "String::is_empty")] profundidade: String },
+    Escareado { #[serde(default, skip_serializing_if = "String::is_empty")] diametro: String, #[serde(default, skip_serializing_if = "String::is_empty")] angulo: String },
+    Contrafurado { #[serde(default, skip_serializing_if = "String::is_empty")] diametro: String, #[serde(default, skip_serializing_if = "String::is_empty")] profundidade: String, #[serde(default, skip_serializing_if = "String::is_empty")] angulo: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
