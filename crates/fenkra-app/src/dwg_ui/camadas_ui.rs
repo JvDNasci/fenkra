@@ -10,7 +10,7 @@ use fenkra_desenho::camadas::TipoTraco;
 use fenkra_desenho::camadas_desenho::{self as cd, Mudanca};
 
 /// Cores de traço oferecidas (nome, cor no papel).
-const CORES: [(&str, Option<[u8; 3]>); 8] = [
+pub(super) const CORES: [(&str, Option<[u8; 3]>); 8] = [
     ("Padrão", None),
     ("Preto", Some([0, 0, 0])),
     ("Cinza", Some([150, 150, 150])),
@@ -20,7 +20,7 @@ const CORES: [(&str, Option<[u8; 3]>); 8] = [
     ("Azul", Some([30, 90, 200])),
     ("Roxo", Some([140, 50, 170])),
 ];
-const ESPESSURAS: [f64; 7] = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0];
+pub(super) const ESPESSURAS: [f64; 7] = [0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1.0];
 
 #[derive(Default)]
 pub struct Estado {
@@ -29,7 +29,7 @@ pub struct Estado {
     nome_estado: String,
 }
 
-fn amostra(ui: &mut egui::Ui, cor: Option<[u8; 3]>) {
+pub(super) fn amostra(ui: &mut egui::Ui, cor: Option<[u8; 3]>) {
     let (r, _) = ui.allocate_exact_size(Vec2::splat(12.), egui::Sense::hover());
     // a cor é a do papel: a amostra vai sobre branco, como na folha
     ui.painter().rect_filled(r, 2., Color32::WHITE);
@@ -168,7 +168,7 @@ pub(super) fn gerenciador(ui: &mut egui::Ui, st: &mut DwgState) {
 }
 
 /// Número curto para espessuras ("0,25").
-fn st_num(v: f64) -> String {
+pub(super) fn st_num(v: f64) -> String {
     format!("{v}").replace('.', ",")
 }
 

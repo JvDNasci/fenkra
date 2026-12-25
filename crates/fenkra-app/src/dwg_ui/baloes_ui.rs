@@ -24,6 +24,8 @@ pub struct Auto {
     pub painel: crate::paineis::Posicao,
     /// peças já lidas da montagem (ler a montagem a cada quadro pesa): folha e o resultado
     pub cache: Option<(Id, CandidatosVista)>,
+    /// balão manual (B619): última peça procurada (vista, ponto e o que se achou)
+    pub manual: Option<(Id, V2, Option<(String, String)>)>,
 }
 
 /// A vista, o retângulo dela na folha e as peças.
@@ -31,7 +33,7 @@ pub type CandidatosVista = (View, V2, V2, Vec<Candidato>);
 
 impl Default for Auto {
     fn default() -> Self {
-        Auto { lado: Lado::Perto, distancia: 12., passo: 8., janela: vec![], fora: vec![], shift: false, painel: Default::default(), cache: None }
+        Auto { lado: Lado::Perto, distancia: 12., passo: 8., janela: vec![], fora: vec![], shift: false, painel: Default::default(), cache: None, manual: None }
     }
 }
 

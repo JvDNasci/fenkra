@@ -18,6 +18,8 @@ mod baloes_ui;
 mod bloco_ui;
 mod carimbo_ui;
 mod camadas_ui;
+mod selecao_ui;
+mod balao_manual;
 mod tabelas_prontas_ui;
 mod automatico_ui;
 mod centros_ui;
@@ -180,6 +182,8 @@ pub struct DwgState {
     pub carimbo: carimbo_ui::Estado,
     /// gerenciador de camadas (B607)
     pub camadas: camadas_ui::Estado,
+    /// objetos marcados e linha à espera do clique (B607)
+    pub lote: selecao_ui::Estado,
 }
 
 impl DwgState {
@@ -272,6 +276,7 @@ impl DwgState {
             bloco: Default::default(),
             carimbo: Default::default(),
             camadas: Default::default(),
+            lote: Default::default(),
         }
     }
 
@@ -731,6 +736,8 @@ pub fn keys(app: &mut App, ctx: &egui::Context, save_k: bool, undo: bool, redo: 
         // Esc no editor de bloco: solta o arraste, depois conclui
     } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && carimbo_ui::esc(st) {
         // Esc na conferência do carimbo: solta o campo, depois conclui
+    } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && selecao_ui::esc(st) {
+        // Esc: cancela a linha à espera ou solta os objetos marcados
     } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && esboco_ui::esc(st) {
         // Esc dentro do esboço: passo, ferramenta e, por fim, a edição
     } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -846,6 +853,11 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
         }
         if st.states.is_empty() && !st.d.views.is_empty() {
             st.refresh_states();
+        }
+        // B607: contorno dos objetos marcados (estilo: selecao)
+        for (_, lo, hi) in st.boxes.iter().filter(|b| st.lote.marcados.contains(&b.0)) {
+            let r = Rect::from_two_pos(to_scr(*lo), to_scr(*hi)).expand(3.);
+            painter.rect_stroke(r, 2., Stroke::new(1.5, crate::theme::accent(ui.visuals())), egui::StrokeKind::Outside);
         }
         // seleção: menor caixa que contém o ponto
         let mouse_mm = hover.map(to_mm);
@@ -1051,6 +1063,10 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             bloco_ui::tratar(ui, &painter, st, &resp, mouse_mm, &to_scr, &to_mm, z, rect);
         } else if st.carimbo.editando.is_some() {
             carimbo_ui::tratar(&painter, ui, st, &resp, mouse_mm, &to_scr);
+        } else if st.lote.armado.is_some() {
+            if let Some(p) = mouse_mm.filter(|_| resp.clicked_by(egui::PointerButton::Primary)) {
+                selecao_ui::clique(st, p);
+            }
         } else if st.esb.editando.is_some() {
             esboco_ui::tratar(ui, &painter, st, &resp, mouse_mm, &to_scr, z, rect, &snap);
         } else if st.tool == Some(c::ESBOCO) {
@@ -1145,7 +1161,12 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
                 }
             } else if resp.clicked_by(egui::PointerButton::Primary) {
                 // cabeçalho de tabela ordena; etiqueta de furo destaca a linha (B295)
-                let usada = mouse_mm.is_some_and(|q| tabelas_ui::clique(st, q));
+                // B607: Shift+clique marca objetos para mudar de camada juntos
+                let shift = ui.input(|i| i.modifiers.shift);
+                if let Some(id) = mouse_mm.filter(|_| shift).and_then(|p| pick(st, p)) {
+                    selecao_ui::marcar(st, id);
+                }
+                let usada = shift || mouse_mm.is_some_and(|q| tabelas_ui::clique(st, q));
                 if !usada {
                     let p = mouse_mm.and_then(|p| pick(st, p));
                     st.focus = p;
@@ -1685,7 +1706,19 @@ fn click(app: &mut App, m: V2, snap: &SnapFn, view_at: &ViewAt) {
                 return;
             }
             st.clicks.push(m);
-            let (kind, text) = ghost::symbol_note(st, tool);
+            let (kind, mut text) = ghost::symbol_note(st, tool);
+            // B619: sobre uma peça lê o item na lista e fica ligado a ela; fora, pede o número
+            let mut balao = None;
+            let mut fora = false;
+            if kind == NoteKind::Balloon {
+                match st.tool_view.and_then(|v| balao_manual::peca_em(st, v, st.clicks[0])) {
+                    Some((item, peca)) => {
+                        text = item;
+                        balao = Some(fenkra_desenho::baloes::DwgBalao { peca, ..Default::default() });
+                    }
+                    None => fora = true,
+                }
+            }
             let (view, anchor3) = match st.tool_view.and_then(|vid| st.d.view(vid).cloned()) {
                 Some(v) => {
                     let p = st.models.proj(&st.d, v.id);
@@ -1695,8 +1728,11 @@ fn click(app: &mut App, m: V2, snap: &SnapFn, view_at: &ViewAt) {
             };
             let gdt = (kind == NoteKind::Gdt).then(DwgGdt::default);
             let id = st.d.alloc();
-            st.d.notes.push(Note { id, sheet, kind, pos: st.clicks[1], leader: Some(st.clicks[0]), text, size: th, weld: None, gdt, view, anchor3, snapped: !st.loose && anchor3.is_some(), ..Default::default() });
+            st.d.notes.push(Note { id, sheet, kind, pos: st.clicks[1], leader: Some(st.clicks[0]), text, size: th, weld: None, gdt, view, anchor3, snapped: !st.loose && anchor3.is_some(), balao, ..Default::default() });
             done(st, id);
+            if fora {
+                app.toast(tr("Fora de uma peça da lista: digite o número do item no painel"), false);
+            }
         }
         c::T_BOM | c::T_HOLES | c::T_BENDS | c::T_CUT | c::T_FAI => {
             let kind = match tool {
@@ -2079,6 +2115,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         if st.d.views.iter().any(|v| v.id == id) {
             importar_ui::secao(ui, st, id);
             camadas_ui::destaque(ui, st, id);
+            selecao_ui::linha(ui, st, id);
         }
         if let Some(v) = st.d.views.iter_mut().find(|v| v.id == id) {
             ui.heading(tr("Vista"));
@@ -2449,6 +2486,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     });
     tabelas_prontas_ui::prontas(ui, st);
     camadas_ui::gerenciador(ui, st);
+    selecao_ui::lote(ui, st);
     inspecao_ui::props(ui, st);
     ui.separator();
     ui.label(RichText::new(tr("Origem das novas vistas e tabelas")).strong());

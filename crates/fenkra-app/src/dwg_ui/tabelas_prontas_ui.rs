@@ -87,7 +87,8 @@ pub(super) fn juntar_e_guardar(ui: &mut egui::Ui, t: &mut Table, todas: &[String
     let chave = egui::Id::new(("tab_estilo_nome", t.id.0));
     egui::CollapsingHeader::new(tr("Estilos guardados")).id_salt(("tab_estilo", t.id.0)).show(ui, |ui| {
         let Some(pasta) = tabela::pasta_estilos() else { return };
-        for e in tabela::listar_estilos(&pasta).into_iter().filter(|e| e.tipo == t.kind) {
+        let tipo = t.kind.clone();
+        for e in tabela::listar_estilos(&pasta).into_iter().filter(|e| e.tipo == tipo) {
             if ui.button(&e.nome).on_hover_text(tr("Aplica as colunas, a ordem, o agrupamento, a soma e a divisão")).clicked() {
                 e.aplicar(t);
             }

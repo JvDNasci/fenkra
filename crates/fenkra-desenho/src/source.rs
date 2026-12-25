@@ -282,7 +282,16 @@ impl Models {
             return match Document::from_json(&txt) {
                 Ok(doc) => {
                     let doc = doc.na_pasta(full);
-                    let shape = fenkra_solidos::final_shape(&doc);
+                    // corpos escondidos só nesta vista (B607)
+                    let shape = if hidden.is_empty() {
+                        fenkra_solidos::final_shape(&doc)
+                    } else {
+                        let mut so = doc.clone();
+                        for c in so.collectors.iter_mut().filter(|c| hidden.contains(&c.id.0)) {
+                            c.visible = false;
+                        }
+                        fenkra_solidos::final_shape(&so)
+                    };
                     let error = shape.is_none().then(|| "a peça não tem corpo visível".to_string());
                     Loaded { model: Model::Part(Box::new(doc)), shape, pieces: vec![], piece_names: vec![], linhas: vec![], files, error }
                 }
@@ -989,11 +998,13 @@ impl Models {
         Some([hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]])
     }
 
-    /// Componentes da montagem de origem (identidade e nome), lidos do arquivo, sem calcular peça.
+    /// Componentes da montagem de origem, ou os corpos visíveis da peça (identidade e nome), lidos do
+    /// arquivo, sem calcular nada.
     pub fn componentes(&self, src: &Source) -> Vec<(u64, String)> {
         use fenkra_montagem::{Assembly, NodeKind};
         if !e_montagem(&src.path) {
-            return vec![];
+            let Some(d) = std::fs::read_to_string(self.full(&src.path)).ok().and_then(|t| Document::from_json(&t).ok()) else { return vec![] };
+            return d.collectors.iter().filter(|c| c.visible).map(|c| (c.id.0, c.name.clone())).collect();
         }
         let Some(a) = std::fs::read_to_string(self.full(&src.path)).ok().and_then(|t| Assembly::from_json(&t).ok()) else { return vec![] };
         a.nodes.iter().filter(|n| matches!(n.kind, NodeKind::Part { .. } | NodeKind::SubAssembly { .. })).map(|n| (n.id.0, n.name.clone())).collect()
