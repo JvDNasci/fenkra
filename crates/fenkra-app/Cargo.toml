@@ -23,6 +23,7 @@ fenkra-kernel = { path = "../fenkra-kernel" }
 fenkra-conversor = { path = "../fenkra-conversor" }
 fenkra-malha = { path = "../fenkra-malha" }
 fenkra-solidos = { path = "../fenkra-solidos" }
+fenkra-simulacao = { path = "../fenkra-simulacao" }
 fenkra-project = { path = "../fenkra-project" }
 fenkra-montagem = { path = "../fenkra-montagem" }
 fenkra-desenho = { path = "../fenkra-desenho" }

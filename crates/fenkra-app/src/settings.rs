@@ -75,10 +75,14 @@ pub enum Group {
     DesGerar,
     /// B506: propriedades gráficas da seleção (cor, transparência, linha, símbolo, material, textura)
     Propriedades,
+    /// B159: estudo, condições e resultado da simulação
+    SimEstudo,
+    SimCarga,
+    SimResultado,
 }
 
 impl Group {
-    pub const ALL: [Group; 44] = [
+    pub const ALL: [Group; 47] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -123,6 +127,9 @@ impl Group {
         Group::Biblioteca,
         Group::DesGerar,
         Group::Propriedades,
+        Group::SimEstudo,
+        Group::SimCarga,
+        Group::SimResultado,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -198,6 +205,9 @@ impl Group {
             Group::AsmRecursos => tr("Recursos de montagem"),
             Group::Biblioteca => tr("Biblioteca"),
             Group::DesGerar => tr("Gerar cotas"),
+            Group::SimEstudo => tr("Estudo"),
+            Group::SimCarga => tr("Cargas"),
+            Group::SimResultado => tr("Resultado"),
         }
     }
 }
@@ -215,6 +225,8 @@ pub enum Bench {
     Desenho,
     /// modelagem orgânica por subdivisão
     FormaLivre,
+    /// análise estática de uma peça (B159)
+    Simulacao,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação

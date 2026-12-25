@@ -64,6 +64,10 @@ pub enum Cond {
     VistasPlanas(usize),
     /// tabelas de dobras no desenho
     TabelasDobras(usize),
+    /// B159: o estudo da peça tem faces presas
+    EstudoFixo,
+    /// B159: o estudo da peça tem uma carga
+    EstudoCarga,
     /// o carimbo do desenho tem título ou desenhista
     Carimbo,
     /// o comando com este ícone foi acionado nesta sessão (passo cujo rastro não fica no modelo,
@@ -278,6 +282,23 @@ pub const AULAS: &[Aula] = &[
         p("Gere a montagem com um componente por membro.", "st_montagem", Comando("st_montagem")),
     ]),
     // ---- Desenho
+    a("sim_preparar", "Prender a peça", "Sem apoio a peça sairia voando: o primeiro passo é dizer onde ela está presa.", Simulacao, Iniciante, Some("Suporte engastado"), Some("sim_fixar"), &[
+        p("Abra o estudo e leia os passos do painel.", "sim_estudo", Comando("sim_estudo")),
+        p("Use Fixar e clique na face de trás, a que encosta na parede.", "sim_fixar", EstudoFixo),
+    ]),
+    a("sim_carregar", "Aplicar a carga", "Força, pressão e peso dizem o que empurra a peça.", Simulacao, Iniciante, Some("Suporte engastado"), Some("sim_forca"), &[
+        p("Use Força, clique na face da ponta do braço e digite 500 N.", "sim_forca", EstudoCarga),
+        p("Troque a direção para Z e ligue Inverter: a seta passa a apontar para baixo.", "", Manual),
+    ]),
+    a("sim_calcular_aula", "Calcular e ler o resultado", "O fator de segurança compara a maior tensão com o escoamento do material.", Simulacao, Intermediario, Some("Suporte engastado"), Some("sim_calcular"), &[
+        p("Prenda a face de trás e ponha uma força na ponta.", "sim_forca", EstudoCarga),
+        p("Calcule e espere a peça ficar colorida.", "sim_calcular", Comando("sim_calcular")),
+        p("Leia o fator de segurança: abaixo de 1, a peça entorta de vez.", "", Manual),
+    ]),
+    a("sim_conferir", "Conferir antes de confiar", "Todo resultado muda com o tamanho do elemento; o bom é o que parou de mudar.", Simulacao, Avancado, Some("Suporte engastado"), Some("sim_resultado"), &[
+        p("Confira se a soma das reações é igual à das cargas, com o sinal trocado.", "sim_resultado", Manual),
+        p("Use Refinar e comparar até a tensão mudar menos de 5 %.", "sim_calcular", Manual),
+    ]),
     a("des_folha", "Folha e carimbo", "O desenho nasce numa folha com formato, escala e carimbo.", Desenho, Iniciante, None, None, &[
         p("Crie um desenho novo; ele nasce com uma folha.", "des_novo", Folhas(1)),
         p("Preencha o carimbo: título e desenhista.", "", Carimbo),
@@ -304,6 +325,7 @@ pub const TRILHAS: &[Trilha] = &[
     Trilha { id: "montagem", titulo: "Montagens", resumo: "Inserir, restringir, verificar e documentar.", nivel: Intermediario, aulas: &["mon_inserir", "mon_restringir", "mon_fixadores", "mon_verificar", "mon_documentar"] },
     Trilha { id: "chapa", titulo: "Chapa metálica", resumo: "Da chapa base à planificação e ao desenho de fabricação.", nivel: Intermediario, aulas: &["ch_base", "ch_abas", "ch_recortes", "ch_planificar", "ch_desenho"] },
     Trilha { id: "estrutural", titulo: "Estruturas soldadas", resumo: "Esqueleto, perfis, cantos, placas e lista de corte.", nivel: Intermediario, aulas: &["est_membros", "est_cantos", "est_placas", "est_corte"] },
+    Trilha { id: "simulacao", titulo: "Simulação", resumo: "A peça aguenta? Prender, carregar, calcular e conferir o resultado.", nivel: Intermediario, aulas: &["sim_preparar", "sim_carregar", "sim_calcular_aula", "sim_conferir"] },
     Trilha { id: "desenho", titulo: "Desenho técnico", resumo: "Folha, vistas, cotas e tabelas.", nivel: Intermediario, aulas: &["des_folha", "des_vistas", "des_cotas", "des_tabelas"] },
     Trilha { id: "peca_ao_desenho", titulo: "Da peça ao desenho", resumo: "Modele uma peça simples e entregue a folha pronta.", nivel: Intermediario, aulas: &["sol_esboco", "sol_volume", "des_folha", "des_vistas", "des_cotas"] },
 ];
@@ -336,6 +358,7 @@ pub fn trilha_da_bancada(b: Bench) -> &'static Trilha {
         Bench::Montagem => "montagem",
         Bench::Chapa => "chapa",
         Bench::Estrutural => "estrutural",
+        Bench::Simulacao => "simulacao",
         Bench::Desenho => "desenho",
     };
     trilha(id).expect("toda bancada tem trilha")
@@ -466,6 +489,10 @@ impl Cond {
             Notas(n) => c.notas >= n,
             VistasPlanas(n) => c.vistas_planas >= n,
             TabelasDobras(n) => c.tabelas_dobras >= n,
+            EstudoFixo | EstudoCarga => c.doc.estudos.iter().flat_map(|e| &e.condicoes).any(|x| {
+                let fixa = x.tipo == fenkra_core::estudo::TipoCondicao::Fixacao;
+                fixa == (self == EstudoFixo) && (!x.faces.is_empty() || matches!(x.tipo, fenkra_core::estudo::TipoCondicao::Peso { .. }))
+            }),
             Carimbo => c.carimbo,
             Comando(icone) => c.usados.contains(&icone),
             Gesto(g) => c.usados.contains(&g),
@@ -651,7 +678,7 @@ mod testes {
 
     #[test]
     fn toda_bancada_tem_trilha_com_aulas_da_propria_bancada() {
-        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Desenho] {
             let t = trilha_da_bancada(b);
             assert!(!t.aulas.is_empty());
             assert_eq!(aulas_da_trilha(t).len(), aulas_da_bancada(b).len(), "{b:?}");

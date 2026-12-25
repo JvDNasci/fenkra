@@ -15,6 +15,7 @@ members = [
     "crates/fenkra-desenho",
     "crates/fenkra-pacote",
     "crates/fenkra-tolerancias",
+    "crates/fenkra-simulacao",
     "crates/fenkra-app",
 ]
 
@@ -35,4 +36,8 @@ bytemuck = { version = "1", features = ["derive"] }
 opt-level = 1
 
 [profile.dev.package."*"]
+opt-level = 3
+
+# elementos finitos sem otimização levam minutos nos testes de validação
+[profile.dev.package.fenkra-simulacao]
 opt-level = 3

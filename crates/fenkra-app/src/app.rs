@@ -595,6 +595,12 @@ impl App {
             app.settings.bench = e.bench;
             app.started = true;
         }
+        // desenvolvimento: FENKRA_DEMO_SIMULACAO=<caso> abre a bancada Simulação com o suporte de exemplo
+        if std::env::var("FENKRA_DEMO_SIMULACAO").is_ok() {
+            app.load_doc(crate::simulacao::suporte(), None, None);
+            app.settings.bench = crate::settings::Bench::Simulacao;
+            app.started = true;
+        }
         // desenvolvimento: FENKRA_DEMO_INICIO=1 mostra a tela inicial
         if std::env::var("FENKRA_DEMO_INICIO").is_ok() {
             app.started = false;
@@ -3172,6 +3178,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Customize => self.customize_open = true,
             Act::Macros => self.macro_open = true,
             Act::Verificar => crate::verificar_ui::abrir(),
+            Act::Sim(a) => crate::simulacao_ui::acao(self, a),
             Act::RegraPlastica => crate::plastico_ui::abrir(),
             Act::View(y, p) => {
                 if let Some(v) = self.viewport.as_mut() {
@@ -8241,6 +8248,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 crate::feat_ui::cut_overlay(self, ui, rect, &cam);
                 crate::st_solda_ui::overlay(self, ui, rect, &cam);
                 crate::previa::overlay(self, ui, rect, &cam);
+                if !self.in_asm() {
+                    crate::simulacao_ui::overlay(ui, rect, &cam);
+                }
                 crate::forma_ui::overlay(self, ui, rect, &cam, &resp);
             }
             // seta e cota 3D do comando aberto (fast 3D)
@@ -9437,6 +9447,7 @@ impl eframe::App for App {
         crate::chapa_deformacao::legenda(self, ctx, area);
         crate::dfm_ui::painel(self, ctx, area);
         crate::verificar_ui::painel(self, ctx, area);
+        crate::simulacao_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
         crate::comparar_ui::painel(self, ctx, area);
         crate::forma_progresso::desenhar(ctx, area, self.gen_done < self.gen_sent);
@@ -9725,6 +9736,9 @@ impl eframe::App for App {
                 }
                 crate::saida_faces::decorar(&self.settings, r, &ctx.global_style().visuals, &mut s);
                 crate::comparar_ui::decorar(&ctx.global_style().visuals, &mut s);
+                if asm_view.is_none() {
+                    crate::simulacao_ui::decorar(r, &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
+                }
                 if let Some(sess) = self.session.as_mut().filter(|_| asm_view.is_none()) {
                     crate::previa::reter_ultima(&mut sess.ultima_valida, &mut s, r.status.get(&sess.id));
                 }

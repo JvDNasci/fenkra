@@ -4684,6 +4684,9 @@ pub struct Document {
     /// requisitos que a peça declara e `verificar` confere (B418)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub requisitos: Vec<crate::requisitos::Requisito>,
+    /// estudos de simulação da peça (B159); fora do arquivo quando não há
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estudos: Vec<crate::estudo::Estudo>,
     /// Migrações aplicadas ao abrir um arquivo antigo que mudam a geometria (ex.: `"B350"`): o
     /// recompute avisa nos comandos afetados. Só vale na sessão; não é gravado.
     #[serde(default, skip_serializing)]
@@ -4767,6 +4770,7 @@ impl Document {
             rollback: 0,
             atualizacao: ModoAtualizacao::Automatica,
             requisitos: vec![],
+            estudos: vec![],
             migracoes: vec![],
             origem: None,
             malhas: Default::default(),

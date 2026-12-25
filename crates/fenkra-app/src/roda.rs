@@ -202,6 +202,7 @@ impl Contexto {
             Bench::Chapa => "chapa",
             Bench::Estrutural => "estrutural",
             Bench::FormaLivre => "forma_livre",
+            Bench::Simulacao => "simulacao",
             Bench::Desenho => "desenho",
         };
         let m = match self.modo {
@@ -247,6 +248,7 @@ pub const CONTEXTOS: &[(&str, &str)] = &[
     ("chapa:peca:face", "Chapa com uma face selecionada"),
     ("chapa:peca:aresta", "Chapa com uma aresta selecionada"),
     ("chapa:peca:vertice", "Chapa com um vértice selecionado"),
+    ("simulacao:peca:*", "Simulação"),
     ("*:montagem:*", "Montagem"),
     ("*:montagem:face", "Montagem com uma face selecionada"),
     ("*:montagem:aresta", "Montagem com uma aresta selecionada"),
@@ -272,6 +274,7 @@ pub fn padrao(chave: &str) -> &'static [&'static str] {
         "chapa:peca:face" => &["sm_aba", "sm_dobra_linha", "sm_recorte", "furo_simples", "sm_estampo", "sm_veneziana", "sm_desdobrar", "sketch"],
         "chapa:peca:aresta" => &["sm_aba", "arestas_selecionar", "chanfro", "sm_alivio_canto", "sm_fecha_canto", "sm_dobra_linha", "sm_desdobrar", "ajustar"],
         "chapa:peca:vertice" => &["sm_alivio_canto", "sm_fecha_canto", "ponto_coord", "sketch", "sm_desdobrar", "ajustar"],
+        "simulacao:peca:*" => &["sim_fixar", "sim_forca", "sim_pressao", "sim_peso", "sim_calcular", "sim_resultado", "sim_estudo", "ajustar"],
         "*:montagem:*" => &["asm_inserir", "rest_coincidencia", "rest_fixar", "rest_paralelo", "rest_perpendicular", "rest_distancia", "rest_angulo", "ajustar"],
         "*:montagem:face" => &["rest_coincidencia", "rest_contato", "rest_paralelo", "rest_perpendicular", "rest_distancia", "rest_angulo", "rest_fixar", "ajustar"],
         "*:montagem:aresta" => &["rest_coincidencia", "rest_paralelo", "rest_distancia", "rest_angulo", "rest_alinhar", "rest_conjunta", "rest_fixar", "ajustar"],
@@ -599,7 +602,7 @@ mod testes {
         let (mf, ma) = (ic(Bench::Montagem, Modo::Montagem, Selecao::Face), ic(Bench::Montagem, Modo::Montagem, Selecao::Aresta));
         assert!(mf.contains(&"rest_contato".to_string()) && !ma.contains(&"rest_contato".to_string()));
         // sem conteúdo específico, a roda cai no geral, nunca vazia nem maior que uma página
-        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho, Bench::FormaLivre] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho, Bench::FormaLivre, Bench::Simulacao] {
             for m in [Modo::Peca, Modo::Sketch, Modo::Montagem, Modo::Desenho] {
                 for s in [Selecao::Nada, Selecao::Face, Selecao::Aresta, Selecao::Vertice, Selecao::Superficie, Selecao::Outra] {
                     let v = ic(b, m, s);
