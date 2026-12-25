@@ -54,6 +54,7 @@ do cliente.
 | `comparar_alvo` | Checador de similaridade contra o STEP alvo. Pede aceite |
 | `salvar_peca`, `exportar_step`, `exportar` | Gravar na pasta (STEP ou o formato da extensão). Nunca sobrescreve sem `sobrescrever` |
 | `soldar`, `lista_de_solda` | Cordão de filete entre faces e a lista dos cordões |
+| `verificar_soldas` | Aproveitamento de cada cordão com os esforços do pórtico, ou o motivo de não dar para verificar |
 | `detalhar` | Desenho 2D completo em PDF, SVG, DXF ou DWG |
 | `criar_desenho`, `adicionar_vista`, `cotar`, `anotar_solda`, `balonar`, `adicionar_tabela`, `estado_desenho`, `exportar_desenho`, `salvar_desenho` | O mesmo desenho em passos |
 | `ajuda` | Campos e exemplo de cada comando |

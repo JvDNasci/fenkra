@@ -22,7 +22,7 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   detalhar PECA --saida X.pdf [--saida X.dxf] [--formato A3] [--escala 1:5] [--vistas LISTA]
            [--tabelas LISTA] [--corte vertical|horizontal] [--norma iso|abnt|ansi] [--versao-dwg 2000]
                                 desenho 2D cotado em pdf, svg, dxf ou dwg; PECA pode ser .fka
-  lista_de_corte PECA | lista_de_solda PECA
+  lista_de_corte PECA | lista_de_solda PECA | verificar_soldas PECA
   biblioteca [BUSCA]            fixadores e perfis: M8, \"tubo 40x3\"
   topologia ARQ | faces ARQ | cilindros ARQ | planos ARQ | caixa ARQ
   features ARQ                  features inferidas (furos, filetes, chanfros)
@@ -208,6 +208,7 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
         }
         ["lista_de_corte", p] => vec![abrir(p), ("lista_de_corte", json!({}))],
         ["lista_de_solda", p] => vec![abrir(p), ("lista_de_solda", json!({}))],
+        ["verificar_soldas", p] => vec![abrir(p), ("verificar_soldas", json!({}))],
         ["biblioteca"] => vec![("biblioteca", json!({}))],
         ["biblioteca", busca] => vec![("biblioteca", json!({ "busca": busca }))],
         ["topologia", a] => vec![("topologia", json!({ "arquivo": a }))],

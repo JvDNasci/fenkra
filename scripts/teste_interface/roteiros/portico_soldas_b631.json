@@ -1,0 +1,58 @@
+{
+  "descricao": "B631: verificação das soldas na janela Análise de pórtico. Abra com FENKRA_DEMO_PORTICO=s (pilar com três soldas; a do braço de baixo reprova com 193 %). NÃO CONFERIDO: escrito sem ver a tela; acerte as coordenadas na primeira captura antes de confiar nas outras. Esperado: 1) a lista mostra a reprovada primeiro; 2) o clique na linha engrossa o cordão no 3D e escreve a conta embaixo; 3) o segundo clique solta; 4) trocar o eletrodo não muda o aproveitamento de aço com fy 250 (quem manda é o metal base); 5) marcar Fim em Pontas articuladas do braço muda a conta, Ctrl+Z volta e Ctrl+Y refaz; 6) fechar a janela apaga as cores do 3D.",
+  "passos": [
+    {
+      "acao": "esperar",
+      "s": 4
+    },
+    {
+      "acao": "foto",
+      "nome": "aberta"
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 760,
+      "nome": "escolhe_a_reprovada"
+    },
+    {
+      "acao": "mover",
+      "x": 1720,
+      "y": 760,
+      "nome": "dica_da_linha"
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 760,
+      "nome": "solta_a_linha"
+    },
+    {
+      "acao": "clicar",
+      "x": 1600,
+      "y": 690,
+      "nome": "lista_de_eletrodos"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "fecha_lista"
+    },
+    {
+      "acao": "clicar",
+      "x": 1700,
+      "y": 430,
+      "nome": "articula_ponta"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "ctrl+z",
+      "nome": "desfaz"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "ctrl+y",
+      "nome": "refaz"
+    }
+  ]
+}

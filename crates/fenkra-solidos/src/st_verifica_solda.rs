@@ -779,11 +779,13 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 s.m = geo3d::norm(soma(ct.m, ct.eixo, -t));
                 (s.pior_ponto, s.q, s.q_rd) = (onde, q, rd);
                 s.perna_necessaria = Some(perna * u + (c.perna - perna));
+                // sem "-0" no texto
+                let z = |x: f64| if x.abs() < 0.5 { 0. } else { x };
                 s.conta = format!(
                     "{} de {}: N = {:.0} N, V = {:.0} N, T = {:.0} N·mm, M = {:.0} N·mm no centro do grupo ({:.0} mm de cordão); pior ponto {:.1} N/mm; {conta}; aproveitamento {:.1} %",
                     if ct.ponta.2 { "fim" } else { "início" },
                     pecas[solidos_da(&pecas, ct.ponta)].nome,
-                    s.n, s.v, s.t, s.m, ct.total, q, 100. * u
+                    z(s.n), z(s.v), z(s.t), z(s.m), ct.total, q, 100. * u
                 );
                 s.avisos.extend(ct.avisos.iter().cloned());
             }

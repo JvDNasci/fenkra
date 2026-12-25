@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 53] = [
+pub const COMANDOS: [&str; 54] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -61,6 +61,7 @@ pub const COMANDOS: [&str; 53] = [
     "ajuda",
     "soldar",
     "lista_de_solda",
+    "verificar_soldas",
     "detalhar",
     "criar_desenho",
     "adicionar_vista",
@@ -254,6 +255,7 @@ impl Sessao {
             "ajuda" => crate::ajuda::comando(args.get("comando").and_then(Value::as_str)),
             "soldar" => self.adicionar("solda", "solda", "Solda", args),
             "lista_de_solda" => self.lista_de_solda(),
+            "verificar_soldas" => self.verificar_soldas(args),
             "detalhar" => self.detalhar(args),
             "criar_desenho" => self.criar_desenho(args),
             "adicionar_vista" | "cotar" | "anotar_solda" | "balonar" | "adicionar_tabela" => self.mudar_folha(comando, args),
@@ -561,6 +563,132 @@ impl Sessao {
             saida["com_problema"] = json!(falhas);
         }
         Ok(saida)
+    }
+
+    /// B631: aproveitamento de cada cordão com os esforços do pórtico. Apoios, cargas e pontas articuladas
+    /// vêm guardados na peça; os informados aqui valem só para esta conta.
+    fn verificar_soldas(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        use fenkra_solidos::st_portico_doc::CasoPortico;
+        use fenkra_solidos::st_verifica_solda as vs;
+        campos(args, &["fw", "fy", "apoios", "cargas", "distribuidas", "articuladas", "peso_proprio"])?;
+        let mut doc = self.calcular()?.doc.clone();
+        let mut op = vs::Opcoes::default();
+        for (nome, v) in [("fw", &mut op.fw), ("fy", &mut op.fy)] {
+            if !args[nome].is_null() {
+                *v = args[nome].as_f64().filter(|x| *x > 0.).ok_or_else(|| ErroApi::argumento(format!("`{nome}` deve ser um número positivo (MPa)")))?;
+            }
+        }
+        let vetor = |v: &Value, que: &str| -> Result<[f64; 3], ErroApi> {
+            let a = v.as_array().filter(|a| a.len() == 3).ok_or_else(|| ErroApi::argumento(format!("{que} deve ter três números")))?;
+            let mut r = [0.; 3];
+            for (k, x) in a.iter().enumerate() {
+                r[k] = x.as_f64().ok_or_else(|| ErroApi::argumento(format!("{que} deve ter três números")))?;
+            }
+            Ok(r)
+        };
+        let mut caso = CasoPortico::ler(&doc);
+        let lista = |nome: &str| -> Result<Vec<Value>, ErroApi> {
+            match &args[nome] {
+                Value::Null => Ok(vec![]),
+                Value::Array(a) => Ok(a.clone()),
+                _ => Err(ErroApi::argumento(format!("`{nome}` deve ser uma lista"))),
+            }
+        };
+        if !args["apoios"].is_null() {
+            caso.apoios.clear();
+        }
+        for a in lista("apoios")? {
+            let g = match a["tipo"].as_str().unwrap_or("engaste") {
+                "engaste" => [true; 6],
+                "rotula" => [true, true, true, false, false, false],
+                t => return Err(ErroApi::argumento(format!("apoio '{t}': use engaste ou rotula"))),
+            };
+            caso.por_apoio(vetor(&a["ponto"], "o ponto do apoio")?, Some(g));
+        }
+        if !args["cargas"].is_null() {
+            caso.cargas_nos.clear();
+        }
+        for c in lista("cargas")? {
+            let f = vetor(&c["forca"], "a força (N)")?;
+            caso.por_carga(vetor(&c["ponto"], "o ponto da carga")?, [f[0], f[1], f[2], 0., 0., 0.]);
+        }
+        // barra pelo nome do comando e o número da linha (a partir de 1); sem linha, todas
+        let barras = |v: &Value| -> Result<Vec<(fenkra_core::Id, usize)>, ErroApi> {
+            let nome = texto(v, "barra")?;
+            let f = doc.features.iter().find(|f| f.name == nome && matches!(f.kind, FeatureKind::StructMember(_))).ok_or_else(|| ErroApi::argumento(format!("não há barra chamada '{nome}'")))?;
+            let todas: Vec<usize> = fenkra_solidos::st_frames::eixos_do_membro(&doc, f.id).iter().map(|m| m.line).collect();
+            match v["linha"].as_u64() {
+                None => Ok(todas.into_iter().map(|l| (f.id, l)).collect()),
+                Some(l) if l > 0 && todas.contains(&(l as usize - 1)) => Ok(vec![(f.id, l as usize - 1)]),
+                Some(l) => Err(ErroApi::argumento(format!("'{nome}' não tem a linha {l}"))),
+            }
+        };
+        if !args["distribuidas"].is_null() {
+            caso.cargas_barras.clear();
+        }
+        for d in lista("distribuidas")? {
+            let q = vetor(&d["q"], "a carga distribuída (N/mm)")?;
+            barras(&d)?.into_iter().for_each(|l| caso.por_q(l, q));
+        }
+        if !args["articuladas"].is_null() {
+            caso.articuladas.clear();
+        }
+        for a in lista("articuladas")? {
+            let (i, f) = match a["ponta"].as_str().unwrap_or("ambas") {
+                "inicio" => (true, false),
+                "fim" => (false, true),
+                "ambas" => (true, true),
+                p => return Err(ErroApi::argumento(format!("ponta '{p}': use inicio, fim ou ambas"))),
+            };
+            for l in barras(&a)? {
+                if i {
+                    caso.por_articulacao(l, false, true);
+                }
+                if f {
+                    caso.por_articulacao(l, true, true);
+                }
+            }
+        }
+        if let Some(p) = args["peso_proprio"].as_bool() {
+            caso.peso_proprio = p;
+        }
+        caso.gravar(&mut doc);
+        let v = vs::verificar_documento(&doc, &op);
+        if v.is_empty() {
+            return Err(ErroApi::novo("sem_solda", "a peça não tem cordão de solda: use soldar com um ponto em cada face (selecionar alvo=faces dá os pontos)"));
+        }
+        let (ok, ruins, sem) = vs::contagem(&v);
+        let ponto = |p: [f64; 3]| p.map(r6);
+        let linhas: Vec<Value> = v
+            .iter()
+            .map(|s| {
+                let mut l = json!({
+                    "nome": s.nome, "pecas": s.pecas, "perna": r6(s.perna), "comprimento_soldado": r6(s.comprimento),
+                    "estado": match &s.estado { vs::Estado::Verificada => "verificada", vs::Estado::Reprovada => "reprovada", vs::Estado::NaoVerificada(_) => "nao_verificada" },
+                    "avisos": s.avisos,
+                });
+                if let vs::Estado::NaoVerificada(m) = &s.estado {
+                    l["motivo"] = json!(m);
+                }
+                if let Some(e) = s.espessura {
+                    l["espessura"] = json!(r6(e));
+                    l["perna_minima"] = json!(vs::perna_minima(e - 0.02));
+                    l["perna_maxima_na_borda"] = json!(r6(vs::perna_maxima(e)));
+                }
+                if let Some(u) = s.aproveitamento {
+                    l["aproveitamento"] = json!(r6(u));
+                    l["perna_necessaria"] = json!(s.perna_necessaria.map(r6));
+                    l["esforcos"] = json!({ "n": r6(s.n), "v": r6(s.v), "t": r6(s.t), "m": r6(s.m), "centro": ponto(s.centro) });
+                    l["pior_ponto"] = json!({ "ponto": ponto(s.pior_ponto), "forca_por_mm": r6(s.q), "resistencia_por_mm": r6(s.q_rd) });
+                    l["conta"] = json!(s.conta);
+                }
+                l
+            })
+            .collect();
+        Ok(json!({
+            "verificadas": ok, "reprovadas": ruins, "nao_verificadas": sem, "linhas": linhas,
+            "fw": op.fw, "fy": op.fy, "aviso": vs::AVISO, "memorial": vs::memorial(&v, &op),
+        }))
     }
 
     // ------------------------------------------------------------------ desenho 2D

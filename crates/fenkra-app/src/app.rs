@@ -73,6 +73,8 @@ mod abas_r3_testes;
 #[cfg(test)]
 mod vazios_r4_testes;
 #[cfg(test)]
+mod portico_soldas_testes;
+#[cfg(test)]
 mod forma_espessada_testes;
 mod lote;
 mod plm;
