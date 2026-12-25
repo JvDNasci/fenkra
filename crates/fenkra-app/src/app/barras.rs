@@ -33,6 +33,7 @@ pub const BANCADAS: [(Bench, &str, &str); 8] = [
     (Bench::Estrutural, "banc_estrutural", "Estrutural"),
     (Bench::FormaLivre, "forma", "Forma livre"),
     (Bench::Simulacao, "banc_simulacao", "Simulação"),
+    (Bench::Cam, "banc_cam", "Usinagem"),
     (Bench::Desenho, "banc_desenho", "Desenho"),
 ];
 
@@ -435,7 +436,7 @@ mod tests {
         let celula = toolbar::celula(toolbar::tamanho_na_coluna(&s));
         assert_eq!(toolbar::colunas_para(20, 3, 900., celula.y), 1);
         assert_eq!(toolbar::colunas_para(40, 4, 900., celula.y), 2);
-        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam] {
             s.bench = b;
             for sketching in [false, true] {
                 let direita = toolbar::groups_at(&s, Dock::Direita, sketching);

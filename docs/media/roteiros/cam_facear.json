@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "cam_facear",
+  "caso": "cam_facear",
+  "tema": "Escuro",
+  "camera": [
+    -40,
+    30,
+    250,
+    50,
+    35,
+    12
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    235,
+    130,
+    576,
+    352
+  ],
+  "fps": 12,
+  "duracao": 4.0,
+  "animacoes": [
+    {
+      "campo": "/quadro",
+      "de": 0,
+      "ate": 1,
+      "t0": 0.2,
+      "t1": 3.5
+    }
+  ]
+}

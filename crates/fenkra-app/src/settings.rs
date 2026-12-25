@@ -79,6 +79,10 @@ pub enum Group {
     SimEstudo,
     SimCarga,
     SimResultado,
+    // B308: bancada CAM, na ordem do trabalho
+    CamPreparo,
+    CamOperacoes,
+    CamSaida,
 }
 
 impl Group {
@@ -130,6 +134,9 @@ impl Group {
         Group::SimEstudo,
         Group::SimCarga,
         Group::SimResultado,
+        Group::CamPreparo,
+        Group::CamOperacoes,
+        Group::CamSaida,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -208,6 +215,9 @@ impl Group {
             Group::SimEstudo => tr("Estudo"),
             Group::SimCarga => tr("Cargas"),
             Group::SimResultado => tr("Resultado"),
+            Group::CamPreparo => tr("Preparação"),
+            Group::CamOperacoes => tr("Operações de corte"),
+            Group::CamSaida => tr("Simulação e G-code"),
         }
     }
 }
@@ -227,6 +237,8 @@ pub enum Bench {
     FormaLivre,
     /// análise estática de uma peça (B159)
     Simulacao,
+    /// usinagem 2.5D e corte 2D (B308)
+    Cam,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação

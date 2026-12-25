@@ -38,6 +38,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_biblioteca7::TEXTOS.iter())
             .chain(crate::textos_chaveta::TEXTOS.iter())
             .chain(crate::textos_calculo::TEXTOS.iter())
+            .chain(crate::textos_cam::TEXTOS.iter())
             .chain(crate::textos_transmissao::TEXTOS.iter())
             .chain(crate::textos_intercambio::TEXTOS.iter())
             .chain(crate::textos_conversor::TEXTOS.iter())

@@ -1,0 +1,13 @@
+[package]
+name = "fenkra-cam"
+description = "CAM 2.5D: caminhos de fresa e corte 2D, G-code, leitura de volta, simulação e verificação"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fenkra-core = { path = "../fenkra-core" }
+clipper2-rust = "1.2"
+serde.workspace = true
+serde_json.workspace = true

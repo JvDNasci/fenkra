@@ -12,6 +12,7 @@
 //! - Montagem: estrutura do produto, recursos, restrições e a Biblioteca (fixadores, engrenagens e
 //!   cálculo, que saíram da barra da montagem);
 //! - Simulação: estudo e fixação, cargas, cálculo e resultado, na ordem em que a pessoa trabalha;
+//! - Usinagem: preparação, operações de corte e simulação com G-code;
 //! - Desenho: vistas, gerar cotas, cotas, anotações, folha e tabelas.
 //!
 //! `ordem` dá todos os grupos da bancada (os do contexto primeiro, na ordem da barra); `no_contexto` dá
@@ -32,6 +33,7 @@ pub fn no_contexto(b: Bench) -> &'static [Group] {
         Bench::Estrutural => &[G::Sketch, G::Referencias, G::Estrutural, G::StLigacoes, G::StSolda, G::StSaidas],
         Bench::FormaLivre => &[G::FormaLivre],
         Bench::Simulacao => &[G::SimEstudo, G::SimCarga, G::SimResultado],
+        Bench::Cam => &[G::CamPreparo, G::CamOperacoes, G::CamSaida],
         Bench::Desenho => &[G::DesVistas, G::DesGerar, G::DesCotas, G::DesAnotacoes, G::DesArquivo, G::DesTabelas],
     }
 }
@@ -44,6 +46,7 @@ fn no_mais(b: Bench) -> &'static [Group] {
         Bench::Montagem => &[G::Cinematica, G::Pmi, G::Analise, G::Vista, G::Selecao],
         Bench::Chapa => &[G::Referencias, G::Analise, G::Pmi, G::Organizacao, G::Vista, G::Selecao],
         Bench::Estrutural => &[G::Analise, G::Pmi, G::Organizacao, G::Vista, G::Selecao],
+        Bench::Cam => &[G::Analise, G::Organizacao, G::Vista, G::Selecao],
         Bench::FormaLivre => &[G::Referencias, G::Analise, G::Organizacao, G::Vista, G::Selecao],
         Bench::Simulacao => &[G::Analise, G::Organizacao, G::Vista, G::Selecao],
         Bench::Desenho => &[],
@@ -65,7 +68,7 @@ mod tests {
     use crate::settings::{Dock, Settings};
     use crate::toolbar::{self, Entry};
 
-    pub const TODAS: [Bench; 8] = [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Desenho];
+    pub const TODAS: [Bench; 9] = [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam, Bench::Desenho];
 
     /// Comandos de uma entrada (o botão e as variantes da seta).
     fn acoes(e: Entry) -> Vec<String> {

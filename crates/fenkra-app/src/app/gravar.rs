@@ -33,6 +33,8 @@ pub struct Gravador {
     pmi: Option<Vec<fenkra_core::pmi::Pmi>>,
     /// B159: caso da bancada Simulação; o roteiro anima só o andamento da cena
     simulacao: bool,
+    /// B308: caso da bancada CAM; o roteiro anima a etapa e o instante da simulação
+    cam: bool,
     captura: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
 }
 
@@ -67,7 +69,7 @@ impl Gravador {
             eprintln!("gravar: {}: {e}", pasta.display());
             std::process::exit(2);
         }
-        Some(Gravador { roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, simulacao: false, captura: Default::default() })
+        Some(Gravador { cam: crate::cam_demo::caso(&r.caso).is_some(), roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, simulacao: false, captura: Default::default() })
     }
 }
 
@@ -104,6 +106,12 @@ impl App {
             if let Some(g) = self.gravador.as_mut() {
                 g.simulacao = true;
             }
+            return;
+        }
+        // B308: caso da bancada CAM
+        if let Some(modo) = crate::cam_demo::caso(&g.roteiro.caso) {
+            crate::cam_demo::abrir(self, modo);
+            self.settings.animacoes = false;
             return;
         }
         let Some((doc, kind)) = casos::montar(&g.roteiro.caso) else {
@@ -161,7 +169,7 @@ impl App {
         let agora = ctx.input(|i| i.time);
         let painel = casos::CASOS_PAINEL.contains(&g.roteiro.caso.as_str());
         // câmera fixa do roteiro, sobre qualquer enquadramento automático
-        if g.id.is_some() {
+        if g.id.is_some() || g.cam {
             let [yaw, pitch, dist, x, y, z] = g.roteiro.camera;
             if let Some(vp) = self.viewport.as_mut() {
                 vp.camera.yaw = yaw.to_radians();
@@ -187,7 +195,10 @@ impl App {
             }
             Fase::Base => {
                 if self.result.is_some() && !self.calculando() {
-                    if g.simulacao {
+                    if g.cam {
+                        crate::cam_ui::calcular_agora(self, ctx);
+                        g.fase = Fase::Aplicar;
+                    } else if g.simulacao {
                         if crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) {
                             g.id = Some(Id(0));
                             g.base = Some(serde_json::json!({ "andamento": 0. }));
@@ -219,6 +230,12 @@ impl App {
                 }
                 self.painel_da_midia(&g.roteiro.caso, v["q"].as_f64(), &g.pasta);
                 g.fase = Fase::Assentar(agora);
+            }
+            Fase::Aplicar if g.cam => {
+                let u = g.roteiro.animacoes.first().map_or(0., |a| Roteiro::valor(a, g.roteiro.tempo(g.quadro)));
+                if crate::cam_demo::quadro(self, &g.roteiro.caso, u) {
+                    g.fase = Fase::Assentar(agora);
+                }
             }
             Fase::Aplicar => {
                 let t = g.roteiro.tempo(g.quadro);
@@ -288,7 +305,7 @@ impl App {
                 g.fase = Fase::Assentar(agora);
             }
             Fase::Assentar(desde) => {
-                if self.calculando() || (painel && !self.painel_pronto()) {
+                if self.calculando() || (painel && !self.painel_pronto()) || (g.cam && crate::cam_ui::com(|e| e.calculando())) {
                     g.fase = Fase::Assentar(agora);
                 } else if agora - desde >= ASSENTAR_S {
                     let slot = g.captura.clone();
@@ -389,6 +406,11 @@ mod testes {
                 assert_eq!(v["andamento"], 0.);
                 r.aplicar(&mut v, r.duracao).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 assert_eq!(v["andamento"], 1.);
+                continue;
+            }
+            // B308: a animação da bancada CAM move a etapa e o tempo da simulação
+            if crate::cam_demo::caso(&r.caso).is_some() {
+                assert_eq!(r.animacoes.first().map(|a| (a.de, a.ate)), Some((0., 1.)), "{nome}");
                 continue;
             }
             let (doc, kind) = casos::montar(&r.caso).unwrap_or_else(|| panic!("{nome}: caso {} desconhecido", r.caso));
