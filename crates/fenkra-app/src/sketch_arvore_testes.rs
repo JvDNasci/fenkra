@@ -136,3 +136,32 @@ fn a_subarvore_mostra_os_tres_grupos() {
     let (acoes, ..) = quadro(vec![b(pos, false)], 1.8, &linha);
     assert!(acoes.iter().any(|x| matches!(x, TreeAction::NoSketch(Acao::Escolher { itens, soma: false, .. }) if *itens == vec![Ent::Cv(l[1])])));
 }
+
+/// Excluir pela árvore, com o sketch fechado e aberto: a curva sai do domínio e as restrições dela vão
+/// junto; a cota sai sozinha e devolve o grau de liberdade.
+#[test]
+fn excluir_curva_e_restricao_pela_arvore() {
+    let (mut d, sk, l, k) = doc();
+    let dom = d.add_dominio(sk, &l).unwrap();
+    let mut n = 20_000u64;
+    let cota = d.dados_do_sketch_mut(sk).unwrap().add_constraint(
+        &mut || {
+            n += 1;
+            Id(n)
+        },
+        Kind::Diameter(k, "36".into()),
+    );
+    let (mut a, _s) = app();
+    a.load_doc_pub(d, None);
+    a.acao_no_sketch(Acao::Excluir { sketch: sk, itens: vec![Ent::Cv(l[0])] });
+    let s = a.open.doc.dados_do_sketch(sk).unwrap();
+    assert!(s.curve(l[0]).is_none() && s.dominio(dom).unwrap().curvas.len() == 3);
+    assert!(!s.constraints.iter().any(|c| c.kind.refs().contains(&l[0])));
+    crate::sketch_ui::begin(&mut a, sk);
+    let antes = a.sketch.as_ref().unwrap().report.dof;
+    a.sketch.as_mut().unwrap().sel = vec![Ent::Cs(cota)];
+    a.acao_no_sketch(Acao::Excluir { sketch: sk, itens: vec![Ent::Cs(cota)] });
+    let e = a.sketch.as_ref().unwrap();
+    assert!(e.sel.is_empty());
+    assert_eq!(e.report.dof, antes + 1, "o raio ficou livre");
+}

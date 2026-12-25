@@ -23,7 +23,7 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Padrão no sketch** (Padrão linear, Padrão circular) — Tool::PatLinear e PatCircular; quantidade por expressão numa etiqueta sobre o desenho, fileiras, ângulo total e instância pulada; as cópias seguem o original sem graus de liberdade (`sketch_padrao.rs`, ADR 0124). `BM-SKT-06`
 - **Girar e escalar** (Girar, Escalar) — Tool::Rotate e Scale, por clique ou valor digitado; as cotas da seleção escalam e as restrições que deixam de valer saem com aviso (`sketch_transforma.rs`). `BM-SKT-05`
 - **Conflito explicado** (cartão sobre o desenho) — A cota ou restrição que não cabe mostra quais sobram e oferece remover, virar referência ou desfazer (`sketch_conflito.rs`).
-- **Subárvore e domínios** (árvore) — Geometrias, Restrições e Domínios com nome; um domínio é perfil ou guia de um comando no lugar do sketch inteiro (`sketch_dominio.rs`, ADR 0124).
+- **Subárvore e domínios** (árvore) — Geometrias, Restrições e Domínios com nome; um domínio é perfil ou guia de um comando no lugar do sketch inteiro (`sketch_dominio.rs`, ADR 0124). Filete, chanfro e corte ao meio mantêm o domínio fechado; curva e restrição também se excluem pela árvore.
 
 ## 🟡 Parcial
 

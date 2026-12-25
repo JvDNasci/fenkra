@@ -192,6 +192,14 @@ impl SketchData {
         PontasSoltas { abertas: lugares(&|n| n == 1), encontros: lugares(&|n| n > 2) }
     }
 
+    /// `nova` nasceu entre curvas vizinhas (o arco de um filete): entra em todo domínio que tem todas
+    /// elas. Fora dele, o contorno do domínio ficaria aberto naquele canto.
+    pub fn entra_no_dominio(&mut self, vizinhas: &[Id], nova: Id) {
+        for d in self.dominios.iter_mut().filter(|d| vizinhas.iter().all(|v| d.curvas.contains(v)) && !d.curvas.contains(&nova)) {
+            d.curvas.push(nova);
+        }
+    }
+
     /// A curva `velha` foi dividida ou trocada: os domínios que a tinham passam a ter também `novas`.
     pub fn herda_dominio(&mut self, velha: Id, novas: &[Id]) {
         for d in self.dominios.iter_mut().filter(|d| d.curvas.contains(&velha)) {

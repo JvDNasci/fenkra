@@ -199,6 +199,7 @@ fn fillet_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido
     let (s1, s2) = (sk.pos(t1), sk.pos(t2));
     let ccw = (s1[0] - ctr[0]) * (s2[1] - ctr[1]) - (s1[1] - ctr[1]) * (s2[0] - ctr[0]) > 0.;
     let arc = sk.add_curve(al, if ccw { Curve::Arc { c: cc, s: t1, e: t2 } } else { Curve::Arc { c: cc, s: t2, e: t1 } }, false);
+    sk.entra_no_dominio(&[l1id, l2id], arc);
     sk.add_constraint(al, Kind::Tangent(l1id, arc));
     sk.add_constraint(al, Kind::Tangent(l2id, arc));
     let cota = sk.add_constraint(al, Kind::Radius(arc, fmt(r)));
@@ -269,6 +270,7 @@ fn chamfer_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedid
     let t2 = sk.add_point(al, pc[0] + u2[0] * r2, pc[1] + u2[1] * r2);
     retarget_corner(sk, p, [(l1id, t1), (l2id, t2)]);
     let corte = sk.add_curve(al, Curve::Line { a: t1, b: t2 }, false);
+    sk.entra_no_dominio(&[l1id, l2id], corte);
     // o canto vira construção: as linhas de t1 e t2 até ele carregam as medidas. A primeira nasce de
     // t1 para o canto porque a cota de ângulo compara direções, e as duas têm de sair do mesmo ponto
     if manter {
@@ -721,6 +723,31 @@ pub(crate) mod tests {
         let area = 1200. - (4. - std::f64::consts::PI) * 25.;
         assert!((volume - area * 10.).abs() < 1e-2, "{volume}");
         assert!((caixa[0] - 40.).abs() < 1e-3 && (caixa[1] - 30.).abs() < 1e-3 && (caixa[2] - 10.).abs() < 1e-3, "{caixa:?}");
+    }
+
+    /// B578: o domínio que tinha as duas linhas ganha o corte entre elas e continua fechado.
+    #[test]
+    fn dominio_continua_fechado_depois_do_filete_e_do_chanfro() {
+        // filete de 5: tira (1 − pi/4)·25; chanfro de 5: tira 5·5/2
+        for (pedido, tira) in [(Pedido::filete(Some(5.)), (1. - std::f64::consts::FRAC_PI_4) * 25.), (Pedido::chanfro(Some(5.)), 12.5)] {
+            let (mut sk, p, l) = retangulo();
+            let mut al = ids();
+            let c = sk.add_point(&mut al, 90., 0.);
+            let fora = sk.add_curve(&mut al, Curve::Circle { c, r: 8. }, false);
+            let dom = sk.add_dominio(&mut al, &l).unwrap();
+            let outro = sk.add_dominio(&mut al, &[l[0], fora]).unwrap();
+            um_canto(&mut sk, &mut al, p[2], &pedido).unwrap();
+            assert!(sk.solve(&HashMap::new(), &[]).converged);
+            assert_eq!(sk.dominio(dom).unwrap().curvas.len(), 5);
+            assert_eq!(sk.dominio(outro).unwrap().curvas.len(), 2, "sem as duas linhas do canto, nada muda");
+            let so = sk.so_dominio(dom).unwrap();
+            assert_eq!(so.loops().0.len(), 1);
+            if fenkra_kernel::AVAILABLE {
+                let (ok, volume, caixa) = extruda(so, 10.);
+                assert!(ok && (volume - (1200. - tira) * 10.).abs() < 1e-2, "{volume}");
+                assert!((caixa[0] - 40.).abs() < 1e-3 && (caixa[1] - 30.).abs() < 1e-3, "{caixa:?}");
+            }
+        }
     }
 
     /// Retângulo pelo centro: a diagonal de construção chega a dois cantos e não impede o filete.

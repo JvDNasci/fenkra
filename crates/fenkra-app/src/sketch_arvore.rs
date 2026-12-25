@@ -26,6 +26,8 @@ pub enum Acao {
     /// curvas entram no domínio ou saem dele
     Mudar { dominio: Id, curvas: Vec<Id>, tirar: bool },
     Visivel(Id, bool),
+    /// apaga curvas ou restrições do sketch, aberto ou fechado
+    Excluir { sketch: Id, itens: Vec<Ent> },
 }
 
 fn dados(f: &Feature) -> Option<&SketchData> {
@@ -237,6 +239,7 @@ pub fn nos(app: &App, ui: &mut egui::Ui, f: &Feature, new_sel: &mut Option<Sel>,
                         actions.push(TreeAction::StartRename(c.id));
                         ui.close();
                     }
+                    botao_excluir(ui, f.id, Ent::Cs(c.id), &sel, actions);
                 });
             }
             resto(ui, ordem.len());
@@ -316,6 +319,18 @@ fn menu_da_curva(ui: &mut egui::Ui, sk: &SketchData, sketch: Id, curva: Id, sel:
         actions.push(TreeAction::StartRename(curva));
         ui.close();
     }
+    botao_excluir(ui, sketch, Ent::Cv(curva), sel, actions);
+}
+
+/// Apaga o item clicado ou, se ele faz parte da seleção, a seleção do mesmo grupo.
+fn botao_excluir(ui: &mut egui::Ui, sketch: Id, item: Ent, sel: &[Ent], actions: &mut Vec<TreeAction>) {
+    if !ui.button(tr("✖  Excluir")).clicked() {
+        return;
+    }
+    let mesmo_grupo = |e: &&Ent| std::mem::discriminant(*e) == std::mem::discriminant(&item);
+    let itens = if sel.contains(&item) { sel.iter().filter(mesmo_grupo).copied().collect() } else { vec![item] };
+    actions.push(TreeAction::NoSketch(Acao::Excluir { sketch, itens }));
+    ui.close();
 }
 
 impl App {
@@ -394,6 +409,18 @@ impl App {
             }
             Acao::Visivel(d, v) => {
                 self.open.doc.dominio_visivel(d, v);
+            }
+            Acao::Excluir { sketch, itens } => {
+                let vars = self.vars();
+                let Some(s) = self.open.doc.dados_do_sketch_mut(sketch) else { return };
+                crate::sketch_ui::delete_selection(s, &itens);
+                // aberto, o estado mostrado é o do desenho sem o que saiu
+                if let Some(e) = self.sketch.as_mut().filter(|e| e.feature == sketch) {
+                    e.sel.retain(|x| !itens.contains(x));
+                    e.report = s.solve(&vars, &[]);
+                }
+                let sumiu = |p: &Pick| matches!(p, Pick::SkCurve { sketch: k, curve, .. } if *k == sketch && itens.contains(&Ent::Cv(*curve)));
+                self.picks.retain(|p| !sumiu(p));
             }
         }
         self.scene_dirty = true;
