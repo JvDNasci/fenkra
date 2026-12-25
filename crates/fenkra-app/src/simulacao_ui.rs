@@ -468,8 +468,9 @@ fn painel_material(ui: &mut egui::Ui, e: &mut Estudo, v: Option<&Vista>) {
     } else if let Some(m) = m {
         let x = |v: Option<f64>, u: &str| v.map_or("?".to_string(), |v| format!("{}{u}", n3(v)));
         fraco(ui, format!("E {} · ν {} · {} {}", x(m.e.map(|e| e / 1000.), " GPa"), fmt(m.nu), tr("escoamento"), x(m.escoamento, " MPa")));
-        if let Some(c) = tabela.map(|t| t.condicao).filter(|c| !c.is_empty()) {
-            fraco(ui, format!("{} {}. {}", tr("Valor típico para:"), tr(c), tr("Confira no certificado.")));
+        if let Some(t) = tabela.filter(|t| !t.condicao.is_empty()) {
+            let antes = if t.escoamento.is_some() { tr("Valor típico para:").to_string() } else { format!("{}:", tr("escoamento")) };
+            fraco(ui, format!("{antes} {}. {}", tr(t.condicao), tr("Confira no certificado.")));
         }
     }
 }
