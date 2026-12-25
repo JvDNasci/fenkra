@@ -63,7 +63,11 @@ fn indice(d: &Dados, e: &RegiaoEsboco) -> Option<usize> {
     // a mesma regra do cálculo: o que o painel marca é o que vira sólido
     let lista: Vec<(&RegiaoEsboco, &[Vec<Id>])> = d.regioes.iter().map(|r| (&r.id, r.contornos.as_slice())).collect();
     let iguais = fenkra_solidos::regioes_esboco::candidatas(&lista, e);
-    iguais.iter().copied().find(contem).or_else(|| iguais.first().copied())
+    let longe = |i: &usize| {
+        let q = d.regioes[*i].id.ponto;
+        (q[0] - e.ponto[0]).powi(2) + (q[1] - e.ponto[1]).powi(2)
+    };
+    iguais.iter().copied().find(contem).or_else(|| iguais.iter().copied().min_by(|a, b| longe(a).total_cmp(&longe(b))))
 }
 
 fn marcadas(d: &Dados, escolhas: &[RegiaoEsboco]) -> Vec<usize> {
