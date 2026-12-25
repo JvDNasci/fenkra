@@ -11,6 +11,7 @@ use crate::{r6, ErroApi};
 use fenkra_conversor::dwg::VersaoDwg;
 use fenkra_core::Document;
 use fenkra_desenho::detalhar::{conferir, detalhar, Detalhado, Pedido, Vista};
+use fenkra_desenho::lote::Modo;
 use fenkra_desenho::source::{Model, Models};
 use fenkra_desenho::{export, Format, Source, TableKind, TitleStyle};
 use serde_json::{json, Value};
@@ -117,6 +118,7 @@ pub(crate) fn vista(nome: &str, corte: Option<&str>) -> Result<Vista, ErroApi> {
         "lateral" | "lado" | "esquerda" => Vista::Lateral,
         "isometrica" | "iso" => Vista::Isometrica,
         "planificada" => Vista::Planificada,
+        "auxiliar" => Vista::Auxiliar,
         "corte" => Vista::Corte {
             horizontal: match corte {
                 None | Some("vertical") => false,
@@ -124,7 +126,7 @@ pub(crate) fn vista(nome: &str, corte: Option<&str>) -> Result<Vista, ErroApi> {
                 Some(o) => return Err(ErroApi::argumento(format!("corte '{o}': use vertical ou horizontal"))),
             },
         },
-        o => return Err(ErroApi::argumento(format!("vista '{o}' não existe; use frente, superior, lateral, isometrica, corte ou planificada"))),
+        o => return Err(ErroApi::argumento(format!("vista '{o}' não existe; use frente, superior, lateral, isometrica, corte, planificada ou auxiliar"))),
     })
 }
 
@@ -209,10 +211,19 @@ pub(crate) fn ajustar(p: &mut Pedido, args: &Value) -> Result<(), ErroApi> {
     if let Some(t) = lista("tabelas")? {
         p.tabelas = t.iter().map(|x| tabela(x)).collect::<Result<_, _>>()?;
     }
-    for (chave, campo) in [("cotas", &mut p.cotas), ("solda", &mut p.solda), ("baloes", &mut p.baloes)] {
+    for (chave, campo) in [("cotas", &mut p.cotas), ("solda", &mut p.solda), ("baloes", &mut p.baloes), ("interromper", &mut p.interromper)] {
         if let Some(b) = args[chave].as_bool() {
             *campo = b;
         }
+    }
+    if let Some(m) = args["cotas_em"].as_str() {
+        p.cotas_em = match m {
+            "cadeia" => Some(Modo::Cadeia),
+            "base" => Some(Modo::Base),
+            "ordenada" => Some(Modo::Ordenada),
+            "" | "gerais" => None,
+            o => return Err(ErroApi::argumento(format!("cotas_em '{o}': use cadeia, base, ordenada ou gerais"))),
+        };
     }
     Ok(())
 }

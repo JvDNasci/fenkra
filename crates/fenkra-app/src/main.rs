@@ -230,6 +230,7 @@ mod textos_desenho;
 mod textos_desenho_cotas;
 mod textos_desenho_tabelas;
 mod textos_carimbo;
+mod textos_desenho_vistas;
 mod textos_desenho_esboco;
 mod textos_desenho_inspecao;
 mod textos_pmi_esquema;

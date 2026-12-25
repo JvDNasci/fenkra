@@ -414,6 +414,11 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("des_projetada", "Projetada", "Vista projetada", "Selecione uma vista e clique ao lado: fica alinhada a ela.", Cmd(C::Dwg(12)))),
             One(it("des_corte", "Corte", "Vista em corte", "Selecione a vista, trace a linha de corte (clique em cada ponto; Enter conclui) e posicione: face cortada hachurada.", Cmd(C::Dwg(13)))),
             One(it("des_detalhe", "Detalhe", "Vista de detalhe", "Selecione a vista, clique o centro e o raio, e posicione a ampliação (2× a escala).", Cmd(C::Dwg(14)))),
+            Family("des_interrompida", vec![
+                it("des_interrompida", "Interromper", "Vista interrompida", "Selecione a vista de uma peça comprida e clique o começo e o fim do trecho a tirar (Enter escolhe sozinho). As cotas continuam com o comprimento real.", Cmd(C::Dwg(52))),
+                it("des_corte_local", "Corte local", "Corte local por contorno", "Selecione a vista, clique os pontos do contorno e Enter: só dentro dele a peça é cortada, até a profundidade escolhida no painel.", Cmd(C::Dwg(53))),
+                it("des_auxiliar", "Auxiliar", "Vista auxiliar", "Selecione a vista, clique uma aresta inclinada e posicione: a face aparece em verdadeira grandeza.", Cmd(C::Dwg(54))),
+            ]),
             Family("des_vista_especial", vec![
                 it("des_planificada", "Planificada", "Vista planificada", "Chapa desdobrada vista de cima (peça de chapa como origem).", Cmd(C::Dwg(15))),
                 it("des_esquema", "Esquema", "Esquema cinemático", "Montagem com juntas como origem: símbolos das juntas, barras entre elas e terra nas peças fixas (direção do painel).", Cmd(C::Dwg(17))),
@@ -431,6 +436,11 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 it("des_cota_d", "Diâmetro", "Cota de diâmetro", "Clique num círculo da vista.", Cmd(C::Dwg(24))),
             ]),
             One(it("des_cota_ang", "Ângulo", "Cota angular", "Vértice e um ponto de cada lado.", Cmd(C::Dwg(25)))),
+            Family("des_cota_lote", vec![
+                it("des_cota_cadeia", "Em cadeia", "Cotas em cadeia", "Selecione a vista, clique os pontos (ou nenhum: pontas e furos), Enter e o lado: uma cota de cada ponto ao seguinte, numa linha só.", Cmd(C::Dwg(55))),
+                it("des_cota_base", "Linha de base", "Cotas de uma linha de base", "Selecione a vista, clique os pontos (ou nenhum: pontas e furos), Enter e o lado: todas medidas a partir do primeiro, em degraus.", Cmd(C::Dwg(56))),
+                it("des_cota_ordenada", "Ordenada", "Cotas ordenadas", "Selecione a vista, clique os pontos (ou nenhum: pontas e furos), Enter e o lado: o primeiro é o zero e cada ponto leva só a chamada com o valor.", Cmd(C::Dwg(57))),
+            ]),
         ],
         Group::DesAnotacoes => vec![
             One(it("des_nota", "Nota", "Nota de texto", "Texto livre (várias linhas); chamada opcional no painel.", Cmd(C::Dwg(30)))),

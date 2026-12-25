@@ -261,12 +261,14 @@ fn v2unit(a: V2) -> V2 {
 
 /// Ponto da vista (mm do modelo) → folha.
 pub fn to_sheet(v: &View, p: &Proj, q: V2) -> V2 {
-    [v.pos[0] + (q[0] - p.center[0]) * v.scale, v.pos[1] + (q[1] - p.center[1]) * v.scale]
+    let (q, c) = (crate::vistas::mapa(v, q), crate::vistas::mapa(v, p.center));
+    [v.pos[0] + (q[0] - c[0]) * v.scale, v.pos[1] + (q[1] - c[1]) * v.scale]
 }
 
 /// Folha → ponto da vista (mm do modelo).
 pub fn from_sheet(v: &View, p: &Proj, s: V2) -> V2 {
-    [p.center[0] + (s[0] - v.pos[0]) / v.scale, p.center[1] + (s[1] - v.pos[1]) / v.scale]
+    let c = crate::vistas::mapa(v, p.center);
+    crate::vistas::desmapa(v, [c[0] + (s[0] - v.pos[0]) / v.scale, c[1] + (s[1] - v.pos[1]) / v.scale])
 }
 
 /// Retângulo da vista na folha.
@@ -292,6 +294,9 @@ pub fn align_views(d: &mut Drawing) {
                 v.scale = s.1;
             }
         }
+        if let Some(s) = v.aux.as_ref().and_then(|a| scale.iter().find(|x| x.0 == a.mae)) {
+            v.scale = s.1;
+        }
         if let ViewKind::Section { parent, .. } = &v.kind {
             if let Some(s) = scale.iter().find(|x| x.0 == *parent) {
                 v.scale = s.1;
@@ -303,8 +308,9 @@ pub fn align_views(d: &mut Drawing) {
 /// Valor de uma cota (mm do modelo ou graus) e os pontos na folha.
 pub fn dim_value(dm: &Dim, v: &View, p: &Proj) -> Option<(f64, Vec<V2>)> {
     let ax = p.axes?;
-    let pts: Vec<V2> = dm.anchors.iter().map(|a| to_sheet(v, p, ax.project(*a))).collect();
-    let q: Vec<V2> = dm.anchors.iter().map(|a| ax.project(*a)).collect();
+    let anchors = crate::lote::ancoras(dm, p);
+    let pts: Vec<V2> = anchors.iter().map(|a| to_sheet(v, p, ax.project(*a))).collect();
+    let q: Vec<V2> = anchors.iter().map(|a| ax.project(*a)).collect();
     let val = match dm.kind {
         DimKind::Horizontal if q.len() >= 2 => (q[1][0] - q[0][0]).abs(),
         DimKind::Vertical if q.len() >= 2 => (q[1][1] - q[0][1]).abs(),
@@ -384,7 +390,9 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
     if v.render != Render::Arestas {
         for (t, g) in &p.shade {
             o.color = Some([*g, *g, *g]);
-            o.fill(t.iter().map(|q| to_sheet(v, p, *q)).collect());
+            for t in crate::vistas::recortar_area(v, t) {
+                o.fill(t.iter().map(|q| to_sheet(v, p, *q)).collect());
+            }
         }
     }
     for (i, (pl, k)) in p.lines.iter().enumerate() {
@@ -407,18 +415,30 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
             Some(crate::camadas::TipoTraco::Tracejada) => Style::Hidden,
             Some(crate::camadas::TipoTraco::TracoPonto) => Style::Center,
         };
-        o.line(pl.iter().map(|q| to_sheet(v, p, *q)).collect(), style);
+        for pl in crate::vistas::recortar_linha(v, pl) {
+            o.line(pl.iter().map(|q| to_sheet(v, p, *q)).collect(), style);
+        }
     }
     o.width = None;
     o.color = None;
+    for pl in crate::vistas::linhas_de_ruptura(v, p) {
+        o.line(pl.iter().map(|q| to_sheet(v, p, *q)).collect(), Style::Thin);
+    }
     for (q, t) in &p.labels {
         rotulo_de_linha(o, v, p, *q, t, th * 0.7);
     }
     // hachura: padrão, ângulo e passo da vista; no corte de montagem cada peça alterna o ângulo
     if !p.hatch.is_empty() {
-        let loops: Vec<Vec<V2>> = p.hatch.iter().map(|lp| lp.iter().map(|q| to_sheet(v, p, *q)).collect()).collect();
+        let mut grupos = vec![];
+        let mut loops: Vec<Vec<V2>> = vec![];
+        for (i, lp) in p.hatch.iter().enumerate() {
+            for lp in crate::vistas::recortar_area(v, lp) {
+                loops.push(lp.iter().map(|q| to_sheet(v, p, *q)).collect());
+                grupos.push(p.hatch_group.get(i).copied().unwrap_or(0));
+            }
+        }
         let ang = v.corte.borda == crate::corte::Borda::Serrilhada;
-        for lp in &loops {
+        for lp in loops.iter().filter(|_| v.locais.is_empty()) {
             if ang {
                 // borda serrilhada: traço de ruptura fino em volta da face cortada
                 o.line(crate::corte::serrilhar(lp, th.max(2.), (th * 0.3).max(0.8)), Style::Thin);
@@ -436,7 +456,7 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
                 }
             }
         }
-        for (a, b) in view_hatch(v, &loops, &p.hatch_group) {
+        for (a, b) in view_hatch(v, &loops, &grupos) {
             o.seg(a, b, Style::Thin);
         }
     }
@@ -456,12 +476,18 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
         let lbl = match &v.kind {
             ViewKind::Section { label, .. } => format!("CORTE {label}-{label} ({})", scale_text(v.scale)),
             ViewKind::Detail { label, .. } => format!("DETALHE {label} ({})", scale_text(v.scale)),
+            _ if v.aux.is_some() => format!("VISTA {} ({})", v.aux.as_ref().map_or("", |a| a.letra.as_str()), scale_text(v.scale)),
             _ => format!("{} ({})", v.name, scale_text(v.scale)),
         };
         o.text([(lo[0] + hi[0]) / 2., lo[1] - th * 1.8], lbl, th, 0., Align::Center);
     }
     // marcas nas vistas mãe: linha de corte e círculo de detalhe
     for c in d.views.iter() {
+        if let Some(a) = c.aux.as_ref().filter(|a| a.mae == v.id) {
+            o.owner = Some(c.id);
+            seta_auxiliar(o, v, p, c, a, th);
+            o.owner = Some(v.id);
+        }
         match &c.kind {
             ViewKind::Section { parent, a, b, label } if *parent == v.id => {
                 o.owner = Some(c.id);
@@ -517,6 +543,25 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
             _ => {}
         }
     }
+}
+
+/// Seta e letra na vista mãe dizendo de onde a vista auxiliar olha, fora do desenho da vista.
+fn seta_auxiliar(o: &mut Out, v: &View, p: &Proj, filha: &View, a: &crate::vistas::Auxiliar, th: f64) {
+    let ViewKind::Camera { toward, .. } = filha.kind else { return };
+    let Some(ax) = p.axes else { return };
+    // lado de quem olha, no plano da mãe
+    let n = v2unit(ax.project(toward));
+    let meio = to_sheet(v, p, [(a.a[0] + a.b[0]) / 2., (a.a[1] + a.b[1]) / 2.]);
+    let (lo, hi) = view_rect(v, p);
+    // distância até sair da caixa da vista
+    let sai = (0..2).filter(|k| n[*k].abs() > 1e-9).map(|k| ((if n[k] > 0. { hi[k] } else { lo[k] }) - meio[k]) / n[k]).fold(f64::MAX, f64::min);
+    let sai = if sai == f64::MAX { 0. } else { sai.max(0.) };
+    let ponta = v2add(meio, v2mul(n, sai + 2.));
+    let cauda = v2add(ponta, v2mul(n, 9.));
+    o.seg(cauda, ponta, Style::Thin);
+    o.arrow(ponta, v2mul(n, -1.), 3.);
+    let letra = v2add(cauda, v2mul(n, th));
+    o.text([letra[0], letra[1] - th / 2.], a.letra.clone(), th * 1.2, 0., Align::Center);
 }
 
 /// Primitivas de uma vista só (prévia/fantasma), sem moldura nem o resto da folha.
@@ -1513,7 +1558,7 @@ pub fn point_on_geometry(p: &Proj, a3: V3) -> bool {
 /// de um arco e o ponto sobre ele. Sem projeção (vista com erro) todas contam como quebradas.
 pub fn dim_anchors_ok(dm: &Dim, p: &Proj) -> Vec<bool> {
     let Some(ax) = p.axes else { return vec![false; dm.anchors.len()] };
-    let q: Vec<V2> = dm.anchors.iter().map(|a| ax.project(*a)).collect();
+    let q: Vec<V2> = crate::lote::ancoras(dm, p).iter().map(|a| ax.project(*a)).collect();
     if matches!(dm.kind, DimKind::Radius | DimKind::Diameter) && q.len() >= 2 {
         let arcs: Vec<(V2, f64)> = p.lines.iter().filter_map(|(pl, _)| arc_center(pl)).collect();
         // furos com rebaixo têm dois círculos no mesmo centro: a borda vale em qualquer um deles
@@ -1548,6 +1593,7 @@ pub fn reassign_dim_anchor(d: &mut Drawing, dim: Id, idx: usize, q: V2, p: &Proj
     let Some(dm) = d.dims.iter_mut().find(|x| x.id == dim) else { return false };
     let Some(old) = dm.anchors.get(idx).copied() else { return false };
     dm.anchors[idx] = with_depth(&ax, q, old);
+    dm.opcoes.ordem.clear();
     dm.loose = false;
     true
 }
@@ -1580,6 +1626,9 @@ fn dimension(o: &mut Out, dm: &Dim, pts: &[V2], text: &str, th: f64) {
     // meia cota (B149): o primeiro ponto é o eixo; sem a seta e a linha de chamada dele
     let meia = dm.opcoes.meia && matches!(dm.kind, DimKind::Horizontal | DimKind::Vertical | DimKind::Aligned);
     let first = first && !meia;
+    if dm.opcoes.ordenada && pts.len() >= 2 {
+        return ordenada(o, dm, pts[1], text, th);
+    }
     match dm.kind {
         DimKind::Horizontal | DimKind::Vertical | DimKind::Aligned => {
             let (p1, p2) = (pts[0], pts[1]);
@@ -1744,6 +1793,31 @@ fn dimension(o: &mut Out, dm: &Dim, pts: &[V2], text: &str, th: f64) {
             o.text(tp, text.to_string(), th, 0., Align::Center);
         }
     }
+}
+
+/// Cota ordenada: uma chamada reta até o nível comum e o valor na ponta, sem linha de cota. Texto
+/// afastado do vizinho ganha um joelho.
+fn ordenada(o: &mut Out, dm: &Dim, p: V2, text: &str, th: f64) {
+    let vertical = dm.kind == DimKind::Vertical;
+    let n = if vertical { [-1., 0.] } else { [0., 1.] };
+    let sg = if dm.offset >= 0. { 1. } else { -1. };
+    let dir = v2mul(n, sg);
+    let fim = v2add(p, v2mul(n, dm.offset));
+    let desvio = dm.text_pos.unwrap_or([0., 0.]);
+    let ponta = v2add(fim, desvio);
+    if v2len(desvio) > 1e-6 {
+        let joelho = v2add(fim, v2mul(dir, -4.));
+        o.line(vec![v2add(p, dir), joelho, ponta], Style::Thin);
+    } else {
+        o.seg(v2add(p, dir), ponta, Style::Thin);
+    }
+    let base = v2add(ponta, dir);
+    let (at, ang, align) = if vertical {
+        ([base[0], base[1] - th * 0.4], 0., if sg > 0. { Align::Right } else { Align::Left })
+    } else {
+        ([base[0] + th * 0.4, base[1]], 90., if sg > 0. { Align::Left } else { Align::Right })
+    };
+    o.text(at, text.to_string(), th, ang, align);
 }
 
 /// Retângulo de tamanho (w, h) com o ponto de ancoragem do estilo em `at` (y para cima).

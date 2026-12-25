@@ -31,6 +31,12 @@ pub struct DimOpcoes {
     /// cota de ângulo escrita como comprimento do arco (B149): raio × ângulo, com o sinal ⌒
     #[serde(default)]
     pub arco: bool,
+    /// cota ordenada (B614): só o segundo ponto tem chamada, com o valor desde o primeiro
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub ordenada: bool,
+    /// ordem de cada âncora entre os vértices da vista, para a cota acompanhar a peça (B614)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ordem: Vec<[u32; 4]>,
 }
 
 impl DimOpcoes {
