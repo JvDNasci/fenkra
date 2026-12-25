@@ -426,7 +426,7 @@ fn iniciar(st: &mut Estado, ctx: &egui::Context) {
     st.rodando = Some(Rodando { ctl, rx, hash, h, escoamento, inicio: std::time::Instant::now() });
 }
 
-fn passo(ui: &mut egui::Ui, n: u8, titulo: &str, pronto: Option<bool>) {
+pub(crate) fn passo(ui: &mut egui::Ui, n: u8, titulo: &str, pronto: Option<bool>) {
     ui.add_space(6.);
     ui.horizontal(|ui| {
         ui.label(RichText::new(n.to_string()).strong().color(crate::theme::accent(ui.visuals())));
@@ -439,12 +439,12 @@ fn passo(ui: &mut egui::Ui, n: u8, titulo: &str, pronto: Option<bool>) {
     });
 }
 
-fn fraco(ui: &mut egui::Ui, t: impl Into<String>) {
+pub(crate) fn fraco(ui: &mut egui::Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).small().weak());
 }
 
 /// Três algarismos bastam: a conta não tem mais precisão do que isso.
-fn n3(v: f64) -> String {
+pub(crate) fn n3(v: f64) -> String {
     let c = if v == 0. { 0 } else { (2 - v.abs().log10().floor() as i32).clamp(0, 6) };
     fmt(format!("{v:.*}", c as usize).parse().unwrap_or(v))
 }
@@ -646,7 +646,7 @@ fn painel_elemento(ui: &mut egui::Ui, e: &mut Estudo, med: Option<&Medidas>) {
 }
 
 /// Barra de cores com cinco marcas.
-fn legenda(ui: &mut egui::Ui, p: &[[f32; 3]; 4], marcas: [String; 5]) {
+pub(crate) fn legenda(ui: &mut egui::Ui, p: &[[f32; 3]; 4], marcas: [String; 5]) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.), egui::Sense::hover());
     let n = 64;
     for i in 0..n {
@@ -1195,14 +1195,14 @@ pub fn decorar(r: &RecomputeResult, v: &egui::Visuals, t: f64, s: &mut Scene) {
     });
 }
 
-fn seta(p: &egui::Painter, a: Pos2, b: Pos2, cor: Color32) {
+pub(crate) fn seta(p: &egui::Painter, a: Pos2, b: Pos2, cor: Color32) {
     let d = (b - a).normalized();
     let n = Vec2::new(-d.y, d.x);
     p.line_segment([a, b - d * 6.], Stroke::new(2., cor));
     p.add(egui::Shape::convex_polygon(vec![b, b - d * 9. + n * 4.5, b - d * 9. - n * 4.5], cor, Stroke::NONE));
 }
 
-fn balao(p: &egui::Painter, ui: &egui::Ui, at: Pos2, texto: &str, cor: Color32) {
+pub(crate) fn balao(p: &egui::Painter, ui: &egui::Ui, at: Pos2, texto: &str, cor: Color32) {
     let g = p.layout_no_wrap(texto.into(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), ui.visuals().text_color());
     let caixa = Rect::from_min_size(at + egui::vec2(14., -30.), g.size() + egui::vec2(10., 6.));
     p.line_segment([at, caixa.left_bottom()], Stroke::new(1.5, cor));

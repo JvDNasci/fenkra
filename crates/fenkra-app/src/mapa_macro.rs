@@ -105,6 +105,7 @@ pub const MAPAS: &[Mapa] = &[
             e("sim_carregar", "Aplicar força, pressão e o peso da própria peça.", &["sim_forca", "sim_pressao", "sim_peso"]),
             e("sim_calcular_aula", "Calcular e ver tensão, deslocamento e segurança no 3D.", &["sim_calcular", "sim_resultado"]),
             e("sim_conferir", "Comparar cargas com reações e refinar até a resposta parar de mudar.", &["sim_resultado"]),
+            e("esc_primeiro", "Ver por onde o fluido passa e quanto ele empurra ou perde de pressão.", &["esc_estudo", "esc_calcular", "esc_resultado"]),
         ],
     },
     Mapa {

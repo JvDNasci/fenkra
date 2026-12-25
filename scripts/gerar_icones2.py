@@ -594,6 +594,12 @@ ic("sim_calcular", B=Q(6, 14, 36, 20) + L((15, 14), (15, 34)) + L((24, 14), (24,
 ic("sim_resultado", B=ENGASTE, R=VIGA_TORTA + L((18, 18.6), (16.5, 26.3)) + L((28, 21), (24.5, 27.8)) + S(43, 8, 43, 24, 5))
 SO_INTERFACE |= {"banc_simulacao", "sim_estudo", "sim_fixar", "sim_forca", "sim_pressao", "sim_peso", "sim_calcular", "sim_resultado"}
 
+# B603: escoamento. A base é a peça (ou a grade); o resultado é o caminho do fluido.
+ic("esc_estudo", B=C(22, 24, 7), R="M4 11C14 11 14 9 22 9s8 2 14 2h8M4 37c10 0 10 2 18 2s8-2 14-2h8M4 24h7M33 24h9M38.5 20.5L42 24l-3.5 3.5")
+ic("esc_calcular", B=Q(6, 10, 36, 28) + L((15, 10), (15, 38)) + L((33, 10), (33, 38)) + L((6, 24), (42, 24)), R=Z((19, 16), (19, 32), (32, 24)) + "M2 17h8M2 31h8M38 17h8M38 31h8")
+ic("esc_resultado", B="M4 8C16 8 16 17 24 17S32 8 44 8M4 40C16 40 16 31 24 31s8 9 20 9", R="M4 15C15 15 16 21 24 21s9-6 18-6M4 33c11 0 12-6 20-6s9 6 18 6M4 24h38M38.5 20.5L42 24l-3.5 3.5")
+SO_INTERFACE |= {"esc_estudo", "esc_calcular", "esc_resultado"}
+
 # B182: cena de apresentação: a peça sobre o chão (o que existia) e a luz que a cena acrescenta
 ic("cena", B=CUBO(18, 14, 12, 6, 12) + E(18, 40, 15, 4), R=C(38, 11, 4) + "M38 2v2M38 18v2M29 11h2M45 11h2M32 5l1.5 1.5M42.5 15.5L44 17M32 17l1.5-1.5M42.5 6.5L44 5")
 SO_INTERFACE |= {"cena"}

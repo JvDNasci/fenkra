@@ -299,6 +299,11 @@ pub const AULAS: &[Aula] = &[
         p("Confira se a soma das reações é igual à das cargas, com o sinal trocado.", "sim_resultado", Manual),
         p("Use Refinar e comparar até a tensão mudar menos de 5 %.", "sim_calcular", Manual),
     ]),
+    a("esc_primeiro", "Ver o fluido passar", "Na garganta o fluido corre mais e a pressão cai: é isso que as cores mostram.", Simulacao, Intermediario, Some("Bocal com garganta"), None, &[
+        p("Abra o Escoamento, comece o estudo e escolha Óleo SAE 30, Por dentro da peça e 1 m/s.", "esc_estudo", Comando("esc_estudo")),
+        p("Confira o Reynolds, perto de 49, e calcule.", "esc_calcular", Comando("esc_calcular")),
+        p("Troque a cor para pressão e veja onde ela cai. Use este botão para esconder as linhas.", "esc_resultado", Comando("esc_resultado")),
+    ]),
     a("cam_preparo", "Preparar a usinagem", "A máquina precisa saber o tamanho do bloco e de onde medir.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_preparo"), &[
         p("Abra a Preparação e veja o bloco em volta da peça.", "cam_preparo", Comando("cam_preparo")),
         p("Confira onde está o zero: é nele que você encosta a ferramenta na máquina.", "cam_preparo", Manual),
@@ -341,7 +346,7 @@ pub const TRILHAS: &[Trilha] = &[
     Trilha { id: "montagem", titulo: "Montagens", resumo: "Inserir, restringir, verificar e documentar.", nivel: Intermediario, aulas: &["mon_inserir", "mon_restringir", "mon_fixadores", "mon_verificar", "mon_documentar"] },
     Trilha { id: "chapa", titulo: "Chapa metálica", resumo: "Da chapa base à planificação e ao desenho de fabricação.", nivel: Intermediario, aulas: &["ch_base", "ch_abas", "ch_recortes", "ch_planificar", "ch_desenho"] },
     Trilha { id: "estrutural", titulo: "Estruturas soldadas", resumo: "Esqueleto, perfis, cantos, placas e lista de corte.", nivel: Intermediario, aulas: &["est_membros", "est_cantos", "est_placas", "est_corte"] },
-    Trilha { id: "simulacao", titulo: "Simulação", resumo: "A peça aguenta? Prender, carregar, calcular e conferir o resultado.", nivel: Intermediario, aulas: &["sim_preparar", "sim_carregar", "sim_calcular_aula", "sim_conferir"] },
+    Trilha { id: "simulacao", titulo: "Simulação", resumo: "A peça aguenta? Prender, carregar, calcular e conferir o resultado.", nivel: Intermediario, aulas: &["sim_preparar", "sim_carregar", "sim_calcular_aula", "sim_conferir", "esc_primeiro"] },
     Trilha { id: "usinagem", titulo: "Usinagem", resumo: "Bloco, operações, simulação e G-code.", nivel: Iniciante, aulas: &["cam_preparo", "cam_operacoes", "cam_simular", "cam_gcode"] },
     Trilha { id: "desenho", titulo: "Desenho técnico", resumo: "Folha, vistas, cotas e tabelas.", nivel: Intermediario, aulas: &["des_folha", "des_vistas", "des_cotas", "des_tabelas"] },
     Trilha { id: "peca_ao_desenho", titulo: "Da peça ao desenho", resumo: "Modele uma peça simples e entregue a folha pronta.", nivel: Intermediario, aulas: &["sol_esboco", "sol_volume", "des_folha", "des_vistas", "des_cotas"] },

@@ -177,6 +177,8 @@ mod textos_interface3;
 mod textos_interface4;
 mod textos_verificar;
 mod simulacao;
+mod escoamento_ui;
+mod textos_escoamento;
 mod simulacao_ui;
 mod textos_simulacao;
 mod verificar_ui;

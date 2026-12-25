@@ -66,6 +66,10 @@ pub enum Cena {
     SimPeso,
     SimCalcular,
     SimResultado,
+    /// B603: o fluido contorna a peça, enche a grade e passa pela garganta
+    EscEstudo,
+    EscCalcular,
+    EscResultado,
     Generica,
 }
 
@@ -79,6 +83,9 @@ fn cena_de_simulacao(n: &str) -> Option<Cena> {
         "sim_peso" => Cena::SimPeso,
         "sim_calcular" => Cena::SimCalcular,
         "sim_resultado" => Cena::SimResultado,
+        "esc_estudo" => Cena::EscEstudo,
+        "esc_calcular" => Cena::EscCalcular,
+        "esc_resultado" => Cena::EscResultado,
         _ => return None,
     })
 }
@@ -128,6 +135,53 @@ fn seta(a: [f32; 2], b: [f32; 2], papel: Papel) -> Vec<Forma> {
     let base = [b[0] - u[0] * k, b[1] - u[1] * k];
     let lado = |s: f32| [base[0] - u[1] * k * 0.5 * s, base[1] + u[0] * k * 0.5 * s];
     vec![Forma::Poligono(vec![a, base], papel, false), Forma::Poligono(vec![b, lado(1.), lado(-1.)], papel, true)]
+}
+
+/// Linha de corrente na altura `y`, desenhada até `f` (0 a 1): abre em volta da peça (`abre` > 0) ou
+/// aperta na garganta (`abre` < 0).
+fn corrente(y: f32, f: f32, abre: f32) -> Vec<[f32; 2]> {
+    let n = (24. * f).round() as usize;
+    (0..=n).map(|i| i as f32 / 24.).map(|x| {
+        let sino = (-((x - 0.5) / 0.16).powi(2)).exp();
+        let d = y - 0.5;
+        [0.04 + 0.92 * x, 0.5 + if abre > 0. { d + abre * d.signum() * sino * (-d.abs() * 4.).exp() } else { d * (1. + abre * sino) }]
+    }).collect()
+}
+
+/// Quadro das cenas do escoamento (B603).
+fn quadro_escoamento(c: Cena, p: f32) -> Vec<Forma> {
+    let mut v = vec![];
+    match c {
+        Cena::EscEstudo => {
+            v.push(Forma::Circulo([0.5, 0.5], 0.13, Papel::Base, true));
+            for y in [0.14, 0.28, 0.42, 0.58, 0.72, 0.86] {
+                v.push(Forma::Poligono(corrente(y, p.max(0.05), 0.16), Papel::Resultado, false));
+            }
+        }
+        // a grade enche da entrada para a saída
+        Cena::EscCalcular => {
+            let cheias = (8. * p).round() as usize;
+            for i in 0..8 {
+                for j in 0..4 {
+                    let (x, y) = (0.08 + 0.105 * i as f32, 0.24 + 0.13 * j as f32);
+                    let q = vec![[x, y], [x + 0.105, y], [x + 0.105, y + 0.13], [x, y + 0.13]];
+                    v.push(Forma::Poligono(q, if i < cheias { Papel::Resultado } else { Papel::Base }, i < cheias));
+                }
+            }
+        }
+        // o duto aperta e as gotas passam
+        _ => {
+            for y in [0.12, 0.88] {
+                v.push(Forma::Poligono(corrente(y, 1., -0.5), Papel::Base, false));
+            }
+            for y in [0.3, 0.5, 0.7] {
+                let l = corrente(y, 1., -0.5);
+                v.push(Forma::Circulo(l[(24. * p).round() as usize], 0.035, Papel::Resultado, true));
+                v.push(Forma::Poligono(l, Papel::Guia, false));
+            }
+        }
+    }
+    v
 }
 
 /// Quadro das cenas da bancada Simulação: antes, ação e resultado.
@@ -394,6 +448,7 @@ pub fn quadro(c: Cena, p: f32) -> Vec<Forma> {
             v
         }
         Cena::SimEstudo | Cena::SimFixar | Cena::SimForca | Cena::SimPressao | Cena::SimPeso | Cena::SimCalcular | Cena::SimResultado => quadro_simulacao(c, p),
+        Cena::EscEstudo | Cena::EscCalcular | Cena::EscResultado => quadro_escoamento(c, p),
         Cena::Generica => {
             // clique no item e o resultado aparecendo
             vec![
@@ -457,7 +512,7 @@ pub fn desenhar(ui: &mut egui::Ui, icone: &str, t: f64, lado: f32) {
 mod testes {
     use super::*;
 
-    const TODAS: [Cena; 20] = [Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::Generica];
+    const TODAS: [Cena; 23] = [Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Generica];
 
     fn pontos(f: &Forma) -> Vec<[f32; 2]> {
         match f {
@@ -496,12 +551,12 @@ mod testes {
     #[test]
     fn todo_comando_de_simulacao_tem_cena_propria() {
         let mut vistas = vec![];
-        for i in crate::ajuda_cmd::comandos().iter().filter(|i| i.icon.starts_with("sim_")) {
+        for i in crate::ajuda_cmd::comandos().iter().filter(|i| i.icon.starts_with("sim_") || i.icon.starts_with("esc_")) {
             let c = cena_do_icone(i.icon);
             assert!(c != Cena::Generica && !vistas.contains(&c), "{}", i.icon);
             vistas.push(c);
         }
-        assert_eq!(vistas.len(), 7);
+        assert_eq!(vistas.len(), 10);
     }
 
     /// B185: toda cota do catálogo (PMI 3D, desenho e sketch) tem a animação de cota na dica, e o

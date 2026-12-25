@@ -83,6 +83,38 @@ pub struct Estudo {
     pub condicoes: Vec<Condicao>,
 }
 
+/// Por onde o fluido passa (B603).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CaminhoFluido {
+    /// em volta da peça, ao longo do eixo 0 (X), 1 (Y) ou 2 (Z)
+    Fora { eixo: u8, inverter: bool },
+    /// por dentro dela, de uma abertura a outras
+    Dentro,
+}
+
+/// Escoamento laminar em volta ou por dentro de um corpo da peça (B603). Só dados: o cálculo é do crate
+/// `fenkra-escoamento`, e o resultado não vai no arquivo.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct EstudoEscoamento {
+    /// corpo analisado; `None` = o único da peça
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corpo: Option<Id>,
+    pub fluido: String,
+    /// kg/m³
+    pub densidade: f64,
+    /// viscosidade dinâmica, Pa·s
+    pub viscosidade: f64,
+    /// m/s
+    pub velocidade: f64,
+    pub caminho: CaminhoFluido,
+    /// por dentro: centro da abertura de entrada e depois os das saídas; vazio = as maiores da peça
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub aberturas: Vec<[f64; 3]>,
+    /// `Valor` não é usado aqui: a grade tem três níveis
+    #[serde(default)]
+    pub grade: TamanhoElemento,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -107,5 +139,26 @@ mod tests {
         });
         let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         assert_eq!(volta.estudos, d.estudos);
+    }
+
+    /// B603: idem para o escoamento.
+    #[test]
+    fn arquivo_antigo_abre_sem_escoamento_e_ele_volta_igual() {
+        let mut d = Document::new("p");
+        let antigo = serde_json::to_value(&d).unwrap();
+        assert!(antigo.get("escoamento").is_none());
+        assert_eq!(serde_json::from_value::<Document>(antigo).unwrap().escoamento, None);
+        d.escoamento = Some(EstudoEscoamento {
+            corpo: None,
+            fluido: "Água".into(),
+            densidade: 998.,
+            viscosidade: 1.002e-3,
+            velocidade: 0.01,
+            caminho: CaminhoFluido::Dentro,
+            aberturas: vec![[0., 1., 2.], [9., 1., 2.]],
+            grade: TamanhoElemento::Fino,
+        });
+        let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        assert_eq!(volta.escoamento, d.escoamento);
     }
 }

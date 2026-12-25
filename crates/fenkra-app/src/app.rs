@@ -623,6 +623,12 @@ impl App {
             app.settings.bench = crate::settings::Bench::Simulacao;
             app.started = true;
         }
+        // desenvolvimento: FENKRA_DEMO_ESCOAMENTO=<caso> abre o escoamento com o bocal de exemplo
+        if std::env::var("FENKRA_DEMO_ESCOAMENTO").is_ok() {
+            app.load_doc(crate::escoamento_ui::bocal(), None, None);
+            app.settings.bench = crate::settings::Bench::Simulacao;
+            app.started = true;
+        }
         // desenvolvimento: FENKRA_DEMO_INICIO=1 mostra a tela inicial
         if std::env::var("FENKRA_DEMO_INICIO").is_ok() {
             app.started = false;
@@ -3241,6 +3247,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Macros => self.macro_open = true,
             Act::Verificar => crate::verificar_ui::abrir(),
             Act::Sim(a) => crate::simulacao_ui::acao(self, a),
+            Act::Esc(a) => crate::escoamento_ui::acao(self, a),
             Act::RegraPlastica => crate::plastico_ui::abrir(),
             Act::Custos => crate::custos_ui::abrir(),
             Act::Instrucoes => crate::asm_instrucoes::abrir(),
@@ -8234,6 +8241,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 crate::previa::overlay(self, ui, rect, &cam);
                 if !self.in_asm() {
                     crate::simulacao_ui::overlay(ui, rect, &cam);
+                    crate::escoamento_ui::overlay(self, ui, rect, &cam);
                 }
                 crate::forma_ui::overlay(self, ui, rect, &cam, &resp);
             }
@@ -9450,6 +9458,7 @@ impl eframe::App for App {
         crate::dfm_ui::painel(self, ctx, area);
         crate::verificar_ui::painel(self, ctx, area);
         crate::simulacao_ui::painel(self, ctx, area);
+        crate::escoamento_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
         crate::custos_ui::painel(self, ctx, area);
         crate::asm_instrucoes::painel(self, ctx, area);
@@ -9762,6 +9771,7 @@ impl eframe::App for App {
                 crate::comparar_ui::decorar(&ctx.global_style().visuals, &mut s);
                 if asm_view.is_none() {
                     crate::simulacao_ui::decorar(r, &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
+                    crate::escoamento_ui::decorar(r, &ctx.global_style().visuals, &mut s);
                 }
                 if let Some(sess) = self.session.as_mut().filter(|_| asm_view.is_none()) {
                     crate::previa::reter_ultima(&mut sess.ultima_valida, &mut s, r.status.get(&sess.id));
