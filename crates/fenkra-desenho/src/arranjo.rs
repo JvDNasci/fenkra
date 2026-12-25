@@ -43,7 +43,7 @@ fn cruzam(a: (V2, V2), b: (V2, V2)) -> bool {
     (0..2).all(|k| a.0[k] < b.1[k] - 1e-6 && b.0[k] < a.1[k] - 1e-6)
 }
 
-fn envolve<'a>(itens: impl Iterator<Item = &'a Item>, mut caixa: Option<(V2, V2)>) -> Option<(V2, V2)> {
+pub(crate) fn envolve<'a>(itens: impl Iterator<Item = &'a Item>, mut caixa: Option<(V2, V2)>) -> Option<(V2, V2)> {
     for q in itens.flat_map(geometria::pontos) {
         let (a, b) = caixa.get_or_insert((q, q));
         for k in 0..2 {
@@ -54,13 +54,12 @@ fn envolve<'a>(itens: impl Iterator<Item = &'a Item>, mut caixa: Option<(V2, V2)
     caixa
 }
 
-/// Caixa da vista com tudo o que é dela: desenho, rótulo, cotas, notas, balões, marcas de centro e
-/// as marcas das vistas filhas (linha de corte, seta da auxiliar). `folha` são os itens da folha sem
-/// as tabelas.
-pub(crate) fn caixa_da_vista(d: &Drawing, m: &mut Models, id: Id, folha: &[Item]) -> Option<(V2, V2)> {
+/// O que é da vista: desenho, rótulo, cotas, notas, balões, marcas de centro e as marcas das vistas
+/// filhas (linha de corte, seta da auxiliar). `folha` são os itens da folha sem as tabelas.
+pub(crate) fn itens_da_vista(d: &Drawing, m: &mut Models, id: Id, folha: &[Item]) -> Vec<Item> {
     // as marcas que esta vista faz na mãe têm esta vista como dona: saem de `view_items`, que não as
     // tem, para a caixa da filha não ir até a mãe
-    let proprios = layout::view_items(d, id, m);
+    let mut proprios = layout::view_items(d, id, m);
     let donos: Vec<Id> = d
         .dims
         .iter()
@@ -69,7 +68,12 @@ pub(crate) fn caixa_da_vista(d: &Drawing, m: &mut Models, id: Id, folha: &[Item]
         .chain(d.notes.iter().filter(|x| x.view == Some(id)).map(|x| x.id))
         .chain(d.centers.iter().filter(|x| x.view == id).map(|x| x.id))
         .collect();
-    envolve(proprios.iter().chain(folha.iter().filter(|it| it.owner.is_some_and(|o| donos.contains(&o)))), None)
+    proprios.extend(folha.iter().filter(|it| it.owner.is_some_and(|o| donos.contains(&o))).cloned());
+    proprios
+}
+
+pub(crate) fn caixa_da_vista(d: &Drawing, m: &mut Models, id: Id, folha: &[Item]) -> Option<(V2, V2)> {
+    envolve(itens_da_vista(d, m, id, folha).iter(), None)
 }
 
 /// Legenda e símbolo de projeção da folha.
@@ -82,7 +86,7 @@ pub fn fixos(d: &Drawing, sh: &Sheet) -> Vec<Bloco> {
     out
 }
 
-fn das_vistas(d: &Drawing, m: &mut Models, folha: Id) -> Vec<Bloco> {
+pub(crate) fn das_vistas(d: &Drawing, m: &mut Models, folha: Id) -> Vec<Bloco> {
     let itens = geometria::itens_sem_tabelas(d, folha, m);
     let ids: Vec<Id> = d.views.iter().filter(|v| v.sheet == folha).map(|v| v.id).collect();
     let mut out: Vec<Bloco> = ids.iter().filter_map(|id| caixa_da_vista(d, m, *id, &itens).map(|(lo, hi)| Bloco { folha, tipo: Tipo::Vista, dono: Some(*id), lo, hi })).collect();
@@ -94,7 +98,7 @@ fn das_vistas(d: &Drawing, m: &mut Models, folha: Id) -> Vec<Bloco> {
     out
 }
 
-fn das_tabelas(d: &Drawing, m: &mut Models, folha: Id, fora: &[Id]) -> Vec<Bloco> {
+pub(crate) fn das_tabelas(d: &Drawing, m: &mut Models, folha: Id, fora: &[Id]) -> Vec<Bloco> {
     d.tables
         .iter()
         .filter(|t| !fora.contains(&t.id))
@@ -114,8 +118,8 @@ pub fn blocos(d: &Drawing, m: &mut Models) -> Vec<Bloco> {
     out
 }
 
-/// Canto superior esquerdo livre para um bloco de `w` x `h`: o mais à direita e, nele, o mais alto.
-fn lugar(area: (V2, V2), ocupado: &[Bloco], w: f64, h: f64) -> Option<V2> {
+/// Canto superior esquerdo livre para um bloco de `w` x `h`: o de maior nota.
+pub(crate) fn lugar(area: (V2, V2), ocupado: &[Bloco], w: f64, h: f64, nota: impl Fn(V2) -> (f64, f64)) -> Option<V2> {
     let mut xs = vec![area.1[0] - w, area.0[0]];
     let mut ys = vec![area.1[1], area.0[1] + h];
     for o in ocupado {
@@ -129,19 +133,20 @@ fn lugar(area: (V2, V2), ocupado: &[Bloco], w: f64, h: f64) -> Option<V2> {
             && y - h >= area.0[1] - 1e-6
             && !ocupado.iter().any(|o| cruzam(([x - VAO, y - h - VAO], [x + w + VAO, y + VAO]), (o.lo, o.hi)))
     };
-    let mut melhor: Option<V2> = None;
+    let mut melhor: Option<((f64, f64), V2)> = None;
     for x in &xs {
         for y in &ys {
-            if melhor.is_none_or(|b| (*x, *y) > (b[0], b[1])) && livre(*x, *y) {
-                melhor = Some([*x, *y]);
+            let n = nota([*x, *y]);
+            if melhor.is_none_or(|b| n > b.0) && livre(*x, *y) {
+                melhor = Some((n, [*x, *y]));
             }
         }
     }
-    melhor
+    melhor.map(|x| x.1)
 }
 
 /// Área das tabelas: 5 mm para dentro da moldura.
-fn area_das_tabelas(d: &Drawing, sh: &Sheet) -> (V2, V2) {
+pub(crate) fn area_das_tabelas(d: &Drawing, sh: &Sheet) -> (V2, V2) {
     let (a, b) = ocupacao::moldura_da_folha(d, sh);
     ([a[0] + 5., a[1] + 5.], [b[0] - 5., b[1] - 5.])
 }
@@ -176,7 +181,7 @@ fn na_folha(m: &mut Models, d: &mut Drawing, id: Id, folha: Id, fora: &[Id]) -> 
             t.cfg.em_folhas = false;
         });
         let Some((w, h)) = medida(m, d, id) else { return true };
-        if let Some(p) = lugar(area, &ocupado, w, h) {
+        if let Some(p) = lugar(area, &ocupado, w, h, |p| (p[0], p[1])) {
             ajustar(d, id, |t| t.pos = p);
             return true;
         }
@@ -239,7 +244,7 @@ fn em_folhas(m: &mut Models, d: &mut Drawing, id: Id, nova: Id) -> bool {
             t.cfg.em_folhas = true;
         });
         let Some((w, h)) = medida(m, d, id) else { return false };
-        if let Some(p) = lugar(area, &ocupado, w, h) {
+        if let Some(p) = lugar(area, &ocupado, w, h, |p| (p[0], p[1])) {
             ajustar(d, id, |t| t.pos = p);
             for _ in 1..linhas.div_ceil(n) {
                 d.add_sheet_como(nova);
