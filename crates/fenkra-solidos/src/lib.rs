@@ -5885,8 +5885,10 @@ impl Ctx<'_> {
                     if depth_broca <= 1e-9 {
                         return Err("o deslocamento da ponta anula a profundidade do furo".into());
                     }
-                    // B621: em fileira sobre face curva a costura fica longe dos pontos onde a boca encosta na face
-                    let costura = if h.extra.dirs.is_empty() { 0. } else { 45. };
+                    // B621: em face curva a costura fica longe dos pontos onde a boca encosta na face; com ela em
+                    // zero, alguns escareados saem inválidos. Face plana guarda a costura de sempre
+                    let curva = matches!(shape, HoleShape::Countersink { .. }) && self.body(f.target).and_then(|b| b.face_props(*o).ok()).is_some_and(|p| p.kind != 0);
+                    let costura = if h.extra.dirs.is_empty() && !curva { 0. } else { 45. };
                     let mut t = Shape::hole_tool_costura(*o, *dir, d, depth_broca, shape, tip, taper, costura).map_err(k)?;
                     if let Some((c, ext)) = &cut {
                         t = t.clip_until(c, *o, *ext).map_err(k)?;

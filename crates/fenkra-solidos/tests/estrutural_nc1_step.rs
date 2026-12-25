@@ -238,7 +238,7 @@ fn comprimento_do_nc1_e_o_do_solido() {
     let mut d = Document::new("Esquadria");
     let paths = vec![linha(&mut d, [0., 0., 0.], [600., 0., 0.]), linha(&mut d, [600., 0., 0.], [600., 600., 0.])];
     tq(&mut d, paths, CornerMode::MeiaEsquadria);
-    conferir("meia-esquadria", &d, &[620.]);
+    conferir("meia-esquadria", &d, &[620., 620.]);
     // aparado: o primeiro vai até a face de fora (600 + 20 = 620) e o segundo para nele (600 - 20 = 580)
     let mut d = Document::new("Aparado");
     let paths = vec![linha(&mut d, [0., 0., 0.], [600., 0., 0.]), linha(&mut d, [600., 0., 0.], [600., 600., 0.])];

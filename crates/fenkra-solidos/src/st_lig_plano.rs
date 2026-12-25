@@ -149,6 +149,10 @@ impl Ponta {
         }
         ts.sort_by(f64::total_cmp);
         ts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        // número ímpar de cruzamentos: a reta já começa dentro do material
+        if ts.len() % 2 == 1 {
+            ts.insert(0, 0.);
+        }
         ts.chunks_exact(2).map(|c| (c[0], c[1])).collect()
     }
     /// quanto a seção vai do centro no sentido `d` (unitário do mundo)

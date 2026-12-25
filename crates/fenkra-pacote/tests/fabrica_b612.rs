@@ -298,7 +298,7 @@ fn comando_com_erro_marca_incompleto_e_nc1_errado_nao_sai() {
     let mut al = || q.alloc();
     data.add_rect(&mut al, [-50., -50.], [50., 50.], false);
     let sk = q.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
-    q.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind(s("100")), reverse: false, taper: s("0"), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+    q.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind(s("100")), reverse: true, taper: s("0"), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
     let r = recompute(&q);
     assert!(r.status.values().all(|s| matches!(s, Status::Ok)), "{:?}", r.status);
     let origem = de_documentos("Corte", vec![PecaFabrica::solta(q, 1)]);

@@ -526,6 +526,8 @@ pub fn preencher_com(asm: &mut Assembly, dir: Option<&Path>, cache: &mut PartCac
     // 1) furos candidatos de todos os componentes
     let furos = coletar_furos(asm, dir, cache, op, fam_p, &mut rel);
 
+    let irmaos = crate::pilhas::contar_irmaos(&furos);
+
     // 2) pilhas: furos de eixos colineares
     let mut pilhas: Vec<Vec<Furo>> = vec![];
     for f in furos {
@@ -615,7 +617,7 @@ pub fn preencher_com(asm: &mut Assembly, dir: Option<&Path>, cache: &mut PartCac
         // 4) peças e restrições
         let pasta = *grupo.get_or_insert_with(|| asm.add_group(GRUPO, None));
         let pecas = inserir_pecas(asm, dir, lib, &md, fam_p, t_p, op, pasta, &mut arquivos, &mut rel)?;
-        crate::pilhas::registrar(asm, &pilha, &md, &desig, op, pecas, &rotulo);
+        crate::pilhas::registrar(asm, &pilha, &irmaos, &md, &desig, op, pecas, &rotulo);
         rel.marcas.extend(pilha.iter().map(|f| f.marca(entra.clone())));
         rel.conta(rotulo);
     }

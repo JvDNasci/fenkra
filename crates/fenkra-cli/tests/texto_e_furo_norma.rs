@@ -25,7 +25,7 @@ fn furar_por_tamanho_e_extrudar_texto() {
                    { "id": "l3", "geometria": { "tipo": "reta", "a": "c", "b": "d" } }, { "id": "l4", "geometria": { "tipo": "reta", "a": "d", "b": "a" } }] });
     let e = s.executar("criar_esboco", &esboco).unwrap();
     s.executar("extrudar", &json!({ "esboco": e["id"], "operacao": "unir", "termino": { "tipo": "cego", "distancia": "10" } })).unwrap();
-    let centro = s.executar("criar_esboco", &json!({ "plano": "XY", "pontos": [ponto("p", 30., 0.)], "curvas": [] })).unwrap();
+    let centro = s.executar("criar_esboco", &json!({ "plano": "XY", "pontos": [ponto("p", 30., 0.)], "curvas": [{ "id": "c", "geometria": { "tipo": "ponto", "ponto": "p" } }] })).unwrap();
     // o furo entra contra a normal do plano XY (para z negativo): "inverter" leva para dentro da placa
     let f = s.executar("furar", &json!({ "esboco": centro["id"], "tamanho": "M6", "cabeca": "sextavada", "forma": { "tipo": "rebaixado" }, "termino": { "tipo": "atravessar" }, "inverter": true })).unwrap();
     assert_eq!(f["status"], "ok", "{f}");

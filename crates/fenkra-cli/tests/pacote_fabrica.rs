@@ -27,9 +27,9 @@ fn pacote_pela_linha_de_comando_em_zip_e_em_pasta() {
         assert!(o.status.success(), "{t}{}", String::from_utf8_lossy(&o.stderr));
         t
     };
-    // sem material nem revisão: avisa e não grava
+    // sem código nem revisão: avisa e não grava (o material nasce Aço 1020)
     let t = rodar(&["--saida", "a.zip"]);
-    assert!(t.contains("sem material") && !dir.join("a.zip").exists(), "{t}");
+    assert!(t.contains("sem revisão") && !dir.join("a.zip").exists(), "{t}");
     let nomes = |t: &str| {
         let v: Value = serde_json::from_str(t.trim()).ok().or_else(|| t.lines().rev().find_map(|l| serde_json::from_str::<Value>(l).ok().filter(Value::is_object))).unwrap_or_else(|| panic!("{t}"));
         t_arquivos(&v).unwrap_or_else(|| panic!("{t}"))

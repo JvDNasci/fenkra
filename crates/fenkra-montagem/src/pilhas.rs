@@ -212,10 +212,21 @@ fn assinatura(a: &Assembly, comp: Id, md: &Medida, p: &Pilha, tamanho: &str) -> 
     format!("{base}|{}|{}|{saida:?}|{}|{}", lista(&md.sup), lista(&md.inf), md.c_ent.0, md.c_sai.0)
 }
 
-/// Guarda a pilha que o preenchimento acabou de inserir.
-pub(crate) fn registrar(a: &mut Assembly, furos: &[Furo], md: &Medida, tamanho: &str, op: &OpcoesFixadores, pecas: Vec<Id>, rotulo: &str) {
+/// Quantos centros tem cada comando de furo, por (componente, comando).
+pub(crate) fn contar_irmaos(furos: &[Furo]) -> HashMap<(Id, Id), usize> {
+    let mut n = HashMap::new();
+    for f in furos {
+        *n.entry((f.comp, f.feature)).or_insert(0) += 1;
+    }
+    n
+}
+
+/// Guarda a pilha que o preenchimento acabou de inserir. `irmaos` conta todos os furos lidos, não só os
+/// da pilha: sem isso o primeiro recálculo corrigia a âncora e gastava um desfazer (B621).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn registrar(a: &mut Assembly, furos: &[Furo], irmaos: &HashMap<(Id, Id), usize>, md: &Medida, tamanho: &str, op: &OpcoesFixadores, pecas: Vec<Id>, rotulo: &str) {
     let f = furos.iter().find(|f| f.comp == md.c_ent).unwrap_or(&furos[0]);
-    let irmaos = furos.iter().filter(|x| x.comp == f.comp && x.feature == f.feature).count().max(f.indice + 1);
+    let irmaos = irmaos.get(&(f.comp, f.feature)).copied().unwrap_or(f.indice + 1);
     let id = a.alloc();
     let mut p = Pilha {
         id,
@@ -570,7 +581,7 @@ pub(crate) fn criar_no_furo(a: &mut Assembly, dir: &Path, cache: &mut PartCache,
     let pasta = pasta_dos_fixadores(a);
     let pecas = inserir_pecas(a, dir, lib, &md, fam, t, op, pasta, &mut HashMap::new(), &mut rel)?;
     let rotulo = format!("{tamanho}x{}", crate::fixadores::num(md.comprimento));
-    registrar(a, &grupo, &md, tamanho, op, pecas, &rotulo);
+    registrar(a, &grupo, &contar_irmaos(&furos), &md, tamanho, op, pecas, &rotulo);
     a.pilhas.last().map(|p| p.id).ok_or_else(|| "pilha não registrada".to_string())
 }
 
