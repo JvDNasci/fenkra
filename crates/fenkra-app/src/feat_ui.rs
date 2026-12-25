@@ -359,6 +359,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                         ui.radio_value(total, true, tr("comprimento total"));
                     });
                     expr(ui, if *total { "Comprimento total" } else { "Espaçamento" }, spacing, vars, "mm");
+                    crate::inverter::botao_do_sinal(ui, spacing, None);
                     let mut two = dir2.is_some();
                     if crate::editor::check(ui, &mut two, "segunda direção").changed() {
                         *dir2 = two.then_some(AxisRef::Origin(OriginAxis::Y));
@@ -367,12 +368,16 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                         geo_ui::axis_slot(ui, "pt_d2", "Direção 2", doc, me, d2, seed);
                         expr(ui, "Quantidade 2", count2, vars, "");
                         expr(ui, "Espaçamento 2", spacing2, vars, "mm");
+                        ui.push_id("inv2", |ui| crate::inverter::botao_do_sinal(ui, spacing2, None));
                     }
                 }
                 PatternKind::Circular { axis, count, angle } => {
                     geo_ui::axis_slot(ui, "pt_ax", "Eixo", doc, me, axis, seed);
                     expr(ui, "Quantidade", count, vars, "");
                     expr(ui, "Ângulo total", angle, vars, "°");
+                    if !crate::inverter::volta_inteira(angle) {
+                        crate::inverter::botao_do_sinal(ui, angle, None);
+                    }
                     ui.label(RichText::new(tr("360° distribui por igual; menos que isso põe a primeira e a última nas pontas do arco.")).weak().small());
                 }
                 PatternKind::Points { points, base } => {

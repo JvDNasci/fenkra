@@ -2916,6 +2916,8 @@ impl Ctx<'_> {
                 if (a1 + a2).abs() > 360. + 1e-9 {
                     return Err("os dois ângulos somam mais de uma volta".into());
                 }
+                // B562: ângulo 1 negativo é o outro sentido (eixo ao contrário, ângulos com o sinal trocado)
+                let (v, a1, a2) = if a1 < 0. { (geo3d::mul(v, -1.), -a1, -a2) } else { (v, a1, a2) };
                 // ângulo 2: a curva gira para trás antes de revolver
                 let k = unit(v).ok_or("eixo nulo")?;
                 // ADR 0107 (onda 2): o perfil é a lista de curvas do campo, com as junções na hora feitas;
@@ -5718,10 +5720,15 @@ impl Ctx<'_> {
                 };
                 check_revolve_profile(frame, sk, origin, dir)?;
                 let ang = ev(&r.angle, &self.vars, "ângulo")?;
+                // B562: ângulo negativo é o outro sentido: o eixo gira ao contrário e as faces guardam
+                // o mesmo papel (o começo continua no plano do sketch)
+                let invertido = ang < 0.;
+                let dir = if invertido { geo3d::mul(dir, -1.) } else { dir };
+                let ang = ang.abs();
                 // dois ângulos: o segundo vai para o outro lado do plano do sketch
                 let (ang, start) = match &r.angle2 {
                     Some(a2) => {
-                        let a2 = ev(a2, &self.vars, "ângulo 2")?;
+                        let a2 = ev(a2, &self.vars, "ângulo 2")? * if invertido { -1. } else { 1. };
                         if ang + a2 > 360. + 1e-9 {
                             return Err("os dois ângulos somam mais de 360°".into());
                         }

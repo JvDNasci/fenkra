@@ -475,6 +475,8 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
     let Ok(ang) = fenkra_core::expr::eval_str(expr, &vars) else { return };
     let numeric = expr.trim().replace(',', ".").parse::<f64>().is_ok();
     let start = if symmetric { -ang / 2. } else { 0. };
+    // B562: ângulo negativo é o outro sentido; arrastar não perde o sentido escolhido
+    let sinal = if ang < 0. { -1. } else { 1. };
     let at = |a: f64| foot + glam::Quat::from_axis_angle(d, a.to_radians() as f32) * r0;
     let pts: Vec<egui::Pos2> = (0..=48).filter_map(|i| cam.project(rect, at(start + ang * i as f64 / 48.))).collect();
     let Some(tip) = cam.project(rect, at(start + ang)) else { return };
@@ -497,7 +499,7 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
             // ângulo cujo ponto projetado fica mais perto do mouse
             let mut best = (f32::MAX, ang);
             for k in (lim.0 as i32)..=(lim.1 as i32) {
-                if let Some(p) = cam.project(rect, at(start + k as f64)) {
+                if let Some(p) = cam.project(rect, at(start + sinal * k as f64)) {
                     let dd = (p - m).length();
                     if dd < best.0 {
                         best = (dd, k as f64);
@@ -506,7 +508,7 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
             }
             let step = if ui.input(|i| i.modifiers.shift) { 5. } else { 1. };
             let v = ((best.1 / step).round() * step).clamp(lim.0, lim.1);
-            write_slot(app, id, slot, fmt(v));
+            write_slot(app, id, slot, fmt(sinal * v));
         }
     }
     let txt = if numeric { format!("{}°", fmt(ang)) } else { format!("🔒 {} = {}°", expr.trim(), fmt(ang)) };

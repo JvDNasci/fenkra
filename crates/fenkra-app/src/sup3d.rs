@@ -311,6 +311,23 @@ pub fn setas_de_lado(doc: &Document, r: &RecomputeResult, id: Id) -> Vec<SetaDeL
                     }
                 }
             }
+            RefKind::SurfRevolve { curve, axis, angle, .. } => {
+                let base = crate::picking::curve_pts(r, curve).and_then(|p| meio_da_curva(&p)).map(|x| x.0);
+                if let (Some(c), Some((o, d))) = (base, crate::handles::axis_pos(r, doc, axis)) {
+                    let sinal = if fenkra_core::expr::sinal_negativo(angle) { -1. } else { 1. };
+                    if let Some(t) = d.try_normalize().and_then(|d| d.cross(c - o).try_normalize()) {
+                        out.push(SetaDeLado { campo: 0, base: c, dir: t * sinal, rotulo: "Sentido da revolução" });
+                    }
+                }
+            }
+            RefKind::SurfOffset { dist, both: false, .. } => {
+                if let Some((p, n)) = r.notes.get(&id).and_then(|n| n.arrow) {
+                    let sinal = if fenkra_core::expr::sinal_negativo(dist) { -1. } else { 1. };
+                    if let Some(n) = v3(n).try_normalize() {
+                        out.push(SetaDeLado { campo: 0, base: v3(p), dir: n * sinal, rotulo: "Lado do deslocamento" });
+                    }
+                }
+            }
             RefKind::SurfExtrude { curve, dir, length, .. } => {
                 // B562 (onda 2): do meio da curva no sentido da extrusão; invertida (sinal de menos no
                 // limite 1), aponta para o outro lado. O clique é o mesmo "⇄ Inverter direção" do painel
@@ -400,6 +417,32 @@ pub(crate) fn setas_de_feature(doc: &Document, r: &RecomputeResult, id: Id) -> V
         }
     };
     match &f.kind {
+        FeatureKind::Revolve(rv) => {
+            // tangente do giro no centro do perfil: para onde o material sai do plano do sketch
+            let (Some((c, _)), Some((o, d))) = (crate::handles::sketch_center(r, rv.sketch), crate::handles::axis_pos(r, doc, &rv.axis)) else { return vec![] };
+            let Some(d) = d.try_normalize() else { return vec![] };
+            let sinal = if fenkra_core::expr::sinal_negativo(&rv.angle) { -1. } else { 1. };
+            return seta(0, c, d.cross(c - o).try_normalize().map(|t| t * sinal)).into_iter().collect();
+        }
+        FeatureKind::Pattern(p) => {
+            let Some(corpo) = r.bodies.iter().find(|x| x.collector == f.target) else { return vec![] };
+            let base = crate::handles::mesh_center(&corpo.mesh);
+            let ao_longo = |campo: u8, a: &AxisRef, valor: &str| {
+                let sinal = if fenkra_core::expr::sinal_negativo(valor) { -1. } else { 1. };
+                seta(campo, base, crate::handles::axis_pos(r, doc, a).and_then(|x| x.1.try_normalize()).map(|d| d * sinal))
+            };
+            return match &p.kind {
+                PatternKind::Linear { dir, spacing, dir2, spacing2, .. } => {
+                    ao_longo(0, dir, spacing).into_iter().chain(dir2.as_ref().and_then(|a| ao_longo(1, a, spacing2))).collect()
+                }
+                PatternKind::Circular { axis, angle, .. } => {
+                    let Some((o, d)) = crate::handles::axis_pos(r, doc, axis) else { return vec![] };
+                    let sinal = if fenkra_core::expr::sinal_negativo(angle) { -1. } else { 1. };
+                    seta(0, base, d.cross(base - o).try_normalize().map(|t| t * sinal)).into_iter().collect()
+                }
+                _ => vec![],
+            };
+        }
         FeatureKind::Extrude(e) => {
             if let Some((c, n)) = crate::handles::sketch_center(r, e.sketch) {
                 // a regra da seta de distância (`handles`): o corte entra no material, inverter troca
