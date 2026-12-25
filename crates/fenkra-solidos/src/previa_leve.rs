@@ -73,6 +73,7 @@ pub fn cobre(k: &FeatureKind) -> bool {
 /// em B564, mas por dentro (`por_dentro`): a web fica inteira (o corte pelo suporte só no cálculo final) e a parede aparece
 /// como contorno (`PreviaViz::linhas`, OML amostrada), sem a varredura da dobra, que em superfície
 /// grande e curva é o grosso do tempo (medido: 3 de 3,3 s numa asa de corda 200).
+/// A ligação pronta (B628) também sai inteira: leve, a placa, os parafusos e os furos não apareciam até concluir.
 pub fn so_no_fim(k: &FeatureKind) -> bool {
     use FeatureKind as K;
     matches!(
@@ -96,7 +97,6 @@ pub fn so_no_fim(k: &FeatureKind) -> bool {
             | K::StructPlate(_)
             | K::StructGusset(_)
             | K::StructWeld(_)
-            | K::StructLigacao(_)
     )
 }
 
