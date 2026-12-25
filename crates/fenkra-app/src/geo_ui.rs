@@ -1942,7 +1942,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             let names = ["Perfil explícito", "Reta entre guias", "Reta com ângulo", "Arco por 3 guias", "Arco de raio", "Tubo (centro e raio)", "Cônica", "Cônica por 3 guias"];
             let mut sel = cur;
             row(ui, "Tipo", |ui| {
-                egui::ComboBox::from_id_salt("g_swk").selected_text(tr(names[cur])).width(170.).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("g_swk").selected_text(tr(names[cur])).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
                     for (i, n) in names.iter().enumerate() {
                         ui.selectable_value(&mut sel, i, tr(n));
                     }
@@ -2397,7 +2397,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
         R::GeoTransform { source, class, xf } => {
             row(ui, "Elemento", |ui| {
                 let deps = doc.dependents(me);
-                egui::ComboBox::from_id_salt("g_src").selected_text(doc.name_of(*source)).width(160.).show_ui(ui, |ui| {
+                egui::ComboBox::from_id_salt("g_src").selected_text(doc.name_of(*source)).width(crate::ui_ext::largura_lista(ui, 160.)).truncate().show_ui(ui, |ui| {
                     for r in doc.references.iter().filter(|r| r.id != me && !deps.contains(&r.id)) {
                         if ui.selectable_label(*source == r.id, &r.name).clicked() {
                             *source = r.id;

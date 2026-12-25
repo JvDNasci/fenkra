@@ -223,7 +223,7 @@ fn cartao(ui: &mut egui::Ui, app: &App, c: &Canto, novo: &mut Option<Box<dyn FnO
         ui.label(tr("Tratamento"));
         let cur = if c.explicito { Some(c.modo) } else { None };
         let rotulo = if c.explicito { tr(nome_do_modo(c.modo)).to_string() } else { format!("{} ({})", tr("padrão"), tr(nome_do_modo(c.modo))) };
-        egui::ComboBox::from_id_salt("st_cantos_modo").selected_text(rotulo).width(150.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("st_cantos_modo").selected_text(rotulo).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
             for (x, n) in MODOS {
                 if ui.selectable_label(x == cur, tr(n)).clicked() {
                     let (cont, folga) = (c.continua.or(Some(a)), (c.folga != 0.).then(|| format!("{}", c.folga)));

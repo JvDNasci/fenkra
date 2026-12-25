@@ -113,7 +113,7 @@ pub fn campos_do_fit(ui: &mut egui::Ui, fit: &mut FitOptions, id: &str) -> bool 
     ui.horizontal(|ui| {
         ui.label(tr("Tipo de corte"));
         let nome = |c: FitCut| if c == FitCut::Normal { tr("Normal à parede") } else { tr("Booleana") };
-        egui::ComboBox::from_id_salt((id, "corte")).selected_text(nome(fit.cut)).width(150.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt((id, "corte")).selected_text(nome(fit.cut)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
             for c in [FitCut::Normal, FitCut::Boolean] {
                 ui.selectable_value(&mut fit.cut, c, nome(c));
             }
@@ -130,7 +130,7 @@ pub fn campos_do_fit(ui: &mut egui::Ui, fit: &mut FitOptions, id: &str) -> bool 
                 FitWall::Inner => tr("Parede interna"),
                 FitWall::Middle => tr("Média das paredes"),
             };
-            egui::ComboBox::from_id_salt((id, "parede")).selected_text(nome(fit.wall)).width(150.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt((id, "parede")).selected_text(nome(fit.wall)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
                 for w in [FitWall::Auto, FitWall::Outer, FitWall::Inner, FitWall::Middle] {
                     ui.selectable_value(&mut fit.wall, w, nome(w));
                 }
@@ -145,7 +145,7 @@ pub fn campos_do_fit(ui: &mut egui::Ui, fit: &mut FitOptions, id: &str) -> bool 
                 FitFace::Middle => tr("Meio da parede"),
                 FitFace::Inner => tr("Face interna"),
             };
-            egui::ComboBox::from_id_salt((id, "face")).selected_text(nome(fit.face)).width(150.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt((id, "face")).selected_text(nome(fit.face)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
                 for f in [FitFace::Outer, FitFace::Middle, FitFace::Inner] {
                     ui.selectable_value(&mut fit.face, f, nome(f));
                 }
@@ -181,7 +181,7 @@ pub fn cartao(ui: &mut egui::Ui, app: &App, c: &Canto, novo: &mut Option<Box<dyn
         ui.horizontal(|ui| {
             ui.add_enabled_ui(!normal, |ui| {
             ui.label(tr("Parede"));
-            egui::ComboBox::from_id_salt("st_encaixe_parede").selected_text(tr(opc.modo.nome())).width(150.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("st_encaixe_parede").selected_text(tr(opc.modo.nome())).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
                 for m in ModoParede::TODOS {
                     ui.selectable_value(&mut opc.modo, m, tr(m.nome()));
                 }

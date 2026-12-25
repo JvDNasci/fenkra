@@ -32,3 +32,7 @@ listas de material: asm_lista, des_bom, st_corte
 geradores de componente: asm_engrenagens, asm_chaveta, asm_fixadores, asm_catalogo
 estrutural: st_membro, st_placa, st_reforco, reforco
 encaixes de plástico: pl_boss, pl_snap, pl_grelha, pl_lip, pl_ranhura
+cargas da simulação: sim_forca, sim_pressao, sim_peso
+operações de corte da usinagem: cam_facear, cam_contorno, cam_bolsao, cam_furar, cam_corte2d
+cálculo em segundo plano: sim_calcular, esc_calcular, cam_simular
+resultado no 3D: sim_resultado, esc_resultado

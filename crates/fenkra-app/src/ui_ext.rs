@@ -407,6 +407,18 @@ pub fn parse_com_unidade(s: &str, angulo: bool) -> Option<f64> {
     None
 }
 
+/// Espaço que sobra na linha até a borda visível: `available_width` cresce junto quando algo acima
+/// passou da coluna, e o campo ficaria cortado.
+pub fn sobra(ui: &egui::Ui) -> f32 {
+    ui.available_width().min(ui.clip_rect().right() - ui.cursor().left())
+}
+
+/// Largura de uma lista de escolha: a desejada, ou o que sobra até a borda visível do painel. Com
+/// largura fixa a lista passava da coluna estreita e levava junto os campos de baixo (B601).
+pub fn largura_lista(ui: &egui::Ui, desejada: f32) -> f32 {
+    (sobra(ui) - 10.).clamp(70., desejada)
+}
+
 /// Campo numérico padrão com o separador decimal do idioma (ver `Campo`).
 pub fn dv<Num: egui::emath::Numeric>(v: &mut Num) -> Campo<'_, Num> {
     let ptr: *mut Num = v;

@@ -119,7 +119,7 @@ pub fn editor_do_no(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut StructMem
     // modo
     ui.horizontal(|ui| {
         ui.add_sized([150., 18.], egui::Label::new(tr("Modo"))).on_hover_text(tr("Como o tubo faz a curva neste nó."));
-        egui::ComboBox::from_id_salt(("st_dobra_modo", joint)).selected_text(tr(nome_modo(bend.mode))).width(170.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt(("st_dobra_modo", joint)).selected_text(tr(nome_modo(bend.mode))).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
             for mo in BendMode::ALL {
                 let redondo_sem_v = kind == SectionKind::TuboRedondo && matches!(mo, BendMode::VComum | BendMode::VComRaio | BendMode::CorteDobradeira);
                 let r = ui.add_enabled(!redondo_sem_v, egui::Button::selectable(bend.mode == mo, tr(nome_modo(mo)))).on_hover_text(tr(modo_dica(mo)));
@@ -153,7 +153,7 @@ pub fn editor_do_no(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut StructMem
     ui.horizontal(|ui| {
         ui.add_sized([150., 18.], egui::Label::new(tr("Regra de dobra"))).on_hover_text(tr("Tabela cadastrada com raio mínimo, retorno elástico, linha neutra e alongamento admissível. Os valores são seus; sem regra, nada vem de tabela."));
         let atual = if bend.rule.is_empty() { tr("(nenhuma)").to_string() } else { bend.rule.clone() };
-        egui::ComboBox::from_id_salt(("st_dobra_regra", joint)).selected_text(atual).width(170.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt(("st_dobra_regra", joint)).selected_text(atual).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
             if ui.selectable_label(bend.rule.is_empty(), tr("(nenhuma)")).clicked() {
                 bend.rule.clear();
             }

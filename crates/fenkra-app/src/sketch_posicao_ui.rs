@@ -329,7 +329,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     let r = egui::CollapsingHeader::new(tr("Origem e eixos")).id_salt("sk_origem_eixos").default_open(crate::sketch_demo::abre_origem()).show(ui, |ui| {
         ui.label(RichText::new(tr("Origem")).strong());
         let atual = rotulo_origem(&pos.modo);
-        egui::ComboBox::from_id_salt("sk_origem_modo").selected_text(atual).width(210.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("sk_origem_modo").selected_text(atual).width(crate::ui_ext::largura_lista(ui, 210.)).truncate().show_ui(ui, |ui| {
             for (op, nome, dica) in [
                 (OpOrigem::Fixo(OrigemSk::Auto), "Automática", "A origem do plano escolhido para o sketch."),
                 (OpOrigem::Fixo(OrigemSk::OrigemPeca), "Origem da peça", "A origem da peça, projetada no plano."),
@@ -373,7 +373,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
         });
         ui.add_space(4.);
         ui.label(RichText::new(tr("H segue")).strong());
-        egui::ComboBox::from_id_salt("sk_origem_orienta").selected_text(tr(pos.orienta.nome())).width(210.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("sk_origem_orienta").selected_text(tr(pos.orienta.nome())).width(crate::ui_ext::largura_lista(ui, 210.)).truncate().show_ui(ui, |ui| {
             for (op, nome, dica) in [
                 (OpOrienta::Fixo(OrientaSk::Auto), "Automática", "O H do plano escolhido para o sketch."),
                 (OpOrienta::Fixo(OrientaSk::Eixo(OriginAxis::X)), "Eixo X", "O eixo X da peça, projetado no plano."),

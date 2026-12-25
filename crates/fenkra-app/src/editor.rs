@@ -178,7 +178,7 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
     ui.horizontal(|ui| {
         let icon = param_icon(label);
         // B601: o nome do campo usa o que sobra do painel; só corta se o painel for estreitado
-        let largura = (ui.available_width() - 180.).clamp(118., 190.);
+        let largura = (crate::ui_ext::sobra(ui) - 180.).clamp(118., 190.);
         let lr = ui.add_sized([largura, 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).truncate().sense(egui::Sense::click_and_drag()));
         // valor ao abrir o campo: o duplo clique no rótulo e o menu do campo voltam a ele
         let ini_id = lr.id.with("valor_inicial");
@@ -218,7 +218,7 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             _ => false,
         };
         // B601: o campo cede largura para a unidade não sair do painel estreito
-        let mut te = egui::TextEdit::singleline(s).desired_width((ui.available_width() - 46.).clamp(40., 110.));
+        let mut te = egui::TextEdit::singleline(s).desired_width((crate::ui_ext::sobra(ui) - 46.).clamp(40., 110.));
         if auto.is_some() {
             te = te.hint_text(tr("automático"));
         }
@@ -524,7 +524,7 @@ pub(crate) fn status_chip(ui: &mut egui::Ui, txt: &str, col: Color32) {
 pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut PlaneRef, exclude: Option<Id>) {
     // sem o próprio elemento e sem quem depende dele (evita ciclos)
     let deps = exclude.map(|x| doc.dependents(x)).unwrap_or_default();
-    egui::ComboBox::from_id_salt(id).selected_text(plane_ref_name(doc, p)).width(150.).show_ui(ui, |ui| {
+    egui::ComboBox::from_id_salt(id).selected_text(plane_ref_name(doc, p)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
         for o in [OriginPlane::XY, OriginPlane::XZ, OriginPlane::YZ] {
             ui.selectable_value(p, PlaneRef::Origin(o), format!("Origem · {}", plane_name(o)));
         }
@@ -536,7 +536,7 @@ pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut P
 
 fn sketch_combo(ui: &mut egui::Ui, id: &str, doc: &Document, before: usize, s: &mut Id) {
     let text = profile_text(doc, *s);
-    egui::ComboBox::from_id_salt(id).selected_text(text).width(200.).show_ui(ui, |ui| profile_options(ui, doc, before, s));
+    egui::ComboBox::from_id_salt(id).selected_text(text).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| profile_options(ui, doc, before, s));
 }
 
 /// Nome do perfil escolhido (sketch ou curva do wireframe), em laranja quando falta escolher.
@@ -1333,7 +1333,7 @@ pub(crate) fn color_table(ui: &mut egui::Ui, id: &str, color: &mut [u8; 3]) {
     };
     ui.horizontal(|ui| {
         ui.add_sized([96., 18.], egui::Label::new(tr("Tabela")));
-        egui::ComboBox::from_id_salt((id, "tabela_cores")).selected_text(name_of(*color).unwrap_or_else(|| tr("— escolher —").to_string())).width(170.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt((id, "tabela_cores")).selected_text(name_of(*color).unwrap_or_else(|| tr("— escolher —").to_string())).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
             let swatch = |ui: &mut egui::Ui, n: &str, c: [u8; 3], cur: &mut [u8; 3]| {
                 ui.horizontal_wrapped(|ui| {
                     let (r, _) = ui.allocate_exact_size(egui::vec2(14., 14.), egui::Sense::hover());
@@ -1644,7 +1644,7 @@ fn feature_ui(
                 AxisRef::Face { .. } | AxisRef::Edge { .. } => crate::ref_nome::eixo(doc, a),
                 AxisRef::Planes { .. } => tr("Interseção de planos").to_string(),
             };
-            egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(&r.axis)).width(200.).show_ui(ui, |ui| {
+            egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(&r.axis)).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| {
                 for a in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
                     ui.selectable_value(&mut r.axis, AxisRef::Origin(a), axis_name(&AxisRef::Origin(a)));
                 }
@@ -1898,7 +1898,7 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
     section(ui, "Medida");
     ui.horizontal(|ui| {
         ui.add_sized([60., 18.], egui::Label::new(tr("Norma")));
-        egui::ComboBox::from_id_salt("norma_rosca").selected_text(norma.clone()).width(190.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("norma_rosca").selected_text(norma.clone()).width(crate::ui_ext::largura_lista(ui, 190.)).truncate().show_ui(ui, |ui| {
             for s in hardware::STANDARDS {
                 if ui.selectable_label(norma == s, s).clicked() && norma != s {
                     norma = s.to_string();
@@ -1909,7 +1909,7 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
     });
     ui.horizontal(|ui| {
         ui.add_sized([60., 18.], egui::Label::new(tr("Tamanho")));
-        egui::ComboBox::from_id_salt("tam_rosca").selected_text(size.clone()).width(190.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("tam_rosca").selected_text(size.clone()).width(crate::ui_ext::largura_lista(ui, 190.)).truncate().show_ui(ui, |ui| {
             for t in hardware::threads_of(&norma) {
                 ui.selectable_value(&mut size, t.name.to_string(), t.name);
             }

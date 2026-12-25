@@ -460,7 +460,7 @@ fn preparo(ui: &mut egui::Ui, c: &mut Cam, lib: &Biblioteca, s: Option<&Situacao
     ui.add_space(4.);
     ui.label(RichText::new(tr("Máquina")).strong());
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("cam_maquina").width(230.).selected_text(c.maquina.nome.clone()).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("cam_maquina").width(crate::ui_ext::largura_lista(ui, 230.)).truncate().selected_text(c.maquina.nome.clone()).show_ui(ui, |ui| {
             for x in &lib.maquinas {
                 if ui.selectable_label(x.nome == c.maquina.nome, &x.nome).clicked() {
                     c.maquina = x.clone();
@@ -659,7 +659,7 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
     ui.add_space(2.);
     ui.label(RichText::new(tr("Ferramenta")).strong());
     ui.horizontal(|ui| {
-        egui::ComboBox::from_id_salt("cam_ferramenta").width(230.).selected_text(format!("T{} {}", o.ferramenta.numero, o.ferramenta.nome)).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("cam_ferramenta").width(crate::ui_ext::largura_lista(ui, 230.)).truncate().selected_text(format!("T{} {}", o.ferramenta.numero, o.ferramenta.nome)).show_ui(ui, |ui| {
             let furo = matches!(o.tipo, TipoOp::Furacao { .. });
             for f in lib.ferramentas.iter().filter(|f| match f.tipo {
                 TipoFerramenta::Topo => true,
@@ -865,7 +865,7 @@ fn filtro_do_caminho(ui: &mut egui::Ui, ops: &[Operacao], e: &mut Estado) -> boo
         let dica = tr("Operação com o caminho em destaque no 3D. As outras ficam mais finas e apagadas.");
         ui.label(tr("Caminho")).on_hover_text(dica);
         let atual = ops.iter().find(|o| Some(o.id) == e.op).map_or(tr("Todas"), |o| o.nome.as_str());
-        egui::ComboBox::from_id_salt("cam_caminho").width(150.).truncate().selected_text(atual).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("cam_caminho").width(crate::ui_ext::largura_lista(ui, 150.)).truncate().selected_text(atual).show_ui(ui, |ui| {
             ui.selectable_value(&mut e.op, None, tr("Todas"));
             for o in ops.iter().filter(|o| o.ativa) {
                 ui.selectable_value(&mut e.op, Some(o.id), o.nome.as_str());
@@ -1062,7 +1062,7 @@ fn gcode(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, m: &m
     ui.add_space(4.);
     ui.horizontal(|ui| {
         ui.add_sized([128., 18.], egui::Label::new(tr("Formato")));
-        egui::ComboBox::from_id_salt("cam_pos").width(190.).selected_text(c.pos.nome.clone()).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("cam_pos").width(crate::ui_ext::largura_lista(ui, 190.)).truncate().selected_text(c.pos.nome.clone()).show_ui(ui, |ui| {
             for x in &lib.pos {
                 if ui.selectable_label(x.nome == c.pos.nome, &x.nome).clicked() {
                     c.pos = x.clone();

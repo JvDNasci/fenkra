@@ -25,7 +25,7 @@ pub fn topo(ui: &mut egui::Ui, estilos: &[EstiloRegras], atual: &str, acoes: &mu
     crate::editor::section(ui, "Estilo da chapa");
     ui.horizontal(|ui| {
         let texto = if atual.is_empty() { tr("(sem estilo)").to_string() } else { atual.to_string() };
-        egui::ComboBox::from_id_salt("chapa_estilo").selected_text(texto).width(200.).show_ui(ui, |ui| {
+        egui::ComboBox::from_id_salt("chapa_estilo").selected_text(texto).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| {
             if ui.selectable_label(atual.is_empty(), tr("(sem estilo)")).clicked() {
                 acoes.escolher = Some(String::new());
             }
