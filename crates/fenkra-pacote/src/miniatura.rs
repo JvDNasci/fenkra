@@ -60,8 +60,25 @@ fn aplicar(m: &M4, p: [f64; 3]) -> [f64; 3] {
     [0, 1, 2].map(|l| m[l] * p[0] + m[4 + l] * p[1] + m[8 + l] * p[2] + m[12 + l])
 }
 
+/// Malha de um nó, em milímetros e no lugar dela (Z para cima).
+pub(crate) struct MalhaDoNo {
+    /// id do Fenkra gravado no nó (`n3`, `n3/n1/c2`)
+    pub id: String,
+    pub pontos: Vec<[f64; 3]>,
+    pub indices: Vec<u32>,
+}
+
 /// Os triângulos da cena em milímetros (Z para cima).
 fn triangulos(cena: &[u8]) -> Result<Vec<[[f64; 3]; 3]>, String> {
+    let mut out = vec![];
+    for m in malhas(cena)? {
+        out.extend(m.indices.chunks_exact(3).map(|t| [0, 1, 2].map(|k| m.pontos[t[k] as usize])));
+    }
+    Ok(out)
+}
+
+/// As malhas da cena, uma por nó.
+pub(crate) fn malhas(cena: &[u8]) -> Result<Vec<MalhaDoNo>, String> {
     let cru = crate::meshopt::descompactar(cena)?;
     let cena = cru.as_slice();
     let (j, _) = glb::ler_json(cena)?;
@@ -100,10 +117,11 @@ fn triangulos(cena: &[u8]) -> Result<Vec<[[f64; 3]; 3]>, String> {
                     Some(a) => ler_indices(&j, bin, a as usize)?,
                     None => (0..pos.len() as u32).collect(),
                 };
-                for t in idx.chunks_exact(3) {
-                    let v = |k: u32| pos.get(k as usize).copied().ok_or("índice fora da malha");
-                    out.push([aplicar(&m, v(t[0])?), aplicar(&m, v(t[1])?), aplicar(&m, v(t[2])?)]);
+                if idx.iter().any(|k| *k as usize >= pos.len()) {
+                    return Err("índice fora da malha".into());
                 }
+                let id = n["extras"]["fkv"].as_str().unwrap_or_default().to_string();
+                out.push(MalhaDoNo { id, pontos: pos.iter().map(|p| aplicar(&m, *p)).collect(), indices: idx });
             }
         }
         pilha.extend(n["children"].as_array().into_iter().flatten().filter_map(Value::as_u64).map(|c| (c as usize, m, fundo + 1)));
@@ -154,7 +172,7 @@ fn ler_indices(j: &Value, bin: &[u8], a: usize) -> Result<Vec<u32>, String> {
         .collect())
 }
 
-fn norm(v: [f64; 3]) -> [f64; 3] {
+pub(crate) fn norm(v: [f64; 3]) -> [f64; 3] {
     let l = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
     if l > 0. {
         v.map(|x| x / l)
@@ -163,7 +181,7 @@ fn norm(v: [f64; 3]) -> [f64; 3] {
     }
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+pub(crate) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
@@ -255,11 +273,11 @@ pub fn de_triangulos(tri: &[[[f64; 3]; 3]], lado: u32) -> Miniatura {
     Miniatura { lado, rgba }
 }
 
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(crate) fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+pub(crate) fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 }
 

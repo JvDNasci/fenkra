@@ -15,6 +15,7 @@ members = [
     "crates/fenkra-desenho",
     "crates/fenkra-pacote",
     "crates/fenkra-tolerancias",
+    "crates/fenkra-custos",
     "crates/fenkra-app",
 ]
 

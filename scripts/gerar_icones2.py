@@ -566,6 +566,9 @@ def desenhos():
     ic("asm_engrenagens", B=ENGRENAGEM(16, 18, 11, 8, 8), R=ENGRENAGEM(33, 33, 11, 8, 8))
     ic("asm_chaveta", B="M6 30v12h36V30H34M14 30H6", R="M14 20h20a4 4 0 0 1 0 8H14a4 4 0 0 1 0-8z")
     ic("asm_calculo", B=Q(8, 6, 32, 36), R=Q(13, 11, 22, 8) + "M14 26h4M22 26h4M30 26h4M14 34h4M22 34h4M30 34h4")
+    # B118 e B124: a peça e a moeda com o preço dela; folha de passos com a peça descendo no lugar
+    ic("custos", B=CUBO(14, 4, 10, 5, 10), R=C(33, 33, 11) + "M37 29.5c-2-2.2-7.5-1.8-7.5 1s7.5 2.2 7.5 5-5.5 3.2-7.5 1M33.2 26v14")
+    ic("asm_instrucoes", B=Q(5, 6, 38, 36) + "M28 16h9M28 24h9M28 32h9", R=Q(11, 25, 11, 10) + S(16.5, 11, 16.5, 21, 4))
     ic("asm_lista", B="M20 12h22M20 24h22M20 36h22", R=C(10, 12, 4) + C(10, 24, 4) + C(10, 36, 4))
     ic("asm_numerar", B=CUBO(16, 22, 10, 5, 10), R=C(36, 14, 7) + L((31, 19), (20, 28)))
     ic("asm_recorte_peca", B=CUBO(24, 16, 18, 9, 12), R="M14 21V6h20v15M14 21l10 5 10-5")
@@ -773,7 +776,7 @@ SO_INTERFACE |= {"filete_assimetrico"}
 SO_INTERFACE |= {"an_inclinacao", "an_isofotas", "an_dfm"}
 SO_INTERFACE |= {"pl_regra"}
 SO_INTERFACE |= {"pl_boss", "pl_snap", "pl_grelha", "pl_lip", "pl_ranhura"}
-SO_INTERFACE |= {"asm_chaveta", "asm_calculo", "pmi_captura", "pmi_captura_modelo"}
+SO_INTERFACE |= {"custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "pmi_captura", "pmi_captura_modelo"}
 SO_INTERFACE |= {"asm_conjunto", "asm_regras_cor"}
 SO_INTERFACE |= {"verificar"}
 SO_INTERFACE |= {"origem"}  # B526

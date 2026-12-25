@@ -1545,6 +1545,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     /// O cálculo pedido por último ainda não voltou?
+    /// Gravando a mídia de ajuda: os painéis ficam estreitos para a letra sair legível.
+    pub fn gravando(&self) -> bool {
+        self.gravador.is_some()
+    }
+
     pub fn calculando(&self) -> bool {
         self.gen_done < self.gen_sent
     }
@@ -3173,6 +3178,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Macros => self.macro_open = true,
             Act::Verificar => crate::verificar_ui::abrir(),
             Act::RegraPlastica => crate::plastico_ui::abrir(),
+            Act::Custos => crate::custos_ui::abrir(),
+            Act::Instrucoes => crate::asm_instrucoes::abrir(),
             Act::View(y, p) => {
                 if let Some(v) = self.viewport.as_mut() {
                     let before = v.camera;
@@ -9448,6 +9455,8 @@ impl eframe::App for App {
         crate::dfm_ui::painel(self, ctx, area);
         crate::verificar_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
+        crate::custos_ui::painel(self, ctx, area);
+        crate::asm_instrucoes::painel(self, ctx, area);
         crate::comparar_ui::painel(self, ctx, area);
         crate::forma_progresso::desenhar(ctx, area, self.gen_done < self.gen_sent);
         self.painel_importar(ctx, area);

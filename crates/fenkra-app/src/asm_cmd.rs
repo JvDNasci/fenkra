@@ -868,6 +868,14 @@ pub fn demo(st: &mut AsmState, nome: &str) {
         crate::asm_repeticao::demo(st);
         return;
     }
+    if nome == "custos" {
+        crate::custos_ui::demo(st);
+        return;
+    }
+    if nome.starts_with("instrucoes") {
+        crate::asm_instrucoes::demo(st, nome);
+        return;
+    }
     if nome == "bom_config" {
         demo_bom_configuracoes(st);
         return;

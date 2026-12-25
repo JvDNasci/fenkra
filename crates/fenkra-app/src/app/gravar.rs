@@ -73,6 +73,17 @@ impl App {
     /// Documento de partida do roteiro (chamado ao criar o app).
     pub(super) fn gravar_preparar(&mut self) {
         let Some(g) = self.gravador.as_ref() else { return };
+        // B118, B124: caso de painel
+        if casos::CASOS_PAINEL.contains(&g.roteiro.caso.as_str()) {
+            let (caso, dir) = (g.roteiro.caso.clone(), g.pasta.clone());
+            self.painel_da_midia(&caso, None, &dir);
+            self.started = true;
+            self.settings.animacoes = false;
+            if let Some(g) = self.gravador.as_mut() {
+                g.base = Some(serde_json::json!({ "q": 0.0 }));
+            }
+            return;
+        }
         // B185: caso de cota do PMI 3D
         if let Some((doc, lista)) = casos::montar_pmi(&g.roteiro.caso) {
             self.load_doc(doc, None, None);
@@ -97,11 +108,47 @@ impl App {
         self.gravar_caso = Some(kind);
     }
 
+    /// Caso de painel: sem `q`, monta o que o painel mostra; com `q`, leva ao ponto do roteiro.
+    fn painel_da_midia(&mut self, caso: &str, q: Option<f64>, dir: &std::path::Path) {
+        match (caso, q) {
+            ("painel_custos", None) => {
+                crate::custos_ui::midia();
+                self.load_doc(crate::custos_ui::suporte(crate::custos_ui::LARGURA_DA_MIDIA[0]), None, None);
+            }
+            ("painel_custos", Some(q)) => {
+                let [a, b] = crate::custos_ui::LARGURA_DA_MIDIA;
+                self.open.doc = crate::custos_ui::suporte((a + (b - a) * q).round());
+                self.request_recompute();
+                self.scene_dirty = true;
+            }
+            (_, None) => {
+                let mut st = crate::asm_ui::AsmState::new(fenkra_montagem::Assembly::new("Caixa"), Some(dir.join("caixa.fka")));
+                crate::asm_instrucoes::demo(&mut st, "instrucoes");
+                self.asm = Some(st);
+                self.settings.bench = crate::settings::Bench::Montagem;
+            }
+            (_, Some(q)) => {
+                if let Some(st) = self.asm.as_mut() {
+                    crate::asm_instrucoes::midia(st, q);
+                }
+            }
+        }
+    }
+
+    /// O que o caso de painel precisa ter pronto antes do primeiro quadro e entre um quadro e outro.
+    fn painel_pronto(&self) -> bool {
+        match &self.asm {
+            Some(st) => st.view.is_some() && !st.dirty,
+            None => self.result.is_some() && !self.calculando() && !crate::custos_ui::medindo(),
+        }
+    }
+
     /// Uma etapa por quadro da interface.
     pub(super) fn gravar_passo(&mut self, ctx: &egui::Context) {
         let Some(mut g) = self.gravador.take() else { return };
         ctx.request_repaint();
         let agora = ctx.input(|i| i.time);
+        let painel = casos::CASOS_PAINEL.contains(&g.roteiro.caso.as_str());
         // câmera fixa do roteiro, sobre qualquer enquadramento automático
         if g.id.is_some() {
             let [yaw, pitch, dist, x, y, z] = g.roteiro.camera;
@@ -119,6 +166,13 @@ impl App {
                 let [w, h] = g.roteiro.janela;
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
                 g.fase = if n >= 8 { Fase::Base } else { Fase::Janela(n + 1) };
+            }
+            Fase::Base if painel => {
+                if self.painel_pronto() {
+                    // só para a câmera fixa valer; não há comando aberto
+                    g.id = Some(Id(0));
+                    g.fase = Fase::Aplicar;
+                }
             }
             Fase::Base => {
                 if self.result.is_some() && !self.calculando() {
@@ -139,6 +193,15 @@ impl App {
                         g.fase = Fase::Aplicar;
                     }
                 }
+            }
+            Fase::Aplicar if painel => {
+                let mut v = g.base.clone().unwrap_or_default();
+                if let Err(e) = g.roteiro.aplicar(&mut v, g.roteiro.tempo(g.quadro)) {
+                    eprintln!("gravar: {e}");
+                    std::process::exit(3);
+                }
+                self.painel_da_midia(&g.roteiro.caso, v["q"].as_f64(), &g.pasta);
+                g.fase = Fase::Assentar(agora);
             }
             Fase::Aplicar => {
                 let t = g.roteiro.tempo(g.quadro);
@@ -201,7 +264,7 @@ impl App {
                 g.fase = Fase::Assentar(agora);
             }
             Fase::Assentar(desde) => {
-                if self.calculando() {
+                if self.calculando() || (painel && !self.painel_pronto()) {
                     g.fase = Fase::Assentar(agora);
                 } else if agora - desde >= ASSENTAR_S {
                     let slot = g.captura.clone();
@@ -277,6 +340,13 @@ mod testes {
         for (arq, r) in roteiros {
             let nome = arq.file_stem().unwrap().to_string_lossy().to_string();
             assert_eq!(nome, r.comando, "o arquivo deve se chamar como o comando");
+            // B118, B124: caso de painel; só `/q` se move
+            if casos::CASOS_PAINEL.contains(&r.caso.as_str()) {
+                let mut v = serde_json::json!({ "q": 0.0 });
+                r.aplicar(&mut v, r.duracao).unwrap_or_else(|e| panic!("{nome}: {e}"));
+                assert!(v["q"].as_f64().is_some_and(|q| q > 0.), "{nome}: o roteiro não move nada");
+                continue;
+            }
             // B185: caso de cota; a lista de anotações tem de mudar e continuar válida
             if let Some((_, lista)) = casos::montar_pmi(&r.caso) {
                 let base = serde_json::to_value(&lista).unwrap();

@@ -137,6 +137,8 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::pincel_aparencia::TEXTOS.iter())
             .chain(crate::preso::TEXTOS.iter())
             .chain(crate::textos_contrato::TEXTOS.iter())
+            .chain(crate::textos_custos::TEXTOS.iter())
+            .chain(crate::textos_instrucoes::TEXTOS.iter())
             .copied()
             .chain(crate::textos_campos::pares())
             .collect()
