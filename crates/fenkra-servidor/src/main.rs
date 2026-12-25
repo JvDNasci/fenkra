@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 const AJUDA: &str = "uso:
   fenkra-servidor usuario <dados> <nome> <leitor|projetista|admin> [projeto,projeto]
   fenkra-servidor servir <dados> [--porta N]
+  fenkra-servidor copia <dados> <destino>
   fenkra-servidor cliente <endereco> <usuario> <comando>
     projetos | criar <projeto> | documentos <projeto> | historico <projeto> <id>
     enviar <projeto> <arquivo.fkp> [nota]      baixar <projeto> <id> <arquivo.fkp> [--substituir]
@@ -58,6 +59,11 @@ fn rodar(args: &[String]) -> Result<(), String> {
             let s = Servidor::abrir(config)?;
             println!("servindo em {} (só este computador; pela rede use um túnel)", s.endereco().map_err(|e| e.to_string())?);
             s.servir();
+            Ok(())
+        }
+        ["copia", dados, destino] => {
+            let n = fenkra_servidor::copia::copiar(Path::new(dados), Path::new(destino))?;
+            println!("{n} arquivos copiados para {destino}");
             Ok(())
         }
         ["cliente", endereco, usuario, ref comando @ ..] if !comando.is_empty() => {

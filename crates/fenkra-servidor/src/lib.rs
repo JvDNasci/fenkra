@@ -8,6 +8,7 @@
 //! computador. Fora dele, o caminho é um túnel cifrado (por exemplo SSH).
 
 pub mod cliente;
+pub mod copia;
 pub mod nomes;
 pub mod protocolo;
 pub mod senha;

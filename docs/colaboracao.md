@@ -1,0 +1,78 @@
+# Trabalhar em equipe
+
+Três modos, um formato só: cada projeto é uma pasta. Trocar de modo é copiar a pasta, e o histórico
+vai junto. Nada disso é necessário para modelar sozinho.
+
+| Modo | Precisa | Serve para |
+|---|---|---|
+| Pasta de rede | uma pasta compartilhada | poucas pessoas na mesma rede |
+| Rede local | um computador ligado com o servidor | equipe com usuários e permissões |
+| Servidor alugado | uma máquina alugada por você | equipe fora do escritório |
+
+## 1. Pasta de rede
+
+1. Crie o projeto no Fenkra dentro da pasta compartilhada.
+2. Cada pessoa abre essa mesma pasta.
+
+Duas gravações nunca acontecem ao mesmo tempo, e uma não apaga a lista de documentos da outra. Se as
+duas editarem **o mesmo** documento sem reservar, a gravação mais recente fica como atual e a anterior
+continua no histórico de versões. Quem enxerga a pasta enxerga tudo: a permissão é a da própria pasta.
+
+## 2. Rede local
+
+No computador que vai guardar os projetos:
+
+```bash
+cargo build --release -p fenkra-servidor
+fenkra-servidor usuario D:/fenkra-dados maria admin
+fenkra-servidor usuario D:/fenkra-dados joao projetista
+fenkra-servidor usuario D:/fenkra-dados cliente leitor Kart
+fenkra-servidor servir D:/fenkra-dados
+```
+
+A senha é pedida na hora (mínimo de 10 caracteres) e pode vir da variável `FENKRA_SENHA`.
+
+O servidor **só escuta no próprio computador**, porque o programa não cifra a conversa. Para outro
+computador entrar, ele abre um túnel cifrado (o computador servidor precisa do servidor OpenSSH, que
+é um recurso opcional do Windows e vem pronto no Linux):
+
+```bash
+ssh -L 7745:127.0.0.1:7745 usuario@computador-servidor
+```
+
+Com o túnel aberto:
+
+```bash
+fenkra-servidor cliente 127.0.0.1:7745 joao criar Kart
+fenkra-servidor cliente 127.0.0.1:7745 joao enviar Kart eixo.fkp "primeiro envio"
+fenkra-servidor cliente 127.0.0.1:7745 joao documentos Kart
+fenkra-servidor cliente 127.0.0.1:7745 joao baixar Kart 1 eixo-novo.fkp
+fenkra-servidor cliente 127.0.0.1:7745 joao reservar Kart 1
+fenkra-servidor cliente 127.0.0.1:7745 joao abrir Kart 1
+```
+
+Ao baixar ou enviar, um arquivo `.base` ao lado guarda de qual versão você partiu. Se alguém enviou
+depois, o seu envio é recusado como conflito e o seu arquivo continua intacto.
+
+## 3. Servidor alugado
+
+Igual ao modo 2, numa máquina Linux sua: deixe aberta para a internet **somente a porta do SSH**, use
+chave em vez de senha no SSH, e rode `fenkra-servidor servir` como serviço do sistema com um usuário
+sem privilégio. A pasta de dados deve ser legível só por esse usuário.
+
+## Cópia, volta e mudança de lugar
+
+```bash
+fenkra-servidor copia D:/fenkra-dados E:/copias/2026-12-25
+```
+
+Pode rodar com o servidor ligado. Para voltar uma cópia ou trocar de máquina, sirva a partir da pasta
+copiada. A cópia leva o arquivo de usuários (com o hash das senhas): guarde-a com o mesmo cuidado.
+
+Atualizar é trocar o executável e reiniciar; faça uma cópia antes.
+
+## O que ainda não existe
+
+- Tela dentro do Fenkra para entrar no servidor: por enquanto é pela linha de comando.
+- Arquivos de malha ou textura citados pela peça não vão junto no envio.
+- Ramos, convites e conexão sem túnel.
