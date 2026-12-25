@@ -82,3 +82,34 @@ fn perfil_interrompido_sai_nos_quatro_formatos() {
     }
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// Folhas de continuação também saem em SVG, DXF e DWG, um arquivo por folha.
+#[test]
+fn folha_extra_sai_em_arquivo_proprio_e_abre() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("fenkra-cli-folhas-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut bloco = perfil();
+    for f in &mut bloco.features {
+        if let FeatureKind::Sketch(sk) = &mut f.kind {
+            for (p, q) in sk.data.points.iter_mut().zip([[0., 0.], [200., 0.], [200., 100.], [0., 100.]]) {
+                (p.x, p.y) = (q[0], q[1]);
+            }
+        }
+    }
+    std::fs::write(dir.join("bloco.fkp"), bloco.to_json()).unwrap();
+    let mut s = Sessao::nova(Pasta::nova(&dir).unwrap(), Isolamento::Local);
+    let r = s
+        .executar("detalhar", &json!({ "peca": "bloco.fkp", "formato": "A4", "escala": "1:1", "vistas": ["frente", "topo", "lateral"], "saida": ["b.svg", "b.dxf", "b.dwg"], "sobrescrever": true }))
+        .unwrap();
+    assert_eq!(r["formato"], "A4", "{r}");
+    assert!(r["folhas"].as_u64().unwrap() >= 2, "{r}");
+    let svg = std::fs::read_to_string(dir.join("b_folha2.svg")).unwrap();
+    assert!(svg.contains("<svg") && svg.trim_end().ends_with("</svg>"), "svg da folha 2");
+    let dxf = fenkra_dxf::ler(&std::fs::read(dir.join("b_folha2.dxf")).unwrap()).unwrap();
+    assert!(!dxf.itens.is_empty());
+    let dwg = fenkra_conversor::dwg::para_dxf(&dir.join("b_folha2.dwg")).unwrap();
+    assert_eq!(contagem(&std::fs::read(dir.join("b_folha2.dxf")).unwrap()), contagem(&dwg));
+}

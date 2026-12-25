@@ -597,7 +597,7 @@ fn seta_auxiliar(o: &mut Out, d: &Drawing, v: &View, p: &Proj, filha: &View, a: 
 }
 
 /// Distância entre dois segmentos (0 quando se cruzam).
-fn distancia_entre(a: (V2, V2), b: (V2, V2)) -> f64 {
+pub(crate) fn distancia_entre(a: (V2, V2), b: (V2, V2)) -> f64 {
     let lado = |p: V2, q: V2, r: V2| (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
     if lado(a.0, a.1, b.0) * lado(a.0, a.1, b.1) < 0. && lado(b.0, b.1, a.0) * lado(b.0, b.1, a.1) < 0. {
         return 0.;
@@ -1183,7 +1183,8 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
     for k in &cells {
         o.rect([x0 + k.x, y0 + k.y], [x0 + k.x + k.w, y0 + k.y + k.h], Style::Thin);
         if !k.label.is_empty() {
-            o.text([x0 + k.x + 1.2, y0 + k.y + k.h - 2.4], k.label.to_string(), 1.8, 0., Align::Left);
+            // folga para o acento da maiúscula ("TÍTULO") não encostar na linha de cima
+            o.text([x0 + k.x + 1.2, y0 + k.y + k.h - 2.8], k.label.to_string(), 1.8, 0., Align::Left);
         }
         // texto que não cabe diminui
         let mut s = k.size;
@@ -1216,7 +1217,7 @@ fn simbolo_diedro(o: &mut Out, d: &Drawing, sx: f64, sy: f64, sw: f64, k: f64) {
     let ex = sx + sw * if terceiro { 0.28 } else { 0.72 };
     o.line(crate::source::circle([ex, cy], 5. * k), Style::Visible);
     o.line(crate::source::circle([ex, cy], 3. * k), Style::Visible);
-    o.text([sx + sw / 2., sy + 0.2 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
+    o.text([sx + sw / 2., sy + 0.4 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
 }
 
 /// Carimbo ou folha importados (B602): o desenho do arquivo, com a aparência da linha sobre a da

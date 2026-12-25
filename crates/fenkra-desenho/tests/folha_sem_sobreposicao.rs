@@ -156,6 +156,56 @@ fn seta_limpa(nome: &str, d: &Drawing, m: &mut Models) -> Vec<String> {
     erros
 }
 
+/// Chamadas de balão: não se cruzam, não atravessam outro balão nem texto.
+fn chamadas_limpas(nome: &str, d: &Drawing, m: &mut Models) -> Vec<String> {
+    const R: f64 = 5.6;
+    let mut erros = vec![];
+    for folha in &d.sheets {
+        let baloes: Vec<&Note> = d.notes.iter().filter(|n| n.sheet == folha.id && n.kind == NoteKind::Balloon).collect();
+        if baloes.is_empty() {
+            continue;
+        }
+        let textos: Vec<(f64, f64, f64, f64, String, Option<Id>)> = sheet(d, folha.id, m)
+            .iter()
+            .filter_map(|it| match &it.prim {
+                Prim::Text { text, .. } if !text.trim().is_empty() => {
+                    let q = fenkra_desenho::geometria::pontos(it);
+                    let f = |k: usize, max: bool| q.iter().map(|p| p[k]).fold(if max { f64::MIN } else { f64::MAX }, if max { f64::max } else { f64::min });
+                    Some((f(0, false), f(1, false), f(0, true), f(1, true), text.clone(), it.owner))
+                }
+                _ => None,
+            })
+            .collect();
+        let chamada = |n: &Note| {
+            let t = n.leader.unwrap();
+            let u = [t[0] - n.pos[0], t[1] - n.pos[1]];
+            let l = u[0].hypot(u[1]).max(1e-9);
+            ([n.pos[0] + u[0] / l * R, n.pos[1] + u[1] / l * R], t)
+        };
+        for (i, a) in baloes.iter().enumerate() {
+            let s = chamada(a);
+            for b in &baloes[i + 1..] {
+                if cruzam(s, chamada(b)) {
+                    erros.push(format!("{nome}: chamadas {} e {} se cruzam", a.text, b.text));
+                }
+            }
+            // pontos ao longo da chamada
+            let pontos: Vec<[f64; 2]> = (0..=200).map(|k| [s.0[0] + (s.1[0] - s.0[0]) * k as f64 / 200., s.0[1] + (s.1[1] - s.0[1]) * k as f64 / 200.]).collect();
+            for b in baloes.iter().filter(|b| b.id != a.id) {
+                if pontos.iter().any(|p| (p[0] - b.pos[0]).hypot(p[1] - b.pos[1]) < R) {
+                    erros.push(format!("{nome}: a chamada {} atravessa o balão {}", a.text, b.text));
+                }
+            }
+            for x in textos.iter().filter(|x| x.5 != Some(a.id)) {
+                if pontos.iter().any(|p| p[0] > x.0 && p[0] < x.2 && p[1] > x.1 && p[1] < x.3) {
+                    erros.push(format!("{nome}: a chamada {} atravessa o texto {}", a.text, x.4));
+                }
+            }
+        }
+    }
+    erros
+}
+
 fn medir(nome: &str, det: &Detalhado, m: &mut Models) -> Vec<String> {
     let d = &det.desenho;
     let mut erros = vec![];
@@ -181,6 +231,7 @@ fn medir(nome: &str, det: &Detalhado, m: &mut Models) -> Vec<String> {
     for (i, a) in baloes.iter().enumerate() {
         erros.extend(baloes[i + 1..].iter().filter(|b| a.sheet == b.sheet && (a.pos[0] - b.pos[0]).hypot(a.pos[1] - b.pos[1]) < 12.).map(|b| format!("{nome}: balão {} em cima do {}", a.text, b.text)));
     }
+    erros.extend(chamadas_limpas(nome, d, m));
     if let Some(destino) = std::env::var_os("FENKRA_EXEMPLOS_SAIDA") {
         let f = std::path::Path::new(&destino).join(format!("{nome}.pdf"));
         export::save(d, d.sheets[0].id, m, f.to_str().unwrap()).unwrap();
@@ -234,18 +285,32 @@ fn vista_auxiliar() {
     caso("auxiliar", &cunha(), pedido(&[Vista::Frente, Vista::Superior, Vista::Auxiliar]));
 }
 
+/// Formato e escala pedidos ficam como estão; o que não cabe vai para folhas de continuação.
 #[test]
-fn escala_pedida_nao_muda_e_sem_lugar_abre_continuacao() {
+fn formato_e_escala_pedidos_nao_mudam_e_abre_continuacao() {
     if !fenkra_kernel::AVAILABLE {
         return;
     }
     let p = pedido(&[Vista::Frente, Vista::Superior, Vista::Lateral]);
-    let (det, mut m) = gerar("placa_4x", &placa_furada(), Pedido { formato: Some(Format::A4), escala: Some(4.), ..p });
-    println!("placa_4x: {} {} folhas={} {:?}", det.formato.label(), scale_text(det.escala), det.desenho.sheets.len(), det.avisos);
-    assert_eq!(det.escala, 4.);
-    assert!(det.desenho.views.iter().all(|v| v.scale == 4.));
+    let (det, mut m) = gerar("placa_1x", &placa_furada(), Pedido { formato: Some(Format::A3), escala: Some(1.), ..p });
+    println!("placa_1x: {} {} folhas={} {:?}", det.formato.label(), scale_text(det.escala), det.desenho.sheets.len(), det.avisos);
+    assert_eq!((det.formato, det.escala), (Format::A3, 1.));
+    assert!(det.desenho.sheets.iter().all(|s| s.format == Format::A3));
+    assert!(det.desenho.views.iter().all(|v| v.scale == 1.));
     assert!(det.desenho.sheets.len() > 1, "{:?}", det.avisos);
+    assert!(det.avisos.iter().any(|a| a.contains("continuação")), "{:?}", det.avisos);
     assert!(det.desenho.tables.iter().any(|t| t.kind == TableKind::Holes));
     let erros = medir("placa_continuacao", &det, &mut m);
     assert!(erros.is_empty(), "{}", erros.join("\n"));
+}
+
+/// A legenda pronta de cada norma sai sem rótulo nem valor encostado em linha.
+#[test]
+fn rotulos_do_carimbo_nao_tocam_linha() {
+    for norma in [TitleStyle::Iso7200, TitleStyle::Abnt, TitleStyle::Ansi, TitleStyle::Simples] {
+        let mut d = Drawing::new("Conjunto de referência", Format::A3);
+        d.title.style = norma;
+        let c = conferir(&d, &mut Models::new(None));
+        assert!(c.sobrepostos.is_empty(), "{norma:?}: {:?}", c.sobrepostos);
+    }
 }

@@ -29,7 +29,9 @@ impl Caixa {
             Align::Right => -w,
         };
         let (s, c) = angle.to_radians().sin_cos();
-        Caixa { texto: texto.to_string(), origem: pos, eixo: [c, s], lo: [x0, 0.], hi: [x0 + w, size] }
+        // o acento de maiúscula sobe além da altura da letra
+        let alto = if texto.chars().any(|c| "ÁÀÂÃÉÊÍÓÔÕÚ".contains(c)) { 1.25 } else { 1. };
+        Caixa { texto: texto.to_string(), origem: pos, eixo: [c, s], lo: [x0, 0.], hi: [x0 + w, size * alto] }
     }
 
     /// Ponto da folha no sistema do texto.
