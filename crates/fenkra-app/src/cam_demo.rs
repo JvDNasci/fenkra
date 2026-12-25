@@ -132,7 +132,9 @@ pub fn abrir(app: &mut App, modo: &str) {
     app.started = true;
     app.settings.bench = crate::settings::Bench::Cam;
     com(|e| {
-        *e = Estado { aberto: true, op: Some(2), ..Default::default() };
+        *e = Estado::default();
+        e.aberto = true;
+        e.op = Some(2);
         e.etapa = match modo {
             "preparo" => Etapa::Preparo,
             "operacoes" | "vazio" => Etapa::Operacoes,
