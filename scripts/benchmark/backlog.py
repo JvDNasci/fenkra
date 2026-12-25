@@ -1205,6 +1205,8 @@ c('B593', 4, 'P1', 'Hospedagem Fenkra: rede local, servidor do cliente e serviç
   ['USR-CHECK'], [], 350, 'Auto + Manual', 'PDM / PLM', status='a fazer'),
 c('B594', 4, 'P2', 'Avaliar o OpenCASCADE 8.0.2', 'Compilar em pasta à parte, rodar a suíte e comparar tempo e resultado antes de decidir a troca.',
   ['USR-CHECK'], [], 80, 'Auto', 'Kernel', status='a fazer'),
+c('B595', 4, 'P1', 'Ícones: refatorar a geometria no estilo atual', 'Decisão do usuário em 25/12: cores e estilo ficam como estão (assets/icons2, traço fino, duas cores do tema); muda só a geometria. Rever primeiro os que dizem pouco sozinhos: filetes, cantos de chapa, abas, bossas e encaixes de plástico, variações de varredura. Mesma peça-base por família, a ação sempre na cor de resultado, conferência em 24 px nos temas claro e escuro, sem dois desenhos iguais. Inclui um movimento curto ao passar o mouse. Depois, aposentar a família antiga assets/icons.',
+  ['USR-CHECK'], [], 200, 'Auto + Visual', 'Interface', status='a fazer'),
 ]
 def main():
     for x in B:

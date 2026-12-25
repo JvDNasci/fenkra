@@ -4,7 +4,7 @@ Consolidado do [design review](../contextos/design-review.md), dos [contextos](.
 Versão visual (kanban + comparador): [painel.html](painel.html), gerada por `scripts/benchmark/pagina.py`.
 Gerado por `scripts/benchmark/backlog.py`; o estado de cada item é atualizado aqui a cada entrega.
 
-**Estimativa total:** ≈ 138.8 M tokens (≈ 463 mil linhas de código, pela média das últimas versões).
+**Estimativa total:** ≈ 139.0 M tokens (≈ 463 mil linhas de código, pela média das últimas versões).
 
 | Onda | Versão | Itens | Tokens | % |
 |---|---|---|---|---|
@@ -12,7 +12,7 @@ Gerado por `scripts/benchmark/backlog.py`; o estado de cada item é atualizado a
 | Onda 1 — bugs do design review | `0.1.0-alpha.31` | 58 | ≈ 11610 k | 8.4% |
 | Onda 2 — filosofia base + VPM local | `0.1.0-alpha.32` | 156 | ≈ 32350 k | 23.3% |
 | Onda 3 — módulos novos e lacunas do benchmark | `0.1.0-alpha.33+` | 125 | ≈ 24700 k | 17.8% |
-| Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…) | `0.2.x` | 216 | ≈ 61450 k | 44.3% |
+| Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…) | `0.2.x` | 217 | ≈ 61650 k | 44.4% |
 
 Prioridade: **P0** quebra o uso · **P1** importante · **P2** desejável · **P3** futuro.
 Teste: **Auto** = `cargo test` com documento montado em código · **Visual** = captura do app com `FENKRA_DEMO_*` · **Manual** = usuário.
@@ -567,6 +567,7 @@ Teste: **Auto** = `cargo test` com documento montado em código · **Visual** = 
 | B589 | P1 | **Costura própria para asa enflechada e volume da aba** — A dobra por laço em asa enflechada ainda leva 209 s, porque as bordas não casam com precisão para a costura própria, e o volume da aba sai 4,1% abaixo do esperado. Aceite: menos de 20 s e erro abaixo de 1%. | USR-CHECK |  | 250 k | 0.2% | Auto | a fazer |
 | B591 | P1 | **Animação da dica em todos os comandos** — Hoje 313 comandos não têm animação na dica. Pedido do usuário em 25/12: tudo didático, com ícones animados. Gerar por família, começando pelos comandos mais usados, e baixar o teto do teste a cada leva. | USR-CHECK |  | 400 k | 0.3% | Auto + Visual | a fazer |
 | B593 | P1 | **Hospedagem Fenkra: rede local, servidor do cliente e serviço pago** — Definição de 25/12: um programa servidor só, em três lugares: pasta de rede ou PC da empresa, servidor alugado pelo cliente e hospedagem nossa por assinatura. Instalação em um comando, cópia de segurança, atualização e migração entre os três sem perder histórico. O serviço pago só depois de empresa, contrato e LGPD. Usa o B215. | USR-CHECK |  | 350 k | 0.3% | Auto + Manual | a fazer |
+| B595 | P1 | **Ícones: refatorar a geometria no estilo atual** — Decisão do usuário em 25/12: cores e estilo ficam como estão (assets/icons2, traço fino, duas cores do tema); muda só a geometria. Rever primeiro os que dizem pouco sozinhos: filetes, cantos de chapa, abas, bossas e encaixes de plástico, variações de varredura. Mesma peça-base por família, a ação sempre na cor de resultado, conferência em 24 px nos temas claro e escuro, sem dois desenhos iguais. Inclui um movimento curto ao passar o mouse. Depois, aposentar a família antiga assets/icons. | USR-CHECK |  | 200 k | 0.1% | Auto + Visual | a fazer |
 | B111 | P2 | **Calculadora de rolamento, engrenagem e estriado** — Vida L10 e verificação de engrenagem. Dados do fabricante como camada. (BN01b; módulo Cálculo mecânico; depende de BN01, B44). | PESQ-MOD |  | 250 k | 0.2% | Auto | em andamento |
 | B115 | P2 | **Verificação por norma de barras (aço)** — Utilização por NBR 8800 / EN 1993 / AISC. Relatório. (BN03b; módulo Estrutural; depende de BN03). | PESQ-MOD |  | 300 k | 0.2% | Auto | em andamento |
 | B120 | P2 | **Lattice e preenchimento implícito** — Lattice e preenchimento implícito sobre corpo de malha: TPMS uniforme (giroide, Schwarz-P, diamante) intersectado com o corpo e casca externa, fração de volume como alvo, parede mínima por processo, superfície por marching cubes ou dual contouring sobre grade esparsa (OpenVDB Apache-2.0 ou grade própria em Rust). Vigas, 3MF Beam Lattice e gradiente por campo ficam em item separado. | PESQ-MOD |  | 450 k | 0.3% | Auto | a fazer |
