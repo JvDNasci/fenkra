@@ -1664,7 +1664,7 @@ impl Viewport {
         // contorno das faces: tom escuro, ou claro no arame sobre fundo escuro
         let claro = style.mode == DisplayMode::Arame && style.bg_bottom.iter().map(|c| *c as u32).sum::<u32>() < 420;
         if let Some(f) = &self.fitas {
-            let h = crate::scene::HILITE;
+            let h = crate::scene::hilite();
             f.escrever(&rs.queue, &style.linhas, style.ppp, [h[0], h[1], h[2]], if claro { 0.82 } else { 0.08 });
         }
 
