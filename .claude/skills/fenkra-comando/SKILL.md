@@ -7,8 +7,19 @@ description: Contrato de todo comando/feature do Fenkra (ADR 0107). Use SEMPRE a
 
 Todo comando segue o [ADR 0107](../../../docs/arquitetura/adr/0107-contrato-de-feature.md):
 **suporte → modo → parâmetros → avançado**, descrito por dados, com o mesmo comportamento em todas as
-bancadas. Antes de mexer, leia o mapa da bancada em `docs/arquitetura/comandos/` e o
-[grafo](../../../docs/arquitetura/grafo-do-fenkra.md). Comando novo já nasce no contrato; comando
+bancadas.
+
+**Antes de ler código, consulte o [mapa funcional](../../../docs/arquitetura/mapa-funcional.md)**:
+
+```bash
+python -I scripts/mapa/mapa.py ver "Filete"       # ficha: entradas, campos, motor, erros, testes, irmãos
+python -I scripts/mapa/mapa.py buscar arredondar  # se não souber o nome
+python -I scripts/mapa/mapa.py quem-usa shell_t   # o que mais quebra se mudar esta função
+```
+
+A ficha traz arquivo e linha: abra só esses trechos. "Não encontrado" quer dizer que a leitura não achou,
+não que não existe. Para paridade e problemas conhecidos, leia a seção da bancada em
+`docs/arquitetura/comandos/` e o [grafo](../../../docs/arquitetura/grafo-do-fenkra.md). Comando novo já nasce no contrato; comando
 antigo que você tocar migra o pedaço que tocou, sem deixar dois jeitos no mesmo comando.
 
 ## Checklist (marque cada item no relatório: ok, parcial com motivo, ou n/a)
@@ -17,7 +28,7 @@ antigo que você tocar migra o pedaço que tocou, sem deixar dois jeitos no mesm
 
 - [ ] Li o ADR 0107 e a seção da bancada no mapa (`comandos/*.md`) e na
       [auditoria de seleção](../../../docs/benchmark/detalhe/selecao-auditoria.md).
-- [ ] **Listei os comandos irmãos** (mesma família em qualquer bancada: aba de aresta/curva/laço/perfil/
+- [ ] **Listei os comandos irmãos** com `mapa.py irmaos <comando>` e completei o que faltava (mesma família em qualquer bancada: aba de aresta/curva/laço/perfil/
       superfície/bainha; extrusão sólida/de superfície/espessar/nervura; furos; dobra/joggle/veneziana;
       extrair uma/várias/com tangência; filete/chanfro; dividir/aparar/costurar...).
 - [ ] **Copiei dos irmãos** opções, nomes, rótulos, faixas, ordem das seções e lógica. Toda opção que
@@ -101,6 +112,8 @@ antigo que você tocar migra o pedaço que tocou, sem deixar dois jeitos no mesm
 
 - [ ] Nota do comando em `E:\Migrado-do-F\Obsidian Maestro\Maestro\Projetos\Fenkra\Comandos\<Comando>.md`, com
       `Templates/Comando.md`, em linguagem simples: o que faz e como funciona no kernel. Caminho na resposta.
+- [ ] **Ficha do mapa em dia**: `mapa.py gerar`; comando novo ganha ficha (`mapa.py nova <comando>`); ficha
+      existente é relida, corrigida e carimbada (`mapa.py carimbar <comando>`); `mapa.py conferir` sem erros.
 - [ ] Mapa da bancada em `docs/arquitetura/comandos/` e grafo atualizados se entradas, motor ou saídas
       mudaram (ou peça ao agente `arquiteto`).
 - [ ] Fonte consultada em `docs/arquitetura/procedencia.md`; decisão nova de arquitetura vira ADR.

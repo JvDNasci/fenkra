@@ -1,0 +1,3 @@
+# Comandos ainda sem a parte escrita à mão. Só pode encolher; um por linha, em ordem.
+mostrar
+tirar

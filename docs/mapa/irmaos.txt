@@ -1,0 +1,34 @@
+# Grupos de comandos que têm de se comportar igual (ADR 0107, seção 10). Um por linha: motivo: id, id, id
+# Os da mesma família da barra e os do mesmo tipo no documento já são irmãos sozinhos: aqui só entram os
+# que o código não liga. O id de um comando aparece entre colchetes em `ver` e em `buscar`.
+abas de chapa: sm_aba, sm_bainha, sm_aba_perfis, sm_parede
+dobras de chapa: sm_dobra_linha, sm_dobra_conica, sm_joggle, sm_desdobrar_parcial, sm_redobrar_parcial
+conformados de chapa: sm_estampo, sm_furo_flangeado, sm_veneziana, sm_recorte, sm_rasgo_circular
+cantos de chapa: sm_alivio_canto, sm_fecha_canto, st_canto_meia
+extrusões: extrusao, recorte, ext_saida_filete, sup_extrudada
+revoluções: revolucao, ranhura, sup_revolucao
+varreduras: nervura, rasgo_varrido, sup_varredura, sup_varredura_av, sup_tubo
+multi-seções: multisecoes, multisecoes_remover, sup_multisecoes
+filetes: arestas_selecionar, filete_variavel, filete_face_face, sup_filete, sup_filete_aresta, sk_filete, edit_raio_filete
+chanfros: chanfro, chanfro_dist_dist, chanfro_dist_angulo, sk_chanfro
+furos: furo_simples, furo_rebaixado, furo_escareado, furo_roscado, sm_furo_flangeado, asm_furo_pecas
+paredes e deslocamentos: casca, espessura, hib_engrossar, sup_deslocada, edit_deslocar_face, sk_offset, curva_paralela
+repetições: padrao_linear, padrao_circular, padrao_pontos, espelho, asm_repeticao, wf_repetir
+espelhos: espelho, xf_simetria, sk_espelhar
+mover e girar: xf_mover, xf_girar, sk_mover, sk_copiar, edit_mover_face
+operações entre corpos: bool_unir, bool_subtrair, bool_intersecao, malha_booleana, hib_costurar, op_juntar
+aparar: op_aparar, op_desaparar, hib_dividir, sk_aparar, sk_estender, op_extrapolar
+extrair e projetar: extrair, op_multi_extrair, curva_extraida, sup_extraida, sk_projetar, op_contorno
+interseções: curva_intersecao, ponto_intersecao, sk_intersecao
+preencher e unir superfícies: sup_preenchida, sup_concordancia, sup_conectar, sup_regrada, conexao
+cotas: pmi_linear, sk_cota, des_cota_inteligente
+notas e símbolos: pmi_nota, des_nota, pmi_baloes, des_balao, des_baloes_auto
+rugosidade: pmi_rugosidade, des_rugosidade
+solda: pmi_solda, des_solda, st_solda
+tolerância geométrica: pmi_tolerancia, des_gdt, pmi_referencia, des_datum
+vistas da folha: des_tres_vistas, des_vista, des_projetada, des_corte, des_detalhe, des_iso, des_planificada
+tabelas da folha: des_bom, des_tab_furos, des_tab_dobras, des_tab_corte
+listas de material: asm_lista, des_bom, st_corte
+geradores de componente: asm_engrenagens, asm_chaveta, asm_fixadores, asm_catalogo
+estrutural: st_membro, st_placa, st_reforco, reforco
+encaixes de plástico: pl_boss, pl_snap, pl_grelha, pl_lip, pl_ranhura

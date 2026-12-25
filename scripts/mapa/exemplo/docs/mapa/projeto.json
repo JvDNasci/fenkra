@@ -1,0 +1,5 @@
+{
+  "nome": "Lista de compras",
+  "adaptador": "adaptador.py",
+  "fontes": ["*.py", "testes/*.py", "docs/decisoes/*.md"]
+}
