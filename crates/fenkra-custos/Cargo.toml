@@ -1,0 +1,11 @@
+[package]
+name = "fenkra-custos"
+description = "Custos: modelo de custo em JSON, dinheiro sem erro de soma e a conta aberta de peças e montagens"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "custos",
+  "caso": "painel_custos",
+  "tema": "Escuro",
+  "camera": [
+    -40,
+    28,
+    420,
+    60,
+    25,
+    10
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    495,
+    150,
+    560,
+    342
+  ],
+  "fps": 12,
+  "duracao": 3.0,
+  "animacoes": [
+    {
+      "campo": "/q",
+      "de": 0,
+      "ate": 1,
+      "t0": 0.4,
+      "t1": 2.4
+    }
+  ]
+}

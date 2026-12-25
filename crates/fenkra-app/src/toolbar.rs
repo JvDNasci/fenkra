@@ -53,6 +53,10 @@ pub enum Act {
     Verificar,
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
+    /// abre o painel de custos da peça ou da montagem (B118)
+    Custos,
+    /// abre as instruções de montagem (B124)
+    Instrucoes,
     /// B506: muda uma propriedade gráfica da seleção
     Grafico(crate::propriedades_graficas::Mudanca),
     /// B554: duplo clique no ícone prende o comando (repete ao concluir, até Esc)
@@ -297,6 +301,8 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("asm_repeticao", "Repetição", "Repetição inteligente de componente", "Copia componentes numa direção dada por aresta, eixo ou face, em volta de um eixo ou pelos furos de uma peça. Mostra as cópias antes de aceitar.", Cmd(C::AsmPattern))),
             One(it("asm_numerar", "Numerar", "Numeração automática", "Renumera os componentes em sequência, na ordem da árvore.", Cmd(C::AsmNumber))),
             One(it("asm_lista", "Lista de peças", "Lista de peças por nível", "Primeiro nível, só peças (todos os níveis) ou estruturada. Os números de item ficam fixos entre revisões e são os mesmos dos balões e da tabela do desenho.", Cmd(C::AsmBom))),
+            One(it("custos", "Custos", "Custos da peça ou da montagem", "Conta aberta de material, corte, dobra, furo, barra e solda, com as quantidades tiradas do modelo 3D e os seus preços. O que falta aparece como pendente.", Custos)),
+            One(it("asm_instrucoes", "Instruções", "Instruções de montagem", "Passos com peças, vista, texto e explosão. A lista de peças de cada passo é calculada, o programa avisa do que ficou de fora e o resultado sai numa página para imprimir.", Instrucoes)),
         ],
         Group::AsmRecursos => vec![
             Family("asm_recorte_peca", vec![
@@ -593,6 +599,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(crate::medir_ui::item()),
             One(it("verificar", "Requisitos", "Verificar requisitos da peça", "Declare o que a peça precisa cumprir (massa, furos, folga, interferência, tamanho, parâmetro que chega na forma) e confira um a um, com o que foi medido.", Verificar)),
             One(it("pl_regra", "Regra plástica", "Regra plástica da peça", "Espessura, saída e raio que casca, nervura, saída e os recursos de plástico seguem, vindos de uma biblioteca versionada; a árvore avisa quando um recurso sai da regra.", RegraPlastica)),
+            One(it("custos", "Custos", "Custos da peça ou da montagem", "Conta aberta de material, corte, dobra, furo, barra e solda, com as quantidades tiradas do modelo 3D e os seus preços. O que falta aparece como pendente.", Custos)),
             One(it("an_sombreado", "Normal", "Voltar ao sombreado com arestas", "Sai da análise.", Display(DisplayMode::SombreadoArestas))),
         ],
         Group::Organizacao => vec![
@@ -715,6 +722,8 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Display(m) => s.display == m,
         Act::Verificar => crate::verificar_ui::aberto(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
+        Act::Custos => crate::custos_ui::aberto(),
+        Act::Instrucoes => crate::asm_instrucoes::aberto(),
         Act::Cmd(Cmd::SmUnfold) => st.chapa_plana,
         _ => false,
     }

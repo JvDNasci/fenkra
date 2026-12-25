@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "asm_instrucoes",
+  "caso": "painel_instrucoes",
+  "tema": "Escuro",
+  "camera": [
+    -40,
+    24,
+    330,
+    50,
+    30,
+    40
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    455,
+    145,
+    600,
+    366.7
+  ],
+  "fps": 12,
+  "duracao": 4.0,
+  "animacoes": [
+    {
+      "campo": "/q",
+      "de": 0,
+      "ate": 2.99,
+      "t0": 0.3,
+      "t1": 3.6
+    }
+  ]
+}

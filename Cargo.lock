@@ -1316,6 +1316,7 @@ dependencies = [
  "fenkra-cli",
  "fenkra-conversor",
  "fenkra-core",
+ "fenkra-custos",
  "fenkra-desenho",
  "fenkra-kernel",
  "fenkra-malha",
@@ -1381,6 +1382,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "fenkra-custos"
+version = "0.1.0-alpha.43"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "fenkra-desenho"
 version = "0.1.0-alpha.43"
 dependencies = [
@@ -1435,6 +1444,7 @@ name = "fenkra-montagem"
 version = "0.1.0-alpha.43"
 dependencies = [
  "fenkra-core",
+ "fenkra-custos",
  "fenkra-kernel",
  "fenkra-solidos",
  "serde",
@@ -1453,6 +1463,7 @@ dependencies = [
  "fenkra-montagem",
  "fenkra-project",
  "fenkra-solidos",
+ "image",
  "serde",
  "serde_json",
 ]

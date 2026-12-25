@@ -14,6 +14,7 @@ pub mod liberacao;
 pub mod miniatura;
 mod folhas;
 mod glb;
+pub mod instrucoes;
 pub mod meshopt;
 mod pagina;
 mod passos;
@@ -308,7 +309,11 @@ impl<'a> Gerador<'a> {
                 NodeKind::Part { path } => {
                     let cheio = pasta.join(path);
                     let lida = std::fs::read_to_string(&cheio).map_err(|e| e.to_string()).and_then(|t| Document::from_json(&t).map(|d| d.na_pasta(&cheio)).map_err(|e| e.to_string()));
-                    let peca = match lida.map_err(|e| Falta::Erro(format!("{}: {e}", cheio.display()))).and_then(|doc| self.peca(&cheio, doc)) {
+                    // a configuração escolhida na montagem muda a forma: ela entra no cálculo e na chave do cache
+                    let cfg = asm.config_de(n.id);
+                    let lida = lida.and_then(|d| if cfg.is_empty() { Ok(d) } else { d.com_configuracao(cfg).map_err(|e| e.to_string()) });
+                    let chave = if cfg.is_empty() { cheio.clone() } else { PathBuf::from(format!("{}#{cfg}", cheio.display())) };
+                    let peca = match lida.map_err(|e| Falta::Erro(format!("{}: {e}", cheio.display()))).and_then(|doc| self.peca(&chave, doc)) {
                         Ok(p) => p,
                         Err(Falta::Esqueleto(_)) => continue,
                         Err(Falta::Erro(motivo)) => {
@@ -320,7 +325,6 @@ impl<'a> Gerador<'a> {
                     let no = self.instanciar(&id, &n.name, id_pai, &peca, Some(matriz(&lugar)), n.color, n.visible);
                     // a mesma chave da lista de peças: caminho relativo à montagem de topo e a configuração
                     let rel = cheio.strip_prefix(&self.pasta).unwrap_or(&cheio).to_string_lossy().replace('\\', "/");
-                    let cfg = asm.config_de(n.id);
                     if let Some(e) = self.arvore.iter_mut().rev().find(|e| e["id"] == id.as_str()) {
                         e["arquivo"] = json!(if cfg.is_empty() { rel } else { format!("{rel}#{cfg}") });
                     }

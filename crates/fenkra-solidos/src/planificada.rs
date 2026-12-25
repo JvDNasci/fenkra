@@ -97,7 +97,73 @@ pub struct Planificada {
     pub ausentes: Vec<Ausente>,
 }
 
+impl Entidade {
+    /// Comprimento em mm.
+    pub fn comprimento(&self) -> f64 {
+        let d = |a: &[f64; 2], b: &[f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+        match self {
+            Entidade::Linha(a, b) => d(a, b),
+            Entidade::Arco { raio, ini, fim, .. } => raio * (fim - ini).rem_euclid(360.).to_radians(),
+            Entidade::Circulo { raio, .. } => 2. * std::f64::consts::PI * raio,
+            Entidade::Polilinha(p, fechada) => {
+                let volta = if *fechada && p.len() > 1 { d(&p[p.len() - 1], &p[0]) } else { 0. };
+                p.windows(2).map(|w| d(&w[0], &w[1])).sum::<f64>() + volta
+            }
+        }
+    }
+
+    /// Pontas da entidade aberta; `None` quando ela já se fecha sozinha.
+    fn pontas(&self) -> Option<[[f64; 2]; 2]> {
+        match self {
+            Entidade::Linha(a, b) => Some([*a, *b]),
+            Entidade::Arco { centro, raio, ini, fim } => Some([*ini, *fim].map(|g| [centro[0] + raio * g.to_radians().cos(), centro[1] + raio * g.to_radians().sin()])),
+            Entidade::Polilinha(p, false) if p.len() > 1 => Some([p[0], p[p.len() - 1]]),
+            _ => None,
+        }
+    }
+}
+
+/// Quantos laços fechados as entidades formam. Elas vêm em ordem, laço após laço: um laço acaba quando
+/// a cadeia volta à ponta de onde saiu. Quem corta precisa entrar na chapa uma vez por laço.
+fn contar_lacos(v: &[Entidade]) -> usize {
+    const TOL: f64 = 0.05;
+    let perto = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < TOL;
+    let mut n = 0;
+    // (candidatos a começo do laço, candidatos à ponta solta de agora): o arco não guarda o sentido
+    let mut cadeia: Option<([f64; 2], [f64; 2])> = None;
+    for (i, e) in v.iter().enumerate() {
+        let Some([a, b]) = e.pontas() else {
+            n += 1;
+            continue;
+        };
+        cadeia = match cadeia {
+            None => {
+                // a primeira entidade começa na ponta que a segunda não toca
+                let segue = v.get(i + 1).and_then(Entidade::pontas);
+                let toca = |p: [f64; 2]| segue.is_some_and(|q| q.iter().any(|x| perto(*x, p)));
+                Some(if toca(a) && !toca(b) { (b, a) } else { (a, b) })
+            }
+            Some((ini, solta)) => Some((ini, if perto(a, solta) { b } else { a })),
+        };
+        if cadeia.is_some_and(|(ini, solta)| perto(ini, solta)) {
+            n += 1;
+            cadeia = None;
+        }
+    }
+    n + usize::from(cadeia.is_some())
+}
+
 impl Planificada {
+    /// Comprimento de corte: contorno externo e furos, em mm. Marca de ferramenta não é cortada.
+    pub fn comprimento_de_corte(&self) -> f64 {
+        self.contorno.iter().chain(&self.furos).map(Entidade::comprimento).sum()
+    }
+
+    /// Laços de fora e laços de furo.
+    pub fn lacos(&self) -> (usize, usize) {
+        (contar_lacos(&self.contorno), contar_lacos(&self.furos))
+    }
+
     /// A planificada serve para fabricar: nada some e nada se sobrepõe.
     pub fn valida(&self) -> bool {
         self.sobreposicoes.is_empty() && self.ausentes.is_empty()
@@ -151,6 +217,11 @@ fn eh_comando_de_chapa(k: &FeatureKind) -> bool {
             | FeatureKind::SmUnfoldPartial(_)
             | FeatureKind::SmConvert(_)
     )
+}
+
+/// A peça é de chapa: tem os parâmetros e ao menos um comando de chapa ativo.
+pub fn e_chapa(doc: &Document) -> bool {
+    doc.sheet.is_some() && doc.active_features().any(|(_, f)| eh_comando_de_chapa(&f.kind))
 }
 
 /// Área com sinal (shoelace) de um laço 2D.
