@@ -1613,7 +1613,10 @@ fn feature_ui(
         FeatureKind::Extrude(e) => {
             section(ui, "Perfil");
             sketch_combo(ui, "sk_ex", doc, idx, &mut e.sketch);
-            crate::regioes_ui::secao(ui, e);
+            crate::texto_ui::secao(ui, e, vars);
+            if e.ends.texto.is_none() {
+                crate::regioes_ui::secao(ui, e.sketch, &mut e.ends.regioes);
+            }
             op_combo(ui, "op_ex", &mut e.op);
             section(ui, "Extensão");
             extent_ui(ui, "ext_ex", &mut e.extent, vars, &["Cego", "Plano médio", "Dois sentidos", "Passante", "Até o próximo", "Até o último", "Até plano", "Até a superfície"], doc, seed);
@@ -1635,6 +1638,7 @@ fn feature_ui(
         FeatureKind::Revolve(r) => {
             section(ui, "Perfil");
             sketch_combo(ui, "sk_rv", doc, idx, &mut r.sketch);
+            crate::regioes_ui::secao(ui, r.sketch, &mut r.regioes);
             op_combo(ui, "op_rv", &mut r.op);
             section(ui, "Eixo");
             let axis_name = |a: &AxisRef| match a {
@@ -1758,6 +1762,9 @@ fn feature_ui(
                     for (i, f) in o.extra.flips.iter_mut().enumerate() {
                         check(ui, f, &format!("{} {}", tr("Inverter aresta"), i + 1)).on_hover_text(tr("Troca a face que recebe a primeira medida nesta aresta. A seta na viewport faz o mesmo."));
                     }
+                }
+                if fillet && matches!(o.mode, EdgeMode::Constant) {
+                    check(ui, &mut o.extra.manter, "Manter recursos").on_hover_text(tr("Quando o filete passa por cima de um furo ou ressalto da face, o recurso continua lá: o filete é feito sem ele e o recurso volta depois. Exemplo: furo a 3 mm da borda com filete de 5 mm."));
                 }
                 // trecho parcial: o filete vale só entre duas posições da aresta
                 let mut parcial = o.extra.partial.is_some();

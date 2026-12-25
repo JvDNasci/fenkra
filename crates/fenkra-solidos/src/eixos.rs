@@ -261,7 +261,7 @@ pub fn eixo_documento(p: &ParamEixo) -> Result<Document, String> {
         op: BoolOp::Add,
         thin: None,
         thin_side: 0,
-        angle2: None,
+        angle2: None, regioes: vec![],
     }));
     nomear(&mut m, rev, "Eixo");
 

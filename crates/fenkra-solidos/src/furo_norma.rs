@@ -170,14 +170,25 @@ pub fn ler_escolha(standard: Option<&str>) -> Escolha {
     Escolha { norma: "ISO métrica grossa".into(), tamanho: tamanho.into(), folga: folga.into(), sextavada: false }
 }
 
+/// Aviso que acompanha o diâmetro do rebaixo sextavado: não há fonte aberta para ele.
+pub const SUGESTAO_SOQUETE: &str = "sugestão: confira o diâmetro da sua chave soquete";
+
+/// Nome da rosca na tabela do kernel a partir de "M6" ou "M6x1".
+pub fn rosca_de(t: &str) -> Option<&'static str> {
+    let t = t.trim().to_ascii_uppercase().replace('X', "x");
+    hardware::THREADS.iter().find(|r| r.name.eq_ignore_ascii_case(&t)).or_else(|| hardware::THREADS.iter().find(|r| r.name.starts_with(&format!("{t}x")))).map(|r| r.name)
+}
+
 /// Rebaixo (diâmetro, profundidade) para parafuso de cabeça sextavada apertado com chave soquete.
 ///
-/// **Dados preliminares** (valores usuais de tabela, série para soquete): profundidade = altura da
-/// cabeça mais 0,4 mm (até M6) ou 0,6 mm. Conferir com a norma antes de fabricar.
+/// A altura da cabeça vem da família ISO 4017 da biblioteca (duas fontes). A profundidade soma 0,4 mm
+/// (até M6) ou 0,6 mm de folga. O diâmetro é só uma **sugestão** para a chave soquete, sem norma:
+/// fica editável e sempre acompanhado de [`SUGESTAO_SOQUETE`].
 pub fn rebaixo_sextavado(nominal: f64) -> Option<(f64, f64)> {
-    // (nominal, Ø rebaixo, altura da cabeça)
-    const T: [(f64, f64, f64); 9] = [(3., 11., 2.), (4., 13., 2.8), (5., 15., 3.5), (6., 18., 4.), (8., 24., 5.3), (10., 28., 6.4), (12., 33., 7.5), (16., 40., 10.), (20., 46., 12.5)];
-    T.iter().find(|x| (x.0 - nominal).abs() < 1e-6).map(|x| (x.1, x.2 + if x.0 <= 6. { 0.4 } else { 0.6 }))
+    const SUGESTAO: [(f64, f64); 9] = [(3., 11.), (4., 13.), (5., 15.), (6., 18.), (8., 24.), (10., 28.), (12., 33.), (16., 40.), (20., 46.)];
+    let d = SUGESTAO.iter().find(|x| (x.0 - nominal).abs() < 1e-6)?.1;
+    let k = crate::biblioteca::tamanho("iso4017", &format!("M{nominal}"))?.valor("k")?;
+    Some((d, k + if nominal <= 6. { 0.4 } else { 0.6 }))
 }
 
 /// Preenche as medidas do furo a partir da escolha. `cabeca`: 0 simples, 1 rebaixado, 2 escareado,

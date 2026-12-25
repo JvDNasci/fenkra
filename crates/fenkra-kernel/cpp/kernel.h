@@ -81,6 +81,7 @@ std::unique_ptr<Shape> faces_offset_tool(const Shape& s, rust::Slice<const doubl
 bool shape_valid(const Shape& s);
 std::unique_ptr<Shape> fillet_var_t(const Shape& s, double r0, double r1, rust::Slice<const double> ctrl, bool smooth, rust::Slice<const double> mids, double tol,
                                     rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
+std::unique_ptr<Shape> fillet_features(const Shape& s, rust::Slice<const double> mids, double r, rust::Vec<double>& out);
 std::unique_ptr<Shape> defeature_t(const Shape& s, rust::Slice<const double> pts, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
 std::unique_ptr<Shape> face_offset_t(const Shape& s, rust::Slice<const double> pts, double value, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
 std::unique_ptr<Shape> extrude_taper(const Shape& face, double dx, double dy, double dz, double len, double angle_deg);

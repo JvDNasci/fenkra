@@ -251,6 +251,7 @@ fn e_extrudar() -> Value {
     let propriedades = json!({
         "esboco": { "type": "string" }, "operacao": { "enum": ["unir", "cortar", "intersectar"] }, "termino": termino(),
         "inverter": { "type": "boolean", "description": "vai contra a normal do plano do esboço" },
+        "texto": { "type": "object", "description": "texto no lugar do perfil: texto, fonte (plex, plex_negrito, barlow, mono), altura (mm, da maiúscula), u, v, angulo. operacao cortar grava; unir faz relevo" },
         "regioes": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "description": "só com contornos que se cruzam ou se encaixam: um ponto [u, v] dentro de cada região a extrudar; sem isto vale o perfil inteiro" },
     });
     objeto(
@@ -263,11 +264,15 @@ fn e_furar() -> Value {
     let propriedades = json!({
         "esboco": { "type": "string", "description": "esboço com um ponto em cada centro; o furo entra contra a normal do plano" },
         "diametro": valor("diâmetro em mm"), "termino": termino(), "inverter": { "type": "boolean" },
-        "forma": { "type": "object", "description": "tipo: simples (padrão), rebaixado (diametro, profundidade), escareado (diametro, angulo), contrafurado (diametro, profundidade, angulo)" },
+        "forma": { "type": "object", "description": "tipo: simples (padrão), rebaixado (diametro, profundidade), escareado (diametro, angulo), contrafurado (diametro, profundidade, angulo). Com tamanho, as medidas podem ser omitidas" },
+        "tamanho": { "type": "string", "description": "rosca de referência (ex.: M6): preenche as medidas; dispensa diametro" },
+        "folga": { "type": "string", "description": "fino, normal (padrão) ou folgado" },
+        "cabeca": { "type": "string", "description": "allen (padrão) ou sextavada. Na sextavada o diâmetro do rebaixo é sugestão, não norma: confira o diâmetro da sua chave soquete" },
+        "norma": { "type": "string", "description": "padrão: ISO métrica grossa" },
     });
     objeto(
         juntar(identificacao(), propriedades),
-        &["esboco", "diametro", "termino"],
+        &["esboco", "termino"],
     )
 }
 
@@ -275,7 +280,7 @@ fn e_filetar() -> Value {
     objeto(
         juntar(
             identificacao(),
-            json!({ "raio": valor("raio em mm"), "arestas": arestas() }),
+            json!({ "raio": valor("raio em mm"), "arestas": arestas(), "manter": { "type": "boolean", "description": "contorna furos e ressaltos no caminho do filete" } }),
         ),
         &["raio", "arestas"],
     )

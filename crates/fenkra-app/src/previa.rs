@@ -783,7 +783,7 @@ mod tests {
         {
             let mut d = Document::new("eixo");
             let sk = sk_rect(&mut d, PlaneRef::Origin(OriginPlane::XZ), [10., 0.], [20., 15.]);
-            let rev = FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None });
+            let rev = FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] });
             casos.push(("revolução", d, rev, ENTRA, true));
         }
         {
@@ -909,7 +909,7 @@ mod tests {
         {
             let mut d = Document::new("eixo");
             let sk = sk_rect(&mut d, PlaneRef::Origin(OriginPlane::XZ), [10., 0.], [20., 15.]);
-            let rev = |ang: &str| FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s(ang), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None });
+            let rev = |ang: &str| FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s(ang), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] });
             casos.push(("revolução", d, rev("360"), rev("nao_existe")));
         }
         {

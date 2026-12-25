@@ -12,6 +12,8 @@ mod secao_corpo;
 pub mod validade;
 pub mod sentido_corte;
 pub mod regioes_esboco;
+pub mod texto_perfil;
+mod filete_manter;
 pub mod verificar;
 pub mod forma_brep;
 pub mod forma_cache;
@@ -5647,7 +5649,9 @@ impl Ctx<'_> {
                 // B516: término "até a face" de arquivo antigo ganha a chave da face
                 self.promover_ate(&e.extent);
                 let (frame, sk) = &self.sketch(e.sketch)?;
-                let (face, warn_open) = if e.ends.regioes.is_empty() {
+                let (face, warn_open) = if let Some(t) = &e.ends.texto {
+                    (self.face_do_texto(frame, t, e.thin.as_ref())?, None)
+                } else if e.ends.regioes.is_empty() {
                     self.profile_face(frame, sk, e.thin.as_ref(), e.thin_side)?
                 } else {
                     (self.face_das_regioes(frame, sk, &e.ends.regioes, e.thin.as_ref())?, None)
@@ -5695,7 +5699,11 @@ impl Ctx<'_> {
             FeatureKind::Revolve(r) => {
                 let (frame, sk) = &self.sketch(r.sketch)?;
                 let (origin, dir) = self.axis(&r.axis)?;
-                let (face, _) = self.profile_face(frame, sk, r.thin.as_ref(), r.thin_side)?;
+                let face = if r.regioes.is_empty() {
+                    self.profile_face(frame, sk, r.thin.as_ref(), r.thin_side)?.0
+                } else {
+                    self.face_das_regioes(frame, sk, &r.regioes, r.thin.as_ref())?
+                };
                 check_revolve_profile(frame, sk, origin, dir)?;
                 let ang = ev(&r.angle, &self.vars, "ângulo")?;
                 // dois ângulos: o segundo vai para o outro lado do plano do sketch
@@ -7889,6 +7897,15 @@ impl Ctx<'_> {
                     (None, _) if chamfer => b.chamfer_tagged(val, &tags),
                     (None, _) => b.fillet_tagged(val, &tags),
                 };
+                // B494: manter recursos faz o filete na peça sem eles e os devolve depois
+                if o.extra.manter && !chamfer && matches!(o.mode, EdgeMode::Constant) {
+                    if let Some(mids) = &picked {
+                        if let Some(body) = filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id)? {
+                            self.bodies.insert(f.target, body);
+                            return Ok(None);
+                        }
+                    }
+                }
                 let (s, out) = match run(v, v2) {
                     Ok(x) => x,
                     Err(e) => {

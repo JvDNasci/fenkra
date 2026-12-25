@@ -212,7 +212,7 @@ impl Tradutor {
         Ok(match k {
             FeatureKind::Sketch(s) => Comando::Esboco(esboco(self, s)?),
             FeatureKind::Extrude(e) => {
-                if e.ends != (ExtrudeEnds { regioes: e.ends.regioes.clone(), ..Default::default() }) {
+                if e.ends != (ExtrudeEnds { regioes: e.ends.regioes.clone(), texto: e.ends.texto.clone(), ..Default::default() }) {
                     return Err("início deslocado ou segundo término não existem na versão 1".into());
                 }
                 Comando::Extrusao {
@@ -224,6 +224,7 @@ impl Tradutor {
                     fina: fina(&e.thin, e.thin_side),
                     direcao: e.dir.as_ref().map(|d| self.eixo(d)).transpose()?,
                     regioes: e.ends.regioes.iter().map(|r| r.ponto).collect(),
+                    texto: e.ends.texto.clone(),
                 }
             }
             FeatureKind::Revolve(r) => Comando::Revolucao {
@@ -234,6 +235,7 @@ impl Tradutor {
                 simetrico: r.symmetric,
                 operacao: operacao(r.op),
                 fina: fina(&r.thin, r.thin_side),
+                regioes: r.regioes.iter().map(|g| g.ponto).collect(),
             },
             FeatureKind::Hole(h) => {
                 let cilindrico = h.taper.trim().is_empty() || h.taper.trim() == "0";
@@ -246,7 +248,13 @@ impl Tradutor {
                     HoleKind::Escareado { diameter, angle } => FormaFuro::Escareado { diametro: diameter.clone(), angulo: angle.clone() },
                     HoleKind::Contrafurado { diameter, depth, angle } => FormaFuro::Contrafurado { diametro: diameter.clone(), profundidade: depth.clone(), angulo: angle.clone() },
                 };
-                Comando::Furo { esboco: self.exige(h.sketch)?, forma, diametro: h.diameter.clone(), termino: self.termino(&h.depth)?, inverter: h.reverse, rosca: h.thread.clone(), ponta: h.tip.clone() }
+                let p: Vec<&str> = h.standard.as_deref().unwrap_or_default().split('|').collect();
+                let (norma, tamanho, folga, cabeca) = if p.len() >= 3 {
+                    (Some(p[0].to_string()), Some(p[1].to_string()), Some(p[2].to_string()), p.get(3).map(|c| c.to_string()))
+                } else {
+                    (None, None, None, None)
+                };
+                Comando::Furo { esboco: self.exige(h.sketch)?, forma, diametro: h.diameter.clone(), termino: self.termino(&h.depth)?, inverter: h.reverse, rosca: h.thread.clone(), ponta: h.tip.clone(), norma, tamanho, folga, cabeca }
             }
             FeatureKind::Fillet(o) | FeatureKind::Chamfer(o) => {
                 if o.mode != EdgeMode::Constant || o.prop != EdgeProp::Tangente {
@@ -254,7 +262,7 @@ impl Tradutor {
                 }
                 let arestas = self.arestas(&o.edges)?;
                 if matches!(k, FeatureKind::Fillet(_)) {
-                    Comando::Filete { raio: o.value.clone(), arestas }
+                    Comando::Filete { raio: o.value.clone(), arestas, manter: o.extra.manter }
                 } else {
                     Comando::Chanfro { distancia: o.value.clone(), arestas }
                 }

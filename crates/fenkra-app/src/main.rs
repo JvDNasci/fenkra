@@ -47,6 +47,7 @@ mod textos_furo_rosca;
 mod textos_o1_solidos;
 mod regioes_ui;
 mod furo_etapas;
+mod texto_ui;
 mod demo_rosca;
 mod sup3d;
 mod sup_analise;

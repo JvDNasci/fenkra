@@ -781,6 +781,119 @@ bool shape_valid(const Shape& s) {
     return an.IsValid();
 }
 
+// B494: recursos que o filete alcançaria. Numa face plana vizinha da aresta, todo laço interno a menos
+// de um raio dela é a boca de um furo ou o pé de um ressalto. As faces do recurso são as alcançadas a
+// partir do laço sem voltar à face hospedeira nem atravessar para outra face por um laço interno dela
+// (o outro lado de um furo passante). Sem isso o OpenCASCADE não monta a superfície do filete por cima
+// do laço: BRepFilletAPI_MakeFillet não tem opção para contornar ou consumir.
+std::unique_ptr<Shape> fillet_features(const Shape& s, rust::Slice<const double> mids, double r, rust::Vec<double>& out) {
+    return guard("manter recursos", [&] {
+        TopTools_IndexedDataMapOfShapeListOfShape ef;
+        TopExp::MapShapesAndAncestors(s.s, TopAbs_EDGE, TopAbs_FACE, ef);
+        auto no_laco_interno = [](const TopoDS_Face& f, const TopoDS_Shape& e) {
+            const TopoDS_Wire fora = BRepTools::OuterWire(f);
+            for (TopExp_Explorer w(f, TopAbs_WIRE); w.More(); w.Next()) {
+                if (w.Current().IsSame(fora)) continue;
+                for (TopExp_Explorer x(w.Current(), TopAbs_EDGE); x.More(); x.Next())
+                    if (x.Current().IsSame(e)) return true;
+            }
+            return false;
+        };
+        std::vector<TopoDS_Edge> escolhidas;
+        for (size_t i = 0; i + 2 < mids.size(); i += 3) {
+            const TopoDS_Shape v = BRepBuilderAPI_MakeVertex(gp_Pnt(mids[i], mids[i + 1], mids[i + 2])).Shape();
+            int melhor = 0;
+            double d = 1e100;
+            for (int k = 1; k <= ef.Extent(); ++k) {
+                BRepExtrema_DistShapeShape dd(v, ef.FindKey(k));
+                if (dd.IsDone() && dd.Value() < d) { d = dd.Value(); melhor = k; }
+            }
+            if (melhor) escolhidas.push_back(TopoDS::Edge(ef.FindKey(melhor)));
+        }
+        TopTools_IndexedMapOfShape hospedeiras, recursos;
+        BRep_Builder bb;
+        TopoDS_Compound pes;
+        bb.MakeCompound(pes);
+        for (auto& e : escolhidas)
+            for (TopTools_ListIteratorOfListOfShape it(ef.FindFromKey(e)); it.More(); it.Next()) hospedeiras.Add(it.Value());
+        for (auto& e : escolhidas) {
+            for (TopTools_ListIteratorOfListOfShape it(ef.FindFromKey(e)); it.More(); it.Next()) {
+                const TopoDS_Face host = TopoDS::Face(it.Value());
+                BRepAdaptor_Surface sup(host);
+                if (sup.GetType() != GeomAbs_Plane) continue;
+                gp_Dir n = sup.Plane().Axis().Direction();
+                if (!sup.Plane().Position().Direct()) n.Reverse();
+                if (host.Orientation() == TopAbs_REVERSED) n.Reverse();
+                const TopoDS_Wire fora = BRepTools::OuterWire(host);
+                for (TopExp_Explorer w(host, TopAbs_WIRE); w.More(); w.Next()) {
+                    const TopoDS_Wire laco = TopoDS::Wire(w.Current());
+                    if (laco.IsSame(fora)) continue;
+                    BRepExtrema_DistShapeShape dd(laco, e);
+                    if (!dd.IsDone() || dd.Value() >= r - 1e-7) continue;
+                    TopTools_IndexedMapOfShape achadas;
+                    for (TopExp_Explorer x(laco, TopAbs_EDGE); x.More(); x.Next())
+                        for (TopTools_ListIteratorOfListOfShape f(ef.FindFromKey(x.Current())); f.More(); f.Next())
+                            if (!f.Value().IsSame(host)) achadas.Add(f.Value());
+                    for (int k = 1; k <= achadas.Extent(); ++k) {
+                        const TopoDS_Face g = TopoDS::Face(achadas(k));
+                        for (TopExp_Explorer x(g, TopAbs_EDGE); x.More(); x.Next()) {
+                            for (TopTools_ListIteratorOfListOfShape f(ef.FindFromKey(x.Current())); f.More(); f.Next()) {
+                                const TopoDS_Face h = TopoDS::Face(f.Value());
+                                if (h.IsSame(g) || h.IsSame(host) || no_laco_interno(h, x.Current())) continue;
+                                achadas.Add(h);
+                            }
+                        }
+                    }
+                    bool vazou = false;
+                    for (int k = 1; k <= achadas.Extent(); ++k) vazou = vazou || hospedeiras.Contains(achadas(k));
+                    if (vazou) throw std::runtime_error("não deu para isolar o recurso no caminho do filete: reduza o raio ou faça o recurso depois do filete");
+                    gp_XYZ soma(0, 0, 0);
+                    double area = 0;
+                    for (int k = 1; k <= achadas.Extent(); ++k) {
+                        if (recursos.Contains(achadas(k))) continue;
+                        recursos.Add(achadas(k));
+                    }
+                    for (int k = 1; k <= achadas.Extent(); ++k) {
+                        GProp_GProps g;
+                        BRepGProp::SurfaceProperties(achadas(k), g);
+                        soma += g.CentreOfMass().XYZ() * g.Mass();
+                        area += g.Mass();
+                    }
+                    const bool ressalto = area > 0 && (soma / area - sup.Plane().Location().XYZ()).Dot(n.XYZ()) > 1e-7;
+                    if (ressalto) {
+                        BRepBuilderAPI_MakeFace mf(sup.Plane(), TopoDS::Wire(laco.Reversed()), Standard_True);
+                        TopoDS_Face pe = mf.Face();
+                        GProp_GProps g;
+                        BRepGProp::SurfaceProperties(pe, g);
+                        if (g.Mass() < 0) pe = BRepBuilderAPI_MakeFace(sup.Plane(), laco, Standard_True).Face();
+                        bb.Add(pes, BRepPrimAPI_MakePrism(pe, gp_Vec(n) * -r).Shape());
+                    }
+                }
+            }
+        }
+        // um ponto dentro de cada face, para o "apagar face" reencontrar
+        for (int k = 1; k <= recursos.Extent(); ++k) {
+            const TopoDS_Face f = TopoDS::Face(recursos(k));
+            double u0, u1, v0, v1;
+            BRepTools::UVBounds(f, u0, u1, v0, v1);
+            Handle(Geom_Surface) sf = BRep_Tool::Surface(f);
+            bool achou = false;
+            for (int i = 0; i < 9 && !achou; ++i)
+                for (int j = 0; j < 9 && !achou; ++j) {
+                    const double u = u0 + (u1 - u0) * (i + 0.37) / 9, v = v0 + (v1 - v0) * (j + 0.53) / 9;
+                    BRepClass_FaceClassifier cl(f, gp_Pnt2d(u, v), 1e-7);
+                    if (cl.State() != TopAbs_IN) continue;
+                    const gp_Pnt p = sf->Value(u, v);
+                    out.push_back(p.X());
+                    out.push_back(p.Y());
+                    out.push_back(p.Z());
+                    achou = true;
+                }
+        }
+        return wrap(pes);
+    });
+}
+
 // Edição direta (B33): apaga as faces e deixa as vizinhas se estenderem até se encontrar ("cura").
 std::unique_ptr<Shape> defeature_t(const Shape& s, rust::Slice<const double> pts, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out) {
     return guard("apagar face", [&] {

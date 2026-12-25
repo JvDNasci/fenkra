@@ -38,8 +38,12 @@ pub fn cabeca(ui: &mut egui::Ui, sextavada: &mut bool) {
     ui.horizontal_wrapped(|ui| {
         ui.label(tr("Cabeça"));
         ui.radio_value(sextavada, false, tr("Allen")).on_hover_text(tr("Parafuso de cabeça cilíndrica com sextavado interno: o rebaixo é justo na cabeça. Ex.: M6 tem Ø11."));
-        ui.radio_value(sextavada, true, tr("Sextavada")).on_hover_text(tr("Parafuso de cabeça sextavada: o rebaixo é maior, para caber a chave soquete. Ex.: M6 tem Ø18."));
+        ui.radio_value(sextavada, true, tr("Sextavada")).on_hover_text(tr("Parafuso de cabeça sextavada: o rebaixo é maior, para caber a chave soquete. O diâmetro é uma sugestão: confira o da sua chave."));
     });
+    if *sextavada {
+        ui.label(egui::RichText::new(tr("sugestão: confira o diâmetro da sua chave soquete")).weak().small())
+            .on_hover_text(tr("O diâmetro do rebaixo não vem de norma: é um valor de partida, que pode ser editado. A profundidade usa a altura da cabeça da ISO 4017."));
+    }
 }
 
 /// Cotas dos centros que foram clicados na peça (os de sketch ou de geometria são cotados lá).

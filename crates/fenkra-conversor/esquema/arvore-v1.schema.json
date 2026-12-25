@@ -165,9 +165,9 @@
     "forma_furo": {
       "oneOf": [
         { "type": "object", "required": ["tipo"], "additionalProperties": false, "properties": { "tipo": { "const": "simples" } } },
-        { "type": "object", "required": ["tipo", "diametro", "profundidade"], "additionalProperties": false, "properties": { "tipo": { "const": "rebaixado" }, "diametro": { "$ref": "#/$defs/expressao" }, "profundidade": { "$ref": "#/$defs/expressao" } } },
-        { "type": "object", "required": ["tipo", "diametro", "angulo"], "additionalProperties": false, "properties": { "tipo": { "const": "escareado" }, "diametro": { "$ref": "#/$defs/expressao" }, "angulo": { "$ref": "#/$defs/expressao" } } },
-        { "type": "object", "required": ["tipo", "diametro", "profundidade", "angulo"], "additionalProperties": false, "properties": { "tipo": { "const": "contrafurado" }, "diametro": { "$ref": "#/$defs/expressao" }, "profundidade": { "$ref": "#/$defs/expressao" }, "angulo": { "$ref": "#/$defs/expressao" } } }
+        { "type": "object", "required": ["tipo"], "additionalProperties": false, "properties": { "tipo": { "const": "rebaixado" }, "diametro": { "$ref": "#/$defs/expressao" }, "profundidade": { "$ref": "#/$defs/expressao" } } },
+        { "type": "object", "required": ["tipo"], "additionalProperties": false, "properties": { "tipo": { "const": "escareado" }, "diametro": { "$ref": "#/$defs/expressao" }, "angulo": { "$ref": "#/$defs/expressao" } } },
+        { "type": "object", "required": ["tipo"], "additionalProperties": false, "properties": { "tipo": { "const": "contrafurado" }, "diametro": { "$ref": "#/$defs/expressao" }, "profundidade": { "$ref": "#/$defs/expressao" }, "angulo": { "$ref": "#/$defs/expressao" } } }
       ]
     },
     "arestas": {
@@ -219,7 +219,7 @@
             "tipo": { "const": "extrusao" },
             "esboco": { "$ref": "#/$defs/id" },
             "operacao": { "$ref": "#/$defs/operacao" },
-            "termino": { "$ref": "#/$defs/termino" },
+            "regioes": { "type": "array", "items": { "$ref": "#/$defs/uv" } }, "texto": { "type": "object", "required": ["texto"], "additionalProperties": false, "properties": { "texto": { "type": "string", "minLength": 1 }, "fonte": { "type": "string" }, "altura": { "$ref": "#/$defs/expressao" }, "u": { "$ref": "#/$defs/expressao" }, "v": { "$ref": "#/$defs/expressao" }, "angulo": { "$ref": "#/$defs/expressao" } } }, "termino": { "$ref": "#/$defs/termino" },
             "inverter": { "type": "boolean" },
             "saida": { "$ref": "#/$defs/expressao" },
             "fina": { "$ref": "#/$defs/fina" },
@@ -233,7 +233,7 @@
           "properties": {
             "tipo": { "const": "revolucao" },
             "esboco": { "$ref": "#/$defs/id" },
-            "eixo": { "$ref": "#/$defs/eixo" },
+            "regioes": { "type": "array", "items": { "$ref": "#/$defs/uv" } }, "eixo": { "$ref": "#/$defs/eixo" },
             "angulo": { "$ref": "#/$defs/expressao" },
             "angulo2": { "$ref": "#/$defs/expressao" },
             "simetrico": { "type": "boolean" },
@@ -243,12 +243,12 @@
         },
         {
           "type": "object",
-          "required": ["tipo", "esboco", "forma", "diametro", "termino"],
+          "required": ["tipo", "esboco", "forma", "termino"],
           "additionalProperties": false,
           "properties": {
             "tipo": { "const": "furo" },
             "esboco": { "$ref": "#/$defs/id" },
-            "forma": { "$ref": "#/$defs/forma_furo" },
+            "norma": { "type": "string" }, "tamanho": { "type": "string" }, "folga": { "type": "string" }, "cabeca": { "type": "string" }, "forma": { "$ref": "#/$defs/forma_furo" },
             "diametro": { "$ref": "#/$defs/expressao" },
             "termino": { "$ref": "#/$defs/termino" },
             "inverter": { "type": "boolean" },
@@ -256,7 +256,7 @@
             "ponta": { "$ref": "#/$defs/expressao" }
           }
         },
-        { "type": "object", "required": ["tipo", "raio", "arestas"], "additionalProperties": false, "properties": { "tipo": { "const": "filete" }, "raio": { "$ref": "#/$defs/expressao" }, "arestas": { "$ref": "#/$defs/arestas" } } },
+        { "type": "object", "required": ["tipo", "raio", "arestas"], "additionalProperties": false, "properties": { "tipo": { "const": "filete" }, "manter": { "type": "boolean" }, "raio": { "$ref": "#/$defs/expressao" }, "arestas": { "$ref": "#/$defs/arestas" } } },
         { "type": "object", "required": ["tipo", "distancia", "arestas"], "additionalProperties": false, "properties": { "tipo": { "const": "chanfro" }, "distancia": { "$ref": "#/$defs/expressao" }, "arestas": { "$ref": "#/$defs/arestas" } } },
         {
           "type": "object",

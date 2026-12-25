@@ -299,12 +299,14 @@ impl Sessao {
             "inserir_da_biblioteca" => self.inserir_da_biblioteca(args),
             "criar_esboco" => self.adicionar("esboco", "esboco", "Esboço", args),
             "extrudar" => self.adicionar("extrusao", "extrusao", "Extrusão", args),
-            "furar" => self.adicionar(
-                "furo",
-                "furo",
-                "Furo",
-                &com_padrao(args, "forma", json!({ "tipo": "simples" })),
-            ),
+            "furar" => self
+                .adicionar("furo", "furo", "Furo", &com_padrao(args, "forma", json!({ "tipo": "simples" })))
+                .map(|mut r| {
+                    if args["cabeca"] == "sextavada" && r.is_object() {
+                        r["aviso"] = json!(fenkra_solidos::furo_norma::SUGESTAO_SOQUETE);
+                    }
+                    r
+                }),
             "filetar" => self.adicionar("filete", "filete", "Filete", args),
             "chanfrar" => self.adicionar("chanfro", "chanfro", "Chanfro", args),
             "desfazer" => self.desfazer(),

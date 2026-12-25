@@ -7,7 +7,7 @@ use crate::estilo::{self, Entidade, Estado};
 use crate::i18n::tr;
 use crate::render::Camera;
 use eframe::egui::{self, Pos2, Rect, Stroke};
-use fenkra_core::{Document, Extrude, FeatureKind, Id, RegiaoEsboco};
+use fenkra_core::{Document, FeatureKind, Id, RegiaoEsboco};
 use fenkra_solidos::regioes_esboco::RegiaoViz;
 use fenkra_solidos::RecomputeResult;
 use glam::Vec3;
@@ -37,10 +37,12 @@ fn dados(r: &RecomputeResult, sketch: Id) -> Option<Dados> {
     Some(Dados { sketch, regioes: Arc::new(s.regioes.clone()), base: [v(s.frame.origin), v(s.frame.x), v(y)] })
 }
 
-fn extrusao_aberta(app: &App) -> Option<(Id, &Extrude)> {
+/// Comando aberto que escolhe regiões: extrusão (sem texto) ou revolução.
+fn comando_aberto(app: &App) -> Option<(Id, Id, &[RegiaoEsboco])> {
     let id = app.session.as_ref()?.id;
     match &app.open.doc.feature(id)?.kind {
-        FeatureKind::Extrude(e) => Some((id, e)),
+        FeatureKind::Extrude(e) if e.ends.texto.is_none() => Some((id, e.sketch, &e.ends.regioes)),
+        FeatureKind::Revolve(r) => Some((id, r.sketch, &r.regioes)),
         _ => None,
     }
 }
@@ -62,13 +64,13 @@ fn indice(d: &Dados, e: &RegiaoEsboco) -> Option<usize> {
     iguais.iter().copied().find(contem).or_else(|| iguais.first().copied())
 }
 
-fn marcadas(d: &Dados, e: &Extrude) -> Vec<usize> {
-    e.ends.regioes.iter().filter_map(|r| indice(d, r)).collect()
+fn marcadas(d: &Dados, escolhas: &[RegiaoEsboco]) -> Vec<usize> {
+    escolhas.iter().filter_map(|r| indice(d, r)).collect()
 }
 
 /// Liga ou desliga a região `i`; escolha perdida sai da lista junto.
-fn alternar(d: &Dados, e: &mut Extrude, i: usize) {
-    let mut m = marcadas(d, e);
+fn alternar(d: &Dados, escolhas: &mut Vec<RegiaoEsboco>, i: usize) {
+    let mut m = marcadas(d, escolhas);
     match m.iter().position(|x| *x == i) {
         Some(k) => {
             m.remove(k);
@@ -77,14 +79,14 @@ fn alternar(d: &Dados, e: &mut Extrude, i: usize) {
     }
     m.sort_unstable();
     m.dedup();
-    e.ends.regioes = m.into_iter().map(|k| d.regioes[k].id.clone()).collect();
+    *escolhas = m.into_iter().map(|k| d.regioes[k].id.clone()).collect();
 }
 
-/// Trecho do painel da extrusão. Só aparece quando o esboço tem o que escolher.
-pub fn secao(ui: &mut egui::Ui, e: &mut Extrude) {
-    let Some(d) = ui.data(|m| m.get_temp::<Dados>(chave())).filter(|d| d.sketch == e.sketch) else { return };
+/// Trecho do painel da extrusão e da revolução. Só aparece quando o esboço tem o que escolher.
+pub fn secao(ui: &mut egui::Ui, sketch: Id, escolhas: &mut Vec<RegiaoEsboco>) {
+    let Some(d) = ui.data(|m| m.get_temp::<Dados>(chave())).filter(|d| d.sketch == sketch) else { return };
     crate::editor::section(ui, "Regiões");
-    let m = marcadas(&d, e);
+    let m = marcadas(&d, escolhas);
     let dica = tr("Cada região é um pedaço fechado do sketch. Passe o mouse para ver qual é; marque as que viram sólido. Também vale clicar nela no 3D. Exemplo: marque só a parte comum de um círculo com um retângulo.");
     for (i, r) in d.regioes.iter().enumerate() {
         let mut on = m.contains(&i);
@@ -93,20 +95,20 @@ pub fn secao(ui: &mut egui::Ui, e: &mut Extrude) {
             ui.data_mut(|x| x.insert_temp(chave_mouse(), (i, ui.ctx().cumulative_frame_nr())));
         }
         if resp.changed() {
-            alternar(&d, e, i);
+            alternar(&d, escolhas, i);
         }
     }
-    if e.ends.regioes.is_empty() {
+    if escolhas.is_empty() {
         ui.label(egui::RichText::new(tr("Nenhuma marcada: vale o perfil inteiro.")).weak().small());
     } else if ui.button(tr("Usar o perfil inteiro")).clicked() {
-        e.ends.regioes.clear();
+        escolhas.clear();
     }
 }
 
 /// Região sob o ponteiro no 3D (a mais perto da câmera).
 pub fn regiao_sob(app: &App, cam: &Camera, rect: Rect, pos: Pos2) -> Option<(Id, usize)> {
-    let (id, e) = extrusao_aberta(app)?;
-    let d = dados(app.result.as_ref()?, e.sketch)?;
+    let (id, sketch, _) = comando_aberto(app)?;
+    let d = dados(app.result.as_ref()?, sketch)?;
     let (o, dir) = cam.ray(rect, pos);
     let mut melhor: Option<(f32, f32, usize)> = None;
     for (i, r) in d.regioes.iter().enumerate() {
@@ -124,16 +126,20 @@ pub fn regiao_sob(app: &App, cam: &Camera, rect: Rect, pos: Pos2) -> Option<(Id,
 /// Clique no 3D sobre a região `i`.
 pub fn clicar(doc: &mut Document, r: &RecomputeResult, id: Id, i: usize) {
     let Some(f) = doc.feature_mut(id) else { return };
-    let FeatureKind::Extrude(e) = &mut f.kind else { return };
-    if let Some(d) = dados(r, e.sketch) {
-        alternar(&d, e, i);
+    let (sketch, escolhas) = match &mut f.kind {
+        FeatureKind::Extrude(e) => (e.sketch, &mut e.ends.regioes),
+        FeatureKind::Revolve(v) => (v.sketch, &mut v.regioes),
+        _ => return,
+    };
+    if let Some(d) = dados(r, sketch) {
+        alternar(&d, escolhas, i);
     }
 }
 
 /// Publica as regiões para o painel e pinta no 3D as marcadas e a que está sob o mouse.
 pub fn overlay(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
-    let aberta = extrusao_aberta(app).and_then(|(_, e)| Some((e, dados(app.result.as_ref()?, e.sketch)?)));
-    let Some((e, d)) = aberta else {
+    let aberta = comando_aberto(app).and_then(|(_, sketch, escolhas)| Some((escolhas, dados(app.result.as_ref()?, sketch)?)));
+    let Some((escolhas, d)) = aberta else {
         ui.data_mut(|x| x.remove::<Dados>(chave()));
         return;
     };
@@ -141,7 +147,7 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
     let quadro = ui.ctx().cumulative_frame_nr();
     let na_lista = ui.data(|x| x.get_temp::<(usize, u64)>(chave_mouse())).filter(|x| x.1 + 1 >= quadro).map(|x| x.0);
     let no_3d = ui.input(|i| i.pointer.hover_pos()).filter(|p| rect.contains(*p)).and_then(|p| regiao_sob(app, cam, rect, p)).map(|x| x.1);
-    let m = marcadas(&d, e);
+    let m = marcadas(&d, escolhas);
     let paleta = estilo::atual();
     let painter = ui.painter_at(rect);
     for (i, r) in d.regioes.iter().enumerate() {
@@ -185,7 +191,7 @@ mod testes {
     #[test]
     fn marcar_desmarcar_e_achar_so_pelo_ponto() {
         let d = Dados { sketch: Id(1), regioes: Arc::new(vec![quadrado(0.), quadrado(2.)]), base: [Vec3::ZERO, Vec3::X, Vec3::Y] };
-        let mut e = Extrude { sketch: Id(1), op: fenkra_core::BoolOp::Add, extent: fenkra_core::Extent::Blind("1".into()), reverse: false, taper: "0".into(), thin: None, thin_side: 0, dir: None, ends: Default::default() };
+        let mut e: Vec<RegiaoEsboco> = vec![];
         alternar(&d, &mut e, 1);
         assert_eq!(marcadas(&d, &e), vec![1]);
         alternar(&d, &mut e, 0);

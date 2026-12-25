@@ -464,9 +464,9 @@ pub struct ParedeFina {
 #[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum FormaFuro {
     Simples,
-    Rebaixado { diametro: String, profundidade: String },
-    Escareado { diametro: String, angulo: String },
-    Contrafurado { diametro: String, profundidade: String, angulo: String },
+    Rebaixado { #[serde(default)] diametro: String, #[serde(default)] profundidade: String },
+    Escareado { #[serde(default)] diametro: String, #[serde(default)] angulo: String },
+    Contrafurado { #[serde(default)] diametro: String, #[serde(default)] profundidade: String, #[serde(default)] angulo: String },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -551,6 +551,9 @@ pub enum Comando {
         /// regiões do esboço: um ponto [u, v] dentro de cada uma, no plano dele; vazio = perfil inteiro
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         regioes: Vec<[f64; 2]>,
+        /// texto no lugar do perfil (gravado ao remover, em relevo ao adicionar)
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        texto: Option<fenkra_core::TextoPerfil>,
     },
     Revolucao {
         esboco: String,
@@ -563,12 +566,28 @@ pub enum Comando {
         operacao: Operacao,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         fina: Option<ParedeFina>,
+        /// como em extrusão: um ponto [u, v] dentro de cada região; vazio = perfil inteiro
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        regioes: Vec<[f64; 2]>,
     },
     Furo {
         esboco: String,
         forma: FormaFuro,
+        /// pode faltar quando `tamanho` preenche as medidas pela norma
+        #[serde(default, skip_serializing_if = "String::is_empty")]
         diametro: String,
         termino: Termino,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        norma: Option<String>,
+        /// rosca de referência, ex.: `M6` ou `M6x1`
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tamanho: Option<String>,
+        /// "fino", "normal" (padrão) ou "folgado"
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folga: Option<String>,
+        /// "allen" (padrão) ou "sextavada"
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cabeca: Option<String>,
         #[serde(default, skip_serializing_if = "falso")]
         inverter: bool,
         /// rosca cosmética, ex.: `M8x1.25`
@@ -581,6 +600,9 @@ pub enum Comando {
     Filete {
         raio: String,
         arestas: Arestas,
+        /// contorna ressaltos e furos no caminho
+        #[serde(default, skip_serializing_if = "falso")]
+        manter: bool,
     },
     Chanfro {
         distancia: String,

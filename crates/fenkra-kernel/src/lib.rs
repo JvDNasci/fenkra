@@ -732,6 +732,14 @@ mod imp {
             Ok((Shape(s), out))
         }
         /// Edição direta (B33): apaga as faces e as vizinhas se estendem até se encontrar.
+        /// B494: recursos (furos, ressaltos) que o filete de raio `r` alcançaria nas arestas dadas. Devolve
+        /// um ponto em cada face deles e os prismas que repõem o material sob os ressaltos.
+        pub fn fillet_features(&self, mids: &[[f64; 3]], r: f64) -> KResult<(Vec<[f64; 3]>, Shape)> {
+            let flat: Vec<f64> = mids.iter().flatten().copied().collect();
+            let mut out = vec![];
+            let s = b::fillet_features(&self.0, &flat, r, &mut out).map_err(err)?;
+            Ok((out.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect(), Shape(s)))
+        }
         pub fn defeature_tagged(&self, faces: &[[f64; 3]], tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
             let flat: Vec<f64> = faces.iter().flatten().copied().collect();
             let mut out = vec![];
@@ -1564,6 +1572,9 @@ mod imp {
         }
         #[allow(clippy::too_many_arguments)]
         pub fn fillet_variable_tagged(&self, _: f64, _: f64, _: &[[f64; 2]], _: bool, _: &[[f64; 3]], _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+            no()
+        }
+        pub fn fillet_features(&self, _: &[[f64; 3]], _: f64) -> KResult<(Vec<[f64; 3]>, Shape)> {
             no()
         }
         pub fn defeature_tagged(&self, _: &[[f64; 3]], _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
