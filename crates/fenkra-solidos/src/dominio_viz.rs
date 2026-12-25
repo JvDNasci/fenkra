@@ -34,6 +34,7 @@ fn um(id: Id, fr: &Frame, es: &EvalSketch) -> SketchViz {
         ents: es.curves.iter().map(|(c, p)| (*c, es.cons.contains(c), p.iter().map(|q| to3d(fr, *q)).collect())).collect(),
         pt_ids: es.pts.iter().map(|(p, q)| (*p, to3d(fr, *q))).collect(),
         dominios: vec![],
+        regioes: vec![],
     }
 }
 

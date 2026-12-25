@@ -31,7 +31,7 @@ fn chave_mouse() -> egui::Id {
 }
 
 fn dados(r: &RecomputeResult, sketch: Id) -> Option<Dados> {
-    let s = r.sketches.iter().find(|s| s.feature == sketch).filter(|s| s.regioes.len() >= 2)?;
+    let s = r.perfil(sketch).filter(|s| s.regioes.len() >= 2)?;
     let v = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
     let y = fenkra_kernel::cross(s.frame.normal, s.frame.x);
     Some(Dados { sketch, regioes: Arc::new(s.regioes.clone()), base: [v(s.frame.origin), v(s.frame.x), v(y)] })

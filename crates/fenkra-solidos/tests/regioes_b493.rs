@@ -146,3 +146,45 @@ fn b493_arquivo_antigo_nao_ganha_campo() {
     let e = ExtrudeEnds::default();
     assert!(!serde_json::to_string(&e).unwrap().contains("regioes"));
 }
+
+/// B493 com B578: o domínio com contornos que se cruzam oferece as regiões dele, e a extrusão usa uma.
+#[test]
+fn b493_regiao_dentro_de_um_dominio() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("domínio");
+    let sk = esboco(&mut d, ([40., 20.], 10.));
+    let FeatureKind::Sketch(s) = &d.feature(sk).unwrap().kind else { unreachable!() };
+    let curvas: Vec<Id> = s.data.curves.iter().map(|c| c.id).collect();
+    let dom = d.add_dominio(sk, &curvas).unwrap();
+    let lista: Vec<_> = recompute(&d).perfil(dom).unwrap().regioes.iter().map(|g| (g.area, g.id.clone())).collect();
+    assert_eq!(lista.len(), 3, "{lista:?}");
+    let comum = lista.iter().find(|(a, _)| (a - QUARTO).abs() < 0.2).unwrap().1.clone();
+    let id = d.add_feature(extrusao(dom, vec![comum]));
+    let v = volume(&d, id);
+    assert!((v - QUARTO * 10.).abs() < 1e-3, "{v}");
+}
+
+/// Chapa de 31 contornos (30 furos afastados): 30 círculos e o resto da chapa, com a conta certa.
+#[test]
+fn b493_muitos_furos_afastados() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("chapa furada");
+    let mut data = SketchData::default();
+    let mut al = || d.alloc();
+    data.add_rect(&mut al, [0., 0.], [120., 100.], false);
+    for i in 0..6 {
+        for j in 0..5 {
+            let c = data.add_point(&mut al, 10. + 20. * i as f64, 10. + 20. * j as f64);
+            data.add_curve(&mut al, fenkra_core::sketch::Curve::Circle { c, r: 5. }, false);
+        }
+    }
+    let sk = d.add_feature(FeatureKind::Sketch(Sketch { plane: XY, data }));
+    let lista = regioes_de(&recompute(&d), sk);
+    assert_eq!(lista.len(), 31);
+    let total: f64 = lista.iter().map(|x| x.0).sum();
+    assert!((total - 12000.).abs() < 1e-3, "{total}");
+}

@@ -1168,6 +1168,8 @@ pub struct Cache {
     /// massa e faces de cada corpo: vêm da forma exata, então sobrevivem à troca de qualidade
     props: HashMap<(Id, u64), (MassProps, u32)>,
     fills: HashMap<(Id, u64), Vec<[f32; 3]>>,
+    /// B493: regiões do sketch ou do domínio, pela geometria dos contornos
+    regioes: HashMap<(Id, u64), Vec<regioes_esboco::RegiaoViz>>,
     /// geometria de referência já avaliada: (assinatura, resultado) — só refaz o que mudou
     refs: HashMap<Id, (u64, Result<RefViz, String>)>,
     /// notas das referências guardadas em `refs`
@@ -1244,6 +1246,7 @@ impl Cache {
         self.meshes.retain(|k, _| vivas.contains(k));
         self.props.retain(|k, _| vivas.contains(k));
         self.fills.retain(|k, _| fills_vivos.contains(k));
+        self.regioes.retain(|k, _| fills_vivos.contains(k));
         let fills: usize = self.fills.values().map(|f| std::mem::size_of_val(f.as_slice())).sum();
         let mut total = fills + self.meshes.values().map(Mesh::bytes).sum::<usize>();
         if total <= teto {
@@ -8484,7 +8487,7 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             construction: vec![],
             points: vec![],
             fill: vec![],
-            regioes: regioes_esboco::para_exibir(fr, es),
+            regioes: regioes_esboco::com_memoria(cache, &mut fills_vivos, *id, fr, es),
             dof: es.report.dof,
             converged: es.report.converged,
             link_pts: es.link_pts.clone(),
@@ -8496,6 +8499,10 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             pt_ids: es.pts.iter().map(|(pid, q)| (*pid, to3d(fr, *q))).collect(),
             dominios: dominio_viz::de(fr, es),
         };
+        // o domínio também se reparte: a extrusão escolhe regiões dentro dele
+        for d in &mut v.dominios {
+            d.regioes = regioes_esboco::com_memoria(cache, &mut fills_vivos, d.feature, fr, &es.dominios[&d.feature]);
+        }
         // sombra: a face real (com furos internos) tesselada pelo kernel (com cache)
         if !es.loops.is_empty() {
             let key = (*id, hash_of(&[&format!("{:?}{:?}", es.loops, (fr.origin, fr.x, fr.normal))], 0));

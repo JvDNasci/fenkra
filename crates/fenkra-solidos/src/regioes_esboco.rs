@@ -98,6 +98,12 @@ fn ponto_interno(face: &Shape, frame: &Frame) -> Option<[f64; 2]> {
     Some([geo3d::dot(d, frame.x), geo3d::dot(d, fenkra_kernel::cross(frame.normal, frame.x))])
 }
 
+/// As caixas envolventes não se encostam: não há nada em comum.
+fn longe(a: &Shape, b: &Shape) -> bool {
+    let (Some((amin, amax)), Some((bmin, bmax))) = (a.bbox(), b.bbox()) else { return false };
+    (0..3).any(|i| amin[i] > bmax[i] || bmin[i] > amax[i])
+}
+
 /// Reparte os contornos fechados do esboço em regiões que não se sobrepõem.
 pub fn calcular(frame: &Frame, sk: &EvalSketch) -> Result<Vec<Regiao>, String> {
     let k = |e: KernelError| e.0;
@@ -110,6 +116,11 @@ pub fn calcular(frame: &Frame, sk: &EvalSketch) -> Result<Vec<Regiao>, String> {
         let mut resto = face.clone();
         let mut novas = vec![];
         for (r, dentro) in partes {
+            // furos espalhados numa chapa: sem este atalho seriam centenas de booleanas por recálculo
+            if longe(&r, &face) {
+                novas.push((r, dentro));
+                continue;
+            }
             let comum = pedacos(&r.boolean(&face, Bool::Common).map_err(k)?);
             if comum.is_empty() {
                 novas.push((r, dentro));
@@ -175,7 +186,7 @@ pub fn achar(regioes: &[Regiao], frame: &Frame, escolha: &RegiaoEsboco) -> Optio
 }
 
 /// Regiões para a tela: só quando há o que escolher (dois contornos ou mais).
-pub fn para_exibir(frame: &Frame, sk: &EvalSketch) -> Vec<RegiaoViz> {
+fn para_exibir(frame: &Frame, sk: &EvalSketch) -> Vec<RegiaoViz> {
     if sk.loops.len() < 2 {
         return vec![];
     }
@@ -190,6 +201,19 @@ pub fn para_exibir(frame: &Frame, sk: &EvalSketch) -> Vec<RegiaoViz> {
             Some(RegiaoViz { id: r.id, area: r.area, triangulos, contorno })
         })
         .collect()
+}
+
+/// [`para_exibir`] guardado no cache: só refaz quando os contornos, o plano ou as curvas mudam.
+/// A chave leva "regiões" para não se confundir com a da sombra do mesmo sketch.
+pub(crate) fn com_memoria(cache: &mut Cache, vivos: &mut std::collections::HashSet<(Id, u64)>, id: Id, frame: &Frame, sk: &EvalSketch) -> Vec<RegiaoViz> {
+    if sk.loops.len() < 2 {
+        return vec![];
+    }
+    let mut curvas: Vec<u64> = sk.curves.keys().filter(|c| !sk.cons.contains(c)).map(|c| c.0).collect();
+    curvas.sort_unstable();
+    let chave = (id, hash_of(&[&format!("regiões{:?}{:?}{curvas:?}", sk.loops, (frame.origin, frame.x, frame.normal))], 0));
+    vivos.insert(chave);
+    cache.regioes.entry(chave).or_insert_with(|| para_exibir(frame, sk)).clone()
 }
 
 impl Ctx<'_> {
