@@ -307,6 +307,8 @@ impl Sessao {
                 .flat_map(|w| w.faces.iter().take(w.split).copied())
                 .collect()
         };
+        // a ponta presa por uma ligação (placa de base, emenda...) já tem a solda dela
+        let ligadas: Vec<(Id, usize, bool)> = fenkra_solidos::ligacoes::juntas_com_ligacao(&doc).into_iter().flat_map(|(_, a, b)| [Some(a), b].into_iter().flatten()).map(|r| (r.membro, r.trecho as usize, r.fim)).collect();
         let soldada = |p: V3, u: V3, alcance: f64, raio: f64| {
             ja.iter().any(|x| {
                 let d = sub(*x, p);
@@ -325,7 +327,7 @@ impl Sessao {
                 }
                 let (p, u) = if a.start[2] < a.end[2] { (a.start, [0., 0., 1.]) } else { (a.end, [0., 0., 1.]) };
                 let p = a.no_centro(p);
-                if soldada(p, u, 105., raio) {
+                if ligadas.contains(&(*ida, a.line, a.start[2] > a.end[2])) || soldada(p, u, 105., raio) {
                     puladas += 1;
                     continue;
                 }
@@ -334,7 +336,7 @@ impl Sessao {
                 itens.push((format!("Solda do pé {}", itens.len() + 1), lados.to_vec(), soma(p, a.x, a.w / 2. + 8.)));
                 continue;
             }
-            for (p, u) in [(a.start, a.z), (a.end, [-a.z[0], -a.z[1], -a.z[2]])] {
+            for (fim, p, u) in [(false, a.start, a.z), (true, a.end, [-a.z[0], -a.z[1], -a.z[2]])] {
                 // o apoio em cujo eixo a ponta cai; no canto, o pilar antes da viga (que para na face dele)
                 let apoios = qb.iter().filter(|(idb, b)| {
                     let d = sub(b.end, b.start);
@@ -361,7 +363,7 @@ impl Sessao {
                 let folga = ((meia + dot(sub(no_apoio, a.no_centro(p)), n)) / un).max(0.);
                 // o cordão fica onde a seção está, não na linha guia (ancoragem pelo topo, por exemplo)
                 let pc = a.no_centro(p);
-                if soldada(pc, u, folga + a.w.max(a.h) + 45., raio) {
+                if ligadas.contains(&(*ida, a.line, fim)) || soldada(pc, u, folga + a.w.max(a.h) + 45., raio) {
                     puladas += 1;
                     continue;
                 }
@@ -783,6 +785,8 @@ fn membros_aparados(doc: &Document) -> Vec<(Id, fenkra_kernel::Shape, V3, V3)> {
     let mut cortados: HashMap<Id, Option<fenkra_kernel::Shape>> = HashMap::new();
     fenkra_solidos::structural_members(doc)
         .iter()
+        // cordões e fixadores encostam por natureza: aqui só entram barras e chapas
+        .filter(|m| !matches!(m.kind, fenkra_solidos::StructItem::Weld | fenkra_solidos::StructItem::Fixador))
         .filter_map(|m| {
             let mut s = no_mundo(&m.shape, &m.frame)?;
             if let Some(c) = cortados.entry(m.feature).or_insert_with(|| so_com_os_cortes(doc, m.feature)) {
@@ -796,5 +800,6 @@ fn membros_aparados(doc: &Document) -> Vec<(Id, fenkra_kernel::Shape, V3, V3)> {
 
 /// Onde está cada trecho: serve para conferir que toda barra prevista existe e toca o que deve.
 pub(super) fn caixas_dos_membros(doc: &Document) -> Vec<Value> {
-    membros_aparados(doc).into_iter().map(|(f, _, lo, hi)| json!({ "nome": doc.name_of(f), "min": lo.map(r6), "max": hi.map(r6) })).collect()
+    let barras: std::collections::HashSet<Id> = doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::StructMember(_))).map(|f| f.id).collect();
+    membros_aparados(doc).into_iter().filter(|(f, ..)| barras.contains(f)).map(|(f, _, lo, hi)| json!({ "nome": doc.name_of(f), "min": lo.map(r6), "max": hi.map(r6) })).collect()
 }
