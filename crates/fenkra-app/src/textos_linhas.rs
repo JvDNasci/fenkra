@@ -2,6 +2,8 @@
 //! Traduções das linhas do 3D (B599).
 
 pub static TEXTOS: &[(&str, &str)] = &[
+    ("Acabamento pronto", "Ready-made finish"),
+    ("Ajusta de uma vez a luz, a sombra, o reflexo e as linhas.", "Sets light, shadow, reflection and lines at once."),
     ("Vale para as linhas sem espessura própria, na tela e na exportação.", "Applies to lines without their own weight, on screen and on export."),
     ("Fino (0,35 / 0,18)", "Thin (0.35 / 0.18)"),
     ("Médio (0,5 / 0,25)", "Medium (0.5 / 0.25)"),
