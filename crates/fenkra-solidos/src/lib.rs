@@ -39,6 +39,7 @@ mod pinos_aneis_tests;
 pub mod perfis_catalogo_gerdau;
 pub mod perfis_catalogo_tubos;
 pub mod st_cantos;
+pub mod st_coletor;
 pub mod st_limite;
 pub mod st_encaixe;
 pub mod st_encaixe_doc;

@@ -349,6 +349,8 @@ pub struct App {
     hover_now: std::cell::Cell<Option<Id>>,
     /// multisseleção na árvore (Ctrl soma/tira, Shift faixa) e a ordem das linhas desenhadas
     pub multi: std::cell::RefCell<Vec<Id>>,
+    /// B490: linhas destacadas e multiedição do coletor de membros
+    pub(crate) coletor: crate::st_coletor_ui::Estado,
     tree_order: std::cell::RefCell<Vec<Id>>,
     multi_anchor: std::cell::Cell<Option<Id>>,
     last_order: std::cell::RefCell<Vec<Id>>,
@@ -538,6 +540,7 @@ impl App {
             hover_item: None,
             hover_now: std::cell::Cell::new(None),
             multi: Default::default(),
+            coletor: Default::default(),
             tree_order: Default::default(),
             multi_anchor: std::cell::Cell::new(None),
             last_order: Default::default(),
@@ -1339,6 +1342,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         self.open.modified = open.modified;
         self.open.ramo = open.ramo;
         self.hist = hist;
+    }
+
+    /// A próxima mudança do documento entra no desfazer como passo próprio, sem juntar na rajada.
+    pub(crate) fn novo_passo_de_desfazer(&mut self) {
+        self.last_edit = f64::NEG_INFINITY;
     }
 
     /// Há o que desfazer no documento aberto?
@@ -3329,11 +3337,6 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             // único e a peça segue laranja até o próximo comando
             crate::selecao::limpar_ao_concluir(&mut self.sel, &mut self.multi.borrow_mut(), &mut self.picks, s.id);
             self.open.doc.hide_consumed(s.id);
-            // membro com várias linhas: um comando por linha (cantos preservados entre eles)
-            let parts = self.open.doc.split_struct_member(s.id);
-            if parts.len() > 1 {
-                self.toast(format!("{} membros separados (um por linha)", parts.len()), false);
-            }
             // concluir sempre atualiza (também no modo manual); a rosca modelada só vira sulco aqui (B351)
             if self.needs_recompute() || self.open.doc.feature(s.id).is_some_and(|f| fenkra_solidos::rosca_furo::modelada(&f.kind) || fenkra_solidos::previa_leve::cobre(&f.kind)) {
                 self.request_recompute();
@@ -5207,6 +5210,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     let resp = self.row_label(ui, c.id, &c.name, sel == Sel::Collector(c.id), txt, &mut actions);
                     // B446: soltar no corpo move o comando para ele, ou diz por que não
                     crate::arvore_soltura_ui::ligar(ui, &resp, &doc, crate::arvore_soltura_ui::Alvo::Corpo(c.id), &mut actions);
+                    crate::st_coletor_ui::alvo(ui, &resp, &doc, None, &mut actions);
                     if resp.clicked() {
                         new_sel = Some(Sel::Collector(c.id));
                     }
@@ -5943,13 +5947,14 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         let pai = doc.pai_na_arvore(f.id);
         let inputs: Vec<Id> = if is_sketch { vec![] } else { Document::refs_of(&f.kind).into_iter().filter(|x| Some(*x) != pai && (doc.reference(*x).is_some() || doc.feature(*x).is_some_and(|g| matches!(g.kind, FeatureKind::Sketch(_))))).collect() };
         let filhos = doc.filhos_na_arvore(f.id);
+        let coletor = crate::st_coletor_ui::coletor(doc, f.id);
         let open_key = ui.make_persistent_id(("entradas", f.id.0));
-        let mut open: bool = ui.ctx().data(|m| m.get_temp(open_key)).unwrap_or(!filhos.is_empty());
+        let mut open: bool = ui.ctx().data(|m| m.get_temp(open_key)).unwrap_or(coletor || !filhos.is_empty());
         crate::tree_ui::marca(ui);
         let mut tronco = 0.;
         let resp = ui
             .horizontal(|ui| {
-                if !inputs.is_empty() || !filhos.is_empty() {
+                if coletor || !inputs.is_empty() || !filhos.is_empty() {
                     let dica = if filhos.is_empty() { tr("entradas do comando") } else { tr("recursos gerados e entradas (arraste um recurso para o nó do corpo para tirá-lo daqui, ou para esta linha para pô-lo de volta)") };
                     let c = crate::tree_ui::caixa(ui, open).on_hover_text(dica);
                     tronco = c.rect.center().x;
@@ -5980,6 +5985,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         // B504: soltar sobre um comando põe o arrastado logo depois dele (no corpo e na pasta dele), com
         // a linha de inserção como prévia; o que a dependência proíbe é recusado com o motivo
         crate::arvore_soltura_ui::ligar(ui, &resp, doc, crate::arvore_soltura_ui::Alvo::Depois(f.id), actions);
+        crate::st_coletor_ui::alvo(ui, &resp, doc, Some(f.id), actions);
         let resp = match st.and_then(|s| s.message()) {
             Some(m) => resp.on_hover_text(m),
             None => resp,
@@ -5989,6 +5995,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         resp.context_menu(|ui| {
             ui.label(RichText::new(&f.name).strong());
+            crate::st_coletor_ui::menu(ui, doc, f.id, &self.multi.borrow(), actions);
             if !free && ui.button(tr("Definir como objeto em trabalho")).clicked() {
                 actions.push(TreeAction::ObjetoTrabalho(f.id));
                 ui.close();
@@ -6095,6 +6102,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         });
         if open {
             crate::tree_ui::sublista(ui, tronco, |ui| {
+                crate::st_coletor_ui::nos(self, ui, doc, f.id, actions);
                 for x in &inputs {
                     let name = doc.name_of(*x);
                     crate::tree_ui::marca(ui);
@@ -6159,6 +6167,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 Err(e) => self.toast(crate::arvore_soltura_ui::motivo(&e), true),
             },
             TreeAction::SolturaRecusada(m) => self.toast(m, true),
+            TreeAction::Coletor(a) => self.acao_coletor(a),
             TreeAction::Move(id, to) => {
                 // contêiner ordenado continua em bloco (B59)
                 if let Err(e) = d.reordenar_comando(id, to) {
@@ -8240,6 +8249,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     crate::asm_simbolos::overlay(self, ui, rect, &cam);
                     crate::asm_ui::gizmo(self, ui, rect, &cam);
                 } else {
+                    crate::st_coletor_ui::realce(self, ui, rect, &cam);
                     crate::handles::overlay(self, ui, rect, cam);
                 }
             }
@@ -8628,6 +8638,8 @@ fn eye(ui: &mut egui::Ui, hidden: bool) -> bool {
 pub(crate) enum TreeAction {
     /// B446: item arrastado solto num alvo que aceita (pasta, corpo, parâmetro, grupo)
     Soltar(Id, crate::arvore_soltura_ui::Alvo),
+    /// B490: destacar, soltar, incorporar e multiedição de membros
+    Coletor(crate::st_coletor_ui::Acao),
     /// B446: soltura recusada; o texto é o motivo, já traduzido
     SolturaRecusada(String),
     ObjetoTrabalho(Id),
