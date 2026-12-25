@@ -8,7 +8,7 @@
 //! limite quando o sketch muda.
 
 use crate::sketch_ui::Tool;
-use fenkra_core::sketch::{spline_eval, spline_tangents, Curve, Kind, SkCurve};
+use fenkra_core::sketch::{Curve, Kind, SkCurve};
 use fenkra_core::{Id, SketchData};
 use std::collections::HashSet;
 use std::f64::consts::TAU;
@@ -161,11 +161,9 @@ pub fn traco(sk: &SketchData, id: Id) -> Option<Traco> {
             let v = gira(a1 - a0);
             Traco::Arco { c: pc, r: dist(ps, pc), a0, varre: if v < 1e-12 { TAU } else { v } }
         }
-        // pelos nós, não por `spline_uv`: com tangente própria ela já devolve a curva amostrada, e as
-        // tangentes, que são uma por nó, cairiam nas primeiras amostras. Fica a Hermite do solver: aparar
-        // e estender gravam tangentes próprias nesse modelo para manter a forma (B559: a spline sem
-        // tangente desenhada é a do kernel, que esse modelo de parâmetro uniforme não reproduz exato)
-        Curve::Spline { pts } => Traco::poli(spline_eval(&pts.iter().map(|q| sk.pos(*q)).collect::<Vec<_>>(), &sk.own_tangents(id), POR_TRECHO)),
+        // a mesma curva que a tela desenha e o kernel recebe, com `POR_TRECHO` amostras por vão (B573:
+        // medir por outra curva punha o corte até 1 mm fora do que se via)
+        Curve::Spline { .. } => Traco::poli(sk.spline_pelos_nos(id, POR_TRECHO)),
         Curve::Ellipse { c, major, minor, t0, t1, .. } => Traco::poli(fenkra_core::projecao::elipse_amostras(sk.pos(*c), *major, *minor, *t0, *t1)),
         Curve::Point { .. } => return None,
     })
@@ -341,38 +339,22 @@ fn troca_geom(sk: &mut SketchData, curva: Id, geom: Curve) {
     }
 }
 
-/// A linha passa a ter estas pontas: a cota de comprimento antiga não vale mais.
+/// A linha passa a ter estas pontas. O que falava do tamanho dela (cota, igualdade, ponto no meio) não
+/// vale mais; o que fala da direção continua.
 fn troca_linha(sk: &mut SketchData, linha: Id, a: Id, b: Id) {
     troca_geom(sk, linha, Curve::Line { a, b });
-    sk.constraints.retain(|k| !matches!(k.kind, Kind::Length(l, _) if l == linha));
+    sk.constraints.retain(|k| !match k.kind {
+        Kind::Length(l, _) | Kind::Midpoint(_, l) => l == linha,
+        Kind::Equal(x, y) => x == linha || y == linha,
+        _ => false,
+    });
 }
 
 /// Ponto novo no corte, preso à curva que cortou: a ponta segue o limite quando ele se mexe.
-/// Spline não tem equação de ponto sobre a curva no solver: lá a ponta fica só na posição.
 fn ponto_no_corte(sk: &mut SketchData, al: &mut impl FnMut() -> Id, c: Corte) -> Id {
     let id = sk.add_point(al, c.p[0], c.p[1]);
-    if !matches!(sk.curve(c.por).map(|x| &x.geom), Some(Curve::Spline { .. })) {
-        sk.add_constraint(al, Kind::PointOnCurve(id, c.por));
-    }
+    sk.add_constraint(al, Kind::PointOnCurve(id, c.por));
     id
-}
-
-/// A curva nova herda da antiga as relações de direção: um trecho de linha horizontal segue horizontal.
-fn herda_direcao(sk: &mut SketchData, al: &mut impl FnMut() -> Id, de: Id, para: Id) {
-    let novas: Vec<Kind> = sk
-        .constraints
-        .iter()
-        .filter_map(|k| match k.kind {
-            Kind::Horizontal(l) if l == de => Some(Kind::Horizontal(para)),
-            Kind::Vertical(l) if l == de => Some(Kind::Vertical(para)),
-            Kind::Parallel(a, b) if a == de || b == de => Some(Kind::Parallel(para, if a == de { b } else { a })),
-            Kind::Perpendicular(a, b) if a == de || b == de => Some(Kind::Perpendicular(para, if a == de { b } else { a })),
-            _ => None,
-        })
-        .collect();
-    for k in novas {
-        sk.add_constraint(al, k);
-    }
 }
 
 /// Apara o trecho sob o cursor. É sempre o trecho do `plano_aparar`.
@@ -395,7 +377,9 @@ pub fn aparar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, curso
             let (n1, n2) = (ponto_no_corte(sk, al, c1), ponto_no_corte(sk, al, c2));
             troca_linha(sk, curva, a, n1);
             let nova = sk.add_curve(al, Curve::Line { a: n2, b }, construction);
-            herda_direcao(sk, al, curva, nova);
+            // os dois pedaços seguem na mesma reta, com a direção e as cotas que ela tinha
+            sk.add_constraint(al, Kind::Colinear(curva, nova));
+            sk.herda_dominio(curva, &[nova]);
         }
         (Curve::Arc { c, s, .. }, Some(k), None) => {
             let n = ponto_no_corte(sk, al, k);
@@ -411,6 +395,7 @@ pub fn aparar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, curso
             let nova = sk.add_curve(al, Curve::Arc { c, s: n2, e }, construction);
             // o raio do arco é implícito: os dois trechos seguem no mesmo círculo
             sk.add_constraint(al, Kind::Equal(curva, nova));
+            sk.herda_dominio(curva, &[nova]);
         }
         // o círculo vira o arco que sobra, do fim do trecho que sai até o começo dele
         (Curve::Circle { c, .. }, Some(k1), Some(k2)) => {
@@ -429,7 +414,8 @@ pub fn aparar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, curso
 /// cortado ao meio: a tangente é uma por ponto e o pedaço menor pediria outra escala.
 fn aparar_spline(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, pts: &[Id], construction: bool, antes: Option<Corte>, depois: Option<Corte>) {
     let uv: Vec<P> = pts.iter().map(|q| sk.pos(*q)).collect();
-    let m = spline_tangents(&uv, &sk.own_tangents(curva));
+    let m = sk.tangentes_da_spline(curva);
+    let contatos = contatos_da_spline(sk, curva);
     let Some(t @ Traco::Poli { .. }) = traco(sk, curva) else { return };
     let Traco::Poli { acum, .. } = &t else { return };
     let total = acum.last().copied().unwrap_or(1.).max(1e-12);
@@ -465,18 +451,47 @@ fn aparar_spline(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, pt
         v.insert(0, (ponto_no_corte(sk, al, c), tan));
         pedacos.push(v);
     }
+    let mut feitas: Vec<Id> = vec![];
     for (i, p) in pedacos.into_iter().enumerate() {
         let ids: Vec<Id> = p.iter().map(|x| x.0).collect();
         let alvo = if i == 0 {
             troca_geom(sk, curva, Curve::Spline { pts: ids });
             curva
         } else {
-            sk.add_curve(al, Curve::Spline { pts: ids }, construction)
+            let nova = sk.add_curve(al, Curve::Spline { pts: ids }, construction);
+            sk.herda_dominio(curva, &[nova]);
+            nova
         };
         for (id, tan) in p {
             sk.set_spline_tangent(alvo, id, Some(tan));
         }
+        feitas.push(alvo);
     }
+    // a tangência vale no ponto comum às duas curvas: ela vai com o pedaço que ficou com ele, e sai se
+    // o ponto foi embora com o trecho aparado
+    for (id, outra) in contatos {
+        match feitas.iter().find(|s| sk.spline_contact(**s, outra).is_some()) {
+            Some(s) => {
+                if let Some(k) = sk.constraints.iter_mut().find(|k| k.id == id) {
+                    k.kind = Kind::Tangent(*s, outra);
+                }
+            }
+            None => sk.constraints.retain(|k| k.id != id),
+        }
+    }
+}
+
+/// Tangências da spline num ponto comum: a restrição e a outra curva.
+fn contatos_da_spline(sk: &SketchData, curva: Id) -> Vec<(Id, Id)> {
+    sk.constraints
+        .iter()
+        .filter_map(|k| match k.kind {
+            Kind::Tangent(a, b) if a == curva => Some((k.id, b)),
+            Kind::Tangent(a, b) if b == curva => Some((k.id, a)),
+            _ => None,
+        })
+        .filter(|(_, outra)| sk.spline_contact(curva, *outra).is_some())
+        .collect()
 }
 
 /// O que o estender vai fazer na ponta perto do cursor.
@@ -527,7 +542,7 @@ pub fn plano_estender(sk: &SketchData, curva: Id, cursor: P) -> Result<PlanoEste
             if ini == fim {
                 return Err("spline fechada não tem ponta para estender");
             }
-            let m = spline_tangents(&pts.iter().map(|q| sk.pos(*q)).collect::<Vec<_>>(), &sk.own_tangents(curva));
+            let m = sk.tangentes_da_spline(curva);
             // segue reta na direção em que a curva chega à ponta: é o que mantém a tangência nela
             let ultima = dist(cursor, sk.pos(fim)) < dist(cursor, sk.pos(ini));
             let (ponta, d) = if ultima { (fim, m[m.len() - 1]) } else { (ini, [-m[0][0], -m[0][1]]) };
@@ -570,7 +585,7 @@ pub fn estender(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, cur
 /// destino e volta, mesmo com tudo sobre a mesma reta. Só extensão curta chega a esse limite.
 fn estender_spline(sk: &mut SketchData, curva: Id, pts: &[Id], ponta: Id, novo: Id) {
     let uv: Vec<P> = pts.iter().map(|q| sk.pos(*q)).collect();
-    let m = spline_tangents(&uv, &sk.own_tangents(curva));
+    let m = sk.tangentes_da_spline(curva);
     let ultima = pts.last() == Some(&ponta);
     let i = if ultima { pts.len() - 1 } else { 0 };
     let corda = dist(uv[i], sk.pos(novo));
@@ -725,9 +740,11 @@ mod testes {
         assert_eq!(sk.curves.len(), 4);
         // as pontas novas seguem as verticais, e os dois trechos continuam horizontais
         assert_eq!(sk.constraints.iter().filter(|k| matches!(k.kind, Kind::PointOnCurve(_, c) if c == v1 || c == v2)).count(), 2);
-        assert_eq!(sk.constraints.iter().filter(|k| matches!(k.kind, Kind::Horizontal(_))).count(), 2);
+        // os dois na mesma reta: a horizontal de um vale para o outro
+        assert_eq!(sk.constraints.iter().filter(|k| matches!(k.kind, Kind::Colinear(x, _) if x == h)).count(), 1);
         let rel = sk.solve(&HashMap::new(), &[]);
-        assert!(rel.failing.is_empty());
+        // 4 graus de cada vertical e 3 da reta horizontal (altura e as duas pontas de fora)
+        assert!(rel.failing.is_empty() && rel.redundant == 0 && rel.dof == 11, "{rel:?}");
     }
 
     /// B551 (aceite): arrastar sobre três trechos corta os três numa mudança só. O cursor passa várias
@@ -869,6 +886,66 @@ mod testes {
     }
 
     #[test]
+    fn a_curva_medida_e_a_curva_desenhada() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let (s, _) = spline(&mut sk, &mut al);
+        let t = traco(&sk, s).unwrap();
+        // y = 5 − (x − 10)²/20, conferida nas amostras
+        let Traco::Poli { pts, .. } = &t else { panic!() };
+        assert_eq!(pts.len(), 2 * POR_TRECHO + 1);
+        assert!(pts.iter().all(|q| (q[1] - (5. - (q[0] - 10.).powi(2) / 20.)).abs() < 1e-9));
+    }
+
+    #[test]
+    fn linha_aparada_na_spline_segue_a_curva() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let (s, pts) = spline(&mut sk, &mut al);
+        let v = linha(&mut sk, &mut al, [5., -20.], [5., 20.]);
+        aparar(&mut sk, &mut al, v, [5., 15.]).unwrap();
+        assert!(sk.constraints.iter().any(|k| matches!(k.kind, Kind::PointOnCurve(_, c) if c == s)));
+        // o meio da spline sobe para 10: y = 10 − (x − 10)²/10, e a ponta aparada vai com ela
+        sk.point_mut(pts[1]).unwrap().y = 10.;
+        assert!(sk.solve(&HashMap::new(), &pts).converged);
+        let q = traco(&sk, v).unwrap().em(1.);
+        assert!((q[1] - (10. - (q[0] - 10.).powi(2) / 10.)).abs() < 1e-6, "{q:?}");
+    }
+
+    #[test]
+    fn aparar_tira_o_que_falava_do_tamanho_e_o_dominio_segue_inteiro() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let h = linha(&mut sk, &mut al, [-20., 0.], [20., 0.]);
+        let igual = linha(&mut sk, &mut al, [-20., 30.], [20., 30.]);
+        let m = sk.add_point(&mut al, 0., 0.);
+        sk.add_curve(&mut al, Curve::Point { p: m }, true);
+        sk.add_constraint(&mut al, Kind::Equal(h, igual));
+        sk.add_constraint(&mut al, Kind::Midpoint(m, h));
+        sk.add_constraint(&mut al, Kind::Parallel(h, igual));
+        let d = sk.add_dominio(&mut al, &[h]).unwrap();
+        for x in [-5., 5.] {
+            linha(&mut sk, &mut al, [x, -9.], [x, 9.]);
+        }
+        aparar(&mut sk, &mut al, h, [1., 0.]).unwrap();
+        assert!(!sk.constraints.iter().any(|k| matches!(k.kind, Kind::Equal(..) | Kind::Midpoint(..))));
+        assert!(sk.constraints.iter().any(|k| matches!(k.kind, Kind::Parallel(..))));
+        assert_eq!(sk.dominio(d).unwrap().curvas.len(), 2, "os dois pedaços ficam no domínio");
+    }
+
+    #[test]
+    fn tangencia_da_spline_sai_com_o_ponto_de_contato() {
+        for (cursor, fica) in [([19., 0.], false), ([1., 0.], true)] {
+            let (mut sk, mut al) = (SketchData::default(), ids());
+            let (s, pts) = spline(&mut sk, &mut al);
+            let fora = sk.add_point(&mut al, 40., -10.);
+            let l = sk.add_curve(&mut al, Curve::Line { a: pts[2], b: fora }, false);
+            sk.add_constraint(&mut al, Kind::Tangent(s, l));
+            linha(&mut sk, &mut al, [5., -20.], [5., 20.]);
+            linha(&mut sk, &mut al, [15., -20.], [15., 20.]);
+            aparar(&mut sk, &mut al, s, cursor).unwrap();
+            assert_eq!(sk.constraints.iter().any(|k| matches!(k.kind, Kind::Tangent(..))), fica, "{cursor:?}");
+        }
+    }
+
+    #[test]
     fn spline_cortada_em_dois_pontos_vira_duas() {
         let (mut sk, mut al) = (SketchData::default(), ids());
         let pts: Vec<Id> = [[-20., 0.], [0., 4.], [20., 0.]].map(|q| sk.add_point(&mut al, q[0], q[1])).to_vec();
@@ -929,8 +1006,9 @@ mod testes {
         let (mut sk, mut al) = (SketchData::default(), ids());
         let (s, pts) = spline(&mut sk, &mut al);
         let antes = traco(&sk, s).unwrap();
-        let m = spline_tangents(&pts.iter().map(|q| sk.pos(*q)).collect::<Vec<_>>(), &sk.own_tangents(s));
-        let d = m[2];
+        // a curva desenhada é a parábola y = 5 − (x − 10)²/20: chega à ponta com inclinação −1
+        let d = sk.tangentes_da_spline(s)[2];
+        assert!(perto(d, [10., -10.]), "{d:?}");
         // parede vertical no caminho da ponta final
         let w = linha(&mut sk, &mut al, [40., -60.], [40., 60.]);
         let p = plano_estender(&sk, s, [19., 0.]).unwrap();

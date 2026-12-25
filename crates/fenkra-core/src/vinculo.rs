@@ -139,7 +139,8 @@ fn perde_sentido(k: &Kind, antes: &Curve, agora: &Curve) -> bool {
     }
     let redonda = |g: &Curve| matches!(g, Curve::Circle { .. } | Curve::Arc { .. });
     match k {
-        Kind::PointOnCurve(..) => !matches!(agora, Curve::Line { .. } | Curve::Circle { .. } | Curve::Arc { .. }),
+        // toda curva segura um ponto; só o ponto isolado não tem onde
+        Kind::PointOnCurve(..) => matches!(agora, Curve::Point { .. }),
         Kind::Radius(..) | Kind::Diameter(..) | Kind::Concentric(..) | Kind::Equal(..) | Kind::Tangent(..) => !(redonda(antes) && redonda(agora)),
         _ => true,
     }

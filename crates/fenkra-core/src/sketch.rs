@@ -1027,8 +1027,15 @@ impl SketchData {
                     swap(e)
                 }
                 Curve::Point { p } => swap(p),
-                Curve::Spline { pts } => pts.iter_mut().for_each(swap),
+                Curve::Spline { pts } => {
+                    pts.iter_mut().for_each(swap);
+                    pts.dedup();
+                }
             }
+        }
+        // a alça da spline é do ponto: juntar a ponta dela não pode apagar a tangente
+        for t in &mut self.spline_tan {
+            swap(&mut t.point);
         }
         for p in &mut self.padroes {
             if let crate::sketch_padrao::TipoPadrao::Circular { centro, .. } = &mut p.tipo {
@@ -1059,8 +1066,36 @@ impl SketchData {
         }
         self.points.retain(|p| p.id != from);
         // remove curvas degeneradas (linha com os dois extremos iguais)
-        self.curves.retain(|c| !matches!(c.geom, Curve::Line { a, b } if a == b));
+        self.curves.retain(|c| match &c.geom {
+            Curve::Line { a, b } => a != b,
+            Curve::Spline { pts } => pts.len() >= 2,
+            _ => true,
+        });
+        self.tira_repetidas_de(into);
         self.prune_constraints();
+    }
+
+    /// Depois de uma junção, o que ligava os dois pontos passa a ligar o ponto a ele mesmo: não diz mais
+    /// nada, ou pede o impossível (distância 10 até si próprio). O mesmo vale para o ponto que virou
+    /// ponta da linha em que estava preso.
+    fn tira_repetidas_de(&mut self, p: Id) {
+        for i in 0..self.constraints.len() {
+            // o par simétrico que virou um ponto só fica em cima da linha
+            if let Kind::Symmetric(a, b, l) = self.constraints[i].kind {
+                if a == p && b == p {
+                    self.constraints[i].kind = Kind::PointOnCurve(p, l);
+                }
+            }
+        }
+        let curvas = &self.curves;
+        let da_curva = |c: Id| curvas.iter().find(|k| k.id == c).is_some_and(|k| Self::curve_points(&k.geom).contains(&p) && !matches!(k.geom, Curve::Circle { .. }));
+        // o centro do arco é ponto dele, mas não está em cima dele
+        let centro = |c: Id| matches!(curvas.iter().find(|k| k.id == c).map(|k| &k.geom), Some(Curve::Arc { c: o, .. } | Curve::Ellipse { c: o, .. }) if *o == p);
+        self.constraints.retain(|k| match k.kind {
+            Kind::Coincident(a, b) | Kind::HorizontalPts(a, b) | Kind::VerticalPts(a, b) | Kind::Distance(a, b, _) | Kind::DistanceX(a, b, _) | Kind::DistanceY(a, b, _) => a != b,
+            Kind::PointOnCurve(q, c) | Kind::Midpoint(q, c) | Kind::PointLineDistance(q, c, _) => q != p || !da_curva(c) || centro(c),
+            _ => true,
+        });
     }
 
     /// Todas as expressões: as das cotas e as dos padrões.
@@ -1266,8 +1301,12 @@ impl Sys<'_> {
             let Curve::Ellipse { c, .. } = self.sk.curve(curve)?.geom else { return None };
             return Some((self.p(x, c), t.vetor(u), t.vetor(v)));
         }
-        let e = self.sk.elipses.iter().find(|e| e.curva == curve)?;
-        let Curve::Ellipse { c, .. } = self.sk.curve(curve)?.geom else { return None };
+        let Curve::Ellipse { c, major, minor, .. } = self.sk.curve(curve)?.geom else { return None };
+        let Some(e) = self.sk.elipses.iter().find(|e| e.curva == curve) else {
+            // B573: a elipse trazida de fora não tem eixos no esboço; a forma dela é a guardada
+            let a = len2(major).max(1e-12);
+            return Some((self.p(x, c), major, [-major[1] / a * minor, major[0] / a * minor]));
+        };
         let meio = |l| self.line(x, l).map(|(a, b)| [(b[0] - a[0]) / 2., (b[1] - a[1]) / 2.]);
         Some((self.p(x, c), meio(e.maior)?, meio(e.menor)?))
     }
@@ -1321,7 +1360,12 @@ impl Sys<'_> {
             Eq::K(k, v) => match k {
                 Kind::Coincident(a, b) | Kind::Concentric(a, b) => {
                     let (pa, pb) = match k {
-                        Kind::Concentric(..) => (self.center(x, *a).unwrap_or_default(), self.center(x, *b).unwrap_or_default()),
+                        Kind::Concentric(..) => {
+                            // sem centro nos dois não há o que igualar (antes o outro ia para a origem)
+                            let centro = |c: Id| self.center(x, c).or_else(|| self.elipse(x, c).map(|e| e.0));
+                            let (Some(a), Some(b)) = (centro(*a), centro(*b)) else { return };
+                            (a, b)
+                        }
                         _ => (self.p(x, *a), self.p(x, *b)),
                     };
                     out.push(pa[0] - pb[0]);
@@ -1356,7 +1400,9 @@ impl Sys<'_> {
                 }
                 Kind::Equal(c1, c2) => match (ln(*c1), ln(*c2)) {
                     (Some((a, b)), Some((c, d))) => out.push(len2(sub(b, a)) - len2(sub(d, c))),
-                    _ => out.push(self.radius(x, *c1) - self.radius(x, *c2)),
+                    // linha com círculo não se compara: igualar zerava o raio
+                    (None, None) => out.push(self.radius(x, *c1) - self.radius(x, *c2)),
+                    _ => {}
                 },
                 Kind::Tangent(c1, c2) => {
                     let (l, el) = if ln(*c1).is_some() { (*c1, *c2) } else { (*c2, *c1) };
@@ -1431,6 +1477,16 @@ impl Sys<'_> {
                     let q = self.p(x, *p);
                     if let Some((ctr, u, v)) = self.elipse(x, *c) {
                         out.push(crate::sketch_elipse::fora_da_elipse(q, ctr, u, v));
+                        return;
+                    }
+                    if let Some(Curve::Spline { pts }) = self.sk.curve(*c).map(|k| &k.geom) {
+                        // o ponto que já é nó da spline está nela por construção
+                        if !pts.contains(p) {
+                            let nos: Vec<[f64; 2]> = pts.iter().map(|n| self.p(x, *n)).collect();
+                            if let Some(h) = self.sk.hermite_da_spline(*c, &nos) {
+                                out.push(crate::sketch_sobre::fora_da_spline(&h, q));
+                            }
+                        }
                         return;
                     }
                     match (ln(*c), self.center(x, *c)) {
@@ -1840,9 +1896,11 @@ impl SketchData {
             let v = vals.get(&c.id).copied().unwrap_or(0.);
             eqs.push((c.id, Eq::K(c.kind.clone(), if c.kind.has_side() { v.abs() } else { v })));
         }
+        let espelhados = self.arcos_espelhados();
         for c in &self.curves {
-            // a cópia de um arco já nasce com os dois raios iguais, porque o original os tem
-            if let (Curve::Arc { c: ctr, s, e }, false) = (&c.geom, der.curvas.contains_key(&c.id)) {
+            // a cópia de um arco (de padrão ou de espelho) já nasce com os dois raios iguais, porque o
+            // original os tem
+            if let (Curve::Arc { c: ctr, s, e }, false) = (&c.geom, der.curvas.contains_key(&c.id) || espelhados.contains(&c.id)) {
                 eqs.push((c.id, Eq::ArcRadius(*ctr, *s, *e)));
             }
         }
@@ -2049,53 +2107,8 @@ impl SketchData {
     }
 
     fn percursos(&self) -> (Vec<(Vec<Seg>, Vec<Id>)>, Vec<Vec<Seg>>) {
-        // une pontos ligados por restrição de coincidência
-        let mut parent: HashMap<Id, Id> = HashMap::new();
-        fn find(p: &mut HashMap<Id, Id>, x: Id) -> Id {
-            let mut r = x;
-            while let Some(&q) = p.get(&r) {
-                if q == r {
-                    break;
-                }
-                r = q;
-            }
-            r
-        }
-        for c in &self.constraints {
-            if let Kind::Coincident(a, b) = c.kind {
-                let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
-                if ra != rb {
-                    parent.insert(ra, rb);
-                }
-            }
-        }
-        // pontas no mesmo lugar (snap sem restrição, spline desenhada até a ponta de uma linha)
-        // também se unem: o perfil fecha pela geometria
-        let ends: Vec<Id> = self
-            .curves
-            .iter()
-            .filter(|c| !c.construction)
-            .flat_map(|c| match &c.geom {
-                Curve::Line { a, b } => vec![*a, *b],
-                Curve::Arc { s, e, .. } => vec![*s, *e],
-                Curve::Spline { pts } if pts.len() >= 2 => vec![pts[0], pts[pts.len() - 1]],
-                Curve::Ellipse { c, s, e, .. } if s != c => vec![*s, *e],
-                _ => vec![],
-            })
-            .collect();
-        let scale = ends.iter().map(|p| self.pos(*p)).fold(0f64, |m, q| m.max(q[0].abs()).max(q[1].abs())).max(1.);
-        let tol = scale * 1e-7 + 1e-9;
-        for i in 0..ends.len() {
-            for j in i + 1..ends.len() {
-                let (a, b) = (self.pos(ends[i]), self.pos(ends[j]));
-                if (a[0] - b[0]).abs() <= tol && (a[1] - b[1]).abs() <= tol {
-                    let (ra, rb) = (find(&mut parent, ends[i]), find(&mut parent, ends[j]));
-                    if ra != rb {
-                        parent.insert(ra, rb);
-                    }
-                }
-            }
-        }
+        let (parent, _) = self.pontas_unidas();
+        let find = |x: Id| crate::sketch_sobre::raiz(&parent, x);
         let mut loops = vec![];
         // arestas: (extremo1, extremo2, segmento, curva)
         let mut edges: Vec<(Id, Id, Seg, Id)> = vec![];
@@ -2103,23 +2116,23 @@ impl SketchData {
             if let Curve::Spline { pts } = &c.geom {
                 if pts.len() >= 2 {
                     let v: Vec<[f64; 2]> = self.spline_uv(c.id);
-                    edges.push((find(&mut parent, pts[0]), find(&mut parent, pts[pts.len() - 1]), Seg::Spline(v), c.id));
+                    edges.push((find(pts[0]), find(pts[pts.len() - 1]), Seg::Spline(v), c.id));
                 }
                 continue;
             }
             match c.geom {
                 Curve::Circle { c: ctr, r } => loops.push((vec![Seg::Circle(self.pos(ctr), r)], vec![c.id])),
-                Curve::Line { a, b } => edges.push((find(&mut parent, a), find(&mut parent, b), Seg::Line(self.pos(a), self.pos(b)), c.id)),
+                Curve::Line { a, b } => edges.push((find(a), find(b), Seg::Line(self.pos(a), self.pos(b)), c.id)),
                 Curve::Arc { c: ctr, s, e } => {
                     let (pc, ps, pe) = (self.pos(ctr), self.pos(s), self.pos(e));
-                    edges.push((find(&mut parent, s), find(&mut parent, e), Seg::Arc(ps, Self::arc_mid(pc, ps, pe), pe), c.id));
+                    edges.push((find(s), find(e), Seg::Arc(ps, Self::arc_mid(pc, ps, pe), pe), c.id));
                 }
                 Curve::Ellipse { c: ctr, s, e, major, minor, t0, t1 } => {
                     let seg = Seg::Ellipse(self.pos(ctr), major, minor, t0, t1);
                     if s == ctr {
                         loops.push((vec![seg], vec![c.id]));
                     } else {
-                        edges.push((find(&mut parent, s), find(&mut parent, e), seg, c.id));
+                        edges.push((find(s), find(e), seg, c.id));
                     }
                 }
                 Curve::Point { .. } | Curve::Spline { .. } => {}
