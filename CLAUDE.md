@@ -54,11 +54,11 @@ Cada bancada tem um especialista em `.claude/agents` e diretrizes em `.claude/sk
 
 O backlog nasce em `scripts/benchmark/backlog.py`, que gera `docs/backlog/`; não edite os gerados à
 mão. Para executar qualquer trabalho, siga a skill `fenkra-fluxo`: ela escolhe os especialistas e orça
-custo, tempo e consumo da sessão e da semana antes de começar. Reportes de bugs ficam no cofre JV (`F:\Obsidian JV\JV\Fenkra\Reportes`).
+custo, tempo e consumo da sessão e da semana antes de começar. Reportes de bugs ficam no cofre JV (`E:\Migrado-do-F\Obsidian JV\JV\Fenkra\Reportes`).
 
 ## Ao terminar um comando do CAD
 
 Sempre que criar ou mudar o comportamento de um comando, escreva o material simples em
-`F:\Obsidian Maestro\Maestro\Projetos\Fenkra\Comandos\<Comando>.md`, usando `Templates/Comando.md`.
+`E:\Migrado-do-F\Obsidian Maestro\Maestro\Projetos\Fenkra\Comandos\<Comando>.md`, usando `Templates/Comando.md`.
 Ele explica em linguagem simples, para a pessoa ganhar familiaridade, o que o comando faz e como
 funciona no kernel. Cite o caminho na resposta final.

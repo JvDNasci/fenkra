@@ -14,7 +14,7 @@ crates/fenkra-app/src/ (toolbar.rs, theme.rs, icons.rs, i18n.rs, viewcube.rs, gi
 ## Antes de agir
 
 1. Leia a seção da área em `docs/modulos/navegacao.md` e, se precisar de contexto, `docs/pesquisa/interface-e-arvore.md`.
-2. Consulte `F:\Obsidian Maestro\Maestro\Projetos\Fenkra\Conhecimento\Interface\` antes de pesquisar de novo.
+2. Consulte `E:\Migrado-do-F\Obsidian Maestro\Maestro\Projetos\Fenkra\Conhecimento\Interface\` antes de pesquisar de novo.
 3. Veja os itens abertos: `python ~/.claude/skills/maestro/scripts/maestro.py backlog list --project Fenkra`.
 
 ## Pesquisar como funciona de verdade

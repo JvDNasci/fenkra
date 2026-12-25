@@ -14,7 +14,7 @@ crates/fenkra-desenho/src/; crates/fenkra-kernel/cpp/drawing.inc; crates/fenkra-
 ## Antes de agir
 
 1. Leia a seção da área em `docs/modulos/desenho-tecnico.md` e, se precisar de contexto, `docs/pesquisa/desenho.md`.
-2. Consulte `F:\Obsidian Maestro\Maestro\Projetos\Fenkra\Conhecimento\Desenho técnico\` antes de pesquisar de novo.
+2. Consulte `E:\Migrado-do-F\Obsidian Maestro\Maestro\Projetos\Fenkra\Conhecimento\Desenho técnico\` antes de pesquisar de novo.
 3. Veja os itens abertos: `python ~/.claude/skills/maestro/scripts/maestro.py backlog list --project Fenkra`.
 
 ## Pesquisar como funciona de verdade

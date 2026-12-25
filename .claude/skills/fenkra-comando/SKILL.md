@@ -99,7 +99,7 @@ antigo que você tocar migra o pedaço que tocou, sem deixar dois jeitos no mesm
 
 ### 8. Material e registro
 
-- [ ] Nota do comando em `F:\Obsidian Maestro\Maestro\Projetos\Fenkra\Comandos\<Comando>.md`, com
+- [ ] Nota do comando em `E:\Migrado-do-F\Obsidian Maestro\Maestro\Projetos\Fenkra\Comandos\<Comando>.md`, com
       `Templates/Comando.md`, em linguagem simples: o que faz e como funciona no kernel. Caminho na resposta.
 - [ ] Mapa da bancada em `docs/arquitetura/comandos/` e grafo atualizados se entradas, motor ou saídas
       mudaram (ou peça ao agente `arquiteto`).
