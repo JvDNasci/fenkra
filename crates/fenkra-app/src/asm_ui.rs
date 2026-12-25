@@ -2880,18 +2880,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let mut bar: Option<u8> = None;
     if let (Some(s), Some((icon, kind, name, chip))) = (sel, item_info(st, sel)) {
         // barra do comando, como nos outros módulos
-        egui::Frame::NONE.fill(ui.visuals().faint_bg_color).inner_margin(6.).corner_radius(6.).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if ui.add(egui::Button::new(RichText::new(tr("✔ Concluir")).strong()).min_size(egui::vec2(100., 28.))).on_hover_text(tr("Enter")).clicked() {
-                    bar = Some(0);
-                }
-                if ui.add(egui::Button::new(tr("✖ Cancelar")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Esc")).clicked() {
-                    bar = Some(1);
-                }
-                if ui.add(egui::Button::new(tr("🗑 Excluir")).min_size(egui::vec2(80., 28.))).on_hover_text(tr("Del")).clicked() {
-                    bar = Some(2);
-                }
-            });
+        bar = crate::barra_comando::desenhar(ui, true, false).map(|a| match a {
+            crate::barra_comando::Acao::Cancelar => 1,
+            crate::barra_comando::Acao::Excluir => 2,
+            _ => 0,
         });
         if !ui.ctx().text_edit_focused() {
             ui.input(|i| {

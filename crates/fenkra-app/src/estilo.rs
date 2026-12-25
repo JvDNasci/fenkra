@@ -205,7 +205,7 @@ impl Paleta {
 
     /// Espessura do contorno: o mouse em cima é sempre mais fino que o escolhido.
     pub fn largura(&self, e: Estado, o: Entidade) -> f32 {
-        let l = match (o, e) {
+        let l: f32 = match (o, e) {
             (Entidade::Face, Estado::Mouse) => 1.5,
             (Entidade::Face, _) => 2.,
             (Entidade::Aresta, Estado::Mouse) => 2.,

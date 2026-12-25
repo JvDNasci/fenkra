@@ -10,7 +10,7 @@
 //! ângulo de início conta a partir de uma referência: automática (direção X do mundo, projetada no
 //! plano do furo) ou uma linha, aresta ou eixo escolhido.
 
-use crate::editor::{check, section, Vars};
+use crate::editor::{check, Vars};
 use crate::i18n::tr;
 use eframe::egui::{self, RichText};
 use fenkra_core::*;
@@ -71,7 +71,12 @@ fn profundidade_automatica(h: &Hole, vars: &Vars) -> Option<f64> {
 /// "Entrada e fim" da rosca modelada de um furo. `com_boca`: o furo tem rebaixo ou escareado (a
 /// entrada já é a boca larga, então o chanfro de entrada não se aplica).
 pub(crate) fn entrada_e_fim(ui: &mut egui::Ui, doc: &Document, h: &mut Hole, vars: &Vars, seed: &crate::geo_ui::Seed, com_boca: bool) {
-    section(ui, "Entrada e fim");
+    // B601: opção rara, recolhida; abre sozinha quando a peça já a usa
+    let usado = [&h.extra.thread_chamfer, &h.extra.thread_top_gap, &h.extra.thread_relief, &h.extra.thread_depth, &h.extra.thread_start_angle].iter().any(|v| !matches!(v.trim(), "" | "0")) || h.extra.thread_start_ref.is_some();
+    egui::CollapsingHeader::new(tr("Entrada e fim")).id_salt("furo_entrada_fim").default_open(usado).show(ui, |ui| entrada_e_fim_campos(ui, doc, h, vars, seed, com_boca));
+}
+
+fn entrada_e_fim_campos(ui: &mut egui::Ui, doc: &Document, h: &mut Hole, vars: &Vars, seed: &crate::geo_ui::Seed, com_boca: bool) {
     // compatível com arquivos antigos: a folga no fundo era sempre em passos
     let mut un_fundo = h.extra.thread_relief_unit.unwrap_or(UnidadeMedida::Passos);
     if !com_boca {

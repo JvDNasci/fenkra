@@ -4018,9 +4018,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
     // ---------- status
     let (txt, col) = status_line(&edit.report);
-    painter.text(rect.center_top() + egui::vec2(0., 26.), egui::Align2::CENTER_TOP, format!("✏ {} · {txt}", tr("Editando sketch")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), col);
     let tool_name = tr(tool.info().2);
-    painter.text(rect.center_top() + egui::vec2(0., 44.), egui::Align2::CENTER_TOP, format!("{}: {tool_name} · {}", tr("Ferramenta"), tr("Esc cancela o passo atual")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), col.gamma_multiply(0.8));
+    let dica = format!("✏ {} · {txt} · {}: {tool_name} · {}", tr("Editando sketch"), tr("Ferramenta"), tr("Esc cancela o passo atual"));
+    crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, dica, Some(col));
 
     edit.keyboard_busy = ui.ctx().egui_wants_keyboard_input();
 

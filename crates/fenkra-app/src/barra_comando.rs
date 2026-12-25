@@ -37,7 +37,7 @@ pub fn botao_principal(ui: &mut egui::Ui, texto: String, largura: f32) -> egui::
     ui.add(egui::Button::new(RichText::new(texto).strong().color(cor(t))).fill(cor(f)).min_size(egui::vec2(largura, 28.)))
 }
 
-fn discreto(ui: &mut egui::Ui, texto: String, largura: f32) -> egui::Response {
+pub(crate) fn discreto(ui: &mut egui::Ui, texto: String, largura: f32) -> egui::Response {
     let s = Stroke::new(1., ui.visuals().widgets.noninteractive.fg_stroke.color.gamma_multiply(0.35));
     ui.add(egui::Button::new(texto).fill(Color32::TRANSPARENT).stroke(s).min_size(egui::vec2(largura, 28.)))
 }
