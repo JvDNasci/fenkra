@@ -37,7 +37,7 @@ fn dxf_de_prova() -> String {
     let nota = d.alloc();
     d.notes.push(Note { id: nota, sheet: folha, kind: NoteKind::Text, pos: [70., 140.], text: "CHAPA 3 mm".into(), size: 5., ..Default::default() });
     let mut m = fenkra_desenho::source::Models::new(None);
-    fenkra_desenho::export::dxf(&fenkra_desenho::layout::sheet(&d, folha, &mut m))
+    fenkra_desenho::export::dxf(&fenkra_desenho::layout::sheet_impressa(&d, folha, &mut m))
 }
 
 impl App {

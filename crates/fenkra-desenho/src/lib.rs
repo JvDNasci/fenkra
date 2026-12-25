@@ -10,6 +10,9 @@
 pub mod alcas;
 pub mod automatico;
 pub mod baloes;
+pub mod camadas;
+pub mod camadas_desenho;
+pub mod carimbo;
 pub mod centros;
 pub mod conjunto;
 pub mod corte;
@@ -55,10 +58,41 @@ pub enum Format {
     AnsiC,
     AnsiD,
     AnsiE,
+    A5,
+    /// alongados (ISO 5457): o lado curto de um A3 ou A4 e várias vezes o outro
+    A3x3,
+    A3x4,
+    A4x3,
+    A4x4,
+    A4x5,
+    B0,
+    B1,
+    B2,
+    B3,
+    B4,
+    ArchA,
+    ArchB,
+    ArchC,
+    ArchD,
+    ArchE1,
+    ArchE,
+    /// tamanho próprio, em décimos de milímetro
+    Personalizado(u32, u32),
 }
 
 impl Format {
-    pub const ALL: [Format; 10] = [Format::A4, Format::A3, Format::A2, Format::A1, Format::A0, Format::AnsiA, Format::AnsiB, Format::AnsiC, Format::AnsiD, Format::AnsiE];
+    pub const ALL: [Format; 27] = [
+        Format::A5, Format::A4, Format::A3, Format::A2, Format::A1, Format::A0,
+        Format::A4x3, Format::A4x4, Format::A4x5, Format::A3x3, Format::A3x4,
+        Format::B4, Format::B3, Format::B2, Format::B1, Format::B0,
+        Format::AnsiA, Format::AnsiB, Format::AnsiC, Format::AnsiD, Format::AnsiE,
+        Format::ArchA, Format::ArchB, Format::ArchC, Format::ArchD, Format::ArchE1, Format::ArchE,
+    ];
+    /// Tamanho próprio a partir dos dois lados em mm (de 50 mm a 10 m).
+    pub fn personalizado(a: f64, b: f64) -> Format {
+        let d = |v: f64| (v.clamp(50., 10_000.) * 10.).round() as u32;
+        Format::Personalizado(d(a.max(b)), d(a.min(b)))
+    }
     /// (largura, altura) em paisagem, mm.
     pub fn size(self) -> V2 {
         match self {
@@ -72,6 +106,24 @@ impl Format {
             Format::AnsiC => [558.8, 431.8],
             Format::AnsiD => [863.6, 558.8],
             Format::AnsiE => [1117.6, 863.6],
+            Format::A5 => [210., 148.],
+            Format::A3x3 => [891., 420.],
+            Format::A3x4 => [1189., 420.],
+            Format::A4x3 => [630., 297.],
+            Format::A4x4 => [841., 297.],
+            Format::A4x5 => [1051., 297.],
+            Format::B0 => [1414., 1000.],
+            Format::B1 => [1000., 707.],
+            Format::B2 => [707., 500.],
+            Format::B3 => [500., 353.],
+            Format::B4 => [353., 250.],
+            Format::ArchA => [304.8, 228.6],
+            Format::ArchB => [457.2, 304.8],
+            Format::ArchC => [609.6, 457.2],
+            Format::ArchD => [914.4, 609.6],
+            Format::ArchE1 => [1066.8, 762.],
+            Format::ArchE => [1219.2, 914.4],
+            Format::Personalizado(a, b) => [a as f64 / 10., b as f64 / 10.],
         }
     }
     pub fn label(self) -> &'static str {
@@ -86,6 +138,24 @@ impl Format {
             Format::AnsiC => "ANSI C",
             Format::AnsiD => "ANSI D",
             Format::AnsiE => "ANSI E",
+            Format::A5 => "A5",
+            Format::A3x3 => "A3x3",
+            Format::A3x4 => "A3x4",
+            Format::A4x3 => "A4x3",
+            Format::A4x4 => "A4x4",
+            Format::A4x5 => "A4x5",
+            Format::B0 => "B0",
+            Format::B1 => "B1",
+            Format::B2 => "B2",
+            Format::B3 => "B3",
+            Format::B4 => "B4",
+            Format::ArchA => "ARCH A",
+            Format::ArchB => "ARCH B",
+            Format::ArchC => "ARCH C",
+            Format::ArchD => "ARCH D",
+            Format::ArchE1 => "ARCH E1",
+            Format::ArchE => "ARCH E",
+            Format::Personalizado(..) => "Próprio",
         }
     }
 }
@@ -333,6 +403,9 @@ pub struct View {
     /// contorno livre do detalhe (B106)
     #[serde(default)]
     pub detalhe: corte::DetalheOpcoes,
+    /// aparência por vista e por peça (B607)
+    #[serde(default, skip_serializing_if = "camadas_desenho::AparenciaVista::vazia")]
+    pub aparencia: camadas_desenho::AparenciaVista,
 }
 
 /// Padrão da hachura da face cortada.
@@ -659,6 +732,10 @@ pub enum TableKind {
     Welds,
     /// características do plano de inspeção (B117): vêm do próprio desenho
     Caracteristicas,
+    /// lista das soldas anotadas no desenho (B602)
+    Solda,
+    /// revisões do desenho (B602)
+    Revisoes,
 }
 
 impl TableKind {
@@ -670,6 +747,8 @@ impl TableKind {
             TableKind::CutList => "Lista de corte",
             TableKind::Welds => "Lista de solda",
             TableKind::Caracteristicas => "Características de inspeção",
+            TableKind::Solda => "Tabela de solda",
+            TableKind::Revisoes => "Tabela de revisões",
         }
     }
 }
@@ -784,6 +863,14 @@ pub struct Drawing {
     /// propriedades do próprio desenho (B512): completam os campos `{chave}` que a peça não tem
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub propriedades: Vec<(String, String)>,
+    /// camadas do desenho (B607); vazio = desenho sem camadas, como antes
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub camadas: Vec<camadas::Camada>,
+    /// objetos levados para outra camada
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub camada_do_item: Vec<(Id, String)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estados_camadas: Vec<camadas_desenho::EstadoCamadas>,
 }
 
 fn is_default_inspecao(o: &inspecao::OpcoesInspecao) -> bool {
@@ -817,6 +904,9 @@ impl Drawing {
             modelos: vec![],
             revisoes: vec![],
             propriedades: vec![],
+            camadas: vec![],
+            camada_do_item: vec![],
+            estados_camadas: vec![],
         };
         d.add_sheet(format);
         d
@@ -942,7 +1032,7 @@ impl Drawing {
             ViewKind::Schematic(_) => "Esquema cinemático".into(),
             ViewKind::Camera { .. } => "Vista da câmera".into(),
         };
-        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default() });
+        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default() });
         id
     }
 

@@ -35,6 +35,12 @@ pub struct ConfigTabela {
     /// tabela de furos: etiquetas A1, A2… nas vistas
     #[serde(default)]
     pub etiquetas: bool,
+    /// colunas que juntam linhas iguais numa só, somando a quantidade (B602)
+    #[serde(default)]
+    pub agrupar: Vec<String>,
+    /// colunas com total numa linha no fim
+    #[serde(default)]
+    pub somar: Vec<String>,
     /// linha crua em destaque (vinda do clique numa etiqueta); não é gravada
     #[serde(skip)]
     pub linha_sel: Option<usize>,
@@ -76,8 +82,80 @@ fn coluna_de_numero(h: &str) -> bool {
     matches!(h, "Item" | "Nº" | "Furo")
 }
 
+/// Soma as células que são números, com as casas e o separador que elas já usam. `None` se alguma
+/// célula preenchida não é número.
+fn soma<'a>(celulas: impl Iterator<Item = &'a str>) -> Option<String> {
+    let (mut total, mut casas, mut virgula, mut n) = (0., 0, false, 0);
+    for c in celulas {
+        let c = c.trim();
+        if c.is_empty() || c == "—" {
+            continue;
+        }
+        total += numero(c)?;
+        virgula |= c.contains(',');
+        casas = casas.max(c.split(['.', ',']).nth(1).map_or(0, str::len));
+        n += 1;
+    }
+    let s = format!("{total:.casas$}");
+    (n > 0).then(|| if virgula { s.replace('.', ",") } else { s })
+}
+
+/// Junta as linhas iguais nas colunas `por`: a quantidade soma, o que difere vira "—". Sem coluna de
+/// quantidade, ela nasce no fim. Devolve a tabela e a linha crua que representa cada grupo.
+fn agrupar(cru: &TableData, por: &[String], somar: &[String]) -> (TableData, Vec<usize>) {
+    let chaves: Vec<usize> = por.iter().filter_map(|n| cru.headers.iter().position(|h| h == n)).collect();
+    if chaves.is_empty() {
+        return (cru.clone(), (0..cru.rows.len()).collect());
+    }
+    let cel = |r: usize, c: usize| cru.rows[r].get(c).map(String::as_str).unwrap_or("");
+    let mut grupos: Vec<Vec<usize>> = vec![];
+    for r in 0..cru.rows.len() {
+        match grupos.iter_mut().find(|g| chaves.iter().all(|c| cel(g[0], *c) == cel(r, *c))) {
+            Some(g) => g.push(r),
+            None => grupos.push(vec![r]),
+        }
+    }
+    let mut headers = cru.headers.clone();
+    let tem_qtd = headers.iter().any(|h| h == "Qtd.");
+    if !tem_qtd {
+        headers.push("Qtd.".into());
+    }
+    let rows = grupos
+        .iter()
+        .enumerate()
+        .map(|(k, g)| {
+            let mut linha: Vec<String> = cru
+                .headers
+                .iter()
+                .enumerate()
+                .map(|(c, h)| {
+                    if c == 0 && coluna_de_numero(h) {
+                        return (k + 1).to_string();
+                    }
+                    if h == "Qtd." || h == "Barras" || somar.contains(h) {
+                        if let Some(s) = soma(g.iter().map(|r| cel(*r, c))) {
+                            return s;
+                        }
+                    }
+                    if g.iter().all(|r| cel(*r, c) == cel(g[0], c)) {
+                        cel(g[0], c).to_string()
+                    } else {
+                        "—".into()
+                    }
+                })
+                .collect();
+            if !tem_qtd {
+                linha.push(g.len().to_string());
+            }
+            linha
+        })
+        .collect();
+    (TableData { headers, rows }, grupos.iter().map(|g| g[0]).collect())
+}
+
 /// Aplica a configuração a uma tabela crua. `tipo` decide como renumerar (furos viram A1, A2…).
 pub fn aplicar(cru: &TableData, cfg: &ConfigTabela, tipo: &TableKind) -> TabelaFinal {
+    let (cru, base) = agrupar(cru, &cfg.agrupar, &cfg.somar);
     let todas = cru.headers.clone();
     // colunas: as pedidas que existem, na ordem pedida; nenhuma válida = todas
     let mut idx: Vec<usize> = cfg.colunas.iter().filter_map(|n| cru.headers.iter().position(|h| h == n)).collect();
@@ -121,7 +199,22 @@ pub fn aplicar(cru: &TableData, cfg: &ConfigTabela, tipo: &TableKind) -> TabelaF
                 .collect()
         })
         .collect();
-    TabelaFinal { data: TableData { headers, rows }, origem: ordem, todas }
+    let mut rows = rows;
+    let mut origem: Vec<usize> = ordem.iter().map(|i| base[*i]).collect();
+    if !rows.is_empty() && headers.iter().any(|h| cfg.somar.contains(h)) {
+        let total: Vec<String> = headers
+            .iter()
+            .enumerate()
+            .map(|(c, h)| match cfg.somar.contains(h).then(|| soma(rows.iter().map(|r| r[c].as_str()))).flatten() {
+                Some(s) => s,
+                None if c == 0 => "Total".into(),
+                None => String::new(),
+            })
+            .collect();
+        rows.push(total);
+        origem.push(usize::MAX);
+    }
+    TabelaFinal { data: TableData { headers, rows }, origem, todas }
 }
 
 /// Divide as linhas em blocos de no máximo `n` (0 = um bloco só).
@@ -247,6 +340,78 @@ pub fn alterna_ordem(cfg: &mut ConfigTabela, coluna: &str) {
     };
 }
 
+/// Extensão dos arquivos de estilo de tabela.
+pub const EXTENSAO_ESTILO: &str = "fktabela";
+
+/// Estilo de tabela guardado: as colunas, a ordem, o agrupamento, a soma e a divisão.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct EstiloTabela {
+    pub nome: String,
+    pub tipo: TableKind,
+    pub cfg: ConfigTabela,
+}
+
+impl EstiloTabela {
+    pub fn de(nome: &str, t: &Table) -> Self {
+        let cfg = ConfigTabela { vista_origem: None, linha_sel: None, ..t.cfg.clone() };
+        EstiloTabela { nome: nome.into(), tipo: t.kind.clone(), cfg }
+    }
+
+    /// Aplica numa tabela do mesmo tipo (a vista de origem dela fica).
+    pub fn aplicar(&self, t: &mut Table) -> bool {
+        if t.kind != self.tipo {
+            return false;
+        }
+        t.cfg = ConfigTabela { vista_origem: t.cfg.vista_origem, ..self.cfg.clone() };
+        true
+    }
+
+    pub fn gravar(&self, caminho: &std::path::Path) -> Result<(), String> {
+        let s = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        std::fs::write(caminho, s).map_err(|e| format!("{}: {e}", caminho.display()))
+    }
+
+    pub fn ler(caminho: &std::path::Path) -> Result<Self, String> {
+        let s = std::fs::read_to_string(caminho).map_err(|e| format!("{}: {e}", caminho.display()))?;
+        serde_json::from_str(&s).map_err(|e| format!("{}: {e}", caminho.display()))
+    }
+}
+
+/// Pasta dos estilos de tabela, ao lado da dos modelos de folha.
+pub fn pasta_estilos() -> Option<std::path::PathBuf> {
+    crate::modelo_folha::pasta_biblioteca().map(|p| p.with_file_name("estilos_tabela"))
+}
+
+/// Estilos gravados numa pasta, por nome. Arquivo que não abre fica de fora.
+pub fn listar_estilos(pasta: &std::path::Path) -> Vec<EstiloTabela> {
+    let Ok(rd) = std::fs::read_dir(pasta) else { return vec![] };
+    let mut out: Vec<EstiloTabela> = rd.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case(EXTENSAO_ESTILO))).filter_map(|p| EstiloTabela::ler(&p).ok()).collect();
+    out.sort_by_key(|e| e.nome.to_lowercase());
+    out
+}
+
+/// Tabelas que vêm do próprio desenho (B602): solda, pelos símbolos das vistas, e revisões.
+pub fn do_desenho(d: &Drawing, tipo: &TableKind) -> Option<TableData> {
+    let cab = |h: &[&str]| h.iter().map(|s| s.to_string()).collect();
+    match tipo {
+        TableKind::Solda => Some(TableData {
+            headers: cab(&["Nº", "Tipo", "Tamanho", "Comprimento", "Em volta", "Campo"]),
+            rows: d
+                .notes
+                .iter()
+                .filter_map(|n| n.weld.as_ref().map(|w| (n, w)))
+                .enumerate()
+                .map(|(i, (n, w))| {
+                    let sim = |v: bool| if v { "sim".to_string() } else { String::new() };
+                    vec![(i + 1).to_string(), w.kind.label().to_string(), n.text.clone(), w.extra.length.clone(), sim(w.all_around), sim(w.extra.field)]
+                })
+                .collect(),
+        }),
+        TableKind::Revisoes => Some(TableData { headers: cab(&["Rev", "Descrição", "Data", "Autor"]), rows: d.revisoes.iter().map(|r| vec![r.rev.clone(), r.descricao.clone(), r.data.clone(), r.autor.clone()]).collect() }),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,5 +477,49 @@ mod tests {
         assert_eq!(b.len(), 2);
         assert_eq!((b[0].len(), b[1].len()), (3, 1));
         assert_eq!(blocos(&f.data.rows, 0).len(), 1);
+    }
+
+    #[test]
+    fn agrupa_soma_e_o_estilo_vai_para_outra_tabela() {
+        let t = TableData {
+            headers: ["Item", "Perfil", "Comprimento", "Qtd."].map(String::from).to_vec(),
+            rows: [["1", "U100", "500,0", "2"], ["2", "L50", "300,5", "4"], ["3", "U100", "250,0", "1"]].iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect(),
+        };
+        let cfg = ConfigTabela { agrupar: vec!["Perfil".into()], somar: vec!["Qtd.".into()], ..Default::default() };
+        let f = aplicar(&t, &cfg, &TableKind::CutList);
+        // U100: 2 + 1 = 3 peças com comprimentos diferentes; L50: 4; total 7
+        assert_eq!(f.data.rows, [["1", "U100", "—", "3"], ["2", "L50", "300,5", "4"], ["Total", "", "", "7"]]);
+        assert_eq!(f.origem, [0, 1, usize::MAX]);
+        // soma com vírgula: 500,0 + 300,5 + 250,0 = 1050,5
+        let cfg = ConfigTabela { somar: vec!["Comprimento".into()], ..Default::default() };
+        assert_eq!(aplicar(&t, &cfg, &TableKind::CutList).data.rows[3][2], "1050,5");
+        // sem coluna de quantidade, ela nasce
+        let t2 = TableData { headers: vec!["Ø".into()], rows: vec![vec!["8".into()], vec!["8".into()]] };
+        let cfg2 = ConfigTabela { agrupar: vec!["Ø".into()], ..Default::default() };
+        assert_eq!(aplicar(&t2, &cfg2, &TableKind::Holes).data.rows, [["8", "2"]]);
+        // o estilo gravado volta e só serve ao mesmo tipo
+        let mut tab = Table { id: Id(1), sheet: Id(1), kind: TableKind::CutList, source: crate::Source { path: String::new(), display_state: String::new(), hidden: vec![] }, pos: [0., 0.], level: Default::default(), cfg: cfg.clone() };
+        let e = EstiloTabela::de("corte da oficina", &tab);
+        let p = std::env::temp_dir().join(format!("b602_{}.{EXTENSAO_ESTILO}", std::process::id()));
+        e.gravar(&p).unwrap();
+        assert_eq!(EstiloTabela::ler(&p).unwrap(), e);
+        std::fs::remove_file(&p).ok();
+        tab.cfg = Default::default();
+        assert!(e.aplicar(&mut tab) && tab.cfg == cfg);
+        tab.kind = TableKind::Holes;
+        assert!(!e.aplicar(&mut tab));
+    }
+
+    #[test]
+    fn solda_e_revisoes_saem_do_desenho() {
+        let mut d = Drawing::new("D", crate::Format::A3);
+        let sheet = d.sheets[0].id;
+        let id = d.alloc();
+        d.notes.push(crate::Note { id, sheet, kind: crate::NoteKind::Weld, text: "a4".into(), weld: Some(crate::DwgWeld { kind: fenkra_core::pmi::WeldKind::Filete, all_around: true, extra: Default::default() }), ..Default::default() });
+        d.revisoes.push(crate::modelo_folha::Revisao { rev: "B".into(), descricao: "furo".into(), data: "01/02/2026".into(), autor: "AA".into() });
+        let s = do_desenho(&d, &TableKind::Solda).unwrap();
+        assert_eq!(s.rows, [["1", fenkra_core::pmi::WeldKind::Filete.label(), "a4", "", "sim", ""]]);
+        assert_eq!(do_desenho(&d, &TableKind::Revisoes).unwrap().rows, [["B", "furo", "01/02/2026", "AA"]]);
+        assert!(do_desenho(&d, &TableKind::Bom).is_none());
     }
 }

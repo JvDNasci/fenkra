@@ -1273,6 +1273,12 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let _ = std::fs::write(&f, d.to_json());
             let mut dst = crate::dwg_ui::DwgState::new(d, Some(f));
             crate::dwg_ui::demo_ajustar(&mut dst);
+            // B602: carimbo importado de um DXF montado em código
+            // B607: `camadas` e `destaque`
+            if let Some(m) = std::env::var("FENKRA_DEMO_DWG").ok().filter(|m| m.starts_with("carimbo") || m == "camadas" || m == "destaque") {
+                crate::dwg_ui::demo_carimbo(&mut dst, &m);
+                demo_sel = None;
+            }
             dst.sel = demo_sel.or(dst.sel);
             app.dwg = Some(dst);
             app.settings.bench = crate::settings::Bench::Desenho;

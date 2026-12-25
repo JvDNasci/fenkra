@@ -300,7 +300,7 @@ fn janela_exportar(ctx: &egui::Context, st: &mut DwgState) -> Option<(String, bo
                 if ex.cache.as_ref().is_none_or(|c| c.0 != chave || c.1 != ex.previa) {
                     if let Some(sh) = st.d.sheets.get(ex.previa) {
                         let (sid, tam) = (sh.id, sh.size());
-                        let items = o.aplicar(&layout::sheet(&st.d, sid, &mut st.models));
+                        let items = o.aplicar(&layout::sheet_impressa(&st.d, sid, &mut st.models));
                         ex.cache = Some((chave, ex.previa, items, tam));
                     }
                 }

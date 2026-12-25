@@ -16,6 +16,9 @@ mod alcas;
 mod assistentes;
 mod baloes_ui;
 mod bloco_ui;
+mod carimbo_ui;
+mod camadas_ui;
+mod tabelas_prontas_ui;
 mod automatico_ui;
 mod centros_ui;
 mod cota_inteligente;
@@ -173,6 +176,10 @@ pub struct DwgState {
     pub esb: esboco_ui::Estado,
     /// bloco de título em edição (B512)
     pub bloco: bloco_ui::Estado,
+    /// carimbo importado em conferência (B602)
+    pub carimbo: carimbo_ui::Estado,
+    /// gerenciador de camadas (B607)
+    pub camadas: camadas_ui::Estado,
 }
 
 impl DwgState {
@@ -180,6 +187,7 @@ impl DwgState {
     pub fn conclude(&mut self) {
         esboco_ui::concluir(self);
         bloco_ui::concluir(self);
+        carimbo_ui::concluir(self);
         self.tool = None;
         self.clicks.clear();
         self.tool_view = None;
@@ -195,12 +203,12 @@ impl DwgState {
 
     /// Há um comando em andamento (ferramenta armada ou esboço em edição), e não só um item escolhido?
     pub fn em_comando(&self) -> bool {
-        self.tool.is_some() || self.esb.editando.is_some() || self.bloco.editando.is_some()
+        self.tool.is_some() || self.esb.editando.is_some() || self.bloco.editando.is_some() || self.carimbo.editando.is_some()
     }
 
     /// Algo aberto no painel (ferramenta, item selecionado ou propriedades)?
     pub fn active(&self) -> bool {
-        self.tool.is_some() || self.sel.is_some() || self.props_open || self.esb.editando.is_some() || self.bloco.editando.is_some()
+        self.tool.is_some() || self.sel.is_some() || self.props_open || self.esb.editando.is_some() || self.bloco.editando.is_some() || self.carimbo.editando.is_some()
     }
 
     pub fn new(d: Drawing, path: Option<PathBuf>) -> Self {
@@ -262,6 +270,8 @@ impl DwgState {
             ci: Default::default(),
             esb: Default::default(),
             bloco: Default::default(),
+            carimbo: Default::default(),
+            camadas: Default::default(),
         }
     }
 
@@ -338,6 +348,14 @@ pub fn ensure(app: &mut App) {
 /// `corte`, `detalhe` ou `projetada` seleciona a vista (mostra as alças; `arrastando` finge o arraste da vista de topo); `SIMBOLO` = `rug` ou
 /// `solda` cria e seleciona o símbolo (mostra o construtor); `DIALOGO` = `novo`, `exportar` abre o
 /// diálogo. Nada disso grava no disco.
+pub fn demo_carimbo(st: &mut DwgState, modo: &str) {
+    if modo.starts_with("carimbo") {
+        carimbo_ui::demo(st, modo);
+    } else {
+        camadas_ui::demo(st, modo);
+    }
+}
+
 pub fn demo_ajustar(st: &mut DwgState) {
     let alca = std::env::var("FENKRA_DEMO_DWG_ALCA").unwrap_or_default();
     let achar = |st: &DwgState, f: &dyn Fn(&ViewKind) -> bool| st.d.views.iter().find(|v| f(&v.kind)).map(|v| v.id);
@@ -711,6 +729,8 @@ pub fn keys(app: &mut App, ctx: &egui::Context, save_k: bool, undo: bool, redo: 
     }
     if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && bloco_ui::esc(st) {
         // Esc no editor de bloco: solta o arraste, depois conclui
+    } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && carimbo_ui::esc(st) {
+        // Esc na conferência do carimbo: solta o campo, depois conclui
     } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) && esboco_ui::esc(st) {
         // Esc dentro do esboço: passo, ferramenta e, por fim, a edição
     } else if !typing && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
@@ -721,7 +741,7 @@ pub fn keys(app: &mut App, ctx: &egui::Context, save_k: bool, undo: bool, redo: 
         st.loose = false;
         st.reassign = None;
     }
-    if del && st.bloco.editando.is_some() {
+    if del && (st.bloco.editando.is_some() || st.carimbo.editando.is_some()) {
         // no editor de bloco, Delete não apaga nada da folha
     } else if del && !typing && esboco_ui::apagar(st) {
         // Delete dentro do esboço apaga a seleção dele, não o esboço
@@ -820,6 +840,8 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
         if st.items.is_none() {
             let items = layout::sheet(&st.d, st.sheet, &mut st.models);
             st.boxes = layout::owner_boxes(&items);
+            // camada travada: aparece, mas não se escolhe (B607)
+            st.boxes.retain(|b| !fenkra_desenho::camadas_desenho::item_travado(&st.d, b.0));
             st.items = Some(items);
         }
         if st.states.is_empty() && !st.d.views.is_empty() {
@@ -834,7 +856,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
                 .min_by(|a, b| ((a.2[0] - a.1[0]) * (a.2[1] - a.1[1])).total_cmp(&((b.2[0] - b.1[0]) * (b.2[1] - b.1[1]))))
                 .map(|x| x.0)
         };
-        let hot = if st.tool.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() { mouse_mm.and_then(|p| pick(st, p)) } else { None };
+        let hot = if st.tool.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() && st.carimbo.editando.is_none() { mouse_mm.and_then(|p| pick(st, p)) } else { None };
         let bold_fam = if crate::pmi_draw::fonts().iter().any(|f| f == "Arial negrito") { egui::FontFamily::Name("Arial negrito".into()) } else { egui::FontFamily::Proportional };
         let active = st.cur();
         let is_dim = |id: Option<Id>| id.is_some_and(|i| st.d.dims.iter().any(|d| d.id == i));
@@ -982,7 +1004,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             }
         }
         // alças diretas da vista em foco (B250)
-        if st.tool.is_none() && st.reassign.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() {
+        if st.tool.is_none() && st.reassign.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() && st.carimbo.editando.is_none() {
             // numa camada acima das janelas flutuantes (painel de comando): uma alça sob o painel
             // continua visível e clicável em vez de ficar escondida atrás dele
             let ctx = ui.ctx().clone();
@@ -1027,6 +1049,8 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             reassign_pass(st, ui, &painter, rect, &resp, mouse_mm, &to_scr, target);
         } else if st.bloco.editando.is_some() {
             bloco_ui::tratar(ui, &painter, st, &resp, mouse_mm, &to_scr, &to_mm, z, rect);
+        } else if st.carimbo.editando.is_some() {
+            carimbo_ui::tratar(&painter, ui, st, &resp, mouse_mm, &to_scr);
         } else if st.esb.editando.is_some() {
             esboco_ui::tratar(ui, &painter, st, &resp, mouse_mm, &to_scr, z, rect, &snap);
         } else if st.tool == Some(c::ESBOCO) {
@@ -1244,7 +1268,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             }
             alcas::end_drag(st);
         }
-        if st.tool.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() {
+        if st.tool.is_none() && st.esb.editando.is_none() && st.bloco.editando.is_none() && st.carimbo.editando.is_none() {
             let item = st.ctx_item;
             resp.context_menu(|ui| ctx_menu(ui, st, item));
         }
@@ -2041,6 +2065,9 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     if bloco_ui::painel(ui, st) {
         return;
     }
+    if carimbo_ui::painel(ui, st) {
+        return;
+    }
     if esboco_ui::painel(ui, st) {
         return;
     }
@@ -2048,8 +2075,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         if centros_ui::painel(ui, st, id) {
             return;
         }
+        camadas_ui::camada_do_objeto(ui, &mut st.d, id);
         if st.d.views.iter().any(|v| v.id == id) {
             importar_ui::secao(ui, st, id);
+            camadas_ui::destaque(ui, st, id);
         }
         if let Some(v) = st.d.views.iter_mut().find(|v| v.id == id) {
             ui.heading(tr("Vista"));
@@ -2309,8 +2338,14 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                     t.source = s;
                 }
             }
+            let mut arrumar = false;
+            if aviso_pos.is_some() {
+                arrumar = ui.button(tr("Acomodar sem tocar no carimbo")).on_hover_text(tr("Troca a tabela de lado ou a divide em blocos")).clicked();
+            }
             tabelas_ui::aviso_de_posicao(ui, t, aviso_pos);
-            tabelas_ui::controles(ui, t, &tabela_pre.unwrap_or_default(), &vistas_folha);
+            let todas = tabela_pre.unwrap_or_default();
+            tabelas_ui::controles(ui, t, &todas, &vistas_folha);
+            tabelas_prontas_ui::juntar_e_guardar(ui, t, &todas);
             ui.separator();
             let mut csv = None;
             if ui.button(tr("Exportar CSV…")).clicked() {
@@ -2330,6 +2365,9 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             if ui.button(tr("🗑 Apagar tabela")).clicked() {
                 st.d.delete(id);
                 st.sel = None;
+            }
+            if arrumar && !tabelas_prontas_ui::acomodar(st, id) {
+                st.carimbo.aviso = Some((tr("A tabela não cabe na folha: divida em blocos ou use uma folha maior.").to_string(), true));
             }
             return;
         }
@@ -2354,6 +2392,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             crate::editor::check(ui, &mut sh.portrait, "Retrato");
             crate::editor::check(ui, &mut sh.zones, "Zoneamento");
         });
+        camadas_ui::formato_proprio(ui, &mut sh.format);
     }
     // modelos prontos (formato + orientação + legenda) e os modelos de folha do usuário (B512)
     let mut tpl = None;
@@ -2392,9 +2431,14 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         st.origin = None;
     }
     if ui.button(tr("✎ Editar bloco de título")).on_hover_text(tr("Monta o bloco de título com caixas, textos, campos ligados à peça, tabela de revisões e logotipo, e guarda como modelo de folha")).clicked() {
-        bloco_ui::abrir(st);
+        // a folha com carimbo importado reabre a conferência dele
+        if !carimbo_ui::abrir(st) {
+            bloco_ui::abrir(st);
+        }
         return;
     }
+    carimbo_ui::botao_importar(ui, st);
+    carimbo_ui::formato_sugerido(ui, st);
     ui.horizontal(|ui| {
         ui.label(tr("Texto das cotas (mm)"));
         { let __r = ui.add(crate::ui_ext::dv(&mut st.d.text_height).range(1.5..=10.).speed(0.1)); crate::ui_ext::wheel(ui, &__r, &mut st.d.text_height); __r };
@@ -2403,6 +2447,8 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         ui.label(tr("Casas decimais"));
         { let __r = ui.add(crate::ui_ext::dv(&mut st.d.decimals).range(0..=4)); crate::ui_ext::wheel(ui, &__r, &mut st.d.decimals); __r };
     });
+    tabelas_prontas_ui::prontas(ui, st);
+    camadas_ui::gerenciador(ui, st);
     inspecao_ui::props(ui, st);
     ui.separator();
     ui.label(RichText::new(tr("Origem das novas vistas e tabelas")).strong());

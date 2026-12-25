@@ -253,7 +253,7 @@ fn chave(i: &Item) -> String {
 /// Fenkra gravou de uma folha traz tudo isso, e sem tirar cada número de zona viraria uma nota.
 fn sem_a_moldura(des: &mut Desenho, d: &Drawing, folha: Id) -> usize {
     let mut m = fenkra_desenho::source::Models::new(None);
-    let base = fenkra_desenho::export::dxf(&fenkra_desenho::layout::sheet(d, folha, &mut m));
+    let base = fenkra_desenho::export::dxf(&fenkra_desenho::layout::sheet_impressa(d, folha, &mut m));
     let Ok(base) = fenkra_dxf::ler(base.as_bytes()) else { return 0 };
     if des.unidade.em_mm().unwrap_or(1.) != 1. {
         return 0;

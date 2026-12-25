@@ -112,14 +112,14 @@ pub fn salvar_com(d: &Drawing, m: &mut crate::source::Models, path: &str, o: &Op
     }
     let mut feitos = vec![];
     if lower.ends_with(".pdf") {
-        let pages: Vec<(V2, Vec<Item>)> = folhas.iter().map(|s| (s.size(), o.aplicar(&crate::layout::sheet(d, s.id, m)))).collect();
+        let pages: Vec<(V2, Vec<Item>)> = folhas.iter().map(|s| (s.size(), o.aplicar(&crate::layout::sheet_impressa(d, s.id, m)))).collect();
         std::fs::write(path, pdf(&pages)).map_err(|e| e.to_string())?;
         feitos.push(path.to_string());
     } else {
         let svg_fmt = lower.ends_with(".svg");
         let varias = folhas.len() > 1;
         for s in folhas {
-            let items = o.aplicar(&crate::layout::sheet(d, s.id, m));
+            let items = o.aplicar(&crate::layout::sheet_impressa(d, s.id, m));
             let alvo = if varias { nome_da_folha(path, &s.name) } else { path.to_string() };
             let txt = if svg_fmt { svg(&items, s.size()) } else { dxf(&items) };
             std::fs::write(&alvo, txt).map_err(|e| e.to_string())?;
@@ -136,14 +136,14 @@ mod tests {
     use crate::Format;
 
     fn linha(color: Option<[u8; 3]>) -> Item {
-        Item { owner: None, prim: Prim::Line { pts: vec![[0., 0.], [10., 0.]], style: Style::Visible }, color, width: None, bold: false, alert: false }
+        Item { owner: None, prim: Prim::Line { pts: vec![[0., 0.], [10., 0.]], style: Style::Visible }, color, width: None, bold: false, alert: false, camada: None }
     }
 
     #[test]
     fn preto_e_branco_zera_cores_e_descarta_sombreado_claro() {
-        let escuro = Item { owner: None, prim: Prim::Fill { pts: vec![[0., 0.], [1., 0.], [1., 1.]] }, color: Some([20, 20, 20]), width: None, bold: false, alert: false };
+        let escuro = Item { owner: None, prim: Prim::Fill { pts: vec![[0., 0.], [1., 0.], [1., 1.]] }, color: Some([20, 20, 20]), width: None, bold: false, alert: false, camada: None };
         let claro = Item { color: Some([230, 230, 230]), ..escuro.clone() };
-        let texto = Item { owner: None, prim: Prim::Text { pos: [0., 0.], text: "x".into(), size: 3., angle: 0., align: Align::Left }, color: Some([200, 0, 0]), width: None, bold: false, alert: false };
+        let texto = Item { owner: None, prim: Prim::Text { pos: [0., 0.], text: "x".into(), size: 3., angle: 0., align: Align::Left }, color: Some([200, 0, 0]), width: None, bold: false, alert: false, camada: None };
         let o = Opcoes { cores: Cores::PretoBranco, ..Default::default() };
         let r = o.aplicar(&[linha(Some([255, 0, 0])), escuro, claro, texto]);
         assert_eq!(r.len(), 3, "o sombreado claro some");

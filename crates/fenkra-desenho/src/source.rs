@@ -853,6 +853,9 @@ impl Models {
         if t.kind == TableKind::Caracteristicas {
             return crate::inspecao::tabela(d, self);
         }
+        if let Some(dados) = crate::tabela::do_desenho(d, &t.kind) {
+            return dados;
+        }
         let full = self.full(&t.source.path);
         let dir = full.parent().map(|p| p.to_path_buf());
         let num = |v: f64| d.num(v);
@@ -979,7 +982,7 @@ impl Models {
                     .collect(),
             },
             // tratado no começo: vem do desenho
-            (TableKind::Caracteristicas, Model::Part(_)) => TableData { headers: vec![], rows: vec![] },
+            (TableKind::Caracteristicas | TableKind::Solda | TableKind::Revisoes, Model::Part(_)) => TableData { headers: vec![], rows: vec![] },
             (k, Model::Asm(_)) => TableData { headers: vec![k.label().into()], rows: vec![vec!["escolha uma peça (esta tabela não vale para montagem)".into()]] },
         }
     }
@@ -990,6 +993,22 @@ impl Models {
             Model::Part(doc) => fenkra_solidos::hole_table(doc),
             Model::Asm(_) => vec![],
         }
+    }
+
+    /// Largura, profundidade e altura da caixa envolvente da origem (B602: formato sugerido).
+    pub fn dimensoes(&mut self, src: &Source) -> Option<V3> {
+        let (lo, hi) = self.load(src).shape.as_ref()?.bbox()?;
+        Some([hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]])
+    }
+
+    /// Componentes da montagem de origem (identidade e nome), lidos do arquivo, sem calcular peça.
+    pub fn componentes(&self, src: &Source) -> Vec<(u64, String)> {
+        use fenkra_montagem::{Assembly, NodeKind};
+        if !e_montagem(&src.path) {
+            return vec![];
+        }
+        let Some(a) = std::fs::read_to_string(self.full(&src.path)).ok().and_then(|t| Assembly::from_json(&t).ok()) else { return vec![] };
+        a.nodes.iter().filter(|n| matches!(n.kind, NodeKind::Part { .. } | NodeKind::SubAssembly { .. })).map(|n| (n.id.0, n.name.clone())).collect()
     }
 
     /// Propriedades da origem (para preencher a legenda).

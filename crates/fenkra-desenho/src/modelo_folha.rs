@@ -430,6 +430,9 @@ pub struct ModeloFolha {
     #[serde(default)]
     pub margens: Margens,
     pub bloco: BlocoTitulo,
+    /// carimbo ou folha importados de um DXF (B602); quando existe, vale no lugar do bloco
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub arte: Option<crate::carimbo::Arte>,
 }
 
 fn sim() -> bool {
@@ -445,7 +448,7 @@ struct Arquivo {
 
 impl ModeloFolha {
     pub fn novo(nome: &str, formato: Format, retrato: bool) -> Self {
-        ModeloFolha { uid: fenkra_core::formato::novo_uid(), nome: nome.into(), formato, retrato, zonas: true, margens: Margens::default(), bloco: BlocoTitulo::default() }
+        ModeloFolha { uid: fenkra_core::formato::novo_uid(), nome: nome.into(), formato, retrato, zonas: true, margens: Margens::default(), bloco: BlocoTitulo::default(), arte: None }
     }
 
     /// (largura, altura) da folha, mm.
@@ -464,8 +467,25 @@ impl ModeloFolha {
         [folha[0] - self.margens.direita - self.bloco.largura, self.margens.baixo]
     }
 
+    /// Caixa do carimbo na folha (o importado, quando há um).
     pub fn caixa_do_bloco(&self, folha: V2) -> Caixa {
-        self.bloco.caixa(self.origem_do_bloco(folha))
+        match &self.arte {
+            Some(a) => {
+                let o = self.origem_da_arte(folha);
+                let c = a.carimbo;
+                ([o[0] + c.0[0], o[1] + c.0[1]], [o[0] + c.1[0], o[1] + c.1[1]])
+            }
+            None => self.bloco.caixa(self.origem_do_bloco(folha)),
+        }
+    }
+
+    /// Canto inferior esquerdo do desenho importado: o da folha, quando ele é a folha inteira; senão
+    /// o carimbo encosta na moldura, embaixo à direita.
+    pub fn origem_da_arte(&self, folha: V2) -> V2 {
+        match &self.arte {
+            Some(a) if !a.inteira => [folha[0] - self.margens.direita - a.largura, self.margens.baixo],
+            _ => [0., 0.],
+        }
     }
 
     /// Área dentro da moldura numa folha de tamanho `folha`.
@@ -475,12 +495,14 @@ impl ModeloFolha {
     }
 
     pub fn to_json(&self) -> String {
-        serde_json::to_string_pretty(&Arquivo { fenkra_modelo_folha: 1, modelo: self.clone() }).unwrap_or_default()
+        // com desenho importado a versão sobe: um programa antigo recusa em vez de abrir sem o carimbo
+        let v = if self.arte.is_some() { 2 } else { 1 };
+        serde_json::to_string_pretty(&Arquivo { fenkra_modelo_folha: v, modelo: self.clone() }).unwrap_or_default()
     }
 
     pub fn from_json(s: &str) -> Result<Self, String> {
-        let a: Arquivo = serde_json::from_str(s).map_err(|e| e.to_string())?;
-        if a.fenkra_modelo_folha > 1 {
+        let a: Arquivo = serde_json::from_str(s).map_err(|e| format!("o arquivo de modelo de folha está estragado ou não é um .{EXTENSAO} ({e})"))?;
+        if a.fenkra_modelo_folha > 2 {
             return Err(format!("modelo de folha gravado por uma versão mais nova ({})", a.fenkra_modelo_folha));
         }
         Ok(a.modelo)
