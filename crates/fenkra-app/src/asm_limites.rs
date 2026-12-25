@@ -255,7 +255,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         st.solve();
     } else {
         // no arrasto só as posições; o resto (links, GDL) espera soltar
-        st.report = fenkra_montagem::solve::solve(&mut st.asm);
+        st.resolver();
         st.dirty = true;
     }
 }

@@ -309,6 +309,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             Family("asm_repeticao", vec![
                 it("asm_repeticao", "Repetição", "Repetição inteligente de componente", "Copia componentes numa direção dada por aresta, eixo ou face, em volta de um eixo ou pelos furos de uma peça. Mostra as cópias antes de aceitar.", Cmd(C::AsmPattern)),
                 it("asm_espelhar", "Espelhar", "Espelhar componente", "Clique na peça e numa face ou plano: a cópia fica do outro lado e segue a original. Peça simétrica usa o mesmo arquivo; sem simetria, nasce a peça oposta, ligada à original, e editar uma muda a outra.", Cmd(C::AsmMirror)),
+                it("asm_reusar", "Reusar padrão", "Reusar padrão de furos", "Escolha o parafuso já montado num furo: ele é montado nos outros furos do mesmo padrão, com as mesmas restrições. Arruela e porca escolhidas junto vão também.", Cmd(C::AsmReuse)),
             ]),
             One(it("asm_numerar", "Numerar", "Numeração automática", "Renumera os componentes em sequência, na ordem da árvore.", Cmd(C::AsmNumber))),
             One(it("asm_lista", "Lista de peças", "Lista de peças por nível", "Primeiro nível, só peças (todos os níveis) ou estruturada. Os números de item ficam fixos entre revisões e são os mesmos dos balões e da tabela do desenho.", Cmd(C::AsmBom))),
@@ -336,7 +337,10 @@ pub fn entries(g: Group) -> Vec<Entry> {
             ]),
         ],
         Group::Restricoes => vec![
-            One(it("rest_auto", "Automática", "Restrição automática", "Escolha dois elementos: o tipo mais lógico é aplicado (faces de frente = contato; eixos = coincidência…).", Cmd(C::AsmMate(crate::asm_ui::MateCmd::Auto)))),
+            Family("rest_auto", vec![
+                it("rest_rapida", "Rápida", "Restrição rápida", "Dois cliques e a restrição entra, sem confirmar: face com face encosta, eixo com eixo coincide. Continua até Esc; se o par conflita, o painel fica aberto com o motivo.", Cmd(C::AsmMate(crate::asm_ui::MateCmd::Rapida))),
+                it("rest_auto", "Automática", "Restrição automática", "Escolha dois elementos: o tipo mais lógico é aplicado (faces de frente = contato; eixos = coincidência…).", Cmd(C::AsmMate(crate::asm_ui::MateCmd::Auto))),
+            ]),
             Family("rest_tipo", vec![
                 it("rest_coincidencia", "Coincidência", "Coincidência", "Alinha eixos, junta pontos ou deixa faces coplanares (direta ou invertida).", Cmd(C::AsmMate(crate::asm_ui::MateCmd::Coincident))),
                 it("rest_contato", "Contato", "Contato", "Faces encostadas, de frente uma para a outra, sem folga.", Cmd(C::AsmMate(crate::asm_ui::MateCmd::Contact))),
@@ -355,7 +359,10 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("rest_fixar", "Fixar", "Fixar componente", "Tira todos os graus de liberdade: vira a referência global.", Cmd(C::AsmFix))),
             One(it("rest_conjunta", "Fixação conjunta", "Fixação conjunta", "As peças selecionadas passam a se mover como um corpo rígido.", Cmd(C::AsmRigid))),
             One(it("rest_alinhar", "Alinhar", "Alinhamento instantâneo", "Posiciona pelos dois elementos escolhidos sem guardar restrição (sem histórico).", Cmd(C::AsmMate(crate::asm_ui::MateCmd::AlignOnce)))),
-            One(it("rest_atualizar", "Atualizar", "Resolver restrições", "Recalcula as posições e atualiza os links de todas as peças, também nos subconjuntos.", Cmd(C::AsmSolve))),
+            Family("rest_atualizar", vec![
+                it("rest_atualizar", "Atualizar", "Resolver restrições", "Recalcula as posições e atualiza os links de todas as peças, também nos subconjuntos.", Cmd(C::AsmSolve)),
+                it("rest_sob_pedido", "Sob pedido", "Atualização sob pedido", "Liga ou desliga. Ligada, restrição nova ou mudada não move nenhuma peça: fica pendente na árvore até você usar Atualizar. Fica gravada na montagem.", Cmd(C::AsmDeferred)),
+            ]),
             One(it("rest_interferencia", "Interferências", "Verificar interferências", "Abre o painel de interferências: lista por volume, realce no 3D e pares ignorados, salvos na montagem.", Cmd(C::AsmInterf))),
         ],
         Group::Chapa => vec![

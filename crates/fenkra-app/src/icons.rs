@@ -160,7 +160,7 @@ modelos!(
     "abrir_projeto", "ajustar", "an_conexao", "an_curvatura", "an_desvio", "an_pente", "an_sombreado", "an_zebra", "aparencia", "arestas_comando",
     "arestas_selecionar", "arestas_todas", "asm_catalogo", "asm_engrenagens", "asm_fixadores", "asm_furo_pecas", "asm_grupo",
     "asm_inserir", "asm_link", "asm_lista", "asm_nova", "asm_numerar", "asm_peca_nova", "asm_recorte_peca",
-    "asm_repeticao", "asm_espelhar", "asm_sub_selecao", "asm_subconjunto", "asm_substituir", "bool_intersecao", "bool_subtrair",
+    "asm_repeticao", "asm_espelhar", "asm_reusar", "rest_rapida", "rest_sob_pedido", "asm_sub_selecao", "asm_subconjunto", "asm_substituir", "bool_intersecao", "bool_subtrair",
     "bool_unir", "canto", "casca", "chanfro", "chanfro_dist", "chanfro_dist_angulo", "chanfro_dist_dist",
     "circulo3d", "circulo3p", "coletor", "exibicao", "conexao", "config", "conica", "cont_g0", "cont_g1",
     "cont_g2", "cota_angulo", "cota_diametro", "cota_horizontal", "cota_raio", "cota_vertical",

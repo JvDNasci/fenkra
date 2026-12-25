@@ -101,7 +101,7 @@ fn arrastar(st: &mut AsmState, id: Id, r: &egui::Response, atual: f64, novo: imp
         let v = novo(v0);
         if (v - atual).abs() > 1e-9 && st.asm.definir_medida(id, v) {
             // no arrasto só as posições; o resto (links, GDL) espera soltar
-            st.report = solve::solve(&mut st.asm);
+            st.resolver();
             st.dirty = true;
         }
     }

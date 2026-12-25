@@ -32,6 +32,8 @@ pub struct Pendente {
     formulas: [String; 3],
     /// restrição do conflito apontada no painel: ela acende no 3D
     conflito_sob_mouse: Option<fenkra_core::Id>,
+    /// restrição rápida (B497): o par completo já grava, com o tipo que a geometria pedir
+    pub rapida: bool,
 }
 
 /// Quadros por segundo do Animar.
@@ -39,7 +41,7 @@ const QUADROS_POR_SEGUNDO: f64 = 24.;
 
 impl Pendente {
     pub(crate) fn novo(tipo: Tipo) -> Self {
-        Pendente { c: Comando::novo(tipo), picks: Default::default(), textos: Default::default(), resultado: None, resolvida: None, aviso: None, animacao: None, opcoes_animar: Default::default(), encaixe: Default::default(), formulas: ["0".into(), "0".into(), "0".into()], conflito_sob_mouse: None }
+        Pendente { c: Comando::novo(tipo), picks: Default::default(), textos: Default::default(), resultado: None, resolvida: None, aviso: None, animacao: None, opcoes_animar: Default::default(), encaixe: Default::default(), formulas: ["0".into(), "0".into(), "0".into()], conflito_sob_mouse: None, rapida: false }
     }
 
     /// Peças fora do lugar agora: as da prévia ou as do quadro do Animar.
@@ -71,7 +73,7 @@ const AUTOMATICA: u8 = 255;
 /// Modo do comando pedido pela barra.
 pub fn tipo_da_restricao(m: MateCmd) -> Tipo {
     match m {
-        MateCmd::Auto => Tipo::Automatica,
+        MateCmd::Auto | MateCmd::Rapida => Tipo::Automatica,
         MateCmd::AlignOnce => Tipo::Alinhar,
         m => m.kind().map(Tipo::Restricao).unwrap_or(Tipo::Automatica),
     }
@@ -108,6 +110,32 @@ pub fn abrir(app: &mut App, tipo: Tipo) {
         receber(st, p);
     }
     atualizar(st);
+}
+
+/// Restrição rápida: cada dois cliques viram uma restrição, sem confirmar. Esc termina.
+pub fn abrir_rapida(app: &mut App) {
+    abrir(app, Tipo::Automatica);
+    if let Some(pen) = app.asm.as_mut().and_then(|s| s.cmd.as_mut()) {
+        pen.rapida = true;
+    }
+    gravar_rapida(app);
+}
+
+/// Na restrição rápida, o par completo escolhe o tipo e grava. Se a proposta conflita, o comando fica
+/// aberto com o motivo, para trocar o tipo ou cancelar.
+fn gravar_rapida(app: &mut App) {
+    let Some(st) = app.asm.as_mut() else { return };
+    let Some(pen) = st.cmd.as_mut().filter(|p| p.rapida && p.c.completo()) else { return };
+    if pen.c.tipo == Tipo::Automatica {
+        if let [Some(a), Some(b)] = &pen.c.caixas {
+            let t = Tipo::Restricao(fenkra_montagem::proposta::tipo_rapido(&a.r.geom, &b.r.geom));
+            pen.c.trocar_tipo(t);
+        }
+        atualizar(st);
+    }
+    if st.cmd.as_ref().and_then(|p| p.previa()).is_some_and(|p| !p.falhou()) {
+        aceitar(app, true);
+    }
 }
 
 /// Item da origem da montagem como elemento do comando (clique na árvore).
@@ -255,6 +283,7 @@ pub fn apos_viewport(app: &mut App) -> bool {
         }
         atualizar(st);
     }
+    gravar_rapida(app);
     true
 }
 
@@ -269,7 +298,16 @@ pub fn aceitar(app: &mut App, continuar: bool) {
         Err(e) => return app.toast(tr(&e).to_string(), true),
     };
     st.push_undo();
-    st.asm = previa.copia;
+    let antes = std::mem::replace(&mut st.asm, previa.copia);
+    if st.asm.sob_pedido && previa.id.is_some() {
+        // sob pedido: a restrição entra e as peças esperam o Atualizar. O alinhamento instantâneo não
+        // guarda nada, então mover é o próprio pedido
+        for n in &mut st.asm.nodes {
+            if let Some(o) = antes.node(n.id) {
+                n.placement = o.placement;
+            }
+        }
+    }
     st.solve();
     let msg = match previa.id {
         None => tr("Alinhado (sem restrição guardada)").to_string(),
@@ -277,12 +315,14 @@ pub fn aceitar(app: &mut App, continuar: bool) {
             let (sem, com) = kin::analyze(&st.asm);
             format!("{} {} · {sem} {} ({com} {})", st.asm.name_of(id), tr("criada"), tr("GDL no mecanismo"), tr("com os comandos"))
         }
+        Some(id) if st.asm.sob_pedido => format!("{} {} · {}", st.asm.name_of(id), tr("criada"), tr("espera o Atualizar para mover")),
         Some(id) => format!("{} {} · {} {}", st.asm.name_of(id), tr("criada"), st.report.dof, tr("GDL livres")),
     };
     if continuar {
         if let Some(pen) = st.cmd.as_mut() {
-            let tipo = pen.c.tipo.clone();
-            *pen = Pendente::novo(tipo);
+            let rapida = pen.rapida;
+            let tipo = if rapida { Tipo::Automatica } else { pen.c.tipo.clone() };
+            *pen = Pendente { rapida, ..Pendente::novo(tipo) };
         }
     } else {
         st.cmd = None;
@@ -413,8 +453,12 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(4.);
     egui::Frame::NONE.fill(acc.gamma_multiply(0.15)).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(tr(pen.c.tipo.label())).strong());
-        ui.label(tr(etapa_texto(&pen.c)));
+        ui.label(RichText::new(tr(if pen.rapida { "Restrição rápida" } else { pen.c.tipo.label() })).strong());
+        ui.label(tr(match (pen.rapida, completo) {
+            (true, true) => "Este par não fecha: troque o modo ou cancele",
+            (true, false) => "Dois cliques e a restrição entra: faces encostam, eixos coincidem. Esc termina",
+            _ => etapa_texto(&pen.c),
+        }));
     });
     // ---- resultado da prévia: no topo, porque é a primeira coisa a ler quando não fecha
     match &pen.resultado {
@@ -988,7 +1032,7 @@ pub fn demo(st: &mut AsmState, nome: &str) {
             st.cmd = Some(pen);
             atualizar(st);
         }
-        "tangente" | "largura" | "espelho" | "espelho_pronto" => crate::asm_demo_pecas::demo(st, nome),
+        "tangente" | "largura" | "espelho" | "espelho_pronto" | "reusar" | "reusar_pronto" | "sob_pedido" | "rapida" => crate::asm_demo_pecas::demo(st, nome),
         "junta" => {
             let mut pen = Pendente::novo(Tipo::JuntaAutomatica);
             pen.c.receber(eixo(base));

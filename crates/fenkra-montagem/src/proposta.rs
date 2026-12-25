@@ -551,6 +551,15 @@ impl Comando {
     }
 }
 
+/// Restrição rápida (B497): o tipo sai do par, sem perguntar. Duas faces planas encostam, mesmo que
+/// estejam viradas para o mesmo lado agora; eixo com eixo, e o que sobra, coincide.
+pub fn tipo_rapido(a: &Geom, b: &Geom) -> MateKind {
+    match (a, b) {
+        (Geom::Plane { .. }, Geom::Plane { .. }) => MateKind::Contact,
+        _ => MateKind::Coincident { flip: false },
+    }
+}
+
 /// Quantos elementos cada caixa pede ao abrir o modo: a largura mede entre duas faces nas duas peças.
 fn modos_de(t: &Tipo) -> [ModoOrigem; 2] {
     if matches!(t, Tipo::Restricao(MateKind::Width { .. })) {

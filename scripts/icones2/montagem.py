@@ -133,6 +133,14 @@ def desenhar(p, g):
     c.caixa(27, 0, 5, 32, 12, 16, "R")
     peca("asm_espelhar", c)
 
+    # reusar padrão (B497): um parafuso já montado e os outros três que o comando põe
+    c = Cena()
+    c.caixa(0, 0, 0, 30, 30, 4, "B")
+    c.cilindro(7, 7, 3.5, 4, 11, "B")
+    for x, y in ((23, 7), (7, 23), (23, 23)):
+        c.cilindro(x, y, 3.5, 4, 11, "R")
+    peca("asm_reusar", c)
+
     c = Cena()
     c.caixa(0, 14, 0, 11, 25, 11, "B")
     c.cilindro(21, 5.5, 6, 0, 12, "R")

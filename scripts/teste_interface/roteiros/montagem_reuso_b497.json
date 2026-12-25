@@ -1,0 +1,8 @@
+{
+  "descricao": "B497. (1) FENKRA_DEMO_ASM=reusar: o parafuso do primeiro furo e os fantasmas nos outros três; Enter monta, Ctrl+Z tira os três de uma vez. (2) FENKRA_DEMO_ASM=sob_pedido: o parafuso está longe do furo e a árvore mostra duas restrições pendentes; nada pode ter andado antes de clicar em Atualizar na árvore. (3) FENKRA_DEMO_ASM=rapida: clicar a haste e a parede do furo, depois a face de baixo da cabeça e o topo da placa; cada par entra sem confirmar. Os passos abaixo são do caso 1, só teclado; os cliques de 2 e 3 dependem da captura.",
+  "passos": [
+    {"acao": "foto", "nome": "b497_fantasmas", "esperar": 2},
+    {"acao": "tecla", "tecla": "enter", "nome": "b497_quatro", "esperar": 2},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "b497_desfeito"}
+  ]
+}

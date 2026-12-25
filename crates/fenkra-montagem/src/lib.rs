@@ -41,6 +41,7 @@ pub mod flexivel;
 pub mod parametros;
 pub mod publicacoes;
 pub mod repeticao;
+pub mod reuso;
 pub mod simbolos;
 pub mod substituicao;
 pub mod tangencia;
@@ -629,6 +630,9 @@ pub struct Assembly {
     /// cópias espelhadas de componentes (ver [`espelho`])
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub espelhados: Vec<espelho::Espelhado>,
+    /// atualização sob pedido (B497): restrição nova ou mudada não move nada até pedir Atualizar
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sob_pedido: bool,
     /// regras de diâmetro por cor; vazio usa as de fábrica
     #[serde(default)]
     pub regras_cor: Vec<conjuntos::RegraCor>,
@@ -810,7 +814,7 @@ impl Assembly {
     }
 
     pub fn new(name: &str) -> Self {
-        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
+        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], sob_pedido: false, regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
     }
 
     /// Configuração escolhida para o componente (vazio = a ativa da própria peça).

@@ -501,15 +501,7 @@ fn solve_inner(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option<(Id,
     // a conferência vê a montagem inteira: o que o sistema reduzido deixou de fora entra aqui
     let mut pl: HashMap<Id, Placement> = a.nodes.iter().map(|n| (n.id, n.placement)).collect();
     pl.insert(ORIGEM, Placement::default());
-    let (tudo, mut per) = (Escopo::tudo(a), vec![]);
-    let mut r2 = all_residuals(a, &pl, &vars, true, &mut per, &tudo);
-    crate::kin::residuos_limite(a, &pl, &mut r2, &mut per, &tudo.juntas);
-    let mut failed = vec![];
-    for (id, s, e) in &per {
-        if r2[*s..*e].iter().any(|v| v.abs() > 1e-6) && !failed.contains(id) {
-            failed.push(*id);
-        }
-    }
+    let mut failed = fora_do_lugar(a, &pl, &vars);
     failed.extend(a.mates.iter().filter(|m| !m.suppressed && formula_invalida(m, &vars)).map(|m| m.id));
     crate::kin::guardar_giros(a, &pl, &vars);
     guardar_giros_mates(a, &pl, &vars);
@@ -519,6 +511,41 @@ fn solve_inner(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option<(Id,
     a.update_espelhos();
     let no_limite = a.joints.iter().filter(|j| crate::kin::no_batente(j, &pl)).map(|j| j.id).collect();
     SolveReport { residual: f64::sqrt(custo), iterations: iteracoes, dof, failed: failed.clone(), converged: failed.is_empty(), no_limite, aglomerados: grupos.len(), incognitas }
+}
+
+/// Restrições e juntas que as posições dadas não cumprem.
+fn fora_do_lugar(a: &Assembly, pl: &HashMap<Id, Placement>, vars: &HashMap<String, f64>) -> Vec<Id> {
+    let (tudo, mut per) = (Escopo::tudo(a), vec![]);
+    let mut r = all_residuals(a, pl, vars, true, &mut per, &tudo);
+    crate::kin::residuos_limite(a, pl, &mut r, &mut per, &tudo.juntas);
+    let mut fora = vec![];
+    for (id, s, e) in &per {
+        if r[*s..*e].iter().any(|v| v.abs() > 1e-6) && !fora.contains(id) {
+            fora.push(*id);
+        }
+    }
+    fora
+}
+
+/// Atualização sob pedido (B497): diz o que aconteceria sem mover nenhuma peça. Devolve o relatório da
+/// solução e as pendentes: o que ainda não está cumprido nas posições de agora e vai ficar quando a
+/// pessoa pedir Atualizar. O que nem assim fecha sai como conflito no relatório, e não como pendente.
+///
+/// As cópias que só seguem o original (repetição, fileira, espelho) acompanham, porque o original pode
+/// ter sido movido à mão.
+pub fn conferir(a: &mut Assembly) -> (SolveReport, Vec<Id>) {
+    let mut vars = a.vars();
+    vars.entry("t".into()).or_insert(0.);
+    let mut pl: HashMap<Id, Placement> = a.nodes.iter().map(|n| (n.id, n.placement)).collect();
+    pl.insert(ORIGEM, Placement::default());
+    let fora = fora_do_lugar(a, &pl, &vars);
+    let mut copia = a.clone();
+    let r = solve(&mut copia);
+    a.update_patterns();
+    a.update_fileiras();
+    a.update_espelhos();
+    let pendentes = fora.into_iter().filter(|id| !r.failed.contains(id)).collect();
+    (r, pendentes)
 }
 
 /// Guarda as voltas de A em engrenagem e cremalheira. A restrição não tem comando que diga a volta,
@@ -1170,6 +1197,28 @@ mod tests {
         a.node_mut(ids[0]).unwrap().fixed = true;
         a.node_mut(ids[1]).unwrap().fixed = true;
         (a, ids)
+    }
+
+    /// Sob pedido: a coincidência com a peça fixa fica pendente e nada anda; resolver leva a peça para
+    /// z = 0 e a pendência some. Um contato impossível (fixa com fixa, a 5 mm) é conflito, não pendência.
+    #[test]
+    fn conferir_marca_pendente_sem_mover() {
+        let (mut a, [f1, f2, r, _]) = quatro();
+        a.node_mut(r).unwrap().placement.origin = [0., 0., 30.];
+        a.node_mut(f2).unwrap().placement.origin = [0., 0., 5.];
+        let plano = |comp: Id, z: f64| MateRef { comp, geom: Geom::Plane { p: [0.; 3], n: [0., 0., z] }, pick: None, viva: None };
+        let boa = a.add_mate(MateKind::Contact, plano(f1, 1.), plano(r, -1.));
+        let antes = a.nodes.clone();
+        let (rel, pend) = conferir(&mut a);
+        assert!(rel.converged && pend == vec![boa]);
+        assert_eq!(a.nodes, antes, "nada se move");
+        let ruim = a.add_mate(MateKind::Contact, plano(f1, 1.), plano(f2, -1.));
+        let (rel, pend) = conferir(&mut a);
+        assert!(rel.failed.contains(&ruim) && !pend.contains(&ruim));
+        a.delete(ruim);
+        assert!(solve(&mut a).converged);
+        assert!(a.node(r).unwrap().placement.origin[2].abs() < 1e-6);
+        assert!(conferir(&mut a).1.is_empty());
     }
 
     #[test]

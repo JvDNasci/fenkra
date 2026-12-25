@@ -5,9 +5,9 @@
 
 use crate::asm_cmd::{tipo_da_restricao, Pendente};
 use crate::asm_ui::{AsmState, MateCmd};
-use fenkra_core::{sketch::Curve, BoolOp, Document, Extent, Extrude, FeatureKind, Id, OriginPlane, PlaneRef, Sketch, SketchData};
+use fenkra_core::{sketch::Curve, BoolOp, Document, Extent, Extrude, FeatureKind, Hole, HoleKind, Id, OriginPlane, PlaneRef, Sketch, SketchData};
 use fenkra_montagem::proposta::{Classe, Elemento};
-use fenkra_montagem::{Assembly, Geom, MateRef, NodeKind, Placement, V3};
+use fenkra_montagem::{Assembly, Geom, MateKind, MateRef, NodeKind, Placement, V3};
 
 /// Perfil de uma extrusão: polígono fechado e círculos, no plano dado.
 pub(crate) struct Perfil<'a> {
@@ -133,13 +133,121 @@ pub fn demo(st: &mut AsmState, nome: &str) {
                 }
             }
         }
+        // parafuso num furo de quatro: fantasma nos outros três
+        "reusar" | "reusar_pronto" => {
+            let Some(par) = parafuso_no_furo(st) else { return };
+            st.sel = Some(par);
+            crate::asm_reuso::abrir(st);
+            if nome == "reusar_pronto" {
+                if let Err(m) = crate::asm_reuso::aceitar(st) {
+                    st.aviso = Some((m, true));
+                }
+            }
+        }
+        // o parafuso foi afastado depois de preso: as restrições esperam o Atualizar
+        "sob_pedido" => {
+            let Some(par) = parafuso_no_furo(st) else { return };
+            st.asm.sob_pedido = true;
+            if let Some(n) = st.asm.node_mut(par) {
+                n.placement.origin = [50., 30., 45.];
+            }
+            st.solve();
+            st.refresh();
+        }
+        "rapida" => {
+            montar(st, &[("placa_quatro.fkp", placa_de_quatro_furos(), [0.; 3]), ("parafuso_ex.fkp", parafuso(), [50., 30., 45.])]);
+            let mut pen = Pendente::novo(fenkra_montagem::proposta::Tipo::Automatica);
+            pen.rapida = true;
+            st.cmd = Some(pen);
+        }
         _ => {}
     }
+}
+
+/// Placa 100 × 60 × 10 com quatro furos Ø6,6 num comando só.
+pub(crate) fn placa_de_quatro_furos() -> Document {
+    let mut d = peca("Placa de quatro furos", &[Perfil { plano: OriginPlane::XY, pontos: &ret([0., 0.], [100., 60.]), circulos: &[], altura: 10. }]);
+    let topo = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "10");
+    let mut s = SketchData::default();
+    {
+        let mut al = || d.alloc();
+        for q in [[20., 15.], [80., 15.], [20., 45.], [80., 45.]] {
+            let p = s.add_point(&mut al, q[0], q[1]);
+            s.add_curve(&mut al, Curve::Point { p }, false);
+        }
+    }
+    let sketch = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Datum(topo), data: s }));
+    d.add_feature(FeatureKind::Hole(Hole { sketch, kind: HoleKind::Simples, diameter: "6.6".into(), depth: Extent::ThroughAll, thread: None, thread_modeled: false, standard: None, points: vec![], dir: None, reverse: false, tip: None, taper: "0".into(), left_hand: false, extra: Default::default() }));
+    d
+}
+
+/// Haste Ø6 × 16 de z = −16 a 0 e cabeça Ø10 × 4 por cima.
+pub(crate) fn parafuso() -> Document {
+    let mut d = peca("Parafuso", &[Perfil { plano: OriginPlane::XY, pontos: &[], circulos: &[([0., 0.], 5.)], altura: 4. }]);
+    let baixo = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "-16");
+    let mut s = SketchData::default();
+    {
+        let mut al = || d.alloc();
+        let c = s.add_point(&mut al, 0., 0.);
+        s.add_curve(&mut al, Curve::Circle { c, r: 3. }, false);
+    }
+    let sketch = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Datum(baixo), data: s }));
+    d.add_feature(FeatureKind::Extrude(Extrude { sketch, op: BoolOp::Add, extent: Extent::Blind("16".into()), reverse: false, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+    d
+}
+
+/// Placa com o parafuso já preso no primeiro furo: eixo com eixo e cabeça apoiada.
+pub(crate) fn parafuso_no_furo(st: &mut AsmState) -> Option<Id> {
+    let ids = montar(st, &[("placa_quatro.fkp", placa_de_quatro_furos(), [0.; 3]), ("parafuso_ex.fkp", parafuso(), [20., 15., 10.])]);
+    let [placa, par] = ids[..] else { return None };
+    let dir = st.dir()?;
+    let mut lida = |comp: Id, arq: &str, q: V3| -> Option<MateRef> {
+        let lp = st.cache.get(&dir.join(arq), true).ok()?;
+        let geom = fenkra_montagem::load::geom_at(lp.shape.as_ref()?, q).ok()?;
+        Some(MateRef { comp, geom, pick: Some(q), viva: fenkra_montagem::releitura::viva_da_face(lp, q) })
+    };
+    let furo = lida(placa, "placa_quatro.fkp", [23.3, 15., 5.])?;
+    let haste = lida(par, "parafuso_ex.fkp", [3., 0., -8.])?;
+    let topo = lida(placa, "placa_quatro.fkp", [50., 5., 10.])?;
+    let apoio = lida(par, "parafuso_ex.fkp", [4., 0., 0.])?;
+    st.asm.add_mate(MateKind::Coincident { flip: false }, furo, haste);
+    st.asm.add_mate(MateKind::Contact, topo, apoio);
+    st.solve();
+    st.refresh();
+    Some(par)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Face com face vira contato e eixo com eixo vira coincidência, sem escolher.
+    #[test]
+    fn restricao_rapida_escolhe_pelo_par() {
+        use fenkra_montagem::proposta::tipo_rapido;
+        let (p, e) = (Geom::Plane { p: [0.; 3], n: [0., 0., 1.] }, Geom::Axis { p: [0.; 3], d: [0., 0., 1.] });
+        assert_eq!(tipo_rapido(&p, &p), MateKind::Contact);
+        assert_eq!(tipo_rapido(&e, &e), MateKind::Coincident { flip: false });
+    }
+
+    /// O exemplo inteiro pela interface: um parafuso vira quatro, com um desfazer.
+    #[test]
+    fn reusar_padrao_pela_interface() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let dir = std::env::temp_dir().join("fenkra_teste_reuso_app");
+        let _ = std::fs::create_dir_all(&dir);
+        let mut st = AsmState::new(Assembly::new("t"), Some(dir.join("c.fka")));
+        demo(&mut st, "reusar");
+        assert_eq!(st.reuso.as_ref().unwrap().escolhidos(), vec![0, 1, 2]);
+        let antes = st.undo.len();
+        let r = crate::asm_reuso::aceitar(&mut st).unwrap();
+        // eixo e apoio em cada um dos três
+        assert_eq!((r.criados.len(), r.restricoes), (3, 6));
+        assert!(r.nao_herdadas.is_empty() && st.report.converged);
+        assert_eq!((st.asm.nodes.len(), st.undo.len()), (5, antes + 1));
+    }
 
     /// As faces que a demonstração passa ao comando existem mesmo nas peças: medidas à mão no perfil.
     #[test]

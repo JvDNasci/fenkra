@@ -312,6 +312,7 @@ mod asm_inserir;
 mod asm_inserir_projeto;
 mod asm_interf;
 mod asm_repeticao;
+mod asm_reuso;
 mod asm_espelho;
 mod asm_resolver;
 mod asm_fixadores;

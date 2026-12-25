@@ -21,6 +21,8 @@ use std::path::PathBuf;
 /// Tipo de restrição pedido na barra (espera duas seleções).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum MateCmd {
+    /// dois cliques e pronto: o tipo sai da geometria e a restrição entra sem confirmar (B497)
+    Rapida,
     Auto,
     Coincident,
     Contact,
@@ -42,6 +44,7 @@ pub enum MateCmd {
 impl MateCmd {
     pub fn label(self) -> &'static str {
         match self {
+            MateCmd::Rapida => "Restrição rápida",
             MateCmd::Auto => "Automática",
             MateCmd::Coincident => "Coincidência",
             MateCmd::Contact => "Contato",
@@ -59,6 +62,7 @@ impl MateCmd {
     }
     pub fn icon(self) -> &'static str {
         match self {
+            MateCmd::Rapida => "⚡",
             MateCmd::Auto => "✨",
             MateCmd::Coincident => "◎",
             MateCmd::Contact => "⫴",
@@ -87,7 +91,7 @@ impl MateCmd {
             MateCmd::Angle => MateKind::Angle("90".into()),
             MateCmd::Parallel => MateKind::Parallel,
             MateCmd::Perpendicular => MateKind::Perpendicular,
-            MateCmd::Auto | MateCmd::AlignOnce => return None,
+            MateCmd::Auto | MateCmd::Rapida | MateCmd::AlignOnce => return None,
         })
     }
 }
@@ -355,6 +359,10 @@ pub struct AsmState {
     pub repeticao: Option<crate::asm_repeticao::Estado>,
     /// comando Espelhar componente aberto (B615)
     pub espelho: Option<crate::asm_espelho::Estado>,
+    /// comando Reusar padrão aberto (B497)
+    pub reuso: Option<crate::asm_reuso::Estado>,
+    /// restrições que esperam o Atualizar, com a atualização sob pedido ligada
+    pub pendentes: Vec<Id>,
     /// comando Inserir aberto, com a peça na mão (B262)
     pub inserir: Option<crate::asm_inserir::Estado>,
     /// janela do gerador de engrenagens (B28)
@@ -468,6 +476,8 @@ impl AsmState {
             inserir: None,
             repeticao: None,
             espelho: None,
+            reuso: None,
+            pendentes: vec![],
             fixadores: None,
             conjunto: None,
             fileira: None,
@@ -539,7 +549,7 @@ impl AsmState {
         }
         if !rel.pecas.is_empty() {
             fenkra_montagem::load::refresh_refs(&mut self.asm, &mut self.cache, dir.as_deref());
-            self.report = fenkra_montagem::solve::solve(&mut self.asm);
+            self.resolver();
         }
         let problemas: Vec<&String> = rel.erros.iter().chain(&rel.faltas).collect();
         if let Some(p) = problemas.first() {
@@ -687,11 +697,37 @@ impl AsmState {
         mudou
     }
 
+    /// Leva as peças ao lugar que as restrições pedem. Sob pedido (B497), só confere: nada anda e o
+    /// que falta cumprir vai para `pendentes`.
+    pub(crate) fn resolver(&mut self) {
+        if self.asm.sob_pedido {
+            (self.report, self.pendentes) = fenkra_montagem::solve::conferir(&mut self.asm);
+        } else {
+            self.report = fenkra_montagem::solve::solve(&mut self.asm);
+            self.pendentes.clear();
+        }
+    }
+
+    /// O botão Atualizar: resolve agora, mesmo com a atualização sob pedido ligada.
+    pub fn atualizar_agora(&mut self) -> links::RelatorioLinks {
+        let sob_pedido = std::mem::take(&mut self.asm.sob_pedido);
+        self.solve();
+        // também traz o que mudou no mestre, em qualquer nível
+        let rel = self.atualizar_links(Gatilho::Manual);
+        self.asm.sob_pedido = sob_pedido;
+        rel
+    }
+
+    /// Mover uma peça leva junto o que está preso a ela? Sob pedido, não: ela vai sozinha.
+    pub(crate) fn respeita(&self) -> bool {
+        self.respect && !self.asm.sob_pedido
+    }
+
     /// Resolve as restrições e marca a vista para recompor.
     pub fn solve(&mut self) {
         let dir = self.dir();
         fenkra_montagem::load::refresh_refs(&mut self.asm, &mut self.cache, dir.as_deref());
-        self.report = fenkra_montagem::solve::solve(&mut self.asm);
+        self.resolver();
         self.atualizar_links(Gatilho::Posicao);
         self.comp_dof = fenkra_montagem::solve::dof_per_comp(&self.asm);
         self.sub_rows.clear();
@@ -726,7 +762,7 @@ impl AsmState {
     fn resolver_de_novo(&mut self) {
         let dir = self.dir();
         fenkra_montagem::load::refresh_refs(&mut self.asm, &mut self.cache, dir.as_deref());
-        self.report = fenkra_montagem::solve::solve(&mut self.asm);
+        self.resolver();
         self.sub_rows.clear();
         self.dirty = true;
     }
@@ -884,7 +920,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
         _ => {
             let is_asm = matches!(
                 c,
-                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror
+                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
                     | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
             );
             let Some(st) = app.asm.as_mut() else {
@@ -927,6 +963,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                         Err(e) => app.toast(e, true),
                     }
                 }
+                Cmd::AsmMate(MateCmd::Rapida) => crate::asm_cmd::abrir_rapida(app),
                 Cmd::AsmMate(m) => crate::asm_cmd::abrir(app, crate::asm_cmd::tipo_da_restricao(m)),
                 Cmd::AsmFix => {
                     let Some(id) = st.sel else {
@@ -953,11 +990,18 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                     app.picks.clear();
                     st.solve();
                 }
+                Cmd::AsmDeferred => {
+                    st.push_undo();
+                    st.asm.sob_pedido = !st.asm.sob_pedido;
+                    // desligar resolve o que ficou esperando
+                    st.solve();
+                    let t = if st.asm.sob_pedido { "Atualização sob pedido ligada: as peças só andam no Atualizar" } else { "Atualização sob pedido desligada: as restrições valem na hora" };
+                    st.aviso = Some((tr(t).to_string(), false));
+                }
+                Cmd::AsmReuse => crate::asm_reuso::abrir(st),
                 Cmd::AsmSolve => {
                     st.push_undo();
-                    st.solve();
-                    // o botão Atualizar também traz o que mudou no mestre, em qualquer nível
-                    let rel = st.atualizar_links(Gatilho::Manual);
+                    let rel = st.atualizar_agora();
                     if let Some(aviso) = resumo_links(&rel) {
                         st.aviso = Some(aviso);
                     }
@@ -1144,7 +1188,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
 /// clique numa peça a seleciona na árvore.
 pub fn after_viewport(app: &mut App, ctx: &egui::Context) {
     after_view_quick(app);
-    if !crate::asm_inserir::apos_viewport(app) && !crate::biblioteca_ui::apos_viewport(app) && !crate::asm_fixadores::apos_viewport(app) && !crate::asm_conjunto::apos_viewport(app) && !crate::asm_fileira::apos_viewport(app) && !crate::asm_chaveta::apos_viewport(app) && !crate::asm_repeticao::apos_viewport(app) && !crate::asm_espelho::apos_viewport(app) && !crate::transmissao_ui::apos_viewport(app) && !crate::asm_cmd::apos_viewport(app) && !crate::asm_manip::apos_viewport(app) {
+    if !crate::asm_inserir::apos_viewport(app) && !crate::biblioteca_ui::apos_viewport(app) && !crate::asm_fixadores::apos_viewport(app) && !crate::asm_conjunto::apos_viewport(app) && !crate::asm_fileira::apos_viewport(app) && !crate::asm_chaveta::apos_viewport(app) && !crate::asm_repeticao::apos_viewport(app) && !crate::asm_espelho::apos_viewport(app) && !crate::asm_reuso::apos_viewport(app) && !crate::transmissao_ui::apos_viewport(app) && !crate::asm_cmd::apos_viewport(app) && !crate::asm_manip::apos_viewport(app) {
         selecao_do_clique(app, ctx.input(|i| i.modifiers.alt));
     }
     // duplo clique numa peça: abre para editar
@@ -2108,10 +2152,13 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
     // restrições
     ui.add_space(6.);
     let _ = crate::tree_ui::grupo(ui, "arvore_restricoes", Some("rest_contato"), format!("{} ({})", tr("Restrições e juntas"), st.asm.mates.len() + st.asm.rigid.len() + st.asm.joints.len() + st.asm.couplings.len() + st.asm.patterns.len() + st.asm.espelhados.len()), true).corpo(ui, |ui| {
+        if st.asm.sob_pedido {
+            crate::asm_reuso::aviso_sob_pedido(ui, st.pendentes.len(), &mut act);
+        }
         for m in &st.asm.mates {
             let failed = st.report.failed.contains(&m.id) || st.em_conflito(m.id);
             let perdida = m.perdida();
-            let txt = format!("{} {}  ({} ↔ {}){}{}", m.kind.icon(), m.name, st.asm.name_of(m.a.comp), st.asm.name_of(m.b.comp), if perdida { " ⚠" } else { "" }, if failed { " ✖" } else { "" });
+            let txt = format!("{} {}  ({} ↔ {}){}{}", m.kind.icon(), m.name, st.asm.name_of(m.a.comp), st.asm.name_of(m.b.comp), if perdida { " ⚠" } else { "" }, marca_de_estado(st, m.id, failed));
             let mut t = RichText::new(txt).small();
             if failed {
                 t = t.color(crate::theme::st_err());
@@ -2161,7 +2208,7 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
             };
             let limite = crate::asm_limites::tem_limite(j);
             let no_limite = st.report.no_limite.contains(&j.id);
-            let mut t = RichText::new(format!("⚙ {}  ({} ↔ {}){drive}{}{}", j.name, st.asm.name_of(j.a.comp), st.asm.name_of(j.b.comp), if limite { "  ⊢⊣" } else { "" }, if failed { " ✖" } else { "" })).small();
+            let mut t = RichText::new(format!("⚙ {}  ({} ↔ {}){drive}{}{}", j.name, st.asm.name_of(j.a.comp), st.asm.name_of(j.b.comp), if limite { "  ⊢⊣" } else { "" }, marca_de_estado(st, j.id, failed))).small();
             if failed {
                 t = t.color(crate::theme::st_err());
             } else if no_limite {
@@ -2326,6 +2373,17 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
 
 /// Ações da árvore: 0 apagar, 1 ocultar, 2 editar peça, 3 editável, 4 visualização, 5 fixar,
 /// 6 substituir, 7 subir, 8 descer, 9 renomear, 10 isolar, 11 suprimir restrição.
+/// Fim da linha da restrição ou junta na árvore: conflito, ou à espera do Atualizar (B497).
+fn marca_de_estado(st: &AsmState, id: Id, falhou: bool) -> String {
+    if falhou {
+        " ✖".into()
+    } else if st.pendentes.contains(&id) {
+        format!("  · {}", tr("pendente"))
+    } else {
+        String::new()
+    }
+}
+
 pub fn node_action(app: &mut App, id: Id, k: u8) {
     let Some(st) = app.asm.as_mut() else { return };
     // na seleção de várias peças, ocultar e apagar valem para todas
@@ -2379,6 +2437,10 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
                 e.foco = onde.map(|x| (x.1, x.2));
             }
         }
+        return;
+    }
+    if k == crate::asm_reuso::ACAO_ATUALIZAR {
+        command(app, Cmd::AsmSolve);
         return;
     }
     if k == crate::asm_espelho::ACAO_EDITAR {
@@ -4290,7 +4352,7 @@ fn after_view_quick(app: &mut App) {
 pub fn gizmo(app: &mut App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::render::Camera) {
     let Some(st) = app.asm.as_mut() else { return };
     // com a peça na mão o clique é da colocação; com o item da biblioteca armado também (B462)
-    if st.inserir.is_some() || st.repeticao.is_some() || st.espelho.is_some() || st.catalogo.as_ref().is_some_and(|c| c.inserindo.is_some()) {
+    if st.inserir.is_some() || st.repeticao.is_some() || st.espelho.is_some() || st.reuso.is_some() || st.catalogo.as_ref().is_some_and(|c| c.inserindo.is_some()) {
         return;
     }
     eixos_da_serie(st, ui, rect, cam);
