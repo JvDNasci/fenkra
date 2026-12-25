@@ -217,7 +217,7 @@ pub(super) fn painel(ui: &mut egui::Ui, st: &mut DwgState) -> bool {
         egui::CollapsingHeader::new(tr("Escala e modo da importação")).show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(tr("mm por unidade"));
-                ui.add(egui::DragValue::new(&mut st.carimbo.escala).range(0.0001..=1000.).speed(0.01).max_decimals(4)).on_hover_text(tr("Quanto vale uma unidade do arquivo. Ex.: 25,4 para um desenho em polegadas"));
+                ui.add(crate::ui_ext::dv(&mut st.carimbo.escala).range(0.0001..=1000.).speed(0.01).max_decimals(4)).on_hover_text(tr("Quanto vale uma unidade do arquivo. Ex.: 25,4 para um desenho em polegadas"));
                 egui::ComboBox::from_id_salt("carimbo_modo").selected_text(tr(st.carimbo.modo.label())).show_ui(ui, |ui| {
                     for x in Modo::TODOS {
                         ui.selectable_value(&mut st.carimbo.modo, x, tr(x.label()));

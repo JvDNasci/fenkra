@@ -65,6 +65,7 @@ fn caixa_propria_recebe_move_renomeia_e_apaga() {
     assert_eq!(s.minha_aba(&aba).unwrap().grupos, [ChaveBarra::Minha("Usinagem".into())]);
     s.apagar_caixa("Usinagem");
     assert!(s.custom.groups.is_empty() && s.minha_aba(&aba).unwrap().grupos.is_empty() && s.barras.is_empty());
+    assert!(chaves_visiveis(&s, Group::Solidos).contains(&EXTRUSAO.to_string()), "o que só estava na caixa volta à origem");
 }
 
 #[test]
@@ -82,7 +83,7 @@ fn esconder_tira_so_da_barra() {
 #[test]
 fn abas_escondem_reordenam_e_sempre_sobra_uma() {
     let mut s = Settings::default();
-    assert_eq!(s.abas_visiveis().len(), 7);
+    assert_eq!(s.abas_visiveis().len(), BANCADAS.len());
     let desenho = IdAba::Bancada(Bench::Desenho);
     s.mover_aba(&desenho, Some(&IdAba::Bancada(Bench::Solidos)));
     assert_eq!(s.abas_visiveis()[0], desenho);
@@ -97,7 +98,7 @@ fn abas_escondem_reordenam_e_sempre_sobra_uma() {
     assert_eq!(s.aba_ativa(), IdAba::Bancada(Bench::Solidos));
     // arquivo que esconda tudo não deixa a barra vazia
     s.custom.abas.ocultas = s.abas_todas();
-    assert_eq!(s.abas_visiveis().len(), 7);
+    assert_eq!(s.abas_visiveis().len(), BANCADAS.len());
 }
 
 #[test]

@@ -11,7 +11,7 @@
 | 3DM | 3dm | sim | sim | sim | – | sim | sim | – | – | – | sim | openNURBS |
 | DXF | dxf | sim | sim | sim | – | – | sim | – | – | – | sim | Fenkra |
 | SVG | svg | sim | sim | sim | – | – | sim | – | – | – | sim | Fenkra |
-| DWG | dwg | sim | sim | sim | – | – | sim | – | – | – | sim | LibreDWG (externo) |
+| DWG | dwg | sim | sim | sim | – | – | sim | – | – | – | sim | acadrust (nativo) ou LibreDWG (externo) |
 | IFC | ifc | sim | sim | – | sim | sim | – | – | – | – | sim | Fenkra |
 | Árvore paramétrica | fkx | sim | sim | – | – | sim | – | sim | – | sim | sim | Fenkra |
 | STL | stl | sim | sim | – | sim | – | – | – | – | – | – | Fenkra |

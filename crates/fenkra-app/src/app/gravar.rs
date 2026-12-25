@@ -381,6 +381,10 @@ mod testes {
         for (arq, r) in roteiros {
             let nome = arq.file_stem().unwrap().to_string_lossy().to_string();
             assert_eq!(nome, r.comando, "o arquivo deve se chamar como o comando");
+            if r.externo {
+                assert!(r.animacoes.is_empty(), "{nome}: mídia externa não anima campo");
+                continue;
+            }
             // B118, B124: caso de painel; só `/q` se move
             if casos::CASOS_PAINEL.contains(&r.caso.as_str()) {
                 let mut v = serde_json::json!({ "q": 0.0 });
@@ -439,6 +443,9 @@ mod testes {
         let roteiros = midia::ler_roteiros(&midia::pasta_docs().join("roteiros")).expect("roteiros");
         let mut falhas = vec![];
         for (_, r) in roteiros {
+            if r.externo {
+                continue;
+            }
             // as cotas não mudam o sólido (o caso de cota tem teste próprio em `casos`)
             let Some((doc0, kind)) = casos::montar(&r.caso) else { continue };
             let base = serde_json::to_value(&kind).unwrap();

@@ -136,7 +136,8 @@ impl App {
     /// Antes de o resto ler o teclado: atalhos das abas e, personalizando, Ctrl+Z é da personalização.
     pub(super) fn personaliza_inicio_do_quadro(&mut self, ctx: &egui::Context) {
         self.atalhos_das_abas(ctx);
-        if !(self.customize_open || self.personaliza.na_barra) || ctx.egui_wants_keyboard_input() {
+        // só um campo de texto fica com o Ctrl+Z dele; foco numa linha ou botão não bloqueia
+        if !(self.customize_open || self.personaliza.na_barra) || ctx.text_edit_focused() {
             return;
         }
         use egui::{Key as K, Modifiers as M};
@@ -166,7 +167,7 @@ impl App {
                 ctx.request_repaint();
             }
         }
-        if !ctx.input(|i| i.pointer.any_down()) && !ctx.egui_wants_keyboard_input() {
+        if !ctx.input(|i| i.pointer.any_down()) && !ctx.text_edit_focused() {
             self.personaliza.hist.observar(self.settings.retrato());
         }
     }

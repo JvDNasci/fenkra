@@ -779,6 +779,7 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
     if ui.add_enabled(em_dia && st.rodando.is_none(), egui::Button::new(tr("Refinar e comparar"))).on_hover_text(tr("Calcula de novo com o elemento 30 % menor e põe a nova linha na tabela.")).clicked() {
         let fina = st.passadas.last().map_or(r.h, |p| p.h);
         *refinar = Some((fina * 70.).round() / 100.);
+        crate::curso::anotar(crate::curso::REFINAR_MALHA);
     }
     fraco(ui, format!("{} {} · {} {} · {} mm · {} s", r.res.elementos, tr("elementos"), r.res.nos, tr("nós"), n3(r.res.lado_max), n3(r.res.segundos)));
 }

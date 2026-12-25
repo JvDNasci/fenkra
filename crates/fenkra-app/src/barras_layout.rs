@@ -236,7 +236,7 @@ impl Settings {
         self.limpar_layout_vazio();
     }
 
-    fn limpar_layout_vazio(&mut self) {
+    pub(crate) fn limpar_layout_vazio(&mut self) {
         self.barras.retain(|l| !l.barras.is_empty() || l.tamanhos != TamPaineis::default());
     }
 
