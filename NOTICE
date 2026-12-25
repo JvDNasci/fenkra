@@ -68,7 +68,8 @@ self_cell: crate de licença dupla (Apache-2.0 ou GPL-2.0-only); o Fenkra o usa 
 
 libpng, zlib, bzip2 e Brotli acompanham o pacote; os avisos estão em THIRD-PARTY-LICENSES.
 
-As fontes do Fenkra (Barlow, IBM Plex, JetBrains Mono) e as fontes embutidas do egui são distribuídas
+A fonte de títulos Fenkra Título é desenho original do Projeto Fenkra (scripts/gerar_fonte.py), sob a SIL Open
+Font License 1.1. As fontes do Fenkra (Barlow, IBM Plex, JetBrains Mono, Fenkra Título) e as fontes embutidas do egui são distribuídas
 sob as licenças listadas em THIRD-PARTY-LICENSES, seção 2.
 
 Os crates Rust e seus avisos de copyright estão em THIRD-PARTY-LICENSES, seções 3 e 4.

@@ -795,16 +795,16 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
     match sel {
         Sel::None => {
             if app.settings.bench == crate::settings::Bench::Chapa {
-                ui.heading(tr("Chapa metálica"));
+                crate::theme::titulo_de_painel(ui, tr("Chapa metálica"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("▭ Parâmetros (espessura, raio, fator K) → sketch → Parede base → abas, bainhas, joggles, estampos e furos flangeados nas arestas e faces. Dobrar/Desdobrar alterna com o planificado.")).weak());
             } else if app.settings.bench == crate::settings::Bench::FormaLivre {
-                ui.heading(tr("Forma livre"));
+                crate::theme::titulo_de_painel(ui, tr("Forma livre"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("Escolha uma primitiva e arraste no plano. Depois clique num nó, aresta ou face e puxe as setas: a superfície lisa acompanha a gaiola.")).weak());
             } else if app.settings.bench == crate::settings::Bench::Superficies {
-                ui.heading(tr("Superfícies"));
+                crate::theme::titulo_de_painel(ui, tr("Superfícies"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("Wireframe (Referências) → superfícies → operações → Volume para virar sólido. As superfícies ficam na pasta de geometria e servem de entrada para os comandos de sólido.")).weak());
             } else {
-                ui.heading(tr("Modelagem Sólida"));
+                crate::theme::titulo_de_painel(ui, tr("Modelagem Sólida"), egui::TextStyle::Heading);
                 ui.label(RichText::new(tr("Escolha um comando na barra ou clique num plano/face na viewport.")).weak());
             }
             ui.add_space(6.);
@@ -813,7 +813,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
         }
 
         Sel::Part => {
-            ui.heading(tr("Peça"));
+            crate::theme::titulo_de_painel(ui, tr("Peça"), egui::TextStyle::Heading);
             ui.horizontal(|ui| {
                 ui.add_sized([96., 18.], egui::Label::new(tr("Nome")));
                 ui.text_edit_singleline(&mut doc.name);

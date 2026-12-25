@@ -2410,7 +2410,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         }
     }
     // ---------- sem seleção: desenho, folha, origem e legenda
-    ui.heading(tr("Desenho"));
+    crate::theme::titulo_de_painel(ui, tr("Desenho"), egui::TextStyle::Heading);
     ui.horizontal(|ui| {
         ui.label(tr("Nome"));
         ui.text_edit_singleline(&mut st.d.name);

@@ -113,6 +113,8 @@ struct Quadro {
     abrir_tudo: bool,
     recolher: bool,
     achado: Option<(Vec<Id>, Rect)>,
+    /// pincel e cor da barra do item ativo, nos temas que o marcam (B596)
+    marca: Option<(egui::Painter, Color32, f32)>,
 }
 
 thread_local! {
@@ -161,6 +163,9 @@ pub fn terminar(ctx: &egui::Context, v: &mut VistaArvore) -> bool {
 /// Avisa que a linha em `r` é o item ativo.
 pub fn achar(r: Rect) {
     quadro(|q| {
+        if let Some((p, cor, zoom)) = &q.marca {
+            p.rect_filled(Rect::from_min_max(egui::pos2(r.left() - 3. * zoom, r.top()), egui::pos2(r.left(), r.bottom())), 0., *cor);
+        }
         if q.achado.is_none() {
             q.achado = Some((q.caminho.clone(), r));
         }
@@ -169,6 +174,7 @@ pub fn achar(r: Rect) {
 
 /// Estilo da `Ui` da árvore: zoom e fundos transparentes.
 pub fn estilo(ui: &mut Ui, zoom: f32) {
+    let pintor = ui.painter().clone();
     let st = ui.style_mut();
     for f in st.text_styles.values_mut() {
         f.size *= zoom;
@@ -186,6 +192,10 @@ pub fn estilo(ui: &mut Ui, zoom: f32) {
     let destaque = theme::accent(v);
     v.indent_has_left_vline = false;
     v.selection.bg_fill = destaque.gamma_multiply(0.45);
+    if let Some((fundo, barra)) = theme::item_ativo() {
+        v.selection.bg_fill = fundo;
+        quadro(|q| q.marca = Some((pintor, barra, zoom)));
+    }
     let w = &mut v.widgets;
     w.inactive.weak_bg_fill = Color32::TRANSPARENT;
     w.inactive.bg_stroke = Stroke::NONE;
