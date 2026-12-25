@@ -10,10 +10,10 @@ use crate::pasta::Pasta;
 use crate::{r6, ErroApi};
 use fenkra_conversor::dwg::VersaoDwg;
 use fenkra_core::Document;
-use fenkra_desenho::detalhar::{conferir, detalhar, Detalhado, Pedido, Vista};
+use fenkra_desenho::detalhar::{conferir, detalhar, CotaEntre, Detalhado, Pedido, Vista};
 use fenkra_desenho::lote::Modo;
 use fenkra_desenho::source::{Model, Models};
-use fenkra_desenho::{export, Format, Source, TableKind, TitleStyle};
+use fenkra_desenho::{export, DimKind, Format, Source, TableKind, TitleStyle};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -211,6 +211,9 @@ pub(crate) fn ajustar(p: &mut Pedido, args: &Value) -> Result<(), ErroApi> {
     if let Some(t) = lista("tabelas")? {
         p.tabelas = t.iter().map(|x| tabela(x)).collect::<Result<_, _>>()?;
     }
+    if !args["entre"].is_null() {
+        p.entre = entre(&args["entre"])?;
+    }
     for (chave, campo) in [("cotas", &mut p.cotas), ("solda", &mut p.solda), ("baloes", &mut p.baloes), ("interromper", &mut p.interromper)] {
         if let Some(b) = args[chave].as_bool() {
             *campo = b;
@@ -228,6 +231,29 @@ pub(crate) fn ajustar(p: &mut Pedido, args: &Value) -> Result<(), ErroApi> {
     Ok(())
 }
 
+/// `entre`: lista de `{de, para, tipo?, vista?}` com identificadores de pontos da peça.
+pub(crate) fn entre(v: &Value) -> Result<Vec<CotaEntre>, ErroApi> {
+    let uso = || ErroApi::argumento("`entre` é uma lista de {de, para, tipo (horizontal, vertical ou alinhada), vista}; use cotar com listar=true para ver os pontos");
+    v.as_array()
+        .ok_or_else(uso)?
+        .iter()
+        .map(|c| {
+            if c.as_object().is_none_or(|o| o.keys().any(|k| !["de", "para", "tipo", "vista"].contains(&k.as_str()))) {
+                return Err(uso());
+            }
+            let tipo = match c["tipo"].as_str().unwrap_or("horizontal") {
+                "horizontal" => DimKind::Horizontal,
+                "vertical" => DimKind::Vertical,
+                "alinhada" => DimKind::Aligned,
+                _ => return Err(uso()),
+            };
+            let ponto = |k: &str| c[k].as_str().map(str::to_string).ok_or_else(uso);
+            let vista = c["vista"].as_str().map(|n| vista(n, None)).transpose()?;
+            Ok(CotaEntre { de: ponto("de")?, para: ponto("para")?, tipo, vista })
+        })
+        .collect()
+}
+
 fn fonte_de(caminho: &Path) -> Source {
     Source { path: caminho.to_string_lossy().into_owned(), display_state: String::new(), hidden: vec![] }
 }
@@ -241,6 +267,14 @@ impl Folha {
         }
         ajustar(&mut pedido, args)?;
         Ok(Folha { origem, pedido })
+    }
+
+    /// Identificadores que a cota `entre` aceita, com a posição de cada um.
+    pub fn pontos(&self) -> Result<Value, ErroApi> {
+        let caminho = self.origem.caminho();
+        let mut m = Models::new(caminho.parent().map(Path::to_path_buf));
+        let ix = fenkra_desenho::pontos::indice(&mut m, &fonte_de(caminho)).map_err(|e| ErroApi::novo("desenho", e))?;
+        Ok(json!({ "pontos": ix.listar().into_iter().map(|(id, q)| json!({ "id": id, "posicao": q.map(r6) })).collect::<Vec<_>>() }))
     }
 
     fn montar(&self) -> Result<(Detalhado, Models), ErroApi> {
@@ -262,6 +296,8 @@ impl Folha {
             .filter_map(|c| {
                 let v = d.view(c.view)?;
                 let p = m.proj(d, c.view);
+                let atual = fenkra_desenho::pontos::viva(c, &v.source, m).0;
+                let c: &fenkra_desenho::Dim = &atual;
                 let (val, _) = fenkra_desenho::layout::dim_value(c, v, &p)?;
                 Some(json!({ "vista": v.name, "texto": fenkra_desenho::layout::dim_text(d, c, val), "valor": r6(val) }))
             })
@@ -283,7 +319,7 @@ impl Folha {
             "baloes_itens": d.notes.iter().filter(|n| n.kind == fenkra_desenho::NoteKind::Balloon).map(|n| n.text.clone()).collect::<Vec<_>>(),
             "simbolos_de_solda": d.notes.iter().filter(|n| n.kind == fenkra_desenho::NoteKind::Weld).count(),
             "tabelas": tabelas,
-            "conferencia": { "textos": conf.textos, "sobrepostos": conf.sobrepostos, "fora_da_folha": conf.fora, "baloes_errados": conf.baloes_errados, "sem_balao": conf.sem_balao },
+            "conferencia": { "textos": conf.textos, "sobrepostos": conf.sobrepostos, "fora_da_folha": conf.fora, "baloes_errados": conf.baloes_errados, "sem_balao": conf.sem_balao, "cotas_perdidas": conf.cotas_perdidas },
             "avisos": det.avisos,
         })
     }

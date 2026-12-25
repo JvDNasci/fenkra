@@ -118,6 +118,14 @@ pub fn blocos(d: &Drawing, m: &mut Models) -> Vec<Bloco> {
     out
 }
 
+/// Fração da área dentro da moldura que os blocos da primeira folha ocupam (os blocos não se cruzam).
+pub fn ocupacao_util(d: &Drawing, m: &mut Models) -> f64 {
+    let Some(sh) = d.sheets.first() else { return 0. };
+    let (a, b) = ocupacao::moldura_da_folha(d, sh);
+    let usado: f64 = blocos(d, m).iter().filter(|x| x.folha == sh.id).map(|x| (x.hi[0] - x.lo[0]) * (x.hi[1] - x.lo[1])).sum();
+    usado / ((b[0] - a[0]) * (b[1] - a[1]))
+}
+
 /// Canto superior esquerdo livre para um bloco de `w` x `h`: o de maior nota.
 pub(crate) fn lugar(area: (V2, V2), ocupado: &[Bloco], w: f64, h: f64, nota: impl Fn(V2) -> (f64, f64)) -> Option<V2> {
     let mut xs = vec![area.1[0] - w, area.0[0]];

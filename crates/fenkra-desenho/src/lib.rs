@@ -19,6 +19,7 @@ pub mod conjunto;
 pub mod corte;
 pub mod cotas;
 pub mod detalhar;
+pub mod pontos;
 pub mod geometria;
 mod visivel;
 
@@ -597,6 +598,9 @@ pub struct Dim {
     /// anotação 3D (PMI) de onde veio, quando importada (B371); `atualizar` refaz a partir dela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pmi: Option<Id>,
+    /// B614: pontos escolhidos por objeto; com eles, `anchors` vem do modelo a cada desenho
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alvos: Vec<pontos::RefPonto>,
 }
 
 /// Como a tolerância da cota é escrita.
@@ -637,7 +641,7 @@ impl Dim {
 
 impl Default for Dim {
     fn default() -> Self {
-        Dim { id: Id(0), view: Id(0), kind: DimKind::Horizontal, anchors: vec![], offset: 8., text: String::new(), tol: String::new(), style: Default::default(), text_pos: None, arrows: 0, loose: false, precision: None, tol_mode: TolMode::Livre, tol_a: 0., tol_b: 0., opcoes: Default::default(), pmi: None }
+        Dim { id: Id(0), view: Id(0), kind: DimKind::Horizontal, anchors: vec![], offset: 8., text: String::new(), tol: String::new(), style: Default::default(), text_pos: None, arrows: 0, loose: false, precision: None, tol_mode: TolMode::Livre, tol_a: 0., tol_b: 0., opcoes: Default::default(), pmi: None, alvos: vec![] }
     }
 }
 

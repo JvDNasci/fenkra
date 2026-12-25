@@ -158,6 +158,8 @@ fn candidatos(d: &Drawing, m: &mut Models) -> Vec<Caracteristica> {
         }
         let Some(v) = d.view(dm.view) else { continue };
         let p = m.proj(d, v.id);
+        let atual = crate::pontos::viva(dm, &v.source, m).0;
+        let dm: &crate::Dim = &atual;
         let Some((val, pts)) = dim_value(dm, v, &p) else { continue };
         let n = pts.len().max(1) as f64;
         let mut pos = pts.iter().fold([0., 0.], |a, q| [a[0] + q[0] / n, a[1] + q[1] / n]);

@@ -314,3 +314,22 @@ fn rotulos_do_carimbo_nao_tocam_linha() {
         assert!(c.sobrepostos.is_empty(), "{norma:?}: {:?}", c.sobrepostos);
     }
 }
+
+/// Ocupação e escala do soldado em A3. Antes (1:10, iso na mesma escala): cerca de 0,49 da moldura,
+/// medido no PNG. A escala não pode cair e a isométrica fica no máximo uma escala abaixo.
+#[test]
+fn soldado_a3_ocupa_melhor_a_folha() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let p = Pedido { tabelas: vec![TableKind::CutList, TableKind::Welds], baloes: true, solda: true, ..pedido(&[Vista::Frente, Vista::Superior, Vista::Isometrica]) };
+    let (det, mut m) = gerar("soldado_ocupacao", &soldado(), Pedido { formato: Some(Format::A3), ..p });
+    let ocupado = arranjo::ocupacao_util(&det.desenho, &mut m);
+    let escalas: Vec<(String, f64)> = det.desenho.views.iter().map(|v| (v.name.clone(), v.scale)).collect();
+    println!("soldado_ocupacao: {} folhas={} ocupacao={ocupado:.2} {escalas:?}", scale_text(det.escala), det.desenho.sheets.len());
+    assert!(det.escala >= 0.1 && det.desenho.sheets.len() == 1, "{:?}", det.avisos);
+    assert!(det.desenho.views.iter().all(|v| v.scale == det.escala || (v.scale < det.escala && v.scale >= det.escala / 2.5)), "{escalas:?}");
+    assert!(ocupado > 0.45, "{ocupado}");
+    let erros = medir("soldado_ocupacao", &det, &mut m);
+    assert!(erros.is_empty(), "{}", erros.join("\n"));
+}
