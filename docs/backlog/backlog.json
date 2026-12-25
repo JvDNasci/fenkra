@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 143020,
+ "tokens_total_k": 143420,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -24,13 +24,13 @@
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 17.3
+   "pct": 17.2
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 65680,
-   "pct": 45.9
+   "tokens_k": 66080,
+   "pct": 46.1
   }
  },
  "itens": [
@@ -10045,6 +10045,22 @@
    "area": "Interface",
    "status": "em andamento",
    "pct": 0.2
+  },
+  {
+   "id": "B610",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Projetos reais refeitos no Fenkra, paramétricos e detalhados",
+   "oque": "Pedido do usuário em 25/12: começar a usar o Fenkra em projetos de verdade e refazer alguns que já fez em outro programa, de forma paramétrica e que faça sentido. Pelo CLI e pela interface: parâmetros com nome claro, peças ligadas entre si, montagem com fixadores da biblioteca, lista de peças e de corte, desenhos com cotas de fabricação e exportação para a oficina. Cada dificuldade vira item do backlog. Aceite: mudar uma medida principal atualiza peças, montagem, listas e folhas sem erro; medidas e massa conferem com o original; o usuário aprova o desenho para fabricar.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 400,
+   "teste": "Auto + Visual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.3
   }
  ]
 }
