@@ -1596,6 +1596,7 @@ dependencies = [
  "fenkra-dxf",
  "fenkra-kernel",
  "fenkra-malha",
+ "fenkra-simulacao",
  "fenkra-tolerancias",
  "serde",
  "serde_json",

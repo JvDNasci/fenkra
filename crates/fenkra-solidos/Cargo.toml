@@ -16,3 +16,6 @@ blake3 = "1"
 serde.workspace = true
 serde_json.workspace = true
 ttf-parser = "0.25"
+
+[dev-dependencies]
+fenkra-simulacao = { path = "../fenkra-simulacao" }
