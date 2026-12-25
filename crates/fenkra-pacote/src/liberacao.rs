@@ -207,7 +207,7 @@ pub fn pacote_liberacao(p: &Project, destino: &Path, o: &OpcoesLiberacao) -> Res
                 }
             };
             let mut modelos = fenkra_desenho::source::Models::new(f.parent().map(Path::to_path_buf));
-            let paginas: Vec<_> = d.sheets.iter().map(|s| (s.size(), fenkra_desenho::layout::sheet(&d, s.id, &mut modelos))).collect();
+            let paginas: Vec<_> = d.sheets.iter().map(|s| (s.size(), fenkra_desenho::layout::sheet_impressa(&d, s.id, &mut modelos))).collect();
             if paginas.is_empty() {
                 avisos.push(format!("desenho {stem}: sem folhas"));
                 continue;

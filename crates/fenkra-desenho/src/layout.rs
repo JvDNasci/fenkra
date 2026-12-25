@@ -67,6 +67,8 @@ pub struct Item {
     pub bold: bool,
     /// objeto com problema (âncora quebrada): a tela pinta com a cor de erro do tema
     pub alert: bool,
+    /// camada do item, quando o desenho tem camadas (B607)
+    pub camada: Option<String>,
 }
 
 /// Largura aproximada do texto (fonte sem serifa).
@@ -110,7 +112,7 @@ impl Out {
     }
     fn push(&mut self, prim: Prim, text: bool) {
         let color = if text { self.tcolor } else { self.color };
-        self.items.push(Item { owner: self.owner, prim, color, width: if text { None } else { self.width }, bold: text && self.bold, alert: self.alert });
+        self.items.push(Item { owner: self.owner, prim, color, width: if text { None } else { self.width }, bold: text && self.bold, alert: self.alert, camada: None });
     }
     fn line(&mut self, pts: Vec<V2>, style: Style) {
         if pts.len() >= 2 {
@@ -311,7 +313,7 @@ pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
 }
 
 /// Primitivas de uma vista (linhas, sombreado, hachura, rótulo e marcas de corte/detalhe).
-fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64) {
+fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&[crate::camadas::Aparencia]>) {
     o.reset(Some(v.id));
     // sombreado (por baixo das arestas)
     if v.render != Render::Arestas {
@@ -320,8 +322,9 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64) {
             o.fill(t.iter().map(|q| to_sheet(v, p, *q)).collect());
         }
     }
-    o.color = v.color;
-    for (pl, k) in &p.lines {
+    for (i, (pl, k)) in p.lines.iter().enumerate() {
+        let a = ap.and_then(|a| a.get(i)).copied().unwrap_or_default();
+        o.color = a.cor.or(v.color);
         let style = match k {
             3 | 7 => Style::Hidden,
             4 | 6 => Style::Thin,
@@ -332,7 +335,13 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64) {
         if v.render == Render::Sombreado && *k != 4 && *k != 7 {
             continue;
         }
-        o.width = (style == Style::Visible && v.line_width > 0.).then_some(v.line_width);
+        o.width = a.espessura.or((style == Style::Visible && v.line_width > 0.).then_some(v.line_width));
+        let style = match a.tipo {
+            None => style,
+            Some(crate::camadas::TipoTraco::Continua) => Style::Visible,
+            Some(crate::camadas::TipoTraco::Tracejada) => Style::Hidden,
+            Some(crate::camadas::TipoTraco::TracoPonto) => Style::Center,
+        };
         o.line(pl.iter().map(|q| to_sheet(v, p, *q)).collect(), style);
     }
     o.width = None;
@@ -451,7 +460,9 @@ pub fn view_items(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
     let Some(v) = d.view(id) else { return vec![] };
     let p = m.proj(d, id);
     let mut o = Out::default();
-    view_into(&mut o, d, v, &p, d.text_height);
+    let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
+    view_into(&mut o, d, v, &p, d.text_height, ap.as_deref());
+    crate::camadas_desenho::aplicar(d, &mut o.items);
     o.items
 }
 
@@ -685,7 +696,8 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
     let views: Vec<&View> = d.views.iter().filter(|v| v.sheet == sheet).collect();
     for v in &views {
         let p = m.proj(d, v.id);
-        view_into(&mut o, d, v, &p, th);
+        let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
+        view_into(&mut o, d, v, &p, th, ap.as_deref());
     }
     // cotas
     for dm in &d.dims {
@@ -787,7 +799,15 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
             o.text([centro[0], centro[1] - th * 0.35], c.numero.to_string(), th * 0.7, 0., Align::Center);
         }
     }
+    crate::camadas_desenho::aplicar(d, &mut o.items);
     o.items
+}
+
+/// A folha como vai para o papel e para os arquivos: sem as camadas marcadas para não imprimir.
+pub fn sheet_impressa(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
+    let mut itens = sheet(d, id, m);
+    crate::camadas_desenho::so_o_que_imprime(d, &mut itens);
+    itens
 }
 
 /// Valores dos campos automáticos da folha (propriedades da origem da primeira vista).
@@ -858,6 +878,11 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
     o.rect([0., 0.], [w, h], Style::Thin);
     // margem de arquivamento à esquerda (ISO 5457); o modelo de folha (B512) pode mudar as quatro
     let modelo = d.modelo_da_folha(sh);
+    // folha importada inteira (B602): ela já traz moldura, marcas e zoneamento
+    if let Some(a) = modelo.and_then(|m| m.arte.as_ref()).filter(|a| a.inteira) {
+        arte_importada(o, a, [0., 0.], fields);
+        return;
+    }
     let mg = modelo.map(|m| m.margens).unwrap_or_default();
     let (l, rr, top, bot) = (mg.esquerda, mg.direita, mg.cima, mg.baixo);
     o.rect([l, bot], [w - rr, h - top], Style::Thick);
@@ -900,7 +925,10 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
         o.rect([l - 4., bot - 4.], [w - rr + 4., h - top + 4.], Style::Thin);
     }
     if let Some(m) = modelo {
-        bloco_do_modelo(o, d, m, [w, h], fields, dir);
+        match &m.arte {
+            Some(a) => arte_importada(o, a, m.origem_da_arte([w, h]), fields),
+            None => bloco_do_modelo(o, d, m, [w, h], fields, dir),
+        }
         return;
     }
     let r = 10.;
@@ -1023,6 +1051,74 @@ fn simbolo_diedro(o: &mut Out, d: &Drawing, sx: f64, sy: f64, sw: f64, k: f64) {
     o.text([sx + sw / 2., sy + 1.2 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
 }
 
+/// Carimbo ou folha importados (B602): o desenho do arquivo, com a aparência da linha sobre a da
+/// camada, e os valores nos campos ligados.
+fn arte_importada(o: &mut Out, a: &crate::carimbo::Arte, origem: V2, fields: &std::collections::HashMap<String, String>) {
+    use crate::camadas::{Aparencia, TipoTraco};
+    use crate::carimbo::{encaixar_campo, TextoArte, FOLGA};
+    use crate::modelo_folha::Alinhamento;
+    let p = |q: V2| [q[0] + origem[0], q[1] + origem[1]];
+    let ligada = |c: &str| a.camada(c).is_none_or(|k| k.ligada);
+    let da_camada = |c: &str| a.camada(c).map(|k| k.estilo).unwrap_or_default();
+    let alinha = |al: Alinhamento| match al {
+        Alinhamento::Esquerda => Align::Left,
+        Alinhamento::Centro => Align::Center,
+        Alinhamento::Direita => Align::Right,
+    };
+    o.reset(None);
+    for (camada, pts) in a.cheios.iter().filter(|c| ligada(&c.0)) {
+        o.color = da_camada(camada).cor;
+        o.fill(pts.iter().map(|q| p(*q)).collect());
+    }
+    for t in a.tracos.iter().filter(|t| ligada(&t.camada)) {
+        let ap: Aparencia = t.estilo.sobre(&da_camada(&t.camada));
+        o.color = ap.cor;
+        o.width = ap.espessura.filter(|w| *w > 0.);
+        let style = match ap.tipo {
+            Some(TipoTraco::Tracejada) => Style::Hidden,
+            Some(TipoTraco::TracoPonto) => Style::Center,
+            _ => Style::Thin,
+        };
+        o.line(t.pts.iter().map(|q| p(*q)).collect(), style);
+    }
+    o.reset(None);
+    let fixo = |o: &mut Out, t: &TextoArte| {
+        o.tcolor = t.cor;
+        let (s, c) = t.angulo.to_radians().sin_cos();
+        for (i, l) in t.texto.lines().enumerate() {
+            let desce = i as f64 * t.altura * 1.4;
+            o.text(p([t.pos[0] + desce * s, t.pos[1] - desce * c]), l.to_string(), t.altura, t.angulo, alinha(t.alinhar));
+        }
+    };
+    for t in a.textos.iter().filter(|t| ligada(&t.camada)) {
+        fixo(o, t);
+    }
+    for c in &a.campos {
+        if !c.ligado || c.propriedade.is_empty() {
+            if let Some(t) = c.amostra.as_ref().filter(|t| ligada(&t.camada)) {
+                fixo(o, t);
+            }
+            continue;
+        }
+        let e = encaixar_campo(c, &crate::resolve(&c.propriedade, fields));
+        let (lo, hi) = c.caixa;
+        let x = match c.alinhar {
+            Alinhamento::Esquerda => lo[0] + FOLGA,
+            Alinhamento::Centro => (lo[0] + hi[0]) / 2.,
+            Alinhamento::Direita => hi[0] - FOLGA,
+        };
+        let topo = (lo[1] + hi[1]) / 2. + e.alto() / 2.;
+        o.tcolor = c.amostra.as_ref().and_then(|t| t.cor);
+        let antes = o.bold;
+        o.bold = c.negrito;
+        for (i, l) in e.linhas.iter().enumerate() {
+            o.text(p([x, topo - e.altura - i as f64 * e.altura * 1.4]), l.clone(), e.altura, 0., alinha(c.alinhar));
+        }
+        o.bold = antes;
+    }
+    o.reset(None);
+}
+
 /// Bloco de título montado por caixas (B512): contorno grosso, divisórias finas e o conteúdo de cada
 /// célula (texto com campos, logotipo, tabela de revisões ou diedro).
 fn bloco_do_modelo(o: &mut Out, d: &Drawing, m: &crate::modelo_folha::ModeloFolha, folha: V2, fields: &std::collections::HashMap<String, String>, dir: Option<&std::path::Path>) {
@@ -1068,8 +1164,17 @@ fn bloco_do_modelo(o: &mut Out, d: &Drawing, m: &crate::modelo_folha::ModeloFolh
                 let base0 = (lo[1] + util_hi) / 2. + alto / 2. - s;
                 let antes = o.bold;
                 o.bold = cel.negrito;
-                for (i, l) in linhas.iter().enumerate() {
-                    o.text([x, base0 - i as f64 * s * 1.4], l.to_string(), s, 0., al);
+                // nem no menor tamanho coube: quebra ou corta, sem passar da caixa (B602)
+                if s <= 1.4 && (largura(s) > cw - 2.4 || n * s * 1.4 > util_hi - lo[1] - 0.8) {
+                    let e = crate::carimbo::encaixar(&valor, cw - 2.4, util_hi - lo[1] - 0.8, s, s);
+                    let topo = (lo[1] + util_hi) / 2. + e.alto() / 2.;
+                    for (i, l) in e.linhas.iter().enumerate() {
+                        o.text([x, topo - e.altura - i as f64 * e.altura * 1.4], l.clone(), e.altura, 0., al);
+                    }
+                } else {
+                    for (i, l) in linhas.iter().enumerate() {
+                        o.text([x, base0 - i as f64 * s * 1.4], l.to_string(), s, 0., al);
+                    }
                 }
                 o.bold = antes;
             }

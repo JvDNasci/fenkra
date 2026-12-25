@@ -54,6 +54,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_desenho::TEXTOS.iter())
             .chain(crate::textos_desenho_cotas::TEXTOS.iter())
             .chain(crate::textos_desenho_tabelas::TEXTOS.iter())
+            .chain(crate::textos_carimbo::TEXTOS.iter())
             .chain(crate::textos_desenho_esboco::TEXTOS.iter())
             .chain(crate::textos_desenho_inspecao::TEXTOS.iter())
             .chain(crate::textos_pmi_esquema::TEXTOS.iter())

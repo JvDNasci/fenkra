@@ -15,7 +15,7 @@ mod ler;
 
 pub use arcos::{reconhecer, TOLERANCIA_ARCO};
 pub use gravar::gravar;
-pub use ler::{e_binario, ler};
+pub use ler::{e_binario, ler, ler_folha};
 
 use std::collections::BTreeMap;
 
@@ -186,6 +186,20 @@ impl Unidade {
     }
 }
 
+/// Atributo de bloco (`ATTRIB` preenchido numa inserção, ou `ATTDEF` sem preenchimento): a etiqueta
+/// diz o que o lugar guarda. Fica à parte dos itens, que continuam só com a geometria.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Atributo {
+    pub etiqueta: String,
+    pub valor: String,
+    pub pos: P2,
+    pub altura: f64,
+    /// graus
+    pub angulo: f64,
+    pub anexo: Anexo,
+    pub camada: String,
+}
+
 /// O conteúdo de um arquivo, com os blocos já explodidos.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Desenho {
@@ -195,6 +209,8 @@ pub struct Desenho {
     pub tipos_linha: Vec<TipoLinha>,
     pub camadas: Vec<Camada>,
     pub itens: Vec<Item>,
+    /// atributos de bloco visíveis (B602)
+    pub atributos: Vec<Atributo>,
     /// o que o arquivo trazia e a leitura não aproveitou: tipo e quantidade
     pub ignorados: BTreeMap<String, usize>,
 }

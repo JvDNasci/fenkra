@@ -210,7 +210,7 @@ pub fn fantasma(st: &mut DwgState) -> Vec<layout::Item> {
     }
     if let [a, b] = st.baloes.janela[..] {
         let pts = vec![a, [b[0], a[1]], b, [a[0], b[1]], a];
-        out.push(layout::Item { owner: None, prim: Prim::Line { pts, style: Style::Hidden }, color: None, width: None, bold: false, alert: false });
+        out.push(layout::Item { owner: None, prim: Prim::Line { pts, style: Style::Hidden }, color: None, width: None, bold: false, alert: false, camada: None });
     }
     out
 }
