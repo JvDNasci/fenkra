@@ -378,6 +378,8 @@ impl PartCache {
     pub fn forget(&mut self, full: &Path) {
         self.formas.remove(full);
         self.parts.remove(full);
+        // duas gravações no mesmo instante do relógio têm o mesmo carimbo: sem isto voltaria a versão velha
+        self.documentos.remove(full);
         self.configs.retain(|(p, _), _| p != full);
         self.esquecidas.push(full.to_path_buf());
     }
@@ -403,4 +405,26 @@ pub fn geom_at(shape: &Shape, local: V3) -> Result<Geom, String> {
 pub fn refresh_refs(a: &mut Assembly, cache: &mut PartCache, asm_dir: Option<&Path>) {
     crate::releitura::reler_montagem(a, cache, asm_dir);
     crate::repeticao::sincronizar(a, cache, asm_dir);
+}
+
+#[cfg(test)]
+mod testes_esquecer {
+    use super::*;
+
+    #[test]
+    fn esquecer_rele_o_documento_mesmo_com_o_carimbo_igual() {
+        let full = std::env::temp_dir().join("fenkra_esquecer_carimbo.fkp");
+        let grava = |nome: &str, quando: std::time::SystemTime| {
+            std::fs::write(&full, Document::new(nome).to_json()).unwrap();
+            std::fs::File::options().write(true).open(&full).unwrap().set_modified(quando).unwrap();
+        };
+        let quando = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+        let mut cache = PartCache::default();
+        grava("Antes", quando);
+        assert_eq!(cache.documento(&full).unwrap().name, "Antes");
+        grava("Depois", quando);
+        cache.forget(&full);
+        assert_eq!(cache.documento(&full).unwrap().name, "Depois");
+        let _ = std::fs::remove_file(&full);
+    }
 }
