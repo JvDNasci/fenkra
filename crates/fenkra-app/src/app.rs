@@ -23,6 +23,14 @@ mod arvore;
 mod coluna;
 mod barras;
 mod barras_soltas;
+pub use barras::BANCADAS;
+mod personaliza_abas;
+mod personaliza_menu;
+mod personaliza_janela;
+mod personaliza_barra;
+#[cfg(test)]
+mod personaliza_app_testes;
+pub use personaliza_menu::menu_do_comando;
 mod diag;
 mod gravar;
 mod gerenciador;
@@ -217,9 +225,9 @@ pub struct App {
     macro_log: Vec<String>,
     /// janela "Personalizar comandos" e o grupo escolhido nela
     customize_open: bool,
+    personaliza: personaliza_janela::EstadoPersonaliza,
     /// painel do gerenciador de salvamento e exportação (B378)
     gerenciador_aberto: bool,
-    customize_sel: usize,
     /// janela de importação de publicações e peça escolhida (nome, caminho, publicações)
     link_open: bool,
     link_src: Option<(String, String, Vec<(String, LinkedGeo)>)>,
@@ -479,7 +487,7 @@ impl App {
             macro_open: false,
             tex_key: vec![],
             macro_log: vec![],
-            customize_sel: 0,
+            personaliza: Default::default(),
             link_src: None,
             release_dialog: None,
             worker: Worker::spawn(cc.egui_ctx.clone()),
@@ -3200,7 +3208,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let msg = ["Clique; Ctrl + arrastar faz caixa", "Arrastar faz caixa janela (inteiro dentro)", "Arrastar faz caixa cruzada (toca)", "Arrastar faz caixa: direita = janela, esquerda = cruzada"][m.min(3) as usize];
                 self.toast(msg, false);
             }
-            Act::Customize => self.customize_open = true,
+            Act::Customize => self.abrir_personalizar(None),
             Act::Macros => self.macro_open = true,
             Act::Verificar => crate::verificar_ui::abrir(),
             Act::Sim(a) => crate::simulacao_ui::acao(self, a),
@@ -3699,130 +3707,6 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
     }
 
-    /// Janela de personalização: esconder e reordenar comandos dos grupos e montar grupos próprios.
-    fn customize_window(&mut self, ctx: &egui::Context) {
-        use crate::settings::{CustomGroup, Group};
-        use crate::toolbar::{all_entries, entries, entry_key, entry_title};
-        if !self.customize_open {
-            return;
-        }
-        let mut open = true;
-        let groups: Vec<Group> = Group::ALL.iter().copied().filter(|g| *g != Group::SkRestricoes).collect();
-        let n_std = groups.len();
-        let c = &mut self.settings.custom;
-        let sel = &mut self.customize_sel;
-        egui::Window::new(tr("Personalizar comandos")).open(&mut open).default_width(520.).show(ctx, |ui| {
-            ui.columns(2, |cols| {
-                let ui = &mut cols[0];
-                ui.label(RichText::new(tr("Grupos")).strong());
-                for (i, g) in groups.iter().enumerate() {
-                    ui.selectable_value(sel, i, g.label());
-                }
-                ui.separator();
-                ui.label(RichText::new(tr("Meus grupos")).strong());
-                for (i, cg) in c.groups.iter().enumerate() {
-                    ui.selectable_value(sel, n_std + i, format!("★ {}", cg.name));
-                }
-                if ui.button(tr("+ Novo grupo")).clicked() {
-                    c.groups.push(CustomGroup { name: format!("{} {}", tr("Meu grupo"), c.groups.len() + 1), items: vec![], sketch: false });
-                    *sel = n_std + c.groups.len() - 1;
-                }
-                ui.add_space(8.);
-                if ui.button(tr("Restaurar padrões")).clicked() {
-                    *c = Default::default();
-                    *sel = 0;
-                }
-                let ui = &mut cols[1];
-                if *sel < n_std {
-                    let g = groups[*sel];
-                    ui.label(RichText::new(g.label()).strong());
-                    ui.label(RichText::new(tr("Marque o que aparece na barra; ▲▼ muda a ordem.")).weak().small());
-                    // ordem atual (inclui as ocultas)
-                    let mut keys: Vec<String> = entries(g).iter().map(entry_key).collect();
-                    if let Some((_, order)) = c.order.iter().find(|(x, _)| *x == g) {
-                        keys.sort_by_key(|k| order.iter().position(|o| o == k).unwrap_or(usize::MAX));
-                    }
-                    let all = entries(g);
-                    let mut mv: Option<(usize, isize)> = None;
-                    for (i, k) in keys.iter().enumerate() {
-                        let Some(e) = all.iter().find(|e| entry_key(e) == *k) else { continue };
-                        let (icon, brief) = entry_title(e);
-                        ui.horizontal(|ui| {
-                            let mut on = !c.hidden.contains(k);
-                            if ui.checkbox(&mut on, "").changed() {
-                                if on {
-                                    c.hidden.retain(|x| x != k);
-                                } else {
-                                    c.hidden.push(k.clone());
-                                }
-                            }
-                            ui.add(egui::Image::new(crate::icons::get(icon)).fit_to_exact_size(egui::vec2(20., 20.)));
-                            ui.label(tr(brief));
-                            if ui.small_button("▲").clicked() {
-                                mv = Some((i, -1));
-                            }
-                            if ui.small_button("▼").clicked() {
-                                mv = Some((i, 1));
-                            }
-                        });
-                    }
-                    if let Some((i, d)) = mv {
-                        let j = i as isize + d;
-                        if j >= 0 && (j as usize) < keys.len() {
-                            keys.swap(i, j as usize);
-                            c.order.retain(|(x, _)| *x != g);
-                            c.order.push((g, keys));
-                        }
-                    }
-                } else if let Some(idx) = Some(*sel - n_std).filter(|i| *i < c.groups.len()) {
-                    let all = all_entries();
-                    let mut remove_group = false;
-                    {
-                        let cg = &mut c.groups[idx];
-                        ui.horizontal(|ui| {
-                            ui.label(tr("Nome"));
-                            ui.text_edit_singleline(&mut cg.name);
-                        });
-                        ui.checkbox(&mut cg.sketch, tr("aparece no modo sketch"));
-                        // B502: caixa de comandos própria, montada arrastando ícones (R1.5)
-                        let id_filtro = egui::Id::unique("caixa_comandos_filtro");
-                        let mut filtro = ui.data(|d| d.get_temp::<String>(id_filtro)).unwrap_or_default();
-                        crate::caixa_comandos::caixa(ui, &mut cg.items, &all, &mut filtro);
-                        ui.data_mut(|d| d.insert_temp(id_filtro, filtro));
-                        // sem arrastar: o mesmo pelo teclado
-                        egui::ComboBox::from_id_salt("add_cmd").selected_text(tr("+ Adicionar comando")).width(260.).show_ui(ui, |ui| {
-                            for e in &all {
-                                let (icon, brief) = entry_title(e);
-                                let k = entry_key(e);
-                                if cg.items.contains(&k) {
-                                    continue;
-                                }
-                                let r = ui.horizontal(|ui| {
-                                    ui.add(egui::Image::new(crate::icons::get(icon)).fit_to_exact_size(egui::vec2(18., 18.)));
-                                    ui.selectable_label(false, tr(brief))
-                                });
-                                if r.inner.clicked() {
-                                    cg.items.push(k);
-                                }
-                            }
-                        });
-                        if ui.button(tr("🗑 Apagar grupo")).clicked() {
-                            remove_group = true;
-                        }
-                    }
-                    if remove_group {
-                        c.groups.remove(idx);
-                        *sel = 0;
-                    }
-                }
-            });
-        });
-        if !open {
-            self.customize_open = false;
-            self.settings.save();
-        }
-    }
-
     /// Lê a peça de origem de um link (relativo à pasta do projeto ou absoluto).
     fn load_link_source(&self, path: &str) -> Result<Document, String> {
         let p = std::path::Path::new(path);
@@ -4152,7 +4036,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     });
                     ui.menu_button(tr("Barras de ferramentas"), |ui| self.menu_barras(ui));
                     if ui.button(tr("⚙ Personalizar comandos…")).clicked() {
-                        self.customize_open = true;
+                        self.abrir_personalizar(None);
                         ui.close();
                     }
                     if ui.button(tr("⚡ Automação (macros)…")).clicked() {
@@ -9081,6 +8965,7 @@ impl eframe::App for App {
         }
         crate::desempenho::marca("pre_avisos");
         crate::ajuda_cmd::publicar_atalhos(ctx, &self.settings.keys);
+        self.personaliza_inicio_do_quadro(ctx);
         crate::desempenho::marca("pre_atalhos");
         crate::ui_ext::definir_modo_roda(crate::ui_ext::ModoRoda::de_u8(self.settings.wheel_mode));
         crate::dica_anim::definir(self.settings.dica_simples, self.settings.acessibilidade.reduzir_movimento);
@@ -9475,7 +9360,11 @@ impl eframe::App for App {
         // B503: sem comando, a árvore fica transparente sobre a vista; com comando, a coluna reserva espaço
         let arvore_sobre = self.coluna_esquerda(root, active, comando);
         // B434: recursos da bancada à direita, só ícones (B502: e o que mais a pessoa encaixar ali)
-        self.barra_de_borda(root, crate::barras_layout::Borda::Direita);
+        if self.personaliza.na_barra {
+            self.barra_em_personalizacao(root);
+        } else {
+            self.barra_de_borda(root, crate::barras_layout::Borda::Direita);
+        }
         // `area`: onde os painéis encaixam (direita e base). A vista fica com o que sobra dela
         let area = root.available_rect_before_wrap();
         crate::paineis::publicar(ctx, area, &self.settings);
@@ -9664,7 +9553,7 @@ impl eframe::App for App {
         for x in std::mem::take(&mut self.ctx_actions) {
             self.tree_action(x);
         }
-        self.customize_window(ctx);
+        self.janela_personalizar(ctx);
         self.macro_window(ctx);
         if let Some(id) = self.open_pending.take() {
             self.start_session(id, false, None);
@@ -9737,6 +9626,7 @@ impl eframe::App for App {
         if self.sel != sel_before || self.hidden_env != hidden_env_before {
             self.scene_dirty = true;
         }
+        self.personaliza_fim_do_quadro(ctx);
         if self.settings != settings_before {
             crate::desempenho::settings_mudou(&settings_before, &self.settings);
             if self.settings.theme != settings_before.theme || self.settings.theme_name != settings_before.theme_name || self.settings.ui_scale != settings_before.ui_scale || self.settings.animacoes != settings_before.animacoes || self.settings.acessibilidade != settings_before.acessibilidade {

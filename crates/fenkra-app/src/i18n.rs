@@ -120,6 +120,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_paineis::TEXTOS.iter())
             .chain(crate::textos_layout::TEXTOS.iter())
             .chain(crate::textos_barras::TEXTOS.iter())
+            .chain(crate::textos_personaliza::TEXTOS.iter())
             .chain(crate::textos_subelementos::TEXTOS.iter())
             .chain(crate::textos_elementos::TEXTOS.iter())
             .chain(crate::textos_rodada2::TEXTOS.iter())

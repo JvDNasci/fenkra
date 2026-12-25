@@ -598,6 +598,11 @@ pub struct Settings {
     pub english: bool,
     /// personalização dos grupos de comandos
     pub custom: Customization,
+    /// B597: perfis de disposição guardados (o em uso está em `custom` e `barras`)
+    pub perfis: Vec<crate::personaliza::Perfil>,
+    pub perfil_atual: String,
+    /// B597: aba própria em uso
+    pub aba_propria: Option<String>,
     /// famílias de perfis cadastradas pelo usuário (biblioteca estrutural)
     #[serde(default)]
     pub user_profiles: Vec<UserFamily>,
@@ -685,6 +690,12 @@ pub struct Customization {
     /// ordem das entradas por grupo (chaves)
     pub order: Vec<(Group, Vec<String>)>,
     pub groups: Vec<CustomGroup>,
+    /// B597: comandos que saíram do grupo de origem (`None`: moram só nas caixas próprias)
+    pub movidos: Vec<(String, Option<Group>)>,
+    /// B597: nomes que a pessoa deu aos grupos do programa
+    pub nomes: Vec<(Group, String)>,
+    /// B597: abas do topo (ordem, ocultas, próprias e modo de exibição)
+    pub abas: crate::personaliza::Abas,
 }
 
 /// Grupo de comandos montado pelo usuário (fica na barra de cima).
@@ -800,6 +811,9 @@ impl Default for Settings {
             curso: Default::default(),
             paineis: vec![],
             barra_fixos: vec![],
+            perfis: vec![],
+            perfil_atual: String::new(),
+            aba_propria: None,
         }
     }
 }
@@ -848,6 +862,9 @@ impl Settings {
         crate::elementos::migrar_lista(&mut self.custom.hidden);
         for (_, o) in &mut self.custom.order {
             crate::elementos::migrar_lista(o);
+        }
+        for (k, _) in &mut self.custom.movidos {
+            *k = crate::elementos::chave_atual(k).into();
         }
         self
     }
@@ -930,7 +947,7 @@ impl Settings {
 
     pub fn save(&self) {
         // execuções de demonstração/teste (variáveis FENKRA_DEMO_*, FENKRA_ABRIR) não mexem nas preferências
-        if std::env::vars().any(|(k, _)| k.starts_with("FENKRA_DEMO") || k == "FENKRA_ABRIR" || k == "FENKRA_BANCADA") {
+        if cfg!(test) || std::env::vars().any(|(k, _)| k.starts_with("FENKRA_DEMO") || k == "FENKRA_ABRIR" || k == "FENKRA_BANCADA") {
             return;
         }
         // com backup do arquivo anterior; se falhar, o aviso aparece na interface (B100)

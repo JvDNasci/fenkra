@@ -152,14 +152,14 @@ impl App {
         }
         ui.separator();
         if ui.button(tr("Nova barra de comandos…")).on_hover_text(tr("Cria uma caixa de comandos sua. Arraste os ícones da lista para dentro dela.")).clicked() {
-            let n = self.settings.custom.groups.len();
-            self.settings.custom.groups.push(crate::settings::CustomGroup { name: format!("{} {}", tr("Minha barra"), n + 1), items: vec![], sketch: sketching });
-            self.customize_sel = crate::settings::Group::ALL.len() - 1 + n;
-            self.customize_open = true;
+            let nome = format!("{} {}", tr("Minha barra"), self.settings.custom.groups.len() + 1);
+            let nome = self.settings.criar_caixa(&nome, sketching);
+            self.abrir_personalizar(None);
+            self.personaliza.grupo = Some(crate::barras_layout::ChaveBarra::Minha(nome));
             ui.close();
         }
         if ui.button(tr("⚙ Personalizar comandos…")).clicked() {
-            self.customize_open = true;
+            self.abrir_personalizar(None);
             ui.close();
         }
         ui.separator();

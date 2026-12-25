@@ -121,13 +121,9 @@ pub fn entry_title(e: &Entry) -> (&'static str, &'static str) {
     }
 }
 
-/// Entradas do grupo com a personalização aplicada (ocultas fora, ordem do usuário).
+/// Entradas do grupo com a personalização aplicada (ocultas fora, movidas e ordem da pessoa).
 pub fn custom_entries(g: Group, s: &Settings) -> Vec<Entry> {
-    let mut list: Vec<Entry> = entries(g).into_iter().filter(|e| !s.custom.hidden.contains(&entry_key(e))).collect();
-    if let Some((_, order)) = s.custom.order.iter().find(|(x, _)| *x == g) {
-        list.sort_by_key(|e| order.iter().position(|k| *k == entry_key(e)).unwrap_or(usize::MAX));
-    }
-    list
+    crate::personaliza::todas_do_grupo(g, s).into_iter().filter(|e| !s.custom.hidden.contains(&entry_key(e))).collect()
 }
 
 /// Todas as entradas de todos os grupos (sem repetir).
@@ -859,7 +855,7 @@ pub fn show_group(ui: &mut egui::Ui, g: Group, s: &mut Settings, st: &ToolState,
 /// Como `show_group`, escolhendo se a barra tem alça (a flutuante tem a alça no cabeçalho).
 pub fn show_group_com(ui: &mut egui::Ui, g: Group, s: &mut Settings, st: &ToolState, forma: Forma, alca: bool) -> Vec<Act> {
     let list = if forma == Forma::Bloco { custom_entries(g, s) } else { entradas_na_barra(g, s) };
-    show_block(ui, Some(g), alca.then_some(Barra::Grupo(g)), g.label().to_string(), list, s, st, forma)
+    show_block(ui, Some(g), alca.then_some(Barra::Grupo(g)), s.nome_do_grupo(g), list, s, st, forma)
 }
 
 /// Lado da alça das barras (B502, R1.1).
@@ -895,6 +891,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
     let labels = s.show_labels && forma == Forma::Bloco;
     let mut body = |ui: &mut egui::Ui| {
         for e in list.clone() {
+            let chave = entry_key(&e);
             match e {
                 Entry::One(i) if i.act == Act::EstiloMenu => {
                     let r = tool_button(ui, i.icon, i.name, size, labels, false, i.brief, i.advanced);
@@ -936,6 +933,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                 Entry::One(i) => {
                     let r = tool_button(ui, i.icon, i.name, size, labels, is_selected(i.act, s, st), i.brief, i.advanced);
                     let r = crate::preso::marcar(ui, r, crate::preso::alvo_de(i.act).is_some_and(|a| st.preso == Some(a)));
+                    crate::app::menu_do_comando(&r, s, &chave, g, &title, &mut acts);
                     // B441: sem o passo anterior, o botão esmaece e o clique explica o que falta
                     crate::proximo::clique(ui, &r, i.act, &st.ctx, &mut acts);
                     // na coluna, o comando sem variações guarda o lugar da seta: os ícones ficam alinhados
@@ -955,6 +953,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                     let icones: Vec<&str> = items.iter().map(|x| x.icon).collect();
                     let r = crate::preso::marcar(ui, r, crate::preso::alvo_de(items[cur].act).is_some_and(|a| st.preso == Some(a)));
                     crate::curso_ui::destaque_em_familia(ui, r.rect, &icones, el.icone);
+                    crate::app::menu_do_comando(&r, s, &chave, g, &title, &mut acts);
                     crate::proximo::clique(ui, &r, items[cur].act, &st.ctx, &mut acts);
                     if forma == Forma::Coluna {
                         ui.allocate_exact_size(egui::vec2(SETA, size + 6.), egui::Sense::hover());
@@ -969,6 +968,7 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                     let icones: Vec<&str> = items.iter().map(|x| x.icon).collect();
                     let r = crate::preso::marcar(ui, r, crate::preso::alvo_de(i.act).is_some_and(|a| st.preso == Some(a)));
                     crate::curso_ui::destaque_em_familia(ui, r.rect, &icones, i.icon);
+                    crate::app::menu_do_comando(&r, s, &chave, g, &title, &mut acts);
                     crate::proximo::clique(ui, &r, i.act, &st.ctx, &mut acts);
                     // setinha: abre as variações da família
                     let arrow = seta_da_familia(ui, size).on_hover_text(tr("variações"));
@@ -1104,7 +1104,9 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
 /// Separa os grupos da faixa: os do trabalho atual ficam à vista e o resto vai para o botão "Mais".
 /// O que o usuário fixou continua na faixa. Grupo nenhum some: `mais` é tudo que não ficou em `faixa`.
 pub fn contexto(s: &Settings, grupos: Vec<Group>, sketching: bool) -> (Vec<Group>, Vec<Group>) {
-    grupos.into_iter().partition(|g| s.barra_fixos.contains(g) || g.do_contexto(s.bench, sketching))
+    // aba própria (B597): tudo que a pessoa escolheu fica à vista
+    let propria = !sketching && s.minha_ativa().is_some();
+    grupos.into_iter().partition(|g| propria || s.barra_fixos.contains(g) || g.do_contexto(s.bench, sketching))
 }
 
 /// Botão "Mais": abre os grupos fora do contexto, cada um com a opção de ficar fixo na faixa.
@@ -1114,7 +1116,7 @@ pub fn mais(ui: &mut egui::Ui, grupos: &[Group], s: &mut Settings, st: &ToolStat
     egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
         for g in grupos {
             let mut fixo = s.barra_fixos.contains(g);
-            if ui.checkbox(&mut fixo, RichText::new(g.label()).small().strong()).on_hover_text(tr("deixar sempre na faixa")).changed() {
+            if ui.checkbox(&mut fixo, RichText::new(s.nome_do_grupo(*g)).small().strong()).on_hover_text(tr("deixar sempre na faixa")).changed() {
                 s.barra_fixos.push(*g);
             }
             acts.extend(show_group(ui, *g, s, st, Forma::Bloco));
