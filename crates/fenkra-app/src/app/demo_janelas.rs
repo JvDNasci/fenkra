@@ -42,6 +42,9 @@ impl App {
         if nome == "ramos" {
             self.demo_ramos();
         }
+        if self.demo_o1_solidos(ctx, &nome) {
+            return;
+        }
         if nome == "liberar" {
             self.demo_conjunto_que_usa();
         }

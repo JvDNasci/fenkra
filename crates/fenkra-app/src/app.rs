@@ -36,6 +36,7 @@ mod gravar;
 mod gerenciador;
 mod roda_app;
 mod demo_janelas;
+mod demo_o1_solidos;
 mod painel_peca;
 mod demo_pmi;
 mod demo_estrutural;
@@ -3162,7 +3163,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     Cmd::HoleTapped => (HoleKind::Simples, m.tap_drill, Some(format!("M6x{}", m.pitch)), "M6 roscado"),
                     _ => (HoleKind::Simples, m.clearance[1], None, "M6 passagem normal"),
                 };
-                Sel::Feature(d.add_feature(FeatureKind::Hole(Hole {
+                let mut furo = Hole {
                     sketch: sk,
                     kind,
                     diameter: diameter.to_string(),
@@ -3171,7 +3172,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     thread_modeled: false,
                     standard: Some(s(std)),
                     points: if sk == Id(0) { pts3 } else { vec![] }, dir: None, reverse: false, tip: None, taper: "0".into(), left_hand: false, extra: Default::default(),
-                })))
+                };
+                // B495: o comando abre com as opções da última vez
+                crate::furo_etapas::opcoes_da_ultima_vez(d, &mut furo, c == Cmd::Hole);
+                Sel::Feature(d.add_feature(FeatureKind::Hole(furo)))
             }
             Cmd::Fillet | Cmd::FilletAll | Cmd::Chamfer | Cmd::ChamferAll | Cmd::FilletVar | Cmd::ChamferTwoDist | Cmd::ChamferDistAngle => {
                 let all = matches!(c, Cmd::FilletAll | Cmd::ChamferAll);
@@ -8041,7 +8045,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let combine_cmd = self.session.as_ref().map(|x| x.id).filter(|id| self.open.doc.feature(*id).is_some_and(|f| crate::entradas::escolhe_corpos(&f.kind)));
                 // corte por região aberto: clicar num pedaço troca entre ficar e sair (B277)
                 let regiao = self.session.as_ref().map(|x| x.id).zip(resp.hover_pos()).and_then(|(id, h)| crate::sup3d::regiao_sob(r, id, &cam, rect, h).map(|i| (id, i)));
-                if regiao.is_some() {
+                // B493: extrusão aberta: clicar numa região do esboço a marca ou desmarca
+                let regiao_ex = resp.hover_pos().and_then(|h| crate::regioes_ui::regiao_sob(self, &cam, rect, h));
+                if regiao.is_some() || regiao_ex.is_some() {
                     ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
                 // B520: pincel de aparência; o clique escolhe a origem e depois cada destino
@@ -8056,6 +8062,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     }
                 } else if let (Some((rid, i)), true) = (regiao, resp.clicked_by(egui::PointerButton::Primary)) {
                     crate::sup3d::alternar_regiao(&mut self.open.doc, r, rid, i);
+                } else if let (Some((rid, i)), true) = (regiao_ex, resp.clicked_by(egui::PointerButton::Primary)) {
+                    if let Some(r) = self.result.as_ref() {
+                        crate::regioes_ui::clicar(&mut self.open.doc, r, rid, i);
+                    }
                 } else if let (Some(Some(sid)), true, Some(crate::picking::Pick::Face { body, face, .. })) = (
                     self.session.as_ref().map(|x| x.id).map(|id| self.open.doc.feature(id).filter(|f| matches!(f.kind, FeatureKind::SmFlangeLoop(_) | FeatureKind::SmFlange(_) | FeatureKind::SmCurveFlange(_))).map(|f| f.id)),
                     resp.clicked_by(egui::PointerButton::Primary),
@@ -8331,6 +8341,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     crate::asm_ui::gizmo(self, ui, rect, &cam);
                 } else {
                     crate::st_coletor_ui::realce(self, ui, rect, &cam);
+                    crate::regioes_ui::overlay(self, ui, rect, &cam);
                     crate::handles::overlay(self, ui, rect, cam);
                 }
             }

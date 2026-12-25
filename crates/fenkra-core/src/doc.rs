@@ -4263,6 +4263,19 @@ pub struct ExtrudeEnds {
     /// deslocamento do término do lado 2
     #[serde(default)]
     pub offset2: String,
+    /// B493: regiões do esboço escolhidas; vazio = o perfil inteiro (contorno interno vira furo)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regioes: Vec<RegiaoEsboco>,
+}
+
+/// B493: uma região fechada do esboço, onde os contornos se cruzam ou se encaixam.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct RegiaoEsboco {
+    /// ponto dentro da região, nas coordenadas do plano do esboço
+    pub ponto: [f64; 2],
+    /// curvas dos contornos que envolvem a região (ordenadas): a identidade dela quando o esboço muda
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curvas: Vec<Id>,
 }
 
 fn zero() -> String {

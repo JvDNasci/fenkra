@@ -11,6 +11,7 @@ mod dominio_viz;
 mod secao_corpo;
 pub mod validade;
 pub mod sentido_corte;
+pub mod regioes_esboco;
 pub mod verificar;
 pub mod forma_brep;
 pub mod forma_cache;
@@ -406,6 +407,8 @@ pub struct SketchViz {
     pub points: Vec<[f32; 3]>,
     /// triângulos da sombra dos perfis fechados (lista sem índices)
     pub fill: Vec<[f32; 3]>,
+    /// B493: regiões fechadas quando há mais de um contorno
+    pub regioes: Vec<regioes_esboco::RegiaoViz>,
     /// graus de liberdade restantes e se o solver convergiu
     pub dof: usize,
     pub converged: bool,
@@ -5644,7 +5647,11 @@ impl Ctx<'_> {
                 // B516: término "até a face" de arquivo antigo ganha a chave da face
                 self.promover_ate(&e.extent);
                 let (frame, sk) = &self.sketch(e.sketch)?;
-                let (face, warn_open) = self.profile_face(frame, sk, e.thin.as_ref(), e.thin_side)?;
+                let (face, warn_open) = if e.ends.regioes.is_empty() {
+                    self.profile_face(frame, sk, e.thin.as_ref(), e.thin_side)?
+                } else {
+                    (self.face_das_regioes(frame, sk, &e.ends.regioes, e.thin.as_ref())?, None)
+                };
                 let taper = ev(&e.taper, &self.vars, "ângulo de saída")?;
                 // a saída só existe no término cego: com qualquer outro, o ângulo seria descartado
                 if taper.abs() > 1e-9 && !matches!(e.extent, Extent::Blind(_)) {
@@ -7795,8 +7802,16 @@ impl Ctx<'_> {
                         if fa.kind != 0 || fc.kind != 0 {
                             return Err("o filete completo precisa de duas faces laterais planas".into());
                         }
+                        // B494: ordem errada (lateral no lugar do meio) dava um raio sem sentido
+                        let topo = b.topology().map_err(k)?;
+                        let face = |p: [f64; 3]| b.face_index(p, f64::MAX).map_err(k);
+                        let (im, ia, ic) = (face(*mid)?, face(*a)?, face(*c)?);
+                        let encosta = |x: Option<usize>| matches!((im, x), (Some(m), Some(x)) if m != x && topo.edge_faces.iter().any(|f| (f[0] as usize == m && f[1] as usize == x) || (f[1] as usize == m && f[0] as usize == x)));
+                        if ia == ic || !encosta(ia) || !encosta(ic) || geo3d::dot(fa.dir, fc.dir).abs() < 0.999 {
+                            return Err("o filete completo pede três faces nesta ordem: a do meio (a que some) e depois as duas laterais paralelas que encostam nela".into());
+                        }
                         let width = geo3d::dot(geo3d::sub(fa.origin, fc.origin), fa.dir).abs();
-                        let (s, out) = b.full_round_tagged(*mid, width, &tags).map_err(k)?;
+                        let (s, out) = b.full_round_tagged(*mid, *a, *c, width, &tags).map_err(k)?;
                         let body = remap_body(s, owners, roles, &out, f.id);
                         self.bodies.insert(f.target, body);
                         return Ok(None);
@@ -8469,6 +8484,7 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             construction: vec![],
             points: vec![],
             fill: vec![],
+            regioes: regioes_esboco::para_exibir(fr, es),
             dof: es.report.dof,
             converged: es.report.converged,
             link_pts: es.link_pts.clone(),
