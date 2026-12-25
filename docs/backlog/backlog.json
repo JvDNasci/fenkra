@@ -1,36 +1,36 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 145030,
+ "tokens_total_k": 147480,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
    "versao": "0.1.0-alpha.28 a .30",
    "tokens_k": 7180,
-   "pct": 5.0
+   "pct": 4.9
   },
   "1": {
    "titulo": "Onda 1 — bugs do design review",
    "versao": "0.1.0-alpha.31",
    "tokens_k": 11610,
-   "pct": 8.0
+   "pct": 7.9
   },
   "2": {
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 22.3
+   "pct": 21.9
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 17.0
+   "pct": 16.7
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 67690,
-   "pct": 46.7
+   "tokens_k": 70140,
+   "pct": 47.6
   }
  },
  "itens": [
@@ -383,7 +383,7 @@
    "teste": "Auto",
    "area": "Sketch",
    "status": "feito",
-   "pct": 0.2
+   "pct": 0.1
   },
   {
    "id": "B19",
@@ -2506,7 +2506,7 @@
   {
    "id": "B137",
    "onda": 4,
-   "prio": "P2",
+   "prio": "P0",
    "titulo": "Laminado: camadas e ply book",
    "oque": "Laminado como objeto da árvore sobre uma superfície de molde (OML viva do B04/B34): roseta de referência 0°, plies por zona (contorno, material UD ou tecido, ângulo, posição), sequência de empilhamento com espelho/simetria, espessura e massa por zona, sólido ou casca do laminado por deslocamento e ply book em tabela, desenho e DXF por ply (B86). Draping cinemático (fishnet com ponto-semente, passo e cisalhamento limite) e teoria clássica de laminados para o FEM entram em itens próprios. Sem biblioteca aberta madura. Testes: cilindro e cone com cisalhamento ≈ 0 e área conservada, massa do laminado conferida, reanexação de plies quando a superfície muda.",
    "origem": [
@@ -3498,7 +3498,7 @@
   {
    "id": "B199",
    "onda": 4,
-   "prio": "P2",
+   "prio": "P1",
    "titulo": "Compósitos: draping cinemático e padrão plano",
    "oque": "Draping por fishnet cinemático: ponto-semente, fibras de urdidura e trama, passo e deslocamento do ângulo, mapa de cisalhamento com semáforo contra ângulos de aviso e limite do material, orientações previstas das fibras, espessura após drapeamento e padrão plano por ply exportado em DXF (B86) para nesting, com darts e emendas manuais. Exige superfície de molde robusta (B34).",
    "origem": [
@@ -3514,7 +3514,7 @@
   {
    "id": "B200",
    "onda": 4,
-   "prio": "P2",
+   "prio": "P1",
    "titulo": "Compósitos: teoria de laminados e seção composta no FEM",
    "oque": "Teoria clássica de laminados em Rust (matriz ABD, rigidezes equivalentes, tensões por ply, critérios Tsai-Wu e tensão máxima) e exportação do laminado do B137 como seção composta de casca para o CalculiX (*SHELL SECTION, COMPOSITE), ligando o ply book à análise. Valida contra casos analíticos de laminados simétricos.",
    "origem": [
@@ -3929,7 +3929,7 @@
    "teste": "Auto + Visual",
    "area": "Desenho técnico",
    "status": "feito",
-   "pct": 0.2
+   "pct": 0.1
   },
   {
    "id": "B226",
@@ -4041,7 +4041,7 @@
    "teste": "Visual",
    "area": "Sketch",
    "status": "feito",
-   "pct": 0.2
+   "pct": 0.1
   },
   {
    "id": "B233",
@@ -4505,7 +4505,7 @@
    "teste": "Auto + Visual",
    "area": "Montagem",
    "status": "feito",
-   "pct": 0.2
+   "pct": 0.1
   },
   {
    "id": "B262",
@@ -5193,7 +5193,7 @@
    "teste": "Auto + Visual",
    "area": "Chapa metálica",
    "status": "feito",
-   "pct": 0.2
+   "pct": 0.1
   },
   {
    "id": "B305",
@@ -10140,7 +10140,7 @@
    "teste": "Auto + Visual",
    "area": "Montagem",
    "status": "a fazer",
-   "pct": 0.2
+   "pct": 0.1
   },
   {
    "id": "B616",
@@ -10221,6 +10221,86 @@
    "area": "Desenho técnico",
    "status": "feito",
    "pct": 0.1
+  },
+  {
+   "id": "B621",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Fileiras de prendedores editáveis",
+   "oque": "Pedido do usuário em 25/12: rebites, pinos com colar e parafusos em fileira sobre chapa plana ou curva. Um recurso só guarda a guia (aresta, curva ou linha paralela à borda), passo ou quantidade, distância da borda, folga nas pontas, uma ou mais fileiras alinhadas ou alternadas e o tipo do prendedor. Eixo sempre normal à superfície; furo em todas as peças atravessadas; comprimento escolhido pela espessura somada; cabeça saliente ou embutida. Trocar tipo, diâmetro ou passo muda a fileira inteira, e dá para pular ou trocar um prendedor só. Avisa distância da borda e passo pequenos. Sai na lista de peças e na tabela de furos. Aceite: painel curvo com duas fileiras alternadas de rebite embutido; trocar por pino com colar mantém as posições e atualiza furo, comprimento e lista.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 400,
+   "teste": "Auto + Visual",
+   "area": "Montagem",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B622",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Bancada Compósitos: laminação e camadas",
+   "oque": "Pedido do usuário em 25/12: a parte de compósito não foi feita. Bancada própria, versão simples primeiro: superfície do molde, direção de referência, camadas com material, ângulo e contorno, zonas, sequência com simetria, espessura e massa, vista em corte das camadas e livro de camadas em tabela e DXF. Junta B137 (laminado), B199 (acomodação da fibra na curvatura) e B200 (rigidez e tensão por camada). Aceite: laminado [0/45/-45/90] simétrico sobre superfície curva com reforço local, espessura e massa conferidas à mão, e contorno de cada camada exportado.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 500,
+   "teste": "Auto + Visual",
+   "area": "Compósitos",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B623",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Peças de treino da internet refeitas no Fenkra",
+   "oque": "Pedido do usuário em 25/12: escolher desenhos públicos de treino, do médio ao difícil, e refazer com medidas próprias conferidas por volume e massa: sólido usinado, chapa dobrada, superfície, quadro soldado e montagem. Cada recurso que faltar vira correção ou item do backlog. Só as medidas são estudadas; desenho e texto de terceiros não entram no repositório. Aceite: ao menos dez peças, com volume a menos de 0,1 % do publicado, tempo e lista do que travou.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 500,
+   "teste": "Auto + Visual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B624",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Missão asa: painel completo com longarina, nervuras, reforçadores e revestimento",
+   "oque": "Pedido do usuário em 25/12: continuação do B567 e do B582. Trecho de asa com perfil importado, longarinas com alma e mesas, nervuras com furos de alívio flangeados e rebaixos para o reforçador passar, reforçadores com desvio em Z nas emendas, revestimento curvo planificado e fileiras de prendedores do B621. Paramétrica: mudar corda, envergadura ou espessura atualiza tudo. Aceite: recálculo sem erro, sem interferência, chapas planificadas, lista de peças e de prendedores, desenho e fotos; o que falhar é corrigido até dar certo.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 700,
+   "teste": "Auto + Visual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.5
+  },
+  {
+   "id": "B625",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Chapa: painel reforçado com desvios, alívios e ingletes automáticos",
+   "oque": "Pedido do usuário em 25/12: alívio e desvio em Z criados sozinhos onde um reforçador cruza outra peça, furos de alívio flangeados em série com diâmetro que segue a altura da alma, estampos de reforço em fileira e canto em inglete entre abas de comprimentos e ângulos diferentes. Aceite: nervura com cinco furos flangeados de diâmetros diferentes e três passagens de reforçador muda junto com o perfil e planifica.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 350,
+   "teste": "Auto + Visual",
+   "area": "Chapa metálica",
+   "status": "a fazer",
+   "pct": 0.2
   }
  ]
 }
