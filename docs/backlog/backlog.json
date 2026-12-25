@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 143420,
+ "tokens_total_k": 144640,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -12,25 +12,25 @@
    "titulo": "Onda 1 — bugs do design review",
    "versao": "0.1.0-alpha.31",
    "tokens_k": 11610,
-   "pct": 8.1
+   "pct": 8.0
   },
   "2": {
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 22.6
+   "pct": 22.4
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 17.2
+   "pct": 17.1
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 66080,
-   "pct": 46.1
+   "tokens_k": 67300,
+   "pct": 46.5
   }
  },
  "itens": [
@@ -9995,7 +9995,7 @@
    "tokens_k": 150,
    "teste": "Auto",
    "area": "Projeto",
-   "status": "em andamento",
+   "status": "feito",
    "pct": 0.1
   },
   {
@@ -10061,6 +10061,118 @@
    "area": "Projeto",
    "status": "a fazer",
    "pct": 0.3
+  },
+  {
+   "id": "B611",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Corte 3D ligável a qualquer hora",
+   "oque": "Do mapa de lacunas (B606): hoje o corte da vista só aparece em análise, casca e esboço. Atalho e botão que cortam peça ou montagem por plano arrastável, com a face cortada tampada e hachurada, inverter, escolher peças que não cortam e guardar no ponto de vista. Aceite: numa montagem, ligar em XY, arrastar o plano e ver a face tampada; medir na face cortada.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 100,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B612",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Pacote de fábrica em um botão",
+   "oque": "Do mapa de lacunas (B606): a liberação do projeto gera uma pasta ou ZIP com PDF, STEP, DXF planificado de cada chapa, NC1 dos perfis, lista de peças e lista de corte, com nomes por regra (código, revisão, espessura, material, quantidade). Aceite: projeto com duas chapas e um quadro traz os arquivos certos, e a falta de um dado avisa antes de gerar.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 120,
+   "teste": "Auto + Visual",
+   "area": "PDM / PLM",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B613",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Esboço: padrão, girar, escalar, elipse e colinear",
+   "oque": "Do mapa de lacunas (B606): padrão linear e circular com quantidade editável, girar e escalar com cota, elipse desenhável com eixos cotados e restrição colinear. Aceite: seis furos em círculo passam a oito mudando um número; elipse extrudada confere volume; duas linhas colineares seguem juntas ao mover.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 200,
+   "teste": "Auto + Visual",
+   "area": "Sketch",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B614",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Desenho: vista interrompida, corte local, vista auxiliar e cotas em lote",
+   "oque": "Do mapa de lacunas (B606): vista interrompida para peça longa, corte local por contorno, vista auxiliar a partir de aresta inclinada e geração em um comando de cotas em cadeia, linha de base e ordenada, aproveitando o que o PMI já classifica. Aceite: perfil de 3 m em A3 com cota de 3000; face inclinada em verdadeira grandeza; cinco pontos viram uma cadeia que acompanha a peça.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 300,
+   "teste": "Auto + Visual",
+   "area": "Desenho técnico",
+   "status": "a fazer",
+   "pct": 0.2
+  },
+  {
+   "id": "B615",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Montagem: peça oposta, tangente e largura",
+   "oque": "Do mapa de lacunas (B606): espelhar componente usando o mesmo arquivo ou criando a peça oposta ligada à original; restrição tangente e de centralizar entre duas faces. Aceite: editar o suporte esquerdo atualiza o direito; lingueta continua no centro do rasgo ao mudar a largura.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 220,
+   "teste": "Auto + Visual",
+   "area": "Montagem",
+   "status": "a fazer",
+   "pct": 0.2
+  },
+  {
+   "id": "B616",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Texto gravado e tabela de solda",
+   "oque": "Do mapa de lacunas (B606): texto como contorno para gravar ou ressaltar em face, ligado a propriedade; tabela de solda no desenho com tipo, medida e comprimento total. Aceite: código da peça gravado a 0,5 mm muda com a propriedade; tabela confere com os cordões do modelo.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 160,
+   "teste": "Auto + Visual",
+   "area": "Sólidos",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B617",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Repetir o último comando e digitar valor durante o traço",
+   "oque": "Do mapa de lacunas (B606): Enter ou botão direito no vazio repete o último comando; ao desenhar, digitar comprimento e ângulo sem abrir caixa; conflito de cota explica qual restrição sobra e oferece remover. Aceite: três furos seguidos sem voltar à barra; retângulo de 80 por 40 digitado no traço.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 120,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "a fazer",
+   "pct": 0.1
   }
  ]
 }
