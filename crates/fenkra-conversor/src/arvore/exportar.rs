@@ -361,6 +361,7 @@ impl Tradutor {
                     folga: com_zero(&m.gap),
                     material: m.material.clone(),
                     espelhar: m.mirror,
+                    encaixe: (!m.fit.e_padrao()).then_some(m.fit),
                 }))
             }
             FeatureKind::StructPlate(p) => Comando::PlacaExtremidade {

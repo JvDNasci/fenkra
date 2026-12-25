@@ -240,6 +240,9 @@ pub struct Membro {
     pub material: String,
     #[serde(default, skip_serializing_if = "falso")]
     pub espelhar: bool,
+    /// B574: opções do encaixe e ordem de montagem
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub encaixe: Option<fenkra_core::FitOptions>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
