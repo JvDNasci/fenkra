@@ -160,3 +160,46 @@ fn interferencia_enxerga_o_corte_feito_na_barra() {
     let r = s.executar("interferencias", &json!({})).unwrap();
     assert_eq!(r["interferencias"], 0, "{r}");
 }
+
+/// O fixador só é desculpado contra as peças da própria ligação: chumbador que entra no tubo vizinho conta.
+#[test]
+fn interferencia_acusa_o_chumbador_dentro_do_tubo_vizinho() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("fixador-vizinho");
+    let pilar = s.executar("adicionar", &json!({ "tipo": "membro", "nome": "Pilar", "secao": "tubo_quadrado", "cotas": [100, 5], "caminhos": [{ "pontos": [[0, 0, 0], [0, 0, 1000]] }], "material": "Aço A36" })).unwrap();
+    let r = s.executar("adicionar", &json!({ "tipo": "ligacao", "nome": "Base", "ligacao": "placa_de_base", "membro": pilar["id"], "opcoes": { "parafuso": "M16", "largura": 220, "altura": 220, "borda": 25 } })).unwrap();
+    assert_ne!(r["status"], "erro", "{r}");
+    // placa, furos, chumbadores, porcas e cordão encostam uns nos outros: nada disso é interferência
+    let r = s.executar("interferencias", &json!({})).unwrap();
+    assert_eq!(r["interferencias"], 0, "{r}");
+    // tubo 300×300×3 logo abaixo da placa: a parede de cima fica no caminho dos chumbadores
+    membro(&mut s, "Vizinho", "tubo_quadrado", json!([300, 3]), &[[[0., -300., -200.], [0., 300., -200.]]]);
+    let r = s.executar("interferencias", &json!({})).unwrap();
+    let pares = r["pares"].as_array().unwrap();
+    assert!(!pares.is_empty() && pares.iter().all(|p| p["a"] == "Base" && p["b"] == "Vizinho"), "{r}");
+}
+
+/// A viga partida pela emenda é uma só para a flecha: a mesma dos 8 m inteiros, e não a de cada pedaço.
+#[test]
+fn flecha_da_viga_emendada_e_medida_de_apoio_a_apoio() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let preso = |x: f64| json!({ "em": [x, 0, 3000], "preso": [1, 1, 1, 1, 0, 0] });
+    let analise = json!({ "apoios": [preso(0.), preso(8000.)] });
+    let mut inteira = sessao("viga-inteira");
+    membro(&mut inteira, "Viga", "perfil_i", json!([148, 100, 4.3, 4.9]), &[[[0., 0., 3000.], [8000., 0., 3000.]]]);
+    let f = n(&inteira.executar("analisar_estrutura", &analise).unwrap()["barras"][0]["flecha"]);
+    let mut s = sessao("viga-emendada");
+    let v = s.executar("adicionar", &json!({ "tipo": "membro", "nome": "Viga", "secao": "perfil_i", "cotas": [148, 100, 4.3, 4.9], "caminhos": [{ "pontos": [[0, 0, 3000], [5000, 0, 3000]] }, { "pontos": [[5000, 0, 3000], [8000, 0, 3000]] }], "material": "Aço A36" })).unwrap();
+    let r = s.executar("adicionar", &json!({ "tipo": "ligacao", "nome": "Emenda", "ligacao": "emenda", "membro": v["id"], "trecho": 0, "fim": true, "outro": v["id"], "trecho_outro": 1 })).unwrap();
+    assert_ne!(r["status"], "erro", "{r}");
+    let r = s.executar("analisar_estrutura", &analise).unwrap();
+    assert_eq!(r["barras"].as_array().unwrap().len(), 1, "{r}");
+    let b = &r["barras"][0];
+    assert!((n(&b["vao"]) - 8000.).abs() < 1., "{r}");
+    assert!((n(&b["flecha"]) - f).abs() / f < 0.01, "flecha {} inteira {f}", b["flecha"]);
+}
+

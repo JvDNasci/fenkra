@@ -440,18 +440,19 @@ impl Sessao {
     pub(super) fn interferencias(&mut self, args: &Value) -> Result<Value, ErroApi> {
         let doc = self.calcular()?.doc.clone();
         let tolerancia = args["tolerancia"].as_f64().unwrap_or(5.);
-        let solidos: Vec<(String, fenkra_kernel::Shape, V3, V3)> = membros_aparados(&doc).into_iter().map(|(f, s, lo, hi)| (doc.name_of(f), s, lo, hi)).collect();
+        let solidos = solidos_aparados(&doc);
+        let previstos = contatos_previstos(&doc, &solidos);
         let mut pares = vec![];
         for (i, a) in solidos.iter().enumerate() {
-            for b in &solidos[i + 1..] {
-                if (0..3).any(|k| a.3[k] <= b.2[k] + 1e-6 || b.3[k] <= a.2[k] + 1e-6) {
+            for (j, b) in solidos.iter().enumerate().skip(i + 1) {
+                if (0..3).any(|k| a.max[k] <= b.min[k] + 1e-6 || b.max[k] <= a.min[k] + 1e-6) || contato_previsto(&solidos, &previstos, i, j) {
                     continue;
                 }
-                let Ok(c) = a.1.boolean(&b.1, fenkra_kernel::Bool::Common) else { continue };
+                let Ok(c) = a.forma.boolean(&b.forma, fenkra_kernel::Bool::Common) else { continue };
                 let v = c.mass().volume;
                 if v > tolerancia {
                     let meio: Vec<f64> = c.bbox().map(|(lo, hi)| (0..3).map(|k| r6(((lo[k] + hi[k]) / 2.).round())).collect()).unwrap_or_default();
-                    pares.push(json!({ "a": a.0, "b": b.0, "volume_mm3": v.round(), "onde": meio }));
+                    pares.push(json!({ "a": doc.name_of(a.feature), "b": doc.name_of(b.feature), "volume_mm3": v.round(), "onde": meio }));
                 }
             }
         }
@@ -537,6 +538,7 @@ impl Sessao {
             "perfil_que_resolve": sugestoes,
             "limites": [
                 "análise linear de barras: sem segunda ordem, sem flambagem global do pórtico, sem vibração",
+                "emenda só pela alma entra articulada; com chapas de mesa, como contínua (a rigidez da ligação não é calculada)",
                 "ligações, solda, parafusos, chumbadores e fundação não são verificados aqui",
                 "flambagem local só na compressão; na flexão, FLT só no perfil I; sem torção",
                 "não considera vento, impacto, fadiga nem carga no guarda-corpo",
@@ -686,6 +688,8 @@ impl Caso {
             let l = trib.get(o).copied().unwrap_or(0.);
             b.q = [0., 0., -(gg * (proprio + self.permanente * 1e-3 * l) + gq * self.carga * 1e-3 * l)];
         }
+        // pontas articuladas guardadas na peça e emendas só pela alma (B631)
+        fenkra_solidos::st_portico_doc::articular(&sem, &mut p, &origem);
         Ok((p, origem))
     }
 
@@ -696,9 +700,28 @@ impl Caso {
         let rs: Resultado = analisar(&els)?;
         let secoes = fenkra_solidos::st_portico_doc::secoes_aco(doc, &origem, self.fy)?;
         let ver = va::verificar(&elu, &ru, &secoes, self.fy, self.k);
+        // linhas unidas por emenda são uma viga só: a flecha é medida de apoio a apoio, senão o
+        // que a emenda desce some na corda de cada metade
+        let mut junto: HashMap<(u64, usize), (u64, usize)> = HashMap::new();
+        for (a, b, _) in fenkra_solidos::st_portico_doc::emendas(doc) {
+            let raiz = |j: &HashMap<(u64, usize), (u64, usize)>, mut k: (u64, usize)| {
+                while let Some(&x) = j.get(&k) {
+                    k = x;
+                }
+                k
+            };
+            let (ra, rb) = (raiz(&junto, (a.0 .0 .0, a.0 .1)), raiz(&junto, (b.0 .0 .0, b.0 .1)));
+            if ra != rb {
+                junto.insert(ra.max(rb), ra.min(rb));
+            }
+        }
         let mut por_linha: BTreeMap<(u64, usize), Vec<usize>> = BTreeMap::new();
         for (i, o) in origem.iter().enumerate() {
-            por_linha.entry((o.0 .0, o.1)).or_default().push(i);
+            let mut k = (o.0 .0, o.1);
+            while let Some(&x) = junto.get(&k) {
+                k = x;
+            }
+            por_linha.entry(k).or_default().push(i);
         }
         // deslocamento transversal global no ponto x de cada barra, na combinação sem majoração
         let desloc = |i: usize, e: &fenkra_solidos::st_portico::Esforcos| -> V3 {
@@ -708,21 +731,27 @@ impl Caso {
         let mut linhas = vec![];
         for ((id, linha), barras) in por_linha {
             let id = Id(id);
-            let (primeira, ultima) = (barras[0], *barras.last().expect("há barra"));
+            let primeira = barras[0];
             let vao: f64 = barras.iter().map(|i| rs.barras[*i].comprimento).sum();
             let horizontal = rs.barras[primeira].eixos[0][2].abs() < 0.3;
-            let ini = rs.barras[primeira].diagrama.first().map(|e| desloc(primeira, e)).unwrap_or_default();
-            let fim = rs.barras[ultima].diagrama.last().map(|e| desloc(ultima, e)).unwrap_or_default();
             let mut flecha = 0f64;
             if horizontal {
-                let mut x0 = 0.;
+                // cada ponto do diagrama na sua posição ao longo da viga; a corda liga os dois extremos
+                let u = rs.barras[primeira].eixos[0];
+                let mut pontos: Vec<(f64, V3)> = vec![];
                 for &i in &barras {
+                    let origem_da_barra = elu.nos[elu.barras[i].i].p;
+                    let x = rs.barras[i].eixos[0];
                     for e in &rs.barras[i].diagrama {
-                        let t = if vao > 0. { (x0 + e.x) / vao } else { 0. };
-                        let corda = soma(ini, sub(fim, ini), t);
-                        flecha = flecha.max(norma(sub(desloc(i, e), corda)));
+                        pontos.push((dot(soma(origem_da_barra, x, e.x), u), desloc(i, e)));
                     }
-                    x0 += rs.barras[i].comprimento;
+                }
+                pontos.sort_by(|a, b| a.0.total_cmp(&b.0));
+                if let (Some(&(s0, ini)), Some(&(s1, fim))) = (pontos.first(), pontos.last()) {
+                    for &(x, d) in &pontos {
+                        let t = if s1 > s0 { (x - s0) / (s1 - s0) } else { 0. };
+                        flecha = flecha.max(norma(sub(d, soma(ini, sub(fim, ini), t))));
+                    }
                 }
             }
             let max = |f: &dyn Fn(&va::Verificacao) -> f64| barras.iter().map(|i| f(&ver[*i])).fold(0., f64::max);
@@ -771,35 +800,83 @@ fn so_com_os_cortes(doc: &Document, id: Id) -> Option<fenkra_kernel::Shape> {
     }
     let mut so = doc.clone();
     for f in &mut so.features {
-        if f.id != id && matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_)) {
+        if f.id != id && matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_) | FeatureKind::StructLigacao(_)) {
             f.suppressed = true;
         }
     }
     fenkra_solidos::final_shape(&so)
 }
 
-/// Um sólido por trecho, no mundo e já com os cortes e furos, com a caixa envolvente.
-fn membros_aparados(doc: &Document) -> Vec<(Id, fenkra_kernel::Shape, V3, V3)> {
+/// Sólido estrutural no mundo, já com os cortes e furos.
+struct Aparado {
+    feature: Id,
+    trecho: usize,
+    kind: fenkra_solidos::StructItem,
+    forma: fenkra_kernel::Shape,
+    min: V3,
+    max: V3,
+}
+
+/// Um sólido por trecho, placa, cordão e fixador, no mundo, com a caixa envolvente.
+fn solidos_aparados(doc: &Document) -> Vec<Aparado> {
     // os sólidos por trecho vêm sem os cortes feitos depois: cada comando cortado é refeito sozinho
     // (só ele e os cortes) e o trecho fica com a parte que sobra nele
     let mut cortados: HashMap<Id, Option<fenkra_kernel::Shape>> = HashMap::new();
     fenkra_solidos::structural_members(doc)
         .iter()
-        // cordões e fixadores encostam por natureza: aqui só entram barras e chapas
-        .filter(|m| !matches!(m.kind, fenkra_solidos::StructItem::Weld | fenkra_solidos::StructItem::Fixador))
         .filter_map(|m| {
-            let mut s = no_mundo(&m.shape, &m.frame)?;
+            let mut forma = no_mundo(&m.shape, &m.frame)?;
             if let Some(c) = cortados.entry(m.feature).or_insert_with(|| so_com_os_cortes(doc, m.feature)) {
-                s = s.boolean(c, fenkra_kernel::Bool::Common).ok()?;
+                forma = forma.boolean(c, fenkra_kernel::Bool::Common).ok()?;
             }
-            let (lo, hi) = s.bbox()?;
-            Some((m.feature, s, lo, hi))
+            let (min, max) = forma.bbox()?;
+            Some(Aparado { feature: m.feature, trecho: m.index, kind: m.kind, forma, min, max })
         })
         .collect()
+}
+
+/// Para cada sólido, os que ele pode tocar sem ser interferência: o fixador de uma ligação com as peças
+/// dela e os trechos que ela fura; o cordão com o que ele une. Todo o resto conta.
+fn contatos_previstos(doc: &Document, solidos: &[Aparado]) -> Vec<std::collections::HashSet<usize>> {
+    use fenkra_solidos::StructItem::{Fixador, Weld};
+    let peca = |s: &Aparado| !matches!(s.kind, Weld | Fixador);
+    solidos
+        .iter()
+        .map(|s| {
+            if peca(s) {
+                return Default::default();
+            }
+            let feature = doc.feature(s.feature).map(|f| &f.kind);
+            // as faces escolhidas do cordão: a peça que passa por um desses pontos é unida por ele
+            let faces: &[V3] = match feature {
+                Some(FeatureKind::StructWeld(w)) if s.kind == Weld => &w.faces,
+                _ => &[],
+            };
+            solidos
+                .iter()
+                .enumerate()
+                .filter(|(_, o)| {
+                    if let Some(FeatureKind::StructLigacao(l)) = feature {
+                        let furado = [Some(l.a), l.b.filter(|_| l.tipo.precisa_de_dois())].into_iter().flatten().any(|r| r.membro == o.feature && r.trecho as usize == o.trecho);
+                        return o.feature == s.feature || (o.kind != Weld && o.kind != Fixador && furado);
+                    }
+                    peca(o) && faces.iter().any(|p| (0..3).all(|k| p[k] > o.min[k] - 0.5 && p[k] < o.max[k] + 0.5) && o.forma.signed_distances(&[*p]).is_ok_and(|d| d.first().is_some_and(|d| d.abs() < 0.5)))
+                })
+                .map(|(i, _)| i)
+                .collect()
+        })
+        .collect()
+}
+
+/// Verdadeiro quando o volume comum entre os dois é o esperado da própria união.
+fn contato_previsto(solidos: &[Aparado], previstos: &[std::collections::HashSet<usize>], i: usize, j: usize) -> bool {
+    let cordao = |k: usize| solidos[k].kind == fenkra_solidos::StructItem::Weld;
+    // dois cordões que unem uma mesma peça se encontram no canto
+    previstos[i].contains(&j) || previstos[j].contains(&i) || (cordao(i) && cordao(j) && !previstos[i].is_disjoint(&previstos[j]))
 }
 
 /// Onde está cada trecho: serve para conferir que toda barra prevista existe e toca o que deve.
 pub(super) fn caixas_dos_membros(doc: &Document) -> Vec<Value> {
     let barras: std::collections::HashSet<Id> = doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::StructMember(_))).map(|f| f.id).collect();
-    membros_aparados(doc).into_iter().filter(|(f, ..)| barras.contains(f)).map(|(f, _, lo, hi)| json!({ "nome": doc.name_of(f), "min": lo.map(r6), "max": hi.map(r6) })).collect()
+    solidos_aparados(doc).into_iter().filter(|s| barras.contains(&s.feature)).map(|s| json!({ "nome": doc.name_of(s.feature), "min": s.min.map(r6), "max": s.max.map(r6) })).collect()
 }

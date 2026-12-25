@@ -13,6 +13,8 @@
 //!   trechos daquela linha.
 //! * `Pórtico · articulações`: `<comando>:<linha>:<0 início, 1 fim>`, as pontas de barra com os giros de
 //!   flexão livres (B631). Sem a propriedade tudo é rígido, como nos arquivos de antes.
+//!   A emenda pronta só pela alma (ligação sem as chapas de mesa) também articula as duas pontas que
+//!   ela une: tratá-la como viga contínua daria resultado contra a segurança.
 //! * `Pórtico · peso próprio`: `1` liga o peso da barra (área × densidade do material × g, para −Z).
 //!
 //! Unidades: N, mm, MPa (o aço da análise é E = 200 GPa, G = 77 GPa).
@@ -176,14 +178,35 @@ pub fn portico_do_documento(doc: &Document) -> Result<(Portico, Vec<(Id, usize)>
         }
         b.q = [q[0], q[1], q[2] - peso];
     }
+    articular(doc, &mut p, &origem);
+    Ok((p, origem))
+}
+
+/// Ponta de uma linha de membro: (comando, linha) e se é o fim dela.
+pub type PontaDeLinha = ((Id, usize), bool);
+
+/// Emendas prontas do documento: as duas pontas e se só a alma passa o esforço (sem chapas de mesa).
+pub fn emendas(doc: &Document) -> Vec<(PontaDeLinha, PontaDeLinha, bool)> {
+    doc.active_features()
+        .filter_map(|(_, f)| {
+            let fenkra_core::FeatureKind::StructLigacao(l) = &f.kind else { return None };
+            let b = l.b.filter(|_| l.tipo == fenkra_core::TipoLigacao::Emenda)?;
+            let ponta = |r: fenkra_core::PontaRef| ((r.membro, r.trecho as usize), r.fim);
+            Some((ponta(l.a), ponta(b), l.sem_mesas))
+        })
+        .collect()
+}
+
+/// Solta no pórtico as pontas articuladas: as guardadas na peça e as das emendas só pela alma.
+pub fn articular(doc: &Document, p: &mut Portico, origem: &[(Id, usize)]) {
+    let da_alma = emendas(doc).into_iter().filter(|e| e.2).flat_map(|e| [e.0, e.1]);
     // a articulação é da ponta da linha: vale no primeiro ou no último trecho dela
-    for (l, fim) in &caso.articuladas {
-        let k = if *fim { origem.iter().rposition(|o| o == l) } else { origem.iter().position(|o| o == l) };
+    for (l, fim) in CasoPortico::ler(doc).articuladas.into_iter().chain(da_alma) {
+        let k = if fim { origem.iter().rposition(|o| *o == l) } else { origem.iter().position(|o| *o == l) };
         if let Some(k) = k {
-            p.barras[k].articulada[usize::from(*fim)] = true;
+            p.barras[k].articulada[usize::from(fim)] = true;
         }
     }
-    Ok((p, origem))
 }
 
 /// Analisa o documento: o pórtico, a origem de cada barra e o resultado. Sem apoio é recusado com
@@ -273,6 +296,24 @@ mod testes {
         // tirar tudo limpa as propriedades
         CasoPortico::default().gravar(&mut d);
         assert!(d.props.custom.is_empty());
+    }
+
+    #[test]
+    fn emenda_so_na_alma_articula_as_duas_pontas() {
+        let (mut d, id) = viga();
+        let b = Barra { i: 0, j: 1, secao: crate::st_portico::Secao { e: 1., g: 1., area: 1., iy: 1., iz: 1., j: 1. }, ref_y: None, q: [0.; 3], articulada: [false; 2] };
+        let origem = [(id, 0), (id, 1)];
+        let mut l = Ligacao { tipo: TipoLigacao::Emenda, a: PontaRef { membro: id, trecho: 0, fim: true }, b: Some(PontaRef { membro: id, trecho: 1, fim: false }), sem_mesas: true, ..Default::default() };
+        let com = d.add_feature(FeatureKind::StructLigacao(l.clone()));
+        let mut p = Portico { nos: vec![], barras: vec![b.clone(), b.clone()] };
+        articular(&d, &mut p, &origem);
+        assert_eq!([p.barras[0].articulada, p.barras[1].articulada], [[false, true], [true, false]]);
+        // com as chapas de mesa o momento passa: continua rígida
+        l.sem_mesas = false;
+        d.feature_mut(com).unwrap().kind = FeatureKind::StructLigacao(l);
+        let mut p = Portico { nos: vec![], barras: vec![b.clone(), b] };
+        articular(&d, &mut p, &origem);
+        assert_eq!([p.barras[0].articulada, p.barras[1].articulada], [[false; 2]; 2]);
     }
 
     #[test]
