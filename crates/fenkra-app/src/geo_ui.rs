@@ -2,7 +2,8 @@
 //! Geometria de referência: catálogo dos tipos de planos, pontos e curvas, criação a partir da
 //! seleção da viewport e painel de edição (cada entrada aceita a seleção atual ou a lista).
 
-use crate::editor::{expr, icon_choice, plane_combo, section};
+use crate::campo_unico::{um, Unico};
+use crate::editor::{expr, icon_choice, section};
 use crate::scene::plane_ref_name;
 use eframe::egui::{self, Color32, RichText};
 use fenkra_core::*;
@@ -25,39 +26,9 @@ pub struct Seed {
     pub face_sup: Option<SurfRef>,
 }
 
-/// B466/B514: o campo ativo (o que recebe o próximo clique no 3D) vem de `campos`: ao abrir, o
-/// primeiro campo vazio na ordem do painel, que é a ordem da declaração (a mesma de `slots::fill`);
-/// Tab, Enter e o clique no rótulo escolhem outro. Devolve o estado do campo `salt` neste quadro.
-pub(crate) fn campo_ativo(ui: &egui::Ui, salt: &str, vazio: bool) -> crate::campos::Estado {
-    crate::campos::nomear(ui.ctx(), id_do_campo(salt), salt);
-    crate::campos::selecao_campo(ui.ctx(), id_do_campo(salt), vazio, false)
-}
-
 /// Identidade do campo de seleção `salt` para o registro de `campos`.
 pub(crate) fn id_do_campo(salt: &str) -> egui::Id {
     egui::Id::new(("campo_de_selecao", salt))
-}
-
-/// O campo de um elemento usou o clique novo do 3D: o painel avisa e a vez passa ao seguinte.
-fn usou_o_clique(ui: &egui::Ui, salt: &str) {
-    crate::campos::consumido(ui.ctx());
-    crate::campos::avancar(ui.ctx(), id_do_campo(salt));
-}
-
-/// Rótulo do campo: o ativo vem marcado na cor do papel, com a dica do que clicar. Clicar no rótulo
-/// faz do campo o ativo (o próximo clique no 3D troca o que está nele).
-fn rotulo_do_campo(ui: &mut egui::Ui, salt: &str, label: &str, ativo: bool, espera: crate::entradas::Espera) {
-    let txt = tr(label);
-    let r = if ativo {
-        let cor = espera.cor();
-        ui.add_sized([96., 18.], egui::Label::new(RichText::new(format!("▶ {txt}")).strong().color(cor)).truncate().sense(egui::Sense::click()))
-            .on_hover_text(format!("{}: {}", tr("Campo ativo"), tr(espera.dica())))
-    } else {
-        ui.add_sized([96., 18.], egui::Label::new(txt).truncate().sense(egui::Sense::click())).on_hover_text(tr("Clique para escolher este campo: o próximo clique no 3D vem para cá (Tab passa ao seguinte)."))
-    };
-    if r.clicked() {
-        crate::campos::focar(ui.ctx(), id_do_campo(salt));
-    }
 }
 
 /// Largura da lista ▾ que deixa os botões ao lado dentro da coluna (`botoes` = quantos botões
@@ -66,12 +37,6 @@ fn largura_da_lista(ui: &egui::Ui, botoes: usize) -> f32 {
     (ui.available_width() - botoes as f32 * 30. - 4.).clamp(70., 150.)
 }
 
-/// A lista ▾ dentro de uma faixa da largura dada: a `ComboBox` trata `width` como mínimo e o texto
-/// cortado (`truncate`) só encolhe até a largura disponível, então sem a faixa a lista ocupava a linha
-/// toda e empurrava os botões para fora da coluna.
-fn na_faixa<R>(ui: &mut egui::Ui, largura: f32, f: impl FnOnce(&mut egui::Ui) -> R) -> R {
-    ui.allocate_ui(egui::vec2(largura, ui.spacing().interact_size.y), f).inner
-}
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GeoKind {
@@ -700,7 +665,8 @@ pub fn point_name(doc: &Document, p: &PointRef) -> String {
     match p {
         PointRef::Origin => "Origem".into(),
         PointRef::Ref(id) => doc.reference(*id).map(|r| r.name.clone()).or_else(|| crate::slots::label(*id)).unwrap_or_else(|| format!("⚠ perdido #{}", id.0)),
-        PointRef::Fixed(q) => format!("({}, {}, {})", fmt(q[0]), fmt(q[1]), fmt(q[2])),
+        // B577: nunca a coordenada no nome; ela se edita nos campos abaixo da caixa
+        PointRef::Fixed(_) => tr("Ponto por coordenadas").to_string(),
         // B516: o vértice, o centro e o ponto na face pelo nome da aresta ou da face que eles seguem
         PointRef::Vertex { edge, .. } => format!("{} {}", tr("Vértice de"), crate::ref_nome::aresta(doc, edge)),
         PointRef::Center { edge, .. } => format!("{} {}", tr("Centro de"), crate::ref_nome::aresta(doc, edge)),
@@ -761,30 +727,19 @@ fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
 }
 
 pub(crate) fn point_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, me: Id, p: &mut PointRef, seed: &Seed) {
-    let est = campo_ativo(ui, salt, matches!(p, PointRef::Ref(id) if crate::slots::is_unset(*id)));
-    // B514: campo ativo fora da ordem dos vazios: o clique no 3D entra direto (sem botão de usar a seleção)
-    if let (true, Some(x)) = (est.novo, seed.points.last()) {
-        *p = *x;
-        usou_o_clique(ui, salt);
-    }
-    let ativo = est.ativo;
-    ui.scope(|ui| ui.horizontal(|ui| {
-        rotulo_do_campo(ui, salt, label, ativo, crate::entradas::Espera::Ponto);
+    let mut lista = |ui: &mut egui::Ui, p: &mut PointRef| {
         let w = largura_da_lista(ui, 1);
-        na_faixa(ui, w, |ui| {
-            egui::ComboBox::from_id_salt(salt).selected_text(point_name(doc, p)).width(w).truncate().show_ui(ui, |ui| {
-                ui.selectable_value(p, PointRef::Origin, tr("Origem"));
-                for (id, n) in candidates(doc, RefClass::Point, me) {
-                    ui.selectable_value(p, PointRef::Ref(id), n);
-                }
-                if !matches!(p, PointRef::Fixed(_)) && ui.selectable_label(false, tr("Coordenadas fixas…")).clicked() {
-                    *p = PointRef::Fixed([0.; 3]);
-                }
-            });
+        egui::ComboBox::from_id_salt(salt).selected_text(point_name(doc, p)).width(w).truncate().show_ui(ui, |ui| {
+            ui.selectable_value(p, PointRef::Origin, tr("Origem"));
+            for (id, n) in candidates(doc, RefClass::Point, me) {
+                ui.selectable_value(p, PointRef::Ref(id), n);
+            }
+            if !matches!(p, PointRef::Fixed(_)) && ui.selectable_label(false, tr("Coordenadas fixas…")).clicked() {
+                *p = PointRef::Fixed([0.; 3]);
+            }
         });
-    }))
-    .response
-    .context_menu(|ui| {
+    };
+    let menu = |ui: &mut egui::Ui, p: &PointRef| {
         // qualquer campo de ponto: o vértice, o centro ou o ponto de sketch vira um ponto extraído
         if matches!(p, PointRef::Origin | PointRef::Ref(_)) {
             ui.label(RichText::new(tr("Escolha um vértice ou ponto do modelo para extrair.")).weak());
@@ -794,7 +749,15 @@ pub(crate) fn point_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docum
             ui.ctx().data_mut(|m| m.insert_temp(egui::Id::unique(EXTRACT_POINT_REQ), *p));
             ui.close();
         }
-    });
+    };
+    // o editor de um item de lista fica só com a lista ▾
+    if crate::campos::suspenso(ui.ctx()) {
+        row(ui, label, |ui| lista(ui, p));
+    } else {
+        let nome = |p: &PointRef| point_name(doc, p);
+        let c = Unico { salt, label, espera: crate::entradas::Espera::Ponto, vazio: Some(crate::slots::point()), nome: &nome, menu: Some(&menu), so_3d: false, doc: None };
+        um(ui, c, p, &seed.points, &mut lista);
+    }
     if let PointRef::Fixed(q) = p {
         ui.horizontal(|ui| {
             ui.add_space(100.);
@@ -806,43 +769,27 @@ pub(crate) fn point_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docum
 }
 
 pub(crate) fn curve_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, me: Id, c: &mut CurveRef, seed: &Seed) {
-    let vazio = matches!(c, CurveRef::Ref(id) if crate::slots::is_unset(*id));
-    let est = campo_ativo(ui, salt, vazio);
-    if let (true, Some(x)) = (est.novo, seed.curves.last()) {
-        *c = x.clone();
-        usou_o_clique(ui, salt);
-    }
-    let vazio = matches!(c, CurveRef::Ref(id) if crate::slots::is_unset(*id));
-    let ativo = est.ativo;
-    ui.scope(|ui| ui.horizontal(|ui| {
-        rotulo_do_campo(ui, salt, label, ativo, crate::entradas::Espera::Curva);
-        // B466: aresta ou curva escolhida aparece com o rótulo da lista, não como "Aresta do modelo"
-        let nome = seed.modelo.iter().find(|(_, x)| x == c).map(|(n, _)| n.clone()).unwrap_or_else(|| curve_name(doc, c));
-        let w = largura_da_lista(ui, if vazio { 1 } else { 2 });
+    // B466: aresta ou curva escolhida aparece com o rótulo da lista, não como "Aresta do modelo"
+    let nome = |c: &CurveRef| seed.modelo.iter().find(|(_, x)| x == c).map(|(n, _)| n.clone()).unwrap_or_else(|| curve_name(doc, c));
+    let mut lista = |ui: &mut egui::Ui, c: &mut CurveRef| {
         let deps = doc.dependents(me);
-        na_faixa(ui, w, |ui| {
-            egui::ComboBox::from_id_salt(salt).selected_text(nome).width(w).truncate().show_ui(ui, |ui| {
-                for a in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
-                    ui.selectable_value(c, CurveRef::Axis(a), format!("Origem · eixo {a:?}"));
+        let w = largura_da_lista(ui, 1);
+        egui::ComboBox::from_id_salt(salt).selected_text(nome(c)).width(w).truncate().show_ui(ui, |ui| {
+            for a in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
+                ui.selectable_value(c, CurveRef::Axis(a), format!("Origem · eixo {a:?}"));
+            }
+            for (id, n) in candidates(doc, RefClass::Curve, me) {
+                ui.selectable_value(c, CurveRef::Ref(id), n);
+            }
+            for (n, x) in seed.modelo.iter() {
+                if matches!(x, CurveRef::SketchCurve { sketch, .. } if *sketch == me || deps.contains(sketch)) {
+                    continue;
                 }
-                for (id, n) in candidates(doc, RefClass::Curve, me) {
-                    ui.selectable_value(c, CurveRef::Ref(id), n);
-                }
-                for (n, x) in seed.modelo.iter() {
-                    if matches!(x, CurveRef::SketchCurve { sketch, .. } if *sketch == me || deps.contains(sketch)) {
-                        continue;
-                    }
-                    ui.selectable_value(c, x.clone(), n);
-                }
-            });
+                ui.selectable_value(c, x.clone(), n);
+            }
         });
-        // esvaziar o campo devolve a ele o próximo clique no 3D
-        if !vazio && ui.small_button("✖").on_hover_text(tr("Esvaziar o campo: o próximo clique no 3D vem para cá.")).clicked() {
-            *c = crate::slots::curve();
-        }
-    }))
-    .response
-    .context_menu(|ui| {
+    };
+    let menu = |ui: &mut egui::Ui, c: &CurveRef| {
         // qualquer campo de curva: a aresta (ou a curva de sketch) vira um elemento Extrair, que
         // passa a ocupar o campo
         if !matches!(c, CurveRef::Edge(_) | CurveRef::BodyEdge { .. } | CurveRef::SketchCurve { .. } | CurveRef::SketchLine { .. }) {
@@ -857,11 +804,17 @@ pub(crate) fn curve_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docum
                 ui.close();
             }
         }
-    });
+    };
+    if crate::campos::suspenso(ui.ctx()) {
+        row(ui, label, |ui| lista(ui, c));
+        return;
+    }
+    let cx = Unico { salt, label, espera: crate::entradas::Espera::Curva, vazio: Some(crate::slots::curve()), nome: &nome, menu: Some(&menu), so_3d: false, doc: None };
+    um(ui, cx, c, &seed.curves, &mut lista);
 }
 
 pub(crate) fn axis_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, me: Id, a: &mut AxisRef, seed: &Seed) {
-    let name = match a {
+    let nome = |a: &AxisRef| match a {
         AxisRef::Origin(x) => format!("Origem · eixo {x:?}"),
         AxisRef::SketchLine { sketch, entity } => doc.nome_no_sketch(*sketch, *entity),
         AxisRef::Ref(id) => crate::slots::label(*id).unwrap_or_else(|| doc.name_of(*id)),
@@ -869,35 +822,25 @@ pub(crate) fn axis_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docume
         AxisRef::Face { .. } | AxisRef::Edge { .. } => crate::ref_nome::eixo(doc, a),
         AxisRef::Planes { .. } => tr("Interseção de planos").into(),
     };
-    let est = campo_ativo(ui, salt, matches!(a, AxisRef::Ref(id) if crate::slots::is_unset(*id)));
-    if let (true, Some(x)) = (est.novo, seed.curves.last()) {
-        *a = axis_of(x);
-        usou_o_clique(ui, salt);
-    }
-    let ativo = est.ativo;
-    ui.scope(|ui| ui.horizontal(|ui| {
-        rotulo_do_campo(ui, salt, label, ativo, crate::entradas::Espera::Eixo);
+    let mut lista = |ui: &mut egui::Ui, a: &mut AxisRef| {
         let w = largura_da_lista(ui, 1);
-        na_faixa(ui, w, |ui| {
-            egui::ComboBox::from_id_salt(salt).selected_text(name).width(w).truncate().show_ui(ui, |ui| {
-                for x in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
-                    ui.selectable_value(a, AxisRef::Origin(x), format!("Origem · eixo {x:?}"));
-                }
-                for (id, n) in candidates(doc, RefClass::Curve, me) {
-                    ui.selectable_value(a, AxisRef::Ref(id), n);
-                }
-                for f in &doc.features {
-                    if let FeatureKind::Sketch(s) = &f.kind {
-                        for e in s.data.curves.iter().filter(|e| matches!(e.geom, fenkra_core::sketch::Curve::Line { .. })) {
-                            ui.selectable_value(a, AxisRef::SketchLine { sketch: f.id, entity: e.id }, doc.nome_no_sketch(f.id, e.id));
-                        }
+        egui::ComboBox::from_id_salt(salt).selected_text(nome(a)).width(w).truncate().show_ui(ui, |ui| {
+            for x in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
+                ui.selectable_value(a, AxisRef::Origin(x), format!("Origem · eixo {x:?}"));
+            }
+            for (id, n) in candidates(doc, RefClass::Curve, me) {
+                ui.selectable_value(a, AxisRef::Ref(id), n);
+            }
+            for f in &doc.features {
+                if let FeatureKind::Sketch(s) = &f.kind {
+                    for e in s.data.curves.iter().filter(|e| matches!(e.geom, fenkra_core::sketch::Curve::Line { .. })) {
+                        ui.selectable_value(a, AxisRef::SketchLine { sketch: f.id, entity: e.id }, doc.nome_no_sketch(f.id, e.id));
                     }
                 }
-            });
+            }
         });
-    }))
-    .response
-    .context_menu(|ui| {
+    };
+    let menu = |ui: &mut egui::Ui, a: &AxisRef| {
         // qualquer campo de eixo: a aresta ou o eixo da face viram um elemento, que ocupa o campo
         if !matches!(a, AxisRef::Edge { .. } | AxisRef::Face { .. }) {
             ui.label(RichText::new(tr("Escolha uma aresta ou face do modelo para extrair.")).weak());
@@ -907,32 +850,30 @@ pub(crate) fn axis_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docume
             ui.ctx().data_mut(|m| m.insert_temp(egui::Id::unique(EXTRACT_AXIS_REQ), *a));
             ui.close();
         }
-    });
+    };
+    if crate::campos::suspenso(ui.ctx()) {
+        row(ui, label, |ui| lista(ui, a));
+        return;
+    }
+    let clicados: Vec<AxisRef> = seed.curves.iter().map(axis_of).collect();
+    let c = Unico { salt, label, espera: crate::entradas::Espera::Eixo, vazio: Some(crate::slots::axis()), nome: &nome, menu: Some(&menu), so_3d: false, doc: None };
+    um(ui, c, a, &clicados, &mut lista);
 }
 
 pub(crate) fn plane_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, me: Id, p: &mut PlaneRef, seed: &Seed) {
-    let est = campo_ativo(ui, salt, matches!(p, PlaneRef::Datum(id) if crate::slots::is_unset(*id)));
-    if let (true, Some(x)) = (est.novo, seed.planes.last()) {
-        *p = *x;
-        usou_o_clique(ui, salt);
+    if crate::campos::suspenso(ui.ctx()) {
+        row(ui, label, |ui| crate::editor::lista_de_planos(ui, salt, doc, p, Some(me)));
+        return;
     }
-    ui.horizontal(|ui| {
-        rotulo_do_campo(ui, salt, label, est.ativo, crate::entradas::Espera::Plano);
-        plane_combo(ui, salt, doc, p, Some(me));
-    });
+    let nome = |p: &PlaneRef| plane_ref_name(doc, p);
+    let c = Unico { salt, label, espera: crate::entradas::Espera::Plano, vazio: Some(crate::slots::plane()), nome: &nome, menu: None, so_3d: false, doc: None };
+    um(ui, c, p, &seed.planes, &mut |ui, v| crate::editor::lista_de_planos(ui, salt, doc, v, Some(me)));
 }
 
 pub(crate) fn surf_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, me: Id, s: &mut SurfRef, seed: &Seed) {
     // campo declarado: o rótulo é o do descritor (pendências das ondas 1 e 2)
     let label = crate::contrato::rotulo_no_doc(doc, me, salt, label);
-    let est = campo_ativo(ui, salt, matches!(s, SurfRef::Ref(id) if crate::slots::is_unset(*id)));
-    if let (true, Some(x)) = (est.novo, seed.surface.or_else(|| seed.planes.last().map(|p| SurfRef::Plane(*p)))) {
-        *s = x;
-        usou_o_clique(ui, salt);
-    }
-    let ativo = est.ativo;
-    ui.scope(|ui| ui.horizontal(|ui| {
-        rotulo_do_campo(ui, salt, label, ativo, crate::entradas::Espera::Superficie);
+    let mut lista = |ui: &mut egui::Ui, s: &mut SurfRef| {
         let none = PlaneRef::Datum(Id(u64::MAX));
         let mut pl = match s {
             SurfRef::Plane(p) => *p,
@@ -940,29 +881,26 @@ pub(crate) fn surf_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docume
         };
         let mut sref: Option<Id> = None;
         let w = largura_da_lista(ui, 1);
-        na_faixa(ui, w, |ui| {
-            egui::ComboBox::from_id_salt(salt).selected_text(surf_name(doc, s)).width(w).truncate().show_ui(ui, |ui| {
-                for o in [OriginPlane::XY, OriginPlane::XZ, OriginPlane::YZ] {
-                    ui.selectable_value(&mut pl, PlaneRef::Origin(o), plane_ref_name(doc, &PlaneRef::Origin(o)));
+        egui::ComboBox::from_id_salt(salt).selected_text(surf_name(doc, s)).width(w).truncate().show_ui(ui, |ui| {
+            for o in [OriginPlane::XY, OriginPlane::XZ, OriginPlane::YZ] {
+                ui.selectable_value(&mut pl, PlaneRef::Origin(o), plane_ref_name(doc, &PlaneRef::Origin(o)));
+            }
+            for (id, n) in candidates(doc, RefClass::Plane, me) {
+                ui.selectable_value(&mut pl, PlaneRef::Datum(id), n);
+            }
+            for (id, n) in candidates(doc, RefClass::Surface, me) {
+                if ui.selectable_label(*s == SurfRef::Ref(id), format!("◫ {n}")).clicked() {
+                    sref = Some(id);
                 }
-                for (id, n) in candidates(doc, RefClass::Plane, me) {
-                    ui.selectable_value(&mut pl, PlaneRef::Datum(id), n);
-                }
-                for (id, n) in candidates(doc, RefClass::Surface, me) {
-                    if ui.selectable_label(*s == SurfRef::Ref(id), format!("◫ {n}")).clicked() {
-                        sref = Some(id);
-                    }
-                }
-            });
+            }
         });
         if let Some(id) = sref {
             *s = SurfRef::Ref(id);
         } else if pl != none && *s != SurfRef::Plane(pl) {
             *s = SurfRef::Plane(pl);
         }
-    }))
-    .response
-    .context_menu(|ui| {
+    };
+    let menu = |ui: &mut egui::Ui, s: &SurfRef| {
         // qualquer campo de superfície: a face vira um elemento Extrair, que passa a ocupar o campo
         let SurfRef::Face { point, owner, .. } = *s else {
             ui.label(RichText::new(tr("Escolha uma face para extrair.")).weak());
@@ -974,7 +912,14 @@ pub(crate) fn surf_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docume
                 ui.close();
             }
         }
-    });
+    };
+    if crate::campos::suspenso(ui.ctx()) {
+        row(ui, label, |ui| lista(ui, s));
+        return;
+    }
+    let clicados: Vec<SurfRef> = seed.surface.or_else(|| seed.planes.last().map(|p| SurfRef::Plane(*p))).into_iter().collect();
+    let c = Unico { salt, label, espera: crate::entradas::Espera::Superficie, vazio: Some(crate::slots::surf()), nome: &|s: &SurfRef| surf_name(doc, s), menu: Some(&menu), so_3d: false, doc: Some(doc) };
+    um(ui, c, s, &clicados, &mut lista);
 }
 
 /// Pedido do menu de contexto de um campo de superfície: o painel só lê o documento, então quem
@@ -1073,7 +1018,7 @@ pub(crate) fn bag<T: Clone + PartialEq + Send + Sync + 'static>(
     vazio: Option<T>,
     mesmo: impl Fn(&T, &T) -> bool,
 ) {
-    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: None, dono: None, dados: None, clicados: vec![], nome: &name, origem: None, cand: None, blank: &blank, vazio, mesmo: &mesmo, navegar: None };
+    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: None, dono: None, dados: None, clicados: vec![], nome: &name, origem: None, cand: None, blank: &blank, vazio, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
     crate::caixa_arvore::caixa(ui, c, items, picked, &mut edit);
 }
 
@@ -1101,7 +1046,7 @@ pub(crate) fn bag_contrato<T: Clone + PartialEq + Send + Sync + 'static>(
 ) {
     let entrada = crate::contrato::entrada_do_doc(doc, dono, salt);
     let dados = entrada.as_ref().and_then(|e| doc.dados_campo(dono, e.id));
-    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: entrada.as_ref(), dono: Some(dono), dados, clicados: crate::contrato::tipos_clicados(seed), nome: &name, origem, cand, blank: &blank, vazio, mesmo: &mesmo, navegar: Some(doc) };
+    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: entrada.as_ref(), dono: Some(dono), dados, clicados: crate::contrato::tipos_clicados(seed), nome: &name, origem, cand, blank: &blank, vazio, mesmo: &mesmo, navegar: Some(doc), unico: false, sem_lista: false, menu: None, espera: None };
     crate::caixa_arvore::caixa(ui, c, items, picked, &mut edit);
 }
 
@@ -1757,28 +1702,15 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             expr(ui, "Raio", radius, vars, "mm");
         }
         R::Spine { planes } => {
-            let mut del = None;
-            for (i, p) in planes.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| plane_slot(ui, &format!("g_sp{i}"), &format!("Plano {}", i + 1), doc, me, p, seed));
-                    if ui.small_button(tr("✖")).clicked() {
-                        del = Some(i);
-                    }
-                });
-            }
-            if let Some(i) = del {
-                if planes.len() > 2 {
-                    planes.remove(i);
-                }
-            }
-            ui.horizontal(|ui| {
-                if ui.button(tr("+ plano")).clicked() {
-                    planes.push(PlaneRef::default());
-                }
-                if ui.add_enabled(!seed.planes.is_empty(), egui::Button::new(format!("+ seleção ({})", seed.planes.len()))).clicked() {
-                    planes.extend(seed.planes.iter().copied());
-                }
+            let nome = |p: &PlaneRef| plane_ref_name(doc, p);
+            let branco = PlaneRef::default;
+            crate::campo_unico::varios(ui, "g_spl", "Planos", crate::contrato::TipoEntrada::Plano, planes, &seed.planes, &nome, Some(&branco), None, true, &mut |ui, i, p| {
+                crate::editor::lista_de_planos(ui, &format!("g_spl{i}"), doc, p, Some(me));
             });
+            // a espinha precisa de dois planos: tirar abaixo disso deixa o campo pedindo a escolha
+            while planes.len() < 2 {
+                planes.push(crate::slots::plane());
+            }
         }
         R::PlanePointNormal { point, line } => {
             point_slot(ui, "g_p", "Ponto", doc, me, point, seed);
@@ -1823,16 +1755,23 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
         }
         R::SurfExtract { face, owner, prop, complement, expected, key } => {
             // B516: a face pelo nome (dono e papel), não pela coordenada
-            ui.label(RichText::new(crate::ref_nome::campo_face(doc, key.as_ref(), *face)).small()).on_hover_text(crate::ref_nome::dica_face_em(*face));
             // B534: a face pode ser de corpo, de superfície de referência ou de forma livre; o dono vai
             // junto, e a chave faz a extração seguir a face quando o recurso de origem muda
-            if let Some(SurfRef::Face { point, owner: o, key: k, .. }) = face_da_extracao(seed) {
-                if ui.button(tr("⊙ Usar a face selecionada")).clicked() {
-                    *face = point;
-                    *key = k;
-                    *owner = o;
-                    *expected = None;
-                }
+            let nome = crate::ref_nome::campo_face(doc, key.as_ref(), *face);
+            let dica = crate::ref_nome::dica_face_em(*face);
+            let clicada: Vec<_> = face_da_extracao(seed)
+                .and_then(|x| match x {
+                    SurfRef::Face { point, owner, key, .. } => Some((point, key, owner)),
+                    _ => None,
+                })
+                .into_iter()
+                .collect();
+            let mut atual = (*face, *key, *owner);
+            let antes = atual;
+            crate::campo_unico::do_modelo(ui, "g_face", "Face", crate::entradas::Espera::Face, &mut atual, ([0.; 3], None, None), &clicada, nome, dica);
+            if atual != antes {
+                (*face, *key, *owner) = atual;
+                *expected = None;
             }
             prop_ui(ui, prop, expected);
             if ui.checkbox(complement, tr("Complementar")).on_hover_text(tr("Fica com o resto da forma, e não com o que a propagação alcançou.")).changed() {
@@ -1855,21 +1794,23 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
                     });
                 }
             }
-            if let Some(q) = seed.curves.iter().find_map(|c| if let CurveRef::Edge(e) | CurveRef::BodyEdge { pts: e, .. } = c { e.get(e.len() / 2).copied() } else { None }) {
-                if ui.button(tr("Usar a aresta selecionada")).clicked() {
-                    *near = Some(q);
-                    *expected = None;
-                }
+            let clicada: Vec<Option<[f64; 3]>> = seed.curves.iter().find_map(|c| if let CurveRef::Edge(e) | CurveRef::BodyEdge { pts: e, .. } = c { e.get(e.len() / 2).copied() } else { None }).map(Some).into_iter().collect();
+            let nome = near.map_or_else(String::new, |p| crate::ref_nome::campo_aresta_no_ponto(doc, p));
+            let dica = tr("Clique numa aresta na viewport.").to_string();
+            let antes = *near;
+            crate::campo_unico::do_modelo(ui, "g_borda", "Borda", crate::entradas::Espera::Aresta, near, None, &clicada, nome, dica);
+            if *near != antes {
+                *expected = None;
             }
         }
         R::LineAxis { face } => {
-            ui.label(RichText::new(crate::ref_nome::campo_face(doc, None, *face)).small());
-            if let Some(SurfRef::Face { point, .. }) = seed.surface {
-                if ui.button(tr("⊙ Usar a face selecionada")).clicked() {
-                    *face = point;
-                }
-            }
-            ui.label(RichText::new(tr("Clique numa face na viewport e use o botão acima.")).weak().small());
+            let clicada: Vec<[f64; 3]> = match seed.surface {
+                Some(SurfRef::Face { point, .. }) => vec![point],
+                _ => vec![],
+            };
+            let nome = crate::ref_nome::campo_face(doc, None, *face);
+            let dica = crate::ref_nome::dica_face_em(*face);
+            crate::campo_unico::do_modelo(ui, "g_face", "Face", crate::entradas::Espera::Face, face, [0.; 3], &clicada, nome, dica);
         }
         R::CurveProject { curve, plane } => {
             curve_slot(ui, "g_c", "Curva", doc, me, curve, seed);
@@ -2041,33 +1982,30 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
         }
         R::SurfEdgeFillet { surface, edges, radius, radius2 } => {
             surf_slot(ui, "g_s", "Superfície", doc, me, surface, seed);
-            ui.label(format!("{} {}", edges.len(), tr("aresta(s) escolhida(s)")));
             let picked = edge_mids(seed);
-            ui.horizontal(|ui| {
-                if ui.add_enabled(!picked.is_empty(), egui::Button::new(format!("{} ({})", tr("Usar seleção"), picked.len()))).clicked() {
-                    *edges = picked.clone();
-                }
-                if !picked.is_empty() && ui.button(tr("Somar")).clicked() {
-                    edges.extend(picked);
-                }
-                if !edges.is_empty() && ui.button(tr("Limpar")).clicked() {
-                    edges.clear();
-                }
-            });
+            let nome = |p: &[f64; 3]| crate::ref_nome::campo_aresta_no_ponto(doc, *p);
+            crate::campo_unico::varios(ui, "g_ef", "Arestas", crate::contrato::TipoEntrada::Aresta, edges, &picked, &nome, None, None, false, &mut |_, _, _| {});
             radius_ui(ui, radius, radius2, vars);
             ui.label(RichText::new(tr("Arestas entre faces de uma superfície juntada (Juntar). Clique nelas na viewport.")).weak().small());
         }
         R::SurfFill { curves, conds, points, tol } => {
             conds.resize(curves.len(), FillCond::default());
-            let mut del = None;
-            for (i, c) in curves.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| curve_slot(ui, &format!("g_fc{i}"), &format!("Curva {}", i + 1), doc, me, c, seed));
-                    if ui.small_button(tr("✖")).clicked() {
-                        del = Some(i);
+            let antes = curves.clone();
+            caixa_de_curvas(ui, "g_fc", "Curvas", "Curva", doc, me, curves, seed, 1);
+            // cada condição segue a curva dela quando a lista muda
+            if *curves != antes {
+                let para = crate::caixa_selecao::onde_foram(&antes, curves, &mesma_curva);
+                let mut novas = vec![FillCond::default(); curves.len()];
+                for (i, j) in para.iter().enumerate() {
+                    if let (Some(j), Some(c)) = (j, conds.get(i)) {
+                        novas[*j] = c.clone();
                     }
-                });
-                fill_cond_ui(ui, i, doc, me, &mut conds[i], vars, seed);
+                }
+                *conds = novas;
+            }
+            for (i, c) in conds.iter_mut().enumerate() {
+                ui.label(RichText::new(format!("{} {}", tr("Curva"), i + 1)).strong().small());
+                fill_cond_ui(ui, i, doc, me, c, vars, seed);
             }
             if curves.len() > 1 && ui.button(tr("Aplicar a todas")).on_hover_text(tr("Copia a continuidade e o peso da primeira curva para as outras.")).clicked() {
                 let (cont, weight) = (conds[0].cont, conds[0].weight.clone());
@@ -2079,19 +2017,6 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             section(ui, "Pontos de passagem");
             points_list(ui, "g_fp", doc, me, points, seed, 0);
             expr(ui, "Tolerância", tol, vars, "mm");
-            if let Some(i) = del {
-                if curves.len() > 1 {
-                    curves.remove(i);
-                }
-            }
-            ui.horizontal(|ui| {
-                if ui.button(tr("+ curva")).clicked() {
-                    curves.push(CurveRef::Axis(OriginAxis::X));
-                }
-                if ui.add_enabled(!seed.curves.is_empty(), egui::Button::new(format!("+ seleção ({})", seed.curves.len()))).clicked() {
-                    curves.extend(seed.curves.iter().cloned());
-                }
-            });
             ui.label(RichText::new(tr("As curvas precisam fechar um contorno.")).weak().small());
         }
         R::SurfExtrude { curve, dir, length, length2, until, until2, mais } => {
@@ -2395,17 +2320,15 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             });
         }
         R::GeoTransform { source, class, xf } => {
-            row(ui, "Elemento", |ui| {
-                let deps = doc.dependents(me);
-                egui::ComboBox::from_id_salt("g_src").selected_text(doc.name_of(*source)).width(crate::ui_ext::largura_lista(ui, 160.)).truncate().show_ui(ui, |ui| {
-                    for r in doc.references.iter().filter(|r| r.id != me && !deps.contains(&r.id)) {
-                        if ui.selectable_label(*source == r.id, &r.name).clicked() {
-                            *source = r.id;
-                            *class = r.kind.class();
-                        }
-                    }
-                });
-            });
+            let deps = doc.dependents(me);
+            let candidatos: Vec<(Id, String)> = doc.references.iter().filter(|r| r.id != me && !deps.contains(&r.id)).map(|r| (r.id, r.name.clone())).collect();
+            let antes = *source;
+            crate::campo_unico::um_de(ui, "g_src", "Elemento", source, &candidatos);
+            if *source != antes {
+                if let Some(r) = doc.reference(*source) {
+                    *class = r.kind.class();
+                }
+            }
             match xf {
                 GeoXform::Translate { dir, dist } => {
                     axis_slot(ui, "g_d", "Direção", doc, me, dir, seed);

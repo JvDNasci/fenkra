@@ -3,7 +3,9 @@
 //! primitivas, casca, ângulo de saída, espessura, padrões, espelho, escala, reforço e rosca,
 //! além das opções extras de extrusão, revolução, filete e chanfro.
 
+use crate::campo_unico as cu;
 use crate::editor::{expr, icon_choice, plane_combo, section};
+use crate::entradas::Espera;
 use crate::geo_ui::{self, Seed};
 use eframe::egui::{self, Color32, RichText};
 use fenkra_core::*;
@@ -144,30 +146,7 @@ pub fn face_marks(k: &FeatureKind) -> Vec<[f64; 3]> {
 }
 
 pub(crate) fn faces_ui(ui: &mut egui::Ui, doc: &Document, faces: &mut Vec<[f64; 3]>, keys: &[Option<fenkra_core::FaceKey>], picked: &[[f64; 3]]) {
-    section(ui, &format!("Faces ({})", faces.len()));
-    let mut del = None;
-    for (i, f) in faces.iter().enumerate() {
-        ui.horizontal(|ui| {
-            // B516: a face pelo nome (dono e papel), não pela coordenada
-            let nome = crate::ref_nome::campo_face(doc, keys.get(i).and_then(|k| k.as_ref()), *f);
-            ui.label(RichText::new(format!("{}. {nome}", i + 1)).small()).on_hover_text(crate::ref_nome::dica_face_em(*f));
-            if ui.small_button(tr("✖")).clicked() {
-                del = Some(i);
-            }
-        });
-    }
-    if let Some(i) = del {
-        faces.remove(i);
-    }
-    ui.horizontal(|ui| {
-        if ui.add_enabled(!picked.is_empty(), egui::Button::new(format!("+ seleção ({})", picked.len()))).clicked() {
-            faces.extend_from_slice(picked);
-        }
-        if !faces.is_empty() && ui.button(tr("Limpar")).clicked() {
-            faces.clear();
-        }
-    });
-    ui.label(RichText::new(tr("Com o comando aberto, clique nas faces na viewport para acrescentá-las.")).weak().small());
+    cu::faces(ui, "faces", "Faces", doc, faces, keys, picked);
 }
 
 fn op_choice(ui: &mut egui::Ui, op: &mut BoolOp, add: (&str, &str), cut: (&str, &str)) {
@@ -204,27 +183,13 @@ fn thin_side_ui(ui: &mut egui::Ui, thin: &mut Option<String>, side: &mut u8, var
 /// Lista de comandos de forma (antes deste) a repetir; vazia = corpo inteiro.
 fn sources_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, sources: &mut Vec<Id>) {
     section(ui, "O que repetir");
-    ui.label(RichText::new(if sources.is_empty() { "Corpo inteiro (nenhum comando marcado)" } else { "Comandos marcados" }).weak().small());
-    egui::ScrollArea::vertical().max_height(140.).id_salt("fontes").show(ui, |ui| {
-        for f in doc.features[..idx.min(doc.features.len())].iter().filter(|f| is_shape(&f.kind)) {
-            let mut on = sources.contains(&f.id);
-            if ui.checkbox(&mut on, format!("{} {}", f.kind.icon(), f.name)).changed() {
-                if on {
-                    sources.push(f.id);
-                } else {
-                    sources.retain(|x| *x != f.id);
-                }
-            }
-        }
-    });
+    ui.label(RichText::new(tr(if sources.is_empty() { "Corpo inteiro (nenhum comando marcado)" } else { "Comandos marcados" })).weak().small());
+    let candidatos: Vec<(Id, String)> = doc.features[..idx.min(doc.features.len())].iter().filter(|f| is_shape(&f.kind)).map(|f| (f.id, format!("{} {}", f.kind.icon(), f.name))).collect();
+    cu::recursos(ui, "fontes", "Comandos a repetir", sources, &candidatos);
 }
 
 pub(crate) fn sketch_pick(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, before: usize, s: &mut Id) {
-    ui.horizontal(|ui| {
-        ui.add_sized([96., 18.], egui::Label::new(label));
-        let text = crate::editor::profile_text(doc, *s);
-        egui::ComboBox::from_id_salt(salt).selected_text(text).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| crate::editor::profile_options(ui, doc, before, s));
-    });
+    cu::sketch(ui, salt, label, doc, before, s);
 }
 
 /// Suporte dos modos perfil e superfície do comando de aba unificado (B31), antes da barra de
@@ -237,7 +202,8 @@ fn suporte_aba_modos(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind
         }
         FeatureKind::SmSurfFlange(sf) => {
             section(ui, "Suporte");
-            ui.label(RichText::new(if sf.face == [0.; 3] { tr("⚠ clique na face da web (a parede base)").to_string() } else { ancora(doc, me, "face", sf.face) }).small()).on_hover_text(crate::ref_nome::dica_face_em(sf.face));
+            let nome = ancora(doc, me, "face", sf.face);
+            cu::do_modelo(ui, "face", "Face da web", Espera::Face, &mut sf.face, [0.; 3], &[], nome, crate::ref_nome::dica_face_em(sf.face));
             crate::geo_ui::surf_slot(ui, "smsf_sup", "Superfície", doc, me, &mut sf.support, seed);
         }
         _ => {}
@@ -278,39 +244,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::Loft(l) => {
             section(ui, "Tipo");
             op_choice(ui, &mut l.op, ("multisecoes", "Multi-seções"), ("multisecoes_remover", "Remover"));
-            section(ui, &format!("Perfis em ordem ({})", l.sections.len()));
-            let mut mv: Option<(usize, isize)> = None;
-            let mut del = None;
-            for (i, s) in l.sections.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    sketch_pick(ui, &format!("lf{i}"), &format!("Perfil {}", i + 1), doc, idx, s);
-                    if ui.small_button(tr("▲")).clicked() {
-                        mv = Some((i, -1));
-                    }
-                    if ui.small_button(tr("▼")).clicked() {
-                        mv = Some((i, 1));
-                    }
-                    if ui.small_button(tr("✖")).clicked() {
-                        del = Some(i);
-                    }
-                });
-            }
-            if let Some((i, d)) = mv {
-                let j = i as isize + d;
-                if j >= 0 && (j as usize) < l.sections.len() {
-                    l.sections.swap(i, j as usize);
-                }
-            }
-            if let Some(i) = del {
-                if l.sections.len() > 2 {
-                    l.sections.remove(i);
-                }
-            }
-            if ui.button(tr("+ perfil")).clicked() {
-                if let Some(f) = doc.features[..idx].iter().rev().find(|f| matches!(f.kind, FeatureKind::Sketch(_)) && !l.sections.contains(&f.id)) {
-                    l.sections.push(f.id);
-                }
-            }
+            loft_secoes(ui, doc, idx, &mut l.sections);
             crate::editor::check(ui, &mut l.ruled, "faces retas entre perfis (regrada)");
             crate::editor::check(ui, &mut l.closed, "fechada (volta ao primeiro perfil)");
             crate::loft_3d::painel(ui, l, vars);
@@ -323,10 +257,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             }
             op_choice(ui, &mut p.op, ("op_adicionar", "Adicionar"), ("op_remover", "Remover"));
             section(ui, "Posição");
-            ui.horizontal(|ui| {
-                ui.add_sized([96., 18.], egui::Label::new(tr("Plano")));
-                plane_combo(ui, "pr_pl", doc, &mut p.plane, None);
-            });
+            plane_combo(ui, "pr_pl", "Plano", doc, &mut p.plane, None, Some(crate::slots::plane()));
             section(ui, "Medidas");
             let names = p.kind.params();
             for (e, n) in [&mut p.a, &mut p.b, &mut p.c, &mut p.d].into_iter().zip(names) {
@@ -374,10 +305,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         }
         FeatureKind::Draft(d) => {
             crate::plastico_ui::campo(ui, doc.plastico.as_ref(), "Ângulo", &mut d.angle, fenkra_core::regra_plastica::Grandeza::Saida, vars, "°");
-            ui.horizontal(|ui| {
-                ui.add_sized([96., 18.], egui::Label::new(tr("Plano neutro")));
-                plane_combo(ui, "dr_pl", doc, &mut d.neutral, None);
-            });
+            plane_combo(ui, "dr_pl", "Plano neutro", doc, &mut d.neutral, None, Some(crate::slots::plane()));
             crate::inverter::botao(ui, &mut d.reverse);
             crate::selecao_regras::regra_faces_ui(ui, doc, &mut d.regras, &d.faces, &d.face_keys);
             let before = d.faces.clone();
@@ -473,10 +401,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             }
         }
         FeatureKind::Mirror(m) => {
-            ui.horizontal(|ui| {
-                ui.add_sized([96., 18.], egui::Label::new(tr("Plano de simetria")));
-                plane_combo(ui, "mi_pl", doc, &mut m.plane, None);
-            });
+            plane_combo(ui, "mi_pl", "Plano de simetria", doc, &mut m.plane, None, Some(crate::slots::plane()));
             sources_ui(ui, doc, idx, &mut m.sources);
         }
         FeatureKind::Scale(s) => {
@@ -535,11 +460,12 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             expr(ui, "Início", &mut t.start, vars, "mm");
             ui.label(RichText::new(tr("Distância da borda da face até onde a rosca começa; vazio começa na borda.")).weak().small());
             section(ui, "Face cilíndrica");
-            ui.label(RichText::new(crate::ref_nome::campo_face(doc, t.face_key.as_ref(), t.face)).small()).on_hover_text(crate::ref_nome::dica_face_em(t.face));
-            if let Some(p) = picked_faces.last() {
-                if ui.button(tr("Usar a face selecionada")).clicked() {
-                    t.face = *p;
-                }
+            let nome = crate::ref_nome::campo_face(doc, t.face_key.as_ref(), t.face);
+            let antes = t.face;
+            cu::do_modelo(ui, "face", "Face", Espera::Face, &mut t.face, [0.; 3], picked_faces, nome, crate::ref_nome::dica_face_em(antes));
+            if t.face != antes {
+                // face trocada: a chave antiga não vale; o próximo cálculo promove a nova
+                t.face_key = None;
             }
             ui.label(RichText::new(tr("Clique na face do eixo (rosca externa) ou do furo (interna). O diâmetro da face deve ser o da rosca.")).weak().small());
         }
@@ -553,15 +479,8 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             if let Some(i) = icon_choice(ui, &opts) {
                 c.op = [BoolOp::Add, BoolOp::Cut, BoolOp::Intersect][i];
             }
-            ui.horizontal(|ui| {
-                ui.add_sized([96., 18.], egui::Label::new(tr("Corpo ferramenta")));
-                let name = doc.collectors.iter().find(|x| x.id == c.tool).map(|x| x.name.clone()).unwrap_or_else(|| "⚠ perdido".into());
-                egui::ComboBox::from_id_salt("cb_tool").selected_text(name).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| {
-                    for col in &doc.collectors {
-                        ui.selectable_value(&mut c.tool, col.id, &col.name);
-                    }
-                });
-            });
+            let corpos: Vec<(Id, String)> = doc.collectors.iter().map(|x| (x.id, x.name.clone())).collect();
+            cu::um_de(ui, "cb_tool", "Corpo ferramenta", &mut c.tool, &corpos);
             crate::editor::check(ui, &mut c.keep_tool, "manter o corpo ferramenta visível");
             ui.label(RichText::new(tr("O resultado fica no coletor deste comando; o corpo ferramenta é o estado do outro coletor neste ponto da linha do tempo.")).weak().small());
         }
@@ -659,7 +578,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::SmFlangeLoop(lp) => crate::chapa_laco_ui::painel(ui, doc, lp, vars),
         FeatureKind::SmHem(h) => {
             section(ui, "Bainha");
-            edge_line(ui, doc, &h.edge, h.edge_key.as_ref());
+            edge_line(ui, doc, &mut h.edge, h.edge_key.as_ref());
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Tipo"));
                 for (k, n) in [(0u8, "fechada/aberta"), (1, "gota"), (2, "enrolada")] {
@@ -689,10 +608,10 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             if by_plane != j.plane.is_some() {
                 j.plane = by_plane.then(|| seed.planes.last().copied().unwrap_or(PlaneRef::Origin(OriginPlane::YZ)));
             }
-            ui.label(RichText::new(format!("{} · {}", tr("Linha"), ancora(doc, me, "linha", meio(j.a, j.b)))).small()).on_hover_text(format!("{} {}", crate::app::p3(j.a, 1), crate::app::p3(j.b, 1)));
+            campo_linha(ui, doc, me, &mut j.a, &mut j.b);
             ui.label(RichText::new(tr("Clique na face fixa e desenhe a linha na face, direto no 3D: o lado oposto ao da face fixa desce.")).weak().small());
             if let Some(p) = &mut j.plane {
-                crate::editor::plane_combo(ui, "jog_plano", doc, p, Some(me));
+                crate::editor::plane_combo(ui, "jog_plano", "Plano", doc, p, Some(me), None);
                 ui.label(RichText::new(tr("A linha é a interseção do plano com a face (o primeiro ponto marca a face).")).weak().small());
             }
             expr(ui, "Desvio", &mut j.depth, vars, "mm");
@@ -719,7 +638,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                     ui.label(RichText::new(tr("Cada reta do sketch vira uma dobra; as linhas precisam ser paralelas. Uma curva sozinha levanta uma parede ao longo dela.")).weak().small());
                 }
                 None => {
-                    ui.label(RichText::new(format!("{} · {}", tr("Linha"), ancora(doc, me, "linha", meio(b.a, b.b)))).small()).on_hover_text(format!("{} {}", crate::app::p3(b.a, 1), crate::app::p3(b.b, 1)));
+                    campo_linha(ui, doc, me, &mut b.a, &mut b.b);
                     ui.label(RichText::new(tr("Clique na face fixa e desenhe a linha na face, direto no 3D: o lado oposto ao da face fixa gira.")).weak().small());
                 }
             }
@@ -774,7 +693,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         }
         FeatureKind::SmLouver(l) => {
             section(ui, "Veneziana");
-            ui.label(RichText::new(format!("{} · {}", tr("Linha"), ancora(doc, me, "linha", meio(l.a, l.b)))).small()).on_hover_text(format!("{} {}", crate::app::p3(l.a, 1), crate::app::p3(l.b, 1)));
+            campo_linha(ui, doc, me, &mut l.a, &mut l.b);
             ui.label(RichText::new(tr("Clique na face fixa e desenhe a linha na face, direto no 3D: a rampa sai do lado oposto ao da face fixa.")).weak().small());
             expr(ui, "Largura da rampa", &mut l.width, vars, "mm");
             expr(ui, "Altura da abertura", &mut l.height, vars, "mm");
@@ -789,14 +708,11 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 }
             });
             if s.kind == 4 {
-                let cur = s.punch.map(|c| doc.name_of(c)).unwrap_or_else(|| tr("(escolha)").to_string());
-                egui::ComboBox::from_id_salt("sms_puncao").selected_text(cur).show_ui(ui, |ui| {
-                    for c in &doc.collectors {
-                        if c.id != me {
-                            ui.selectable_value(&mut s.punch, Some(c.id), &c.name);
-                        }
-                    }
-                });
+                let corpos: Vec<(Id, String)> = doc.collectors.iter().filter(|c| c.id != me).map(|c| (c.id, c.name.clone())).collect();
+                let vazio = Id(u64::MAX);
+                let mut punch = s.punch.unwrap_or(vazio);
+                cu::um_de(ui, "sms_puncao", "Punção", &mut punch, &corpos);
+                s.punch = (punch != vazio).then_some(punch);
                 ui.label(RichText::new(tr("O corpo do punção (em outro coletor) encostado na face: a chapa toma a forma dele, com a espessura.")).weak().small());
             } else {
                 let what = match s.kind {
@@ -829,10 +745,11 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             section(ui, "Furo flangeado");
             let by_points = crate::slots::is_unset(h.sketch) || !h.points.is_empty();
             if by_points {
-                ui.label(format!("{} {}", h.points.len(), tr("centro(s) escolhido(s) nas faces — clique mais faces para somar")));
-                if !h.points.is_empty() && ui.small_button(tr("Limpar pontos")).clicked() {
-                    h.points.clear();
-                }
+                let nome = |p: &PointRef| match p {
+                    PointRef::Fixed(q) => crate::ref_nome::campo_face_no_ponto(doc, *q),
+                    outro => geo_ui::point_name(doc, outro),
+                };
+                cu::pontos(ui, "faces", "Centros nas faces", &mut h.points, &[], &nome);
             } else {
                 sketch_pick(ui, "smf_sk", "Centros", doc, idx, &mut h.sketch);
             }
@@ -997,7 +914,9 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         }
         FeatureKind::SmArcSlot(sl) => {
             section(ui, "Rasgo circular");
-            ui.label(RichText::new(format!("{} — {}", ancora(doc, me, "center", sl.center), tr("clique na face para trocar"))).small()).on_hover_text(crate::app::p3(sl.center, 1));
+            let nome = ancora(doc, me, "center", sl.center);
+            let dica = tr("clique na face para trocar").to_string();
+            cu::do_modelo(ui, "face", "Centro", Espera::Face, &mut sl.center, [0.; 3], &[], nome, dica);
             expr(ui, "Raio do arco", &mut sl.radius, vars, "mm");
             expr(ui, "Largura", &mut sl.width, vars, "mm");
             expr(ui, "Ângulo inicial", &mut sl.start, vars, "°");
@@ -1006,7 +925,9 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         }
         FeatureKind::SmCornerRelief(cr) => {
             section(ui, "Alívio de canto");
-            ui.label(RichText::new(format!("{} — {}", crate::ref_nome::campo_vertice(doc, cr.at), tr("clique outro vértice/face para trocar"))).small()).on_hover_text(format!("{}: {}", tr("Ponto de referência"), crate::app::p3(cr.at, 1)));
+            let nome = crate::ref_nome::campo_vertice(doc, cr.at);
+            let dica = format!("{}\n{}: {}", tr("clique outro vértice/face para trocar"), tr("Ponto de referência"), crate::app::p3(cr.at, 1));
+            cu::do_modelo(ui, "face", "Vértice do canto", Espera::Ponto, &mut cr.at, [0.; 3], &[], nome, dica);
             ui.horizontal_wrapped(|ui| {
                 for (k, n) in [(0u8, "redondo"), (1, "quadrado"), (2, "gota"), (3, "aeronáutico"), (4, "rasgo")] {
                     ui.selectable_value(&mut cr.kind, k, tr(n));
@@ -1047,11 +968,11 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                     expr(ui, "Ângulo", angle, vars, "°");
                 }
                 BodyXf::Symmetry { plane } => {
-                    plane_combo(ui, "mv_pl", doc, plane, None);
+                    plane_combo(ui, "mv_pl", "Plano", doc, plane, None, Some(crate::slots::plane()));
                     ui.label(RichText::new(tr("Para manter o original e criar a cópia, use Espelho.")).weak().small());
                 }
                 BodyXf::Affinity { plane, fx, fy, fz } => {
-                    plane_combo(ui, "mv_af", doc, plane, None);
+                    plane_combo(ui, "mv_af", "Plano", doc, plane, None, Some(crate::slots::plane()));
                     expr(ui, "Fator X", fx, vars, "×");
                     expr(ui, "Fator Y", fy, vars, "×");
                     expr(ui, "Fator Z (normal)", fz, vars, "×");
@@ -1108,19 +1029,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::BoundaryFill(bf) => {
             section(ui, "Preencher fronteiras");
             geo_ui::surfs_list(ui, "hb_bf", doc, me, &mut bf.tools, seed);
-            section(ui, &format!("Células excluídas ({})", bf.exclude.len()));
-            let mut del = None;
-            for (i, p) in bf.exclude.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new(format!("{} {}", tr("Célula"), i + 1)).small()).on_hover_text(format!("{}: {}", tr("Ponto de referência"), crate::app::p3(p, 1)));
-                    if ui.small_button(tr("✖")).clicked() {
-                        del = Some(i);
-                    }
-                });
-            }
-            if let Some(i) = del {
-                bf.exclude.remove(i);
-            }
+            cu::pontos(ui, "bf_celulas", "Células excluídas", &mut bf.exclude, &[], &|_: &[f64; 3]| tr("Célula").to_string());
             let pick = seed.points.iter().find_map(|p| match p {
                 PointRef::Fixed(q) => Some(*q),
                 _ => None,
@@ -1603,10 +1512,44 @@ pub fn cut_overlay(app: &crate::app::App, ui: &mut egui::Ui, rect: egui::Rect, c
     draw(cur, cor, false, &cur_name);
 }
 
-fn edge_line(ui: &mut egui::Ui, doc: &Document, e: &[f64; 3], key: Option<&fenkra_core::EdgeKey>) {
+fn edge_line(ui: &mut egui::Ui, doc: &Document, e: &mut [f64; 3], key: Option<&fenkra_core::EdgeKey>) {
     // B516: a aresta pelo nome (as duas faces vizinhas), não pela coordenada
-    let txt = if *e == [0.; 3] { tr("⚠ clique numa aresta reta da chapa na viewport").to_string() } else { format!("{} — {}", crate::ref_nome::campo_aresta(doc, key, *e), tr("clique outra aresta para trocar")) };
-    ui.label(RichText::new(txt).small()).on_hover_text(crate::ref_nome::dica_aresta_em(*e));
+    let nome = crate::ref_nome::campo_aresta(doc, key, *e);
+    cu::do_modelo(ui, "smaba_aresta", "Aresta", Espera::Aresta, e, [0.; 3], &[], nome, crate::ref_nome::dica_aresta_em(*e));
+}
+
+/// Linha (dois pontos na face fixa) da dobra, do joggle e da veneziana na caixa universal.
+fn campo_linha(ui: &mut egui::Ui, doc: &Document, me: Id, a: &mut [f64; 3], b: &mut [f64; 3]) {
+    let vazia = ([0.; 3], [0.; 3]);
+    let mut linha = (*a, *b);
+    let nome = ancora(doc, me, "linha", meio(*a, *b));
+    let dica = tr("Clique na face fixa e desenhe a linha na face, direto no 3D.").to_string();
+    cu::do_modelo(ui, "face", "Linha", Espera::Face, &mut linha, vazia, &[], nome, dica);
+    (*a, *b) = linha;
+}
+
+/// Seções do loft na caixa universal, numeradas e reordenáveis; o clique numa curva de sketch soma.
+fn loft_secoes(ui: &mut egui::Ui, doc: &Document, idx: usize, secoes: &mut Vec<Id>) {
+    let antes: Vec<Id> = doc.features[..idx].iter().filter(|f| matches!(f.kind, FeatureKind::Sketch(_))).map(|f| f.id).collect();
+    let picked: Vec<Id> = cu::cliques(ui.ctx())
+        .curvas
+        .iter()
+        .filter_map(|c| match c {
+            CurveRef::SketchCurve { sketch, .. } | CurveRef::SketchLine { sketch, .. } => Some(*sketch),
+            _ => None,
+        })
+        .filter(|id| antes.contains(id))
+        .collect();
+    let proximo = antes.iter().rev().copied().find(|id| !secoes.contains(id)).unwrap_or(crate::slots::UNSET_SKETCH);
+    let novo = move || proximo;
+    let nome = |s: &Id| crate::editor::profile_text(doc, *s).text().to_string();
+    cu::varios(ui, "secoes", "Perfis em ordem", crate::contrato::TipoEntrada::Sketch, secoes, &picked, &nome, Some(&novo), None, true, &mut |ui, i, s| {
+        egui::ComboBox::from_id_salt(("secoes", i)).selected_text(crate::editor::profile_text(doc, *s)).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| crate::editor::profile_options(ui, doc, idx, s));
+    });
+    // o loft precisa de duas seções: tirar abaixo disso deixa o campo pedindo a escolha
+    while secoes.len() < 2 {
+        secoes.push(crate::slots::UNSET_SKETCH);
+    }
 }
 
 /// Nome do que o campo de ponto `campo` do comando `me` guarda (B516), ou o ponto se ainda não tem nome.

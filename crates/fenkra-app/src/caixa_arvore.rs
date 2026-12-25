@@ -47,6 +47,14 @@ pub struct Caixa<'a, T> {
     pub mesmo: &'a dyn Fn(&T, &T) -> bool,
     /// B577: o documento, para a árvore de subelementos (face, aresta, vértice) do modelo calculado
     pub navegar: Option<&'a fenkra_core::Document>,
+    /// B561: campo de um elemento só: o clique troca o escolhido e o X o esvazia
+    pub unico: bool,
+    /// B561: não há lista para escolher o item sem o 3D (faces e pontos do modelo)
+    pub sem_lista: bool,
+    /// B561: opções a mais do botão direito do item (Extrair)
+    pub menu: Option<&'a dyn Fn(&mut egui::Ui, &T)>,
+    /// cor e dica do campo sem descritor
+    pub espera: Option<crate::entradas::Espera>,
 }
 
 #[derive(Clone, Copy)]
@@ -104,7 +112,7 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
     egui::Frame::NONE.fill(fundo).corner_radius(3.).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{}.", i + 1)).weak());
-            let mut n = (c.nome)(&items[i]);
+            let mut n = if c.unico && c.vazio.as_ref() == Some(&items[i]) { tr("nenhum elemento: clique no 3D ou na árvore").to_string() } else { (c.nome)(&items[i]) };
             if let Some(p) = prefixo.and_then(|p| n.strip_prefix(&format!("{p} · ")).map(|r| r.to_string())) {
                 n = p;
             }
@@ -141,6 +149,9 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
                     a.del = Some(i);
                     ui.close();
                 }
+                if let Some(m) = c.menu {
+                    m(ui, &items[i]);
+                }
             });
             if ordenado {
                 if ui.add_enabled(i > 0, egui::Button::new("▲").small()).on_hover_text(tr("Sobe este item na ordem")).clicked() {
@@ -150,7 +161,7 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
                     a.mover = Some((i, 1));
                 }
             }
-            if ui.small_button("✎").on_hover_text(tr("Trocar este item pela lista ▾")).clicked() {
+            if !c.sem_lista && ui.small_button("✎").on_hover_text(tr("Trocar este item pela lista ▾")).clicked() {
                 a.aberto = if a.aberto == Some(i) { None } else { Some(i) };
             }
             if ui.small_button("✖").on_hover_text(tr("remover")).clicked() {
@@ -168,14 +179,14 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
 
 /// A caixa de seleção universal. `items` é a lista do campo no comando, `picked` o que o clique do 3D
 /// ou da árvore de recursos ofereceu a este campo, `edit` desenha o editor de um item (✎).
-pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c: Caixa<T>, items: &mut Vec<T>, picked: &[T], edit: &mut dyn FnMut(&mut egui::Ui, usize, &mut T)) {
+pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c: Caixa<T>, items: &mut Vec<T>, picked: &[T], edit: &mut dyn FnMut(&mut egui::Ui, usize, &mut T)) -> egui::Response {
     let ctx = ui.ctx().clone();
     let id = id_do_campo(c.salt);
     crate::campos::nomear(&ctx, id, c.salt);
     let e_vazio = |x: &T| c.vazio.as_ref() == Some(x);
     let reais = items.iter().filter(|x| !e_vazio(x)).count();
     // vazio = abaixo do mínimo (uma lista opcional, de mínimo zero, nunca toma a vez de um campo vazio)
-    let est = crate::campos::selecao_campo(&ctx, id, reais < c.min, true);
+    let est = crate::campos::selecao_campo(&ctx, id, reais < c.min, !c.unico);
     let ordenado = c.entrada.is_some_and(|e| e.ordenado);
     let com_juncao = c.entrada.is_some_and(|e| e.juncao) && c.dono.is_some();
     let antes_do_quadro = items.clone();
@@ -187,7 +198,13 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
     let dados_antes = dados.clone();
 
     if est.novo {
-        if !picked.is_empty() {
+        if let (true, Some(x), Some(atual)) = (c.unico, picked.last(), items.first_mut()) {
+            *atual = x.clone();
+            cs::guardar_recusa(&ctx, c.salt, None);
+            crate::campos::consumido(&ctx);
+            crate::campos::avancar(&ctx, id);
+            cs::guardar_marcas(&ctx, c.salt, Default::default());
+        } else if !picked.is_empty() && !c.unico {
             let soma = cs::somar(items, picked, c.min, c.vazio.as_ref(), &c.mesmo, c.entrada, c.cand);
             // cadeia tangente: vários itens num clique só (a cadeia) entram unidos, como subitens
             if com_juncao && dados.tangentes && soma.adicionados.len() >= 2 {
@@ -206,7 +223,7 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
     let mut marcas = cs::marcas(&ctx, c.salt);
     marcas.ajustar(items.len());
     let reais = items.iter().filter(|x| !e_vazio(x)).count();
-    let tipo_cor = c.entrada.map(|e| e.tipo.espera()).unwrap_or(crate::entradas::Espera::Superficie);
+    let tipo_cor = c.entrada.map(|e| e.tipo.espera()).or(c.espera).unwrap_or(crate::entradas::Espera::Superficie);
     let cor = if est.ativo { tipo_cor.cor() } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
     // pendências das ondas 1 e 2 (ADR 0107): o rótulo e a dica do campo declarado saem do descritor
     let rotulo = c.entrada.map_or(c.label, |e| e.rotulo);
@@ -310,10 +327,10 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
                 ui.label(RichText::new(tr("Clique no 3D ou na árvore para somar; clique de novo num escolhido para tirar.")).weak().small());
             }
             ui.horizontal_wrapped(|ui| {
-                if ui.small_button(tr("+ pela lista")).on_hover_text(tr("Acrescenta um item para escolher pela lista ▾, sem o 3D.")).clicked() {
+                if !c.unico && !c.sem_lista && ui.small_button(tr("+ pela lista")).on_hover_text(tr("Acrescenta um item para escolher pela lista ▾, sem o 3D.")).clicked() {
                     novo = true;
                 }
-                if reais > 0 && ui.small_button(tr("Limpar")).clicked() {
+                if !c.unico && reais > 0 && ui.small_button(tr("Limpar")).clicked() {
                     items.truncate(c.min);
                     if let Some(v) = &c.vazio {
                         for x in items.iter_mut() {
@@ -378,6 +395,8 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
             cs::pedir(&ctx, Pedido::Cadeia { dono, campo: e.id.into(), indice: i });
         }
     }
+    crate::campo_unico::registrar(&ctx, c.salt);
+    resp.interact(egui::Sense::click())
 }
 
 #[cfg(test)]
@@ -425,7 +444,7 @@ mod tests {
             let origem = |x: &i32| Some(format!("Sketch {}", x / 2));
             let blank = || 0;
             let mesmo = |a: &i32, b: &i32| a == b;
-            let c = Caixa { salt: "g_rc", label: "Curvas", min: 1, entrada: Some(&e), dono: Some(Id(9)), dados: Some(&d), clicados: vec![], nome: &nome, origem: Some(&origem), cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None };
+            let c = Caixa { salt: "g_rc", label: "Curvas", min: 1, entrada: Some(&e), dono: Some(Id(9)), dados: Some(&d), clicados: vec![], nome: &nome, origem: Some(&origem), cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
             caixa(ui, c, &mut items, &[], &mut |_, _, _| {});
             assert_eq!(items, vec![1, 2, 3, 4]);
         });
@@ -445,7 +464,7 @@ mod tests {
             let nome = |x: &i32| format!("item {x}");
             let blank = || 0;
             let mesmo = |a: &i32, b: &i32| a == b;
-            let c = Caixa { salt: "g_x", label: "Arestas", min: 0, entrada: Some(&e), dono: Some(Id(1)), dados: None, clicados: clicados.clone(), nome: &nome, origem: None, cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None };
+            let c = Caixa { salt: "g_x", label: "Arestas", min: 0, entrada: Some(&e), dono: Some(Id(1)), dados: None, clicados: clicados.clone(), nome: &nome, origem: None, cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
             caixa(&mut ui, c, items, &[], &mut |_, _, _| {});
             crate::campos::fim(ui.ctx());
         });

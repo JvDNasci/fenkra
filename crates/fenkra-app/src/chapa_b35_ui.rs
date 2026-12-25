@@ -30,16 +30,7 @@ pub fn painel_desdobra(ui: &mut egui::Ui, doc: &Document, idx: usize, u: &mut Sm
     if candidatas.is_empty() {
         ui.label(RichText::new(tr("⚠ nenhuma aba antes deste comando")).small());
     }
-    for (id, nome) in candidatas {
-        let mut on = u.features.contains(&id);
-        if ui.checkbox(&mut on, nome).changed() {
-            if on {
-                u.features.push(id);
-            } else {
-                u.features.retain(|x| *x != id);
-            }
-        }
-    }
+    crate::campo_unico::recursos(ui, "abas", "Abas", &mut u.features, &candidatas);
     ui.horizontal(|ui| {
         if ui.button(tr("Redobrar")).clicked() && !u.refold {
             u.refold = true;
@@ -56,7 +47,7 @@ pub fn painel_converte(ui: &mut egui::Ui, doc: &Document, me: Id, c: &mut SmConv
     section(ui, "Converter em chapa");
     // B516: a face fixa pelo nome (dono e papel), guardado no comando
     let nome = doc.feature(me).map_or_else(|| crate::ref_nome::campo_face_no_ponto(doc, c.face), |f| crate::ref_nome::campo_ancora(doc, f, "face", c.face));
-    ui.label(RichText::new(if c.face == [0.; 3] { tr("Face fixa: nenhuma (clique numa face plana da chapa para escolher)").to_string() } else { format!("{nome} — {}", tr("clique outra face para trocar")) }).small()).on_hover_text(crate::ref_nome::dica_face_em(c.face));
+    crate::campo_unico::do_modelo(ui, "face", "Face fixa", crate::entradas::Espera::Face, &mut c.face, [0.; 3], &[], nome, crate::ref_nome::dica_face_em(c.face));
     // B522: sólido maciço (um cubo, por exemplo): espessura da chapa e faces a abrir
     if check(ui, &mut c.solido, "sólido maciço: esvaziar em chapa").changed() && c.solido && c.thickness.trim().is_empty() {
         c.thickness = "2".into();
@@ -64,18 +55,7 @@ pub fn painel_converte(ui: &mut egui::Ui, doc: &Document, me: Id, c: &mut SmConv
     if c.solido {
         expr_lim(ui, "Espessura da chapa", &mut c.thickness, vars, "mm", Some((0.01, f64::INFINITY)));
         ui.label(RichText::new(tr("Clique no 3D nas faces a abrir (ao menos uma). A face fixa padrão é a maior face; clique numa face plana com o modo desligado para trocar.")).weak().small());
-        let mut tirar = None;
-        for (i, p) in c.open_faces.iter().enumerate() {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new(format!("{} {} — {}", tr("Face aberta"), i + 1, crate::ref_nome::campo_face_no_ponto(doc, *p))).small()).on_hover_text(format!("{}: {}", tr("Ponto de referência"), crate::app::p3(*p, 1)));
-                if ui.small_button("✕").on_hover_text(tr("Remover esta face aberta")).clicked() {
-                    tirar = Some(i);
-                }
-            });
-        }
-        if let Some(i) = tirar {
-            c.open_faces.remove(i);
-        }
+        crate::campo_unico::faces(ui, "faces", "Faces abertas", doc, &mut c.open_faces, &[], &[]);
         if c.open_faces.is_empty() {
             ui.label(RichText::new(tr("Falta escolher a face a abrir: sem ela o sólido não vira chapa.")).small().color(crate::theme::st_err()));
         }
