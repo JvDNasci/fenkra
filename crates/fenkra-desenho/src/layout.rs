@@ -71,9 +71,42 @@ pub struct Item {
     pub camada: Option<String>,
 }
 
-/// Largura aproximada do texto (fonte sem serifa).
+/// Altura de maiúscula em relação ao corpo da fonte: `size` das primitivas é a altura da maiúscula.
+pub const CORPO: f64 = 0.72;
+
+/// Larguras da Helvetica (milésimos do corpo) para os códigos 32 a 126.
+const HELVETICA: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+
+fn largura_do_glifo(c: char) -> u16 {
+    let c = match c {
+        'á' | 'à' | 'â' | 'ã' | 'ä' => 'a',
+        'é' | 'ê' | 'è' | 'ë' => 'e',
+        'í' | 'ì' | 'î' | 'ï' => return 278,
+        'ó' | 'ô' | 'õ' | 'ò' | 'ö' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' => 'u',
+        'ç' => 'c',
+        'Á' | 'À' | 'Â' | 'Ã' => 'A',
+        'É' | 'Ê' => 'E',
+        'Í' => 'I',
+        'Ó' | 'Ô' | 'Õ' => 'O',
+        'Ú' => 'U',
+        'Ç' => 'C',
+        'Ø' => return 778,
+        '×' | '±' => return 584,
+        '°' => return 400,
+        'º' | 'ª' => return 370,
+        c => c,
+    };
+    (c as usize).checked_sub(32).and_then(|i| HELVETICA.get(i)).copied().unwrap_or(833)
+}
+
+/// Largura do texto na Helvetica do PDF (mm), com `size` = altura da maiúscula.
 pub fn text_width(t: &str, size: f64) -> f64 {
-    t.chars().count() as f64 * size * 0.62
+    t.chars().map(|c| largura_do_glifo(c) as f64).sum::<f64>() / 1000. * size / CORPO
 }
 
 #[derive(Default)]
@@ -312,6 +345,38 @@ pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
     }
 }
 
+/// Texto preso a uma linha (dobra da planificada): deitado junto dela, do lado de fora do centro da
+/// vista e além das linhas paralelas vizinhas. Sem linha por perto, fica ao lado do ponto.
+fn rotulo_de_linha(o: &mut Out, v: &View, p: &Proj, q: V2, texto: &str, s: f64) {
+    let pe = to_sheet(v, p, q);
+    let segmentos: Vec<(V2, V2)> = p.lines.iter().flat_map(|(l, _)| l.windows(2).map(|w| (to_sheet(v, p, w[0]), to_sheet(v, p, w[1])))).collect();
+    let dist = |a: V2, b: V2| {
+        let ab = v2sub(b, a);
+        let t = (dot2(v2sub(pe, a), ab) / dot2(ab, ab).max(1e-12)).clamp(0., 1.);
+        v2len(v2sub(pe, v2add(a, v2mul(ab, t))))
+    };
+    let Some(mut u) = segmentos.iter().filter(|(a, b)| dist(*a, *b) < 0.05 && v2len(v2sub(*b, *a)) > 1.).max_by(|x, y| v2len(v2sub(x.1, x.0)).total_cmp(&v2len(v2sub(y.1, y.0)))).map(|(a, b)| v2unit(v2sub(*b, *a))) else {
+        o.text([pe[0] + 1., pe[1] + 1.], texto.to_string(), s, 0., Align::Left);
+        return;
+    };
+    if u[0] < -1e-9 || (u[0].abs() <= 1e-9 && u[1] < 0.) {
+        u = v2mul(u, -1.);
+    }
+    let cima = [-u[1], u[0]];
+    let (lo, hi) = view_rect(v, p);
+    let para_fora = dot2(v2sub(pe, v2mul(v2add(lo, hi), 0.5)), cima) >= 0.;
+    let n = if para_fora { cima } else { v2mul(cima, -1.) };
+    // além das paralelas da mesma dobra (linha de centro e limites do arco)
+    let longe = segmentos
+        .iter()
+        .filter(|(a, b)| v2len(v2sub(*b, *a)) > 1. && dot2(v2unit(v2sub(*b, *a)), cima).abs() < 1e-3)
+        .map(|(a, _)| dot2(v2sub(*a, pe), n))
+        .filter(|d| *d > 0. && *d < 5.)
+        .fold(0., f64::max);
+    let afasta = longe + 1. + if para_fora { 0. } else { s };
+    o.text(v2add(pe, v2mul(n, afasta)), texto.to_string(), s, u[1].atan2(u[0]).to_degrees(), Align::Center);
+}
+
 /// Primitivas de uma vista (linhas, sombreado, hachura, rótulo e marcas de corte/detalhe).
 fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&[crate::camadas::Aparencia]>) {
     o.reset(Some(v.id));
@@ -347,8 +412,7 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
     o.width = None;
     o.color = None;
     for (q, t) in &p.labels {
-        let s = to_sheet(v, p, *q);
-        o.text([s[0] + 1., s[1] + 1.], t.clone(), th * 0.7, 0., Align::Left);
+        rotulo_de_linha(o, v, p, *q, t, th * 0.7);
     }
     // hachura: padrão, ângulo e passo da vista; no corte de montagem cada peça alterna o ângulo
     if !p.hatch.is_empty() {
@@ -774,7 +838,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
             let r = th * 0.75;
             // logo depois do texto da característica (na direção dele); sem texto, no canto da caixa
             let texto = o.items.iter().filter(|it| it.owner == Some(c.dono)).find_map(|it| match &it.prim {
-                Prim::Text { pos, text, size, angle, align } => Some((*pos, text.chars().count() as f64 * size * 0.55, *size, *angle, *align)),
+                Prim::Text { pos, text, size, angle, align } => Some((*pos, text_width(text, *size), *size, *angle, *align)),
                 _ => None,
             });
             let texto = texto.filter(|_| c.tipo == crate::inspecao::TipoCarac::Dimensao);
@@ -1048,7 +1112,7 @@ fn simbolo_diedro(o: &mut Out, d: &Drawing, sx: f64, sy: f64, sw: f64, k: f64) {
     let ex = sx + sw * if terceiro { 0.28 } else { 0.72 };
     o.line(crate::source::circle([ex, cy], 5. * k), Style::Visible);
     o.line(crate::source::circle([ex, cy], 3. * k), Style::Visible);
-    o.text([sx + sw / 2., sy + 1.2 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
+    o.text([sx + sw / 2., sy + 0.2 * k], d.projection.curto().to_string(), 2.2 * k.min(1.), 0., Align::Center);
 }
 
 /// Carimbo ou folha importados (B602): o desenho do arquivo, com a aparência da linha sobre a da
@@ -2163,7 +2227,7 @@ pub fn owner_boxes(items: &[Item]) -> Vec<(Id, V2, V2)> {
 fn inspecao(o: &mut Out, desde: usize, th: f64) {
     let Some((pos, w, angle)) = o.items[desde..].iter().find_map(|it| match &it.prim {
         Prim::Text { pos, text, size, angle, align } => {
-            let w = text.chars().count() as f64 * size * 0.55;
+            let w = text_width(text, *size);
             let (s, c) = angle.to_radians().sin_cos();
             // centro do texto ao longo da linha de base
             let desl = match align {

@@ -34,9 +34,10 @@ pub fn svg(items: &[Item], size: V2) -> String {
                 let t = text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
                 let _ = writeln!(
                     s,
-                    r#"<text x="{:.3}" y="{:.3}" font-family="Arial, Helvetica, sans-serif" font-size="{size}" fill="{col}"{} text-anchor="{anchor}" transform="rotate({:.3} {:.3} {:.3})">{t}</text>"#,
+                    r#"<text x="{:.3}" y="{:.3}" font-family="Arial, Helvetica, sans-serif" font-size="{:.3}" fill="{col}"{} text-anchor="{anchor}" transform="rotate({:.3} {:.3} {:.3})">{t}</text>"#,
                     pos[0],
                     fy(pos[1]),
+                    size / crate::layout::CORPO,
                     if it.bold { r#" font-weight="bold""# } else { "" },
                     -angle,
                     pos[0],
@@ -174,8 +175,7 @@ pub fn pdf(pages: &[(V2, Vec<Item>)]) -> Vec<u8> {
                     c.extend_from_slice(b"h f\n");
                 }
                 Prim::Text { pos, text, size, angle, align } => {
-                    // Helvetica: largura média ~0,55 da altura (só para centralizar/alinhar)
-                    let w = crate::layout::text_width(text, *size) * 1.1;
+                    let w = crate::layout::text_width(text, *size);
                     let dx = match align {
                         Align::Left => 0.,
                         Align::Center => -w / 2.,
@@ -185,7 +185,7 @@ pub fn pdf(pages: &[(V2, Vec<Item>)]) -> Vec<u8> {
                     let x = pos[0] + dx * co;
                     let y = pos[1] + dx * s;
                     // fonte em pt dentro do espaço em mm: tamanho em mm / 0,72 (altura de maiúscula)
-                    let fs = size / 0.72;
+                    let fs = size / crate::layout::CORPO;
                     let f = if it.bold { "F2" } else { "F1" };
                     let _ = write!(Bytes(&mut c), "BT /{f} {fs:.3} Tf {co:.6} {s:.6} {:.6} {co:.6} {x:.3} {y:.3} Tm ", -s);
                     c.extend(pdf_str(text));

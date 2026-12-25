@@ -137,7 +137,7 @@ pub struct Models {
 }
 
 /// Vista de montagem: a que mais demora e a que vai para a thread de projeção.
-fn e_montagem(path: &str) -> bool {
+pub(crate) fn e_montagem(path: &str) -> bool {
     Path::new(path).extension().is_some_and(|e| e.eq_ignore_ascii_case("fka"))
 }
 
@@ -967,18 +967,19 @@ impl Models {
                         .collect(),
                 }
             }
-            (TableKind::CutList, Model::Part(doc)) => TableData {
-                headers: ["Item", "Perfil", "Comprimento", "Qtd.", "Barras"].map(String::from).to_vec(),
-                rows: fenkra_solidos::cut_list(doc)
-                    .iter()
-                    .enumerate()
-                    .map(|(i, r)| {
-                        // o número é o do item da estrutura (o mesmo da montagem gerada e dos balões); sem sólido cai no índice
-                        let item = if r.item > 0 { r.item } else { i + 1 };
-                        vec![item.to_string(), r.designation.clone(), num(r.length), r.count.to_string(), (r.bars * r.count).to_string()]
-                    })
-                    .collect(),
-            },
+            (TableKind::CutList, Model::Part(doc)) => {
+                let ang = |a: Option<f64>| a.map_or_else(|| "-".to_string(), |v| format!("{}°", num(v)));
+                TableData {
+                    headers: ["Item", "Perfil", "Comprimento", "Ponta longa", "Ângulo 1", "Ângulo 2", "Qtd.", "Barras"].map(String::from).to_vec(),
+                    rows: itens_da_peca(doc)
+                        .into_iter()
+                        .map(|r| match r.barra {
+                            Some((comp, longa, a1, a2, barras)) => vec![r.item.to_string(), r.nome, num(comp), num(longa), ang(a1), ang(a2), r.quantidade.to_string(), barras.to_string()],
+                            None => vec![r.item.to_string(), r.nome, "-".into(), "-".into(), "-".into(), "-".into(), r.quantidade.to_string(), "-".into()],
+                        })
+                        .collect(),
+                }
+            }
             (TableKind::Welds, Model::Part(doc)) => TableData {
                 headers: ["Nº", "Solda", "Perna", "Cordões", "Comprimento", "Soldado"].map(String::from).to_vec(),
                 rows: fenkra_solidos::weld_beads(doc)
@@ -1038,6 +1039,44 @@ impl Models {
             Model::Asm(a) => (a.name.clone(), a.props.custom.clone()),
         }
     }
+}
+
+/// Uma linha da lista de itens da peça: barra, chapa de ligação ou reforço. A tabela e os balões
+/// saem daqui, então todo balão tem linha.
+pub(crate) struct ItemDaPeca {
+    pub item: usize,
+    pub nome: String,
+    pub quantidade: usize,
+    /// (comprimento, ponta longa, ângulo 1, ângulo 2, barras); `None` em chapa e reforço
+    pub barra: Option<(f64, f64, Option<f64>, Option<f64>, usize)>,
+    /// primeiro membro da linha: (comando, trecho)
+    pub membro: Option<(fenkra_core::Id, usize)>,
+}
+
+pub(crate) fn itens_da_peca(doc: &Document) -> Vec<ItemDaPeca> {
+    use fenkra_solidos::StructItem;
+    let mut out: Vec<ItemDaPeca> = fenkra_solidos::linhas_de_corte(doc)
+        .into_iter()
+        .enumerate()
+        .map(|(i, r)| ItemDaPeca {
+            // membro sem sólido não tem número: cai no índice
+            item: if r.item > 0 { r.item } else { i + 1 },
+            nome: r.designation.clone(),
+            quantidade: r.count,
+            barra: Some((r.length, if r.long > 0. { r.long } else { r.length }, r.angle1, r.angle2, r.bars * r.count)),
+            membro: r.members.first().copied(),
+        })
+        .collect();
+    let mut n = out.iter().map(|r| r.item).max().unwrap_or(0);
+    for g in fenkra_solidos::structural_groups(doc).into_iter().filter(|g| matches!(g.signature.kind, StructItem::Plate | StructItem::Gusset)) {
+        n += 1;
+        // chapa leva as medidas: as duas maiores e a espessura
+        let mut lados = [0, 1, 2].map(|k| (g.signature.bbox[k + 3] - g.signature.bbox[k]) as f64 / 10.);
+        lados.sort_by(|a, b| b.total_cmp(a));
+        let medida = lados.map(crate::medida_curta).join("x");
+        out.push(ItemDaPeca { item: n, nome: format!("{} {medida}", g.name), quantidade: g.members.len(), barra: None, membro: g.members.first().map(|m| (m.feature, m.index)) });
+    }
+    out
 }
 
 /// Peças de um subconjunto (e dos subconjuntos dentro dele), já levadas ao sistema de quem o contém.

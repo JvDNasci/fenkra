@@ -22,7 +22,7 @@
 //! depois só completam o que falta: a medida que já veio do 3D não se repete.
 
 use crate::centros::{self, ModoCentro};
-use crate::layout::{anchor_candidates, dim_value};
+use crate::layout::{anchor_candidates, dim_value, to_sheet};
 use crate::source::Models;
 use crate::{Dim, DimKind, Dir, Drawing, Table, TableKind, View, ViewKind, V2};
 use fenkra_core::Id;
@@ -115,6 +115,18 @@ fn trazer_esquema(d: &mut Drawing, m: &mut Models, vistas: &[View]) -> usize {
     feitas
 }
 
+/// Afastamento (mm na folha) que põe a linha de cota `folga` mm fora da vista, acima nas cotas
+/// horizontais e à esquerda nas verticais. `q` são os pontos presos, na vista.
+pub(crate) fn fora_da_vista(v: &View, p: &crate::source::Proj, kind: DimKind, q: &[V2], folga: f64) -> f64 {
+    let pts: Vec<V2> = q.iter().map(|q| to_sheet(v, p, *q)).collect();
+    let (lo, hi) = (to_sheet(v, p, p.lo), to_sheet(v, p, p.hi));
+    let sobra = match kind {
+        DimKind::Vertical => pts.iter().map(|q| q[0]).fold(f64::MAX, f64::min) - lo[0],
+        _ => hi[1] - pts.iter().map(|q| q[1]).fold(f64::MIN, f64::max),
+    };
+    sobra.max(0.) + folga
+}
+
 /// Aplica as regras na folha. Devolve o que foi feito.
 pub fn completar(d: &mut Drawing, sheet: Id, m: &mut Models) -> Relatorio {
     let mut rel = Relatorio::default();
@@ -142,28 +154,32 @@ pub fn completar(d: &mut Drawing, sheet: Id, m: &mut Models) -> Relatorio {
             o.sort_by(|a, b| f(a).partial_cmp(&f(b)).unwrap_or(std::cmp::Ordering::Equal));
             (o[0], o[o.len() - 1])
         };
-        let mut nova = |d: &mut Drawing, kind: DimKind, a: V2, b: V2, offset: f64| {
+        let mut nova = |d: &mut Drawing, kind: DimKind, a: V2, b: V2| {
+            let offset = fora_da_vista(v, &p, kind, &[a, b], 8.);
             let id = d.alloc();
             d.dims.push(Dim { id, view: v.id, kind, anchors: vec![ax.unproject(a), ax.unproject(b)], offset, ..Default::default() });
             rel.cotas += 1;
         };
         if horiz {
             // do vértice mais à esquerda ao mais à direita, acima da vista: embaixo fica o rótulo dela
-            let (a, b) = ext(&|q| (q[0], q[1]));
+            let (a, _) = ext(&|q| (q[0], -q[1]));
+            let (_, b) = ext(&|q| (q[0], q[1]));
             if (b[0] - a[0]).abs() > 1e-6 && !ja_tem(d, m, v, DimKind::Horizontal, (b[0] - a[0]).abs()) {
-                nova(d, DimKind::Horizontal, a, b, 8.);
+                nova(d, DimKind::Horizontal, a, b);
             }
         }
         if vert {
-            let (a, b) = ext(&|q| (q[1], q[0]));
+            let (a, _) = ext(&|q| (q[1], q[0]));
+            let (_, b) = ext(&|q| (q[1], -q[0]));
             if (b[1] - a[1]).abs() > 1e-6 && !ja_tem(d, m, v, DimKind::Vertical, (b[1] - a[1]).abs()) {
-                nova(d, DimKind::Vertical, a, b, 8.);
+                nova(d, DimKind::Vertical, a, b);
             }
         }
     }
     // 2. furos, na vista que mostra mais círculos
     let mut melhor: Option<(View, Vec<(V2, f64)>)> = None;
-    for v in vistas.iter().filter(|v| medidas_da_vista(v).is_some()) {
+    // montagem não tem furo para cotar: os círculos são cabeças e arruelas
+    for v in vistas.iter().filter(|v| medidas_da_vista(v).is_some() && !crate::source::e_montagem(&v.source.path)) {
         let p = m.proj(d, v.id);
         let arcs: Vec<(V2, f64)> = circulos(&p).into_iter().filter(|(_, r)| *r > 0.2).collect();
         if arcs.len() > melhor.as_ref().map_or(0, |b| b.1.len()) {
@@ -213,7 +229,7 @@ pub fn completar(d: &mut Drawing, sheet: Id, m: &mut Models) -> Relatorio {
             }
         }
         // 3. tabela de furos num canto livre
-        if !d.tables.iter().any(|t| t.sheet == sheet && t.kind == TableKind::Holes) {
+        if !d.tables.iter().any(|t| t.sheet == sheet && t.kind == TableKind::Holes) && !m.furos(&v.source).is_empty() {
             let id = d.alloc();
             d.tables.push(Table { id, sheet, kind: TableKind::Holes, source: v.source.clone(), pos: [25., 120.], level: Default::default(), cfg: Default::default() });
             match crate::ocupacao::posicao_livre(m, d, id) {

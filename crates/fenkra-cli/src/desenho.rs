@@ -269,6 +269,7 @@ impl Folha {
             "vistas": d.views.iter().map(|v| v.name.clone()).collect::<Vec<_>>(),
             "cotas": cotas,
             "baloes": d.notes.iter().filter(|n| n.kind == fenkra_desenho::NoteKind::Balloon).count(),
+            "baloes_itens": d.notes.iter().filter(|n| n.kind == fenkra_desenho::NoteKind::Balloon).map(|n| n.text.clone()).collect::<Vec<_>>(),
             "simbolos_de_solda": d.notes.iter().filter(|n| n.kind == fenkra_desenho::NoteKind::Weld).count(),
             "tabelas": tabelas,
             "conferencia": { "textos": conf.textos, "sobrepostos": conf.sobrepostos, "fora_da_folha": conf.fora },
