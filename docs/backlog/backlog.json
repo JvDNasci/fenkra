@@ -1,12 +1,12 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 140950,
+ "tokens_total_k": 142300,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
    "versao": "0.1.0-alpha.28 a .30",
    "tokens_k": 7180,
-   "pct": 5.1
+   "pct": 5.0
   },
   "1": {
    "titulo": "Onda 1 — bugs do design review",
@@ -18,19 +18,19 @@
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 23.0
+   "pct": 22.7
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 17.5
+   "pct": 17.4
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 63610,
-   "pct": 45.1
+   "tokens_k": 64960,
+   "pct": 45.7
   }
  },
  "itens": [
@@ -9917,6 +9917,86 @@
    "area": "Interface",
    "status": "em andamento",
    "pct": 0.2
+  },
+  {
+   "id": "B602",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Carimbo e folha a partir de DXF, com campos e tabelas prontas",
+   "oque": "Pedido do usuário em 25/12: montar carimbo, folha e lista de peças linha por linha é ruim em todo CAD. Importar um DXF ou DWG do carimbo ou da folha do escritório; o Fenkra reconhece textos, atributos de bloco e marcas como {{titulo}} e sugere o campo ligado à propriedade certa; a pessoa confere numa tela só e salva como modelo. Biblioteca de tabelas prontas (peças, corte, furos, dobras, solda, revisões) com colunas arrastáveis, ordem, agrupamento, soma, título e estilo salvos por nome, e tabela que divide ou muda de lado ao encostar no carimbo. Regras simples sem IA: escolher formato, preencher data, folha n de m, massa, material e escala. Tudo editável à mão. Complementa o B512. Aceite: DXF de um carimbo vira modelo em menos de um minuto e preenche folhas de três peças; trocar a propriedade atualiza a folha; tabela salva se aplica em outro desenho com um clique.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 350,
+   "teste": "Auto + Visual",
+   "area": "Desenho técnico",
+   "status": "em andamento",
+   "pct": 0.2
+  },
+  {
+   "id": "B603",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Escoamento simples embutido (CFD de primeira conferência)",
+   "oque": "Pedido do usuário em 25/12. Versão simples sem programa externo, sobre a grade de células da bancada Simulação: escoamento interno e externo incompressível, entrada por velocidade ou vazão, saída por pressão, parede; mostra velocidade, pressão, linhas de corrente e força na peça, com animação. Deixa claro o limite de Reynolds e que serve para comparar opções; análise completa segue no B161. Aceite: escoamento entre placas e em tubo batem com a solução analítica dentro da tolerância declarada; cilindro a Reynolds baixo dá arrasto na faixa publicada; massa que entra é igual à que sai.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 400,
+   "teste": "Auto + Visual",
+   "area": "Simulação",
+   "status": "a fazer",
+   "pct": 0.3
+  },
+  {
+   "id": "B604",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Projeto para o cliente em um HTML só",
+   "oque": "Pedido do usuário em 25/12: mandar o projeto por HTML para o cliente ver com facilidade. Partindo do visualizador que já existe (B338, B365): um arquivo que abre com duplo clique, sem internet, no computador e no celular; capa com nome e logotipo de quem envia, montagem navegável, explodir, corte, medida, lista de peças que realça no 3D, desenhos, passos de montagem animados e fundo personalizável. Opção de peças simplificadas, que tira o miolo e o histórico para proteger o projeto e reduzir o tamanho. Aceite: abre sem rede em navegador de computador e em tela de celular; arquivo simplificado não contém árvore nem parâmetros; montagem de 50 peças gira fluida.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 250,
+   "teste": "Auto + Visual",
+   "area": "PDM / PLM",
+   "status": "em andamento",
+   "pct": 0.2
+  },
+  {
+   "id": "B605",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Luz, degradê e fundo personalizáveis, reagindo ao mouse",
+   "oque": "Pedido do usuário em 25/12: animações e iluminação da interface são importantes. Fundo do 3D com degradê editável, luminosidade e direção de luz escolhidas ao vivo; painéis e botões com brilho suave que acompanha o mouse; contraste das linhas e dos textos se ajusta ao fundo escolhido; tudo salvo no perfil, com intensidade de zero a cheia. Faz parte do B598. Aceite: parado não redesenha; texto e peça continuam legíveis em fundo claro, médio e escuro; menos de 1 ms por quadro no computador de teste.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 200,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B606",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Mapa de lacunas da parte mecânica",
+   "oque": "Pedido do usuário em 25/12: cobrir praticamente tudo o que softwares de modelagem CAD avançados têm em mecânica (BIM fica de fora agora). Comparar com a documentação pública, comando a comando, dizer o que falta, o que vale a pena e o que não vale, com esforço e uso provável, e gerar itens. Aceite: tabela por bancada com fonte, situação conferida no código e decisão.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 150,
+   "teste": "Auto",
+   "area": "Projeto",
+   "status": "em andamento",
+   "pct": 0.1
   }
  ]
 }
