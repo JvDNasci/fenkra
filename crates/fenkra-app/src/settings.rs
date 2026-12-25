@@ -79,6 +79,8 @@ pub enum Group {
     SimEstudo,
     SimCarga,
     SimResultado,
+    /// B603: fluido em volta ou por dentro da peça
+    Escoamento,
     // B308: bancada CAM, na ordem do trabalho
     CamPreparo,
     CamOperacoes,
@@ -86,7 +88,7 @@ pub enum Group {
 }
 
 impl Group {
-    pub const ALL: [Group; 50] = [
+    pub const ALL: [Group; 51] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -134,6 +136,7 @@ impl Group {
         Group::SimEstudo,
         Group::SimCarga,
         Group::SimResultado,
+        Group::Escoamento,
         Group::CamPreparo,
         Group::CamOperacoes,
         Group::CamSaida,
@@ -215,6 +218,7 @@ impl Group {
             Group::SimEstudo => tr("Estudo"),
             Group::SimCarga => tr("Cargas"),
             Group::SimResultado => tr("Resultado"),
+            Group::Escoamento => tr("Escoamento"),
             Group::CamPreparo => tr("Preparação"),
             Group::CamOperacoes => tr("Operações de corte"),
             Group::CamSaida => tr("Simulação e G-code"),

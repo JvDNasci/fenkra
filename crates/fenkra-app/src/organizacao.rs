@@ -32,7 +32,7 @@ pub fn no_contexto(b: Bench) -> &'static [Group] {
         Bench::Chapa => &[G::Sketch, G::Chapa, G::ChDobras, G::ChCorte, G::ChTransformar],
         Bench::Estrutural => &[G::Sketch, G::Referencias, G::Estrutural, G::StLigacoes, G::StSolda, G::StSaidas],
         Bench::FormaLivre => &[G::FormaLivre],
-        Bench::Simulacao => &[G::SimEstudo, G::SimCarga, G::SimResultado],
+        Bench::Simulacao => &[G::SimEstudo, G::SimCarga, G::SimResultado, G::Escoamento],
         Bench::Cam => &[G::CamPreparo, G::CamOperacoes, G::CamSaida],
         Bench::Desenho => &[G::DesVistas, G::DesGerar, G::DesCotas, G::DesAnotacoes, G::DesArquivo, G::DesTabelas],
     }

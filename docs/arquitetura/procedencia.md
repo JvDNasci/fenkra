@@ -288,3 +288,23 @@ copiado nem baixado. Conferidos por testes de resposta conhecida em `crates/fenk
 Reflexo por caixas de luz calculadas, compressão de tons acima de 0,8, sombra de contato por distância a
 retângulo arredondado e ruído de gradiente intercalado (J. Jimenez, apresentação pública sobre
 pós-processamento em tempo real, 2014) reescritos com código próprio. Nenhum código de terceiros.
+
+## Escoamento (B603, ADR 0120), 25/12/2026
+
+Só valores numéricos e fórmulas; nenhum texto, imagem ou código copiado. Páginas públicas abertas ou lidas pelo
+resumo da busca, como indicado.
+
+- Cilindro no canal, Re 20: caso 2D-1 de Schäfer e Turek (1996), com os valores de referência de Nabh (1998),
+  https://wwwold.mathematik.tu-dortmund.de/~featflow/en/benchmarks/cfdbenchmarking/flow/dfg_benchmark1_re20.html (aberta).
+- Cavidade com tampa móvel: tabela I de Ghia, Ghia e Shin (1982), J. Comput. Phys. 48, pela transcrição pública em
+  https://gist.github.com/ivan-pi/3e9326d18a366ffe6a8e5bfda6353219 (aberta; o artigo não foi aberto).
+- Esfera: correlação de Schiller e Naumann, Cd = 24/Re·(1 + 0,15·Re^0,687), e os valores numéricos próximos dela em
+  Re 20 (2,707 e 2,724) e 100 (1,087), pelo resumo da busca de artigos abertos; os artigos não foram abertos.
+- Produto dos tempos de relaxação em 3/16 e parede no meio do caminho: resumo de busca de
+  https://arxiv.org/pdf/2009.04604 e https://arxiv.org/pdf/1508.02960. O resto do método (D3Q19, forma incompressível,
+  volta na parede, troca de quantidade de movimento) é conhecimento geral, escrito com nossas palavras.
+- Placas e tubo: soluções clássicas de Poiseuille e de Hagen e Poiseuille.
+- Fluidos a 20 °C: viscosidade da água e da glicerina e densidade da água, por tabelas públicas lidas no resumo da
+  busca; óleo SAE 30 por https://wiki.anton-paar.com/en/engine-oil/ (resumo da busca, sem o grau confirmado na
+  tabela). **Sem conferência em fonte**: ar (1,204 kg/m³ e 1,82e-5 Pa·s) e densidade da glicerina (1261 kg/m³), de
+  conhecimento geral. Os quatro são valores de partida, editáveis na tela.

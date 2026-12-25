@@ -53,6 +53,8 @@ pub enum Act {
     Verificar,
     /// comando da bancada Simulação (B159)
     Sim(crate::simulacao_ui::AcaoSim),
+    /// comando do escoamento, na bancada Simulação (B603)
+    Esc(crate::escoamento_ui::AcaoEsc),
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
     /// abre o painel de custos da peça ou da montagem (B118)
@@ -176,6 +178,7 @@ fn tool(t: Tool) -> Item {
 pub fn entries(g: Group) -> Vec<Entry> {
     use crate::app::Cmd as C;
     use crate::simulacao_ui::AcaoSim as S;
+    use crate::escoamento_ui::AcaoEsc as E;
     use crate::cam_ui::AcaoCam as A;
     use Act::*;
     use Entry::{Family, One};
@@ -628,6 +631,11 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("sim_calcular", "Calcular", "Calcular tensão e deslocamento", "Confira se não falta nada em vermelho. Calcule e continue trabalhando. Leia o fator de segurança no painel.", Sim(S::Calcular))),
             One(it("sim_resultado", "Resultado", "Mostrar ou esconder o resultado no 3D", "Escolha tensão, deslocamento ou segurança. Compare a cor com a legenda. Anime para ver como a peça se mexe.", Sim(S::Resultado))),
         ],
+        Group::Escoamento => vec![
+            One(it("esc_estudo", "Escoamento", "Fluido em volta ou por dentro da peça", "Abra o painel e siga os passos de 1 a 5: fluido, entrada e saída, grade, calcular e resultado. Vale para fluido lento ou viscoso.", Esc(E::Estudo))),
+            One(it("esc_calcular", "Calcular escoamento", "Calcular o caminho do fluido", "Confira se o Reynolds está na faixa. Calcule e continue trabalhando. Leia a força ou a queda de pressão no painel.", Esc(E::Calcular))),
+            One(it("esc_resultado", "Linhas de corrente", "Mostrar ou esconder o fluido no 3D", "Siga as gotas pelas linhas. Troque a cor entre velocidade e pressão. Ligue o plano de corte para ver uma fatia.", Esc(E::Resultado))),
+        ],
         Group::Organizacao => vec![
             One(it("parametro", "Parâmetro", "Novo parâmetro", "Parâmetro global da peça (nome = expressão), usável em qualquer cota ou comando.", Cmd(C::Param))),
             One(it("pasta", "Pasta", "Nova pasta", "Organiza comandos na árvore; não muda a ordem de execução.", Cmd(C::Folder))),
@@ -750,6 +758,8 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Verificar => crate::verificar_ui::aberto(),
         Act::Sim(crate::simulacao_ui::AcaoSim::Estudo) => crate::simulacao_ui::aberto(),
         Act::Sim(crate::simulacao_ui::AcaoSim::Resultado) => crate::simulacao_ui::mostrando(),
+        Act::Esc(crate::escoamento_ui::AcaoEsc::Estudo) => crate::escoamento_ui::aberto(),
+        Act::Esc(crate::escoamento_ui::AcaoEsc::Resultado) => crate::escoamento_ui::mostrando(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),

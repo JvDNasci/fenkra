@@ -1376,6 +1376,7 @@ dependencies = [
  "fenkra-core",
  "fenkra-custos",
  "fenkra-desenho",
+ "fenkra-escoamento",
  "fenkra-kernel",
  "fenkra-malha",
  "fenkra-montagem",
@@ -1480,6 +1481,13 @@ dependencies = [
 [[package]]
 name = "fenkra-dxf"
 version = "0.1.0-alpha.43"
+
+[[package]]
+name = "fenkra-escoamento"
+version = "0.1.0-alpha.43"
+dependencies = [
+ "thiserror 2.0.21",
+]
 
 [[package]]
 name = "fenkra-kernel"

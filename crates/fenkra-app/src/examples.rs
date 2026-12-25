@@ -170,6 +170,7 @@ pub fn all() -> Vec<Example> {
         Example { name: "Placa simples", desc: "Bloco de arestas vivas (referência de exibição)", bench: Bench::Solidos, doc: placa_simples() },
         Example { name: "Quadro de mesa", desc: "Tubos quadrados com meia-esquadria (estrutural)", bench: Bench::Estrutural, doc: quadro() },
         Example { name: crate::simulacao::EXEMPLO, desc: "Braço de aço para prender, carregar e simular", bench: Bench::Simulacao, doc: crate::simulacao::suporte() },
+        Example { name: crate::escoamento_ui::EXEMPLO, desc: "Passagem que aperta no meio, para ver óleo escoando por dentro", bench: Bench::Simulacao, doc: crate::escoamento_ui::bocal() },
     ]
 }
 

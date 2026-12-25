@@ -4695,6 +4695,9 @@ pub struct Document {
     /// estudos de simulação da peça (B159); fora do arquivo quando não há
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub estudos: Vec<crate::estudo::Estudo>,
+    /// estudo de escoamento da peça (B603); fora do arquivo quando não há
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub escoamento: Option<crate::estudo::EstudoEscoamento>,
     /// Migrações aplicadas ao abrir um arquivo antigo que mudam a geometria (ex.: `"B350"`): o
     /// recompute avisa nos comandos afetados. Só vale na sessão; não é gravado.
     #[serde(default, skip_serializing)]
@@ -4782,6 +4785,7 @@ impl Document {
             atualizacao: ModoAtualizacao::Automatica,
             requisitos: vec![],
             estudos: vec![],
+            escoamento: None,
             migracoes: vec![],
             origem: None,
             malhas: Default::default(),
