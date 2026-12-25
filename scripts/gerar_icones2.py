@@ -568,6 +568,7 @@ SO_INTERFACE |= {"pl_boss", "pl_snap", "pl_grelha", "pl_lip", "pl_ranhura"}
 SO_INTERFACE |= {"custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "pmi_captura", "pmi_captura_modelo"}
 SO_INTERFACE |= {"asm_conjunto", "asm_fileira", "asm_regras_cor"}
 SO_INTERFACE |= {"verificar", "pacote_fabrica"}
+SO_INTERFACE |= {"rest_tangente", "rest_largura", "asm_espelhar"}  # B615
 SO_INTERFACE |= {"origem"}  # B526
 SO_INTERFACE |= {"render"}  # B157
 

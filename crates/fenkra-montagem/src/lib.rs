@@ -23,6 +23,7 @@ pub mod estrutura;
 pub mod conjuntos;
 pub mod fixadores;
 pub mod formas_disco;
+pub mod espelho;
 pub mod fileiras;
 pub mod furos;
 pub mod geometria;
@@ -42,6 +43,7 @@ pub mod publicacoes;
 pub mod repeticao;
 pub mod simbolos;
 pub mod substituicao;
+pub mod tangencia;
 pub mod view;
 pub mod solve;
 pub mod subconjunto;
@@ -254,9 +256,43 @@ pub enum MateKind {
         #[serde(default)]
         refs: [V3; 4],
     },
+    /// cilindro encostado num plano ou noutro cilindro (B615). `raios` são os de A e B (0 = plano ou
+    /// aresta reta), relidos da peça. `Mate::lado_invertido` passa o cilindro para trás do plano ou,
+    /// entre dois cilindros, põe um dentro do outro
+    Tangent { raios: [f64; 2] },
+    /// centraliza B no meio de duas faces paralelas de A (B615). `a2` é a segunda face de A; `b2`, a de
+    /// B quando ele também é medido entre duas faces. As duas são da mesma peça que `Mate::a` e `Mate::b`
+    Width {
+        a2: Segunda,
+        #[serde(default)]
+        b2: Option<Segunda>,
+    },
+}
+
+/// Segunda face de um lado da restrição de largura. A peça é a do primeiro elemento do mesmo lado.
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Segunda {
+    pub geom: Geom,
+    #[serde(default)]
+    pub pick: Option<V3>,
+    #[serde(default)]
+    pub viva: Option<releitura::Viva>,
+}
+
+impl Segunda {
+    pub fn de(r: &MateRef) -> Self {
+        Segunda { geom: r.geom, pick: r.pick, viva: r.viva }
+    }
+    pub fn em(&self, comp: Id) -> MateRef {
+        MateRef { comp, geom: self.geom, pick: self.pick, viva: self.viva }
+    }
 }
 
 impl MateKind {
+    /// Largura ainda sem as faces: o comando preenche com as que forem clicadas.
+    pub fn largura() -> Self {
+        MateKind::Width { a2: Segunda { geom: Geom::Point([0.; 3]), pick: None, viva: None }, b2: None }
+    }
     /// Restrição de movimento (relaciona giros/avanços, não posições).
     pub fn is_motion(&self) -> bool {
         matches!(self, MateKind::Gear { .. } | MateKind::RackPinion { .. })
@@ -272,6 +308,8 @@ impl MateKind {
             MateKind::Angle(_) => "Ângulo",
             MateKind::Parallel => "Paralelismo",
             MateKind::Perpendicular => "Perpendicularidade",
+            MateKind::Tangent { .. } => "Tangente",
+            MateKind::Width { .. } => "Largura",
         }
     }
     pub fn icon(&self) -> &'static str {
@@ -285,6 +323,8 @@ impl MateKind {
             MateKind::Angle(_) => "∠",
             MateKind::Parallel => "∥",
             MateKind::Perpendicular => "⟂",
+            MateKind::Tangent { .. } => "⌒",
+            MateKind::Width { .. } => "⇹",
         }
     }
 }
@@ -347,7 +387,7 @@ impl Mate {
         let iguais = matches!((self.a.geom, self.b.geom), (Geom::Plane { .. }, Geom::Plane { .. }) | (Geom::Axis { .. }, Geom::Axis { .. }));
         match self.kind {
             MateKind::Coincident { .. } | MateKind::Distance(_) | MateKind::Angle(_) | MateKind::Parallel => iguais,
-            MateKind::Contact => matches!((self.a.geom, self.b.geom), (Geom::Plane { .. }, Geom::Plane { .. })),
+            MateKind::Contact | MateKind::Width { .. } => matches!((self.a.geom, self.b.geom), (Geom::Plane { .. }, Geom::Plane { .. })),
             _ => false,
         }
     }
@@ -356,8 +396,34 @@ impl Mate {
     /// normal de um plano. Entre pontos e eixos a distância é um módulo, e o ângulo entre duas
     /// direções também não tem sinal.
     pub fn aceita_lado(&self) -> bool {
-        matches!(self.kind, MateKind::Distance(_)) && (matches!(self.a.geom, Geom::Plane { .. }) || matches!(self.b.geom, Geom::Plane { .. }))
+        let plano = matches!(self.a.geom, Geom::Plane { .. }) || matches!(self.b.geom, Geom::Plane { .. });
+        match self.kind {
+            MateKind::Distance(_) => plano,
+            // cilindros iguais não cabem um dentro do outro: não há outro lado
+            MateKind::Tangent { raios } => plano || (raios[0] - raios[1]).abs() > 1e-9,
+            _ => false,
+        }
     }
+
+    /// Todos os elementos da restrição: A, B e as segundas faces da largura.
+    pub fn elementos(&self) -> Vec<MateRef> {
+        let mut v = vec![self.a, self.b];
+        if let MateKind::Width { a2, b2 } = &self.kind {
+            v.push(a2.em(self.a.comp));
+            v.extend(b2.map(|s| s.em(self.b.comp)));
+        }
+        v
+    }
+
+    /// Algum elemento perdeu a face ou a aresta em que nasceu?
+    pub fn perdida(&self) -> bool {
+        self.elementos().iter().any(releitura::perdida)
+    }
+}
+
+/// Normais paralelas, em qualquer sentido.
+pub fn faces_paralelas(n: V3, m: V3) -> bool {
+    norm(cross(unit(n), unit(m))) < 1e-6
 }
 
 /// O par de elementos faz sentido para a restrição? Par sem sentido não gera resíduo: a restrição
@@ -367,6 +433,17 @@ pub fn par_valido(kind: &MateKind, a: &Geom, b: &Geom) -> bool {
     match kind {
         MateKind::Angle(_) | MateKind::Parallel | MateKind::Perpendicular => !ponto(a) && !ponto(b),
         MateKind::Contact => !matches!((a, b), (Geom::Point(_), Geom::Axis { .. }) | (Geom::Axis { .. }, Geom::Point(_))),
+        MateKind::Tangent { raios: [ra, rb] } => match (a, b) {
+            (Geom::Plane { .. }, Geom::Axis { .. }) => *rb > 0.,
+            (Geom::Axis { .. }, Geom::Plane { .. }) => *ra > 0.,
+            (Geom::Axis { .. }, Geom::Axis { .. }) => *ra > 0. || *rb > 0.,
+            _ => false,
+        },
+        MateKind::Width { a2, b2 } => match (a, &a2.geom, b, b2.map(|s| s.geom)) {
+            (Geom::Plane { n, .. }, Geom::Plane { n: m, .. }, _, None) => faces_paralelas(*n, *m),
+            (Geom::Plane { n, .. }, Geom::Plane { n: m, .. }, Geom::Plane { n: nb, .. }, Some(Geom::Plane { n: mb, .. })) => faces_paralelas(*n, *m) && faces_paralelas(*nb, mb),
+            _ => false,
+        },
         _ => true,
     }
 }
@@ -549,6 +626,9 @@ pub struct Assembly {
     /// fileiras de prendedores sobre uma face (ver [`fileiras`])
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fileiras: Vec<fileiras::Fileira>,
+    /// cópias espelhadas de componentes (ver [`espelho`])
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub espelhados: Vec<espelho::Espelhado>,
     /// regras de diâmetro por cor; vazio usa as de fábrica
     #[serde(default)]
     pub regras_cor: Vec<conjuntos::RegraCor>,
@@ -619,6 +699,7 @@ impl Assembly {
             || self.pmi.iter().any(|p| p.id == id)
             || self.features.iter().any(|f| f.id == id)
             || self.fileiras.iter().any(|f| f.id == id)
+            || self.espelhados.iter().any(|e| e.id == id)
     }
 
     /// Prepara as referências de uma restrição de movimento (engrenagem, cremalheira) com as
@@ -649,6 +730,13 @@ impl Assembly {
     pub fn iniciar_medida(&mut self, id: Id) -> bool {
         let Some(i) = self.mates.iter().position(|m| m.id == id) else { return false };
         let m = self.mates[i].clone();
+        if matches!(m.kind, MateKind::Tangent { .. } | MateKind::Width { .. }) {
+            // sem valor a medir: guarda só o sentido de agora, para a peça não virar de ponta-cabeça
+            if let (Some(pa), Some(pb), false) = (self.lugar(m.a.comp), self.lugar(m.b.comp), matches!(m.b.geom, Geom::Point(_))) {
+                self.mates[i].sentido = solve::sentido_atual(&m.a.geom, &pa, &m.b.geom, &pb);
+            }
+            return true;
+        }
         if !matches!(m.kind, MateKind::Distance(_) | MateKind::Angle(_)) {
             return true;
         }
@@ -722,7 +810,7 @@ impl Assembly {
     }
 
     pub fn new(name: &str) -> Self {
-        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
+        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
     }
 
     /// Configuração escolhida para o componente (vazio = a ativa da própria peça).
@@ -788,6 +876,7 @@ impl Assembly {
             .or_else(|| self.couplings.iter().find(|r| r.id == id).map(|r| r.name.clone()))
             .or_else(|| self.patterns.iter().find(|r| r.id == id).map(|r| r.name.clone()))
             .or_else(|| self.fileiras.iter().find(|r| r.id == id).map(|r| r.nome.clone()))
+            .or_else(|| self.espelhados.iter().find(|r| r.id == id).map(|r| r.nome.clone()))
             .unwrap_or_else(|| format!("#{}", id.0))
     }
 
@@ -804,6 +893,7 @@ impl Assembly {
                 || self.joints.iter().any(|x| x.name == n)
                 || self.couplings.iter().any(|x| x.name == n)
                 || self.fileiras.iter().any(|x| x.nome == n)
+                || self.espelhados.iter().any(|x| x.nome == n)
         };
         if !taken(base) {
             return base.to_string();
@@ -903,6 +993,7 @@ impl Assembly {
     /// Apaga um nó (filhos sobem um nível) ou uma restrição; restrições do componente vão junto.
     pub fn delete(&mut self, id: Id) {
         self.apagar_na_fileira(id);
+        self.apagar_no_espelho(id);
         self.instrucoes.lembrar_nomes(&self.nodes);
         self.features.retain(|f| f.id != id && !matches!(f.kind, AsmFeatKind::Cut { tool, .. } if tool == id));
         let posicao = self.node(id).map(|n| n.placement);

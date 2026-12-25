@@ -1,0 +1,8 @@
+{
+  "descricao": "B615, espelhar componente. Abra com FENKRA_DEMO_ASM=espelho. O painel já tem o suporte e o plano YZ, avisa que a peça não tem simetria e mostra o fantasma do outro lado. Enter cria a peça oposta; Ctrl+Z tira a cópia. Confira na árvore a linha Espelho e, em Restrições e juntas, o duplo clique que reabre o painel. Só teclado, não depende de coordenada.",
+  "passos": [
+    {"acao": "foto", "nome": "b615_espelho_fantasma", "esperar": 2},
+    {"acao": "tecla", "tecla": "enter", "nome": "b615_espelho_pronto", "esperar": 2},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "b615_espelho_desfeito"}
+  ]
+}

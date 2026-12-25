@@ -13,7 +13,7 @@ use fenkra_montagem::bom::{bom, BomLevel};
 use fenkra_montagem::load::geom_at;
 use fenkra_montagem::solve::{solve, SolveReport};
 use fenkra_montagem::view::posicionado;
-use fenkra_montagem::{unit, Assembly, Geom, MateKind, MateRef, NodeKind, Placement, Sentido, V3};
+use fenkra_montagem::{unit, Assembly, Geom, MateKind, MateRef, NodeKind, Placement, Segunda, Sentido, V3};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
@@ -173,6 +173,20 @@ impl Montagem {
         Ok(MateRef { comp, geom, pick, viva: None })
     }
 
+    /// Raio do elemento da tangente: o da face cilíndrica clicada; zero para plano.
+    fn raio(&self, formas: &Formas, r: &MateRef, papel: &str) -> Result<(f64, bool), ErroApi> {
+        if !matches!(r.geom, Geom::Axis { .. }) {
+            return Ok((0., false));
+        }
+        let forma = match self.asm.node(r.comp).map(|n| &n.kind) {
+            Some(NodeKind::Part { path }) => formas.0.get(path),
+            _ => None,
+        };
+        r.pick
+            .and_then(|q| fenkra_montagem::tangencia::raio_no_ponto(forma?, q))
+            .ok_or_else(|| ErroApi::argumento(format!("tangente: `{papel}` precisa ser um ponto sobre uma face cilíndrica (`face`); eixo solto não tem raio")))
+    }
+
     pub fn restringir(&mut self, formas: &Formas, args: &Value) -> Result<Value, ErroApi> {
         let tipo = args["tipo"].as_str().ok_or_else(|| ErroApi::argumento("falta `tipo`"))?;
         let invertida = args["invertida"].as_bool().unwrap_or(false);
@@ -183,15 +197,37 @@ impl Montagem {
             "angulo" => MateKind::Angle(valor(&args["valor"], "valor")?),
             "paralela" => MateKind::Parallel,
             "perpendicular" => MateKind::Perpendicular,
-            t => return Err(ErroApi::argumento(format!("tipo '{t}' não existe; use coincidente, contato, distancia, angulo, paralela ou perpendicular"))),
+            "tangente" => MateKind::Tangent { raios: [0.; 2] },
+            "largura" => MateKind::largura(),
+            t => return Err(ErroApi::argumento(format!("tipo '{t}' não existe; use coincidente, contato, tangente, largura, distancia, angulo, paralela ou perpendicular"))),
         };
         let a = self.elemento(formas, &args["a"], "a")?;
         let b = self.elemento(formas, &args["b"], "b")?;
+        let mut por_dentro = false;
+        let kind = match kind {
+            MateKind::Tangent { .. } => {
+                let (ra, rb) = (self.raio(formas, &a, "a")?, self.raio(formas, &b, "b")?);
+                por_dentro = ra.1 != rb.1 && ra.0 > 0. && rb.0 > 0.;
+                MateKind::Tangent { raios: [ra.0, rb.0] }
+            }
+            MateKind::Width { .. } => {
+                if args["a2"].is_null() {
+                    return Err(ErroApi::argumento("largura pede `a` e `a2`, as duas faces paralelas da mesma peça, e `b` (com `b2`, se o item também é medido entre duas faces)"));
+                }
+                let a2 = self.elemento(formas, &args["a2"], "a2")?;
+                let b2 = if args["b2"].is_null() { None } else { Some(self.elemento(formas, &args["b2"], "b2")?) };
+                if a2.comp != a.comp || b2.as_ref().is_some_and(|x| x.comp != b.comp) {
+                    return Err(ErroApi::argumento("`a` e `a2` são do mesmo componente; `b` e `b2` também"));
+                }
+                MateKind::Width { a2: Segunda::de(&a2), b2: b2.as_ref().map(Segunda::de) }
+            }
+            k => k,
+        };
         if a.comp == b.comp {
             return Err(ErroApi::argumento("os dois elementos são do mesmo componente"));
         }
         if !fenkra_montagem::par_valido(&kind, &a.geom, &b.geom) {
-            return Err(ErroApi::novo("restricao", format!("'{tipo}' não se aplica a esse par: ângulo, paralela e perpendicular pedem planos ou eixos")));
+            return Err(ErroApi::novo("restricao", format!("'{tipo}' não se aplica a esse par: ângulo, paralela e perpendicular pedem planos ou eixos; tangente pede uma face cilíndrica e um plano, ou duas cilíndricas; largura pede faces planas paralelas")));
         }
         let id_agente = match args["id"].as_str() {
             Some(i) if self.ids.iter().any(|(n, _)| n == i) => return Err(ErroApi::argumento(format!("id '{i}' já existe na montagem"))),
@@ -206,7 +242,7 @@ impl Montagem {
                 None | Some("livre") => Sentido::Livre,
                 Some(o) => return Err(ErroApi::argumento(format!("alinhamento '{o}': use mesmo, oposto ou livre"))),
             };
-            m.lado_invertido = args["lado_invertido"].as_bool().unwrap_or(false);
+            m.lado_invertido = args["lado_invertido"].as_bool().unwrap_or(por_dentro);
         }
         self.ids.push((id_agente.clone(), id));
         let r = solve(&mut self.asm);

@@ -340,6 +340,7 @@ fn all_residuals(a: &Assembly, pl: &HashMap<Id, Placement>, vars: &HashMap<Strin
                     r.push(adv - num(mm_per_rev) * ga / 360.);
                 }
             }
+            MateKind::Tangent { .. } | MateKind::Width { .. } => crate::tangencia::residuos(m, &m.geom_a(vars), pa, pb, &mut r),
             _ => residuals(m, wa, wb, vars, &mut r),
         }
         per.push((m.id, s, r.len()));
@@ -364,6 +365,9 @@ fn seed_flips(a: &mut Assembly) {
     for i in 0..a.mates.len() {
         let m = a.mates[i].clone();
         if m.suppressed {
+            continue;
+        }
+        if crate::tangencia::empurrar(a, &m, |a, c| !fixed_of(a, c)) {
             continue;
         }
         if let MateKind::Angle(e) = &m.kind {
@@ -403,7 +407,7 @@ fn seed_flips(a: &mut Assembly) {
             Sentido::Oposto => Some(-1.),
         };
         let s = match (&m.kind, m.a.geom, m.b.geom) {
-            (MateKind::Distance(_) | MateKind::Parallel, Geom::Plane { .. }, Geom::Plane { .. }) | (MateKind::Distance(_) | MateKind::Parallel, Geom::Axis { .. }, Geom::Axis { .. }) => {
+            (MateKind::Distance(_) | MateKind::Parallel | MateKind::Width { .. }, Geom::Plane { .. }, Geom::Plane { .. }) | (MateKind::Distance(_) | MateKind::Parallel | MateKind::Tangent { .. }, Geom::Axis { .. }, Geom::Axis { .. }) => {
                 let Some(s) = sinal else { continue };
                 s
             }
@@ -512,6 +516,7 @@ fn solve_inner(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option<(Id,
     // as repetições acompanham os originais nas posições novas
     a.update_patterns();
     a.update_fileiras();
+    a.update_espelhos();
     let no_limite = a.joints.iter().filter(|j| crate::kin::no_batente(j, &pl)).map(|j| j.id).collect();
     SolveReport { residual: f64::sqrt(custo), iterations: iteracoes, dof, failed: failed.clone(), converged: failed.is_empty(), no_limite, aglomerados: grupos.len(), incognitas }
 }

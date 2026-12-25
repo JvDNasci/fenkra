@@ -77,6 +77,11 @@ fn religar_mate(m: &mut Mate, lado_a: bool, no: Id, pl: &Placement) {
             let i = if lado_a { 0 } else { 3 };
             refs[i] = pl.dir(refs[i]);
         }
+        MateKind::Width { a2, b2 } => {
+            if let Some(s) = if lado_a { Some(a2) } else { b2.as_mut() } {
+                *s = Segunda { geom: geom_em(&s.geom, pl), pick: None, viva: None };
+            }
+        }
         _ => {}
     }
 }
@@ -196,6 +201,12 @@ impl Assembly {
                 dentro.extend(f.pecas.iter().map(|p| p.id).chain(f.atravessadas()));
             }
         }
+        // a cópia espelhada segue a original: as duas vão juntas
+        for e in &self.espelhados {
+            if dentro.contains(&e.fonte) || dentro.contains(&e.copia) {
+                dentro.extend([e.fonte, e.copia]);
+            }
+        }
         dentro
     }
 
@@ -203,6 +214,7 @@ impl Assembly {
     /// o subconjunto, o nó criado aqui no lugar deles e o relatório.
     pub fn extract_subassembly(&mut self, ids: &[Id], name: &str, path: &str) -> (Assembly, Id, RelatorioExtracao) {
         let dentro = self.fechar_selecao(ids);
+        self.separar_espelhos(&dentro);
         let mut rel = RelatorioExtracao { componentes: dentro.len(), ..Default::default() };
         let pl_de: HashMap<Id, Placement> = self.nodes.iter().filter(|n| dentro.contains(&n.id)).map(|n| (n.id, n.placement)).collect();
         let fora = |c: Id| !dentro.contains(&c);
@@ -322,6 +334,8 @@ impl Assembly {
         // fileiras de prendedores: também vieram inteiras
         let (vao, ficam) = std::mem::take(&mut self.fileiras).into_iter().partition(|f: &crate::fileiras::Fileira| dentro.contains(&f.comp));
         (sub.fileiras, self.fileiras) = (vao, ficam);
+        let (vao, ficam) = std::mem::take(&mut self.espelhados).into_iter().partition(|e: &crate::espelho::Espelhado| dentro.contains(&e.fonte));
+        (sub.espelhados, self.espelhados) = (vao, ficam);
 
         // recursos entre peças
         for f in std::mem::take(&mut self.features) {
@@ -413,7 +427,7 @@ impl Assembly {
     fn acomodar_ids(&mut self, sub: &mut Assembly) {
         self.next_id = self.next_id.max(sub.next_id);
         let mut mapa: HashMap<Id, Id> = HashMap::new();
-        let ocupados: Vec<Id> = sub.nodes.iter().filter(|n| !matches!(n.kind, NodeKind::Group)).map(|n| n.id).chain(sub.mates.iter().map(|m| m.id)).chain(sub.joints.iter().map(|j| j.id)).chain(sub.couplings.iter().map(|c| c.id)).chain(sub.patterns.iter().map(|p| p.id)).chain(sub.fileiras.iter().map(|f| f.id)).collect();
+        let ocupados: Vec<Id> = sub.nodes.iter().filter(|n| !matches!(n.kind, NodeKind::Group)).map(|n| n.id).chain(sub.mates.iter().map(|m| m.id)).chain(sub.joints.iter().map(|j| j.id)).chain(sub.couplings.iter().map(|c| c.id)).chain(sub.patterns.iter().map(|p| p.id)).chain(sub.fileiras.iter().map(|f| f.id)).chain(sub.espelhados.iter().map(|e| e.id)).collect();
         for id in ocupados {
             if self.has_item(id) {
                 let novo = self.alloc();
@@ -480,6 +494,9 @@ impl Assembly {
             f.pecas.iter_mut().for_each(|p| t(&mut p.id));
             f.pontos.iter_mut().flat_map(|p| &mut p.trechos).for_each(|x| t(&mut x.comp));
         }
+        for e in &mut sub.espelhados {
+            [&mut e.id, &mut e.fonte, &mut e.copia, &mut e.plano.comp].into_iter().for_each(t);
+        }
         for s in sub.display_states.iter_mut().chain(sub.animations.iter_mut().flat_map(|a| a.keys.iter_mut().map(|k| &mut k.state))) {
             s.hidden.iter_mut().for_each(t);
             s.colors.iter_mut().for_each(|(c, _)| t(c));
@@ -514,6 +531,10 @@ impl Assembly {
                 // os pontos são do sistema da peça dos furos: vão com ela
                 PatternKind::Furos { .. } => {}
             }
+        }
+        for e in sub.espelhados.iter_mut().filter(|e| e.plano.comp == ORIGEM) {
+            // plano fixo do subconjunto (ou da origem dele): aqui vale a posição que ele tem agora
+            e.plano = MateRef { comp: ORIGEM, geom: geom_em(&e.plano.geom, &p), pick: None, viva: None };
         }
         for f in &mut sub.features {
             match &mut f.kind {
@@ -570,11 +591,21 @@ impl Assembly {
                         continue;
                     }
                     let m = &mut self.mates[i];
-                    if m.a.comp == no {
+                    let (de_a, de_b) = (m.a.comp == no, m.b.comp == no);
+                    if de_a {
                         m.a = o.a;
                     }
-                    if m.b.comp == no {
+                    if de_b {
                         m.b = o.b;
+                    }
+                    // a segunda face da largura volta com o lado dela
+                    if let (MateKind::Width { a2, b2 }, MateKind::Width { a2: oa, b2: ob }) = (&mut m.kind, &o.kind) {
+                        if de_a {
+                            *a2 = *oa;
+                        }
+                        if de_b {
+                            *b2 = *ob;
+                        }
                     }
                     if m.kind.is_motion() {
                         m.kind = o.kind;
@@ -615,6 +646,14 @@ impl Assembly {
         // ligação feita no nó depois de extrair: não há peça de origem, vai para a primeira
         let primeira = sub.nodes.iter().find(|n| !matches!(n.kind, NodeKind::Group)).map(|n| (n.id, n.placement));
         for m in &mut self.mates {
+            if let (Some((_, pl)), MateKind::Width { a2, b2 }) = (primeira, &mut m.kind) {
+                let volta = pl.inverse().then(&p);
+                for (s, lado) in std::iter::once((a2, m.a.comp)).chain(b2.as_mut().map(|s| (s, m.b.comp))) {
+                    if lado == no {
+                        *s = Segunda { geom: geom_em(&s.geom, &volta), pick: None, viva: None };
+                    }
+                }
+            }
             for r in [&mut m.a, &mut m.b] {
                 if r.comp == no {
                     match primeira {
@@ -644,6 +683,7 @@ impl Assembly {
         self.couplings.append(&mut sub.couplings);
         self.patterns.append(&mut sub.patterns);
         self.fileiras.append(&mut sub.fileiras);
+        self.espelhados.append(&mut sub.espelhados);
         self.rigid.append(&mut sub.rigid);
         sub.features.retain(|f| !features_restauradas.contains(&f.id));
         rel.recursos = sub.features.len();

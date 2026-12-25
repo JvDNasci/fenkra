@@ -28,6 +28,8 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Vista explodida** (Exibição) — `display.rs`, `asm_exibicao.rs`: painel com Estados, Explosão e Animação; lista de passos reordenável (linear, radial, espaçamento automático, suprimível), a seta do manipulador cria o passo, linhas pontilhadas automáticas que seguem para o desenho, quadros-chave arrastáveis (B286).
 - **Conjunto de fixadores** (Fixadores) — `conjuntos.rs`, `asm_conjunto.rs`: comando na árvore que manda em várias pilhas, com pilhas livres sob a cabeça e na contracabeça, alvos por furo, ponto ou vetor, regras de diâmetro por cor e cerca na vista (B375, ADR 0078).
 - **Fileira de prendedores** (Fixadores): `fileiras.rs`, `asm_fileira.rs`: rebites, pinos com colar ou parafusos ao longo de uma borda ou curva, em face plana ou curva, com eixo na normal, furo nas peças atravessadas, comprimento pela espessura, linhas alternadas e pular um só. Família, tamanho, comprimento e pilha se trocam no Assistente de prendedores (B621, ADR 0122).
+- **Tangente e largura** (Restrições): `tangencia.rs`: cilindro encostado num plano ou noutro cilindro, com o raio relido da peça; item no meio de duas faces, que continua no centro quando a largura muda (B615).
+- **Espelhar componente** (Inserir): `espelho.rs`, `asm_espelho.rs`: cópia do outro lado de uma face ou plano, com o mesmo arquivo se a peça tem simetria ou com a peça oposta ligada à original (B615, ADR 0126).
 - **Lista de materiais (BOM)** (BOM) — AsmBom; numeração de itens.
 
 ## 🟡 Parcial

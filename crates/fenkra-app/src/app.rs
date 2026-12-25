@@ -3238,7 +3238,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Cmd::Geo(k) => Sel::Ref(d.add_geometry(k.make(&seed))),
             // comandos de montagem são tratados em asm_ui::command
             Cmd::AsmNew | Cmd::AsmOpen | Cmd::AsmSave | Cmd::AsmInsert | Cmd::AsmSubAsm | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid
-            | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmPattern | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom
+            | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom
             | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo | Cmd::Medir => return,
             Cmd::Param => {
                 let n = (1..).map(|i| format!("P{i}")).find(|n| !d.params.iter().any(|p| &p.name == n)).unwrap();
@@ -8276,6 +8276,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 crate::biblioteca_ui::overlay(self, ui, rect, &cam);
                 crate::asm_inserir::overlay(self, ui, rect, &cam);
                 crate::asm_repeticao::overlay(self, ui, rect, &cam);
+                crate::asm_espelho::overlay(self, ui, rect, &cam);
                 crate::asm_fixadores::overlay(self, ui, rect, &cam);
                 crate::asm_conjunto::overlay(self, ui, rect, &cam);
                 crate::asm_fileira::overlay(self, ui, rect, &cam);
@@ -8530,6 +8531,8 @@ pub enum Cmd {
     AsmNumber,
     AsmInterf,
     AsmPattern,
+    /// cópia espelhada: o mesmo arquivo ou a peça oposta
+    AsmMirror,
     /// junta: 0 revolução … 7 ponto em curva
     AsmJoint(u8),
     AsmAutoJoints,
@@ -9255,6 +9258,7 @@ impl eframe::App for App {
         } else if asm_mode {
             crate::asm_inserir::teclas(self, ctx);
             crate::asm_repeticao::teclas(self, ctx);
+            crate::asm_espelho::teclas(self, ctx);
             crate::asm_conjunto::teclas(self, ctx);
             crate::asm_fileira::teclas(self, ctx);
             crate::asm_encaixe::teclas(self, ctx);
@@ -9575,6 +9579,7 @@ impl eframe::App for App {
         crate::biblioteca_ui::painel(self, ctx, area);
         crate::asm_interf::painel(self, ctx, area);
         crate::asm_repeticao::painel(self, ctx, area);
+        crate::asm_espelho::painel(self, ctx, area);
         crate::asm_exibicao::painel(self, ctx, area);
         crate::asm_fixadores::painel(self, ctx, area);
         crate::asm_conjunto::painel(self, ctx, area);
@@ -9895,6 +9900,7 @@ impl eframe::App for App {
                 crate::asm_cmd::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                 crate::asm_interf::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_repeticao::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
+                crate::asm_espelho::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::engrenagens_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_chaveta::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::eixo_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);

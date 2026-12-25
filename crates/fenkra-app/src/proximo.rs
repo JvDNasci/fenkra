@@ -113,7 +113,7 @@ pub fn falta(a: Act, c: &Contexto) -> Option<Falta> {
         AsmMate(_) | AsmRigid | AsmInterf | AsmJoint(_) | AsmAutoJoints | AsmSimulate | AsmFeat(_) | AsmChaveta | AsmFasteners if c.pecas < 2 => {
             f("Restrições, juntas e recursos de montagem ligam duas peças, e a montagem tem menos de duas.", AsmInsert, "Inserir peça")
         }
-        AsmFix | AsmNumber | AsmBom | AsmReplace | AsmPattern | AsmSolve if c.pecas == 0 => f("A montagem ainda não tem peças.", AsmInsert, "Inserir peça"),
+        AsmFix | AsmNumber | AsmBom | AsmReplace | AsmPattern | AsmMirror | AsmSolve if c.pecas == 0 => f("A montagem ainda não tem peças.", AsmInsert, "Inserir peça"),
         _ => None,
     }
 }
@@ -141,6 +141,7 @@ pub fn proximos(b: Bench, ultimo: Cmd) -> Vec<Act> {
         (Bench::Montagem, AsmNew | AsmOpen) => &[AsmInsert, AsmNewPart],
         (Bench::Montagem, AsmInsert | AsmSubAsm | AsmNewPart) => &[AsmMate(M::Auto), AsmMate(M::Coincident), AsmInsert],
         (Bench::Montagem, AsmMate(_) | AsmFix | AsmRigid) => &[AsmMate(M::Auto), AsmSolve, AsmInterf],
+        (Bench::Montagem, AsmPattern | AsmMirror) => &[AsmMate(M::Auto), AsmInterf, AsmBom],
         (Bench::Montagem, AsmSolve | AsmInterf) => &[AsmBom, AsmNumber, AsmFasteners],
         (Bench::Montagem, AsmFasteners | AsmConjunto | AsmFileira | AsmGears | AsmChaveta | AsmCatalogo) => &[AsmMate(M::Auto), AsmInterf, AsmBom],
         (Bench::Montagem, AsmBom | AsmNumber) => &[Dwg(0), AsmInterf],

@@ -6,13 +6,12 @@
 //! restrição continua no painel; depois de reancorar (estado OK) o clique volta a escolher a peça.
 
 use fenkra_core::Id;
-use fenkra_montagem::releitura::perdida;
 use fenkra_montagem::Assembly;
 
 /// A seleção é uma restrição com referência perdida, esperando o elemento novo?
 pub fn manter_restricao(asm: &Assembly, sel: Option<Id>) -> bool {
     let Some(id) = sel else { return false };
-    asm.mates.iter().find(|m| m.id == id).is_some_and(|m| perdida(&m.a) || perdida(&m.b))
+    asm.mates.iter().find(|m| m.id == id).is_some_and(|m| m.perdida())
 }
 
 /// O botão «Reancorar na seleção atual»: o lado A (`lado_a`) ou B da restrição `id` passa a usar o
@@ -23,12 +22,18 @@ pub fn aplicar(st: &mut crate::asm_ui::AsmState, id: Id, lado_a: bool, clique: c
     fenkra_montagem::releitura::reancorar(&mut st.asm, id, lado_a, nova)
 }
 
+/// O mesmo botão, para a segunda face de um lado da restrição de largura (B615).
+pub fn aplicar_segunda(st: &mut crate::asm_ui::AsmState, id: Id, lado_a: bool, clique: crate::picking::Pick) -> Result<(), String> {
+    let nova = st.mate_ref(clique)?;
+    fenkra_montagem::releitura::reancorar_segunda(&mut st.asm, id, lado_a, nova)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::app::App;
     use eframe::egui;
-    use fenkra_montagem::releitura::Viva;
+    use fenkra_montagem::releitura::{perdida, Viva};
     use fenkra_montagem::{Geom, MateKind, MateRef};
 
     fn ref_de(comp: u64, perdida: bool) -> MateRef {
