@@ -90,7 +90,7 @@ impl Ctx<'_> {
     }
 
     /// Menor largura (área ÷ comprimento da aresta escolhida) entre as faces vizinhas das arestas.
-    fn narrowest_neighbor(&self, b: &Shape, picked: &[[f64; 3]]) -> Option<f64> {
+    pub(crate) fn narrowest_neighbor(&self, b: &Shape, picked: &[[f64; 3]]) -> Option<f64> {
         let topo = b.topology().ok()?;
         let m = tesselar(b, &self.qualidade).ok()?;
         let nseg = m.edges.len() / 6;

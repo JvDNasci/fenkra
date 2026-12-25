@@ -233,6 +233,8 @@ impl Ctx<'_> {
 
     fn previa_leve_de(&mut self, f: &Feature) -> Result<Option<String>, String> {
         let mut viz = PreviaViz { feature: f.id, arestas: vec![], valor: 0., chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![], triangulos: vec![] };
+        // B568: ressalva mostrada antes do Concluir
+        let mut aviso = None;
         match &f.kind {
             FeatureKind::Fillet(o) | FeatureKind::Chamfer(o) => {
                 if matches!(&o.edges, EdgeSel::Edges(m) if m.is_empty()) {
@@ -240,6 +242,10 @@ impl Ctx<'_> {
                 }
                 viz.valor = crate::ev(&o.value, &self.vars, "valor")?;
                 viz.chanfro = matches!(f.kind, FeatureKind::Chamfer(_));
+                let medida = if viz.chanfro { "distância" } else { "raio" };
+                if viz.valor <= 0. {
+                    return Err(format!("o '{medida}' precisa ser maior que zero"));
+                }
                 // modos especiais: a linha de tangência vai no maior valor, que é até onde o material muda
                 let segundo = |e: &str, nome: &str| crate::ev(e, &self.vars, nome);
                 match &o.mode {
@@ -272,6 +278,13 @@ impl Ctx<'_> {
                         let escolhidas = self.resolve_edges(if viz.chanfro { "chanfro" } else { "filete" }, f, b, owners, roles, m, &o.keys)?;
                         // B95: a regra gravada também vale na prévia leve
                         viz.arestas = crate::selecao_regras::expandir_arestas(b, &escolhidas, &o.extra.regras)?;
+                        // só ressalva: quem decide é o cálculo inteiro, no Concluir
+                        if matches!(o.mode, EdgeMode::Constant) {
+                            if let Some(w) = self.narrowest_neighbor(b, &viz.arestas).filter(|w| viz.valor >= w * 0.98) {
+                                let w = (w * 100.).round() / 100.;
+                                aviso = Some(format!("o {medida} {} pode não caber: a face vizinha tem só ≈{w} de largura", viz.valor));
+                            }
+                        }
                     }
                     _ => viz.todas = true,
                 }
@@ -281,6 +294,9 @@ impl Ctx<'_> {
                     return Ok(Some("escolha na viewport as faces a remover — até lá a casca não é aplicada".into()));
                 }
                 let t = crate::ev(&sh.thickness, &self.vars, "espessura")?;
+                if t <= 0. {
+                    return Err("a 'espessura' precisa ser maior que zero".into());
+                }
                 let b = self.body(f.target).ok_or("não há corpo para esvaziar")?;
                 let (lo, hi) = b.bbox().ok_or("corpo sem dimensões")?;
                 // a parede para dentro não cabe se for tão grossa quanto a menor dimensão do corpo
@@ -343,7 +359,7 @@ impl Ctx<'_> {
             _ => return Ok(None),
         }
         self.previas.push(viz);
-        Ok(None)
+        Ok(aviso)
     }
 
     /// A polilinha inteira de cada aresta clicada (o clique guarda só um ponto dela). Consulta de

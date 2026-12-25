@@ -1253,8 +1253,8 @@ pub fn barra_fixa(app: &mut App, ui: &mut egui::Ui) {
 
 fn aplicar_acao(app: &mut App, sess_act: Option<u8>, sel: Sel) {
     match (sess_act, sel) {
-        (Some(0), _) if app.session.is_some() => app.conclude_session(),
-        (Some(4), _) => crate::continuar::aplicar_e_continuar(app),
+        (Some(0), _) if app.session.is_some() => app.confirmar_sessao(),
+        (Some(4), _) => app.confirmar_e_continuar(),
         (Some(0), _) => app.sel = Sel::None,
         (Some(1), _) => app.cancel_session(),
         // excluir: comando novo some (como cancelar); existente pede confirmação dos dependentes

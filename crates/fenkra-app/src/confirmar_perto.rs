@@ -35,6 +35,6 @@ pub fn mostrar(app: &mut App, ui: &mut egui::Ui, rect: Rect, viewport: egui::Id)
     let cor = crate::theme::cor_de;
     let botao = egui::Button::new(egui::RichText::new("✔").strong().color(cor(t))).fill(cor(f));
     if ui.put(onde, botao).on_hover_text(tr("Concluir")).clicked() {
-        app.conclude_session();
+        app.confirmar_sessao();
     }
 }

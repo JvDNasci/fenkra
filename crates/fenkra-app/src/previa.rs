@@ -403,7 +403,7 @@ pub fn demo_preparar(doc: &mut Document) -> Option<DemoPrevia> {
         d.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Add, extent: Extent::Blind(s("30")), reverse: false, taper: s("0"), thin: None, thin_side: 0, dir: None, ends: Default::default() }));
     };
     // os casos próprios partem do zero: a placa de exemplo faria a casca falhar
-    if matches!(nome.as_str(), "casca" | "espessura" | "rosca" | "nervura") {
+    if matches!(nome.as_str(), "casca" | "espessura" | "rosca" | "nervura" | "falha_filete" | "falha_casca") {
         *doc = Document::new("Prévia");
     }
     Some(DemoPrevia::Comando(match nome.as_str() {
@@ -418,6 +418,15 @@ pub fn demo_preparar(doc: &mut Document) -> Option<DemoPrevia> {
         "casca" => {
             caixa(doc);
             FeatureKind::Shell(Shell { espessuras: vec![], faces: vec![[0., 0., 30.]], thickness: s("3"), outward: false, face_keys: vec![], closed: false, regras: vec![] })
+        }
+        // B568/B500: comandos que não fecham, para ver a mensagem e o botão da correção
+        "falha_filete" => {
+            caixa(doc);
+            FeatureKind::Fillet(EdgeOp { value: s("80"), edges: EdgeSel::Edges(vec![[0., -20., 30.]]), mode: EdgeMode::Constant, prop: Default::default(), keys: vec![], extra: Default::default() })
+        }
+        "falha_casca" => {
+            caixa(doc);
+            FeatureKind::Shell(Shell { espessuras: vec![], faces: vec![[0., 0., 30.]], thickness: s("50"), outward: false, face_keys: vec![], closed: false, regras: vec![] })
         }
         "espessura" => {
             caixa(doc);

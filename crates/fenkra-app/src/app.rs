@@ -21,6 +21,7 @@ use crate::i18n::tr;
 
 mod arvore;
 mod coluna;
+pub(crate) mod confirmar;
 mod barras;
 mod barras_soltas;
 pub use barras::BANCADAS;
@@ -460,6 +461,10 @@ pub struct Session {
     pub corpos_antes: Vec<crate::previa::CorpoBase>,
     /// última prévia que o cálculo aceitou: fica na tela enquanto o valor atual falha (B246)
     pub ultima_valida: Vec<crate::render::MeshVertex>,
+    /// B568: o Concluir espera o cálculo inteiro
+    pub confirmando: Option<confirmar::Depois>,
+    /// documento para o qual o resultado inteiro (e não a prévia leve) foi pedido
+    pub inteiro: Option<Document>,
 }
 
 impl App {
@@ -1485,7 +1490,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// O que acompanha cada pedido de quem edita: o comando aberto, para a rosca modelada dele não
     /// construir a hélice a cada alteração (B351).
     fn pedido_de_edicao(&self) -> polir::Pedido {
-        polir::Pedido { leve: self.session.as_ref().map(|s| s.id), ..self.polir.pedido_de_edicao() }
+        polir::Pedido { leve: self.leve_da_sessao(), ..self.polir.pedido_de_edicao() }
     }
 
     /// Atualizar esta feature: calcula só até o comando; os de depois seguem desatualizados.
@@ -3397,7 +3402,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         let snapshot = snapshot.unwrap_or_else(|| self.open.doc.clone());
         let corpos_antes = crate::previa::corpos_base(self.result.as_ref());
-        self.session = Some(Session { id, snapshot, is_new, corpos_antes, ultima_valida: vec![] });
+        self.session = Some(Session { id, snapshot, is_new, corpos_antes, ultima_valida: vec![], confirmando: None, inteiro: None });
         // B537: forma convertida abre na gaiola (o retrato de antes fica no snapshot, para o Cancelar)
         crate::forma_ui::ao_abrir(self, id);
         // rosca modelada aberta para edição: refaz já na versão leve (só linhas), sem esperar a primeira alteração
@@ -9215,6 +9220,8 @@ impl eframe::App for App {
                 self.scene_dirty = true;
             }
         }
+        self.confirmacao_chegou();
+        self.teclas_na_confirmacao(ctx);
         self.polir_vista(ctx);
         if ctx.input(|i| i.time) - self.sweep_t0 < 0.035 * (self.open.doc.features.len() as f64 + 1.) {
             ctx.request_repaint();
@@ -9327,10 +9334,10 @@ impl eframe::App for App {
         if self.session.is_some() && !ctx.egui_wants_keyboard_input() {
             if ctx.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.command) && crate::continuar::pode(self) {
                 // B20: Ctrl+Enter = aplicar e continuar
-                crate::continuar::aplicar_e_continuar(self);
+                self.confirmar_e_continuar();
             } else if ctx.input(|i| i.key_pressed(egui::Key::Enter)) && !crate::campos::enter_avanca(ctx) {
                 // B514: com um campo de seleção ativo e outro depois dele, o Enter é do painel (passa ao seguinte)
-                self.conclude_session();
+                self.confirmar_sessao();
             } else if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
                 // B468: o Esc desfaz um nível por vez (lista aberta, seleção, comando)
                 match esc_sessao::decidir(egui::Popup::is_any_open(ctx), !self.picks.is_empty()) {
@@ -9553,6 +9560,7 @@ impl eframe::App for App {
         crate::asm_instrucoes::painel(self, ctx, area);
         crate::comparar_ui::painel(self, ctx, area);
         crate::forma_progresso::desenhar(ctx, area, self.gen_done < self.gen_sent);
+        self.janela_de_confirmacao(ctx);
         self.painel_importar(ctx, area);
         self.painel_features(ctx, area);
         self.painel_exportar(ctx, area);
@@ -9751,6 +9759,10 @@ impl eframe::App for App {
                 // desenvolvimento: `FENKRA_DEMO_CONCLUIR=1` conclui o comando logo depois de aberto
                 if std::env::var_os("FENKRA_DEMO_CONCLUIR").is_some() {
                     self.conclude_session();
+                }
+                // `FENKRA_DEMO_CONFIRMAR=1`: conclui como o botão, esperando o cálculo (B568)
+                if std::env::var_os("FENKRA_DEMO_CONFIRMAR").is_some() {
+                    self.confirmar_sessao();
                 }
                 if std::env::var("FENKRA_DEMO_SECAO").is_ok() {
                     ctx.data_mut(|d| d.insert_temp(crate::previa::chave_secao(), true));

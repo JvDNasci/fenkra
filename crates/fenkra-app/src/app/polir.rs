@@ -91,6 +91,6 @@ impl App {
         self.polir.alvo = alvo;
         // B304: na animação de dobrar, a malha fina é a da peça parcial que está na tela
         let Some(doc) = self.doc_enviado() else { return };
-        self.worker.enviar((self.gen_sent, doc, false, self.qualidade_malha, Pedido { alvo, agora: true, aquecer: false, leve: self.session.as_ref().map(|s| s.id) }));
+        self.worker.enviar((self.gen_sent, doc, false, self.qualidade_malha, Pedido { alvo, agora: true, aquecer: false, leve: self.leve_da_sessao() }));
     }
 }
