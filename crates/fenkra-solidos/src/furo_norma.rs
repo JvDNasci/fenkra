@@ -142,3 +142,70 @@ mod tests {
         assert!(!nome_e_automatico("Furo do eixo"));
     }
 }
+
+// ---------------------------------------------------------------- B495: escolha por norma
+
+/// Escolha da primeira etapa do furo normatizado, gravada em `Hole::standard` como
+/// "norma|tamanho|ajuste" (e "|sextavada" quando o rebaixo é para cabeça sextavada).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Escolha {
+    pub norma: String,
+    /// designação da rosca na norma, ex.: "M6x1"
+    pub tamanho: String,
+    /// "fino", "normal" ou "folgado" (só no furo de passagem)
+    pub folga: String,
+    pub sextavada: bool,
+}
+
+/// Lê a escolha gravada; também entende o formato antigo ("M6 passagem normal").
+pub fn ler_escolha(standard: Option<&str>) -> Escolha {
+    let st = standard.unwrap_or_default();
+    let p: Vec<&str> = st.split('|').collect();
+    if p.len() >= 3 {
+        return Escolha { norma: p[0].into(), tamanho: p[1].into(), folga: p[2].into(), sextavada: p.get(3) == Some(&"sextavada") };
+    }
+    let m = st.split_whitespace().next().unwrap_or("M6");
+    let tamanho = hardware::THREADS.iter().find(|t| t.name.starts_with(&format!("{m}x"))).map(|t| t.name).unwrap_or("M6x1");
+    let folga = if st.contains("fino") { "fino" } else if st.contains("folgado") { "folgado" } else { "normal" };
+    Escolha { norma: "ISO métrica grossa".into(), tamanho: tamanho.into(), folga: folga.into(), sextavada: false }
+}
+
+/// Rebaixo (diâmetro, profundidade) para parafuso de cabeça sextavada apertado com chave soquete.
+///
+/// **Dados preliminares** (valores usuais de tabela, série para soquete): profundidade = altura da
+/// cabeça mais 0,4 mm (até M6) ou 0,6 mm. Conferir com a norma antes de fabricar.
+pub fn rebaixo_sextavado(nominal: f64) -> Option<(f64, f64)> {
+    // (nominal, Ø rebaixo, altura da cabeça)
+    const T: [(f64, f64, f64); 9] = [(3., 11., 2.), (4., 13., 2.8), (5., 15., 3.5), (6., 18., 4.), (8., 24., 5.3), (10., 28., 6.4), (12., 33., 7.5), (16., 40., 10.), (20., 46., 12.5)];
+    T.iter().find(|x| (x.0 - nominal).abs() < 1e-6).map(|x| (x.1, x.2 + if x.0 <= 6. { 0.4 } else { 0.6 }))
+}
+
+/// Preenche as medidas do furo a partir da escolha. `cabeca`: 0 simples, 1 rebaixado, 2 escareado,
+/// 4 contrafurado. Devolve `false` (sem mudar nada) se o tamanho não consta na tabela.
+pub fn aplicar_norma(h: &mut Hole, e: &Escolha, cabeca: u8, roscado: bool) -> bool {
+    let Some(t) = hardware::thread(&e.tamanho).copied() else { return false };
+    let metric = hardware::METRIC.iter().find(|m| (t.major - m.name[1..].parse::<f64>().unwrap_or(0.)).abs() < 1e-6);
+    let fi = match e.folga.as_str() {
+        "fino" => 0,
+        "folgado" => 2,
+        _ => 1,
+    };
+    let passagem = metric.map(|m| m.clearance[fi]).unwrap_or(t.major * [1.05, 1.1, 1.2][fi]);
+    h.diameter = format!("{}", if roscado { t.tap_drill } else { (passagem * 100.).round() / 100. });
+    h.thread = roscado.then(|| t.name.to_string());
+    let (d, p) = if e.sextavada {
+        rebaixo_sextavado(t.major).unwrap_or((t.major * 3., t.major * 0.7 + 0.5))
+    } else {
+        metric.map(|m| (m.cbore_diameter, m.cbore_depth)).unwrap_or((t.major * 1.8, t.major))
+    };
+    let num = |v: f64| format!("{}", (v * 100.).round() / 100.);
+    h.kind = match cabeca {
+        1 => HoleKind::Rebaixado { diameter: num(d), depth: num(p) },
+        2 => HoleKind::Escareado { diameter: num(metric.map(|m| m.csink_diameter).unwrap_or(t.major * 2.)), angle: "90".into() },
+        4 => HoleKind::Contrafurado { diameter: num(d), depth: num(p), angle: "90".into() },
+        _ => HoleKind::Simples,
+    };
+    let cabeca_sext = if e.sextavada { "|sextavada" } else { "" };
+    h.standard = Some(format!("{}|{}|{}{cabeca_sext}", e.norma, e.tamanho, e.folga));
+    true
+}

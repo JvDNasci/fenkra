@@ -1205,9 +1205,9 @@ mod imp {
         pub fn same_face(&self, a: [f64; 3], c: [f64; 3]) -> bool {
             b::same_face(&self.0, a[0], a[1], a[2], c[0], c[1], c[2]).unwrap_or(false)
         }
-        pub fn full_round_tagged(&self, mid: [f64; 3], width: f64, tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+        pub fn full_round_tagged(&self, mid: [f64; 3], a: [f64; 3], c: [f64; 3], width: f64, tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
             let mut out = vec![];
-            let s = b::full_round_t(&self.0, mid[0], mid[1], mid[2], width, tags, &mut out).map_err(err)?;
+            let s = b::full_round_t(&self.0, mid[0], mid[1], mid[2], a[0], a[1], a[2], c[0], c[1], c[2], width, tags, &mut out).map_err(err)?;
             Ok((Shape(s), out))
         }
         pub fn face_face_fillet_tagged(&self, a: [f64; 3], c: [f64; 3], r: f64, tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
@@ -1777,7 +1777,7 @@ mod imp {
         pub fn same_face(&self, _: [f64; 3], _: [f64; 3]) -> bool {
             false
         }
-        pub fn full_round_tagged(&self, _: [f64; 3], _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+        pub fn full_round_tagged(&self, _: [f64; 3], _: [f64; 3], _: [f64; 3], _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
             no()
         }
         pub fn face_face_fillet_tagged(&self, _: [f64; 3], _: [f64; 3], _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {

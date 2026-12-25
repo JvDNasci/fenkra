@@ -655,22 +655,33 @@ bool same_face(const Shape& s, double ax, double ay, double az, double bx, doubl
 }
 
 // Filete que consome a face do meio (tritangente / "completo"): raio = metade da largura entre as
-// faces laterais, aplicado nas duas arestas que a face do meio divide com elas.
-std::unique_ptr<Shape> full_round_t(const Shape& s, double mx, double my, double mz, double width, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out) {
+// faces laterais, aplicado só nas arestas que a face do meio divide com elas (as das pontas ficam vivas).
+std::unique_ptr<Shape> full_round_t(const Shape& s, double mx, double my, double mz, double ax, double ay, double az, double cx, double cy, double cz, double width, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out) {
     return guard("filete completo", [&] {
         TopoDS_Face mid = face_near(s.s, gp_Pnt(mx, my, mz), kFaceLimit);
-        BRepFilletAPI_MakeFillet mk(s.s);
-        int n = 0;
-        for (TopExp_Explorer e(mid, TopAbs_EDGE); e.More(); e.Next()) {
-            const TopoDS_Edge& ed = TopoDS::Edge(e.Current());
-            if (BRep_Tool::Degenerated(ed)) continue;
-            mk.Add(width / 2 * 0.995, ed);
-            ++n;
+        TopTools_IndexedMapOfShape laterais;
+        TopExp::MapShapes(face_near(s.s, gp_Pnt(ax, ay, az), kFaceLimit), TopAbs_EDGE, laterais);
+        TopExp::MapShapes(face_near(s.s, gp_Pnt(cx, cy, cz), kFaceLimit), TopAbs_EDGE, laterais);
+        // B494: primeiro a meia-cana exata (raio = meia largura). Ali os dois arcos se encostam e a
+        // face do meio some; quando o kernel não fecha essa topologia, tenta um fio de face cada vez
+        // maior, e só aceita resultado válido
+        for (double folga : {0.0, 1e-6, 1e-4, 5e-3}) {
+            try {
+                BRepFilletAPI_MakeFillet mk(s.s);
+                int n = 0;
+                for (TopExp_Explorer e(mid, TopAbs_EDGE); e.More(); e.Next()) {
+                    const TopoDS_Edge& ed = TopoDS::Edge(e.Current());
+                    if (BRep_Tool::Degenerated(ed) || !laterais.Contains(ed)) continue;
+                    mk.Add(width / 2 * (1.0 - folga), ed);
+                    ++n;
+                }
+                if (n == 0) break;
+                mk.Build();
+                if (mk.IsDone() && BRepCheck_Analyzer(mk.Shape()).IsValid()) return tagged_result(mk, s.s, tags, out);
+            } catch (const Standard_Failure&) {
+            }
         }
-        if (n == 0) throw std::runtime_error("a face do meio não tem arestas");
-        mk.Build();
-        if (!mk.IsDone()) throw std::runtime_error("não foi possível arredondar a face inteira (confira a largura)");
-        return tagged_result(mk, s.s, tags, out);
+        throw std::runtime_error("não foi possível arredondar a face inteira (confira a largura)");
     });
 }
 

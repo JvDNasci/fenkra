@@ -1611,6 +1611,7 @@ fn feature_ui(
         FeatureKind::Extrude(e) => {
             section(ui, "Perfil");
             sketch_combo(ui, "sk_ex", doc, idx, &mut e.sketch);
+            crate::regioes_ui::secao(ui, e);
             op_combo(ui, "op_ex", &mut e.op);
             section(ui, "Extensão");
             extent_ui(ui, "ext_ex", &mut e.extent, vars, &["Cego", "Plano médio", "Dois sentidos", "Passante", "Até o próximo", "Até o último", "Até plano", "Até a superfície"], doc, seed);
@@ -1803,17 +1804,9 @@ fn kind_tag(id: Id, doc: &Document) -> Option<bool> {
 
 /// Furo inteligente (RF-SOL-007/008): escolher norma e uso preenche os diâmetros.
 fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &Vars, target: &mut Id, seed: &crate::geo_ui::Seed) {
-    // estado atual: "norma|designação|folga" (formato antigo "M6 passagem normal" também é lido)
-    let st = h.standard.clone().unwrap_or_default();
-    let parts: Vec<&str> = st.split('|').collect();
-    let (mut norma, mut size, mut folga) = if parts.len() == 3 {
-        (parts[0].to_string(), parts[1].to_string(), parts[2].to_string())
-    } else {
-        let m = st.split_whitespace().next().unwrap_or("M6");
-        let name = hardware::THREADS.iter().find(|t| t.name.starts_with(&format!("{m}x"))).map(|t| t.name).unwrap_or("M6x1");
-        let f = if st.contains("fino") { "fino" } else if st.contains("folgado") { "folgado" } else { "normal" };
-        ("ISO métrica grossa".to_string(), name.to_string(), f.to_string())
-    };
+    // estado atual: "norma|designação|folga[|sextavada]" (formato antigo "M6 passagem normal" também é lido)
+    let fenkra_solidos::furo_norma::Escolha { mut norma, tamanho: mut size, mut folga, mut sextavada } = fenkra_solidos::furo_norma::ler_escolha(h.standard.as_deref());
+    crate::furo_etapas::lembrar(h);
     let tapped = h.thread.is_some();
     let head_idx = match &h.kind {
         HoleKind::Rebaixado { .. } => 1,
@@ -1821,8 +1814,13 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
         HoleKind::Contrafurado { .. } => 4,
         _ => 0,
     };
-    let before = (norma.clone(), size.clone(), folga.clone(), head_idx, tapped);
+    let before = (norma.clone(), size.clone(), folga.clone(), head_idx, tapped, sextavada);
 
+    // B495: duas etapas, primeiro o tipo e as medidas, depois onde furar
+    if crate::furo_etapas::escolher(ui, idx) == crate::furo_etapas::Etapa::Posicoes {
+        furo_posicoes(ui, doc, idx, h, target, seed);
+        return;
+    }
     section(ui, "Tipo do furo");
     let opts = [
         ("furo_simples", "Simples", "Sem rebaixo", head_idx == 0),
@@ -1871,6 +1869,9 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
                 }
             }
         });
+    }
+    if new_head == 1 || new_head == 4 {
+        crate::furo_etapas::cabeca(ui, &mut sextavada);
     }
     // B360: a rosca decide o resto (furo de broca de rosca ou de passagem), então vem antes da medida
     section(ui, "Rosca");
@@ -1941,32 +1942,9 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
     }
 
     // aplica a escolha (só quando algo mudou, para não sobrescrever ajustes finos)
-    if (norma.clone(), size.clone(), folga.clone(), new_head, new_tapped) != before {
-        let spec = hardware::thread(&size).copied();
-        let metric = spec.and_then(|t| hardware::METRIC.iter().find(|m| (t.major - m.name[1..].parse::<f64>().unwrap_or(0.)).abs() < 1e-6));
-        let fi = match folga.as_str() {
-            "fino" => 0,
-            "folgado" => 2,
-            _ => 1,
-        };
-        if let Some(t) = spec {
-            let clearance = metric.map(|m| m.clearance[fi]).unwrap_or(t.major * [1.05, 1.1, 1.2][fi]);
-            h.diameter = format!("{}", if new_tapped { t.tap_drill } else { (clearance * 100.).round() / 100. });
-            h.thread = new_tapped.then(|| t.name.to_string());
-            h.kind = match new_head {
-                1 => {
-                    let (d, p) = metric.map(|m| (m.cbore_diameter, m.cbore_depth)).unwrap_or((t.major * 1.8, t.major));
-                    HoleKind::Rebaixado { diameter: d.to_string(), depth: p.to_string() }
-                }
-                2 => HoleKind::Escareado { diameter: metric.map(|m| m.csink_diameter).unwrap_or(t.major * 2.).to_string(), angle: "90".into() },
-                4 => {
-                    let (d, p) = metric.map(|m| (m.cbore_diameter, m.cbore_depth)).unwrap_or((t.major * 1.8, t.major));
-                    HoleKind::Contrafurado { diameter: d.to_string(), depth: p.to_string(), angle: "90".into() }
-                }
-                _ => HoleKind::Simples,
-            };
-        }
-        h.standard = Some(format!("{norma}|{size}|{folga}"));
+    if (norma.clone(), size.clone(), folga.clone(), new_head, new_tapped, sextavada) != before {
+        let escolha = fenkra_solidos::furo_norma::Escolha { norma, tamanho: size, folga, sextavada };
+        fenkra_solidos::furo_norma::aplicar_norma(h, &escolha, new_head as u8, new_tapped);
     }
 
     section(ui, "Fundo e corpo");
@@ -1983,6 +1961,10 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
         expr(ui, "Deslocamento da ponta", &mut h.extra.tip_offset, vars, "mm");
         ui.label(RichText::new(tr("Soma à profundidade do cilindro; negativo faz a ponta em V caber na profundidade pedida.")).weak().small());
     }
+}
+
+/// B495: segunda etapa do furo: onde furar e em que direção.
+fn furo_posicoes(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, target: &mut Id, seed: &crate::geo_ui::Seed) {
     section(ui, "Centros");
     let by_pts = !h.points.is_empty();
     let opts = [
@@ -1999,6 +1981,7 @@ fn hole_ui(ui: &mut egui::Ui, doc: &Document, idx: usize, h: &mut Hole, vars: &V
         ui.label(RichText::new(tr("Os pontos do sketch são os centros; o furo entra contra a normal do plano.")).weak().small());
     } else {
         crate::geo_ui::points_list(ui, "furo_pts", doc, Id(u64::MAX), &mut h.points, seed, 1);
+        crate::furo_etapas::cotas(ui, &mut h.points);
         ui.horizontal(|ui| {
             ui.menu_button(tr("+ pontos de um sketch"), |ui| {
                 for f in doc.features.iter() {

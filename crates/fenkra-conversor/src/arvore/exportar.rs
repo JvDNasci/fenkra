@@ -212,7 +212,7 @@ impl Tradutor {
         Ok(match k {
             FeatureKind::Sketch(s) => Comando::Esboco(esboco(self, s)?),
             FeatureKind::Extrude(e) => {
-                if e.ends != ExtrudeEnds::default() {
+                if e.ends != (ExtrudeEnds { regioes: e.ends.regioes.clone(), ..Default::default() }) {
                     return Err("início deslocado ou segundo término não existem na versão 1".into());
                 }
                 Comando::Extrusao {
@@ -223,6 +223,7 @@ impl Tradutor {
                     saida: e.taper.clone(),
                     fina: fina(&e.thin, e.thin_side),
                     direcao: e.dir.as_ref().map(|d| self.eixo(d)).transpose()?,
+                    regioes: e.ends.regioes.iter().map(|r| r.ponto).collect(),
                 }
             }
             FeatureKind::Revolve(r) => Comando::Revolucao {
