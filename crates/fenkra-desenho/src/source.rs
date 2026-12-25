@@ -127,7 +127,7 @@ pub struct TableData {
 pub struct Models {
     /// pasta do desenho (caminhos relativos)
     pub dir: Option<PathBuf>,
-    parts: PartCache,
+    pub(crate) parts: PartCache,
     loaded: HashMap<(PathBuf, String), Loaded>,
     proj: HashMap<Id, (u64, Proj)>,
     /// projeção das vistas de montagem fora da thread da interface (B427); `None` = tudo aqui

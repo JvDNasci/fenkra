@@ -12,6 +12,7 @@ use fenkra_conversor::dwg::VersaoDwg;
 use fenkra_core::Document;
 use fenkra_desenho::detalhar::{conferir, detalhar, CotaEntre, Detalhado, Pedido, Vista};
 use fenkra_desenho::lote::Modo;
+use fenkra_desenho::modelo_folha::{self, ModeloFolha};
 use fenkra_desenho::source::{Model, Models};
 use fenkra_desenho::{export, DimKind, Format, Source, TableKind, TitleStyle};
 use serde_json::{json, Value};
@@ -214,6 +215,10 @@ pub(crate) fn ajustar(p: &mut Pedido, args: &Value) -> Result<(), ErroApi> {
     if !args["entre"].is_null() {
         p.entre = entre(&args["entre"])?;
     }
+    if !args["campos"].is_null() {
+        let ruim = || ErroApi::argumento("`campos` é um objeto com o nome do campo do carimbo e o texto, ex.: {\"cliente\": \"Oficina\"}");
+        p.campos = args["campos"].as_object().ok_or_else(ruim)?.iter().map(|(k, v)| Ok((k.clone(), v.as_str().ok_or_else(ruim)?.to_string()))).collect::<Result<_, ErroApi>>()?;
+    }
     for (chave, campo) in [("cotas", &mut p.cotas), ("solda", &mut p.solda), ("baloes", &mut p.baloes), ("interromper", &mut p.interromper)] {
         if let Some(b) = args[chave].as_bool() {
             *campo = b;
@@ -252,6 +257,20 @@ pub(crate) fn entre(v: &Value) -> Result<Vec<CotaEntre>, ErroApi> {
             Ok(CotaEntre { de: ponto("de")?, para: ponto("para")?, tipo, vista })
         })
         .collect()
+}
+
+/// Carimbo ou folha de um DXF, DWG ou modelo de folha do programa.
+pub(crate) fn carimbo(caminho: &Path) -> Result<ModeloFolha, ErroApi> {
+    let erro = |e: String| ErroApi::novo("carimbo", e);
+    if caminho.extension().is_some_and(|e| e.eq_ignore_ascii_case(modelo_folha::EXTENSAO)) {
+        return ModeloFolha::ler(caminho).map_err(erro);
+    }
+    let mut bytes = std::fs::read(caminho).map_err(|e| erro(format!("{}: {e}", caminho.display())))?;
+    if fenkra_conversor::dwg::e_dwg(&bytes) {
+        bytes = fenkra_conversor::dwg::para_dxf(caminho).map_err(|e| erro(e.to_string()))?;
+    }
+    let nome = caminho.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    fenkra_desenho::carimbo::importar(&bytes, &nome, &Default::default()).map(|i| i.modelo).map_err(erro)
 }
 
 fn fonte_de(caminho: &Path) -> Source {
@@ -321,6 +340,7 @@ impl Folha {
             "tabelas": tabelas,
             "conferencia": { "textos": conf.textos, "sobrepostos": conf.sobrepostos, "fora_da_folha": conf.fora, "baloes_errados": conf.baloes_errados, "sem_balao": conf.sem_balao, "cotas_perdidas": conf.cotas_perdidas },
             "avisos": det.avisos,
+            "pendencias": det.pendencias,
         })
     }
 
