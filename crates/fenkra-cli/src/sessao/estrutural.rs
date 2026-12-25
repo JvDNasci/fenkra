@@ -538,6 +538,7 @@ impl Sessao {
             "perfil_que_resolve": sugestoes,
             "limites": [
                 "análise linear de barras: sem segunda ordem, sem flambagem global do pórtico, sem vibração",
+                "emenda só pela alma entra articulada; com chapas de mesa, como contínua (a rigidez da ligação não é calculada)",
                 "ligações, solda, parafusos, chumbadores e fundação não são verificados aqui",
                 "flambagem local só na compressão; na flexão, FLT só no perfil I; sem torção",
                 "não considera vento, impacto, fadiga nem carga no guarda-corpo",
@@ -687,6 +688,8 @@ impl Caso {
             let l = trib.get(o).copied().unwrap_or(0.);
             b.q = [0., 0., -(gg * (proprio + self.permanente * 1e-3 * l) + gq * self.carga * 1e-3 * l)];
         }
+        // pontas articuladas guardadas na peça e emendas só pela alma (B631)
+        fenkra_solidos::st_portico_doc::articular(&sem, &mut p, &origem);
         Ok((p, origem))
     }
 
@@ -697,9 +700,28 @@ impl Caso {
         let rs: Resultado = analisar(&els)?;
         let secoes = fenkra_solidos::st_portico_doc::secoes_aco(doc, &origem, self.fy)?;
         let ver = va::verificar(&elu, &ru, &secoes, self.fy, self.k);
+        // linhas unidas por emenda são uma viga só: a flecha é medida de apoio a apoio, senão o
+        // que a emenda desce some na corda de cada metade
+        let mut junto: HashMap<(u64, usize), (u64, usize)> = HashMap::new();
+        for (a, b, _) in fenkra_solidos::st_portico_doc::emendas(doc) {
+            let raiz = |j: &HashMap<(u64, usize), (u64, usize)>, mut k: (u64, usize)| {
+                while let Some(&x) = j.get(&k) {
+                    k = x;
+                }
+                k
+            };
+            let (ra, rb) = (raiz(&junto, (a.0 .0 .0, a.0 .1)), raiz(&junto, (b.0 .0 .0, b.0 .1)));
+            if ra != rb {
+                junto.insert(ra.max(rb), ra.min(rb));
+            }
+        }
         let mut por_linha: BTreeMap<(u64, usize), Vec<usize>> = BTreeMap::new();
         for (i, o) in origem.iter().enumerate() {
-            por_linha.entry((o.0 .0, o.1)).or_default().push(i);
+            let mut k = (o.0 .0, o.1);
+            while let Some(&x) = junto.get(&k) {
+                k = x;
+            }
+            por_linha.entry(k).or_default().push(i);
         }
         // deslocamento transversal global no ponto x de cada barra, na combinação sem majoração
         let desloc = |i: usize, e: &fenkra_solidos::st_portico::Esforcos| -> V3 {
@@ -709,21 +731,27 @@ impl Caso {
         let mut linhas = vec![];
         for ((id, linha), barras) in por_linha {
             let id = Id(id);
-            let (primeira, ultima) = (barras[0], *barras.last().expect("há barra"));
+            let primeira = barras[0];
             let vao: f64 = barras.iter().map(|i| rs.barras[*i].comprimento).sum();
             let horizontal = rs.barras[primeira].eixos[0][2].abs() < 0.3;
-            let ini = rs.barras[primeira].diagrama.first().map(|e| desloc(primeira, e)).unwrap_or_default();
-            let fim = rs.barras[ultima].diagrama.last().map(|e| desloc(ultima, e)).unwrap_or_default();
             let mut flecha = 0f64;
             if horizontal {
-                let mut x0 = 0.;
+                // cada ponto do diagrama na sua posição ao longo da viga; a corda liga os dois extremos
+                let u = rs.barras[primeira].eixos[0];
+                let mut pontos: Vec<(f64, V3)> = vec![];
                 for &i in &barras {
+                    let origem_da_barra = elu.nos[elu.barras[i].i].p;
+                    let x = rs.barras[i].eixos[0];
                     for e in &rs.barras[i].diagrama {
-                        let t = if vao > 0. { (x0 + e.x) / vao } else { 0. };
-                        let corda = soma(ini, sub(fim, ini), t);
-                        flecha = flecha.max(norma(sub(desloc(i, e), corda)));
+                        pontos.push((dot(soma(origem_da_barra, x, e.x), u), desloc(i, e)));
                     }
-                    x0 += rs.barras[i].comprimento;
+                }
+                pontos.sort_by(|a, b| a.0.total_cmp(&b.0));
+                if let (Some(&(s0, ini)), Some(&(s1, fim))) = (pontos.first(), pontos.last()) {
+                    for &(x, d) in &pontos {
+                        let t = if s1 > s0 { (x - s0) / (s1 - s0) } else { 0. };
+                        flecha = flecha.max(norma(sub(d, soma(ini, sub(fim, ini), t))));
+                    }
                 }
             }
             let max = |f: &dyn Fn(&va::Verificacao) -> f64| barras.iter().map(|i| f(&ver[*i])).fold(0., f64::max);

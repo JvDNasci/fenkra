@@ -33,3 +33,7 @@ o cordão de alguns tipos, com esforço digitado. A pessoa podia ler "barra apro
   calculado em até 33 % com parede de 4 mm e em cerca de 3 % com parede de 8 mm. O programa avisa, mas não corrige.
 - Quem monta o modelo de outro jeito (a plataforma, por exemplo) chama `st_verifica_solda::verificar` com o pórtico dele.
 - Fadiga, tensão residual, defeito de execução e solda de penetração ficam fora.
+- B627: a emenda pronta só pela alma (sem as chapas de mesa) entra como as duas pontas articuladas, no
+  pórtico guardado e na análise da linha de comando. As linhas unidas por emenda têm a flecha medida de
+  apoio a apoio. Com chapas de mesa a emenda conta como contínua; a rigidez dela não é calculada.
+
