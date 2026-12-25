@@ -96,6 +96,8 @@ mod asm_simbolos;
 mod asm_limites;
 mod asm_exibicao;
 mod st_ui;
+mod st_coletor_ui;
+mod textos_coletor;
 mod pmi_ui;
 mod pmi_smart;
 mod pmi_handles;

@@ -314,6 +314,9 @@ sequência: `chapa_dobra_sim.rs`; nesting: `nesting.rs`; DFM: `dfm*.rs`.
   cálculo; polilinha é fatiada em cantos de mais de ~11°, `Ctx::pernas_do_caminho`, o que gera N membros soltos
   quando `tube_bend` está desligado; ligado (B575), o caminho vira um tubo só com raio de dobra: limite de 5°,
   junta de dobra automática, sem encaixe de canto). Família, designação e cotas da seção (`st_painel::seletor`).
+- **Coletor (B490).** O membro com várias linhas fica um recurso só, com um nó por linha na árvore; soltar,
+  incorporar e multiedição em `st_coletor.rs` e `st_coletor_ui.rs`. Cantos, âncoras de ponta e chaves de face
+  guardam (comando, trecho) e são remapeados nas duas operações.
 - **Painel.** "Perfil" (família e cotas), "Linhas guia (esqueleto)" (caixa de curvas), "Ancoragem e orientação"
   (âncora, Rotação, Deslocamento X e Y, Prolongar início e fim), "Cantos (padrão)" (4 ícones, Folga de solda,
   Material), "Cantos com outros membros" (combo por canto, quem continua, folga, dobra de tubo), ficha do tubo.
