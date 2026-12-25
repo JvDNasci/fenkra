@@ -670,11 +670,13 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
             if melhor.as_ref().is_some_and(|(_, _, atual)| s <= *atual) {
                 break;
             }
-            for alinha in [Alinha::Centro, Alinha::CimaEsquerda, Alinha::BaixoEsquerda] {
-                let folha = trabalho.montar(m, *f, s, alinha, false);
-                if folha.coube {
-                    melhor = Some((folha, *f, s));
-                    break 'escalas;
+            for variante in trabalho.variantes(s) {
+                for alinha in [Alinha::Centro, Alinha::CimaEsquerda, Alinha::BaixoEsquerda] {
+                    let folha = trabalho.montar(m, *f, s, alinha, variante, false);
+                    if folha.coube {
+                        melhor = Some((folha, *f, s));
+                        break 'escalas;
+                    }
                 }
             }
         }
@@ -695,7 +697,7 @@ pub fn detalhar(fonte: &Source, m: &mut Models, p: &Pedido) -> Result<Detalhado,
             }
             let mut ultima = None;
             for s in escalas {
-                let folha = trabalho.montar(m, f, s, Alinha::Centro, true);
+                let folha = trabalho.montar(m, f, s, Alinha::Centro, Variante { isometrica: s, soltas_antes: false }, true);
                 let coube = folha.coube;
                 ultima = Some((folha, f, s));
                 if coube {
@@ -732,6 +734,20 @@ enum Alinha {
     BaixoEsquerda,
 }
 
+/// Como ocupar o que sobra das vistas em projeção.
+#[derive(Clone, Copy)]
+struct Variante {
+    /// escala da isométrica (pode ser a normalizada abaixo da das outras vistas)
+    isometrica: f64,
+    /// a vista solta escolhe lugar antes das tabelas, que se dividem em volta dela
+    soltas_antes: bool,
+}
+
+/// A escala normalizada logo abaixo.
+fn escala_abaixo(s: f64) -> Option<f64> {
+    ESCALAS_AUTO.iter().copied().find(|e| *e < s - 1e-9)
+}
+
 /// Vista que não se alinha com as outras: vai para qualquer lugar livre.
 fn solta(v: Vista) -> bool {
     matches!(v, Vista::Isometrica | Vista::Planificada)
@@ -754,6 +770,25 @@ struct Folha {
 }
 
 impl Trabalho<'_> {
+    /// A isométrica pode sair uma escala abaixo só quando há projeções para ganhar com isso e a
+    /// escala não foi pedida.
+    fn pode_reduzir_isometrica(&self) -> bool {
+        self.pedido.escala.is_none() && self.medidas.iter().any(|x| x.vista == Vista::Isometrica) && self.medidas.iter().any(|x| !solta(x.vista))
+    }
+
+    /// Da preferida (tudo na mesma escala, tabelas primeiro) para as que apertam mais.
+    fn variantes(&self, escala: f64) -> Vec<Variante> {
+        let mut isometricas = vec![escala];
+        if self.pode_reduzir_isometrica() {
+            isometricas.extend(escala_abaixo(escala));
+        }
+        let trocar_ordem = !self.tabelas.is_empty() && self.medidas.iter().any(|x| solta(x.vista));
+        isometricas
+            .into_iter()
+            .flat_map(|isometrica| [false, true].into_iter().filter(move |antes| !antes || trocar_ordem).map(move |soltas_antes| Variante { isometrica, soltas_antes }))
+            .collect()
+    }
+
     /// Escalas a tentar, da maior para a menor; a pedida é a única.
     fn escalas(&self, formato: Format) -> Vec<f64> {
         let p = self.pedido;
@@ -770,7 +805,9 @@ impl Trabalho<'_> {
             .filter(|s| !(comprida && *s > 1.))
             .filter(|s| {
                 std::iter::once(&alinhadas[..]).chain(soltas.chunks(1)).all(|x| {
-                    let g = Grade::nova(x, *s, self.anotada, p.interromper);
+                    let so_isometrica = x.iter().all(|m| m.vista == Vista::Isometrica);
+                    let s = if so_isometrica && self.pode_reduzir_isometrica() { escala_abaixo(*s).unwrap_or(*s) } else { *s };
+                    let g = Grade::nova(x, s, self.anotada, p.interromper);
                     g.largura() <= b[0] - a[0] && g.altura() <= b[1] - a[1]
                 })
             })
@@ -779,7 +816,7 @@ impl Trabalho<'_> {
 
     /// Folha completa num formato e numa escala. As vistas entram numa grade folgada, ganham cotas e
     /// anotações e só então são arrumadas pelo tamanho que de fato ocupam.
-    fn montar(&self, m: &mut Models, formato: Format, escala: f64, alinha: Alinha, continuar: bool) -> Folha {
+    fn montar(&self, m: &mut Models, formato: Format, escala: f64, alinha: Alinha, variante: Variante, continuar: bool) -> Folha {
         let (p, fonte) = (self.pedido, self.fonte);
         let mut avisos = vec![];
         let mut d = self.base.clone();
@@ -824,7 +861,7 @@ impl Trabalho<'_> {
                 }
                 id
             } else {
-                d.add_view(folha, fonte.clone(), tipo, pos, escala)
+                d.add_view(folha, fonte.clone(), tipo, pos, if med.vista == Vista::Isometrica { variante.isometrica } else { escala })
             };
             if let Some(q) = med.vao.filter(|_| p.interromper).and_then(|v| crate::vistas::quebra_no_vao(v, escala)) {
                 if let Some(v) = d.views.iter_mut().find(|v| v.id == id) {
@@ -861,10 +898,10 @@ impl Trabalho<'_> {
         soltar_textos(&mut d, m);
         let anotada = self.anotada.and_then(|v| ids.iter().find(|x| x.0 == v));
         // se já não cabe só com as cotas, nem procura lugar para balões e soldas
-        if !continuar && !compor(&mut d.clone(), m, &ids, self.anotada, alinha, livre, true) {
+        if !continuar && !compor(&mut d.clone(), m, &ids, self.anotada, alinha, livre, true, variante.soltas_antes) {
             return Folha { desenho: d, avisos, coube: false };
         }
-        compor(&mut d, m, &ids, self.anotada, alinha, livre, false);
+        compor(&mut d, m, &ids, self.anotada, alinha, livre, false, false);
         if let Some((_, id)) = anotada {
             // a anotada primeiro; as outras servem para o que ela esconde
             let todas: Vec<Id> = std::iter::once(*id).chain(ids.iter().map(|x| x.1).filter(|x| x != id)).collect();
@@ -889,14 +926,15 @@ impl Trabalho<'_> {
             let coube = coube && falta.is_empty();
             return Folha { desenho: d, avisos, coube };
         }
-        let coube = compor(&mut d, m, &ids, None, alinha, livre, true);
+        let coube = compor(&mut d, m, &ids, None, alinha, livre, true, variante.soltas_antes);
         Folha { desenho: d, avisos, coube }
     }
 }
 
 /// Arruma a folha principal: vistas alinhadas, tabelas (com `tabelas`) e vistas soltas no que sobra.
 /// Devolve se tudo coube sem se cruzar.
-fn compor(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], reservar: Option<Vista>, alinha: Alinha, area: (V2, V2), tabelas: bool) -> bool {
+#[allow(clippy::too_many_arguments)]
+fn compor(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], reservar: Option<Vista>, alinha: Alinha, area: (V2, V2), tabelas: bool, soltas_antes: bool) -> bool {
     let folha = d.sheets[0].id;
     let (soltas, mut alinhadas): (Vec<(Vista, Id)>, Vec<(Vista, Id)>) = ids.iter().copied().partition(|x| solta(x.0));
     let mut soltas = soltas;
@@ -914,7 +952,7 @@ fn compor(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], reservar: Option
         let topo = fixos.iter().map(|x| x.hi[1] + arranjo::VAO).fold(area.0[1], f64::max);
         coube = arrumar(d, m, &alinhadas, reservar, alinha, ([area.0[0], topo], area.1)) && !sobre_fixos(d, m, &alinhadas, &fixos);
     }
-    if tabelas {
+    if tabelas && !soltas_antes {
         coube &= arranjo::colocar_tabelas(m, d, folha).is_empty();
     }
     let area_solta = arranjo::area_das_tabelas(d, &d.sheets[0]);
@@ -929,13 +967,18 @@ fn compor(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], reservar: Option
         let grupo: Vec<&arranjo::Bloco> = ocupado.iter().filter(|b| b.tipo == arranjo::Tipo::Vista).collect();
         let n = grupo.len().max(1) as f64;
         let meio = grupo.iter().fold([0., 0.], |a, b| [a[0] + (b.lo[0] + b.hi[0]) / 2. / n, a[1] + (b.lo[1] + b.hi[1]) / 2. / n]);
-        if tabelas {
+        if tabelas && !soltas_antes {
             ocupado.extend(arranjo::das_tabelas(d, m, folha, &[]));
         }
-        match arranjo::lugar(area_solta, &ocupado, w, h, |p| (-(p[0] + w / 2. - meio[0]).hypot(p[1] - h / 2. - meio[1]), 0.)) {
+        // antes das tabelas: embaixo e à direita, deixando o alto para elas; senão junto do grupo
+        let nota = |p: V2| if soltas_antes { (-p[1], p[0]) } else { (-(p[0] + w / 2. - meio[0]).hypot(p[1] - h / 2. - meio[1]), 0.) };
+        match arranjo::lugar(area_solta, &ocupado, w, h, nota) {
             Some(p) => mover(d, *id, [p[0] - lo[0], p[1] - h - lo[1]]),
             None => coube = false,
         }
+    }
+    if tabelas && soltas_antes {
+        coube &= arranjo::colocar_tabelas(m, d, folha).is_empty();
     }
     coube
 }
@@ -973,7 +1016,7 @@ fn distribuir(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], area: (V2, V
     for x in ids {
         let mut junto = grupos.last().cloned().unwrap_or_default();
         junto.push(*x);
-        if junto.len() == 1 || compor(&mut d.clone(), m, &junto, None, Alinha::Centro, area, false) {
+        if junto.len() == 1 || compor(&mut d.clone(), m, &junto, None, Alinha::Centro, area, false, false) {
             if let Some(g) = grupos.last_mut() {
                 *g = junto;
             }
@@ -995,7 +1038,7 @@ fn distribuir(d: &mut Drawing, m: &mut Models, ids: &[(Vista, Id)], area: (V2, V
                 }
             }
         }
-        coube &= if i == 0 { compor(d, m, g, None, Alinha::Centro, area, false) } else { arrumar(d, m, g, None, Alinha::Centro, area) };
+        coube &= if i == 0 { compor(d, m, g, None, Alinha::Centro, area, false, false) } else { arrumar(d, m, g, None, Alinha::Centro, area) };
     }
     coube
 }
