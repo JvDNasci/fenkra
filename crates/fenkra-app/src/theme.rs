@@ -593,15 +593,18 @@ pub fn bands() -> Option<(Color32, Color32, Color32)> {
 }
 
 /// Miniatura do tema (para escolher): faixa da barra, painel, destaque e viewport.
-pub fn swatch(ui: &mut egui::Ui, def: &ThemeDef, selected: bool) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(egui::vec2(132., 76.), egui::Sense::click());
+pub fn swatch_tam(ui: &mut egui::Ui, def: &ThemeDef, selected: bool, tam: egui::Vec2) -> egui::Response {
+    let (r, resp) = ui.allocate_exact_size(tam, egui::Sense::click());
+    // o nome é anunciado mesmo sendo pintado
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, selected, crate::i18n::tr(&def.name)));
+    let k = (tam.y / 76.).min(1.);
     // B321: anel de foco quando o Tab chega aqui
     let resp = crate::teclado::anel(ui, resp);
     let p = ui.painter();
     let hover = resp.hovered();
     p.rect_filled(r, 8., c(def.panel));
     // viewport em degradê
-    let vp = egui::Rect::from_min_max(r.min + egui::vec2(34., 18.), r.max - egui::vec2(6., 18.));
+    let vp = egui::Rect::from_min_max(r.min + egui::vec2(34. * k, 18. * k), r.max - egui::vec2(6. * k, 18.));
     let mut mesh = egui::Mesh::default();
     mesh.colored_vertex(vp.left_top(), c(def.bg_top));
     mesh.colored_vertex(vp.right_top(), c(def.bg_top));
@@ -616,7 +619,7 @@ pub fn swatch(ui: &mut egui::Ui, def: &ThemeDef, selected: bool) -> egui::Respon
         p.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(8. + i as f32 * 12., 6.), egui::vec2(7., 6.)), 1.5, c(def.accent));
     }
     for i in 0..4 {
-        p.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(6., 22. + i as f32 * 9.), egui::vec2(22., 4.)), 1., mix(def.panel, def.text, 0.4));
+        p.rect_filled(egui::Rect::from_min_size(r.min + egui::vec2(6. * k, (22. + i as f32 * 9.) * k), egui::vec2(22. * k, 4. * k)), 1., mix(def.panel, def.text, 0.4));
     }
     // o título em linha de cota aparece também na amostra
     if let Some(m) = def.titulo_cota {
@@ -625,9 +628,12 @@ pub fn swatch(ui: &mut egui::Ui, def: &ThemeDef, selected: bool) -> egui::Respon
     }
     // peça na viewport
     let cc = vp.center();
-    p.circle_filled(cc, 9., c(def.peca.unwrap_or(PECA_PADRAO)));
-    p.circle_stroke(cc, 9., Stroke::new(1., c(def.aresta.unwrap_or([20, 22, 26]))));
-    p.text(egui::pos2(r.center().x, r.bottom() - 9.), egui::Align2::CENTER_CENTER, crate::i18n::tr(&def.name), egui::FontId::proportional(10.5), c(def.text));
+    p.circle_filled(cc, 9. * k, c(def.peca.unwrap_or(PECA_PADRAO)));
+    p.circle_stroke(cc, 9. * k, Stroke::new(1., c(def.aresta.unwrap_or([20, 22, 26]))));
+    let mut job = egui::text::LayoutJob::simple_singleline(crate::i18n::tr(&def.name).to_string(), egui::FontId::proportional(10.), c(def.text));
+    job.wrap = egui::text::TextWrapping::truncate_at_width(tam.x - 4.);
+    let g = p.layout_job(job);
+    p.galley(egui::pos2(r.center().x - g.size().x / 2., r.bottom() - 9. - g.size().y / 2.), g, c(def.text));
     let stroke = if selected { Stroke::new(2.5, c(def.accent)) } else if hover { Stroke::new(1.5, mix(def.panel, def.accent, 0.6)) } else { Stroke::new(1., mix(def.panel, def.text, 0.2)) };
     p.rect_stroke(r, 8., stroke, egui::StrokeKind::Inside);
     resp

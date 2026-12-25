@@ -254,6 +254,7 @@ def desenhos():
     ic("macro", B=PAGINA() + "M16 22h8M16 29h6", R=Z((24, 25), (24, 39), (36, 32)))
     ic("idioma", B=C(24, 24, 18), R=E(24, 24, 8, 18) + "M6 24h36")
     ic("navegacao", B=C(24, 24, 8), R=SA(24, 24, 17, 200, 340) + SA(24, 24, 17, 20, 160))
+    ic("atalhos", B=Q(4, 12, 40, 24) + "M14 30h20", R=Q(10, 17, 6, 6) + Q(21, 17, 6, 6) + Q(32, 17, 6, 6))
     ic("aparencia", B=CUBO(20, 13, 13, 6.5, 13), R="M36 6c-4 6-6 8-6 11a6 6 0 0 0 12 0c0-3-2-5-6-11z")
     ic("filtro", B="M6 9h36L30 24H18z", R="M18 24v13l12 5V24")
     ic("estilo", B=CUBO(), R=L((24, 26), (32, 22)) + L((24, 33), (40, 25)) + L((24, 40), (40, 32)))
@@ -540,7 +541,7 @@ ic("furo_escareado", B="M6 10h3M39 10h3M6 10v30h13M42 10v30H29", R="M9 10l10 14v
 ic("furo_contrafurado", B="M6 10h8M34 10h8M6 10v30h13M42 10v30H29", R="M14 10v10l5 16v4M34 10v10l-5 16v4", fb="M6 10h8v10l5 16v4H6zM42 10h-8v10l-5 16v4h13z", fr="M14 10h20v10l-5 16H19l-5-16z")
 ic("furo_roscado", B="M6 10h10M32 10h10M6 38h10M32 38h10M6 10v28M42 10v28", R=DENTES(16, 10, 38, 6, 8) + DENTES(32, 10, 38, -6, 8), b="M24 4v40", fb=Q(6, 10, 10, 28) + Q(32, 10, 10, 28), fr="")
 
-SO_INTERFACE = {"sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob", "importar_arquivo", "asm_catalogo", "arvore_zoom_mais", "arvore_zoom_menos", "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais", "exportar_arquivo", "liberar_revisao", "onde_usado", "comparar", "estado_sem_revisao", "estado_liberada", "estado_editado", "estado_leitura", "estado_conflito", "forma", "forma_caixa", "forma_esfera", "forma_cilindro", "forma_plano", "forma_anel", "forma_extrudar", "forma_laco", "forma_aresta", "forma_borda", "forma_tangencia", "forma_simetria", "forma_converter", "des_cota_inteligente", "curso", "mapa_macro", "perfil_fluxo", "an_conexao", "an_desvio", "an_pente", "sup_regrada", "st_solda", "conversao_lote", "formatos_suportados", "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete"}
+SO_INTERFACE = {"atalhos", "sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob", "importar_arquivo", "asm_catalogo", "arvore_zoom_mais", "arvore_zoom_menos", "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais", "exportar_arquivo", "liberar_revisao", "onde_usado", "comparar", "estado_sem_revisao", "estado_liberada", "estado_editado", "estado_leitura", "estado_conflito", "forma", "forma_caixa", "forma_esfera", "forma_cilindro", "forma_plano", "forma_anel", "forma_extrudar", "forma_laco", "forma_aresta", "forma_borda", "forma_tangencia", "forma_simetria", "forma_converter", "des_cota_inteligente", "curso", "mapa_macro", "perfil_fluxo", "an_conexao", "an_desvio", "an_pente", "sup_regrada", "st_solda", "conversao_lote", "formatos_suportados", "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete"}
 
 SO_INTERFACE |= {"filete_assimetrico"}
 SO_INTERFACE |= {"an_inclinacao", "an_isofotas", "an_dfm"}

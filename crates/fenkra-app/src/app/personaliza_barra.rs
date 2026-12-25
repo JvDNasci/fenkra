@@ -16,7 +16,8 @@ impl App {
         egui::Panel::right("barra_personaliza").resizable(false).exact_size(250.).frame(egui::Frame::new().fill(fundo).inner_margin(egui::Margin::symmetric(8, 6))).show(root, |ui| {
             let cor = crate::theme::accent(ui.visuals());
             ui.label(RichText::new(tr("Personalizando a barra")).strong().color(cor));
-            ui.horizontal(|ui| {
+            // quebra a linha: numa só, os botões passavam dos 250 px e o painel saía cortado
+            ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("✔ Concluir")).clicked() {
                     self.personaliza.na_barra = false;
                     self.settings.save();

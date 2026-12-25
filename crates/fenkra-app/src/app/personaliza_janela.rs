@@ -4,6 +4,7 @@
 //! desfazer da personalização, os perfis e a lista de um grupo, que o modo "na barra" reaproveita.
 
 use super::*;
+use crate::ajuste_ui as ui_a;
 use crate::barras_layout::ChaveBarra;
 use crate::i18n::tr;
 use crate::personaliza::{self, sem_acento, Historico, IdAba, ModoAba, Retrato};
@@ -95,9 +96,23 @@ fn sobre(ui: &egui::Ui, r: Rect) -> Option<egui::Pos2> {
 }
 
 fn titulo(ui: &mut egui::Ui, t: &str) {
-    ui.add_space(4.);
-    let cor = ui.visuals().weak_text_color();
-    ui.label(RichText::new(tr(t)).small().strong().color(cor));
+    ui.add_space(6.);
+    let cor = ui_a::cores(ui).fraco;
+    ui.label(RichText::new(tr(t)).size(12.).strong().color(cor));
+    ui.add_space(2.);
+}
+
+/// Uma coluna da janela, em cartão do tema.
+fn cartao(ui: &mut egui::Ui, largura: f32, altura: f32, conteudo: impl FnOnce(&mut egui::Ui)) {
+    let c = ui_a::cores(ui);
+    let dentro = vec2(largura - 18., altura - 18.);
+    egui::Frame::new().fill(c.cartao).stroke(c.traco()).corner_radius(c.raio_cartao()).inner_margin(8).show(ui, |ui| {
+        ui.allocate_ui_with_layout(dentro, egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_min_size(dentro);
+            ui.set_max_width(dentro.x);
+            conteudo(ui);
+        });
+    });
 }
 
 impl App {
@@ -186,7 +201,7 @@ impl App {
                 let (icone, nome) = nome_e_icone(k, &todos);
                 let oculto = self.settings.oculto(k);
                 let id = egui::Id::unique(("linha_cmd", format!("{b:?}"), k.as_str()));
-                let resp = linha(ui, id, false, 26., |ui| {
+                let resp = linha(ui, id, false, 30., |ui| {
                     ui.label(RichText::new("⠿").weak());
                     let img = egui::Image::new(crate::icons::get(icone)).fit_to_exact_size(vec2(18., 18.));
                     ui.add(if oculto { img.tint(egui::Color32::from_white_alpha(90)) } else { img });
@@ -244,8 +259,10 @@ impl App {
                 }
                 resp.on_hover_cursor(egui::CursorIcon::Grab);
             }
-            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if chaves.is_empty() { 30. } else { 8. }), Sense::hover());
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), if chaves.is_empty() { 72. } else { 8. }), Sense::hover());
             if chaves.is_empty() {
+                let c = ui_a::cores(ui);
+                ui.painter().rect(r.shrink(2.), c.raio_cartao(), c.controle, Stroke::new(1.5, c.destaque), egui::StrokeKind::Inside);
                 ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, tr("Vazio: arraste comandos para cá."), egui::FontId::proportional(11.5), ui.visuals().weak_text_color());
             }
         });
@@ -309,41 +326,30 @@ impl App {
         self.personaliza.grupo = grupo.clone();
         let mut open = true;
         let tela = ctx.content_rect();
-        let largura = (tela.width() - 320.).clamp(760., 920.);
+        let largura = (tela.width() - 200.).clamp(760., 1060.);
         let altura = (tela.height() - 190.).clamp(320., 540.);
-        egui::Window::new(tr("Personalizar")).id(egui::Id::unique("janela_personalizar")).open(&mut open).collapsible(false).resizable(false).default_pos(pos2(tela.left() + 24., tela.top() + 56.)).show(ctx, |ui| {
+        egui::Window::new(tr("Personalizar")).id(egui::Id::unique("janela_personalizar")).open(&mut open).collapsible(false).resizable(false).default_pos(pos2((tela.center().x - largura / 2. - 8.).max(tela.left() + 8.), self.area_util.top().max(tela.top() + 40.) + 4.)).show(ctx, |ui| {
             ui.set_width(largura);
             self.cabecalho_personalizar(ui, &aba);
             ui.separator();
-            let (e, d) = (210., 260.);
-            let m = largura - e - d - 34.;
+            let (e, d) = (230., 310.);
+            let m = largura - e - d - 16.;
             ui.horizontal_top(|ui| {
-                // sem isto os separadores verticais tomam a altura da tela: a janela estoura e anda sozinha
+                // sem isto as colunas tomam a altura da tela: a janela estoura e anda sozinha
                 ui.set_max_height(altura);
-                ui.allocate_ui_with_layout(vec2(e, altura), egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.set_min_size(vec2(e, altura));
-                    ui.set_max_width(e);
+                ui.spacing_mut().item_spacing.x = 8.;
+                cartao(ui, e, altura, |ui| {
                     egui::ScrollArea::vertical().id_salt("pers_esq").auto_shrink([false, false]).show(ui, |ui| self.coluna_das_abas(ui, &aba, &grupos));
                 });
-                ui.separator();
-                ui.allocate_ui_with_layout(vec2(m, altura), egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.set_min_size(vec2(m, altura));
-                    ui.set_max_width(m);
+                cartao(ui, m, altura, |ui| {
                     egui::ScrollArea::vertical().id_salt("pers_meio").auto_shrink([false, false]).show(ui, |ui| self.coluna_do_grupo(ui, &aba, grupo.as_ref()));
                 });
-                ui.separator();
-                ui.allocate_ui_with_layout(vec2(d, altura), egui::Layout::top_down(egui::Align::Min), |ui| {
-                    ui.set_min_size(vec2(d, altura));
-                    ui.set_max_width(d);
-                    self.coluna_da_busca(ui, grupo.as_ref());
-                });
+                cartao(ui, d, altura, |ui| self.coluna_da_busca(ui, grupo.as_ref()));
             });
             ui.separator();
             ui.horizontal(|ui| {
-                ui.label(RichText::new(tr("Abas do topo:")).small());
-                for (modo, rotulo) in [(ModoAba::Icone, "Só ícone"), (ModoAba::IconeNome, "Ícone com nome"), (ModoAba::Nome, "Só nome")] {
-                    ui.selectable_value(&mut self.settings.custom.abas.modo, modo, tr(rotulo));
-                }
+                ui.label(tr("Abas do topo:"));
+                ui_a::segmentado(ui, &mut self.settings.custom.abas.modo, &[(ModoAba::Icone, tr("Só ícone")), (ModoAba::IconeNome, tr("Ícone com nome")), (ModoAba::Nome, tr("Só nome"))], 360.);
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.label(RichText::new(tr("Grava sozinho. A barra atrás é a prévia.")).small().weak());
                 });
@@ -372,10 +378,10 @@ impl App {
             }
             ui.menu_button(tr("Perfis ▾"), |ui| self.menu_de_perfis(ui));
             ui.separator();
-            if ui.add_enabled(self.personaliza.hist.pode_desfazer(), egui::Button::new(tr("↩ Desfazer"))).on_hover_text("Ctrl+Z").clicked() {
+            if ui.add_enabled_ui(self.personaliza.hist.pode_desfazer(), |ui| ui_a::botao(ui, tr("↩ Desfazer"), false)).inner.on_hover_text("Ctrl+Z").clicked() {
                 self.desfazer_personalizacao(ui.ctx(), false);
             }
-            if ui.add_enabled(self.personaliza.hist.pode_refazer(), egui::Button::new(tr("↪ Refazer"))).on_hover_text("Ctrl+Shift+Z").clicked() {
+            if ui.add_enabled_ui(self.personaliza.hist.pode_refazer(), |ui| ui_a::botao(ui, tr("↪ Refazer"), false)).inner.on_hover_text("Ctrl+Shift+Z").clicked() {
                 self.desfazer_personalizacao(ui.ctx(), true);
             }
             ui.separator();
@@ -404,14 +410,12 @@ impl App {
             ui.horizontal(|ui| {
                 let cor = ui.visuals().warn_fg_color;
                 ui.label(RichText::new(tr("Voltar abas, grupos, comandos e barras ao padrão? Suas abas e caixas continuam.")).color(cor));
-                // estilo: botão principal preenchido; cancelar em contorno
-                let v = ui.visuals().clone();
-                if ui.add(egui::Button::new(RichText::new(tr("Restaurar tudo")).color(v.panel_fill)).fill(crate::theme::accent(&v))).clicked() {
+                if ui_a::botao(ui, tr("Restaurar tudo"), true).clicked() {
                     self.settings.restaurar_personalizacao();
                     crate::barras_layout::esquecer_tamanhos(ui.ctx());
                     self.personaliza.confirmar_tudo = false;
                 }
-                if ui.button(tr("Cancelar")).clicked() {
+                if ui_a::botao(ui, tr("Cancelar"), false).clicked() {
                     self.personaliza.confirmar_tudo = false;
                 }
             });
@@ -453,7 +457,7 @@ impl App {
             ui.close();
         }
         ui.separator();
-        if ui.button(tr("📤 Exportar perfil…")).clicked() {
+        if ui.button(tr("Exportar perfil…")).clicked() {
             let arquivo = format!("{}.json", self.settings.perfil_em_uso());
             if let Some(p) = crate::dialogo_dono::novo().set_file_name(&arquivo).add_filter("Perfil Fenkra", &["json"]).save_file() {
                 self.personaliza.aviso = match std::fs::write(&p, self.settings.exportar_perfil_atual()) {
@@ -463,7 +467,7 @@ impl App {
             }
             ui.close();
         }
-        if ui.button(tr("📥 Importar perfil…")).clicked() {
+        if ui.button(tr("Importar perfil…")).clicked() {
             if let Some(p) = crate::dialogo_dono::novo().add_filter("Perfil Fenkra", &["json"]).pick_file() {
                 let nome = p.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| tr("Novo perfil").to_string());
                 match std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| self.settings.importar_como_perfil(&nome, &t)) {
@@ -488,7 +492,7 @@ impl App {
             let mut visivel = visiveis.contains(&id);
             let marcada = !self.personaliza.sketch && id == *aba;
             let mut mudou = false;
-            let r = linha(ui, egui::Id::unique(("pers_aba", &nome, matches!(id, IdAba::Minha(_)))), marcada, 24., |ui| {
+            let r = linha(ui, egui::Id::unique(("pers_aba", &nome, matches!(id, IdAba::Minha(_)))), marcada, 30., |ui| {
                 mudou = ui.add_enabled(!visivel || visiveis.len() > 1, egui::Checkbox::without_text(&mut visivel)).on_hover_text(tr("Aparece na barra do topo")).changed();
                 ui.add(egui::Image::new(crate::icons::get(&icone)).fit_to_exact_size(vec2(18., 18.)));
                 ui.add(egui::Label::new(&nome).truncate());
@@ -524,23 +528,22 @@ impl App {
                 }
             }
         }
-        if ui.button(tr("+ Nova aba")).clicked() {
+        if ui_a::botao(ui, tr("+ Nova aba"), false).clicked() {
             self.nova_aba();
         }
         titulo(ui, "GRUPOS");
         ui.horizontal(|ui| {
-            for (s, rotulo) in [(false, "Da aba"), (true, "Do sketch")] {
-                if ui.selectable_label(self.personaliza.sketch == s, tr(rotulo)).clicked() {
-                    self.personaliza.sketch = s;
-                    self.personaliza.grupo = None;
-                }
+            let mut s = self.personaliza.sketch;
+            if ui_a::segmentado(ui, &mut s, &[(false, tr("Da aba")), (true, tr("Do sketch"))], ui.available_width()) {
+                self.personaliza.sketch = s;
+                self.personaliza.grupo = None;
             }
         });
         for g in grupos {
             let nome = self.settings.nome_da_chave(g);
             let caixa = matches!(g, ChaveBarra::Minha(_));
             let marcada = self.personaliza.grupo.as_ref() == Some(g);
-            let r = linha(ui, egui::Id::unique(("pers_grupo", format!("{g:?}"))), marcada, 22., |ui| {
+            let r = linha(ui, egui::Id::unique(("pers_grupo", format!("{g:?}"))), marcada, 28., |ui| {
                 if caixa {
                     let cor = crate::theme::accent(ui.visuals());
                     ui.label(RichText::new("★").small().color(cor));
@@ -552,7 +555,7 @@ impl App {
             }
             self.soltar_no_grupo(ui, r.rect, g);
         }
-        if ui.button(tr("+ Novo grupo")).clicked() {
+        if ui_a::botao(ui, tr("+ Novo grupo"), true).clicked() {
             let sketch = self.personaliza.sketch;
             let n = self.settings.criar_caixa(tr("Meu grupo"), sketch);
             if let (false, IdAba::Minha(a)) = (sketch, aba) {
@@ -577,7 +580,8 @@ impl App {
                 }
             });
             ui.horizontal_wrapped(|ui| {
-                ui.spacing_mut().item_spacing = vec2(2., 2.);
+                ui.spacing_mut().item_spacing = vec2(4., 4.);
+                ui.spacing_mut().button_padding = vec2(6., 6.);
                 for i in ICONES_DE_ABA {
                     let img = egui::Image::new(crate::icons::get(i)).fit_to_exact_size(vec2(18., 18.));
                     if ui.add(egui::Button::image(img).selected(m.icone == i)).clicked() {
@@ -617,7 +621,7 @@ impl App {
                     }
                     self.settings.ativar_aba(&IdAba::Minha(nome.into()));
                 }
-                if ui.button(tr("Apagar aba")).clicked() {
+                if ui_a::botao(ui, tr("Apagar aba"), false).clicked() {
                     self.settings.apagar_aba(nome);
                     self.personaliza.aba = None;
                 }
@@ -646,10 +650,10 @@ impl App {
                 }
             }
             if let ChaveBarra::Minha(x) = g {
-                if ui.button(tr("Apagar grupo")).clicked() {
+                if ui_a::botao(ui, tr("Apagar grupo"), false).clicked() {
                     self.settings.apagar_caixa(x);
                 }
-            } else if ui.button(tr("Restaurar grupo")).clicked() {
+            } else if ui_a::botao(ui, tr("Restaurar grupo"), false).clicked() {
                 self.settings.restaurar_grupo(g);
             }
         });
@@ -660,7 +664,8 @@ impl App {
 
     fn coluna_da_busca(&mut self, ui: &mut egui::Ui, grupo: Option<&ChaveBarra>) {
         titulo(ui, "TODOS OS COMANDOS");
-        let r = ui.add(egui::TextEdit::singleline(&mut self.personaliza.busca).id(egui::Id::unique("pers_busca_campo")).hint_text(tr("Buscar comando")).desired_width(f32::INFINITY));
+        let largura = ui.available_width();
+        let r = ui_a::busca(ui, egui::Id::unique("pers_busca_campo"), &mut self.personaliza.busca, tr("Buscar comando"), largura);
         let busca = sem_acento(&self.personaliza.busca);
         let todos = all_entries();
         let achados: Vec<&Entry> = todos.iter().filter(|e| busca.is_empty() || sem_acento(tr(entry_title(e).1)).contains(&busca)).collect();
@@ -673,17 +678,17 @@ impl App {
             ui.label(RichText::new(format!("{} {}", tr("Arraste ou use + para pôr em:"), self.settings.nome_da_chave(g))).weak().small());
         }
         let no_grupo = grupo.map(|g| personaliza::chaves(&self.settings, g)).unwrap_or_default();
-        egui::ScrollArea::vertical().id_salt("pers_dir").auto_shrink([false, false]).show_rows(ui, 24., achados.len(), |ui, faixa| {
+        egui::ScrollArea::vertical().id_salt("pers_dir").auto_shrink([false, false]).show_rows(ui, 30., achados.len(), |ui, faixa| {
             ui.spacing_mut().item_spacing.y = 0.;
             for e in &achados[faixa] {
                 let k = entry_key(e);
                 let (icone, frase) = entry_title(e);
                 let ja = no_grupo.contains(&k);
                 let mut por = false;
-                let resp = linha(ui, egui::Id::unique(("pers_busca", k.as_str())), false, 24., |ui| {
+                let resp = linha(ui, egui::Id::unique(("pers_busca", k.as_str())), false, 30., |ui| {
                     ui.add(egui::Image::new(crate::icons::get(icone)).fit_to_exact_size(vec2(18., 18.)));
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        por = ui.add_enabled(grupo.is_some() && !ja, egui::Button::new("+").small()).clicked();
+                        por = ui.add_enabled(grupo.is_some() && !ja, egui::Button::new(RichText::new("+").size(15.)).min_size(vec2(26., 24.))).clicked();
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             let t = RichText::new(tr(frase));
                             ui.add(egui::Label::new(if ja { t.weak() } else { t }).truncate());

@@ -148,7 +148,7 @@ macro_rules! modelos {
 
 // Lista gerada a partir de assets/icons2 (scripts/gerar_icones2.py).
 modelos!(
-    "menu", "origem", "banc_solidos", "banc_superficies", "banc_montagem", "banc_chapa", "banc_estrutural", "banc_desenho", "cena", "pincel_aparencia",
+    "atalhos", "menu", "origem", "banc_solidos", "banc_superficies", "banc_montagem", "banc_chapa", "banc_estrutural", "banc_desenho", "cena", "pincel_aparencia",
     "custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "asm_conjunto", "asm_regras_cor", "pmi_captura", "pmi_captura_modelo", "banc_simulacao", "sim_estudo",
     "sim_fixar", "sim_forca", "sim_pressao", "sim_peso", "sim_calcular", "sim_resultado", "esc_estudo", "esc_calcular", "esc_resultado",
     "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete",

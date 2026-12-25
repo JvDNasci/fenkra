@@ -314,56 +314,6 @@ impl Mouse3d {
     }
 }
 
-/// Seção das configurações: liga, sensibilidade, inversão por eixo, eixo dominante e botões.
-pub fn painel(ui: &mut eframe::egui::Ui, c: &mut Mouse3dConfig) {
-    use crate::i18n::tr;
-    ui.label(eframe::egui::RichText::new(tr("Mouse 3D")).strong());
-    ui.checkbox(&mut c.ativo, tr("usar mouse 3D quando houver um")).on_hover_text(tr("Sem aparelho conectado nada muda. Funciona pelo HID do sistema, sem o driver do fabricante."));
-    if !c.ativo {
-        return;
-    }
-    ui.add(crate::ui_ext::slider(&mut c.sens_translacao, 0.1..=4.0).text(tr("sensibilidade do movimento"))).on_hover_text(tr("Quanto a vista anda para a mesma força no aparelho."));
-    ui.add(crate::ui_ext::slider(&mut c.sens_rotacao, 0.1..=4.0).text(tr("sensibilidade da rotação"))).on_hover_text(tr("Quanto a vista gira para a mesma inclinação do aparelho."));
-    ui.add(crate::ui_ext::slider(&mut c.zona_morta, 0.0..=0.5).text(tr("zona morta"))).on_hover_text(tr("Parte do curso ignorada em torno do repouso, para a vista não escorregar sozinha."));
-    ui.checkbox(&mut c.eixo_dominante, tr("só o eixo dominante")).on_hover_text(tr("Só o eixo mais forte age de cada vez, para aproximar sem girar."));
-    ui.horizontal_wrapped(|ui| {
-        for (i, nome) in NOMES_EIXOS.iter().enumerate() {
-            ui.checkbox(&mut c.inverter[i], format!("{} {}", tr("inverter"), tr(nome)));
-        }
-    });
-    ui.checkbox(&mut c.mover_peca, tr("na montagem, mover a peça escolhida")).on_hover_text(tr("Com uma peça escolhida na montagem, o aparelho move e gira a peça; sem peça escolhida, move a vista."));
-    let todos = crate::ajuda_cmd::comandos();
-    for n in 0..c.botoes.len().max(2) {
-        if c.botoes.len() <= n {
-            c.botoes.resize(n + 1, Acao::Nenhuma);
-        }
-        if c.comandos.len() <= n {
-            c.comandos.resize(n + 1, String::new());
-        }
-        let atual = c.botoes[n];
-        let cmd = todos.iter().find(|i| i.icon == c.comandos[n]);
-        let rotulo = match cmd {
-            Some(i) => format!("{}: {}", tr("comando"), tr(i.name)),
-            None => tr(atual.nome()).to_string(),
-        };
-        eframe::egui::ComboBox::from_label(format!("{} {}", tr("botão"), n + 1)).selected_text(rotulo).height(320.).show_ui(ui, |ui| {
-            for a in Acao::TODAS {
-                if ui.selectable_label(cmd.is_none() && atual == a, tr(a.nome())).clicked() {
-                    c.botoes[n] = a;
-                    c.comandos[n].clear();
-                }
-            }
-            ui.separator();
-            ui.label(eframe::egui::RichText::new(tr("Comandos")).weak());
-            for i in &todos {
-                if ui.selectable_label(c.comandos[n] == i.icon, tr(i.name)).on_hover_text(tr(i.brief)).clicked() {
-                    c.comandos[n] = i.icon.to_string();
-                }
-            }
-        }).response.on_hover_text(tr("Ação de vista ou qualquer comando da busca (Ctrl+K)."));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
