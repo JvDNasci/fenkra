@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 58] = [
+pub const COMANDOS: [&str; 59] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -77,6 +77,7 @@ pub const COMANDOS: [&str; 58] = [
     "exportar_desenho",
     "salvar_desenho",
     "pacote_fabrica",
+    "custos",
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
@@ -296,6 +297,7 @@ impl Sessao {
             "salvar" => self.salvar(args),
             "exportar" => self.exportar(args),
             "pacote_fabrica" => self.pacote_fabrica(args),
+            "custos" => self.custos(args),
             "arvore" => self.arvore(),
             "relatorio" => self.relatorio(),
             "parametros" => self.parametros(),
@@ -538,6 +540,27 @@ impl Sessao {
             fenkra_pacote::fabrica::de_documentos(&nome, vec![fenkra_pacote::fabrica::PecaFabrica::solta(doc, 1)])
         };
         crate::fabrica::pacote(&self.pasta, &origem, args)
+    }
+
+    /// B118: custo da montagem (`montagem`: arquivo .fka, ou true para a em edição) ou da peça aberta.
+    fn custos(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, &["modelo", "modelo_exemplo", "quantidade", "montagem", "saida", "sobrescrever"])?;
+        if let Some(a) = args["modelo_exemplo"].as_str() {
+            return crate::custos::gravar_exemplo(&self.pasta, a, args["sobrescrever"].as_bool().unwrap_or(false));
+        }
+        if let Some(a) = args["montagem"].as_str() {
+            let caminho = self.pasta.para_ler(a, &["fka"])?;
+            let texto = self.pasta.ler_texto(a, &["fka"])?;
+            let asm = fenkra_montagem::Assembly::from_json(&texto).map_err(|e| ErroApi::novo("leitura", format!("'{a}': {e}")))?;
+            let dir = caminho.parent().unwrap_or(self.pasta.raiz());
+            return crate::custos::custos(&self.pasta, crate::custos::Alvo::Montagem(&asm, dir), args);
+        }
+        if args["montagem"].as_bool().unwrap_or(self.modelo.is_none() && self.montagem.is_some()) {
+            let asm = self.montagem_mut()?.asm.clone();
+            return crate::custos::custos(&self.pasta, crate::custos::Alvo::Montagem(&asm, self.pasta.raiz()), args);
+        }
+        let doc = self.calcular()?.doc.clone();
+        crate::custos::custos(&self.pasta, crate::custos::Alvo::Peca(&doc), args)
     }
 
     fn forma_da_montagem(&mut self) -> Result<(String, Shape), ErroApi> {
