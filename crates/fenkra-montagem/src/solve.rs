@@ -511,6 +511,7 @@ fn solve_inner(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option<(Id,
     guardar_giros_mates(a, &pl, &vars);
     // as repetições acompanham os originais nas posições novas
     a.update_patterns();
+    a.update_fileiras();
     let no_limite = a.joints.iter().filter(|j| crate::kin::no_batente(j, &pl)).map(|j| j.id).collect();
     SolveReport { residual: f64::sqrt(custo), iterations: iteracoes, dof, failed: failed.clone(), converged: failed.is_empty(), no_limite, aglomerados: grupos.len(), incognitas }
 }

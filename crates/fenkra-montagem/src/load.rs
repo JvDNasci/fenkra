@@ -50,6 +50,9 @@ pub struct PartCache {
     documentos: HashMap<PathBuf, (Option<SystemTime>, Document)>,
     /// protótipo de cada subconjunto e a assinatura do que entrou nele
     pub(crate) subconjuntos: HashMap<(PathBuf, String), (u64, crate::view::ComponenteVisto)>,
+    /// forma de cada peça sem os furos que a montagem gravou nela (B621), com a assinatura do documento
+    /// de que saiu: é sobre ela que as fileiras medem a pega e a borda
+    pub(crate) sem_furos: HashMap<PathBuf, (Option<SystemTime>, u64, Option<Shape>)>,
 }
 
 /// Arquivos das peças visíveis da montagem, entrando nos subconjuntos (B393: para
@@ -221,6 +224,26 @@ impl PartCache {
             self.recem.push(full.to_path_buf());
         }
         Ok(self.parts.get(full).unwrap())
+    }
+
+    /// Forma da peça sem os furos que a montagem gravou nela, e a assinatura do que a gera (B621).
+    /// Regravar só esses furos não muda nem a forma nem a assinatura: quem mede sobre ela não refaz nada.
+    pub fn forma_sem_furos(&mut self, full: &Path) -> Option<(u64, Shape)> {
+        let lp = self.get(full, true).ok()?;
+        let stamp = lp.stamp;
+        if let Some((s, h, f)) = self.sem_furos.get(full) {
+            if stamp.is_some() && *s == stamp {
+                return f.clone().map(|f| (*h, f));
+            }
+        }
+        let lp = self.parts.get(full)?;
+        let (doc, tinha) = crate::furos::sem_recursos(&lp.doc);
+        let mut h = 0xcbf29ce484222325u64;
+        crate::formas_disco::fnv(&mut h, format!("{:?}{:?}{:?}{:?}{:?}{:?}{}", doc.features, doc.params, doc.references, doc.collectors, doc.external, doc.sheet, doc.rollback.min(doc.features.len())).as_bytes());
+        let pronta = self.sem_furos.get(full).filter(|x| x.1 == h).map(|x| x.2.clone());
+        let forma = pronta.unwrap_or_else(|| if tinha { fenkra_solidos::final_shape(&doc) } else { lp.shape.clone() });
+        self.sem_furos.insert(full.to_path_buf(), (stamp, h, forma.clone()));
+        forma.map(|f| (h, f))
     }
 
     /// Como `get`, na configuração `cfg` da tabela de projeto da peça. `cfg` vazio = a ativa da própria
@@ -405,6 +428,9 @@ pub fn geom_at(shape: &Shape, local: V3) -> Result<Geom, String> {
 pub fn refresh_refs(a: &mut Assembly, cache: &mut PartCache, asm_dir: Option<&Path>) {
     crate::releitura::reler_montagem(a, cache, asm_dir);
     crate::repeticao::sincronizar(a, cache, asm_dir);
+    if !a.fileiras.is_empty() {
+        crate::fileiras::sincronizar(a, cache, asm_dir, fenkra_solidos::biblioteca::publica());
+    }
 }
 
 #[cfg(test)]

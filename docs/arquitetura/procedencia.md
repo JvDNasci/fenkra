@@ -308,3 +308,17 @@ resumo da busca, como indicado.
   busca; óleo SAE 30 por https://wiki.anton-paar.com/en/engine-oil/ (resumo da busca, sem o grau confirmado na
   tabela). **Sem conferência em fonte**: ar (1,204 kg/m³ e 1,82e-5 Pa·s) e densidade da glicerina (1261 kg/m³), de
   conhecimento geral. Os quatro são valores de partida, editáveis na tela.
+
+## Fileira de prendedores (B621, ADR 0122), 25/12/2026
+
+Mínimos de distância que só avisam, editáveis e chamados de **regra prática** na tela. **Não são norma**: as fontes
+são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram o acesso, então não foram conferidos.
+
+- Passo mínimo de 3 diâmetros (usual de 4 a 8), borda de 2 diâmetros na cabeça saliente e 2,5 na embutida, linhas a
+  cerca de 75% do passo e não menos de 2,5 diâmetros: material de ensino em https://tpub.com/air/13-25.htm e
+  https://open-exam-prep.com/study-guides/faa-amt-airframe/metallic-structures-sheet-metal/rivet-layout-driving-standards;
+  o texto em https://navyaviation.tpub.com/14018/css/Spacing-And-Edge-Distance-547.htm vai no mesmo sentido.
+- Junta parafusada, borda de 2 e passo de 4 diâmetros: NASA RP-1228,
+  https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf (lido só pelo resumo da busca).
+- Família `pino_colar_ilustrativo`: medidas do Fenkra, **sem fonte**, para mostrar o colar que a HL18 não traz.
+- Método (arco na guia, caminho reto sobre a face, normal por ponto): geometria conhecida, escrita por nós.

@@ -84,8 +84,9 @@ pub fn cabeca_de(f: &Familia) -> Cabeca {
 
 /// Polegada quando a designação do tamanho não é métrica ("1/4-20 UNC", "#10-32", "-06").
 pub fn sistema_de(f: &Familia) -> Sistema {
-    // rolamento se designa pela série ("6005"), mas as medidas são em milímetros
-    if matches!(f.tipo, TipoFixador::Rolamento | TipoFixador::CilindroPneumatico | TipoFixador::TrilhoLinear | TipoFixador::PatimLinear | TipoFixador::PorcaEsferas | TipoFixador::FusoEsferas | TipoFixador::TerminalRotular | TipoFixador::FixacaoCilindro | TipoFixador::Pino | TipoFixador::Anel) {
+    // rolamento se designa pela série ("6005"), mas as medidas são em milímetros; as ilustrativas são
+    // do Fenkra, sempre em milímetros, com designação própria ("PC4")
+    if f.ilustrativo || matches!(f.tipo, TipoFixador::Rolamento | TipoFixador::CilindroPneumatico | TipoFixador::TrilhoLinear | TipoFixador::PatimLinear | TipoFixador::PorcaEsferas | TipoFixador::FusoEsferas | TipoFixador::TerminalRotular | TipoFixador::FixacaoCilindro | TipoFixador::Pino | TipoFixador::Anel) {
         return Sistema::Metrico;
     }
     // "M" seguido de algarismo: "MS21042L3" é polegada, embora comece com M
@@ -324,6 +325,8 @@ pub fn nome_da_cota(tipo: TipoFixador, simbolo: &str) -> &'static str {
         (TipoFixador::Pino, "b") => "abertura do olho",
         (TipoFixador::Pino, "cmin" | "cmax") => "largura do olho",
         (TipoFixador::PinoComColar, "k") => "altura da cabeça",
+        (TipoFixador::PinoComColar, "Dc") => "diâmetro do colar",
+        (TipoFixador::PinoComColar, "hc") => "altura do colar",
         (TipoFixador::PinoComColar, "sobra") => "trecho do comprimento além da pega (colar e ponta)",
         // motores (B150)
         (TipoFixador::Vedacao, "d1") => "diâmetro interno",
@@ -625,8 +628,8 @@ mod testes {
         assert_eq!(f(Filtro { cabeca: Some(Cabeca::Panela), ..Default::default() }), 1);
         // 5 porcas, 4 arruelas, 2 prisioneiros e os rolamentos (60, 62, 63, 68, 69, 160, 72, NU2 e 302) o cilindro ISO 15552 e o trilho HGR
         // e as três porcas aeronáuticas, o minicilindro ISO 6432 e a porca do nariz dele
-        // e o patim, a porca e o fuso de esferas (B46), o terminal rotular (B397) e as quatro fixações de cilindro (B45) e, do B63, os cinco pinos e anéis (DIN 471, 472, 7, 94, ISO 8752) e o HL18 e, do B150, três motores
-        assert_eq!(f(Filtro { cabeca: Some(Cabeca::Nenhuma), ..Default::default() }), 47);
+        // e o patim, a porca e o fuso de esferas (B46), o terminal rotular (B397) e as quatro fixações de cilindro (B45) e, do B63, os cinco pinos e anéis (DIN 471, 472, 7, 94, ISO 8752) e o HL18 e, do B150, três motores, e o pino com colar ilustrativo (B621)
+        assert_eq!(f(Filtro { cabeca: Some(Cabeca::Nenhuma), ..Default::default() }), 48);
         assert_eq!(f(Filtro { material: Some("Aço".into()), ..Default::default() }), familias().len());
         assert_eq!(f(Filtro { material: Some("Aço inoxidável".into()), ..Default::default() }), 0);
         assert_eq!(f(Filtro { tipo: Some(TipoFixador::Arruela), ..Default::default() }), 5);

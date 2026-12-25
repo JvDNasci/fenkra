@@ -329,6 +329,8 @@ pub struct AsmState {
     pub fixadores: Option<crate::asm_fixadores::Estado>,
     /// caixa do conjunto de fixadores aberta
     pub conjunto: Option<crate::asm_conjunto::Estado>,
+    /// painel da fileira de prendedores aberto (B621)
+    pub fileira: Option<crate::asm_fileira::Estado>,
     /// cadastro das regras por cor aberto
     pub regras_abertas: bool,
     /// comando Chaveta aberto (B292)
@@ -455,6 +457,7 @@ impl AsmState {
             repeticao: None,
             fixadores: None,
             conjunto: None,
+            fileira: None,
             regras_abertas: false,
             chaveta: None,
             calculo: None,
@@ -508,7 +511,7 @@ impl AsmState {
         if !tem && self.furos_chave.is_empty() {
             return;
         }
-        let chave = |a: &Assembly| format!("{:?}{:?}{:?}", a.features, a.nodes.iter().map(|n| (n.id, n.placement)).collect::<Vec<_>>(), a.geometria);
+        let chave = |a: &Assembly| format!("{:?}{:?}{:?}{:?}", a.features, a.nodes.iter().map(|n| (n.id, n.placement)).collect::<Vec<_>>(), a.geometria, a.fileiras.iter().map(|f| (f.id, &f.assinatura, f.em_edicao)).collect::<Vec<_>>());
         if chave(&self.asm) == self.furos_chave {
             return;
         }
@@ -869,7 +872,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
             let is_asm = matches!(
                 c,
                 Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern
-                    | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
+                    | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
             );
             let Some(st) = app.asm.as_mut() else {
                 // só os comandos de montagem avisam; os da peça seguem normalmente
@@ -976,6 +979,14 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                 Cmd::AsmConjunto => {
                     if st.conjunto.is_none() {
                         if let Err(m) = crate::asm_conjunto::abrir(st, None) {
+                            app.toast(tr(&m).to_string(), true);
+                            return true;
+                        }
+                    }
+                }
+                Cmd::AsmFileira => {
+                    if st.fileira.is_none() {
+                        if let Err(m) = crate::asm_fileira::abrir(st, None) {
                             app.toast(tr(&m).to_string(), true);
                             return true;
                         }
@@ -1119,7 +1130,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
 /// clique numa peça a seleciona na árvore.
 pub fn after_viewport(app: &mut App, ctx: &egui::Context) {
     after_view_quick(app);
-    if !crate::asm_inserir::apos_viewport(app) && !crate::biblioteca_ui::apos_viewport(app) && !crate::asm_fixadores::apos_viewport(app) && !crate::asm_conjunto::apos_viewport(app) && !crate::asm_chaveta::apos_viewport(app) && !crate::asm_repeticao::apos_viewport(app) && !crate::transmissao_ui::apos_viewport(app) && !crate::asm_cmd::apos_viewport(app) && !crate::asm_manip::apos_viewport(app) {
+    if !crate::asm_inserir::apos_viewport(app) && !crate::biblioteca_ui::apos_viewport(app) && !crate::asm_fixadores::apos_viewport(app) && !crate::asm_conjunto::apos_viewport(app) && !crate::asm_fileira::apos_viewport(app) && !crate::asm_chaveta::apos_viewport(app) && !crate::asm_repeticao::apos_viewport(app) && !crate::transmissao_ui::apos_viewport(app) && !crate::asm_cmd::apos_viewport(app) && !crate::asm_manip::apos_viewport(app) {
         selecao_do_clique(app, ctx.input(|i| i.modifiers.alt));
     }
     // duplo clique numa peça: abre para editar
@@ -1774,7 +1785,8 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
             let txt = format!("{num}{rotulo}{alterada}{}{mode}{}{inst}", if n.fixed { " 📌" } else { "" }, if err.is_some() { " ✖" } else { "" });
             let open_key = egui::Id::unique(("asm_expandir", n.id.0));
             let has_kids = info.feats.get(&n.id).is_some_and(|v| !v.is_empty()) || info.subs.get(&n.id).is_some_and(|v| !v.is_empty()) || matches!(n.kind, NodeKind::Group);
-            let mut open = ui.ctx().data(|m| m.get_temp::<bool>(open_key)).unwrap_or(false);
+            // o grupo de uma fileira começa fechado: são dezenas ou centenas de prendedores iguais (B621)
+            let mut open = ui.ctx().data(|m| m.get_temp::<bool>(open_key)).unwrap_or_else(|| st.asm.fileiras.iter().any(|f| f.grupo == Some(n.id)));
             crate::tree_ui::marca_em(ui, depth as f32 * 14.);
             let r = ui
                 .horizontal(|ui| {
@@ -1918,6 +1930,15 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                         *act = Some((n.id, 41));
                         ui.close();
                     }
+                } else if st.asm.fileira_da_peca(n.id).is_some() {
+                    if ui.button(tr("Editar prendedor")).on_hover_text(tr("Abre o assistente na linha deste ponto.")).clicked() {
+                        *act = Some((n.id, 40));
+                        ui.close();
+                    }
+                    if ui.button(tr("Editar fileira")).clicked() {
+                        *act = Some((n.id, crate::asm_fileira::ACAO_EDITAR));
+                        ui.close();
+                    }
                 } else if fenkra_montagem::pilhas::da_peca(&st.asm, n.id).is_some() && ui.button(tr("Editar prendedor")).on_hover_text(tr("Abre o assistente na linha deste ponto.")).clicked() {
                     *act = Some((n.id, 40));
                     ui.close();
@@ -2023,6 +2044,9 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
     // o conjunto vem antes das peças: é por ele que se controlam os prendedores que estão lá embaixo
     for c in &st.asm.conjuntos {
         crate::asm_conjunto::linha_na_arvore(ui, st, c, &mut act, &mut new_sel);
+    }
+    for f in &st.asm.fileiras {
+        crate::asm_fileira::linha_na_arvore(ui, st, f, &mut act, &mut new_sel);
     }
     crate::tree_ui::filhos(ui, |ui| rows(ui, st, &info, None, 0, &mut new_sel, &mut act, &mut hover));
     // 2 cliques num componente de dentro de um subconjunto: ativa o caminho até ele (B439)
@@ -2329,15 +2353,35 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
         let _ = crate::asm_conjunto::abrir(st, Some(c));
         return;
     }
+    if k == crate::asm_fileira::ACAO_EDITAR {
+        let onde = st.asm.fileira_da_peca(id);
+        if st.fileira.is_none() && crate::asm_fileira::abrir(st, Some(onde.map_or(id, |x| x.0))).is_ok() {
+            if let Some(e) = st.fileira.as_mut() {
+                e.foco = onde.map(|x| (x.1, x.2));
+            }
+        }
+        return;
+    }
+    if k == 40 {
+        // abrir não muda nada: o passo de desfazer é de quem edita
+        let p = fenkra_montagem::pilhas::da_peca(&st.asm, id);
+        let onde = st.asm.fileira_da_peca(id);
+        crate::asm_fixadores::abrir(st, p.or(onde.map(|x| x.0)));
+        if let (Some(e), Some((_, l, p))) = (st.fixadores.as_mut(), onde) {
+            e.ponto = Some((l, p));
+        }
+        return;
+    }
     st.push_undo();
     if k == 42 {
         fenkra_montagem::conjuntos::apagar(&mut st.asm, id);
         st.solve();
         return;
     }
-    if k == 40 {
-        let p = fenkra_montagem::pilhas::da_peca(&st.asm, id);
-        return crate::asm_fixadores::abrir(st, p);
+    if k == crate::asm_fileira::ACAO_APAGAR {
+        st.asm.delete(id);
+        st.solve();
+        return;
     }
     match k {
         0 => {
@@ -2693,12 +2737,17 @@ fn serie_ui(ui: &mut egui::Ui, s: &mut SerieFuros, alvos: &mut Vec<Id>, names: &
         EixoFuro::PontoDaMontagem { nome, .. } => {
             ui.label(format!("{} {nome}", tr("Ponto publicado")));
         }
+        EixoFuro::Fileira { .. } => {
+            ui.label(tr("Furos de uma fileira de prendedores: edite a fileira na árvore."));
+        }
     }
     ui.horizontal(|ui| {
         if ui.button(tr("⇅ Inverter sentido")).on_hover_text(tr("O furo passa a seguir para o outro lado do ponto inicial.")).clicked() {
             match &mut s.eixo {
                 EixoFuro::Componente { d, .. } | EixoFuro::Publicado { d, .. } | EixoFuro::Cotas { d, .. } | EixoFuro::PontoDaMontagem { d, .. } => *d = d.map(|x| -x),
                 EixoFuro::Sketch { inverter, .. } => *inverter = !*inverter,
+                // o sentido é o da cabeça, na própria fileira
+                EixoFuro::Fileira { .. } => {}
             }
         }
         if ancora.is_some() && ui.button(tr("Soltar para cotas")).on_hover_text(tr("Troca a âncora por cotas da montagem, na posição de agora.")).clicked() {

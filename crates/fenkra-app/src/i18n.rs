@@ -77,7 +77,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::textos_tubo_dobrado::TEXTOS.iter())
             .chain(crate::textos_boca_de_lobo::TEXTOS.iter())
             .chain(crate::textos_encaixe::TEXTOS.iter())
-            .chain(crate::textos_conjunto::TEXTOS.iter())
+            .chain([crate::textos_conjunto::TEXTOS, crate::textos_fileira::TEXTOS, crate::textos_fileira::MOTOR].into_iter().flatten())
             .chain(crate::textos_montagem::TEXTOS.iter())
             .chain(crate::textos_montagem3::TEXTOS.iter())
             .chain(crate::textos_montagem4::TEXTOS.iter())

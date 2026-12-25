@@ -236,6 +236,7 @@ pub const AULAS: &[Aula] = &[
     a("mon_fixadores", "Fixadores inteligentes", "O parafuso nasce do furo: diâmetro pela folga, comprimento pela espessura atravessada, arruela e porca pela pilha.", Montagem, Intermediario, Some("Conjunto de exemplo"), None, &[
         p("Preencha os furos com fixadores: furos no mesmo eixo recebem um parafuso só.", "asm_fixadores", Comando("asm_fixadores")),
         p("Crie um conjunto de fixadores e troque a pilha sob a cabeça: todos os alvos mudam juntos.", "asm_conjunto", Comando("asm_conjunto")),
+        p("Ponha uma fileira de rebites ao longo de uma borda e troque o tipo: as posições ficam.", "asm_fileira", Comando("asm_fileira")),
         p("Cadastre o que cada cor quer dizer e escolha os furos daquela cor de uma vez.", "asm_regras_cor", Comando("asm_regras_cor")),
     ]),
     a("mon_verificar", "Verificar a montagem", "Antes de documentar, procure peças que se atravessam.", Montagem, Intermediario, Some("Conjunto de exemplo"), None, &[

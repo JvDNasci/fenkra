@@ -27,6 +27,16 @@
       "altura": 220
     },
     {
+      "id": "asm_fileira",
+      "hash_roteiro": "3a655984526668ce",
+      "gif": "saida/asm_fileira.gif",
+      "bytes_gif": 51327,
+      "hash_gif": "72b3a15ee3439697",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "asm_instrucoes",
       "hash_roteiro": "6e8258a5ad86bf26",
       "gif": "saida/asm_instrucoes.gif",

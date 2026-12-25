@@ -536,6 +536,8 @@ pub fn preencher_com(asm: &mut Assembly, dir: Option<&Path>, cache: &mut PartCac
     }
 
     let eixos_existentes = eixos_das_restricoes(asm);
+    // os prendedores de fileira não têm restrição: o eixo vem dela (B621)
+    let das_fileiras: Vec<(V3, V3)> = asm.fileiras.iter().filter_map(|f| f.eixos(asm)).flatten().collect();
     let mut arquivos: HashMap<String, (String, String)> = HashMap::new();
     let mut grupo: Option<Id> = asm.nodes.iter().find(|n| matches!(n.kind, NodeKind::Group) && n.name == GRUPO).map(|n| n.id);
 
@@ -563,7 +565,7 @@ pub fn preencher_com(asm: &mut Assembly, dir: Option<&Path>, cache: &mut PartCac
 
         // já tem fixador (ou outro hardware) neste eixo?
         let (p0, u) = (pilha[0].boca, pilha[0].dir);
-        let ocupado = eixos_existentes.iter().any(|(c, p, d)| !ids.contains(c) && colineares(p0, u, *p, *d) && e_hardware(asm, cache, dir, *c));
+        let ocupado = eixos_existentes.iter().any(|(c, p, d)| !ids.contains(c) && colineares(p0, u, *p, *d) && e_hardware(asm, cache, dir, *c)) || das_fileiras.iter().any(|(p, d)| colineares(p0, u, *p, *d));
         if ocupado {
             rel.pulados += 1;
             rel.marcas.extend(pilha.iter().map(|f| f.marca(EstadoFuro::JaTem)));

@@ -723,6 +723,10 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     if nome == "resolver" {
         crate::asm_resolver::demo(st);
     }
+    if nome.starts_with("fixadores_fileira") {
+        crate::asm_fixadores::demo_fileira(st, nome);
+        return;
+    }
     if nome == "fixadores" {
         crate::asm_fixadores::demo(st);
         return;
@@ -742,6 +746,10 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     }
     if nome.starts_with("conjunto") {
         crate::asm_conjunto::demo(st, nome);
+        return;
+    }
+    if nome.starts_with("fileira") {
+        crate::asm_fileira::demo(st, nome);
         return;
     }
     if nome == "engrenagens" || nome == "transmissao" {

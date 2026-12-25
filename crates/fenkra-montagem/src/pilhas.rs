@@ -203,11 +203,12 @@ fn assinatura(a: &Assembly, comp: Id, md: &Medida, p: &Pilha, tamanho: &str) -> 
     let (e, u) = (pl.to_local(md.entrada), unit(pl.inverse().dir(md.u)));
     let r = |x: f64| (x * 100.).round() / 100. + 0.;
     let base = format!("{}|{tamanho}|{}|{}|{:?}|{}|{:?}|{}|{}|{:?}|{:?}", p.familia, r(md.comprimento), !md.inf.is_empty(), md.sup.first().map(|i| r(i.altura)), p.arruela, p.tam_acessorios, p.familia_arruela, p.familia_porca, e.map(r), u.map(r));
+    let saida = pl.to_local(md.saida).map(r);
     if p.superior.is_none() && p.inferior.is_none() {
-        return base;
+        // sem a face de saída, a chapa que engrossa sem mudar o comprimento deixava a porca dentro dela
+        return if md.inf.is_empty() { base } else { format!("{base}|{saida:?}") };
     }
     let lista = |v: &[crate::fixadores::ItemMedido]| v.iter().map(|i| format!("{}:{}", i.familia, i.tamanho)).collect::<Vec<_>>().join(",");
-    let saida = pl.to_local(md.saida).map(r);
     format!("{base}|{}|{}|{saida:?}|{}|{}", lista(&md.sup), lista(&md.inf), md.c_ent.0, md.c_sai.0)
 }
 
@@ -391,7 +392,7 @@ pub struct Trecho {
 
 /// Junta os parâmetros de corte de uma forma em trechos: entrada e saída se alternam. Dois cortes
 /// quase iguais são o mesmo ponto (a reta passou numa aresta); um corte sem par fica de fora.
-fn trechos_da_forma(comp: Id, cortes: &[f64]) -> Vec<Trecho> {
+pub(crate) fn trechos_da_forma(comp: Id, cortes: &[f64]) -> Vec<Trecho> {
     let mut t: Vec<f64> = vec![];
     for c in cortes {
         if t.last().is_none_or(|u| c - u > 1e-6) {
@@ -926,6 +927,29 @@ mod tests {
         let r = recalcular(&mut a, &d, &mut c, biblioteca::publica());
         assert_eq!(a.pilhas[0].comprimento, l0);
         assert_eq!(r.de(a.pilhas[0].id).unwrap().nivel, Nivel::Erro, "a pega não cabe e isso é visível");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn chapa_que_engrossa_sem_mudar_o_comprimento_leva_a_porca() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let d = pasta("saida");
+        let (mut a, mut c) = conjunto(&d, 8., &[[0., 0.]]);
+        let l0 = a.pilhas[0].comprimento;
+        let porca = a.pilhas[0].pecas[3];
+        // arruela de baixo em z = 0 a −1,6; a porca começa ali
+        assert!((a.node(porca).unwrap().placement.origin[2] + 1.6).abs() < 1e-6, "{:?}", a.node(porca).unwrap().placement);
+        // a chapa de baixo ganha 1 mm para baixo: o parafuso ainda é o mesmo da série
+        regravar(&d, "b.fkp", &placa(9., 6.6, &[[0., 0.]], None), &mut c);
+        let b = a.nodes.iter().find(|n| n.name == "B").unwrap().id;
+        a.node_mut(b).unwrap().placement.origin = [0., 0., -1.];
+        let r = recalcular(&mut a, &d, &mut c, biblioteca::publica());
+        assert_eq!(a.pilhas[0].comprimento, l0, "o caso só vale com o mesmo comprimento");
+        assert_eq!(a.pilhas[0].pecas[3], porca);
+        let z = a.node(porca).unwrap().placement.origin[2];
+        assert!((z + 2.6).abs() < 1e-6, "a porca ficou em z = {z}, dentro da chapa; {:?}", r.diagnosticos);
         let _ = std::fs::remove_dir_all(d);
     }
 

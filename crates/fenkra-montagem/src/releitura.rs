@@ -254,6 +254,79 @@ pub fn viva_da_aresta(lp: &LoadedPart, ponto: V3) -> Viva {
     }
 }
 
+/// Aresta guardada como guia (B621): o ponto do meio dela hoje e como achá-la da próxima vez. Serve a
+/// qualquer curva, também à borda de forma livre, que não tem eixo para virar [`Geom`]. `None`: sumiu.
+pub fn reencontrar_aresta(lp: &LoadedPart, viva: &Viva) -> Option<(V3, Viva)> {
+    let pts = match viva {
+        Viva::ArestaNomeada { chave, ponto, .. } => {
+            let achadas: Vec<Vec<V3>> = lp
+                .result
+                .bodies
+                .iter()
+                .filter_map(|b| {
+                    let t = topologia(&b.mesh);
+                    refs::find_edge(&vista(&t, b), chave, Some(*ponto)).ok().map(|e| encaixe::polilinha(&b.mesh, e))
+                })
+                .collect();
+            let [p] = &achadas[..] else { return None };
+            p.clone()
+        }
+        Viva::Aresta { ponto, .. } => {
+            let p = aresta_perto(&malhas(lp), *ponto)?;
+            let longe = p.windows(2).map(|w| distancia_ao_segmento(*ponto, w[0], w[1])).fold(f64::MAX, f64::min);
+            if longe > NA_ARESTA {
+                return None;
+            }
+            p
+        }
+        _ => return None,
+    };
+    let meio = encaixe::meio(&pts);
+    Some((
+        meio,
+        match viva {
+            Viva::ArestaNomeada { chave, .. } => Viva::ArestaNomeada { chave: *chave, ponto: meio, perdida: false },
+            _ => viva_da_aresta(lp, meio),
+        },
+    ))
+}
+
+/// Face guardada como apoio (B621), de qualquer tipo: um ponto sobre ela hoje e o nome dela. `None`: sumiu.
+pub fn reencontrar_face(lp: &LoadedPart, viva: &Viva, pick: V3) -> Option<(V3, Viva)> {
+    let Viva::Face { chave, .. } = viva else { return None };
+    let Some(k) = chave else {
+        let (_, _, d) = face_perto(lp, pick)?;
+        // em peça grande a malha passa longe da face curva: aí vale a superfície exata
+        let na_superficie = || lp.shape.as_ref()?.surface_near(pick).ok().filter(|(q, _)| norm(sub(*q, pick)) < 1e-3);
+        return (d <= NA_FACE || na_superficie().is_some()).then(|| (pick, viva_da_face(lp, pick).unwrap_or(*viva)));
+    };
+    let achadas: Vec<(usize, usize)> = lp
+        .result
+        .bodies
+        .iter()
+        .enumerate()
+        .filter_map(|(bi, b)| {
+            let t = topologia(&b.mesh);
+            refs::find_face(&vista(&t, b), k, Some(pick)).ok().map(|j| (bi, j))
+        })
+        .collect();
+    let [(bi, j)] = achadas[..] else { return None };
+    let m = &lp.result.bodies[bi].mesh;
+    let p = if distancia_a_face(m, j, pick) > NA_FACE { m.face_info.get(j)?.point } else { pick };
+    Some((p, Viva::Face { chave: Some(*k), perdida: false }))
+}
+
+/// A maior face vizinha da aresta em `ponto`, com um ponto dela: o apoio natural de uma fileira ao longo
+/// da aresta. O nome sai pelo índice da face, não pelo ponto, que em peça grande fica longe da malha.
+pub fn face_maior_da_aresta(lp: &LoadedPart, ponto: V3) -> Option<(V3, Viva)> {
+    let (bi, e) = aresta_indice_perto(lp, ponto)?;
+    let b = &lp.result.bodies[bi];
+    let m = &b.mesh;
+    let (j, info) = m.edge_faces.get(e)?.iter().filter_map(|f| m.face_info.get(*f as usize).map(|i| (*f as usize, i))).max_by(|a, b| a.1.area.total_cmp(&b.1.area))?;
+    let t = topologia(m);
+    Some((info.point, Viva::Face { chave: refs::promote_face(&vista(&t, b), j), perdida: false }))
+}
+
 /// Elemento da face `j` do corpo `bi`. No plano, o ponto é o anterior levado até o plano novo: o
 /// solucionador só olha o plano, e assim a restrição não muda à toa.
 fn geom_da_face(lp: &LoadedPart, bi: usize, j: usize, antes: &Geom) -> Option<Geom> {

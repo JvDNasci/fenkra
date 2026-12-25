@@ -4348,6 +4348,10 @@ pub struct HoleExtra {
     /// B373: referência do ângulo de início (linha, aresta ou eixo); `None` = direção padrão
     #[serde(default)]
     pub thread_start_ref: Option<AxisRef>,
+    /// B621: direção própria de cada centro, na ordem de `points`, para dentro do material. Vazio: vale a
+    /// direção do furo (ou a normal). É o que deixa uma fileira inteira sobre chapa curva num comando só
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub dirs: Vec<[f64; 3]>,
 }
 
 /// B373: como ler um valor de rosca (folga, chanfro): em milímetros, em passos da rosca ou em

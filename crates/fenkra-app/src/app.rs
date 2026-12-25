@@ -3191,7 +3191,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             // comandos de montagem são tratados em asm_ui::command
             Cmd::AsmNew | Cmd::AsmOpen | Cmd::AsmSave | Cmd::AsmInsert | Cmd::AsmSubAsm | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid
             | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmPattern | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom
-            | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo | Cmd::Medir => return,
+            | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo | Cmd::Medir => return,
             Cmd::Param => {
                 let n = (1..).map(|i| format!("P{i}")).find(|n| !d.params.iter().any(|p| &p.name == n)).unwrap();
                 let _ = d.add_param(&n, "10", Unit::Comprimento);
@@ -8245,6 +8245,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 crate::asm_repeticao::overlay(self, ui, rect, &cam);
                 crate::asm_fixadores::overlay(self, ui, rect, &cam);
                 crate::asm_conjunto::overlay(self, ui, rect, &cam);
+                crate::asm_fileira::overlay(self, ui, rect, &cam);
                 crate::asm_conjunto::clique_nas_marcas(self, &ctx, ui.layer_id(), rect, &cam);
                 if let (true, Some(a0), Some(now)) = (crate::asm_conjunto::cerca_ligada(&self.asm), self.box_start, ctx.input(|i| i.pointer.latest_pos())) {
                     let b = Rect::from_two_pos(a0, now);
@@ -8510,6 +8511,8 @@ pub enum Cmd {
     /// preencher os furos da montagem com parafuso, arruela e porca da biblioteca (janela de opções)
     AsmFasteners,
     AsmConjunto,
+    /// fileira de prendedores sobre face plana ou curva
+    AsmFileira,
     AsmRegrasCor,
     /// navegador do catálogo de normas (painel Biblioteca) e inserção de item avulso
     AsmCatalogo,
@@ -9207,6 +9210,7 @@ impl eframe::App for App {
             crate::asm_inserir::teclas(self, ctx);
             crate::asm_repeticao::teclas(self, ctx);
             crate::asm_conjunto::teclas(self, ctx);
+            crate::asm_fileira::teclas(self, ctx);
             crate::asm_encaixe::teclas(self, ctx);
             crate::asm_cmd::teclas(self, ctx);
             crate::asm_selecao::teclas(self, ctx);
@@ -9517,6 +9521,7 @@ impl eframe::App for App {
         crate::asm_exibicao::painel(self, ctx, area);
         crate::asm_fixadores::painel(self, ctx, area);
         crate::asm_conjunto::painel(self, ctx, area);
+        crate::asm_fileira::painel(self, ctx, area);
         crate::asm_chaveta::painel(self, ctx, area);
         crate::calculo_ui::painel(self, ctx, area);
         if let Some(st) = self.asm.as_mut() {

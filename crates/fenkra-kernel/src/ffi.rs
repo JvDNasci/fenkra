@@ -368,7 +368,7 @@ pub mod bridge {
         fn from_brep(text: &str) -> Result<UniquePtr<Shape>>;
         fn hole_tool_ext(
             ox: f64, oy: f64, oz: f64, dx: f64, dy: f64, dz: f64, diameter: f64, depth: f64,
-            kind: u8, d2: f64, p2: f64, a3: f64, tip: f64, taper: f64,
+            kind: u8, d2: f64, p2: f64, a3: f64, tip: f64, taper: f64, costura: f64,
         ) -> Result<UniquePtr<Shape>>;
         fn ray_hit(s: &Shape, px: f64, py: f64, pz: f64, dx: f64, dy: f64, dz: f64) -> Result<Vec<f64>>;
         fn ray_hits(s: &Shape, px: f64, py: f64, pz: f64, dx: f64, dy: f64, dz: f64) -> Result<Vec<f64>>;

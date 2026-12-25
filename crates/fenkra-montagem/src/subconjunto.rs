@@ -143,6 +143,12 @@ fn parametros_usados(a: &Assembly, sub: &Assembly) -> Vec<AsmParam> {
             }
         }
     }
+    for f in &sub.fileiras {
+        let divisao = match &f.divisao {
+            crate::fileiras::Divisao::Passo { passo: e, .. } | crate::fileiras::Divisao::Quantidade { n: e } => e,
+        };
+        [&f.distancia, &f.folga_ini, &f.folga_fim, &f.linhas, &f.entre_linhas, &f.furo, divisao].iter().for_each(|e| nomes(e, &mut quer));
+    }
     let mut vistos: HashSet<String> = HashSet::new();
     while let Some(n) = quer.pop() {
         if let Some(p) = a.params.iter().find(|p| p.name == n) {
@@ -181,6 +187,13 @@ impl Assembly {
                 if let PatternKind::Furos { comp, .. } = &p.kind {
                     dentro.insert(*comp);
                 }
+            }
+        }
+        // a fileira vai inteira: a peça da face, as que ela fura e os prendedores
+        for f in &self.fileiras {
+            if dentro.contains(&f.comp) || f.pecas.iter().any(|p| dentro.contains(&p.id)) {
+                dentro.insert(f.comp);
+                dentro.extend(f.pecas.iter().map(|p| p.id).chain(f.atravessadas()));
             }
         }
         dentro
@@ -306,6 +319,10 @@ impl Assembly {
             }
         }
 
+        // fileiras de prendedores: também vieram inteiras
+        let (vao, ficam) = std::mem::take(&mut self.fileiras).into_iter().partition(|f: &crate::fileiras::Fileira| dentro.contains(&f.comp));
+        (sub.fileiras, self.fileiras) = (vao, ficam);
+
         // recursos entre peças
         for f in std::mem::take(&mut self.features) {
             let (de_dentro, de_fora): (Vec<Id>, Vec<Id>) = f.targets.iter().partition(|t| dentro.contains(t));
@@ -396,7 +413,7 @@ impl Assembly {
     fn acomodar_ids(&mut self, sub: &mut Assembly) {
         self.next_id = self.next_id.max(sub.next_id);
         let mut mapa: HashMap<Id, Id> = HashMap::new();
-        let ocupados: Vec<Id> = sub.nodes.iter().filter(|n| !matches!(n.kind, NodeKind::Group)).map(|n| n.id).chain(sub.mates.iter().map(|m| m.id)).chain(sub.joints.iter().map(|j| j.id)).chain(sub.couplings.iter().map(|c| c.id)).chain(sub.patterns.iter().map(|p| p.id)).collect();
+        let ocupados: Vec<Id> = sub.nodes.iter().filter(|n| !matches!(n.kind, NodeKind::Group)).map(|n| n.id).chain(sub.mates.iter().map(|m| m.id)).chain(sub.joints.iter().map(|j| j.id)).chain(sub.couplings.iter().map(|c| c.id)).chain(sub.patterns.iter().map(|p| p.id)).chain(sub.fileiras.iter().map(|f| f.id)).collect();
         for id in ocupados {
             if self.has_item(id) {
                 let novo = self.alloc();
@@ -449,9 +466,19 @@ impl Assembly {
         }
         for f in &mut sub.features {
             f.targets.iter_mut().for_each(t);
-            if let AsmFeatKind::Cut { tool, .. } = &mut f.kind {
-                t(tool);
+            match &mut f.kind {
+                AsmFeatKind::Cut { tool, .. } => t(tool),
+                AsmFeatKind::Serie(SerieFuros { eixo: EixoFuro::Fileira { fileira }, .. }) => t(fileira),
+                _ => {}
             }
+        }
+        for f in &mut sub.fileiras {
+            t(&mut f.id);
+            t(&mut f.comp);
+            f.grupo.iter_mut().for_each(t);
+            f.sem_furo.iter_mut().for_each(t);
+            f.pecas.iter_mut().for_each(|p| t(&mut p.id));
+            f.pontos.iter_mut().flat_map(|p| &mut p.trechos).for_each(|x| t(&mut x.comp));
         }
         for s in sub.display_states.iter_mut().chain(sub.animations.iter_mut().flat_map(|a| a.keys.iter_mut().map(|k| &mut k.state))) {
             s.hidden.iter_mut().for_each(t);
@@ -616,6 +643,7 @@ impl Assembly {
         self.joints.append(&mut sub.joints);
         self.couplings.append(&mut sub.couplings);
         self.patterns.append(&mut sub.patterns);
+        self.fileiras.append(&mut sub.fileiras);
         self.rigid.append(&mut sub.rigid);
         sub.features.retain(|f| !features_restauradas.contains(&f.id));
         rel.recursos = sub.features.len();
