@@ -689,6 +689,9 @@ mod tests {
 
     #[test]
     fn passar_do_teto_oferece_a_versao_simplificada_e_a_copia_nasce_com_ela() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, d) = montagem("teto");
         let mut est = Estado::novo(false, None);
         pegar(&mut st, &mut est, &d.join("placa.fkp")).unwrap();
@@ -709,6 +712,9 @@ mod tests {
     /// bloqueante é barrada; a exceção com nome e motivo, gravada no diário, a libera.
     #[test]
     fn perfil_do_projeto_barra_a_peca_pesada_e_a_excecao_registrada_libera() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use fenkra_project::qualidade_modelo::{Gravidade, Regra};
         let (mut st, d) = montagem("perfil_barra");
         let mut p = fenkra_project::Project::create(&d.join("proj"), "P").unwrap();
@@ -744,6 +750,9 @@ mod tests {
     /// B362: sem projeto não há onde registrar exceção, então peça com comando em erro entra com aviso.
     #[test]
     fn peca_com_comando_em_erro_entra_fora_do_projeto_e_o_aviso_fica() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, d) = montagem("erro_sem_projeto");
         std::fs::write(d.join("erro.fkp"), peca_com_erro().to_json()).unwrap();
         let mut est = Estado::novo(false, None);
@@ -760,6 +769,9 @@ mod tests {
     /// Com projeto o perfil segue barrando, mas o clique recusado deixa rastro para o aviso.
     #[test]
     fn clique_barrado_pelo_perfil_nao_fica_mudo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, d) = montagem("clique_barrado");
         let mut est = Estado::novo(false, None);
         pegar(&mut st, &mut est, &d.join("placa.fkp")).unwrap();

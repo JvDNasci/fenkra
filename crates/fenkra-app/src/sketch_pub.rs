@@ -282,6 +282,9 @@ mod testes {
     /// O perfil extraído do sketch é um contorno fechado de verdade: vira sólido numa extrusão.
     #[test]
     fn perfil_extraido_do_sketch_extruda_como_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut d, sk, _) = doc();
         let r = recompute(&d);
         let (ids, _) = extrair_sketch(&mut d, &r, sk, false);

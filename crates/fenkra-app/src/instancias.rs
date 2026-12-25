@@ -436,6 +436,9 @@ mod tests {
 
     #[test]
     fn cena_da_montagem_nao_repete_a_malha() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut st = estado("cena", 5);
         st.refresh();
         let s = cena(&st, None, None);
@@ -450,6 +453,9 @@ mod tests {
 
     #[test]
     fn matriz_da_copia_leva_a_malha_ao_mesmo_lugar_da_vista() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut st = estado("matriz", 2);
         let id = st.asm.nodes[1].id;
         let n = st.asm.node_mut(id).unwrap();
@@ -471,6 +477,9 @@ mod tests {
 
     #[test]
     fn componente_oculto_sai_da_lista_e_realce_muda_so_a_copia() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut st = estado("oculto", 3);
         let (a, b) = (st.asm.nodes[0].id, st.asm.nodes[1].id);
         st.asm.node_mut(b).unwrap().visible = false;
@@ -483,6 +492,9 @@ mod tests {
 
     #[test]
     fn mapa_de_curvatura_volta_para_a_cena_plana() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut st = estado("curv", 2);
         st.refresh();
         let mut ajustes = crate::settings::Settings::default();
@@ -493,6 +505,9 @@ mod tests {
 
     #[test]
     fn composicao_em_fundo_entrega_o_mesmo_que_a_composicao_direta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let ctx = eframe::egui::Context::default();
         let mut st = estado("fundo", 4);
         st.refresh_fundo(&ctx);

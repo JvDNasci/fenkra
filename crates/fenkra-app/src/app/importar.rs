@@ -602,6 +602,9 @@ mod testes {
 
     #[test]
     fn painel_mostra_caixa_contagem_e_nao_avisa_peca_normal() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Dialogo::novo("peça.step".into(), OpcoesImportar::default());
         assert!(!d.pode_confirmar());
         d.receber(Ok(importado([120., 60., 40.], "normal")));
@@ -616,6 +619,9 @@ mod testes {
 
     #[test]
     fn painel_avisa_unidade_suspeita_nos_dois_extremos() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         for (l, trecho, nome) in [([20_000., 10., 10.], "mais de 10 000 mm", "grande"), ([0.05, 0.05, 0.05], "menos de 0,1 mm", "pequena")] {
             let mut d = Dialogo::novo("peça.step".into(), OpcoesImportar::default());
             d.receber(Ok(importado(l, nome)));
@@ -635,6 +641,9 @@ mod testes {
 
     #[test]
     fn opcao_mudada_bloqueia_confirmar_ate_reler() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Dialogo::novo("peça.step".into(), OpcoesImportar::default());
         d.receber(Ok(importado([10., 10., 10.], "releitura")));
         d.mudou_em = Some(0.);
@@ -660,6 +669,9 @@ mod testes {
 
     #[test]
     fn destino_so_aparece_com_varias_pecas() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Dialogo::novo("peça.step".into(), OpcoesImportar::default());
         d.receber(Ok(importado([10., 10., 10.], "destino")));
         assert!(!textos_do_painel(&mut d).0.join("\n").contains("Destino"));

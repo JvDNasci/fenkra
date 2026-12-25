@@ -419,6 +419,9 @@ mod tests {
 
     #[test]
     fn medidas_de_uma_caixa_saem_do_recalculo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("Placa");
         caixa(&mut d, "40");
         let r = fenkra_solidos::recompute(&d);
@@ -447,6 +450,9 @@ mod tests {
 
     #[test]
     fn caixa_minuscula_conta_faces_e_arestas_minusculas() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("Pino");
         let s = |x: &str| x.to_string();
         d.add_feature(FeatureKind::Primitive(Primitive { kind: PrimKind::Caixa, plane: PlaneRef::Origin(OriginPlane::XY), a: s("0.02"), b: s("0.02"), c: s("0.02"), d: s("0"), op: BoolOp::Add }));

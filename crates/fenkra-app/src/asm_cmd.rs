@@ -1165,6 +1165,9 @@ mod tests {
 
     #[test]
     fn fantasma_aparece_na_posicao_final_e_a_montagem_fica() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, tampa) = estado_com_contato();
         let antes = st.asm.clone();
         atualizar(&mut st);
@@ -1185,6 +1188,9 @@ mod tests {
 
     #[test]
     fn sem_solucao_o_fantasma_fica_na_cor_de_erro() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, tampa) = estado_com_contato();
         // a tampa pode girar, mas um contato com a base numa altura impossível: fixa em outra face
         let extra = st.asm.add_mate(
@@ -1207,6 +1213,9 @@ mod tests {
 
     #[test]
     fn animar_troca_o_fantasma_a_cada_quadro_sem_tocar_a_montagem() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, tampa) = estado_com_contato();
         let base = st.asm.nodes[0].id;
         let eixo = |comp| Elemento::novo(MateRef { comp, geom: Geom::Axis { p: [20., 0., 0.], d: [0., 0., 1.] }, pick: None, viva: None }, Classe::Face);
@@ -1235,6 +1244,9 @@ mod tests {
 
     #[test]
     fn trocar_a_proposta_para_a_animacao() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let (mut st, _) = estado_com_contato();
         atualizar(&mut st);
         let pen = st.cmd.as_mut().unwrap();

@@ -339,6 +339,9 @@ mod tests {
     /// O pacote gerado de uma versão e a página com ele dentro: o que "Ver no navegador" entrega.
     #[test]
     fn pagina_do_plm_leva_o_pacote_e_o_estado() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use fenkra_core::{BoolOp, FeatureKind, OriginPlane, PlaneRef, PrimKind, Primitive};
         let s = |x: &str| x.to_string();
         let mut doc = Document::new("Placa");

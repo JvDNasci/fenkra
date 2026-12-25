@@ -1025,6 +1025,9 @@ mod tests {
     /// A seta de lado aponta para onde o resultado ficou, e o clique leva o resultado para o outro lado.
     #[test]
     fn seta_do_dividir_aponta_o_lado_que_fica_e_o_clique_inverte() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let f = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let id = d.add_geometry(RefKind::SurfSplit { surface: SurfRef::Ref(f), tool: SurfRef::Plane(PlaneRef::Origin(OriginPlane::YZ)), flip: false, more: vec![], curve: None, more_flip: vec![] });
@@ -1045,6 +1048,9 @@ mod tests {
     /// Mais de um corte: cada corte tem a sua seta e o clique muda só ele.
     #[test]
     fn cada_corte_tem_a_sua_seta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let f = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let p = d.add_offset_plane(PlaneRef::Origin(OriginPlane::YZ), "20");
@@ -1070,6 +1076,9 @@ mod tests {
     /// Filete e aparar: uma seta por superfície, e cada uma aponta para o pedaço que fica dela.
     #[test]
     fn aparar_e_filete_tem_uma_seta_por_superficie() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let b = folha(&mut d, [0., -40., 0.], [0., 40., 0.]);
@@ -1112,6 +1121,9 @@ mod tests {
     /// Engrossar: a seta mostra de que lado a espessura cresce e o clique a leva para o outro.
     #[test]
     fn engrossar_inverte_pela_seta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let f = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let id = d.add_feature(FeatureKind::ThickSurface(ThickSurface { surface: SurfRef::Ref(f), t1: t("6"), t2: t("0"), op: BoolOp::Add, simetrico: false, dir: None }));
@@ -1136,6 +1148,9 @@ mod tests {
     /// só mostram os lados e o clique não muda nada.
     #[test]
     fn engrossar_com_direcao_e_simetrico_pelas_setas() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let f = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let mut tk = ThickSurface::normal(SurfRef::Ref(f), "6", "0");
@@ -1169,6 +1184,9 @@ mod tests {
     /// Dividir corpo: a seta aponta para a metade que fica.
     #[test]
     fn dividir_corpo_pela_seta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         d.add_feature(FeatureKind::Primitive(Primitive { kind: PrimKind::Caixa, plane: PlaneRef::Origin(OriginPlane::XY), a: t("60"), b: t("40"), c: t("30"), d: t("0"), op: BoolOp::Add }));
         let id = d.add_feature(FeatureKind::SplitBody(SplitBody { surface: SurfRef::Plane(PlaneRef::Origin(OriginPlane::YZ)), flip: false }));
@@ -1203,6 +1221,9 @@ mod tests {
     /// Interseção com duas curvas: a escolha vira âncora e segue a curva, não o número.
     #[test]
     fn bolinha_grava_a_ancora_da_intersecao() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let cil = d.add_geometry(RefKind::SurfCylinder { point: PointRef::Fixed([0., 0., -30.]), dir: AxisRef::Origin(OriginAxis::Z), radius: t("30"), end: t("60"), start: t("0") });
         let p = d.add_offset_plane(PlaneRef::Origin(OriginPlane::YZ), "10");
@@ -1221,6 +1242,9 @@ mod tests {
     /// Varredura com quatro centros: uma bolinha por solução, em lugares diferentes.
     #[test]
     fn varredura_tem_uma_bolinha_por_solucao() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let g1 = reta(&mut d, [0., 0., 0.], [0., 0., 80.]);
         let g2 = reta(&mut d, [40., 0., 0.], [40., 0., 80.]);
@@ -1238,6 +1262,9 @@ mod tests {
     /// Duas folhas cruzadas: os pedaços vão para a cena em duas cores e o clique alterna.
     #[test]
     fn pedacos_em_duas_cores_e_clique_alterna() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let b = folha(&mut d, [0., -40., 0.], [0., 40., 0.]);
@@ -1272,6 +1299,9 @@ mod tests {
     /// Entradas na cena: a ferramenta e a superfície na cor do papel, a curva com traço grosso.
     #[test]
     fn entradas_aparecem_na_cor_do_papel() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
         let b = folha(&mut d, [0., -40., 0.], [0., 40., 0.]);
@@ -1336,6 +1366,9 @@ mod tests {
     /// Paridade: toda seta de lado do 3D tem o botão correspondente no painel (e nenhum botão fica sem seta).
     #[test]
     fn toda_seta_de_lado_tem_o_botao_no_painel() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use crate::contrato::Alvo;
         let mut d = Document::new("t");
         let a = folha(&mut d, [-40., 0., 0.], [40., 0., 0.]);
@@ -1365,6 +1398,9 @@ mod tests {
     /// vai para o outro lado da curva.
     #[test]
     fn seta_da_extrusao_segue_o_inverter_e_a_caixa_vira() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use crate::contrato::Alvo;
         let mut d = Document::new("t");
         let c = reta(&mut d, [0., 0., 0.], [40., 0., 0.]);

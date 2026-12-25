@@ -959,6 +959,9 @@ mod tests {
 
     #[test]
     fn seta_do_offset_em_superficie_plana() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         confere(plana(), "5", false);
         confere(plana(), "-5", false);
         confere(plana(), "5", true);
@@ -966,6 +969,9 @@ mod tests {
 
     #[test]
     fn seta_do_offset_em_superficie_curva() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         confere(curva(), "5", false);
         confere(curva(), "-5", false);
         confere(curva(), "5", true);
@@ -1024,6 +1030,9 @@ mod tests {
 
     #[test]
     fn valores_principais_ganham_alca() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let mut d = Document::new("t");
         let l = d.add_geometry(plana());
         let z = AxisRef::Origin(OriginAxis::Z);

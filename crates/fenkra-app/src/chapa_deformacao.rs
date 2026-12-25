@@ -445,6 +445,9 @@ mod tests {
     /// curva e a por superfície): recálculo de verdade, oval de 600 × 450 com a aba de 12 mm.
     #[test]
     fn aba_por_laco_entrega_o_mapa_de_deformacao() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         use fenkra_core::sketch::Curve;
         use fenkra_core::*;
         let mut d = Document::new("laco");

@@ -114,6 +114,9 @@ mod tests {
 
     #[test]
     fn face_do_furo_na_montagem_acha_a_feature_e_gera_a_mesma_chamada_da_peca() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         let st = montagem();
         let doc = fenkra_solidos::example_document();
         let esperado = doc.features.iter().find_map(|f| fenkra_core::pmi_feature::callout(&doc, f.id, true).filter(|c| c.hole_diameter.is_some()).map(|c| (f.id, c))).expect("a placa tem furo");
