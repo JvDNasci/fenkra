@@ -90,6 +90,9 @@ mod sketch_vinculos;
 mod sketch_posicao_ui;
 mod geo_ui;
 mod caixa_arvore;
+mod campo_unico;
+#[cfg(test)]
+mod campos_universais_testes;
 mod caixa_selecao;
 mod arestas_face;
 mod keymap;

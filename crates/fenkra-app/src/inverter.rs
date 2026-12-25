@@ -37,9 +37,26 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
             RefKind::SurfRuled { .. } => vec![Controle { campo: 0, rotulo: "Sentido da faixa" }],
             // B562 (onda 2): irmã da extrusão sólida; o sentido é o sinal dos limites (`sinal_do_valor`)
             RefKind::SurfExtrude { .. } => vec![Controle { campo: 0, rotulo: "Sentido da extrusão" }],
+            // volta inteira: girar para o outro lado dá a mesma superfície
+            RefKind::SurfRevolve { angle, .. } if !volta_inteira(angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
+            // dos dois lados: não há lado a trocar
+            RefKind::SurfOffset { both: false, .. } => vec![Controle { campo: 0, rotulo: "Lado do deslocamento" }],
             _ => vec![],
         },
         Alvo::Feature(k) => match k {
+            // simétrico com um ângulo só, ou volta inteira: inverter não muda nada
+            FeatureKind::Revolve(r) if !(r.symmetric && r.angle2.is_none()) && !volta_inteira(&r.angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
+            FeatureKind::Pattern(p) => match &p.kind {
+                PatternKind::Linear { dir2, .. } => {
+                    let mut v = vec![Controle { campo: 0, rotulo: "Direção 1" }];
+                    if dir2.is_some() {
+                        v.push(Controle { campo: 1, rotulo: "Direção 2" });
+                    }
+                    v
+                }
+                PatternKind::Circular { angle, .. } if !volta_inteira(angle) => vec![Controle { campo: 0, rotulo: "Sentido do giro" }],
+                _ => vec![],
+            },
             FeatureKind::SplitBody(_) => vec![Controle { campo: 0, rotulo: "Fica deste lado" }],
             FeatureKind::SewSurface(x) if x.remove => vec![Controle { campo: 0, rotulo: "Fica deste lado" }],
             // simétrico: metade para cada lado, inverter não muda nada
@@ -101,9 +118,17 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
             }
             RefKind::CurveParallel { flip, .. } | RefKind::SurfRuled { flip, .. } => *flip,
             RefKind::SurfExtrude { length, .. } => extrusao_invertida(length),
+            RefKind::SurfRevolve { angle, .. } => fenkra_core::expr::sinal_negativo(angle),
+            RefKind::SurfOffset { dist, .. } => fenkra_core::expr::sinal_negativo(dist),
             _ => false,
         },
         Alvo::Feature(k) => match k {
+            FeatureKind::Revolve(r) => fenkra_core::expr::sinal_negativo(&r.angle),
+            FeatureKind::Pattern(p) => match &p.kind {
+                PatternKind::Linear { spacing, spacing2, .. } => fenkra_core::expr::sinal_negativo(if campo == 0 { spacing } else { spacing2 }),
+                PatternKind::Circular { angle, .. } => fenkra_core::expr::sinal_negativo(angle),
+                _ => false,
+            },
             FeatureKind::SplitBody(x) => x.flip,
             FeatureKind::SewSurface(x) => x.flip,
             // o engrossar inverte trocando as duas espessuras: está invertido quando toda a espessura
@@ -136,6 +161,8 @@ pub fn alternar_ref(k: &mut RefKind, campo: u8) {
         RefKind::CurveParallel { flip, .. } | RefKind::SurfRuled { flip, .. } => *flip = !*flip,
         // o sinal dos dois limites troca junto: a faixa de -limite 2 a limite 1 vira o espelho dela
         RefKind::SurfExtrude { length, length2, .. } => alternar_extrusao(length, length2),
+        RefKind::SurfRevolve { angle, angle2, .. } => alternar_extrusao(angle, angle2),
+        RefKind::SurfOffset { dist, .. } => *dist = fenkra_core::expr::negar(dist),
         _ => {}
     }
 }
@@ -158,6 +185,21 @@ pub fn alternar_extrusao(length: &mut String, length2: &mut String) {
 /// trocam de lado.
 pub fn alternar_feature(k: &mut FeatureKind, campo: u8) {
     match k {
+        // o sinal dos ângulos é o sentido do giro (o cálculo troca o eixo quando o primeiro é negativo)
+        FeatureKind::Revolve(r) => {
+            r.angle = fenkra_core::expr::negar(&r.angle);
+            if let Some(a2) = &mut r.angle2 {
+                *a2 = fenkra_core::expr::negar(a2);
+            }
+        }
+        FeatureKind::Pattern(p) => match &mut p.kind {
+            PatternKind::Linear { spacing, spacing2, .. } => {
+                let s = if campo == 0 { spacing } else { spacing2 };
+                *s = fenkra_core::expr::negar(s);
+            }
+            PatternKind::Circular { angle, .. } => *angle = fenkra_core::expr::negar(angle),
+            _ => {}
+        },
         FeatureKind::SplitBody(x) => x.flip = !x.flip,
         FeatureKind::SewSurface(x) => x.flip = !x.flip,
         FeatureKind::ThickSurface(t) if !t.simetrico => alternar_engrossar(t),
@@ -181,6 +223,25 @@ pub fn alternar_engrossar(t: &mut ThickSurface) {
     if !t.simetrico {
         std::mem::swap(&mut t.t1, &mut t.t2);
     }
+}
+
+/// O ângulo escrito é uma volta completa (para qualquer lado)?
+pub fn volta_inteira(angulo: &str) -> bool {
+    angulo.trim().trim_start_matches('-').trim() == "360"
+}
+
+/// O "⇄ Inverter direção" padrão num valor cujo sinal é o sentido (ângulo, espaçamento). `par` troca
+/// junto (o segundo ângulo).
+pub fn botao_do_sinal(ui: &mut egui::Ui, valor: &mut String, par: Option<&mut String>) -> bool {
+    let mut invertido = fenkra_core::expr::sinal_negativo(valor);
+    if !botao(ui, &mut invertido) {
+        return false;
+    }
+    *valor = fenkra_core::expr::negar(valor);
+    if let Some(p) = par {
+        *p = fenkra_core::expr::negar(p);
+    }
+    true
 }
 
 /// O widget padrão, para campo que é uma caixa de verdade (`reverse`, `flip`): o mesmo texto e ícone

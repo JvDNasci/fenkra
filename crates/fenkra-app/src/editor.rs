@@ -521,7 +521,13 @@ pub(crate) fn status_chip(ui: &mut egui::Ui, txt: &str, col: Color32) {
     ui.painter().galley(r.min + egui::vec2(8., 4.), g, col);
 }
 
-pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut PlaneRef, exclude: Option<Id>) {
+/// B561: o campo de plano na caixa universal. `vazio` = o X esvazia o campo.
+pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, label: &str, doc: &Document, p: &mut PlaneRef, exclude: Option<Id>, vazio: Option<PlaneRef>) {
+    crate::campo_unico::plano(ui, id, label, doc, p, exclude, vazio);
+}
+
+/// A lista ▾ dos planos (editor do item da caixa).
+pub(crate) fn lista_de_planos(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut PlaneRef, exclude: Option<Id>) {
     // sem o próprio elemento e sem quem depende dele (evita ciclos)
     let deps = exclude.map(|x| doc.dependents(x)).unwrap_or_default();
     egui::ComboBox::from_id_salt(id).selected_text(plane_ref_name(doc, p)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
@@ -535,8 +541,7 @@ pub(crate) fn plane_combo(ui: &mut egui::Ui, id: &str, doc: &Document, p: &mut P
 }
 
 fn sketch_combo(ui: &mut egui::Ui, id: &str, doc: &Document, before: usize, s: &mut Id) {
-    let text = profile_text(doc, *s);
-    egui::ComboBox::from_id_salt(id).selected_text(text).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| profile_options(ui, doc, before, s));
+    crate::campo_unico::sketch(ui, id, "Perfil", doc, before, s);
 }
 
 /// Nome do perfil escolhido (sketch ou curva do wireframe), em laranja quando falta escolher.
@@ -547,7 +552,7 @@ pub fn profile_text(doc: &Document, s: Id) -> RichText {
         .or_else(|| doc.reference(s).map(|r| format!("〰 {}", r.name)))
         .or_else(|| crate::slots::label(s))
         .or_else(|| doc.dominio(s).map(|_| doc.name_of(s)))
-        .unwrap_or_else(|| format!("⚠ perdido #{}", s.0));
+        .unwrap_or_else(crate::ref_nome::perdida);
     if crate::slots::is_unset(s) {
         RichText::new(name).color(Color32::from_rgb(255, 170, 60))
     } else {
@@ -681,10 +686,7 @@ pub(crate) fn extent_ui(ui: &mut egui::Ui, _id: &str, e: &mut Extent, vars: &Var
             ui.label(RichText::new(tr("Selecione uma face na peça ou uma superfície da pasta de geometria e clique em ⊙.")).weak().small());
         }
         Extent::UpTo(p) => {
-            ui.horizontal(|ui| {
-                ui.add_sized([96., 18.], egui::Label::new(tr("Até o plano")));
-                plane_combo(ui, "ate_plano", doc, p, None);
-            });
+            plane_combo(ui, "ate_plano", "Até o plano", doc, p, None, Some(crate::slots::plane()));
             ui.label(RichText::new(tr("Crie planos inclinados em Referências › Plano por ângulo.")).weak().small());
         }
     }
@@ -1118,6 +1120,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
                 crate::entradas::faixa(ui, id, &kind);
             }
             tabs_begin_comando(ui, kind.type_name());
+            crate::campo_unico::publicar(ui.ctx(), &seed);
             feature_ui(ui, &doc_ro, idx, id, &mut kind, &mut target, &vars, doc, &picked, &picked_faces, &seed);
             if let FeatureKind::SmCut(c) = &kind {
                 sm_cut_projecao(ui, doc, id, c.sketch);
@@ -1589,7 +1592,7 @@ fn feature_ui(
     match kind {
         FeatureKind::Sketch(s) => {
             section(ui, "Plano do sketch");
-            plane_combo(ui, "plano_sk", doc, &mut s.plane, None);
+            plane_combo(ui, "plano_sk", "Plano", doc, &mut s.plane, None, None);
             let d = &mut s.data;
             ui.label(format!("{} curvas · {} pontos · {} restrições", d.curves.len(), d.points.len(), d.constraints.len()));
             if ui.add(egui::Button::new(RichText::new(tr("✏ Editar sketch")).strong()).min_size(egui::vec2(160., 28.))).clicked() {
@@ -1651,23 +1654,33 @@ fn feature_ui(
                 AxisRef::Face { .. } | AxisRef::Edge { .. } => crate::ref_nome::eixo(doc, a),
                 AxisRef::Planes { .. } => tr("Interseção de planos").to_string(),
             };
-            egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(&r.axis)).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| {
-                for a in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
-                    ui.selectable_value(&mut r.axis, AxisRef::Origin(a), axis_name(&AxisRef::Origin(a)));
-                }
-                for f in &doc.features[..idx] {
-                    if let FeatureKind::Sketch(s) = &f.kind {
-                        for e in s.data.curves.iter().filter(|e| matches!(e.geom, fenkra_core::sketch::Curve::Line { .. })) {
-                            let a = AxisRef::SketchLine { sketch: f.id, entity: e.id };
-                            ui.selectable_value(&mut r.axis, a, axis_name(&a));
+            let eixo_vazio = crate::slots::axis();
+            let nome = |a: &AxisRef| if *a == eixo_vazio { String::new() } else { axis_name(a) };
+            let clicados: Vec<AxisRef> = seed.curves.iter().map(crate::geo_ui::axis_of).collect();
+            let campo = crate::campo_unico::Unico { salt: "eixo", label: "Eixo", espera: crate::entradas::Espera::Eixo, vazio: Some(crate::slots::axis()), nome: &nome, menu: None, so_3d: false, doc: None };
+            crate::campo_unico::um(ui, campo, &mut r.axis, &clicados, &mut |ui, v| {
+                egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(v)).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| {
+                    for a in [OriginAxis::X, OriginAxis::Y, OriginAxis::Z] {
+                        ui.selectable_value(v, AxisRef::Origin(a), axis_name(&AxisRef::Origin(a)));
+                    }
+                    for f in &doc.features[..idx] {
+                        if let FeatureKind::Sketch(s) = &f.kind {
+                            for e in s.data.curves.iter().filter(|e| matches!(e.geom, fenkra_core::sketch::Curve::Line { .. })) {
+                                let a = AxisRef::SketchLine { sketch: f.id, entity: e.id };
+                                ui.selectable_value(v, a, axis_name(&a));
+                            }
                         }
                     }
-                }
-                for g in doc.references.iter().filter(|g| g.kind.class() == RefClass::Curve) {
-                    ui.selectable_value(&mut r.axis, AxisRef::Ref(g.id), &g.name);
-                }
+                    for g in doc.references.iter().filter(|g| g.kind.class() == RefClass::Curve) {
+                        ui.selectable_value(v, AxisRef::Ref(g.id), &g.name);
+                    }
+                });
             });
             expr(ui, "Ângulo", &mut r.angle, vars, "°");
+            // B562: o mesmo campo da seta do 3D (`inverter::alternar_feature`)
+            if !(r.symmetric && r.angle2.is_none()) && !crate::inverter::volta_inteira(&r.angle) {
+                crate::inverter::botao_do_sinal(ui, &mut r.angle, r.angle2.as_mut());
+            }
             crate::editor::check(ui, &mut r.symmetric, "simétrico ao plano do sketch");
             crate::feat_ui::revolve_extras(ui, r, vars);
             target_combo(ui, doc, target);

@@ -62,7 +62,7 @@ impl Pick {
             Pick::Plane(p) => crate::scene::plane_ref_name(doc, p),
             Pick::Geo(id) => doc.name_of(*id),
             Pick::SkCurve { sketch, curve, .. } => doc.nome_no_sketch(*sketch, *curve),
-            Pick::SkPoint { sketch, point, .. } => format!("{} · ponto #{}", doc.name_of(*sketch), point.0),
+            Pick::SkPoint { sketch, point, .. } => crate::ref_nome::ponto_do_sketch(doc, *sketch, *point),
             Pick::CurveVtx { curve, index, .. } => format!("{} · vértice {}", doc.name_of(*curve), index + 1),
         }
     }

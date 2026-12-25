@@ -46,6 +46,20 @@ pub fn tabela() -> Option<Rc<SubNomes>> {
     TABELA.with(|c| c.borrow().clone())
 }
 
+/// B577: ponto de um sketch pelo nome, "Sketch 1 · Ponto 3" (a ordem de criação), nunca pelo número
+/// interno. Curva de ponto com nome próprio usa o nome dela.
+pub fn ponto_do_sketch(doc: &Document, sketch: fenkra_core::Id, point: fenkra_core::Id) -> String {
+    let dono = doc.name_of(sketch);
+    let Some(s) = doc.dados_do_sketch(sketch) else { return format!("{dono} · {}", tr("Ponto")) };
+    let n = s.points.iter().filter(|p| p.id.0 <= point.0).count();
+    format!("{dono} · {} {n}", tr("Ponto"))
+}
+
+/// Referência que sumiu do documento: diz o que houve, sem mostrar o número interno.
+pub fn perdida() -> String {
+    format!("⚠ {}", tr("referência perdida"))
+}
+
 /// Nome da face pela chave: "Dono · Face n". Sem a tabela (nada calculado ainda), dono e papel.
 pub fn face(doc: &Document, k: &FaceKey) -> String {
     tabela().and_then(|tb| tb.nome_face_chave(doc, k, &t)).unwrap_or_else(|| refs::nome_face(doc, k, &t))

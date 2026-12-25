@@ -317,6 +317,11 @@ pub fn suspender(ctx: &egui::Context, sim: bool) {
     com(ctx, |q| q.suspenso = sim);
 }
 
+/// O painel está desenhando o editor de um item de lista?
+pub fn suspenso(ctx: &egui::Context) -> bool {
+    com(ctx, |q| q.suspenso)
+}
+
 /// O campo usou o clique novo.
 pub fn consumido(ctx: &egui::Context) {
     com(ctx, |q| q.consumiu = true);

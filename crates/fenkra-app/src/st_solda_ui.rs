@@ -65,19 +65,14 @@ fn medida(v: f64) -> String {
 fn lista_de_faces(ui: &mut egui::Ui, doc: &Document, w: &mut StructWeld, segundo: bool) {
     let (n1, total) = (w.split.min(w.faces.len()), w.faces.len());
     let faixa = if segundo { n1..total } else { 0..n1 };
-    let mut tirar = None;
-    for i in faixa {
-        ui.horizontal(|ui| {
-            // B516: a face pelo nome (dono e papel), não pela coordenada
-            let nome = crate::ref_nome::campo_face(doc, w.face_keys.get(i).and_then(|k| k.as_ref()), w.faces[i]);
-            ui.label(RichText::new(format!("{}. {nome}", i + 1)).small()).on_hover_text(crate::ref_nome::dica_face_em(w.faces[i]));
-            if ui.small_button("✖").on_hover_text(tr("Tira esta face do conjunto")).clicked() {
-                tirar = Some(i);
-            }
-        });
-    }
-    if let Some(i) = tirar {
-        w.remover(i);
+    let chaves: Vec<_> = faixa.clone().map(|i| w.face_keys.get(i).cloned().flatten()).collect();
+    let mut do_conjunto = w.faces[faixa.clone()].to_vec();
+    crate::campo_unico::faces(ui, "faces", "Faces do conjunto", doc, &mut do_conjunto, &chaves, &[]);
+    // do fim para o começo, para os índices anteriores continuarem valendo
+    for i in faixa.rev() {
+        if !do_conjunto.contains(&w.faces[i]) {
+            w.remover(i);
+        }
     }
 }
 
@@ -160,10 +155,7 @@ pub fn solda_panel(ui: &mut egui::Ui, doc: &Document, me: Id, w: &mut StructWeld
         w.end_plane = termina.then(PlaneRef::default);
     }
     if let Some(p) = &mut w.end_plane {
-        ui.horizontal(|ui| {
-            ui.add_sized([96., 18.], egui::Label::new(tr("Plano")));
-            plane_combo(ui, "sw_end", doc, p, None);
-        });
+        plane_combo(ui, "sw_end", "Plano", doc, p, None, None);
         check(ui, &mut w.end_keep_front, "Manter o lado para onde a normal aponta");
     }
     ui.horizontal(|ui| {
