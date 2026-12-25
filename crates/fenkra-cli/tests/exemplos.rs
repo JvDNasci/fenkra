@@ -121,6 +121,8 @@ fn baloes_e_letras(dir: &Path, det: &Value, base: &str) {
 fn folha_limpa(det: &Value) {
     assert_eq!(det["conferencia"]["fora_da_folha"], 0, "{det}");
     assert_eq!(det["conferencia"]["sobrepostos"], json!([]), "{det}");
+    assert_eq!(det["conferencia"]["baloes_errados"], json!([]), "{det}");
+    assert_eq!(det["conferencia"]["sem_balao"], json!([]), "{det}");
     assert_eq!(det["avisos"], json!([]), "{det}");
 }
 

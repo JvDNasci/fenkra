@@ -7,9 +7,10 @@
 //! nunca fica com vista velha ou tabela fora do lugar depois de acrescentar algo.
 
 use crate::baloes::{self, Lado};
+use crate::visivel;
 use crate::novo::ESCALAS_AUTO;
 use crate::source::{Model, Models};
-use crate::{automatico, geometria, layout, ocupacao, solda_cordao, Dim, DimKind, Dir, Drawing, Format, Note, NoteKind, Source, Table, TableKind, TitleStyle, ViewKind, V2, V3};
+use crate::{automatico, geometria, layout, ocupacao, solda_cordao, Dim, DimKind, Dir, Drawing, Format, Note, NoteKind, Source, Table, TableKind, TitleStyle, View, ViewKind, V2, V3};
 use fenkra_core::Id;
 use fenkra_solidos::Status;
 
@@ -174,85 +175,50 @@ fn area(formato: Format, norma: TitleStyle) -> (V2, V2) {
     ([25., legenda + 6.], [w - 15., h - 15.])
 }
 
-/// Ponto do mundo sobre a superfície de cada item (para a ponta do balão) e o número dele.
-fn itens_com_ponto(m: &mut Models, fonte: &Source) -> Vec<(String, V3)> {
-    enum Origem {
-        Peca(Vec<(String, V3)>),
-        Montagem(Vec<(String, String)>),
-    }
-    let pasta = m.full(&fonte.path).parent().map(|p| p.to_path_buf());
-    let l = m.load(fonte);
-    let origem = match &l.model {
-        Model::Part(doc) => {
-            let itens = fenkra_solidos::structural_members(doc);
-            Origem::Peca(
-                crate::source::itens_da_peca(doc)
-                    .iter()
-                    .filter_map(|g| {
-                        let (feature, index) = g.membro?;
-                        let it = itens.iter().find(|i| i.feature == feature && i.index == index)?;
-                        let c = it.shape.mass().center;
-                        let (x, z) = (it.frame.x, it.frame.normal);
-                        let y = fenkra_kernel::cross(z, x);
-                        let mundo = [0, 1, 2].map(|k| it.frame.origin[k] + x[k] * c[0] + y[k] * c[1] + z[k] * c[2]);
-                        // o centro de um tubo cai no vazio: encosta na parede mais perto
-                        let p = l.shape.as_ref().and_then(|s| s.surface_near(mundo).ok()).map_or(mundo, |q| q.0);
-                        Some((g.item.to_string(), p))
-                    })
-                    .collect(),
-            )
-        }
-        Model::Asm(a) => {
-            let mut a = (**a).clone();
-            a.assign_items(pasta.as_deref());
-            let linhas = fenkra_montagem::bom::bom(&a, pasta.as_deref(), fenkra_montagem::bom::BomLevel::Topo);
-            Origem::Montagem(
-                linhas
-                    .iter()
-                    .filter_map(|r| {
-                        let no = a.nodes.iter().find(|n| matches!(&n.kind, fenkra_montagem::NodeKind::Part { path } if *path == r.key))?;
-                        Some((r.item.clone(), no.name.clone()))
-                    })
-                    .collect(),
-            )
-        }
-    };
-    match origem {
-        Origem::Peca(v) => v,
-        Origem::Montagem(v) => v
-            .into_iter()
-            .filter_map(|(item, nome)| {
-                let k = l.piece_names.iter().position(|n| *n == nome)?;
-                let s = &l.pieces[k];
-                let c = s.mass().center;
-                Some((item, s.surface_near(c).map_or(c, |q| q.0)))
-            })
-            .collect(),
-    }
+/// Texto coberto ou cortado não se troca por chamada mais limpa: pesa mais que qualquer trecho
+/// sobre peça.
+fn texto_primeiro(custo: f64) -> f64 {
+    custo + if custo >= 1000. { 1e5 } else { 0. }
 }
 
-/// Balões dos itens (lista de corte ou de materiais), cada um no lugar livre mais perto da ponta.
-fn por_baloes(d: &mut Drawing, m: &mut Models, id: Id, fonte: &Source) -> usize {
-    let itens = itens_com_ponto(m, fonte);
-    let Some(v) = d.view(id).cloned() else { return 0 };
-    let p = m.proj(d, id);
-    let Some(ax) = p.axes else { return 0 };
-    let (lo, hi) = layout::view_rect(&v, &p);
-    let folha = v.sheet;
-    for (item, q) in &itens {
-        let ponta = layout::to_sheet(&v, &p, ax.project(*q));
+/// Balões dos itens (lista de corte ou de materiais). A ponta cai no ponto visível da própria peça
+/// com mais folga, na vista anotada ou, se ela não aparece ali, noutra; o balão vai para o lugar
+/// livre mais perto, sem a chamada passar por cima de outra peça.
+fn por_baloes(d: &mut Drawing, m: &mut Models, vistas: &[Id], fonte: &Source, avisos: &mut Vec<String>) -> usize {
+    let cena = visivel::cena(m, fonte);
+    let mut mapas: Vec<(View, crate::source::Proj, visivel::Mapa)> = vec![];
+    for id in vistas {
+        let Some(v) = d.view(*id).cloned() else { continue };
+        let p = m.proj(d, *id);
+        let Some(ax) = p.axes else { continue };
+        if !visivel::mostra_o_modelo(&v) {
+            continue;
+        }
+        let mapa = visivel::Mapa::novo(&cena, &ax, p.lo, p.hi);
+        mapas.push((v, p, mapa));
+    }
+    for (k, (item, _)) in cena.itens.iter().enumerate() {
+        let dono = k as u16 + 2;
+        let achado = mapas.iter().find_map(|(v, p, mapa)| Some((v, p, mapa, mapa.melhor(dono, p.axes.as_ref()?, v.scale)?)));
+        let Some((v, p, mapa, (q, mundo))) = achado else {
+            avisos.push(format!("balão {item}: a peça não aparece em nenhuma vista; o item fica sem balão"));
+            continue;
+        };
+        let ponta = layout::to_sheet(v, p, q);
+        let (lo, hi) = layout::view_rect(v, p);
         let nid = d.alloc();
-        let modelo = Note { id: nid, sheet: folha, kind: NoteKind::Balloon, leader: Some(ponta), text: item.clone(), view: Some(id), anchor3: Some(*q), size: 3.5, ..Default::default() };
-        let obst = geometria::Obstaculos::da_folha(d, folha, m);
+        let modelo = Note { id: nid, sheet: v.sheet, kind: NoteKind::Balloon, leader: Some(ponta), text: item.clone(), view: Some(v.id), anchor3: Some(mundo), size: 3.5, ..Default::default() };
+        let obst = geometria::Obstaculos::da_folha(d, v.sheet, m);
         let mut melhor: Option<(f64, Note)> = None;
         for dist in [12., 18., 26., 36., 48., 64.] {
-            for k in 0..16 {
-                let ang = k as f64 * std::f64::consts::TAU / 16.;
+            for k in 0..32 {
+                let ang = k as f64 * std::f64::consts::TAU / 32.;
                 let mut n = modelo.clone();
                 n.pos = [ponta[0] + dist * ang.cos(), ponta[1] + dist * ang.sin()];
                 // o balão fica fora do retângulo da vista
                 let dentro = (0..2).all(|i| n.pos[i] > lo[i] - 6. && n.pos[i] < hi[i] + 6.);
-                let nota = obst.custo(&layout::note_items(d, &n, m)) + if dentro { 400. } else { 0. } + dist;
+                let tracos = layout::note_items(d, &n, m);
+                let nota = texto_primeiro(obst.custo(&tracos)) + mapa.sobre_pecas(v, p, &tracos, ponta, dono) * 250. + if dentro { 400. } else { 0. } + dist;
                 if melhor.as_ref().is_none_or(|x| nota < x.0) {
                     melhor = Some((nota, n));
                 }
@@ -260,7 +226,7 @@ fn por_baloes(d: &mut Drawing, m: &mut Models, id: Id, fonte: &Source) -> usize 
         }
         d.notes.extend(melhor.map(|x| x.1));
     }
-    itens.len()
+    cena.itens.len()
 }
 
 /// Um símbolo de solda por cordão, com chamada curta: entre as vistas dadas e as posições em volta
@@ -270,6 +236,8 @@ fn por_solda(d: &mut Drawing, m: &mut Models, vistas: &[Id], fonte: &Source) -> 
         Model::Part(doc) => fenkra_solidos::weld_beads(doc),
         Model::Asm(_) => vec![],
     };
+    let cena = visivel::cena(m, fonte);
+    let mut mapas: std::collections::HashMap<Id, visivel::Mapa> = Default::default();
     let mut feitos = 0;
     for cordao in &cordoes {
         let Some(c3) = cordao.caminhos.first() else { continue };
@@ -283,14 +251,16 @@ fn por_solda(d: &mut Drawing, m: &mut Models, vistas: &[Id], fonte: &Source) -> 
             let Some(ax) = p.axes else { continue };
             let ponta = layout::to_sheet(&v, &p, ax.project(meio));
             let obst = geometria::Obstaculos::da_folha(d, v.sheet, m);
+            let mapa = mapas.entry(*id).or_insert_with(|| visivel::Mapa::novo(&cena, &ax, p.lo, p.hi));
             for dist in [7., 10., 14., 20., 28., 38.] {
-                for k in 0..16 {
-                    let ang = k as f64 * std::f64::consts::TAU / 16.;
+                for k in 0..32 {
+                    let ang = k as f64 * std::f64::consts::TAU / 32.;
                     let pos = [ponta[0] + dist * ang.cos(), ponta[1] + dist * ang.sin()];
                     let mut n = solda_cordao::nota_do_cordao(cordao, nid, v.sheet, pos, Some(ponta), 3.0);
                     n.view = Some(*id);
                     n.anchor3 = Some(meio);
-                    let nota = obst.custo(&layout::note_items(d, &n, m)) + dist;
+                    let tracos = layout::note_items(d, &n, m);
+                    let nota = texto_primeiro(obst.custo(&tracos)) + mapa.sobre_pecas(&v, &p, &tracos, ponta, 0) * 250. + dist;
                     if melhor.as_ref().is_none_or(|x| nota < x.0) {
                         melhor = Some((nota, n));
                     }
@@ -564,7 +534,9 @@ impl Trabalho<'_> {
             return Folha { desenho: d, avisos, coube: false };
         }
         if let Some((_, id)) = anotada {
-            if p.baloes && por_baloes(&mut d, m, *id, fonte) == 0 {
+            // a anotada primeiro; as outras servem para o que ela esconde
+            let todas: Vec<Id> = std::iter::once(*id).chain(ids.iter().map(|x| x.1).filter(|x| x != id)).collect();
+            if p.baloes && por_baloes(&mut d, m, &todas, fonte, &mut avisos) == 0 {
                 avisos.push("balões: a peça não tem itens (membros estruturais ou componentes) para numerar".into());
             }
             if p.solda {
@@ -653,6 +625,10 @@ pub struct Conferencia {
     pub textos: usize,
     pub sobrepostos: Vec<(String, String)>,
     pub fora: usize,
+    /// balões cuja ponta não está sobre o próprio item
+    pub baloes_errados: Vec<String>,
+    /// itens das listas sem balão numa folha que tem balões (peça que não aparece em nenhuma vista)
+    pub sem_balao: Vec<String>,
 }
 
 pub fn conferir(d: &Drawing, m: &mut Models) -> Conferencia {
@@ -664,6 +640,37 @@ pub fn conferir(d: &Drawing, m: &mut Models) -> Conferencia {
         let obst = geometria::Obstaculos::de(&itens);
         c.textos += obst.textos.len();
         c.sobrepostos.extend(obst.conflitos());
+        conferir_baloes(d, sh.id, m, &mut c);
     }
     c
+}
+
+/// A ponta de cada balão tem de cair no que se vê do próprio item naquela vista.
+fn conferir_baloes(d: &Drawing, folha: Id, m: &mut Models, c: &mut Conferencia) {
+    let baloes: Vec<&Note> = d.notes.iter().filter(|n| n.sheet == folha && n.kind == NoteKind::Balloon).collect();
+    let mut cenas: Vec<(Source, visivel::Cena)> = vec![];
+    let mut mapas: std::collections::HashMap<Id, visivel::Mapa> = Default::default();
+    for n in &baloes {
+        let (Some(id), Some(ponta)) = (n.view, n.leader) else { continue };
+        let Some(v) = d.view(id) else { continue };
+        let p = m.proj(d, id);
+        let Some(ax) = p.axes else { continue };
+        if !visivel::mostra_o_modelo(v) {
+            continue;
+        }
+        if !cenas.iter().any(|x| x.0 == v.source) {
+            cenas.push((v.source.clone(), visivel::cena(m, &v.source)));
+        }
+        let Some((_, cena)) = cenas.iter().find(|x| x.0 == v.source) else { continue };
+        let Some(k) = cena.itens.iter().position(|x| x.0 == n.text) else { continue };
+        let mapa = mapas.entry(id).or_insert_with(|| visivel::Mapa::novo(cena, &ax, p.lo, p.hi));
+        let q = layout::from_sheet(v, &p, ponta);
+        if !mapa.mostra(q, k as u16 + 2) {
+            let sob = (mapa.dono(q) as usize).checked_sub(2).and_then(|i| cena.itens.get(i));
+            c.baloes_errados.push(format!("balão {}: a ponta está sobre {}", n.text, sob.map_or("outra coisa".into(), |x| format!("o item {}", x.0))));
+        }
+    }
+    for (_, cena) in &cenas {
+        c.sem_balao.extend(cena.itens.iter().filter(|x| !baloes.iter().any(|n| n.text == x.0)).map(|x| x.0.clone()));
+    }
 }
