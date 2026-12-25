@@ -205,6 +205,8 @@ fn descrever(p: &Pedido) -> (&'static str, String) {
         Reservar { projeto, id } => ("reservar", format!("{projeto}/{id}")),
         Soltar { projeto, id, .. } => ("soltar", format!("{projeto}/{id}")),
         Liberar { projeto, id, .. } => ("liberar", format!("{projeto}/{id}")),
+        Presenca { projeto, .. } => ("presenca", projeto.clone()),
+        SairPresenca { projeto, .. } => ("sair_presenca", projeto.clone()),
     }
 }
 
@@ -348,6 +350,19 @@ fn executar(dados: &Path, u: &Usuario, pedido: Pedido) -> Result<Value, String> 
             pode_escrever(u)?;
             let letra = abrir(dados, u, &projeto)?.release(id, &comentario).map_err(texto)?;
             Ok(json!({ "revisao": letra }))
+        }
+        // quem só lê também aparece: saber que alguém está olhando é o objetivo
+        Pedido::Presenca { projeto, id, estacao, ramo } => {
+            let p = abrir(dados, u, &projeto)?;
+            let lista = match id {
+                Some(id) => p.marcar_presenca(id, &estacao, &ramo).map_err(texto)?,
+                None => p.presentes(),
+            };
+            Ok(json!(lista))
+        }
+        Pedido::SairPresenca { projeto, estacao } => {
+            abrir(dados, u, &projeto)?.sair_presenca(&estacao).map_err(texto)?;
+            Ok(Value::Null)
         }
     }
 }

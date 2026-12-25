@@ -139,3 +139,18 @@ fn dois_usuarios_gravando_ao_mesmo_tempo_nao_perdem_dado() {
     assert_eq!(Document::from_json(atual["conteudo"].as_str().unwrap()).unwrap().props.description, "da ana");
     let _ = std::fs::remove_dir_all(dados);
 }
+
+#[test]
+fn presenca_mostra_o_outro_usuario_no_mesmo_documento() {
+    let (dados, e) = ligar("presenca");
+    let mut ana = como(e, "ana");
+    ana.pedir(&Pedido::CriarProjeto { projeto: "Kart".into() }).unwrap();
+    let id = novo(&mut ana, "Eixo")["id"].as_u64();
+    let entrar = |c: &mut Cliente, estacao: &str| {
+        c.pedir(&Pedido::Presenca { projeto: "Kart".into(), id, estacao: estacao.into(), ramo: "principal".into() }).unwrap()
+    };
+    assert_eq!(entrar(&mut ana, "pc1"), json!([]));
+    let outros = entrar(&mut como(e, "bia"), "pc2");
+    assert_eq!(outros[0]["quem"], "ana");
+    let _ = std::fs::remove_dir_all(dados);
+}

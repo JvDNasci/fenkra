@@ -17,7 +17,8 @@ const AJUDA: &str = "uso:
   fenkra-servidor cliente <endereco> <usuario> <comando>
     projetos | criar <projeto> | documentos <projeto> | historico <projeto> <id>
     enviar <projeto> <arquivo.fkp> [nota]      baixar <projeto> <id> <arquivo.fkp> [--substituir]
-    reservar <projeto> <id> | soltar <projeto> <id> [--forcar] | liberar <projeto> <id> <comentario>";
+    reservar <projeto> <id> | soltar <projeto> <id> [--forcar] | liberar <projeto> <id> <comentario>
+    quem <projeto>                             abrir <projeto> <id> [ramo] | fechar <projeto>";
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -82,6 +83,10 @@ fn numero(s: &str) -> Result<u64, String> {
     s.parse().map_err(|_| format!("\"{s}\" não é o número de um documento (veja `documentos`)"))
 }
 
+fn estacao() -> String {
+    std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_else(|_| "este computador".into())
+}
+
 fn cliente(c: &mut Cliente, comando: &[&str]) -> Result<(), String> {
     let p = |s: &str| s.to_string();
     let resposta = match *comando {
@@ -125,6 +130,11 @@ fn cliente(c: &mut Cliente, comando: &[&str]) -> Result<(), String> {
         ["liberar", projeto, id, ref resto @ ..] => {
             c.pedir(&Pedido::Liberar { projeto: p(projeto), id: numero(id)?, comentario: resto.join(" ") })?
         }
+        ["quem", projeto] => c.pedir(&Pedido::Presenca { projeto: p(projeto), id: None, estacao: estacao(), ramo: String::new() })?,
+        ["abrir", projeto, id, ref resto @ ..] => {
+            c.pedir(&Pedido::Presenca { projeto: p(projeto), id: Some(numero(id)?), estacao: estacao(), ramo: resto.join(" ") })?
+        }
+        ["fechar", projeto] => c.pedir(&Pedido::SairPresenca { projeto: p(projeto), estacao: estacao() })?,
         _ => return Err(AJUDA.into()),
     };
     println!("{}", serde_json::to_string_pretty(&resposta).map_err(|e| e.to_string())?);

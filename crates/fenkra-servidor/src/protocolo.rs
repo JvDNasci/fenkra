@@ -20,6 +20,9 @@ pub enum Pedido {
     Reservar { projeto: String, id: u64 },
     Soltar { projeto: String, id: u64, forcar: bool },
     Liberar { projeto: String, id: u64, comentario: String },
+    /// sem `id`, só lista quem está no projeto; com `id`, entra ou renova no documento
+    Presenca { projeto: String, id: Option<u64>, estacao: String, ramo: String },
+    SairPresenca { projeto: String, estacao: String },
 }
 
 #[derive(Serialize, Deserialize)]

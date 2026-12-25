@@ -28,6 +28,7 @@ mod links_externos_testes;
 mod malha_pacote_testes;
 pub mod pacote;
 pub mod plano;
+pub mod presenca;
 pub mod pn;
 pub mod qualidade_modelo;
 pub mod qualidade_projeto;
