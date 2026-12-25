@@ -21,7 +21,11 @@ pub fn lista_de(d: &Document, r: Option<&RecomputeResult>) -> Vec<(String, Curve
     for f in &d.features {
         if let FeatureKind::Sketch(s) = &f.kind {
             for c in s.data.curves.iter().filter(|c| !c.construction) {
-                out.push((format!("{} · {} #{}", f.name, crate::i18n::tr("curva"), c.id.0), CurveRef::SketchCurve { sketch: f.id, curve: c.id }));
+                out.push((d.nome_no_sketch(f.id, c.id), CurveRef::SketchCurve { sketch: f.id, curve: c.id }));
+            }
+            // B578: o domínio entra inteiro, como uma guia só
+            for g in s.data.dominios.iter().filter(|g| !g.curvas.is_empty()) {
+                out.push((d.nome_no_sketch(f.id, g.id), CurveRef::SketchCurve { sketch: f.id, curve: g.id }));
             }
         }
     }

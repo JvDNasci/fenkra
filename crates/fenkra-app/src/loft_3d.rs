@@ -23,7 +23,7 @@ fn vec3(p: [f32; 3]) -> Vec3 {
 
 /// Vértices do perfil no mundo e o centro deles.
 fn vertices(r: &RecomputeResult, sketch: Id) -> Option<(Vec<Vec3>, Vec3)> {
-    let s = r.sketches.iter().find(|s| s.feature == sketch)?;
+    let s = r.perfil(sketch)?;
     // os traços do contorno, na ordem dele: cada ponta entra uma vez
     let mut v: Vec<Vec3> = vec![];
     for p in s.lines.iter().map(|p| vec3(*p)) {

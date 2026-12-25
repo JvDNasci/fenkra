@@ -504,7 +504,7 @@ fn rotulos(app: &App, ui: &egui::Ui, rect: egui::Rect, cam: &crate::render::Came
         // B301: nervura e rasgo varridos mostram a guia, o perfil no início e a orientação
         FeatureKind::Sweep(_) => crate::varredura_ui::desenhar(app, ui, rect, cam, id),
         FeatureKind::Stiffener(st) => {
-            let Some(sk) = r.sketches.iter().find(|s| s.feature == st.sketch) else { return };
+            let Some(sk) = r.perfil(st.sketch) else { return };
             let t = fenkra_core::expr::eval_str(&st.thickness, &app.vars()).unwrap_or(0.);
             let n0 = Vec3::from(sk.frame.normal.map(|x| x as f32));
             for (i, par) in sk.lines.chunks_exact(2).take(12).enumerate() {

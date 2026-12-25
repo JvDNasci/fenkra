@@ -546,6 +546,7 @@ pub fn profile_text(doc: &Document, s: Id) -> RichText {
         .map(|f| f.name.clone())
         .or_else(|| doc.reference(s).map(|r| format!("〰 {}", r.name)))
         .or_else(|| crate::slots::label(s))
+        .or_else(|| doc.dominio(s).map(|_| doc.name_of(s)))
         .unwrap_or_else(|| format!("⚠ perdido #{}", s.0));
     if crate::slots::is_unset(s) {
         RichText::new(name).color(Color32::from_rgb(255, 170, 60))
@@ -560,6 +561,7 @@ pub fn profile_options(ui: &mut egui::Ui, doc: &Document, before: usize, s: &mut
     for (i, f) in doc.features.iter().enumerate().filter(|(_, f)| matches!(f.kind, FeatureKind::Sketch(_))) {
         if i < before || doc.is_free(f) {
             ui.selectable_value(s, f.id, &f.name);
+            crate::sketch_arvore::opcoes_de_dominio(ui, f, s);
         }
     }
     let curves: Vec<_> = doc.references.iter().filter(|r| r.kind.class() == RefClass::Curve).collect();
@@ -1638,7 +1640,7 @@ fn feature_ui(
                 AxisRef::Origin(OriginAxis::X) => "Origem · eixo X".to_string(),
                 AxisRef::Origin(OriginAxis::Y) => "Origem · eixo Y".to_string(),
                 AxisRef::Origin(OriginAxis::Z) => "Origem · eixo Z".to_string(),
-                AxisRef::SketchLine { sketch, entity } => format!("{} · linha #{}", doc.name_of(*sketch), entity.0),
+                AxisRef::SketchLine { sketch, entity } => doc.nome_no_sketch(*sketch, *entity),
                 AxisRef::Ref(id) => doc.name_of(*id),
                 AxisRef::Fixed { .. } => "Aresta (direção fixa)".to_string(),
                 AxisRef::Face { .. } | AxisRef::Edge { .. } => crate::ref_nome::eixo(doc, a),

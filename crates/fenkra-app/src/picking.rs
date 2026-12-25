@@ -61,7 +61,7 @@ impl Pick {
             },
             Pick::Plane(p) => crate::scene::plane_ref_name(doc, p),
             Pick::Geo(id) => doc.name_of(*id),
-            Pick::SkCurve { sketch, curve, .. } => format!("{} · curva #{}", doc.name_of(*sketch), curve.0),
+            Pick::SkCurve { sketch, curve, .. } => doc.nome_no_sketch(*sketch, *curve),
             Pick::SkPoint { sketch, point, .. } => format!("{} · ponto #{}", doc.name_of(*sketch), point.0),
             Pick::CurveVtx { curve, index, .. } => format!("{} · vértice {}", doc.name_of(*curve), index + 1),
         }
@@ -184,6 +184,11 @@ pub fn curve_pts(r: &RecomputeResult, c: &fenkra_core::CurveRef) -> Option<Vec<[
         C::Edge(p) | C::BodyEdge { pts: p, .. } => Some(p.clone()),
         C::SketchLine { sketch, entity } | C::SketchCurve { sketch, curve: entity } => {
             let s = r.sketches.iter().find(|s| s.feature == *sketch)?;
+            // B578: um domínio no lugar da curva: as curvas dele na ordem do percurso
+            if let Some(d) = s.dominios.iter().find(|d| d.feature == *entity) {
+                let p = |q: &[f32; 3]| q.map(|v| v as f64);
+                return Some(d.lines.first().map(p).into_iter().chain(d.lines.iter().skip(1).step_by(2).map(p)).collect());
+            }
             s.ents.iter().find(|(i, ..)| i == entity).map(|(_, _, p)| p.iter().map(|q| q.map(|v| v as f64)).collect())
         }
         C::Segment { curve, index } => {
@@ -535,7 +540,8 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
         }
         if best.is_none() {
             for sk in r.sketches.iter().filter(|s| sk_ok(s.feature)) {
-                for (cid, _, pts) in &sk.ents {
+                // B578: curva que só está em domínio oculto não aparece nem se escolhe
+                for (cid, _, pts) in sk.ents.iter().filter(|e| !doc.curva_em_dominio_oculto(sk.feature, e.0)) {
                     for w in pts.windows(2) {
                         let (a, b) = (Vec3::from(w[0]), Vec3::from(w[1]));
                         let (Some(sa), Some(sb)) = (cam.project(rect, a), cam.project(rect, b)) else { continue };

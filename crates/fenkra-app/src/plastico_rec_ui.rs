@@ -217,7 +217,7 @@ pub fn itens() -> Vec<crate::toolbar::Item> {
 
 /// Seta de arraste no 3D: base, direção, expressão e rótulo do campo que ela muda.
 pub fn seta(r: &fenkra_solidos::RecomputeResult, p: &RecursoPlastico) -> Option<(glam::Vec3, glam::Vec3, String, &'static str)> {
-    let s = r.sketches.iter().find(|s| s.feature == p.sketch())?;
+    let s = r.perfil(p.sketch())?;
     let n = glam::Vec3::from(s.frame.normal.map(|x| x as f32));
     match p {
         RecursoPlastico::Boss(b) => {

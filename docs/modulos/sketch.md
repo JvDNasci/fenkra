@@ -18,6 +18,10 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Espelhar e simetria** (Espelhar) — Tool::Mirror.
 - **Filete e chanfro de sketch** (Filete, chanfro) — Tool::Fillet, Chamfer. Cantos seguidos de mesmo valor ficam iguais ao primeiro, com uma cota só; chanfro com distâncias iguais, duas distâncias ou distância e ângulo; manter canto deixa um ponto com as cotas do canto antigo (`sketch_canto.rs`). `BM-SKT-06`
 - **Projetar / converter arestas 3D** (Converter) — Tool::Convert reconhece linha, arco, círculo e elipse exatos pela fórmula da aresta (`projecao.rs`, ADR 0024); política associativa, isolada ou instantânea e estado do vínculo no painel. Se a origem muda de tipo ou de número de pontos, o vínculo refaz a forma sozinho (`vinculo.rs`).
+- **Padrão no sketch** (Padrão linear, Padrão circular) — Tool::PatLinear e PatCircular; quantidade por expressão numa etiqueta sobre o desenho, fileiras, ângulo total e instância pulada; as cópias seguem o original sem graus de liberdade (`sketch_padrao.rs`, ADR 0124). `BM-SKT-06`
+- **Girar e escalar** (Girar, Escalar) — Tool::Rotate e Scale, por clique ou valor digitado; as cotas da seleção escalam e as restrições que deixam de valer saem com aviso (`sketch_transforma.rs`). `BM-SKT-05`
+- **Conflito explicado** (cartão sobre o desenho) — A cota ou restrição que não cabe mostra quais sobram e oferece remover, virar referência ou desfazer (`sketch_conflito.rs`).
+- **Subárvore e domínios** (árvore) — Geometrias, Restrições e Domínios com nome; um domínio é perfil ou guia de um comando no lugar do sketch inteiro (`sketch_dominio.rs`, ADR 0124).
 
 ## 🟡 Parcial
 
@@ -26,7 +30,7 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Polígono e rasgo** (Polígono, rasgo) — Tool::Polygon de 3 a 40 lados, inscrito ou circunscrito, e Slot reto com largura total na perpendicular. Sem rasgo em arco no sketch (existe SmArcSlot só na chapa). `BM-SKT-03`
 - **Aparar (trim)** (Aparar) — Tool::Trim em linha, arco, círculo e spline (`sketch_relimita.rs`), com trecho vermelho tracejado e cortes marcados antes do clique; Shift alterna com Estender. `DR-50`
 - **Estender / aparar-estender** (Estender) — Tool::Extend em linha, arco e spline, com prévia até o alvo; a spline segue a tangente da ponta. Shift alterna com Aparar. `DR-51`
-- **Mover, copiar, girar, escalar** (Mover, copiar) — Tool::Move e Copy, que repete até Esc e leva as restrições internas; sem girar/escalar/esticar dedicados. `BM-SKT-05`
+- **Mover e copiar** (Mover, copiar) — Tool::Move e Copy, que repete até Esc e leva as restrições internas; sem esticar dedicado. `BM-SKT-05`
 - **Interseção com o 3D** (Interseção) — Tool::Intersect acha todos os pontos, exatos pela fórmula ou pelo kernel; a quantidade de pontos é fixada ao criar. `DR-06`
 - **Seleção por janela e cruzada** (Selecionar) — Arrastar no vazio: para a direita pega o que está dentro, para a esquerda também o que toca. Duplo clique pega a cadeia conectada, usada por Offset, Filete e Chanfro (`sketch_cadeia.rs`). `DR-05`
 - **Geometria externa no sketch** (Converter) — Converter cria vínculo com política por sketch e por vínculo; o sketch tem origem e orientação próprias. Sem filtro de só publicados. `DR-18`
@@ -34,8 +38,7 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 
 ## ❌ Ainda não existe
 
-- **Elipse e cônicas** (—) — Elipse entra só como geometria externa (Curve::Ellipse), sem ferramenta de desenho. Cônica existe no wireframe 3D (RefKind::Conic). `BM-SKT-02`
+- **Arco de elipse e cônica no sketch** (—) — A elipse inteira tem ferramenta (Tool::Ellipse, eixos cotados); o arco dela e a cônica não. Cônica existe no wireframe 3D (RefKind::Conic). `BM-SKT-02`
 - **Quebrar (break/split)** (—) —  `DR-51`
 - **Fechar arco e complemento** (—) —  `DR-52`
-- **Padrão no sketch** (—) —  `BM-SKT-06`
 - **Texto no sketch** (—) —  `BM-SKT-07`

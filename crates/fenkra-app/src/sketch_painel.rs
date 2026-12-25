@@ -14,12 +14,14 @@ use eframe::egui::{self, RichText};
 
 /// Modos do comando a que a ferramenta pertence; ferramenta sem variantes não tem modos.
 pub fn modos(t: Tool) -> &'static [Tool] {
-    const FAMILIAS: [&[Tool]; 6] = [
+    const FAMILIAS: [&[Tool]; 8] = [
         &[Tool::Rect, Tool::RectCenter, Tool::Rect3, Tool::Parallelogram],
         &[Tool::Circle, Tool::Circle3, Tool::CircleTan3],
         &[Tool::Arc3, Tool::ArcCenter],
         &[Tool::Fillet, Tool::Chamfer],
         &[Tool::Move, Tool::Copy],
+        &[Tool::Rotate, Tool::Scale],
+        &[Tool::PatLinear, Tool::PatCircular],
         &[Tool::Trim, Tool::Extend],
     ];
     FAMILIAS.into_iter().find(|f| f.contains(&t)).unwrap_or(&[])
@@ -39,6 +41,8 @@ pub fn comando_de(t: Tool) -> &'static str {
         Tool::Arc3 | Tool::ArcCenter => "Arco",
         Tool::Fillet | Tool::Chamfer => "Canto",
         Tool::Move | Tool::Copy => "Mover ou copiar",
+        Tool::Rotate | Tool::Scale => "Girar ou escalar",
+        Tool::PatLinear | Tool::PatCircular => "Padrão",
         Tool::Trim | Tool::Extend => "Relimitar",
         _ => t.info().1,
     }
@@ -53,6 +57,8 @@ pub fn nome_modo(t: Tool) -> &'static str {
         Tool::Circle3 | Tool::Arc3 | Tool::Rect3 => "3 pontos",
         Tool::Parallelogram => "Paralelogramo",
         Tool::CircleTan3 => "Tangente a 3",
+        Tool::PatLinear => "Linear",
+        Tool::PatCircular => "Circular",
         _ => t.info().1,
     }
 }
@@ -69,6 +75,10 @@ pub fn campos_do_comando(t: Tool) -> &'static [&'static str] {
         Tool::Circle | Tool::Circle3 => &["raio"],
         Tool::ArcCenter | Tool::Polygon => &["raio", "ângulo"],
         Tool::Move | Tool::Copy => &["distância", "ângulo"],
+        Tool::Ellipse => &["eixo maior", "ângulo", "eixo menor"],
+        Tool::Rotate => &["giro"],
+        Tool::Scale => &["fator"],
+        Tool::PatLinear => &["espaçamento", "ângulo"],
         Tool::Offset => &["distância"],
         _ => &[],
     }
@@ -84,6 +94,11 @@ pub fn dica_campo(rotulo: &str) -> &'static str {
         "lado" => "Comprimento do segundo lado do paralelogramo. Digite para travar; aceita expressão.",
         "ângulo interno" => "Ângulo interno entre o primeiro e o segundo lado, em graus. Digite para travar.",
         "raio" => "Raio da curva. Digite para travar; aceita expressão.",
+        "eixo maior" => "Comprimento do primeiro eixo da elipse, de ponta a ponta. Digite para travar; aceita expressão.",
+        "eixo menor" => "Comprimento do segundo eixo da elipse, de ponta a ponta. Digite para travar; aceita expressão.",
+        "giro" => "Giro em graus a partir da posição de agora, positivo no sentido anti-horário. Digite para travar.",
+        "fator" => "Quantas vezes o tamanho de agora: 2 dobra, 0,5 reduz à metade. Digite para travar.",
+        "espaçamento" => "Distância entre duas instâncias vizinhas. Digite para travar; aceita expressão.",
         "distância" => "Distância até o ponto ou curva de origem. Digite para travar; o lado segue o mouse.",
         _ => "Valor do comando. Digite para travar; aceita expressão.",
     }
@@ -136,7 +151,7 @@ fn campo_canto(ui: &mut egui::Ui, id: &str, nome: &str, dica: &str, texto: &mut 
 
 /// A ferramenta desenha geometria nova.
 fn desenha(t: Tool) -> bool {
-    matches!(t, Tool::Line | Tool::Rect | Tool::RectCenter | Tool::Rect3 | Tool::Parallelogram | Tool::Circle | Tool::Circle3 | Tool::CircleTan3 | Tool::Arc3 | Tool::ArcCenter | Tool::Slot | Tool::Polygon | Tool::Point | Tool::Spline)
+    matches!(t, Tool::Line | Tool::Rect | Tool::RectCenter | Tool::Rect3 | Tool::Parallelogram | Tool::Circle | Tool::Circle3 | Tool::CircleTan3 | Tool::Ellipse | Tool::Arc3 | Tool::ArcCenter | Tool::Slot | Tool::Polygon | Tool::Point | Tool::Spline)
 }
 
 /// Seções do comando, na ordem: estado do passo, modo, parâmetros e avançado.
@@ -197,7 +212,7 @@ pub fn comando(app: &mut App, ui: &mut egui::Ui) {
 
     // ---- parâmetros: os mesmos valores dos campos da viewport
     let rotulos = campos_do_comando(tool);
-    if !rotulos.is_empty() || matches!(tool, Tool::Polygon | Tool::Fillet | Tool::Chamfer) {
+    if !rotulos.is_empty() || matches!(tool, Tool::Polygon | Tool::Fillet | Tool::Chamfer | Tool::PatCircular) {
         ui.add_space(2.);
         ui.label(RichText::new(tr("Parâmetros")).weak().small());
     }
@@ -225,6 +240,9 @@ pub fn comando(app: &mut App, ui: &mut egui::Ui) {
                 }
             }
             ui.end_row();
+        }
+        if crate::sketch_padrao_ui::e_padrao(tool) {
+            crate::sketch_padrao_ui::campos_novos(ui, &mut edit.padrao, tool, &vars);
         }
         if tool == Tool::Polygon {
             ui.label(tr("lados")).on_hover_text(tr(DICA_LADOS));
@@ -366,7 +384,10 @@ mod tests {
         for d in [DICA_ESPERA, DICA_LADOS, DICA_RAIO_CANTO, DICA_DIST_CANTO, DICA_CONSTRUCAO, DICA_COTA_DIGITAR, DICA_AUTO_REST, DICA_AUTO_COTA, DICA_SNAPS, crate::sketch_snap::DICA_RESTRINGE, crate::sketch_snap::DICA_JUNTAR] {
             assert!(tem_traducao(d), "{d}");
         }
-        for m in [Tool::Rect, Tool::RectCenter, Tool::Rect3, Tool::Parallelogram, Tool::Circle, Tool::Circle3, Tool::CircleTan3, Tool::Arc3, Tool::ArcCenter, Tool::Fillet, Tool::Chamfer] {
+        for d in crate::sketch_padrao_ui::TEXTOS_USADOS.iter().chain(crate::sketch_conflito_ui::TEXTOS_USADOS) {
+            assert!(tem_traducao(d), "{d}");
+        }
+        for m in [Tool::Rotate, Tool::Scale, Tool::PatLinear, Tool::PatCircular, Tool::Ellipse, Tool::Rect, Tool::RectCenter, Tool::Rect3, Tool::Parallelogram, Tool::Circle, Tool::Circle3, Tool::CircleTan3, Tool::Arc3, Tool::ArcCenter, Tool::Fillet, Tool::Chamfer] {
             assert!(tem_traducao(nome_modo(m)) && tem_traducao(comando_de(m)), "{m:?}");
         }
     }

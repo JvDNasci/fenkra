@@ -143,6 +143,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
     if let Some(id) = o.hilite {
         if let Some(f) = doc.feature(id) {
             hi_features.insert(id);
+            // o domínio usado acende só as curvas dele (B578), não o sketch inteiro
             hi_features.extend(Document::refs_of(&f.kind));
         }
     }
@@ -290,13 +291,15 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             let hidden = feat_hidden.contains(&sk.feature);
             let editing = o.editing == Some(sk.feature);
             let h = hi_features.contains(&sk.feature) && !editing;
-            if !editing && !h && !shows(hidden, env) {
+            // B578: curvas acesas sozinhas (item da subárvore, domínio) e as de domínio oculto
+            let so = crate::sketch_arvore::Realce::novo(doc, sk.feature, &hi_features, &sk.ents);
+            if !editing && !h && !shows(hidden, env) && so.acesas.is_empty() {
                 continue;
             }
             // sombra dos perfis fechados
             let n = Vec3::from(sk.frame.normal.map(|v| v as f32));
             let fc = if editing { [0.3, 0.65, 1.0, 1.0] } else { [0.35, 0.7, 1.0, 1.0] };
-            for p in sk.fill.iter().filter(|_| o.sombra_perfil) {
+            for p in sk.fill.iter().filter(|_| o.sombra_perfil && (editing || so.inteiro())) {
                 s.fill.push(MeshVertex { pos: *p, nrm: n.into(), col: fc, mat: [1.0, 0.0, if editing { 0.22 } else { 0.14 }, 0.] });
             }
             if editing {
@@ -306,7 +309,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             let styled: Vec<&(Id, bool, Vec<[f32; 3]>)> = sk.ents.iter().filter(|(cid, ..)| doc.line_style(*cid).is_some() || doc.cor_sketch(*cid).is_some()).collect();
             // B547: a cor do sketch inteiro troca a do traço normal; a construção segue com a dela
             let cor_sk = cor_rgba(doc.cor_do_sketch(sk.feature), SKETCH);
-            if styled.is_empty() {
+            if styled.is_empty() && so.inteiro() {
                 let dst = if h { &mut s.overlay } else { &mut s.lines };
                 for p in &sk.lines {
                     dst.push(lv(*p, if h { hilite() } else { cor_sk }));
@@ -317,6 +320,11 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                 }
             } else {
                 for (cid, cons, pts) in &sk.ents {
+                    let h = h || so.acesas.contains(cid);
+                    // com o sketch oculto só aparece o que está aceso; curva de domínio oculto idem
+                    if !h && (!shows(hidden, env) || so.ocultas.contains(cid)) {
+                        continue;
+                    }
                     for p in pts {
                         grow(&mut bounds, Vec3::from(*p));
                     }
@@ -343,6 +351,9 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
     if o.filter.sketches && o.filter.pontos {
         for sk in &r.sketches {
             let h = hi_features.contains(&sk.feature);
+            if !h && doc.dados_do_sketch(sk.feature).is_some_and(|s| s.dominios.iter().any(|d| d.oculto)) {
+                continue;
+            }
             if !h && !shows(feat_hidden.contains(&sk.feature), env) {
                 continue;
             }
