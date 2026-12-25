@@ -11,6 +11,8 @@
 //! * `Pórtico · cargas nos`: `x,y,z=Fx,Fy,Fz,Mx,My,Mz` (N e N·mm, no global).
 //! * `Pórtico · cargas barras`: `<comando>:<linha>=qx,qy,qz` (N/mm, no global), aplicada em todos os
 //!   trechos daquela linha.
+//! * `Pórtico · articulações`: `<comando>:<linha>:<0 início, 1 fim>`, as pontas de barra com os giros de
+//!   flexão livres (B631). Sem a propriedade tudo é rígido, como nos arquivos de antes.
 //! * `Pórtico · peso próprio`: `1` liga o peso da barra (área × densidade do material × g, para −Z).
 //!
 //! Unidades: N, mm, MPa (o aço da análise é E = 200 GPa, G = 77 GPa).
@@ -21,6 +23,7 @@ use fenkra_core::{Document, Id};
 const APOIOS: &str = "Pórtico · apoios";
 const CARGAS_NOS: &str = "Pórtico · cargas nos";
 const CARGAS_BARRAS: &str = "Pórtico · cargas barras";
+const ARTICULADAS: &str = "Pórtico · articulações";
 const PESO: &str = "Pórtico · peso próprio";
 /// aceleração da gravidade (m/s²)
 pub const G: f64 = 9.80665;
@@ -32,6 +35,8 @@ pub struct CasoPortico {
     pub cargas_nos: Vec<([f64; 3], [f64; 6])>,
     pub cargas_barras: Vec<((Id, usize), [f64; 3])>,
     pub peso_proprio: bool,
+    /// pontas articuladas: (comando, linha) e se é o fim da linha
+    pub articuladas: Vec<((Id, usize), bool)>,
 }
 
 fn nums(t: &str) -> Vec<f64> {
@@ -75,11 +80,19 @@ impl CasoPortico {
                 c.cargas_barras.push(((Id(id), linha), [q[0], q[1], q[2]]));
             }
         }
+        for x in prop(ARTICULADAS).split(';') {
+            let v: Vec<&str> = x.split(':').map(str::trim).collect();
+            if let [id, linha, ponta @ ("0" | "1")] = v[..] {
+                if let (Ok(id), Ok(linha)) = (id.parse::<u64>(), linha.parse::<usize>()) {
+                    c.por_articulacao((Id(id), linha), ponta == "1", true);
+                }
+            }
+        }
         c
     }
 
     pub fn gravar(&self, doc: &mut Document) {
-        doc.props.custom.retain(|(k, _)| ![APOIOS, CARGAS_NOS, CARGAS_BARRAS, PESO].contains(&k.as_str()));
+        doc.props.custom.retain(|(k, _)| ![APOIOS, CARGAS_NOS, CARGAS_BARRAS, ARTICULADAS, PESO].contains(&k.as_str()));
         let mut put = |k: &str, v: String| {
             if !v.is_empty() {
                 doc.props.custom.push((k.to_string(), v));
@@ -88,6 +101,7 @@ impl CasoPortico {
         put(APOIOS, self.apoios.iter().map(|(p, g)| format!("{}={}", fmt(p), g.iter().map(|&x| if x { "1" } else { "0" }).collect::<Vec<_>>().join(" "))).collect::<Vec<_>>().join(";"));
         put(CARGAS_NOS, self.cargas_nos.iter().map(|(p, f)| format!("{}={}", fmt(p), fmt(f))).collect::<Vec<_>>().join(";"));
         put(CARGAS_BARRAS, self.cargas_barras.iter().map(|((id, l), q)| format!("{}:{}={}", id.0, l, fmt(q))).collect::<Vec<_>>().join(";"));
+        put(ARTICULADAS, self.articuladas.iter().map(|((id, l), fim)| format!("{}:{}:{}", id.0, l, u8::from(*fim))).collect::<Vec<_>>().join(";"));
         if self.peso_proprio {
             put(PESO, "1".into());
         }
@@ -113,6 +127,17 @@ impl CasoPortico {
         self.cargas_nos.retain(|(q, _)| crate::geo3d::dist(*q, p) >= 0.5);
         if f.iter().any(|x| x.abs() > 0.) {
             self.cargas_nos.push((p, f));
+        }
+    }
+
+    pub fn articulada(&self, l: (Id, usize), fim: bool) -> bool {
+        self.articuladas.contains(&(l, fim))
+    }
+
+    pub fn por_articulacao(&mut self, l: (Id, usize), fim: bool, solta: bool) {
+        self.articuladas.retain(|x| *x != (l, fim));
+        if solta {
+            self.articuladas.push((l, fim));
         }
     }
 
@@ -150,6 +175,13 @@ pub fn portico_do_documento(doc: &Document) -> Result<(Portico, Vec<(Id, usize)>
             peso = b.secao.area * fenkra_core::materiais::densidade(&material) * 1e-6 * G;
         }
         b.q = [q[0], q[1], q[2] - peso];
+    }
+    // a articulação é da ponta da linha: vale no primeiro ou no último trecho dela
+    for (l, fim) in &caso.articuladas {
+        let k = if *fim { origem.iter().rposition(|o| o == l) } else { origem.iter().position(|o| o == l) };
+        if let Some(k) = k {
+            p.barras[k].articulada[usize::from(*fim)] = true;
+        }
     }
     Ok((p, origem))
 }
@@ -232,6 +264,11 @@ mod testes {
         c.por_q((id, 0), [0., 0., -2.5]);
         c.peso_proprio = true;
         c.gravar(&mut d);
+        // arquivo de antes da articulação: sem a propriedade, tudo rígido
+        assert!(!d.props.custom.iter().any(|(k, _)| k == ARTICULADAS) && CasoPortico::ler(&d).articuladas.is_empty());
+        c.por_articulacao((id, 0), true, true);
+        c.gravar(&mut d);
+        assert_eq!(portico_do_documento(&d).unwrap().0.barras[0].articulada, [false, true]);
         assert_eq!(CasoPortico::ler(&d), c);
         // tirar tudo limpa as propriedades
         CasoPortico::default().gravar(&mut d);

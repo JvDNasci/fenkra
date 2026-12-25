@@ -403,7 +403,7 @@ mod tests {
         let mut base = No::rotula([0., 0., 0.]);
         base.apoio[5] = true;
         let sec = Secao { e: E, g: 77_000., area: s.area, iy: s.iy, iz: s.iz, j: 2. * s.iy };
-        let p = crate::st_portico::Portico { nos: vec![base, topo], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0.; 3] }] };
+        let p = crate::st_portico::Portico { nos: vec![base, topo], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0.; 3], articulada: [false; 2] }] };
         let r = analisar(&p).unwrap();
         let v = &verificar(&p, &r, &[s], FY, 1.)[0];
         let ne = PI * PI * E * s.iy / 3000f64.powi(2);
@@ -428,7 +428,7 @@ mod tests {
         let mut b = No::rotula([l, 0., 0.]);
         b.apoio[0] = false;
         let sec = Secao { e: E, g: 77_000., area: s.area, iy: s.iy, iz: s.iz, j: 1e4 };
-        let p = crate::st_portico::Portico { nos: vec![a, b], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0., 0., q] }] };
+        let p = crate::st_portico::Portico { nos: vec![a, b], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0., 0., q], articulada: [false; 2] }] };
         let r = analisar(&p).unwrap();
         let v = &verificar(&p, &r, &[s], FY, 1.)[0];
         let m = q.abs() * l * l / 8.;
@@ -488,7 +488,7 @@ mod tests {
         let mut base = No::rotula([0., 0., 0.]);
         base.apoio[5] = true;
         let sec = Secao { e: E, g: 77_000., area: s.area, iy: s.iy, iz: s.iz, j: 2. * s.iy };
-        let p = crate::st_portico::Portico { nos: vec![base, topo], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0.; 3] }] };
+        let p = crate::st_portico::Portico { nos: vec![base, topo], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0.; 3], articulada: [false; 2] }] };
         let res = analisar(&p).unwrap();
         let v = &verificar(&p, &res, &[s], FY, 1.)[0];
         let ne = PI * PI * E * s.iy / 3000f64.powi(2);
@@ -529,7 +529,7 @@ mod tests {
         let mut b = No::rotula([l, 0., 0.]);
         b.apoio[0] = false;
         let sec = Secao { e: E, g: 77_000., area: s.area, iy: s.iy, iz: s.iz, j: 1e4 };
-        let p = crate::st_portico::Portico { nos: vec![a, b], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0., 0., -2.] }] };
+        let p = crate::st_portico::Portico { nos: vec![a, b], barras: vec![Barra { i: 0, j: 1, secao: sec, ref_y: None, q: [0., 0., -2.], articulada: [false; 2] }] };
         let r = analisar(&p).unwrap();
         let v = &verificar(&p, &r, &[s], FY, 1.)[0];
         assert!((v.cb - 12.5 / 11.).abs() < 0.01, "{}", v.cb);
