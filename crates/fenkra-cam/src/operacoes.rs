@@ -590,7 +590,8 @@ fn furar(c: &mut Caneta, furos: &[Furo], topo: f64, bicada: Option<f64>, ponta_a
                 let fora = (topo + c.aprox).min(c.seguro);
                 c.pos[2] = fora;
                 c.movs.push(Mov::Rapido(c.pos));
-                c.pos[2] = (ns[k - 1] + 0.5).min(fora);
+                // nunca em rápido abaixo do bloco: ali está a mesa
+                c.pos[2] = (ns[k - 1] + 0.5).max(m.bloco.min[2]).min(fora);
                 c.movs.push(Mov::Rapido(c.pos));
             }
             c.mergulhar(*n);

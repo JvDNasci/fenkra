@@ -119,9 +119,15 @@ fn bolsao_com_ilha_tira_o_volume_da_conta_sem_invadir() {
         assert!(p.comparacao.sobra < 4. * 4. * 1.94, "{e:?}: só os cantos sobram, {}", p.comparacao.sobra);
         assert!(p.tempo > 0. && c.exporta(&p).is_ok());
         if !corta_centro {
-            // nenhuma descida reta abaixo do topo com a fresa que não corta no centro
+            // a fresa que não corta no centro só desce reto onde o passe anterior já tirou o material
             let l = interprete::ler(&p.gcode.texto, false);
-            assert!(!l.movs.iter().any(|m| !m.rapido && m.de[..2] == m.a[..2] && m.arco.is_none() && m.a[2] < 10. - 1e-6));
+            let mut mapa = simula::Mapa::do_bloco(&p.montado.bloco, 0.25);
+            for m in l.movs.iter().filter(|m| !m.rapido) {
+                if m.de[..2] == m.a[..2] && m.arco.is_none() {
+                    assert!(!mapa.toca(m.de, m.a, simula::Ponta { raio: 2.99, cone: 0. }, 0.), "{e:?}: desce no material na linha {}", m.linha);
+                }
+                segmentos(m).into_iter().for_each(|(a, b)| mapa.cortar(a, b, simula::Ponta { raio: 3., cone: 0. }));
+            }
         }
     }
 }
@@ -232,6 +238,33 @@ fn furacao_simples_e_com_quebra_de_cavaco() {
     // 12,903 / 3 → 5 bicadas
     let l = interprete::ler(&p.gcode.texto, false);
     assert_eq!(l.movs.iter().filter(|m| !m.rapido).count(), 5);
+    // bicada de 1: as últimas ficam abaixo do bloco, e o rápido de volta para no fundo dele
+    c.s.cam.operacoes = vec![o(Some(1.))];
+    let p = c.roda();
+    assert_eq!(p.graves().count(), 0, "{:?}", p.problemas);
+    let l = interprete::ler(&p.gcode.texto, false);
+    assert!(l.movs.iter().filter(|m| m.rapido && m.a[2] < m.de[2]).all(|m| m.a[2] >= 0.));
+}
+
+#[test]
+fn furar_onde_a_peca_nao_tem_furo_passante_bloqueia() {
+    // o furo do modelo só tem 1 mm, por baixo; a broca vem de cima e atravessa 9 mm de peça
+    let f = Ferramenta { tipo: TipoFerramenta::Broca, corte_util: 40., balanco: 50., ..fresa(8.) };
+    let furo = AlvoGeo::Cilindro { a: [20., 20., 0.], b: [20., 20., 1.], raio: 4., interno: true };
+    let o = Operacao::nova(1, "Furação 1", TipoOp::Furacao { bicada: Some(4.), ponta_alem: false }, f);
+    let c = caso(degraus(&[0., 40.], &[0., 40.], |_, _| 10.), [40., 40., 10.], vec![(o, vec![furo])]);
+    let p = c.bloqueia(Codigo::InvadeAPeca);
+    assert_eq!(p.op, Some(1));
+    // e só isso: a saída do furo, abaixo do bloco, não é batida
+    assert!(c.roda().graves().all(|x| x.codigo == Codigo::InvadeAPeca));
+}
+
+#[test]
+fn bloqueia_rapido_que_desce_abaixo_do_bloco() {
+    // ao lado do bloco não há material, mas há mesa
+    let mut c = bolsao(Entrada::Rampa, fresa(6.));
+    c.s.cam.pos.rodape = "G0 X-20 Y-20\nG0 Z-3\nM30".into();
+    assert!(c.bloqueia(Codigo::RapidoNoMaterial).texto.contains("mesa"));
 }
 
 #[test]
@@ -378,8 +411,9 @@ fn bloqueia_corte_que_entra_na_peca() {
     assert!(p.op == Some(1) && p.linha.is_some());
     let r = c.roda();
     assert!(!r.eventos.is_empty(), "a invasão aparece no instante em que ocorre");
-    // 20² − 14² = 204 de área por 4 mm de altura
-    assert!((r.comparacao.invasao - 816.).abs() < 0.06 * 816. && (r.comparacao.invasao_max - 4.).abs() < 1e-3, "{}", r.comparacao.invasao);
+    // a fresa come 3 mm de cada lado: 20² − 14² = 204. A comparação não conta a célula de 0,5 na beira da
+    // peça: 19² − 14² = 165 de área por 4 mm de altura = 660
+    assert!((r.comparacao.invasao - 660.).abs() < 0.02 * 660. && (r.comparacao.invasao_max - 4.).abs() < 1e-3, "{}", r.comparacao.invasao);
 }
 
 #[test]

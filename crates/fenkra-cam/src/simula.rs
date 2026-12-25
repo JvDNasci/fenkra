@@ -139,11 +139,12 @@ impl Mapa {
         self.alt = alt;
     }
 
-    /// Há material mais alto que a ferramenta (`sobe` acima da ponta) sob o segmento?
+    /// Há material mais alto que a ferramenta (`sobe` acima da ponta) sob o segmento? Célula na altura da
+    /// base está vazia: a ponta que passou do fundo do bloco não encosta em nada ali.
     pub fn toca(&self, a: P3, b: P3, p: Ponta, sobe: f64) -> bool {
         let mut t = false;
         self.visitar(a, b, p, |k, z| {
-            t = f64::from(self.alt[k]) > z + sobe + 0.005;
+            t = f64::from(self.alt[k]) > (z + sobe).max(self.base) + 0.005;
             !t
         });
         t
@@ -484,6 +485,19 @@ mod tests {
         assert!(!m.toca([10., 10., 5.], [10., 10., 1.], P, 0.));
         m.cortar([10., 10., 0.], [10., 10., -2.], P);
         assert!(!m.toca([10., 10., 5.], [10., 10., -1.5], P, 0.));
+    }
+
+    #[test]
+    fn furo_que_passa_da_base_deixa_sair_e_ainda_acusa_a_parede() {
+        // bloco de −10 a 0; a fresa fura até −12 e sai
+        let mut m = Mapa::do_bloco(&bloco(), 0.25);
+        m.cortar([10., 10., 0.], [10., 10., -12.], P);
+        assert!(!m.toca([10., 10., -12.], [10., 10., 5.], P, 0.));
+        // 1 mm para o lado ainda há parede, também com a ponta abaixo da base
+        assert!(m.toca([11., 10., -12.], [11., 10., 5.], P, 0.));
+        // e um furo que não chegou à base continua sendo material
+        m.cortar([30., 10., 0.], [30., 10., -9.], P);
+        assert!(m.toca([30., 10., -12.], [30., 10., 5.], P, 0.));
     }
 
     #[test]

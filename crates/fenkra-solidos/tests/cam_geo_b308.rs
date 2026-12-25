@@ -17,7 +17,12 @@ fn placa(h: &str, d: &str) -> (Document, Id) {
     let sk = sk_rect(&mut doc, XY, [0., 0.], [60., 40.]);
     let e = doc.add_feature(ext(sk, BoolOp::Add, h));
     let p = sk_pontos(&mut doc, XY, &[[30., 20.]]);
-    doc.add_feature(furo_passante(p, d));
+    // o sketch está na face de baixo: o furo entra na placa no sentido inverso
+    let mut f = furo_passante(p, d);
+    if let FeatureKind::Hole(h) = &mut f {
+        h.reverse = true;
+    }
+    doc.add_feature(f);
     (doc, e)
 }
 
@@ -43,7 +48,7 @@ fn topo_furo_e_aresta_saem_exatos_e_seguem_a_peca() {
     let redondo = aneis.iter().find(|a| a.len() > 8).unwrap();
     assert!(redondo.iter().all(|p| ((p[0] - 30.).hypot(p[1] - 20.) - 4.).abs() < 1e-6 && (p[2] - 10.).abs() < 1e-6));
     let AlvoGeo::Cilindro { a, b, raio, interno } = &g[1] else { panic!() };
-    assert!(*interno && (raio - 4.).abs() < 1e-6 && (a[2] - b[2]).abs() - 10. < 1e-3);
+    assert!(*interno && (raio - 4.).abs() < 1e-6 && ((a[2] - b[2]).abs() - 10.).abs() < 1e-3);
     assert!((a[0] - 30.).abs() < 1e-6 && (a[1] - 20.).abs() < 1e-6);
     let c = caixa(corpo(&r, None).unwrap()).unwrap();
     assert!((0..3).all(|i| c[0][i].abs() < 1e-6 && (c[1][i] - [60., 40., 10.][i]).abs() < 1e-6), "{c:?}");

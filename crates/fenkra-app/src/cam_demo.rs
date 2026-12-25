@@ -57,15 +57,16 @@ pub fn placa() -> Document {
     let a = retangulos(&mut d, 0., &[[0., 0., 100., 70.]]);
     d.add_feature(extrusao(a, BoolOp::Add, "12", false));
     let b = retangulos(&mut d, 12., &[[20., 15., 80., 55.], [42., 28., 58., 42.]]);
-    d.add_feature(extrusao(b, BoolOp::Cut, "5", true));
+    d.add_feature(extrusao(b, BoolOp::Cut, "5", false));
     let mut data = SketchData::default();
     let mut al = || d.alloc();
     for c in [[10., 10.], [90., 10.], [90., 60.], [10., 60.]] {
         let p = data.add_point(&mut al, c[0], c[1]);
         data.add_curve(&mut al, Curve::Point { p }, false);
     }
+    // o sketch está na face de baixo: o furo entra na placa no sentido inverso
     let s = d.add_feature(FeatureKind::Sketch(Sketch { plane: PLANO, data }));
-    d.add_feature(FeatureKind::Hole(Hole { sketch: s, kind: HoleKind::Simples, diameter: "8".into(), depth: Extent::ThroughAll, thread: None, thread_modeled: false, standard: None, points: vec![], dir: None, reverse: false, tip: None, taper: "0".into(), left_hand: false, extra: Default::default() }));
+    d.add_feature(FeatureKind::Hole(Hole { sketch: s, kind: HoleKind::Simples, diameter: "8".into(), depth: Extent::ThroughAll, thread: None, thread_modeled: false, standard: None, points: vec![], dir: None, reverse: true, tip: None, taper: "0".into(), left_hand: false, extra: Default::default() }));
     d
 }
 
@@ -196,13 +197,23 @@ pub fn quadro(app: &mut App, nome: &str, u: f64) -> bool {
     })
 }
 
+/// Programa do exemplo com o porta-ferramenta curto demais, para os testes do painel.
+#[cfg(test)]
+pub fn programa_com_erro() -> fenkra_cam::Programa {
+    let mut d = placa();
+    let mut c = operacoes(&d);
+    (c.operacoes[1].ferramenta.balanco, c.operacoes[1].ferramenta.corte_util) = (4., 4.);
+    d.cam = Some(c);
+    tests::calcular(&d)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use fenkra_cam::{Caixa, MalhaPeca, Programa, Situacao};
 
     /// O mesmo caminho do painel, sem janela: sólido, faces por chave, malha fina e cálculo.
-    fn calcular(d: &Document) -> Programa {
+    pub fn calcular(d: &Document) -> Programa {
         let r = fenkra_solidos::recompute(d);
         let cam = d.cam.clone().unwrap();
         let b = fenkra_solidos::cam_geo::corpo(&r, cam.preparo.coletor).unwrap();
@@ -237,11 +248,7 @@ mod tests {
 
     #[test]
     fn suporte_curto_bate_e_vira_evento_no_tempo() {
-        let mut d = placa();
-        let mut c = operacoes(&d);
-        (c.operacoes[1].ferramenta.balanco, c.operacoes[1].ferramenta.corte_util) = (4., 4.);
-        d.cam = Some(c);
-        let p = calcular(&d);
+        let p = programa_com_erro();
         assert!(p.problemas.iter().any(|x| x.codigo == fenkra_cam::Codigo::CaboNoMaterial && x.op == Some(2)));
         assert!(!p.eventos.is_empty());
     }
