@@ -724,7 +724,7 @@ fn janela_previa(app: &mut App, ctx: &egui::Context, area: Rect, c: &ConfigRende
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(1. / p.por_segundo.max(1.)));
     }
     let cfg = Cfg { nome: "render_previa".into(), titulo: tr("Imagem").to_string(), padrao: Pos2::new(area.left() + 16., area.top() + 16.), largura: LARGURA_PREVIA, redimensiona: true };
-    let posicao = app.settings.painel("render_previa", Encaixe::Flutuante);
+    let posicao = app.settings.painel("render_previa", Encaixe::Livre);
     let mut fechar = false;
     let mut salvar = false;
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {

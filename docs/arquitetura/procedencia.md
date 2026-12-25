@@ -262,3 +262,9 @@ copiado nem baixado. Conferidos por testes de resposta conhecida em `crates/fenk
 - Cor por temperatura: aproximação cúbica do lugar de Planck (Kim e outros, 2002).
 - Posição do sol: fórmulas usuais de declinação e ângulo horário.
 - Sorteio: gerador PCG (O'Neill, 2014). GIF89a e LZW: especificação GIF89a (CompuServe, 1990).
+
+## Acabamento do 3D (B609)
+
+Reflexo por caixas de luz calculadas, compressão de tons acima de 0,8, sombra de contato por distância a
+retângulo arredondado e ruído de gradiente intercalado (J. Jimenez, apresentação pública sobre
+pós-processamento em tempo real, 2014) reescritos com código próprio. Nenhum código de terceiros.
