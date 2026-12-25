@@ -245,6 +245,7 @@ pub fn secoes_aco(doc: &Document, origem: &[(Id, usize)], fy: f64) -> Result<Vec
 
 #[cfg(test)]
 mod testes {
+    use crate::st_portico::Barra;
     use super::*;
     use fenkra_core::*;
 
