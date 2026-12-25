@@ -192,6 +192,8 @@ void set_cancel_flag(size_t p);
 /// Limite de tempo da thread atual, em segundos a partir de agora (negativo limpa).
 void set_deadline(double segundos);
 int32_t mesh_threads();
+void set_parallel_boolean(bool on);
+bool parallel_boolean();
 void set_mesh_algo(int32_t a);
 int32_t mesh_algo();
 int32_t mesh_pool_threads();
