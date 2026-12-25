@@ -1,4 +1,4 @@
-# ADR 0118: página para o cliente no mesmo visualizador, com casca externa (B604)
+# ADR 0119: página para o cliente no mesmo visualizador, com casca externa (B604)
 
 Data: 2026-12-25. Estado: aceita. Item: B604.
 
