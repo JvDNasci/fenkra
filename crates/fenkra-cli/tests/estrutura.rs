@@ -160,3 +160,23 @@ fn interferencia_enxerga_o_corte_feito_na_barra() {
     let r = s.executar("interferencias", &json!({})).unwrap();
     assert_eq!(r["interferencias"], 0, "{r}");
 }
+
+/// O fixador só é desculpado contra as peças da própria ligação: chumbador que entra no tubo vizinho conta.
+#[test]
+fn interferencia_acusa_o_chumbador_dentro_do_tubo_vizinho() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("fixador-vizinho");
+    let pilar = s.executar("adicionar", &json!({ "tipo": "membro", "nome": "Pilar", "secao": "tubo_quadrado", "cotas": [100, 5], "caminhos": [{ "pontos": [[0, 0, 0], [0, 0, 1000]] }], "material": "Aço A36" })).unwrap();
+    let r = s.executar("adicionar", &json!({ "tipo": "ligacao", "nome": "Base", "ligacao": "placa_de_base", "membro": pilar["id"], "opcoes": { "parafuso": "M16", "largura": 220, "altura": 220, "borda": 25 } })).unwrap();
+    assert_ne!(r["status"], "erro", "{r}");
+    // placa, furos, chumbadores, porcas e cordão encostam uns nos outros: nada disso é interferência
+    let r = s.executar("interferencias", &json!({})).unwrap();
+    assert_eq!(r["interferencias"], 0, "{r}");
+    // tubo 300×300×3 logo abaixo da placa: a parede de cima fica no caminho dos chumbadores
+    membro(&mut s, "Vizinho", "tubo_quadrado", json!([300, 3]), &[[[0., -300., -200.], [0., 300., -200.]]]);
+    let r = s.executar("interferencias", &json!({})).unwrap();
+    let pares = r["pares"].as_array().unwrap();
+    assert!(!pares.is_empty() && pares.iter().all(|p| p["a"] == "Base" && p["b"] == "Vizinho"), "{r}");
+}
