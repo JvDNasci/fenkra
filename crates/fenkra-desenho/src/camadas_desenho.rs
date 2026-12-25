@@ -26,6 +26,20 @@ pub struct AparenciaPeca {
     pub estilo: Aparencia,
 }
 
+/// Aparência de uma linha avulsa. A linha não é guardada pelo número: fica a posição relativa dentro
+/// da caixa da peça (ou da vista) e a direção, que continuam valendo quando a peça muda de tamanho.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct AparenciaLinha {
+    /// componente ou corpo dono da linha; `None` = a vista inteira serve de referência
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub componente: Option<u64>,
+    /// posição (0 a 1) dentro da caixa de referência
+    pub rel: V2,
+    /// direção do traço (unitária, com x positivo)
+    pub dir: V2,
+    pub estilo: Aparencia,
+}
+
 /// Aparência guardada numa vista.
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct AparenciaVista {
@@ -38,6 +52,9 @@ pub struct AparenciaVista {
     /// das peças sem aparência própria quando há alguma destacada (a referência em volta)
     #[serde(default)]
     pub resto: Aparencia,
+    /// linhas avulsas; valem mais que a peça
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linhas: Vec<AparenciaLinha>,
 }
 
 impl AparenciaVista {
@@ -123,16 +140,95 @@ pub fn aparencia_das_linhas(d: &Drawing, v: &View, p: &Proj, m: &mut Models) -> 
     let pecas: Vec<(Aparencia, Vec<(V2, V2)>)> = a.pecas.iter().map(|x| (x.estilo, segmentos_da_peca(d, v, m, x.componente))).collect();
     // enquanto a projeção de uma peça destacada não chega, o resto não vira referência
     let pronto = pecas.iter().any(|x| !x.1.is_empty());
-    Some(
-        p.lines
-            .iter()
-            .map(|(pl, _)| {
-                let da_peca = pecas.iter().find(|x| sobre(pl, &x.1, 0.05) > 0.95).map(|x| x.0);
-                let nivel = da_peca.unwrap_or(if pronto { a.resto } else { Aparencia::default() });
-                nivel.sobre(&a.vista)
-            })
-            .collect(),
-    )
+    let mut saida: Vec<Aparencia> = p
+        .lines
+        .iter()
+        .map(|(pl, _)| {
+            let da_peca = pecas.iter().find(|x| sobre(pl, &x.1, 0.05) > 0.95).map(|x| x.0);
+            let nivel = da_peca.unwrap_or(if pronto { a.resto } else { Aparencia::default() });
+            nivel.sobre(&a.vista)
+        })
+        .collect();
+    for l in &a.linhas {
+        let base = match l.componente {
+            Some(c) => caixa(segmentos_da_peca(d, v, m, c).iter().flat_map(|s| [s.0, s.1])),
+            None => caixa(p.lines.iter().flat_map(|x| x.0.iter().copied())),
+        };
+        let Some((lo, hi)) = base else { continue };
+        let alvo = [lo[0] + l.rel[0] * (hi[0] - lo[0]), lo[1] + l.rel[1] * (hi[1] - lo[1])];
+        let folga = (0.02 * (hi[0] - lo[0]).hypot(hi[1] - lo[1])).max(0.1);
+        if let Some(i) = linha_mais_perto(p, alvo, Some(l.dir), folga).map(|x| x.0) {
+            saida[i] = l.estilo.sobre(&saida[i]);
+        }
+    }
+    Some(saida)
+}
+
+fn caixa(pts: impl Iterator<Item = V2>) -> Option<(V2, V2)> {
+    pts.fold(None, |c, q| {
+        let (lo, hi) = c.unwrap_or((q, q));
+        Some(([lo[0].min(q[0]), lo[1].min(q[1])], [hi[0].max(q[0]), hi[1].max(q[1])]))
+    })
+}
+
+/// Direção unitária sem sentido: x positivo (ou para cima, se vertical).
+fn direcao(a: V2, b: V2) -> Option<V2> {
+    let (x, y) = (b[0] - a[0], b[1] - a[1]);
+    let n = x.hypot(y);
+    if n < 1e-9 {
+        return None;
+    }
+    let s = if x < -1e-9 * n || (x.abs() <= 1e-9 * n && y < 0.) { -1. } else { 1. };
+    Some([s * x / n, s * y / n])
+}
+
+/// Linha da projeção mais perto de `alvo` (até `folga`), com a direção pedida. Devolve o número dela,
+/// o meio e a direção do segmento achado.
+fn linha_mais_perto(p: &Proj, alvo: V2, dir: Option<V2>, folga: f64) -> Option<(usize, V2, V2)> {
+    let mut melhor: Option<(f64, usize, V2, V2)> = None;
+    for (i, (pl, _)) in p.lines.iter().enumerate() {
+        for s in pl.windows(2) {
+            let Some(u) = direcao(s[0], s[1]) else { continue };
+            if dir.is_some_and(|w| (w[0] * u[1] - w[1] * u[0]).abs() > 0.1) {
+                continue;
+            }
+            let dist = dist2_seg(alvo, s[0], s[1]).sqrt();
+            if dist <= folga && melhor.is_none_or(|m| dist < m.0) {
+                melhor = Some((dist, i, [(s[0][0] + s[1][0]) / 2., (s[0][1] + s[1][1]) / 2.], u));
+            }
+        }
+    }
+    melhor.map(|m| (m.1, m.2, m.3))
+}
+
+/// Dá aparência à linha da vista que passa em `ponto` (mm na folha). Aparência vazia tira a que havia.
+/// `false` se não há linha ali.
+pub fn estilizar_linha(d: &mut Drawing, vista: Id, m: &mut Models, ponto: V2, estilo: Aparencia) -> bool {
+    let Some(v) = d.view(vista).cloned() else { return false };
+    let p = m.proj(d, vista);
+    // 2 mm de folga no papel
+    let q = crate::layout::from_sheet(&v, &p, ponto);
+    let Some((i, meio, dir)) = linha_mais_perto(&p, q, None, 2. / v.scale.max(1e-9)) else { return false };
+    let mut dono = None;
+    for (c, _) in m.componentes(&v.source) {
+        if v.source.hidden.contains(&c) {
+            continue;
+        }
+        let segs = segmentos_da_peca(d, &v, m, c);
+        if sobre(&p.lines[i].0, &segs, 0.05) > 0.95 {
+            dono = caixa(segs.iter().flat_map(|s| [s.0, s.1])).map(|b| (c, b));
+            break;
+        }
+    }
+    let Some((lo, hi)) = dono.map(|x| x.1).or_else(|| caixa(p.lines.iter().flat_map(|x| x.0.iter().copied()))) else { return false };
+    let rel = [0, 1].map(|k| if hi[k] - lo[k] > 1e-9 { (meio[k] - lo[k]) / (hi[k] - lo[k]) } else { 0. });
+    let componente = dono.map(|x| x.0);
+    let Some(v) = d.views.iter_mut().find(|v| v.id == vista) else { return false };
+    v.aparencia.linhas.retain(|l| l.componente != componente || (l.rel[0] - rel[0]).abs() > 1e-3 || (l.rel[1] - rel[1]).abs() > 1e-3);
+    if !estilo.vazia() {
+        v.aparencia.linhas.push(AparenciaLinha { componente, rel, dir, estilo });
+    }
+    true
 }
 
 // ---------- camadas ----------
@@ -299,3 +395,7 @@ pub fn so_o_que_imprime(d: &Drawing, itens: &mut Vec<Item>) {
 #[cfg(test)]
 #[path = "camadas_testes.rs"]
 mod testes;
+
+#[cfg(test)]
+#[path = "camadas_linha_testes.rs"]
+mod testes_de_linha;
