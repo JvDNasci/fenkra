@@ -80,7 +80,7 @@ impl App {
         }
         secao(ui, "Estilo de exibição");
         let modos: Vec<_> = crate::render::DisplayMode::ALL.into_iter().filter(|m| !m.e_analise()).collect();
-        ui_a::estilos(ui, &mut self.settings.display, &modos, 96.);
+        ui_a::estilos(ui, &mut self.settings.display, &modos, 3);
         ui.menu_button(tr("Análise"), |ui| {
             crate::acabamento_ui::menu(ui);
             for m in crate::render::DisplayMode::ALL.into_iter().filter(|m| m.e_analise()) {

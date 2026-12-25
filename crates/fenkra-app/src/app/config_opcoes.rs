@@ -6,7 +6,7 @@
 use super::config_barras::{self, EstadoBarras};
 use crate::ajuste_ui::{self as ui_a, COLUNA};
 use crate::i18n::tr;
-use crate::keymap::{Binding, KeyAction, Preset};
+use crate::keymap::{Binding, KeyAction, Keymap, Preset};
 use crate::personaliza::sem_acento;
 use crate::render::DisplayMode;
 use crate::settings::{Settings, Theme, BACKGROUNDS};
@@ -182,7 +182,7 @@ pub const OPCOES: &[Info] = &[
     o(Op::Barras, P::Area, "Barras e painéis", "Barras e painéis", "Arraste uma barra no desenho da janela ou escolha o lugar na lista. Vale para a bancada atual.", &["barras", "paineis"]),
     o(Op::Personalizar, P::Area, "Abas e comandos", "Abas, grupos e comandos", "Criar abas, esconder comandos e montar grupos seus.", &["custom"]),
     o(Op::ArvoreSecoes, P::Area, "Árvore", "Seções da árvore", "Desligue o que você não usa; nada é apagado.", &["tree_hidden"]),
-    o(Op::Predefinicao, P::Atalhos, "Trazer o costume de outro programa", "Adaptar ao meu CAD", "Troca teclado e mouse juntos, pelos atalhos de fábrica de cada um.", &["keys.preset", "nav"]),
+    o(Op::Predefinicao, P::Atalhos, "Atalhos de outro programa", "Usar os atalhos de outro CAD", "Troca teclado e mouse juntos, pelos atalhos de fábrica de cada um.", &["keys.preset", "nav"]),
     o(Op::Roda, P::Atalhos, "Roda de comandos", "Roda de comandos", "Menu circular que abre por uma tecla.", &["roda"]),
     o(Op::Teclas, P::Atalhos, "Teclas", "Atalhos", "Clique num campo e aperte a tecla. Esc cancela, Delete remove.", &["keys.custom"]),
     o(Op::PerfilMouse, P::Mouse, "Navegação", "Como girar e mover a vista", "Cada opção repete o jeito de um programa conhecido.", &["nav"]),
@@ -220,7 +220,7 @@ pub const OPCOES: &[Info] = &[
     o(Op::RefTipo, P::Vista, "Pontos, linhas e curvas de referência", "Tipo de linha", "Cada elemento também pode ter o seu, pelo botão direito.", &["ref_line_dash"]),
     o(Op::PontoSimbolo, P::Vista, "Pontos, linhas e curvas de referência", "Símbolo do ponto", "", &["point_style"]),
     o(Op::PontoTamanho, P::Vista, "Pontos, linhas e curvas de referência", "Tamanho do símbolo", "Em pixels da tela.", &["point_size"]),
-    o(Op::ModoLeve, P::Qualidade, "Computador fraco", "Modo leve", "Ajusta de uma vez o que está abaixo. Desligar devolve como estava. Medidas não mudam.", &["modo_leve"]),
+    o(Op::ModoLeve, P::Qualidade, "Deixar o programa mais leve", "Modo leve", "Ajusta de uma vez o que está abaixo. Desligar devolve como estava. Medidas não mudam.", &["modo_leve"]),
     o(Op::Malha, P::Qualidade, "Curvas", "Qualidade da malha", "Mais fina deixa as curvas lisas e pesa mais. Só muda o desenho.", &["graficos.preset"]),
     o(Op::Desvio, P::Qualidade, "Curvas", "Desvio máximo", "Em milésimos do tamanho da peça. Menor é mais liso.", &["graficos.livre"]),
     o(Op::Angulo, P::Qualidade, "Curvas", "Ângulo entre triângulos", "Menor é mais liso.", &["graficos.livre"]),
@@ -234,7 +234,7 @@ pub const OPCOES: &[Info] = &[
     o(Op::Limite, P::Qualidade, "Quadros", "Limite de quadros", "Vale enquanto algo se move. Parado, não desenha nada.", &["limite_quadros"]),
     o(Op::Vsync, P::Qualidade, "Quadros", "Sincronismo vertical", "Espera a tela atualizar: sem rasgos na imagem.", &["vsync"]),
     o(Op::Contador, P::Qualidade, "Quadros", "Mostrar quadros por segundo", "Aparece na barra de baixo.", &["contador_fps"]),
-    o(Op::AutoRecalculo, P::Modelagem, "Recálculo", "Atualizar sozinho", "Desligado, o que mudou fica marcado na árvore até você apertar F5. Ctrl+F5 refaz tudo.", &["auto_update"]),
+    o(Op::AutoRecalculo, P::Modelagem, "Recálculo", "Recalcular automaticamente", "Desligado, o que mudou fica marcado na árvore até você apertar F5. Ctrl+F5 refaz tudo.", &["auto_update"]),
     o(Op::Historico, P::Modelagem, "Histórico", "Memória para desfazer", "Em megabytes. 0 é sem limite.", &["historico_mb"]),
     o(Op::Grade, P::Esboco, "Grade e encaixes", "Grade", "", &["grid"]),
     o(Op::PassoGrade, P::Esboco, "Grade e encaixes", "Passo da grade", "Distância entre as linhas. Exemplo: 10 mm.", &["grid_step"]),
@@ -244,9 +244,9 @@ pub const OPCOES: &[Info] = &[
     o(Op::AutoRestricoes, P::Esboco, "Restrições e cotas", "Restrições automáticas", "Linhas quase retas viram horizontais ou verticais.", &["auto_constraints"]),
     o(Op::AutoCotas, P::Esboco, "Restrições e cotas", "Cotas automáticas", "O programa põe as cotas ao desenhar.", &["auto_dims"]),
     o(Op::CotaDigitar, P::Esboco, "Restrições e cotas", "Criar cota ao digitar", "O valor digitado no cursor vira cota.", &["dim_on_type"]),
-    o(Op::SketchGeometria, P::Esboco, "Onde o desenho fica", "Sketch de plano na pasta de geometria", "Numa face do corpo ele continua na linha do tempo.", &["sketch_in_geometry"]),
-    o(Op::CentroFuro, P::Esboco, "Onde o desenho fica", "Marca do centro de furo", "", &["hole_mark"]),
-    o(Op::Norma, P::Cotagem, "Norma e precisão", "Norma", "Usada no sketch e no desenho técnico.", &["dim_standard"]),
+    o(Op::SketchGeometria, P::Esboco, "Onde ficam os esboços", "Esboços em planos na pasta Geometria", "Numa face do corpo ele continua na linha do tempo.", &["sketch_in_geometry"]),
+    o(Op::CentroFuro, P::Esboco, "Onde ficam os esboços", "Marca do centro de furo", "", &["hole_mark"]),
+    o(Op::Norma, P::Cotagem, "Norma e precisão", "Norma", "Usada no esboço e no desenho técnico.", &["dim_standard"]),
     o(Op::Casas, P::Cotagem, "Norma e precisão", "Casas decimais", "", &["dim_decimals"]),
     o(Op::AlturaTexto, P::Cotagem, "Norma e precisão", "Altura do texto", "No papel, em milímetros.", &["dim_text_height"]),
     o(Op::SoDocumento, P::Perfis, "Este documento", "Valem só para este documento", "Cotagem, grade, anotações 3D e qualidade da malha vão no arquivo da peça.", &[]),
@@ -300,12 +300,13 @@ pub fn casa_busca(i: &Info, busca: &str, s: &Settings) -> bool {
         return true;
     }
     let pagina = PAGINAS.iter().find(|p| p.0 == i.pag).map_or("", |p| p.2);
-    let cabeca = [tr(i.nome), tr(i.ajuda), tr(i.grupo), tr(pagina)];
+    let [nome, ajuda, grupo] = [i.nome, i.ajuda, i.grupo].map(|t| ui_a::esboco(tr(t)));
+    let cabeca = [&*nome, &*ajuda, &*grupo, tr(pagina)];
     if casa(busca, &cabeca) {
         return true;
     }
     match i.op {
-        Op::Teclas => KeyAction::ALL.iter().any(|a| casa(busca, &[a.label()])),
+        Op::Teclas => KeyAction::ALL.iter().any(|a| casa_atalho(&s.keys, *a, busca)),
         Op::Barras => config_barras::nomes(s).iter().any(|n| casa(busca, &[n])),
         Op::Tema => crate::theme::all().iter().any(|d| casa(busca, &[tr(&d.name)])),
         Op::Estilo => DisplayMode::ALL.iter().filter(|m| !m.e_analise()).any(|m| casa(busca, &[m.label()])),
@@ -433,7 +434,10 @@ fn detalhe(op: Op) -> Option<&'static str> {
 
 fn com_dica(r: egui::Response, op: Op) {
     if let Some(d) = detalhe(op) {
-        r.on_hover_text(tr(d));
+        r.on_hover_ui(|ui| {
+            ui.set_max_width(360.);
+            ui.label(&*ui_a::esboco(tr(d)));
+        });
     }
 }
 
@@ -501,7 +505,9 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
         Op::ReduzirMovimento => chave(ui, i, &mut s.acessibilidade.reduzir_movimento),
         Op::Teclado => ui_a::bloco(ui, nome, ajuda, |ui| {
             for (k, d) in crate::teclado::RESUMO {
-                ui_a::linha(ui, tr(d), "", |ui| {
+                let mut letras = tr(d).chars();
+                let frase: String = letras.next().map(|c| c.to_uppercase().chain(letras).collect()).unwrap_or_default();
+                ui_a::linha(ui, &frase, "", |ui| {
                     ui_a::atalho(ui, Some(k), None, false);
                 });
             }
@@ -617,7 +623,8 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
         Op::M3Botoes => botoes_3d(ui, s, nome, ajuda),
         Op::Estilo | Op::Analise => {
             let modos: Vec<DisplayMode> = DisplayMode::ALL.into_iter().filter(|m| m.e_analise() == (i.op == Op::Analise)).collect();
-            ui_a::bloco(ui, nome, ajuda, |ui| ui_a::estilos(ui, &mut s.display, &modos, 112.));
+            let por_linha = if i.op == Op::Estilo { 3 } else { 5 };
+            ui_a::bloco(ui, nome, ajuda, |ui| ui_a::estilos(ui, &mut s.display, &modos, por_linha));
         }
         Op::Projecao => {
             ui_a::linha(ui, nome, ajuda, |ui| {
@@ -849,10 +856,12 @@ pub fn nome_da_opcao(chave: &str) -> &'static str {
 
 fn temas(ui: &mut Ui, s: &mut Settings, ajuda: &str) {
     ui_a::bloco(ui, tr("Tema"), ajuda, |ui| {
+        let largura = ((ui.available_width() - 24.) / 4.).floor().clamp(108., 170.);
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(8., 8.);
+            ui.set_max_width(4. * (largura + 8.) - 8. + 0.5);
             for def in crate::theme::all() {
-                if crate::theme::swatch_tam(ui, &def, s.theme_name == def.name, vec2(108., 62.)).on_hover_text(tr(&def.name)).clicked() {
+                if crate::theme::swatch_tam(ui, &def, s.theme_name == def.name, vec2(largura, 86.)).clicked() {
                     s.theme_name = def.name.clone();
                     s.theme = if def.dark { Theme::Escuro } else { Theme::Claro };
                     s.bg_top = def.bg_top;
@@ -885,34 +894,92 @@ fn temas(ui: &mut Ui, s: &mut Settings, ajuda: &str) {
     });
 }
 
+/// Quais atalhos a lista mostra.
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Situacao {
+    #[default]
+    Todos,
+    Conflito,
+    Sem,
+}
+
+const CATEGORIAS: [&str; 4] = ["Vista", "Edição", "Modelagem", "Sketch"];
+
+fn casa_atalho(keys: &Keymap, a: KeyAction, busca: &str) -> bool {
+    let tecla = keys.binding(a).map(|b| b.text()).unwrap_or_default();
+    casa(busca, &[&ui_a::esboco(a.label()), &tecla])
+}
+
+/// Ações que passam pela busca (nome ou tecla), pela categoria (0 = todas) e pela situação.
+fn atalhos_filtrados(keys: &Keymap, busca: &str, categoria: usize, situacao: Situacao) -> Vec<KeyAction> {
+    KeyAction::ALL
+        .into_iter()
+        .filter(|a| categoria == 0 || CATEGORIAS.get(categoria - 1) == Some(&a.group()))
+        .filter(|a| match situacao {
+            Situacao::Todos => true,
+            Situacao::Conflito => !keys.conflicts(*a).is_empty(),
+            Situacao::Sem => keys.binding(*a).is_none(),
+        })
+        .filter(|a| busca.is_empty() || casa_atalho(keys, *a, busca))
+        .collect()
+}
+
 fn teclas(ui: &mut Ui, s: &mut Settings, ajuda: &str, busca: &str) {
     let guarda = egui::Id::unique("captura_atalho");
     let gravando: Option<KeyAction> = ui.ctx().data(|d| d.get_temp(guarda));
-    // se a busca só achou pelo título, a tabela inteira aparece
-    let filtra = !busca.is_empty() && KeyAction::ALL.iter().any(|a| casa(busca, &[a.label()]));
+    let id_filtro = egui::Id::unique("config_filtro_atalhos");
+    let (mut texto, mut categoria, mut situacao): (String, usize, Situacao) = ui.ctx().data(|d| d.get_temp(id_filtro)).unwrap_or_default();
+    // se a busca da janela só achou pelo título, a lista inteira aparece
+    let geral = if KeyAction::ALL.iter().any(|a| casa_atalho(&s.keys, *a, busca)) { busca } else { "" };
     ui_a::bloco(ui, "", "", |ui| {
         ui_a::nota(ui, ajuda);
         let c = ui_a::cores(ui);
+        let largura = ui.available_width().min(520.);
+        ui_a::busca(ui, egui::Id::unique("config_busca_atalho"), &mut texto, tr("Buscar comando ou tecla…"), largura);
+        ui_a::segmentado(ui, &mut categoria, &[(0, tr("Todos")), (1, tr("Vista")), (2, tr("Edição")), (3, tr("Modelagem")), (4, tr("Sketch"))], largura);
+        ui_a::segmentado(ui, &mut situacao, &[(Situacao::Todos, tr("Qualquer um")), (Situacao::Conflito, tr("Em conflito")), (Situacao::Sem, tr("Sem atalho"))], largura);
+        let local = sem_acento(texto.trim());
+        let lista: Vec<KeyAction> = atalhos_filtrados(&s.keys, &local, categoria, situacao).into_iter().filter(|a| geral.is_empty() || casa_atalho(&s.keys, *a, geral)).collect();
+        if lista.is_empty() {
+            ui_a::nota(ui, tr("Nenhum atalho com esse filtro."));
+        }
         let mut grupo = "";
-        for a in KeyAction::ALL.into_iter().filter(|a| !filtra || casa(busca, &[a.label()])) {
+        for a in lista {
             if a.group() != grupo {
                 grupo = a.group();
-                ui.add_space(8.);
-                ui.label(RichText::new(tr(grupo)).strong().color(c.destaque));
+                ui.add_space(4.);
+                ui.label(RichText::new(&*ui_a::esboco(tr(grupo))).strong().color(c.destaque));
             }
-            let conflito = s.keys.conflicts(a).first().map(|x| format!("⚠ {} {}", tr("igual a"), x.label()));
-            let texto = s.keys.binding(a).map(|b| b.text());
-            ui_a::linha(ui, a.label(), conflito.as_deref().unwrap_or(""), |ui| {
-                if ui_a::atalho(ui, texto.as_deref(), (gravando == Some(a)).then(|| tr("pressione…")), conflito.is_some()).clicked() {
-                    ui.ctx().data_mut(|d| d.insert_temp(guarda, a));
-                }
-            });
+            let conflito = s.keys.conflicts(a).first().map(|x| format!("⚠ {} {}", tr("igual a"), ui_a::esboco(x.label())));
+            let tecla = s.keys.binding(a).map(|b| b.text());
+            // linha baixa, de 36: a lista é longa
+            let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 36.), egui::Sense::hover());
+            let campo = egui::Rect::from_min_size(egui::pos2(r.right() - 160., r.top() + 4.), vec2(160., 28.));
+            let espaco = r.width() - 176.;
+            let mut job = egui::text::LayoutJob::simple_singleline(ui_a::esboco(a.label()).into_owned(), egui::FontId::proportional(13.5), c.texto);
+            job.wrap = egui::text::TextWrapping::truncate_at_width(espaco);
+            let nome = ui.painter().layout_job(job);
+            let largura_nome = nome.size().x;
+            let y = r.center().y - nome.size().y / 2.;
+            ui.painter().galley(egui::pos2(r.left(), y), nome, c.texto);
+            if let Some(t) = &conflito {
+                let mut job = egui::text::LayoutJob::simple_singleline(t.clone(), egui::FontId::proportional(12.), crate::theme::readable(crate::theme::st_warn(), ui.visuals()));
+                job.wrap = egui::text::TextWrapping::truncate_at_width((espaco - largura_nome - 12.).max(0.));
+                let g = ui.painter().layout_job(job);
+                ui.painter().galley(egui::pos2(r.left() + largura_nome + 12., r.center().y - g.size().y / 2.), g, c.texto);
+            }
+            ui.painter().hline(r.x_range(), r.bottom() - 0.5, egui::Stroke::new(1., c.borda.gamma_multiply(0.4)));
+            let mut filho = ui.new_child(egui::UiBuilder::new().id_salt(("atalho", a.label())).max_rect(campo));
+            if ui_a::atalho(&mut filho, tecla.as_deref(), (gravando == Some(a)).then(|| tr("pressione…")), conflito.is_some()).clicked() {
+                ui.ctx().data_mut(|d| d.insert_temp(guarda, a));
+            }
         }
         ui.add_space(6.);
         if ui.add_enabled_ui(!s.keys.custom.is_empty(), |ui| ui_a::botao(ui, tr("Restaurar atalhos da predefinição"), false)).inner.clicked() {
             s.keys.custom.clear();
         }
     });
+    ui.ctx().data_mut(|d| d.insert_temp(id_filtro, (texto, categoria, situacao)));
     if let Some(a) = gravando {
         let tecla = ui.ctx().input(|i| {
             i.events.iter().find_map(|e| match e {
@@ -1093,6 +1160,54 @@ pub(crate) mod testes {
         assert_eq!(s.graficos.msaa, Settings::default().graficos.msaa);
         assert_eq!((s.dim_decimals, s.grid_step), (4, 3.));
         assert!(!mudou(&s, &chaves));
+    }
+
+    /// Os filtros de atalhos: por tecla, por categoria e sem atalho.
+    #[test]
+    fn atalhos_filtram_por_tecla_categoria_e_sem_atalho() {
+        let mut k = Keymap::default();
+        let todos = atalhos_filtrados(&k, "", 0, Situacao::Todos);
+        assert_eq!(todos.len(), KeyAction::ALL.len());
+        assert!(atalhos_filtrados(&k, "ctrl+s", 0, Situacao::Todos).contains(&KeyAction::Save));
+        assert!(atalhos_filtrados(&k, "", 2, Situacao::Todos).iter().all(|a| a.group() == "Edição"));
+        k.set(KeyAction::Save, None);
+        assert!(atalhos_filtrados(&k, "", 0, Situacao::Sem).contains(&KeyAction::Save));
+        assert!(atalhos_filtrados(&k, "", 0, Situacao::Conflito).is_empty());
+    }
+
+    /// A densidade dos temas não tira nada da grade do egui (o aviso "Unaligned").
+    #[test]
+    fn paginas_nao_saem_da_grade_em_nenhum_tema() {
+        fn desalinhado(s: &egui::Shape) -> bool {
+            match s {
+                egui::Shape::Text(t) => t.galley.job.text == "Unaligned",
+                egui::Shape::Vec(v) => v.iter().any(desalinhado),
+                _ => false,
+            }
+        }
+        for def in crate::theme::builtin() {
+            let molde = egui::Context::default();
+            crate::theme::apply(&molde, &def);
+            // só os espaçamentos: as fontes do tema não existem sem a partida do programa
+            let espacos = molde.global_style().spacing.clone();
+            let ctx = egui::Context::default();
+            ctx.all_styles_mut(|s| s.spacing = espacos.clone());
+            let mut doc = Document::new("t");
+            let mut barras = EstadoBarras::default();
+            let mut s = todas_visiveis();
+            for (p, ..) in PAGINAS {
+                let entrada = egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1000., 700.))), ..Default::default() };
+                let mut saida = ctx.run_ui(entrada, |ui| {
+                    egui::ScrollArea::vertical().id_salt(format!("{p:?}")).show(ui, |ui| {
+                        ui.set_width(720.);
+                        let mut a = Alvo { s: &mut s, doc: &mut doc, sketching: false, pode_desfazer: false, busca: "", barras: &mut barras, pedidos: vec![] };
+                        pagina(ui, p, &mut a);
+                    });
+                });
+                saida.textures_delta.clear();
+                assert!(!saida.shapes.iter().any(|c| desalinhado(&c.shape)), "{}: {p:?}", def.name);
+            }
+        }
     }
 
     /// A busca acha por nome, por atalho e por barra, sem ligar para acento.

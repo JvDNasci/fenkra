@@ -470,8 +470,11 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     let base = egui::Style::default();
     let titulo = if def.fonte == Fonte::Padrao { egui::FontFamily::Proportional } else { egui::FontFamily::Name(TITULO.into()) };
     ctx.global_style_mut(|s| {
-        s.spacing.item_spacing = base.spacing.item_spacing * k;
-        s.spacing.button_padding = base.spacing.button_padding * k;
+        // na grade do egui (1/32 de ponto): a densidade dava 3,3 pontos, e o que vinha depois de um
+        // quadro caía fora da grade (linha laranja "Unaligned" e texto borrado)
+        use egui::emath::GuiRounding as _;
+        s.spacing.item_spacing = (base.spacing.item_spacing * k).round_ui();
+        s.spacing.button_padding = (base.spacing.button_padding * k).round_ui();
         s.spacing.window_margin = egui::Margin::same((base.spacing.window_margin.left as f32 * k).round() as i8);
         s.spacing.menu_margin = egui::Margin::same((base.spacing.menu_margin.left as f32 * k).round() as i8);
         // B601: escala única de letra (título, controle, auxiliar); nada abaixo de 11 px a 100%
@@ -630,12 +633,20 @@ pub fn swatch_tam(ui: &mut egui::Ui, def: &ThemeDef, selected: bool, tam: egui::
     let cc = vp.center();
     p.circle_filled(cc, 9. * k, c(def.peca.unwrap_or(PECA_PADRAO)));
     p.circle_stroke(cc, 9. * k, Stroke::new(1., c(def.aresta.unwrap_or([20, 22, 26]))));
-    let mut job = egui::text::LayoutJob::simple_singleline(crate::i18n::tr(&def.name).to_string(), egui::FontId::proportional(10.), c(def.text));
+    let mut job = egui::text::LayoutJob::simple_singleline(crate::i18n::tr(&def.name).to_string(), egui::FontId::proportional(12.), c(def.text));
     job.wrap = egui::text::TextWrapping::truncate_at_width(tam.x - 4.);
     let g = p.layout_job(job);
     p.galley(egui::pos2(r.center().x - g.size().x / 2., r.bottom() - 9. - g.size().y / 2.), g, c(def.text));
     let stroke = if selected { Stroke::new(2.5, c(def.accent)) } else if hover { Stroke::new(1.5, mix(def.panel, def.accent, 0.6)) } else { Stroke::new(1., mix(def.panel, def.text, 0.2)) };
     p.rect_stroke(r, 8., stroke, egui::StrokeKind::Inside);
+    // marca além da borda, para a escolha não depender só da cor
+    if selected {
+        let m = r.right_top() + egui::vec2(-11., 11.);
+        p.circle_filled(m, 8., c(def.accent));
+        let traco = Stroke::new(2., c(def.panel));
+        p.line_segment([m + egui::vec2(-4., 0.), m + egui::vec2(-1., 3.)], traco);
+        p.line_segment([m + egui::vec2(-1., 3.), m + egui::vec2(4., -3.)], traco);
+    }
     resp
 }
 

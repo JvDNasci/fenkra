@@ -123,23 +123,33 @@ pub fn acao_na_tabela(n: NavStyle, g: Gesto) -> Acao {
 /// Tabela do perfil nas Opções: cada combinação e o que ela faz, tirada da mesma função que move a
 /// câmera, para a tabela nunca mentir.
 pub fn tabela_ui(ui: &mut egui::Ui, n: NavStyle, invert_zoom: bool) {
-    egui::Grid::new("nav_perfil_tabela").num_columns(2).spacing([16., 2.]).striped(true).show(ui, |ui| {
-        ui.label(egui::RichText::new(tr("Botão")).small().strong());
-        ui.label(egui::RichText::new(tr("Ação")).small().strong());
-        ui.end_row();
+    let c = crate::ajuste_ui::cores(ui);
+    let linha = |ui: &mut egui::Ui, botao: &str, acao: &str, par: bool, cabecalho: bool| {
+        let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.), egui::Sense::hover());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{botao}: {acao}")));
+        if par {
+            ui.painter().rect_filled(r, c.raio(), c.controle);
+        }
+        let cor = if cabecalho { c.fraco } else { c.texto };
+        let fonte = egui::FontId::proportional(13.);
+        ui.painter().text(egui::pos2(r.left() + 10., r.center().y), egui::Align2::LEFT_CENTER, botao, fonte.clone(), cor);
+        ui.painter().text(egui::pos2(r.left() + (r.width() * 0.45).floor(), r.center().y), egui::Align2::LEFT_CENTER, acao, fonte, cor);
+    };
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = 0.;
+        linha(ui, tr("Botão"), tr("Ação"), false, true);
+        crate::ajuste_ui::fio(ui);
+        let mut k = 0;
         for (rotulo, g) in combinacoes() {
             let a = acao_na_tabela(n, g);
             if a == Acao::Nada {
                 continue;
             }
-            ui.label(egui::RichText::new(tr(rotulo)).small());
-            ui.label(egui::RichText::new(a.nome()).small());
-            ui.end_row();
+            linha(ui, tr(rotulo), a.nome(), k % 2 == 0, false);
+            k += 1;
         }
-        ui.label(egui::RichText::new(tr("Roda")).small());
         let sentido = if roda_invertida(n, invert_zoom) { tr("zoom (invertido)") } else { tr("zoom") };
-        ui.label(egui::RichText::new(sentido).small());
-        ui.end_row();
+        linha(ui, tr("Roda"), sentido, k % 2 == 0, false);
     });
 }
 

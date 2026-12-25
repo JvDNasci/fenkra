@@ -25,6 +25,8 @@ pub(super) struct EstadoConfig {
     aberta: bool,
     tamanho_ao_abrir: Vec2,
     pub barras: EstadoBarras,
+    /// até onde a página atual rola, medido no quadro anterior
+    rolagem_max: f32,
 }
 
 /// Tamanho do conteúdo: o lembrado, sem passar da área livre.
@@ -163,11 +165,12 @@ impl App {
         let sketching = self.sketch.is_some();
         let pode_desfazer = self.personaliza.hist.pode_desfazer();
         let mut rolagem = egui::ScrollArea::vertical().id_salt(("pagina_config", k, buscando)).auto_shrink([false, false]);
+        // forçar a posição passando do fim desenhava a página vazia: vale no máximo o fim do conteúdo
         if let Some(y) = demo_rolagem {
-            rolagem = rolagem.vertical_scroll_offset(y);
+            rolagem = rolagem.vertical_scroll_offset(y.min(self.config.rolagem_max));
         }
         let mut a = Alvo { s: &mut self.settings, doc: &mut self.open.doc, sketching, pode_desfazer, busca: &busca, barras: &mut self.config.barras, pedidos: vec![] };
-        rolagem.show(ui, |ui| {
+        let saida = rolagem.show(ui, |ui| {
             // a barra de rolagem não passa por cima dos cartões
             ui.set_width(ui.available_width() - 10.);
             if busca.is_empty() {
@@ -179,6 +182,10 @@ impl App {
                 }
             }
         });
+        self.config.rolagem_max = (saida.content_size.y - saida.inner_rect.height()).max(0.).floor();
+        if demo_rolagem.is_some() {
+            ui.ctx().request_repaint();
+        }
         a.pedidos
     }
 
