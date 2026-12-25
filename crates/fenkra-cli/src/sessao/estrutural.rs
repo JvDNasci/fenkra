@@ -116,7 +116,10 @@ fn edicao_pedida(args: &Value, vars: &HashMap<String, f64>) -> Result<Edicao, Er
             let achados: Vec<_> = crate::biblioteca::perfis()
                 .into_iter()
                 .filter(|f| familia.is_none_or(|n| f.name == n))
-                .filter_map(|f| f.sizes.iter().position(|t| t.0 == d).map(|i| (f, i)))
+                .filter_map(|f| {
+                    let i = f.sizes.iter().position(|t| t.0 == d)?;
+                    Some((f, i))
+                })
                 .collect();
             if achados.len() > 1 {
                 return Err(ErroApi::argumento(format!("'{d}' existe em mais de uma família; informe `familia`: {}", achados.iter().map(|x| x.0.name.as_str()).collect::<Vec<_>>().join(", "))));
