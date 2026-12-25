@@ -308,6 +308,7 @@ resumo da busca, como indicado.
   busca; óleo SAE 30 por https://wiki.anton-paar.com/en/engine-oil/ (resumo da busca, sem o grau confirmado na
   tabela). **Sem conferência em fonte**: ar (1,204 kg/m³ e 1,82e-5 Pa·s) e densidade da glicerina (1261 kg/m³), de
   conhecimento geral. Os quatro são valores de partida, editáveis na tela.
+| 2026-12-25 | Plataforma de acesso pela sessão (B627): escada, guarda-corpo, juntas e análise | NR-12, texto oficial do Ministério do Trabalho com alterações até a Portaria MTE n.º 344, de 21 de março de 2024, Anexo III: item 7 c (travessão superior de 1,10 a 1,20 m), 7 d (sem superfície plana), 7 e (rodapé de no mínimo 0,20 m e travessão intermediário a 0,70 m), 10 a (largura útil mínima de 0,60 m), 10.1 (0,50 m em casos citados), 11 a-g e 12 a-e (degraus, descanso a cada 3,00 m, 600 ≤ g + 2h ≤ 660 mm nas escadas sem espelho). Combinação de ações usada na análise (γg = 1,25, γq = 1,5, flecha vão/350), escrita de memória da NBR 8800:2008 e editável | norma pública brasileira; conhecimento de domínio | só valores e número do item, com nossas palavras | `sessao/estrutural.rs`, `st_acesso.rs`. A edição vigente da NR-12 deve ser conferida antes de usar em projeto. Coeficientes e limite de flecha sem fonte pública conferida: o responsável técnico confere |
 
 ## Fileira de prendedores (B621, ADR 0122), 25/12/2026
 

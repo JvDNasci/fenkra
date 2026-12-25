@@ -13,12 +13,12 @@ use crate::{r6, r6v, ErroApi, API_VERSAO};
 use fenkra_conversor::arvore::{self, Arquivo, Grandeza, Parametro, Peca};
 use fenkra_core::{Document, FeatureKind, Unit};
 use fenkra_kernel::Shape;
-use fenkra_solidos::{final_shape, recompute, RecomputeResult, Status};
+use fenkra_solidos::{recompute_cached, RecomputeResult, Status};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 53] = [
+pub const COMANDOS: [&str; 57] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -61,6 +61,10 @@ pub const COMANDOS: [&str; 53] = [
     "ajuda",
     "soldar",
     "lista_de_solda",
+    "escada_guarda",
+    "soldar_juntas",
+    "analisar_estrutura",
+    "interferencias",
     "detalhar",
     "criar_desenho",
     "adicionar_vista",
@@ -75,7 +79,9 @@ pub const COMANDOS: [&str; 53] = [
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
-pub const COMANDOS_DE_MODELO: [&str; 18] = [
+pub const COMANDOS_DE_MODELO: [&str; 20] = [
+    "escada_guarda",
+    "soldar_juntas",
     "soldar",
     "nova_peca",
     "definir_parametro",
@@ -108,6 +114,8 @@ pub enum Isolamento {
     Processo(PathBuf),
 }
 
+mod estrutural;
+
 /// A peça é uma árvore enquanto couber no formato aberto. Um `.fkp` com comando fora dele continua
 /// medindo e exportando, mas não recebe item novo: gravar pela árvore perderia o que ficou de fora.
 #[derive(Clone)]
@@ -119,6 +127,8 @@ enum Modelo {
 struct Calculado {
     doc: Document,
     r: RecomputeResult,
+    /// forma final deste cálculo: o cache muda quando um comando recusado é montado para conferência
+    forma: Option<Shape>,
 }
 
 pub struct Sessao {
@@ -138,6 +148,10 @@ pub struct Sessao {
     formas: Formas,
     /// desenho em edição
     folha: Option<Folha>,
+    /// B627: pedidos que se refazem quando um parâmetro muda
+    geradores: Vec<estrutural::Gerador>,
+    /// B627: resultados por comando entre um cálculo e outro (só o que mudou é refeito)
+    cache: fenkra_solidos::Cache,
 }
 
 fn arquivo_de(peca: &Peca) -> Arquivo {
@@ -209,6 +223,8 @@ impl Sessao {
             montagem: None,
             formas: Formas::default(),
             folha: None,
+            geradores: vec![],
+            cache: Default::default(),
         }
     }
 
@@ -254,6 +270,10 @@ impl Sessao {
             "ajuda" => crate::ajuda::comando(args.get("comando").and_then(Value::as_str)),
             "soldar" => self.adicionar("solda", "solda", "Solda", args),
             "lista_de_solda" => self.lista_de_solda(),
+            "escada_guarda" => self.escada_guarda(args),
+            "soldar_juntas" => self.soldar_juntas(args),
+            "analisar_estrutura" => self.analisar_estrutura(args),
+            "interferencias" => self.interferencias(args),
             "detalhar" => self.detalhar(args),
             "criar_desenho" => self.criar_desenho(args),
             "adicionar_vista" | "cotar" | "anotar_solda" | "balonar" | "adicionar_tabela" => self.mudar_folha(comando, args),
@@ -368,7 +388,7 @@ impl Sessao {
         if self.calculado.is_none() {
             let doc = match &self.modelo {
                 Some(Modelo::Arvore(p)) => {
-                    arvore::ler_peca(p)
+                    arvore::ler_peca_com(p, &mut self.cache)
                         .map_err(|e| ErroApi::novo("arvore", e.to_string()))?
                         .doc
                 }
@@ -380,19 +400,24 @@ impl Sessao {
                     ))
                 }
             };
-            let r = recompute(&doc);
-            self.calculado = Some(Calculado { doc, r });
+            let r = recompute_cached(&doc, &mut self.cache);
+            let forma = self.cache.forma_final(&doc);
+            self.calculado = Some(Calculado { doc, r, forma });
         }
         Ok(self.calculado.as_ref().expect("acabou de calcular"))
     }
 
     fn forma(&mut self) -> Result<Shape, ErroApi> {
         let c = self.calcular()?;
-        final_shape(&c.doc)
+        c.forma
+            .as_ref()
+            .map(|f| f.sem_malha())
             .ok_or_else(|| ErroApi::novo("sem_solido", "a peça ainda não tem sólido"))
     }
 
     fn nova_peca(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        self.geradores.clear();
+        self.cache = Default::default();
         let nome = args["nome"].as_str().unwrap_or("Peça").to_string();
         self.trocar(Modelo::Arvore(Peca {
             id: "peca".into(),
@@ -408,6 +433,8 @@ impl Sessao {
     }
 
     fn abrir(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        self.geradores.clear();
+        self.cache = Default::default();
         let arquivo = texto(args, "arquivo")?;
         let conteudo = self.pasta.ler_texto(&arquivo, &LEITURA_PECA)?;
         let (modelo, fora) = if arquivo.to_ascii_lowercase().ends_with(".fkx") {
@@ -725,7 +752,7 @@ impl Sessao {
                 let v = serde_json::to_value(arquivo_de(&peca))
                     .map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
                 let peca = validar(&v)?;
-                let doc = arvore::ler_peca(&peca)
+                let doc = arvore::ler_peca_com(&peca, &mut self.cache)
                     .map_err(|e| ErroApi::novo("arvore", e.to_string()))?
                     .doc;
                 doc.eval_params()
@@ -734,10 +761,13 @@ impl Sessao {
             }
         };
         self.trocar(novo);
+        let refeitos = self.refazer_geradores()?;
         let c = self.calcular()?;
-        Ok(
-            json!({ "nome": nome, "expressao": valor, "valor": c.r.params.get(&nome).map(|v| r6(*v)) }),
-        )
+        let mut saida = json!({ "nome": nome, "expressao": valor, "valor": c.r.params.get(&nome).map(|v| r6(*v)) });
+        if !refeitos.is_empty() {
+            saida["refeitos"] = json!(refeitos);
+        }
+        Ok(saida)
     }
 
     // ------------------------------------------------------------------ árvore
@@ -783,7 +813,7 @@ impl Sessao {
             .push(json!({ "id": id, "nome": nome, "comando": comando }));
         let nova = validar(&v)?;
         // recusa o que não monta (id de esboço errado, por exemplo) sem tocar no que já existe
-        arvore::ler_peca(&nova).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
+        arvore::ler_peca_com(&nova, &mut self.cache).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
         self.trocar(Modelo::Arvore(nova));
         let c = self.calcular()?;
         let ultimo = c.doc.features.last();
@@ -871,7 +901,7 @@ impl Sessao {
             None => v["pecas"][0]["referencias"] = json!([referencia]),
         }
         let nova = validar(&v)?;
-        arvore::ler_peca(&nova).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
+        arvore::ler_peca_com(&nova, &mut self.cache).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
         self.trocar(Modelo::Arvore(nova));
         Ok(json!({ "id": id }))
     }
@@ -893,7 +923,7 @@ impl Sessao {
         peca.chapa = Some(serde_json::from_value(chapa.clone()).map_err(|e| ErroApi::argumento(format!("chapa: {e}")))?);
         let v = serde_json::to_value(arquivo_de(&peca)).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
         let nova = validar(&v)?;
-        arvore::ler_peca(&nova).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
+        arvore::ler_peca_com(&nova, &mut self.cache).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
         let chapa = serde_json::to_value(&nova.chapa).unwrap_or_default();
         self.trocar(Modelo::Arvore(nova));
         let r = self.recalcular()?;
@@ -1058,7 +1088,18 @@ impl Sessao {
                 })
             })
             .collect();
-        Ok(json!({ "linhas": lista, "pecas": linhas.iter().map(|l| l.count).sum::<usize>(), "comprimento_total": r6(total) }))
+        // o que o sólido de cada item mede ao longo da barra, na numeração do NC1: serve para conferir
+        let trechos = estrutural::caixas_dos_membros(&doc);
+        let solidos: Vec<Value> = fenkra_solidos::structural_groups(&doc)
+            .iter()
+            .filter_map(|g| {
+                let membro = g.signature.kind == fenkra_solidos::StructItem::Member;
+                let (lo, hi) = g.shape.bbox()?;
+                let nome = doc.name_of(g.members.first()?.feature);
+                Some(json!({ "item": g.item, "membro": membro, "nome": nome, "perfil": g.name.trim(), "comprimento": r6(hi[2] - lo[2]), "quantidade": g.members.len(), "volume": r6(g.shape.mass().volume) }))
+            })
+            .collect();
+        Ok(json!({ "linhas": lista, "pecas": linhas.iter().map(|l| l.count).sum::<usize>(), "comprimento_total": r6(total), "solidos": solidos, "trechos": trechos }))
     }
 
     // ------------------------------------------------------------------ cálculo e medidas
@@ -1099,7 +1140,7 @@ impl Sessao {
         if let Some(m) = &c.r.param_error {
             saida["erro_de_parametro"] = json!(m);
         }
-        if let Some((lo, hi)) = final_shape(&c.doc).and_then(|s| s.bbox()) {
+        if let Some((lo, hi)) = c.forma.as_ref().and_then(|s| s.bbox()) {
             saida["caixa"] = json!({ "min": r6v(lo), "max": r6v(hi) });
         }
         Ok(saida)
@@ -1115,7 +1156,8 @@ impl Sessao {
     /// `imagem_base64` (é o que o MCP entrega ao agente como imagem); com `saida`, grava o PNG.
     fn ver(&mut self, args: &Value) -> Result<Value, ErroApi> {
         let pedido = crate::ver::pedido_do_json(args).map_err(ErroApi::argumento)?;
-        let forma = self.forma()?;
+        let montagem = args["montagem"].as_bool().unwrap_or(self.modelo.is_none() && self.montagem.is_some());
+        let forma = if montagem { self.forma_da_montagem()?.1 } else { self.forma()? };
         let (lo, hi) = forma.bbox().ok_or_else(|| ErroApi::novo("sem_solido", "a peça ainda não tem sólido"))?;
         let diag = ((hi[0] - lo[0]).powi(2) + (hi[1] - lo[1]).powi(2) + (hi[2] - lo[2]).powi(2)).sqrt();
         let malha = forma.mesh_angle((diag * 0.0015).max(0.005), 0.3)?;

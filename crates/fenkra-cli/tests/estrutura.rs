@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! B627: análise, escada e juntas pela sessão, com contas à mão.
+
+#[path = "../../fenkra-solidos/tests/common/mod.rs"]
+mod common;
+
+use common::*;
+use fenkra_cli::pasta::Pasta;
+use fenkra_cli::{Isolamento, Sessao};
+use serde_json::{json, Value};
+
+fn sessao(nome: &str) -> Sessao {
+    let d = std::env::temp_dir().join(format!("fenkra-estrutura-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    let mut s = Sessao::nova(Pasta::nova(&d).unwrap(), Isolamento::Local);
+    s.executar("nova_peca", &json!({ "nome": "estrutura" })).unwrap();
+    s
+}
+
+fn membro(s: &mut Sessao, nome: &str, secao: &str, cotas: Value, linhas: &[[[f64; 3]; 2]]) {
+    let caminhos: Vec<Value> = linhas.iter().map(|l| json!({ "pontos": l })).collect();
+    let r = s.executar("adicionar", &json!({ "tipo": "membro", "nome": nome, "secao": secao, "cotas": cotas, "caminhos": caminhos, "material": "Aço A36" })).unwrap();
+    assert_eq!(r["status"], "ok", "{r}");
+}
+
+fn n(v: &Value) -> f64 {
+    v.as_f64().unwrap_or_else(|| panic!("não é número: {v}"))
+}
+
+/// Duas vigas biapoiadas de tubo 100×100×5, vão 4000, afastadas 1000: cada uma leva 500 mm de piso.
+/// A = 100² − 90² = 1900 mm²; peso próprio 1900 × ρ × g; I = (100⁴ − 90⁴)/12 = 2 865 833 mm⁴.
+/// Com 4 kN/m²: sobrecarga 4e-3 × 500 = 2 N/mm. M = (1,25 g + 1,5 × 2)·L²/8 e
+/// f = 5 (g + 2) L⁴ / (384 E I) ≈ 12,5 mm, ou seja L/321: passa do limite L/350.
+#[test]
+fn viga_biapoiada_bate_com_a_conta_a_mao() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("viga");
+    membro(&mut s, "Vigas", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 3000.], [4000., 0., 3000.]], [[0., 1000., 3000.], [4000., 1000., 3000.]]]);
+    let preso = |x: f64, y: f64| json!({ "em": [x, y, 3000], "preso": [1, 1, 1, 1, 0, 0] });
+    let r = s.executar("analisar_estrutura", &json!({ "piso": ["Vigas"], "carga_piso": 4, "apoios": [preso(0., 0.), preso(4000., 0.), preso(0., 1000.), preso(4000., 1000.)] })).unwrap();
+    let g = 1900. * fenkra_core::materiais::densidade("Aço A36") * 1e-6 * 9.80665;
+    let m = (1.25 * g + 1.5 * 2.) * 4000f64.powi(2) / 8.;
+    let f = 5. * (g + 2.) * 4000f64.powi(4) / (384. * 200_000. * (100f64.powi(4) - 90f64.powi(4)) / 12.);
+    let b = &r["barras"][0];
+    assert!((n(&b["M"]) - m).abs() / m < 0.01, "M {} à mão {m}", b["M"]);
+    assert!((n(&b["flecha"]) - f).abs() / f < 0.01, "flecha {} à mão {f}", b["flecha"]);
+    assert_eq!(b["situacao"], "não atende", "{r}");
+    assert_eq!(r["atende"], false);
+    // o perfil sugerido é do catálogo, maior que o atual
+    let sug = &r["perfil_que_resolve"][0];
+    assert!(sug["designacao"].is_string(), "{sug}");
+}
+
+/// Dois pórticos iguais: por simetria cada pé leva metade do que a viga e os dois pilares pesam.
+#[test]
+fn reacao_dos_pilares_bate_com_o_equilibrio() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("portico");
+    membro(&mut s, "Pilares", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 0.], [0., 0., 2000.]], [[3000., 0., 0.], [3000., 0., 2000.]], [[0., 1000., 0.], [0., 1000., 2000.]], [[3000., 1000., 0.], [3000., 1000., 2000.]]]);
+    membro(&mut s, "Vigas", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 2000.], [3000., 0., 2000.]], [[0., 1000., 2000.], [3000., 1000., 2000.]]]);
+    membro(&mut s, "Travessas", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 2000.], [0., 1000., 2000.]], [[3000., 0., 2000.], [3000., 1000., 2000.]]]);
+    let r = s.executar("analisar_estrutura", &json!({ "piso": ["Vigas"], "carga_piso": 3 })).unwrap();
+    let g = 1900. * fenkra_core::materiais::densidade("Aço A36") * 1e-6 * 9.80665;
+    // característica: 4 pilares de 2 m, 2 vigas de 3 m, 2 travessas de 1 m e o piso de 500 mm por viga
+    let total = g * (4. * 2000. + 2. * 3000. + 2. * 1000.) + 3e-3 * 500. * 2. * 3000.;
+    let soma: f64 = r["reacoes"].as_array().unwrap().iter().map(|x| n(&x["caracteristica_N"][2])).sum();
+    assert!((soma - total).abs() / total < 0.01, "{soma} {total}");
+    for x in r["reacoes"].as_array().unwrap() {
+        assert!((n(&x["caracteristica_N"][2]) - total / 4.).abs() / (total / 4.) < 0.01, "{x}");
+    }
+    assert_eq!(r["atende"], true, "{r}");
+    // o pilar leva a mesma força na lista de barras (majorada)
+    let pilar = r["barras"].as_array().unwrap().iter().find(|b| b["membro"] == "Pilares").unwrap();
+    let apoio = n(&r["reacoes"][0]["majorada_N"][2]);
+    assert!((n(&pilar["N"]) - apoio).abs() / apoio < 0.01, "{} {apoio}", pilar["N"]);
+}
+
+#[test]
+fn escada_e_juntas_se_refazem_quando_o_parametro_muda() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("escada");
+    s.executar("definir_parametro", &json!({ "nome": "alt", "expressao": "2000" })).unwrap();
+    let r = s.executar("escada_guarda", &json!({ "modo": "escada", "altura": "alt", "largura": 800, "chegada": [0, 0, "alt"] })).unwrap();
+    assert_eq!(r["medidas"]["degraus"], 10, "{r}");
+    assert_eq!(r["nr12"]["atende"], true, "{r}");
+    assert_eq!(r["guarda_corpo"]["altura"], 1100.0);
+    // um furo feito na longarina depois da escada continua valendo quando ela se refaz
+    s.executar("criar_plano", &json!({ "id": "pl", "base": "YZ", "deslocamento": "404" })).unwrap();
+    s.executar("criar_esboco", &json!({ "id": "f", "plano": { "referencia": "pl" },
+        "pontos": [{ "id": "o", "x": 0, "y": 0, "fixo": true }, { "id": "a", "x": -100, "y": 1850 }],
+        "curvas": [{ "id": "c", "geometria": { "tipo": "ponto", "ponto": "a" } }],
+        "restricoes": [{ "tipo": "distancia_x", "entidades": ["o", "a"], "valor": "100" }, { "tipo": "distancia_y", "entidades": ["o", "a"], "valor": "alt-150" }] })).unwrap();
+    s.executar("adicionar", &json!({ "tipo": "furo", "id": "furo", "nome": "Furo da longarina", "esboco": "f", "diametro": "13", "forma": { "tipo": "simples" }, "termino": { "tipo": "dois_lados", "a": "12", "b": "12" } })).unwrap();
+    let antes = s.executar("recalcular", &json!({})).unwrap();
+    let r = s.executar("definir_parametro", &json!({ "nome": "alt", "expressao": "2600" })).unwrap();
+    assert_eq!(r["refeitos"], json!(["escada_guarda"]), "{r}");
+    let depois = s.executar("recalcular", &json!({})).unwrap();
+    assert_eq!(depois["status"], "ok", "{depois}");
+    let itens = depois["itens"].as_array().unwrap();
+    assert_eq!(itens.last().unwrap()["id"], "furo", "o furo continua depois da escada refeita: {depois}");
+    let dz = n(&depois["caixa"]["max"][2]) - n(&antes["caixa"]["max"][2]);
+    // a ponta do travessão inclinado varia um pouco com o ângulo da escada
+    assert!((dz - 600.).abs() < 5., "o topo sobe com a altura: {dz}");
+
+    // juntas: travessa soldada nas duas colunas, e o cordão acompanha a altura
+    let mut s = sessao("juntas");
+    s.executar("definir_parametro", &json!({ "nome": "alt", "expressao": "1500" })).unwrap();
+    s.executar("definir_parametro", &json!({ "nome": "col", "expressao": "100" })).unwrap();
+    s.executar("criar_esboco", &json!({ "id": "q", "plano": "XZ",
+        "pontos": [{ "id": "o", "x": 0, "y": 0, "fixo": true }, { "id": "a", "x": 0, "y": 1500 }, { "id": "b", "x": 1000, "y": 1500 }, { "id": "c", "x": 1000, "y": 0 }],
+        "curvas": [{ "id": "p1", "geometria": { "tipo": "reta", "a": "o", "b": "a" } }, { "id": "v", "geometria": { "tipo": "reta", "a": "a", "b": "b" } }, { "id": "p2", "geometria": { "tipo": "reta", "a": "b", "b": "c" } }],
+        "restricoes": [{ "tipo": "vertical", "entidades": ["p1"] }, { "tipo": "horizontal", "entidades": ["v"] }, { "tipo": "vertical", "entidades": ["p2"] },
+            { "tipo": "comprimento", "entidades": ["p1"], "valor": "alt" }, { "tipo": "comprimento", "entidades": ["v"], "valor": "1000" }, { "tipo": "comprimento", "entidades": ["p2"], "valor": "alt" }] })).unwrap();
+    for (nome, curvas) in [("Pilares", vec!["p1", "p2"]), ("Viga", vec!["v"])] {
+        let caminhos: Vec<Value> = curvas.iter().map(|c| json!({ "esboco": "q", "curva": c })).collect();
+        s.executar("adicionar", &json!({ "tipo": "membro", "nome": nome, "secao": "tubo_quadrado", "cotas": ["col", 5], "caminhos": caminhos, "canto": "aparar", "ancoragem": if nome == "Viga" { 2 } else { 0 } })).unwrap();
+    }
+    let r = s.executar("soldar_juntas", &json!({ "de": ["Viga"], "em": ["Pilares"], "perna": 4 })).unwrap();
+    assert_eq!(r["juntas"], 2, "{r}");
+    assert_eq!(r["com_problema"], json!([]), "{r}");
+    // pedir de novo não solda duas vezes
+    let de_novo = s.executar("soldar_juntas", &json!({ "de": ["Viga"], "em": ["Pilares"], "perna": 4 })).unwrap();
+    assert_eq!(de_novo["juntas"], 0, "{de_novo}");
+    assert_eq!(de_novo["puladas_ja_soldadas"], 2, "{de_novo}");
+    let c = n(&s.executar("lista_de_solda", &json!({})).unwrap()["comprimento_soldado_total"]);
+    assert!(c > 300., "duas juntas de tubo 100: {c}");
+    s.executar("definir_parametro", &json!({ "nome": "alt", "expressao": "2200" })).unwrap();
+    let l = s.executar("lista_de_solda", &json!({})).unwrap();
+    assert!(l.get("com_problema").is_none(), "{l}");
+    assert!((n(&l["comprimento_soldado_total"]) - c).abs() < 0.5, "{l}");
+    let i = s.executar("interferencias", &json!({})).unwrap();
+    assert_eq!(i["interferencias"], 0, "{i}");
+    // o perfil entra com nome na lista de corte
+    let corte = s.executar("lista_de_corte", &json!({})).unwrap();
+    assert!(corte["linhas"][0]["designacao"].as_str().unwrap().contains("100x5"), "{corte}");
+}
+
+/// A barra aparada por um corte não interfere com o que ocupa depois o lugar que ela deixou.
+#[test]
+fn interferencia_enxerga_o_corte_feito_na_barra() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("interferencia");
+    membro(&mut s, "Barra", "barra_chata", json!([10, 100]), &[[[0., 0., 0.], [1000., 0., 0.]]]);
+    let pts: Vec<Value> = [("a", 500, -100), ("b", 1100, -100), ("c", 1100, 100), ("d", 500, 100)].iter().map(|(i, x, y)| json!({ "id": i, "x": x, "y": y })).collect();
+    let linhas: Vec<Value> = [("r0", "a", "b"), ("r1", "b", "c"), ("r2", "c", "d"), ("r3", "d", "a")].iter().map(|(i, a, b)| json!({ "id": i, "geometria": { "tipo": "reta", "a": a, "b": b } })).collect();
+    s.executar("criar_plano", &json!({ "id": "p", "base": "XY", "deslocamento": "200" })).unwrap();
+    s.executar("criar_esboco", &json!({ "id": "corte", "plano": { "referencia": "p" }, "pontos": pts, "curvas": linhas })).unwrap();
+    let r = s.executar("extrudar", &json!({ "esboco": "corte", "operacao": "cortar", "termino": { "tipo": "cego", "distancia": 400 } })).unwrap();
+    assert_eq!(r["status"], "ok", "{r}");
+    membro(&mut s, "Outra", "barra_chata", json!([10, 100]), &[[[700., -50., 0.], [700., 50., 0.]]]);
+    let r = s.executar("interferencias", &json!({})).unwrap();
+    assert_eq!(r["interferencias"], 0, "{r}");
+}
