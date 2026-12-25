@@ -10,6 +10,7 @@
 
 #[macro_use]
 mod por_teste;
+mod acabamento;
 mod app;
 mod examples;
 mod theme;

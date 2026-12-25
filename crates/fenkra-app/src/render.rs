@@ -36,6 +36,8 @@ struct U {
     luz_cor: vec4<f32>,    // rgb = cor × intensidade da luz principal; w = 1 usa a direção de `luz`
     chao: vec4<f32>,       // xy = centro, z = altura, w = meio lado
     chao2: vec4<f32>,      // x = ligado, y = reflexo, z = sombra no chão, w = faces refletem a imagem
+    contato: vec4<f32>,    // B609: sombra de contato (centro xy, meias medidas)
+    contato2: vec4<f32>,   // x = altura, y = largura da borda
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var tex: texture_2d_array<f32>;
@@ -113,7 +115,7 @@ fn shade_realistic(base_s: vec3<f32>, n: vec3<f32>, v: vec3<f32>, rough: f32, me
     let spec = pow(max(dot(n, normalize(key + v)), 0.0), shin) * (1.0 - rough * 0.8);
     c = c + mix(vec3<f32>(1.0), base, metal) * u.luz_cor.rgb * spec * 0.30 * kd;
     c = c + base * metal * amb * 0.5;
-    return to_display(c);
+    return revelar(c);
 }
 
 // B139: material físico. Microfacetas GGX com sombreamento de Smith (Schlick-GGX) e Fresnel de
@@ -165,8 +167,10 @@ fn shade_pbr(base_s: vec3<f32>, n: vec3<f32>, v: vec3<f32>, rough_in: f32, metal
     // B182: com a imagem panorâmica (fora do nível Rápido) o reflexo é a própria imagem, que tende à
     // cor média conforme a rugosidade cresce
     if (u.chao2.w > 0.5) { env = mix(pow(ceu(rf), vec3<f32>(2.2)), sky * 0.8, rough * rough); }
+    // B609: sem imagem de cena, o reflexo vem do estúdio calculado
+    if (u.qual.z > 0.5 && u.chao2.w < 0.5) { env = ambiente_estudio(rf, v, right, up, rough) * u.cena.w; }
     c = c + brdf_ambiente(f0, rough, max(dot(n, v), 1e-3)) * env * 0.9 * ao;
-    return to_display(c);
+    return revelar(c);
 }
 
 // B425: cor de baixa luminância ganha luz de preenchimento e um contorno claro na silhueta; cor
@@ -218,7 +222,7 @@ struct BOut { @builtin(position) clip: vec4<f32>, @location(0) y: f32, @location
     }
     var c = u.bg_bottom.rgb;
     if (u.bg_bottom.w > 0.5) { c = mix(u.bg_bottom.rgb, u.bg_top.rgb, clamp(i.y, 0.0, 1.0)); }
-    return vec4<f32>(c, 1.0);
+    return vec4<f32>(pontilhar(c, i.clip.xy), 1.0);
 }
 
 // ---------- faces
@@ -782,6 +786,8 @@ struct Uniforms {
     luz_cor: [f32; 4],
     chao: [f32; 4],
     chao2: [f32; 4],
+    contato: [f32; 4],
+    contato2: [f32; 4],
 }
 
 /// Camadas do array de texturas (cada imagem é reduzida para TEX × TEX).
@@ -955,6 +961,8 @@ pub(crate) struct Pipes {
     espelho: wgpu::RenderPipeline,
     espelho_i: wgpu::RenderPipeline,
     chao: wgpu::RenderPipeline,
+    /// B609: sombra de contato
+    contato: wgpu::RenderPipeline,
 }
 
 type Buf = Option<(wgpu::Buffer, u32)>;
@@ -1013,7 +1021,8 @@ pub struct Viewport {
 
 /// Fonte do shader: o base (sombra e oclusão valem 1) ou o dos efeitos (B139).
 pub(crate) fn fonte_shader(efeitos: bool) -> String {
-    SHADER.replace(crate::render_efeitos::MARCA, if efeitos { crate::render_efeitos::EFEITOS_WGSL } else { crate::render_efeitos::STUB_WGSL })
+    let base = SHADER.replace(crate::render_efeitos::MARCA, if efeitos { crate::render_efeitos::EFEITOS_WGSL } else { crate::render_efeitos::STUB_WGSL });
+    base + include_str!("acabamento.wgsl")
 }
 
 /// Grupo 0 de recursos: uniforme, texturas e amostrador.
@@ -1283,6 +1292,7 @@ pub(crate) fn make_pipes(dev: &wgpu::Device, module: &wgpu::ShaderModule, layout
         espelho: pipe("vs_espelho", "fs_espelho", &mesh_attrs, ms, T::TriangleList, C::Less, true),
         espelho_i: copia("vs_espelho_i", "fs_espelho", T::TriangleList, C::Less, true, true),
         chao: pipe("vs_chao", "fs_chao", &[], 0, T::TriangleList, C::LessEqual, false),
+        contato: pipe("vs_contato", "fs_contato", &[], 0, T::TriangleList, C::LessEqual, false),
     }
 }
 
@@ -1635,6 +1645,9 @@ impl Viewport {
         let uc = crate::render_efeitos::uniforme_cena(&cv, cq, vp, self.bounds, self.panoramica.as_ref().map_or([128; 3], |p| p.1));
         let mut bottom = lin(style.bg_bottom);
         bottom[3] = if style.gradient { 1. } else { 0. };
+        let acabado = crate::acabamento::ligado(&style);
+        // o chão da cena já dá a sombra: a de contato fica de fora
+        let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !cq.chao && style.secao.is_none());
         let u = Uniforms {
             view_proj: vp.to_cols_array_2d(),
             eye: [e.x, e.y, e.z, 1.],
@@ -1643,7 +1656,7 @@ impl Viewport {
             bg_bottom: bottom,
             paper: [0.96, 0.96, 0.95, 1.],
             tex_scale: self.tex_scale,
-            qual: [if style.realista { 1. } else { 0. }, style.linhas.luz, 0., 0.],
+            qual: [if style.realista { 1. } else { 0. }, style.linhas.luz, if acabado { 1. } else { 0. }, 0.],
             secao: style.secao.unwrap_or([0.; 4]),
             mapa: style.mapa.map_or([0.; 4], |m| [m.tipo, m.raio, m.minimo, m.tampa]),
             mapa_dir: style.mapa.map_or([0., 0., 1., 0.], |m| [m.dir[0], m.dir[1], m.dir[2], 0.]),
@@ -1659,6 +1672,8 @@ impl Viewport {
             luz_cor: uc.luz_cor,
             chao: uc.chao,
             chao2: uc.chao2,
+            contato: contato.map_or([0.; 4], |c| c.0),
+            contato2: contato.map_or([0.; 4], |c| c.1),
         };
         rs.queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
         // contorno das faces: tom escuro, ou claro no arame sobre fundo escuro
@@ -1739,6 +1754,10 @@ impl Viewport {
             if faces {
                 pass.set_pipeline(if m == DisplayMode::RaioX { &p.xray_i } else { mesh_i });
                 self.inst.faces(&mut pass);
+            }
+            if contato.is_some() {
+                pass.set_pipeline(&p.contato);
+                pass.draw(0..6, 0..1);
             }
             // o chão depois das faces opacas: a peça o esconde onde está na frente dele
             if uc.chao2[0] > 0.5 {
