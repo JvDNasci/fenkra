@@ -32,6 +32,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_camera::TEXTOS,
             crate::textos_abrir::TEXTOS,
             crate::textos_linhas::TEXTOS,
+            crate::textos_aparencia::TEXTOS,
             crate::textos_render::TEXTOS,
             crate::textos_validade::TEXTOS,
             crate::textos_biblioteca::TEXTOS,

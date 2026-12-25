@@ -15,7 +15,21 @@ use crate::app::{App, Sel};
 use crate::i18n::tr;
 use crate::picking::Pick;
 use eframe::egui::{self, RichText};
-use fenkra_core::{Appearance, Document, FeatureKind, Finish, Id, LineStyle, RefClass, APPEARANCE_PRESETS};
+use fenkra_core::cena::{AlvoAparencia, Cena};
+use fenkra_core::{Appearance, Document, FaceKey, FeatureKind, Finish, Id, LineStyle, RefClass, APPEARANCE_PRESETS};
+
+/// B523: até onde vai a cor escolhida com uma face clicada no 3D. Na vista, a face vence o
+/// recurso, o recurso vence o corpo e o corpo vence a peça.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Nivel {
+    #[default]
+    Face,
+    Recurso,
+    Corpo,
+    Peca,
+}
+
+pub const NIVEIS: [(Nivel, &str); 4] = [(Nivel::Face, "Face"), (Nivel::Recurso, "Recurso"), (Nivel::Corpo, "Corpo"), (Nivel::Peca, "Peça")];
 
 /// O que a barra edita.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -23,6 +37,10 @@ pub enum Alvo {
     Corpo(Id),
     /// faces geradas por um comando de sólido
     Recurso(Id),
+    /// B523: uma face só, pela referência estável (ADR 0010)
+    Face(FaceKey),
+    /// B523: a peça inteira
+    Peca,
     Ref(Id, RefClass),
     /// B547: o sketch inteiro (fora da edição): a cor pinta todas as curvas e pontos dele
     Sketch(Id),
@@ -71,6 +89,8 @@ pub struct Estado {
     pub material: Valor<String>,
     pub textura: Valor<Option<u8>>,
     pub texturas: Vec<String>,
+    /// B523: nível escolhido para as faces clicadas
+    pub nivel: Nivel,
 }
 
 /// Uma escolha na barra.
@@ -86,6 +106,10 @@ pub enum Mudanca {
     Textura(Option<u8>),
     /// B520: acabamento sozinho (o pincel copia o do material sem trocar a cor)
     Acabamento(Finish),
+    /// B523: tira a cor própria do alvo, que volta à do nível de cima
+    Herdar,
+    /// B523: troca o nível (preferência da barra, não mexe no documento)
+    Nivel(Nivel),
 }
 
 pub const TIPOS_DE_LINHA: [&str; 4] = ["Contínua", "Tracejada", "Traço-ponto", "Pontilhada"];
@@ -148,12 +172,21 @@ pub fn alvos_no_sketch(sel: &[crate::sketch_ui::Ent]) -> Vec<Alvo> {
         .collect()
 }
 
+/// Cor do corpo em vigor: a do corpo na cena, senão a da peça, senão a do coletor.
+fn cor_do_corpo(d: &Document, id: Id) -> Option<Appearance> {
+    let c = d.collectors.iter().find(|c| c.id == id)?;
+    let base = d.appearance.unwrap_or(Appearance { color: c.color, finish: c.finish, texture: c.texture });
+    Some(d.cena.as_ref().and_then(|x| x.aparencia_do_corpo(id)).unwrap_or(base))
+}
+
 /// Aparência em vigor do alvo (a própria ou a herdada), se o alvo tiver cor.
 pub(crate) fn aparencia(d: &Document, a: Alvo) -> Option<Appearance> {
-    let do_corpo = |id: Id| d.collectors.iter().find(|c| c.id == id).map(|c| Appearance { color: c.color, finish: c.finish, texture: c.texture });
+    let do_recurso = |id: Id| d.feature(id).and_then(|f| f.appearance.or_else(|| cor_do_corpo(d, f.target)));
     match a {
-        Alvo::Corpo(id) => do_corpo(id),
-        Alvo::Recurso(id) => d.feature(id).and_then(|f| f.appearance.or_else(|| do_corpo(f.target))),
+        Alvo::Corpo(id) => cor_do_corpo(d, id),
+        Alvo::Recurso(id) => do_recurso(id),
+        Alvo::Face(k) => d.cena.as_ref().and_then(|c| c.aparencias_das_faces(&[Some(k)])[0]).or_else(|| do_recurso(k.owner)),
+        Alvo::Peca => d.appearance.or_else(|| d.collectors.first().and_then(|c| cor_do_corpo(d, c.id))),
         Alvo::Ref(id, _) => d.reference(id).map(|r| r.appearance.unwrap_or(Appearance { color: COR_REF, finish: Finish::Acetinado, texture: None })),
         // B547: a cor própria do item, senão a do sketch inteiro; id fora de qualquer sketch não tem cor
         Alvo::Sketch(id) => d.feature(id).filter(|f| matches!(f.kind, FeatureKind::Sketch(_))).map(|_| cor_de_sketch(d.cor_do_sketch(id))),
@@ -161,12 +194,26 @@ pub(crate) fn aparencia(d: &Document, a: Alvo) -> Option<Appearance> {
     }
 }
 
+/// Tira da cena as cores que iriam para a mesma face de `k` (mesmo dono, papel, tipo e direção).
+fn tirar_da_face(c: &mut Cena, k: &FaceKey) -> bool {
+    let n = c.aparencias.len();
+    c.aparencias.retain(|x| match &x.alvo {
+        AlvoAparencia::Face(g) => fenkra_core::cena::semelhanca(g, k).is_none(),
+        _ => true,
+    });
+    n != c.aparencias.len()
+}
+
 fn cor_de_sketch(c: Option<[u8; 3]>) -> Appearance {
     Appearance { color: c.unwrap_or(COR_SKETCH), finish: Finish::Fosco, texture: None }
 }
 
 pub(crate) fn tem_face(a: Alvo) -> bool {
-    matches!(a, Alvo::Corpo(_) | Alvo::Recurso(_) | Alvo::Ref(_, RefClass::Surface))
+    matches!(a, Alvo::Corpo(_) | Alvo::Recurso(_) | Alvo::Face(_) | Alvo::Peca | Alvo::Ref(_, RefClass::Surface))
+}
+/// A transparência é gravada por comando ou corpo; face solta e peça não a têm.
+pub(crate) fn tem_transparencia(a: Alvo) -> bool {
+    tem_face(a) && !matches!(a, Alvo::Face(_) | Alvo::Peca)
 }
 pub(crate) fn tem_linha(a: Alvo) -> bool {
     matches!(a, Alvo::Ref(_, RefClass::Curve) | Alvo::CurvaSketch(_))
@@ -177,6 +224,9 @@ pub(crate) fn tem_ponto(a: Alvo) -> bool {
 pub(crate) fn id_de(a: Alvo) -> Id {
     match a {
         Alvo::Corpo(id) | Alvo::Recurso(id) | Alvo::Ref(id, _) | Alvo::Sketch(id) | Alvo::CurvaSketch(id) | Alvo::PontoSketch(id) => id,
+        Alvo::Face(k) => k.owner,
+        // a peça não tem id próprio
+        Alvo::Peca => Id(0),
     }
 }
 
@@ -192,7 +242,7 @@ pub fn ler(d: &Document, alvos: &[Alvo]) -> Estado {
                 e.textura.juntar(ap.texture);
             }
         }
-        if tem_face(*a) {
+        if tem_transparencia(*a) {
             e.transparencia.juntar(d.transparencia(id_de(*a)).unwrap_or(0));
         }
         let st = d.line_style(id_de(*a)).unwrap_or(ESTILO_PADRAO);
@@ -216,7 +266,17 @@ fn mudar_aparencia(d: &mut Document, a: Alvo, f: impl Fn(&mut Appearance)) -> bo
             if let Some(c) = d.collectors.iter_mut().find(|c| c.id == id) {
                 (c.color, c.finish, c.texture) = (ap.color, ap.finish, ap.texture);
             }
+            // B523: a cor da peça ou uma cor antiga da cena esconderiam a do coletor
+            if d.appearance.is_some() || d.cena.as_ref().is_some_and(|c| c.aparencia_do_corpo(id).is_some()) {
+                d.cena.get_or_insert_with(Default::default).definir_aparencia(AlvoAparencia::Corpo(id), ap);
+            }
         }
+        Alvo::Face(k) => {
+            let c = d.cena.get_or_insert_with(Default::default);
+            tirar_da_face(c, &k);
+            c.definir_aparencia(AlvoAparencia::Face(k), ap);
+        }
+        Alvo::Peca => d.appearance = Some(ap),
         Alvo::Recurso(id) => {
             if let Some(x) = d.feature_mut(id) {
                 x.appearance = Some(ap);
@@ -245,6 +305,25 @@ fn mudar_estilo(d: &mut Document, a: Alvo, f: impl Fn(&mut LineStyle)) {
     d.set_line_style(id, Some(st));
 }
 
+/// B523: tira a cor própria do alvo. `false` = ele não tinha cor própria.
+fn herdar(d: &mut Document, a: Alvo) -> bool {
+    match a {
+        Alvo::Face(k) => d.cena.as_mut().is_some_and(|c| tirar_da_face(c, &k)),
+        Alvo::Recurso(id) | Alvo::Sketch(id) => d.feature_mut(id).is_some_and(|f| f.appearance.take().is_some()),
+        Alvo::Corpo(id) => d.cena.as_mut().is_some_and(|c| {
+            let tinha = c.aparencia_do_corpo(id).is_some();
+            c.tirar_aparencia(AlvoAparencia::Corpo(id));
+            tinha
+        }),
+        Alvo::Peca => d.appearance.take().is_some(),
+        Alvo::Ref(id, _) => d.references.iter_mut().find(|r| r.id == id).is_some_and(|r| r.appearance.take().is_some()),
+        Alvo::CurvaSketch(id) | Alvo::PontoSketch(id) => {
+            d.set_cor_sketch(id, None);
+            true
+        }
+    }
+}
+
 /// Aplica a escolha a todos os alvos que aceitam o campo. Devolve quantos mudaram.
 pub fn aplicar(d: &mut Document, alvos: &[Alvo], m: Mudanca) -> usize {
     let mut n = 0;
@@ -257,7 +336,8 @@ pub fn aplicar(d: &mut Document, alvos: &[Alvo], m: Mudanca) -> usize {
             },
             Mudanca::Textura(t) if tem_face(a) => mudar_aparencia(d, a, |ap| ap.texture = t),
             Mudanca::Acabamento(f) if tem_face(a) => mudar_aparencia(d, a, |ap| ap.finish = f),
-            Mudanca::Transparencia(t) if tem_face(a) => {
+            Mudanca::Herdar => herdar(d, a),
+            Mudanca::Transparencia(t) if tem_transparencia(a) => {
                 d.set_transparencia(id_de(a), t);
                 true
             }
@@ -316,6 +396,22 @@ pub fn barra(ui: &mut egui::Ui, e: &Estado) -> Option<Mudanca> {
     let fraco = |ui: &mut egui::Ui, t: &str| {
         ui.label(RichText::new(tr(t)).small().weak());
     };
+    // B523: nível e volta à cor herdada
+    fraco(ui, "Aplicar em");
+    let atual = NIVEIS.iter().find(|(n, _)| *n == e.nivel).map_or("Face", |(_, t)| *t);
+    egui::ComboBox::from_id_salt("pg_nivel").width(80.).selected_text(tr(atual)).show_ui(ui, |ui| {
+        for (n, t) in NIVEIS {
+            if ui.selectable_label(e.nivel == n, tr(t)).clicked() {
+                m = Some(Mudanca::Nivel(n));
+            }
+        }
+    });
+    campo(ui, e.cor.aplica(), motivo(e, "cor"), |ui| {
+        if ui.button(tr("Herdar cor")).on_hover_text(tr("Tira a cor própria: a face volta à do recurso, do corpo ou da peça.")).clicked() {
+            m = Some(Mudanca::Herdar);
+        }
+    });
+    ui.separator();
     // cor
     campo(ui, e.cor.aplica(), motivo(e, "cor"), |ui| {
         fraco(ui, "Cor");
@@ -415,16 +511,52 @@ impl App {
             return alvos_no_sketch(&e.sel);
         }
         let multi = self.multi.borrow().clone();
-        alvos(&self.open.doc, self.sel, &multi, &self.picks)
+        let v = alvos(&self.open.doc, self.sel, &multi, &self.picks);
+        self.alvos_no_nivel(v)
+    }
+
+    /// B523: troca o recurso de cada face clicada pelo alvo do nível escolhido. Face sem identidade
+    /// estável (papel desconhecido) e superfície de referência continuam como comando.
+    fn alvos_no_nivel(&self, mut v: Vec<Alvo>) -> Vec<Alvo> {
+        let nivel = self.pincel.nivel;
+        if nivel == Nivel::Recurso {
+            return v;
+        }
+        let mut faces: Vec<(Id, Alvo)> = vec![];
+        for p in &self.picks {
+            let Pick::Face { body, owner, .. } = *p else { continue };
+            if body >= crate::picking::SURF_BASE || self.open.doc.feature(owner).is_none() {
+                continue;
+            }
+            let novo = match nivel {
+                Nivel::Face => self.face_key_of(Some(p)).map(Alvo::Face),
+                Nivel::Corpo => self.result.as_ref().and_then(|r| r.bodies.get(body)).map(|b| Alvo::Corpo(b.collector)),
+                _ => Some(Alvo::Peca),
+            };
+            faces.extend(novo.map(|a| (owner, a)));
+        }
+        v.retain(|a| !matches!(a, Alvo::Recurso(id) if faces.iter().any(|(o, _)| o == id)));
+        for (_, a) in faces {
+            if !v.contains(&a) {
+                v.push(a);
+            }
+        }
+        v
     }
 
     /// Estado da barra para a seleção atual.
     pub(crate) fn estado_grafico(&self) -> Estado {
-        ler(&self.open.doc, &self.alvos_graficos())
+        let mut e = ler(&self.open.doc, &self.alvos_graficos());
+        e.nivel = self.pincel.nivel;
+        e
     }
 
     /// Aplica a escolha da barra. Só exibição: nada recalcula.
     pub(crate) fn aplicar_grafico(&mut self, m: Mudanca) {
+        if let Mudanca::Nivel(n) = m {
+            self.pincel.nivel = n;
+            return;
+        }
         let alvos = self.alvos_graficos();
         if aplicar(&mut self.open.doc, &alvos, m) > 0 {
             self.scene_dirty = true;
@@ -500,6 +632,35 @@ mod tests {
             assert_eq!(ca, cd);
             assert!((ca[1][0] - ca[0][0] - 40.).abs() < 1e-3 && (ca[1][2] - ca[0][2] - 10.).abs() < 1e-3, "{ca:?}");
         }
+    }
+
+    /// B523 (aceite): a face pintada continua pintada depois de filete e furo; a face vence o corpo e
+    /// o corpo vence a peça; "Herdar cor" devolve a do nível de cima. Caixa 40 x 20 x 10 = 8000 mm3,
+    /// caixa envolvente 40 x 20 x 10, que a cor não muda.
+    #[test]
+    fn cor_de_uma_face_tem_prioridade_e_e_gravada() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let (mut d, f, _) = caixa_e_linha();
+        let (va, ca) = medida(&d);
+        assert!((va - 8000.).abs() < 1. && (ca[1][1] - ca[0][1] - 20.).abs() < 1e-3, "{va} {ca:?}");
+        let r = fenkra_solidos::recompute(&d);
+        let b = &r.bodies[0];
+        let k = (0..b.face_owner.len()).filter_map(|i| b.face_key(i)).find(|k| k.owner == f && k.normal_or_axis[2] > 0.9).expect("face de cima");
+        let corpo = b.collector;
+        d.appearance = Some(Appearance { color: [1, 1, 1], finish: Finish::Fosco, texture: None });
+        assert_eq!(aplicar(&mut d, &[Alvo::Corpo(corpo)], Mudanca::Cor([10, 200, 30])), 1);
+        assert_eq!(ler(&d, &[Alvo::Corpo(corpo)]).cor, Valor::Um([10, 200, 30]), "o corpo vence a peça");
+        assert_eq!(aplicar(&mut d, &[Alvo::Face(k)], Mudanca::Cor([200, 30, 40])), 1);
+        assert_eq!(ler(&d, &[Alvo::Face(k)]).cor, Valor::Um([200, 30, 40]));
+        assert_eq!(aplicar(&mut d, &[Alvo::Face(k)], Mudanca::Transparencia(30)), 0, "face solta não tem transparência");
+        let de_novo: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        assert_eq!(ler(&de_novo, &[Alvo::Face(k)]).cor, Valor::Um([200, 30, 40]));
+        assert_eq!(medida(&de_novo), (va, ca));
+        assert_eq!(aplicar(&mut d, &[Alvo::Face(k)], Mudanca::Herdar), 1);
+        assert_eq!(ler(&d, &[Alvo::Face(k)]).cor, Valor::Um([10, 200, 30]));
+        assert_eq!(aplicar(&mut d, &[Alvo::Face(k)], Mudanca::Herdar), 0, "sem cor própria não responde que mudou");
     }
 
     /// B547 (aceite): fora do sketch, a barra pinta o sketch inteiro; dentro, item a item (linha de

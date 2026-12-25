@@ -1,0 +1,9 @@
+{
+  "descricao": "B523: abrir uma peça com um bloco. Clica na face de cima, confere 'Aplicar em: Face' na barra de propriedades, abre a cor, depois 'Herdar cor' e Esc. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {"acao": "clicar", "x": 700, "y": 430, "esperar": 2, "nome": "face_escolhida_nivel_face"},
+    {"acao": "clicar", "x": 180, "y": 100, "nome": "cor_aberta"},
+    {"acao": "tecla", "tecla": "esc", "nome": "cor_fechada"},
+    {"acao": "tecla", "tecla": "esc", "nome": "sem_nada_aceso"}
+  ]
+}

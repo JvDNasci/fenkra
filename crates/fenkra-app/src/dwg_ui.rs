@@ -2514,6 +2514,14 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         ui.label(tr("Casas decimais"));
         { let __r = ui.add(crate::ui_ext::dv(&mut st.d.decimals).range(0..=4)); crate::ui_ext::wheel(ui, &__r, &mut st.d.decimals); __r };
     });
+    ui.horizontal(|ui| {
+        ui.label(tr("Espessura das linhas")).on_hover_text(tr("Vale para as linhas sem espessura própria, na tela e na exportação."));
+        egui::ComboBox::from_id_salt("dwg_conjunto_linhas").selected_text(tr(st.d.conjunto_linhas.rotulo())).show_ui(ui, |ui| {
+            for c in fenkra_desenho::conjunto_linhas::ConjuntoLinhas::TODOS {
+                ui.selectable_value(&mut st.d.conjunto_linhas, c, tr(c.rotulo()));
+            }
+        });
+    });
     tabelas_prontas_ui::prontas(ui, st);
     camadas_ui::gerenciador(ui, st);
     selecao_ui::lote(ui, st);

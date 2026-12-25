@@ -92,6 +92,10 @@ impl Juntador<'_> {
         self.texturas
             .entry(caminho.to_string())
             .or_insert_with(|| {
+                // B545: as texturas que vêm com o programa não são arquivos
+                if let Some(rgba) = crate::texturas_prontas::imagem(caminho) {
+                    return Some(Textura::de_rgba(512, 512, &rgba));
+                }
                 let im = image::open(cheio).ok()?;
                 let im = if im.width().max(im.height()) > 2048 { im.resize(2048, 2048, image::imageops::FilterType::Triangle) } else { im };
                 let im = im.to_rgba8();

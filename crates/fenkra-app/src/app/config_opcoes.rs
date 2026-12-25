@@ -62,6 +62,7 @@ pub enum Op {
     DicaAtalho,
     RealceMouse,
     BrilhoMouse,
+    Predefinicao3d,
     LuzForca,
     LuzGiro,
     LuzAltura,
@@ -212,6 +213,7 @@ pub const OPCOES: &[Info] = &[
     o(Op::Degrade, P::Vista, "Fundo", "Degradê de duas cores", "", &["gradient"]),
     o(Op::CorFundo, P::Vista, "Fundo", "Cor do fundo", "", &["bg_top", "bg_bottom"]),
     o(Op::FundosProntos, P::Vista, "Fundo", "Fundos prontos", "", &["bg_top", "bg_bottom", "gradient"]),
+    o(Op::Predefinicao3d, P::Vista, "Luz do 3D", "Acabamento pronto", "Ajusta de uma vez a luz, a sombra, o reflexo e as linhas.", &["acabamento.luz_forca", "graficos.efeitos.nivel", "linhas"]),
     o(Op::LuzForca, P::Vista, "Luz do 3D", "Força da luz", "Quanto a luz principal clareia a peça. 1,00 é o normal.", &["acabamento.luz_forca"]),
     o(Op::LuzGiro, P::Vista, "Luz do 3D", "Lado da luz", "Negativo vem da esquerda, positivo da direita.", &["acabamento.luz_giro"]),
     o(Op::LuzAltura, P::Vista, "Luz do 3D", "Altura da luz", "Quanto maior, mais a luz vem de cima.", &["acabamento.luz_altura"]),
@@ -495,6 +497,16 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
         Op::DicaAtalho => chave(ui, i, &mut s.acabamento.atalhos),
         Op::RealceMouse => chave(ui, i, &mut s.acabamento.realce),
         Op::BrilhoMouse => desliza(ui, i, &mut s.acabamento.brilho, 0.0..=1.0, "", 2),
+        Op::Predefinicao3d => ui_a::bloco(ui, nome, ajuda, |ui| {
+            use crate::predefinicao3d::Predefinicao3d as Pre;
+            ui.horizontal_wrapped(|ui| {
+                for p in Pre::TODAS {
+                    if ui.selectable_label(Pre::de(s) == Some(p), tr(p.nome())).clicked() {
+                        p.aplicar(s);
+                    }
+                }
+            });
+        }),
         Op::LuzForca => desliza(ui, i, &mut s.acabamento.luz_forca, 0.0..=2.0, "", 2),
         Op::LuzGiro => desliza(ui, i, &mut s.acabamento.luz_giro, -180.0..=180.0, "°", 0),
         Op::LuzAltura => desliza(ui, i, &mut s.acabamento.luz_altura, -30.0..=85.0, "°", 0),
