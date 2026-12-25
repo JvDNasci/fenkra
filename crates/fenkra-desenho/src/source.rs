@@ -78,7 +78,7 @@ pub struct Proj {
     pub seams: Vec<f64>,
     /// triângulos sombreados (do fundo para a frente) e o tom de cinza
     pub shade: Vec<([V2; 3], u8)>,
-    /// textos presos à vista (ex.: "↑ 90° R2" nas linhas de dobra da planificada)
+    /// textos presos à vista (ex.: "P/ CIMA 90° R2" nas linhas de dobra da planificada)
     pub labels: Vec<(V2, String)>,
     /// ponto da vista que fica em `View::pos` (centro do modelo — mantém vistas alinhadas)
     pub center: V2,

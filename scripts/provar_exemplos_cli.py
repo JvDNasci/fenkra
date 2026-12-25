@@ -122,7 +122,7 @@ def rodar(cli, nome, caso, pasta):
         if not tabelas.get(t) or (n is not None and tabelas[t] != n):
             falhas.append(f"tabela '{t}': {tabelas}")
     conf = det["conferencia"]
-    if conf["fora_da_folha"] or conf["sobrepostos"] or det["avisos"]:
+    if conf["fora_da_folha"] or conf["sobrepostos"] or conf["baloes_errados"] or conf["sem_balao"] or det["avisos"]:
         falhas.append(f"folha com problema: {conf} avisos {det['avisos']}")
 
     itens = [l[0] for t in det["tabelas"] if t["tabela"] in ("Lista de corte", "Lista de materiais") for l in t["linhas"]]

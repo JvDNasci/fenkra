@@ -9652,7 +9652,7 @@ pub struct BendRow {
     pub deduction: f64,
     /// posição da dobra no mapa (1, 2, 3...): a mesma ordem das linhas de dobra da vista
     pub ordem: usize,
-    /// etiqueta da vista ("↑ 90° R2"), igual à que a planificada mostra sobre a linha
+    /// etiqueta da vista ("P/ CIMA 90° R2"), igual à que a planificada mostra sobre a linha
     pub rotulo: String,
 }
 

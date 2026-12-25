@@ -19,6 +19,7 @@ pub mod corte;
 pub mod cotas;
 pub mod detalhar;
 pub mod geometria;
+mod visivel;
 
 /// Medida curta para nomes ("80" ou "4,5").
 pub(crate) fn medida_curta(v: f64) -> String {
