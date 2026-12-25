@@ -16,6 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 fenkra-core = { path = "../fenkra-core" }
+fenkra-custos = { path = "../fenkra-custos" }
 fenkra-kernel = { path = "../fenkra-kernel" }
 fenkra-conversor = { path = "../fenkra-conversor" }
 fenkra-solidos = { path = "../fenkra-solidos" }

@@ -145,6 +145,20 @@ fn e_exportar_arquivo() -> Value {
     )
 }
 
+fn e_custos() -> Value {
+    objeto(
+        json!({
+            "modelo": { "type": "string", "description": "modelo de custo .json da pasta; sem ele, preços de exemplo" },
+            "modelo_exemplo": { "type": "string", "description": "só grava um modelo de custo .json para preencher" },
+            "quantidade": { "type": "integer", "description": "tamanho do lote de peças ou conjuntos; padrão 1" },
+            "montagem": { "type": ["string", "boolean"], "description": "arquivo .fka, ou true para a montagem em edição" },
+            "saida": { "type": "string", "description": "grava a conta em .csv" },
+            "sobrescrever": { "type": "boolean" },
+        }),
+        &[],
+    )
+}
+
 fn e_pacote_fabrica() -> Value {
     objeto(
         json!({
@@ -672,6 +686,7 @@ pub const FERRAMENTAS: [Ferramenta; 52] = [
     edicao("exportar_step", "Exportar STEP", "Grava o sólido em STEP. Nunca troca um arquivo que existe sem `sobrescrever`.", "exportar", e_exportar, t_exportar_step),
     edicao("exportar", "Exportar", "Grava a peça ou a montagem no formato da extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf (chapa planificada). Formato que não se aplica à peça devolve erro. Desenho 2D sai por detalhar.", "exportar", e_exportar_arquivo, igual),
     edicao("pacote_fabrica", "Pacote de fábrica", "Grava num ZIP ou pasta o que a oficina precisa: PDF, STEP, DXF planificado de cada chapa, NC1 dos perfis, lista de peças e de corte, com nomes por regra. Vem do projeto da pasta, da montagem em edição ou da peça aberta. Se faltar um dado, responde `gerado: false` com as pendências; mostre-as à pessoa antes de repetir com gerar_com_faltas.", "pacote_fabrica", e_pacote_fabrica, igual),
+    edicao("custos", "Custos", "Custo, margem e preço da peça aberta ou da montagem, com a conta aberta. Sem `modelo` os preços são de exemplo (diga isso à pessoa). O que falta fica pendente, com o total vazio.", "custos", e_custos, igual),
     edicao("escada_guarda_corpo", "Escada e guarda-corpo (NR-12)", "Gera escada com degraus, longarinas e guarda-corpo, ou guarda-corpo ao longo da borda de uma plataforma, e devolve os itens do Anexo III da NR-12 que passam ou não. Refaz-se quando um parâmetro citado muda.", "escada_guarda", e_escada, igual),
     edicao("soldar_juntas", "Soldar juntas", "Um cordão de filete em cada ponta de membro que encosta em outro (ou no pé sobre a chapa), sem precisar dar pontos. Junta que já tem cordão é pulada e contada. A perna aceita parâmetro; o programa não a dimensiona (sem pedido, 5 mm, a definir pelo responsável). Refaz-se quando um parâmetro muda.", "soldar_juntas", e_juntas, igual),
     leitura("analisar_estrutura", "Analisar estrutura", "Análise linear de barras com peso próprio e carga do piso: esforços, flecha, verificação do aço (atende, no limite, não atende) por barra, reações nos apoios e o perfil do catálogo que resolveria. Não substitui o engenheiro.", "analisar_estrutura", e_analise, igual),

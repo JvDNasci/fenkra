@@ -13,6 +13,7 @@
 pub mod biblioteca;
 pub mod ajuda;
 pub mod checador;
+mod custos;
 mod desenho;
 mod exportar;
 mod fabrica;

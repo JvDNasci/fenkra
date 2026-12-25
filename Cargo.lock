@@ -1414,6 +1414,7 @@ dependencies = [
  "base64",
  "fenkra-conversor",
  "fenkra-core",
+ "fenkra-custos",
  "fenkra-desenho",
  "fenkra-dxf",
  "fenkra-kernel",

@@ -22,6 +22,8 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   detalhar PECA --saida X.pdf [--saida X.dxf] [--formato A3] [--escala 1:5] [--vistas LISTA]
            [--tabelas LISTA] [--corte vertical|horizontal] [--norma iso|abnt|ansi] [--versao-dwg 2000]
                                 desenho 2D cotado em pdf, svg, dxf ou dwg; PECA pode ser .fka
+  custos PECA|X.fka [--modelo precos.json] [--quantidade N] [--saida X.csv]
+                                custo, margem e preço; sem --modelo, preços de exemplo
   lista_de_corte PECA | lista_de_solda PECA | verificar_soldas PECA
   biblioteca [BUSCA]            fixadores e perfis: M8, \"tubo 40x3\"
   topologia ARQ | faces ARQ | cilindros ARQ | planos ARQ | caixa ARQ
@@ -99,7 +101,7 @@ fn ler_argumentos() -> Result<Linha, String> {
             "--gerar-com-faltas" => l.gerar_com_faltas = true,
             "--todas" => l.todas = true,
             "--regra" => l.regra = Some(a.next().ok_or("--regra pede o modelo do nome")?),
-            "--formato" | "--escala" | "--vistas" | "--tabelas" | "--norma" | "--nome" | "--versao-dwg" => {
+            "--formato" | "--escala" | "--vistas" | "--tabelas" | "--norma" | "--nome" | "--versao-dwg" | "--modelo" | "--quantidade" => {
                 let v = a.next().ok_or_else(|| format!("{x} pede um valor"))?;
                 l.desenho.insert(x[2..].replace('-', "_"), json!(v));
             }
@@ -191,6 +193,23 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
                     a["so_liberadas"] = json!(!l.todas);
                     vec![("pacote_fabrica", a)]
                 }
+            }
+        }
+        ["custos", p] => {
+            let mut a = json!({ "sobrescrever": l.sobrescrever });
+            for k in ["modelo", "quantidade"] {
+                if let Some(v) = l.desenho.get(k) {
+                    a[k] = v.clone();
+                }
+            }
+            if let Some(s) = &l.saida {
+                a["saida"] = json!(s);
+            }
+            if p.to_ascii_lowercase().ends_with(".fka") {
+                a["montagem"] = json!(p);
+                vec![("custos", a)]
+            } else {
+                vec![abrir(p), ("custos", a)]
             }
         }
         ["detalhar", p] => {
