@@ -157,6 +157,15 @@ pub(crate) fn dica_do_campo(ui: &mut egui::Ui, rotulo_pt: &str, unit: &str) {
     }
 }
 
+/// Campos em que o vazio quer dizer "automático", com o valor que o cálculo usa.
+pub(crate) fn automatico(rotulo: &str) -> Option<&'static str> {
+    match rotulo {
+        "Profundidade da rosca" => Some("= furo − folga"),
+        "Ângulo de início" => Some("= 0°"),
+        _ => None,
+    }
+}
+
 pub(crate) fn expr(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Vars, unit: &str) {
     expr_lim(ui, label, s, vars, unit, None)
 }
@@ -168,7 +177,9 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
     let label = tr(label);
     ui.horizontal(|ui| {
         let icon = param_icon(label);
-        let lr = ui.add_sized([118., 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).truncate().sense(egui::Sense::click_and_drag()));
+        // B601: o nome do campo usa o que sobra do painel; só corta se o painel for estreitado
+        let largura = (ui.available_width() - 180.).clamp(118., 190.);
+        let lr = ui.add_sized([largura, 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).truncate().sense(egui::Sense::click_and_drag()));
         // valor ao abrir o campo: o duplo clique no rótulo e o menu do campo voltam a ele
         let ini_id = lr.id.with("valor_inicial");
         let inicial: String = ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(ini_id, || s.clone()).clone());
@@ -198,13 +209,18 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             (Err(_), Some(v)) => Ok(v),
             (r, _) => r,
         };
-        let bad = r.is_err();
+        // B601: vazio que significa automático não é erro
+        let auto = if s.trim().is_empty() { automatico(rotulo_pt) } else { None };
+        let bad = r.is_err() && auto.is_none();
         // fora da faixa válida (B31): vermelho e o limite escrito
         let fora = match (&r, lim) {
             (Ok(v), Some((a, b))) => *v < a - 1e-9 || *v > b + 1e-9,
             _ => false,
         };
         let mut te = egui::TextEdit::singleline(s).desired_width(110.);
+        if auto.is_some() {
+            te = te.hint_text(tr("automático"));
+        }
         if bad || fora {
             te = te.text_color(crate::theme::st_err());
         }
@@ -248,10 +264,15 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             Ok(_) => {
                 ui.label(RichText::new(unit).weak());
             }
-            Err(e) => {
-                resp.on_hover_text(e.to_string());
-                ui.label(RichText::new(tr("⚠")).color(crate::theme::st_err()));
-            }
+            Err(e) => match auto {
+                Some(valor) => {
+                    ui.label(RichText::new(tr(valor)).weak());
+                }
+                None => {
+                    resp.on_hover_text(e.to_string());
+                    ui.label(RichText::new(tr("⚠")).color(crate::theme::st_err()));
+                }
+            },
         }
         if let (true, Some((a, b))) = (fora, lim) {
             let faixa = if b.is_finite() { format!("{} {} {} {} {unit}", tr("válido de"), fmt(a), tr("até"), fmt(b)) } else { format!("{} {} {unit}", tr("válido a partir de"), fmt(a)) };
@@ -592,6 +613,17 @@ pub(crate) fn extent_ui(ui: &mut egui::Ui, _id: &str, e: &mut Extent, vars: &Var
         Extent::Blind(d) | Extent::Symmetric(d) | Extent::TwoSides(d, _) => d.clone(),
         _ => "20".into(),
     };
+    // B601: o valor principal vem antes das oito variantes de término
+    let com_valor = matches!(e, Extent::Blind(_) | Extent::Symmetric(_) | Extent::TwoSides(..));
+    match e {
+        Extent::Blind(d) => expr(ui, "Distância", d, vars, "mm"),
+        Extent::Symmetric(d) => expr(ui, "Total", d, vars, "mm"),
+        Extent::TwoSides(a, b) => {
+            expr(ui, "Sentido 1", a, vars, "mm");
+            expr(ui, "Sentido 2", b, vars, "mm");
+        }
+        _ => {}
+    }
     ui.label(RichText::new(tr("Término")).weak());
     let info = |n: &str| match n {
         "Cego" => ("ext_cego", "Distância fixa a partir do plano do sketch"),
@@ -626,11 +658,11 @@ pub(crate) fn extent_ui(ui: &mut egui::Ui, _id: &str, e: &mut Extent, vars: &Var
         }
     }
     match e {
-        Extent::Blind(d) => expr(ui, "Distância", d, vars, "mm"),
-        Extent::Symmetric(d) => expr(ui, "Total", d, vars, "mm"),
-        Extent::TwoSides(a, b) => {
-            expr(ui, "Sentido 1", a, vars, "mm");
-            expr(ui, "Sentido 2", b, vars, "mm");
+        // já escritos acima; trocado o término neste quadro, o campo aparece no seguinte
+        Extent::Blind(_) | Extent::Symmetric(_) | Extent::TwoSides(..) => {
+            if !com_valor {
+                ui.ctx().request_repaint();
+            }
         }
         Extent::ThroughAll => {
             ui.label(RichText::new(tr("atravessa todo o corpo de destino")).weak().small());
@@ -1238,27 +1270,12 @@ fn aplicar_acao(app: &mut App, sess_act: Option<u8>, sel: Sel) {
 
 /// Barra do comando aberto: Concluir (Enter), Cancelar (Esc, só em edição) e Excluir.
 fn command_bar(ui: &mut egui::Ui, editing: bool, continuar: bool, act: &mut Option<u8>) {
-    egui::Frame::NONE.fill(ui.visuals().faint_bg_color).inner_margin(6.).corner_radius(6.).show(ui, |ui| {
-        ui.horizontal_wrapped(|ui| {
-            if ui.add(egui::Button::new(RichText::new(tr("✔ Concluir")).strong()).min_size(egui::vec2(100., 28.))).on_hover_text(tr("Enter")).clicked() {
-                *act = Some(0);
-            }
-            // B20: repete o comando com os mesmos valores para a próxima escolha
-            if continuar
-                && ui
-                    .add(egui::Button::new(tr("↻ Aplicar e continuar")).min_size(egui::vec2(90., 28.)))
-                    .on_hover_text(tr("Conclui este comando e abre outro igual, com os mesmos valores, para a próxima escolha.  Ctrl+Enter"))
-                    .clicked()
-            {
-                *act = Some(4);
-            }
-            if editing && ui.add(egui::Button::new(tr("✖ Cancelar")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Esc")).clicked() {
-                *act = Some(1);
-            }
-            if ui.add(egui::Button::new(tr("🗑 Excluir")).min_size(egui::vec2(80., 28.))).on_hover_text(tr("Del")).clicked() {
-                *act = Some(3);
-            }
-        });
+    use crate::barra_comando::Acao;
+    *act = crate::barra_comando::desenhar(ui, editing, continuar).map(|a| match a {
+        Acao::Concluir => 0,
+        Acao::Cancelar => 1,
+        Acao::Excluir => 3,
+        Acao::Continuar => 4,
     });
 }
 

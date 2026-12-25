@@ -40,6 +40,8 @@ pub struct PreviaViz {
     pub pares: Vec<[V3; 2]>,
     /// B564: segmentos soltos (contorno da aba por superfície: a OML, a borda de cima e as ligações)
     pub linhas: Vec<[V3; 2]>,
+    /// B601: o volume que entra (aba, bainha), para aparecer como sólido translúcido
+    pub triangulos: Vec<[V3; 3]>,
 }
 
 /// B564: quantos pontos da OML a prévia simplificada da aba por superfície usa.
@@ -229,7 +231,7 @@ impl Ctx<'_> {
     }
 
     fn previa_leve_de(&mut self, f: &Feature) -> Result<Option<String>, String> {
-        let mut viz = PreviaViz { feature: f.id, arestas: vec![], valor: 0., chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![] };
+        let mut viz = PreviaViz { feature: f.id, arestas: vec![], valor: 0., chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![], triangulos: vec![] };
         match &f.kind {
             FeatureKind::Fillet(o) | FeatureKind::Chamfer(o) => {
                 if matches!(&o.edges, EdgeSel::Edges(m) if m.is_empty()) {
@@ -358,8 +360,17 @@ impl Ctx<'_> {
     /// Prévia da aba leve: a caixa da própria ferramenta (a parede nova, com a dobra), sem a booleana.
     pub(crate) fn previa_da_ferramenta(&mut self, f: &Feature, tool: &fenkra_kernel::Shape) {
         if let Some((lo, hi)) = tool.bbox() {
-            let mut viz = PreviaViz { feature: f.id, arestas: vec![], valor: 0., chanfro: false, todas: false, caixas: vec![cantos_da_caixa(lo, hi)], pares: vec![], linhas: vec![] };
+            let mut viz = PreviaViz { feature: f.id, arestas: vec![], valor: 0., chanfro: false, todas: false, caixas: vec![], pares: vec![], linhas: vec![], triangulos: vec![] };
             viz.valor = (0..3).map(|i| hi[i] - lo[i]).fold(0., f64::max);
+            // B601: a peça é pequena, então a malha dela sai barata; sem malha, fica a caixa
+            match tool.mesh(0.2) {
+                Ok(m) => {
+                    let v = |k: u32| std::array::from_fn(|i| m.positions[k as usize * 3 + i] as f64);
+                    viz.triangulos = m.indices.chunks_exact(3).map(|t| [v(t[0]), v(t[1]), v(t[2])]).collect();
+                    viz.linhas = m.edges.chunks_exact(6).map(|q| [std::array::from_fn(|i| q[i] as f64), std::array::from_fn(|i| q[3 + i] as f64)]).collect();
+                }
+                Err(_) => viz.caixas.push(cantos_da_caixa(lo, hi)),
+            }
             self.previas.push(viz);
         }
     }
@@ -367,7 +378,7 @@ impl Ctx<'_> {
     /// Prévia da dobra por linha leve: a zona da linha, crescida pelo raio e a espessura.
     pub(crate) fn previa_da_dobra(&mut self, f: &Feature, pts: &[V3], r: f64) {
         if let Some(c) = caixa_dos_pontos(pts) {
-            self.previas.push(PreviaViz { feature: f.id, arestas: vec![], valor: r, chanfro: false, todas: false, caixas: vec![inflar(c, r)], pares: vec![], linhas: vec![] });
+            self.previas.push(PreviaViz { feature: f.id, arestas: vec![], valor: r, chanfro: false, todas: false, caixas: vec![inflar(c, r)], pares: vec![], linhas: vec![], triangulos: vec![] });
         }
     }
 

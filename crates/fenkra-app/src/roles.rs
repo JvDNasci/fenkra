@@ -178,29 +178,28 @@ pub fn inputs(doc: &Document, r: &RecomputeResult, id: Id) -> Vec<([f64; 3], Str
 }
 
 /// Desenha os rótulos (e realça as referências) do comando em edição.
-pub fn draw(painter: &egui::Painter, doc: &Document, r: &RecomputeResult, cam: &Camera, rect: Rect, id: Id) {
-    let col = Color32::from_rgb(255, 196, 64);
-    let mut placed: Vec<Rect> = vec![];
+pub fn draw(ui: &egui::Ui, doc: &Document, r: &RecomputeResult, cam: &Camera, rect: Rect, id: Id) {
+    let painter = ui.painter_at(rect);
+    let papel = crate::estilo::atual().referencia.cor;
+    let e = crate::estilo::etiqueta_atual(papel);
+    let col = crate::estilo::cor32(papel);
     for (p, label, hl) in inputs(doc, r, id) {
         if let Some(h) = hl {
-            crate::picking::draw(painter, r, cam, rect, &crate::picking::Pick::Geo(h), true);
+            crate::picking::draw(&painter, r, cam, rect, &crate::picking::Pick::Geo(h), true);
         }
         let Some(s) = cam.project(rect, Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)) else { continue };
         if !rect.contains(s) {
             continue;
         }
         painter.circle_filled(s, 4., col);
-        let g = painter.layout_no_wrap(label, egui::FontId::proportional(12.), Color32::BLACK);
-        // afasta o rótulo dos já colocados
-        let mut at: Pos2 = s + egui::vec2(14., -22.);
-        let mut box_r = Rect::from_min_size(at, g.size() + egui::vec2(10., 4.));
-        while placed.iter().any(|q| q.intersects(box_r)) {
-            at.y -= box_r.height() + 2.;
-            box_r = Rect::from_min_size(at, g.size() + egui::vec2(10., 4.));
-        }
-        placed.push(box_r);
-        painter.line_segment([s, box_r.left_bottom()], Stroke::new(1.2, col));
-        painter.rect_filled(box_r, 3., col);
-        painter.galley(box_r.min + egui::vec2(5., 2.), g, Color32::BLACK);
+        let g = painter.layout_no_wrap(label, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), e.texto);
+        let at: Pos2 = s + egui::vec2(16., -36.);
+        // a mesma lista dos rótulos das alças: nenhum cobre o outro
+        let caixa = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_min_size(at, egui::vec2(g.size().x + 16., 24.)), rect);
+        painter.line_segment([s, caixa.left_bottom()], Stroke::new(1., col));
+        painter.rect_filled(caixa, 4., e.fundo);
+        painter.rect_stroke(caixa, 4., Stroke::new(1., e.borda), egui::StrokeKind::Inside);
+        painter.galley(egui::pos2(caixa.min.x + 8., caixa.center().y - g.size().y / 2.), g, e.texto);
     }
 }
+

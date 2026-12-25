@@ -912,62 +912,63 @@ pub fn edge_polyline_mesh(m: &fenkra_kernel::Mesh, edge: usize) -> Vec<[f64; 3]>
 
 /// Realce das seleções (cheio) e da pré-seleção (mais claro) por cima da viewport.
 pub fn draw(painter: &egui::Painter, r: &RecomputeResult, cam: &Camera, rect: Rect, p: &Pick, strong: bool) {
-    let col = if strong { Color32::from_rgb(255, 190, 40) } else { Color32::from_rgba_unmultiplied(120, 220, 255, 200) };
-    let fillc = if strong { Color32::from_rgba_unmultiplied(255, 190, 40, 90) } else { Color32::from_rgba_unmultiplied(120, 220, 255, 60) };
+    use crate::estilo::{Entidade, Estado};
+    let e = if strong { Estado::Selecionado } else { Estado::Mouse };
+    let col = crate::estilo::atual().cor(e);
+    let traco = |pts: Vec<Pos2>, o| crate::realce::linha(painter, pts, e, o);
     match *p {
         Pick::Face { body, face, .. } => {
-            // B361: só o contorno externo da face brilha, sem encher a área nem acender as arestas
-            // de dentro (ver realce_face)
+            // B361 e B608: contorno externo e um véu leve; o material e as arestas continuam à vista
             let Some(m) = mesh_of(r, body) else { return };
+            crate::realce::veu_da_face(painter, m, face, cam, rect, e);
             let mut laco = crate::realce_face::contorno_externo(m, face);
             if laco.is_empty() {
                 laco = crate::realce_face::contorno_da_malha(m, face);
             }
-            let grossura = if strong { 3.5 } else { 2.5 };
             for pol in &laco {
-                let pts: Vec<Pos2> = pol.iter().filter_map(|p| cam.project(rect, Vec3::from(*p))).collect();
-                if pts.len() >= 2 {
-                    painter.add(egui::Shape::line(pts, Stroke::new(grossura, col)));
-                }
+                traco(pol.iter().filter_map(|p| cam.project(rect, Vec3::from(*p))).collect(), Entidade::Face);
             }
         }
         Pick::Edge { body, edge, .. } => {
             let Some(m) = mesh_of(r, body) else { return };
             let Some(&s0) = m.edge_ranges.get(edge) else { return };
             let s1 = m.edge_ranges.get(edge + 1).map(|x| *x as usize).unwrap_or(m.edges.len() / 6);
+            let mut pts: Vec<Pos2> = vec![];
             for sgm in m.edges.chunks_exact(6).take(s1).skip(s0 as usize) {
                 if let (Some(a), Some(c)) = (cam.project(rect, v3(&sgm[0..3])), cam.project(rect, v3(&sgm[3..6]))) {
-                    painter.line_segment([a, c], Stroke::new(if strong { 3.5 } else { 2.5 }, col));
+                    if pts.is_empty() {
+                        pts.push(a);
+                    }
+                    pts.push(c);
                 }
             }
+            traco(pts, Entidade::Aresta);
         }
         Pick::Vertex { pos, .. } => {
             if let Some(s) = cam.project(rect, v3(&pos)) {
-                painter.circle_filled(s, if strong { 5. } else { 4. }, col);
+                painter.circle_filled(s, if strong { 5. } else { 3.5 }, col);
             }
         }
         Pick::Geo(id) => {
             if let Some(pt) = r.points.iter().find(|p| p.id == id) {
                 if let Some(s) = cam.project(rect, Vec3::from(pt.p.map(|v| v as f32))) {
-                    painter.circle_stroke(s, if strong { 7. } else { 6. }, Stroke::new(2.5, col));
+                    painter.circle_stroke(s, if strong { 7. } else { 6. }, Stroke::new(if strong { 2.5 } else { 1.5 }, col));
                 }
             }
             if let Some(c) = r.curves.iter().find(|c| c.id == id) {
-                let pts: Vec<Pos2> = c.pts.iter().filter_map(|p| cam.project(rect, Vec3::from(p.map(|v| v as f32)))).collect();
-                painter.add(egui::Shape::line(pts, Stroke::new(if strong { 3.5 } else { 2.5 }, col)));
+                traco(c.pts.iter().filter_map(|p| cam.project(rect, Vec3::from(p.map(|v| v as f32)))).collect(), Entidade::Aresta);
             }
         }
         Pick::SkCurve { sketch, curve, .. } => {
             if let Some(sk) = r.sketches.iter().find(|s| s.feature == sketch) {
                 if let Some((_, _, pts)) = sk.ents.iter().find(|(i, ..)| *i == curve) {
-                    let pts: Vec<Pos2> = pts.iter().filter_map(|p| cam.project(rect, Vec3::from(*p))).collect();
-                    painter.add(egui::Shape::line(pts, Stroke::new(if strong { 3.5 } else { 2.5 }, col)));
+                    traco(pts.iter().filter_map(|p| cam.project(rect, Vec3::from(*p))).collect(), Entidade::Aresta);
                 }
             }
         }
         Pick::SkPoint { pos, .. } | Pick::CurveVtx { pos, .. } => {
             if let Some(s) = cam.project(rect, v3(&pos)) {
-                painter.circle_stroke(s, if strong { 6. } else { 5. }, Stroke::new(2.5, col));
+                painter.circle_stroke(s, if strong { 6. } else { 5. }, Stroke::new(if strong { 2.5 } else { 1.5 }, col));
                 painter.circle_filled(s, 2.5, col);
             }
         }
@@ -984,7 +985,11 @@ pub fn draw(painter: &egui::Painter, r: &RecomputeResult, cam: &Camera, rect: Re
                 let h = size * if pl.id.is_some() { 0.45 } else { 0.5 };
                 let c: Vec<Pos2> = [x + y, x - y, -x - y, -x + y].iter().filter_map(|k| cam.project(rect, o + *k * h)).collect();
                 if c.len() == 4 {
-                    painter.add(egui::Shape::convex_polygon(c, fillc, Stroke::new(2., col)));
+                    painter.add(egui::Shape::convex_polygon(c.clone(), crate::realce::cor_do_veu(e, Entidade::Plano), Stroke::NONE));
+                    let mut borda = c;
+                    borda.push(borda[0]);
+                    let largura = crate::estilo::atual().largura(e, Entidade::Plano);
+                    painter.extend(egui::Shape::dashed_line(&borda, Stroke::new(largura, col), 8., 4.));
                 }
             }
         }

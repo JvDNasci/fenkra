@@ -173,12 +173,13 @@ fn destino_e_plano(k: &FeatureKind, mais_faces: bool) -> bool {
 
 /// Legenda de cores do que o comando mostra no 3D: (cor, texto).
 pub fn legenda(k: &FeatureKind, destaque: Color32) -> Vec<(Color32, &'static str)> {
-    let aberta = (crate::theme::st_warn(), "Face aberta");
+    let marcada = crate::estilo::atual().cor(crate::estilo::Estado::Referencia);
+    let aberta = (marcada, "Face aberta");
     match k {
         FeatureKind::Shell(_) => vec![aberta, (destaque, "Parede nova")],
-        FeatureKind::Draft(_) => vec![(crate::theme::st_warn(), "Face"), (crate::theme::papel_neutro(), "Plano neutro")],
-        FeatureKind::Thickness(_) | FeatureKind::Thread(_) | FeatureKind::DirectEdit(_) => vec![(crate::theme::st_warn(), "Face")],
-        FeatureKind::Fillet(_) | FeatureKind::Chamfer(_) => vec![(crate::theme::st_warn(), "Aresta ou face")],
+        FeatureKind::Draft(_) => vec![(marcada, "Face"), (crate::theme::papel_neutro(), "Plano neutro")],
+        FeatureKind::Thickness(_) | FeatureKind::Thread(_) | FeatureKind::DirectEdit(_) => vec![(marcada, "Face")],
+        FeatureKind::Fillet(_) | FeatureKind::Chamfer(_) => vec![(marcada, "Aresta ou face")],
         FeatureKind::Combine(_) => vec![(crate::theme::papel_alvo(), "Corpo alvo"), (crate::theme::papel_ferramenta(), "Corpo ferramenta")],
         FeatureKind::MoveBody(_) => vec![(crate::theme::papel_alvo(), "Corpo alvo")],
         FeatureKind::SplitBody(_) => vec![(crate::theme::papel_alvo(), "Corpo alvo"), (crate::theme::papel_ferramenta(), "Ferramenta")],

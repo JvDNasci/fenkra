@@ -386,10 +386,10 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     let completo = pen.c.completo();
     let pode = completo && pen.previa().is_some_and(|p| !p.falhou());
     ui.horizontal(|ui| {
-        if ui.add_enabled(pode, egui::Button::new(RichText::new(tr("✔ Aceitar")).strong()).min_size(egui::vec2(96., 28.))).on_hover_text(tr("Enter: grava e continua no comando")).clicked() {
+        if ui.add_enabled(pode, egui::Button::new(RichText::new(tr("✔ Criar e continuar")).strong()).min_size(egui::vec2(96., 28.))).on_hover_text(tr("Enter: grava e continua no comando")).clicked() {
             acao = Some(0);
         }
-        if ui.add(egui::Button::new(tr("✔ Concluir")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Grava o que estiver pronto e fecha o comando")).clicked() {
+        if ui.add(egui::Button::new(tr(if pode { "✔ Criar e fechar" } else { "Fechar" })).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Grava o que estiver pronto e fecha o comando")).clicked() {
             acao = Some(if pode { 1 } else { 2 });
         }
         if ui.add(egui::Button::new(tr("✖ Cancelar")).min_size(egui::vec2(90., 28.))).on_hover_text(tr("Esc: fecha sem mudar a montagem")).clicked() {

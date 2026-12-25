@@ -87,7 +87,7 @@ pub fn da_sessao<'a>(s: Option<&'a Session>, v: &egui::Visuals) -> Option<Fantas
     Some(Fantasma {
         id: s.id,
         cor: rgb(c),
-        entrada: rgb(crate::theme::st_warn()),
+        entrada: crate::estilo::atual().referencia.cor,
         erro: rgb(crate::theme::st_err()),
         retirada: rgb(crate::theme::papel_retirada()),
         ferramenta: rgb(crate::theme::papel_ferramenta()),
@@ -131,7 +131,7 @@ pub fn decorar(doc: &Document, r: &RecomputeResult, f: &Fantasma, s: &mut crate:
     if let Some(m) = malha_de_entrada(r, f, feat.target) {
         for p in crate::feat_ui::face_marks(&feat.kind).into_iter().filter(|p| *p != [0.; 3]) {
             if let Some((fi, _)) = crate::picking::face_e_distancia(m, p).filter(|x| x.1 < SOBRE_A_FACE) {
-                face_fantasma(&mut s.ghost, m, fi, if falhou { f.erro } else { f.entrada });
+                crate::realce::face_escolhida(s, m, fi, falhou.then_some(f.erro));
             }
         }
     }
@@ -278,6 +278,11 @@ pub fn chave_secao() -> egui::Id {
 
 /// Acrescenta os triângulos da face `fi` à camada de fantasma.
 pub fn face_fantasma(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3]) {
+    face_fantasma_com(dst, m, fi, cor, ALFA)
+}
+
+/// Uma face na camada de fantasma, com opacidade própria.
+pub fn face_fantasma_com(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3], alfa: f32) {
     let c = cor_f(cor);
     let start = m.face_ranges[fi] as usize;
     let end = m.face_ranges.get(fi + 1).map(|x| *x as usize).unwrap_or(m.indices.len());
@@ -286,7 +291,7 @@ pub fn face_fantasma(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3
         dst.push(MeshVertex {
             pos: [m.positions[k], m.positions[k + 1], m.positions[k + 2]],
             nrm: [m.normals[k], m.normals[k + 1], m.normals[k + 2]],
-            col: [c[0], c[1], c[2], ALFA],
+            col: [c[0], c[1], c[2], alfa],
             mat: [1., 0., 1., 0.],
         });
     }
@@ -554,17 +559,13 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::rend
     }
     rotulos(app, ui, rect, cam, s.id);
     let Some(a) = aviso(app.status_of(s.id), app.calculando()) else { return };
-    let (texto, cor) = match &a {
-        Aviso::Erro(e) => (format!("{}: {e}", crate::i18n::tr("Prévia inválida")), crate::theme::st_err()),
-        Aviso::Atencao(w) => (w.clone(), crate::theme::st_warn()),
-        Aviso::Calculando => (crate::i18n::tr("Atualizando a prévia…").to_string(), crate::theme::accent(ui.visuals())),
+    use crate::faixa_instrucao::Prioridade;
+    let (texto, cor, p) = match &a {
+        Aviso::Erro(e) => (format!("{}: {e}", crate::i18n::tr("Prévia inválida")), crate::theme::st_err(), Prioridade::Erro),
+        Aviso::Atencao(w) => (w.clone(), crate::theme::st_warn(), Prioridade::Atencao),
+        Aviso::Calculando => (crate::i18n::tr("Atualizando a prévia…").to_string(), crate::theme::accent(ui.visuals()), Prioridade::Calculando),
     };
-    let painter = ui.painter_at(rect);
-    let g = painter.layout(texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), cor, (rect.width() - 260.).clamp(200., 620.));
-    let caixa = egui::Rect::from_center_size(rect.center_top() + egui::vec2(0., 62. + g.size().y / 2.), g.size() + egui::vec2(16., 8.));
-    painter.rect_filled(caixa, 4., ui.visuals().extreme_bg_color.gamma_multiply(0.92));
-    painter.rect_stroke(caixa, 4., egui::Stroke::new(1., cor), egui::StrokeKind::Inside);
-    painter.galley(caixa.min + egui::vec2(8., 4.), g, cor);
+    crate::faixa_instrucao::propor(ui.ctx(), p, texto, Some(cor));
 }
 
 #[cfg(test)]

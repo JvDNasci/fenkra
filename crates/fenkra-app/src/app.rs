@@ -46,6 +46,8 @@ mod esc_sessao;
 #[cfg(test)]
 mod desselecionar_testes;
 #[cfg(test)]
+mod realce_fim_testes;
+#[cfg(test)]
 mod arvore_arraste_testes;
 #[cfg(test)]
 mod arvore_nivel_testes;
@@ -346,6 +348,13 @@ pub struct App {
     view_choice: Option<Vec3>,
     /// item sob o mouse na árvore (realce dinâmico na viewport)
     hover_item: Option<Id>,
+    /// B608: o que a última montagem da cena 3D acendeu (a prova de que nada fica aceso)
+    ultimos_realces: Vec<Id>,
+    /// B608: o recurso recém-concluído, marcado como atual só na árvore (o 3D não acende)
+    recem: Option<Id>,
+    /// B608: um comando acabou de fechar; a linha da árvore que reaparece sob o mouse não acende
+    fim_de_comando: bool,
+    arvore_parada: Option<egui::Pos2>,
     hover_now: std::cell::Cell<Option<Id>>,
     /// multisseleção na árvore (Ctrl soma/tira, Shift faixa) e a ordem das linhas desenhadas
     pub multi: std::cell::RefCell<Vec<Id>>,
@@ -538,6 +547,10 @@ impl App {
             compasso: crate::compasso::Compasso::novo(),
             medir: None,
             hover_item: None,
+            ultimos_realces: vec![],
+            recem: None,
+            fim_de_comando: false,
+            arvore_parada: None,
             hover_now: std::cell::Cell::new(None),
             multi: Default::default(),
             coletor: Default::default(),
@@ -2474,6 +2487,16 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             }
         }
+        // o sketch concluído há pouco (marcado como atual na árvore)
+        if matches!(self.sel, Sel::None) {
+            if let Some(f) = self.recem.and_then(|id| d.feature(id)).filter(|f| ok(f)) {
+                if let FeatureKind::Sketch(s) = &f.kind {
+                    if !s.data.curves.iter().all(|c| c.construction) {
+                        return Some(f.id);
+                    }
+                }
+            }
+        }
         // nada escolhido: o sketch recém-concluído (último da linha do tempo) com perfil
         if matches!(self.sel, Sel::None) || matches!(self.sel, Sel::Feature(id) if d.feature(id).is_some_and(|f| matches!(f.kind, FeatureKind::Sketch(_)))) {
             if let Some(f) = d.features.last().filter(|f| ok(f)) {
@@ -3336,6 +3359,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             // B355: o recurso concluído não fica selecionado, senão a árvore o mantém no conjunto
             // único e a peça segue laranja até o próximo comando
             crate::selecao::limpar_ao_concluir(&mut self.sel, &mut self.multi.borrow_mut(), &mut self.picks, s.id);
+            self.recem = Some(s.id);
+            self.fim_de_comando = true;
             self.open.doc.hide_consumed(s.id);
             // concluir sempre atualiza (também no modo manual); a rosca modelada só vira sulco aqui (B351)
             if self.needs_recompute() || self.open.doc.feature(s.id).is_some_and(|f| fenkra_solidos::rosca_furo::modelada(&f.kind) || fenkra_solidos::previa_leve::cobre(&f.kind)) {
@@ -3353,6 +3378,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if s.is_new {
                 self.sel = Sel::None;
             }
+            self.multi.borrow_mut().retain(|x| *x != s.id);
+            self.picks.clear();
+            if matches!(self.sel, Sel::Feature(x) | Sel::Ref(x) if x == s.id) {
+                self.sel = Sel::None;
+                self.recem = Some(s.id);
+            }
+            self.fim_de_comando = true;
             self.request_recompute();
             self.scene_dirty = true;
         }
@@ -3384,6 +3416,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if let Some(v) = self.viewport.as_mut() {
                 v.camera.ortho = e.prev_ortho;
             }
+            // B608: o esboço fechado não fica aceso; segue como o atual da árvore
+            if self.sel == Sel::Feature(e.feature) {
+                self.sel = Sel::None;
+                self.recem = Some(e.feature);
+            }
+            self.multi.borrow_mut().retain(|x| *x != e.feature);
+            self.fim_de_comando = true;
             self.scene_dirty = true;
         }
     }
@@ -3481,7 +3520,20 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// realce de um item escolhido na árvore ficava preso (o conjunto que acende a peça soma os dois).
     pub(crate) fn limpar_toda_selecao(&mut self) {
         self.picks.clear();
+        self.recem = None;
         self.limpar_selecao_da_arvore();
+    }
+
+    /// B608: tudo o que a cena 3D acende agora: a linha da árvore sob o mouse (ou o comando em
+    /// edição), o conjunto selecionado e as linhas da lista de corte.
+    pub(crate) fn realces_3d(&self) -> Vec<Id> {
+        let montagem = self.in_asm();
+        let extra = match &self.asm {
+            Some(s) if montagem => &s.multi,
+            _ => &self.st_cut_hi,
+        };
+        let visto: &[Id] = if montagem { &[] } else { &self.selecao_extra.visto };
+        self.hover_item.or(self.session.as_ref().map(|s| s.id)).into_iter().chain(extra.iter().copied()).chain(visto.iter().copied()).collect()
     }
 
     /// B95: o conjunto único. Reúne a seleção da árvore e o dono de cada escolha do 3D; quando muda,
@@ -5773,7 +5825,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         self.tree_order.borrow_mut().push(id);
         let in_multi = self.multi.borrow().contains(&id) && self.multi.borrow().len() > 1;
-        let r = ui.selectable_label(selected || in_multi || self.selecao_extra.visto.contains(&id), text);
+        let r = ui.selectable_label(selected || in_multi || self.selecao_extra.visto.contains(&id) || (self.recem == Some(id) && self.sel == Sel::None), text);
         crate::teclado::anotar_linha_da_arvore(ui.ctx(), id, r.id);
         if selected {
             crate::tree_ui::achar(r.rect);
@@ -6422,7 +6474,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     None => self.toast(tr("Este sketch não tem curvas nem pontos para extrair").to_string(), true),
                     Some(&ultimo) => {
                         self.toast(format!("{novos} {}", tr("elemento(s) extraído(s) para a pasta de geometria")), false);
-                        self.sel = Sel::Ref(ultimo);
+                        self.recem = Some(ultimo);
+                        self.sel = Sel::None;
                         self.scene_dirty = true;
                     }
                 }
@@ -6437,7 +6490,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let id = crate::sketch_pub::publicar_elemento(d, k);
                 let nome = d.name_of(id);
                 self.toast(format!("{} {nome}", tr("Publicado como")), false);
-                self.sel = Sel::Ref(id);
+                self.recem = Some(id);
+                self.sel = Sel::None;
                 self.scene_dirty = true;
             }
             TreeAction::OpenPublications => self.pub_open = true,
@@ -7149,7 +7203,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
         }
         self.toast(format!("{} elemento(s) extraído(s) para a pasta de geometria", made.len()), false);
-        self.sel = Sel::Ref(*made.last().unwrap());
+        self.recem = made.last().copied();
+        self.sel = Sel::None;
         self.picks.clear();
         self.scene_dirty = true;
     }
@@ -7228,7 +7283,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             last = Some(p);
         }
         if let Some(p) = last {
-            self.sel = Sel::Ref(p);
+            self.recem = Some(p);
+            self.sel = Sel::None;
         }
         self.scene_dirty = true;
         self.toast(format!("{n} ponto(s) criados na pasta de geometria"), false);
@@ -7559,6 +7615,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// Status em uma linha sobre o modelo, sem painel.
     fn viewport(&mut self, root: &mut egui::Ui, frame: &eframe::Frame) {
         let ctx = root.ctx().clone();
+        let peca = match self.open.doc.appearance {
+            Some(a) if a.color != crate::theme::PECA_PADRAO => a.color,
+            _ => crate::theme::piece_colors().0.unwrap_or(crate::theme::PECA_PADRAO),
+        };
+        crate::estilo::definir_cena(self.settings.bg_top, self.settings.bg_bottom, peca, self.settings.intensidade_selecao);
         self.arvore_com_roda = ctx.input(|i| i.pointer.latest_pos()).is_some_and(|p| self.arvore.conteudo.contains(p)) && self.arvore.transborda();
         egui::CentralPanel::no_frame().show(root, |ui| {
             let rect = ui.max_rect();
@@ -7852,7 +7913,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let cam = vp.camera;
             // comando em edição: entradas realçadas com o papel de cada uma
             if let (Some(r), Some(sid)) = (&self.result, self.session.as_ref().map(|x| x.id)) {
-                crate::roles::draw(&ui.painter_at(rect), &self.open.doc, r, &cam, rect, sid);
+                crate::roles::draw(ui, &self.open.doc, r, &cam, rect, sid);
             }
             // símbolos dos pontos em tamanho fixo na tela (estilo das configurações / do elemento)
             if let Some(r) = &self.result {
@@ -8170,19 +8231,14 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         st.ctx_act = Some(x);
                     }
                 }
-                // faces escolhidas do comando em edição
-                if let Some(Some(k)) = face_cmd.map(|id| self.open.doc.feature(id).map(|f| f.kind.clone())) {
-                    let marks = crate::feat_ui::face_marks(&k);
-                    ui.painter().text(rect.center_top() + egui::vec2(0., 30.), egui::Align2::CENTER_TOP,
-                        format!("Clique nas faces para acrescentá-las · {} escolhida(s) · Enter conclui", marks.len()), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), crate::theme::accent(ui.visuals()));
-                }
-                // arestas escolhidas do filete/chanfro em edição
+                // B601: uma faixa só, uma mensagem por vez; o filete e o chanfro falam de arestas
+                let cor = crate::theme::accent(ui.visuals());
                 if let Some(Some(FeatureKind::Fillet(o) | FeatureKind::Chamfer(o))) = edge_cmd.map(|id| self.open.doc.feature(id).map(|f| &f.kind)) {
                     if let EdgeSel::Edges(list) = &o.edges {
-                        let n = list.len();
-                        ui.painter().text(rect.center_top() + egui::vec2(0., 30.), egui::Align2::CENTER_TOP,
-                            format!("{} · {n} {} · {}", tr("Clique nas arestas ou numa face (todas as arestas dela) para pôr/tirar do comando"), tr("escolhida(s)"), tr("Enter conclui")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(13.)), crate::theme::st_warn());
+                        crate::faixa_instrucao::propor(&ctx, crate::faixa_instrucao::Prioridade::Instrucao, crate::faixa_instrucao::arestas(list.len()), Some(cor));
                     }
+                } else if let Some(Some(k)) = face_cmd.map(|id| self.open.doc.feature(id).map(|f| f.kind.clone())) {
+                    crate::faixa_instrucao::propor(&ctx, crate::faixa_instrucao::Prioridade::Instrucao, crate::faixa_instrucao::faces(crate::feat_ui::face_marks(&k).len()), Some(cor));
                 }
                 let painter = ui.painter_at(rect);
                 for p in &self.picks {
@@ -8197,7 +8253,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if !self.picks.is_empty() {
                     let n = self.picks.len();
                     let txt = if n == 1 { self.picks[0].label(&self.open.doc) } else { format!("{n} {}", tr("itens selecionados")) };
-                    ui.painter().text(rect.center_bottom() + egui::vec2(0., -32.), egui::Align2::CENTER_BOTTOM, format!("{} {txt}  ·  {}", tr("Seleção:"), tr("Esc limpa")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), crate::theme::st_warn());
+                    ui.painter().text(rect.center_bottom() + egui::vec2(0., -32.), egui::Align2::CENTER_BOTTOM, format!("{} {txt}  ·  {}", tr("Seleção:"), tr("Esc limpa")), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), ui.visuals().text_color());
                 }
             }
             if self.sketch.is_none() {
@@ -8253,6 +8309,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     crate::handles::overlay(self, ui, rect, cam);
                 }
             }
+            crate::confirmar_perto::mostrar(self, ui, rect, resp.id);
+            crate::faixa_instrucao::mostrar(ui, rect);
         });
     }
 
@@ -9521,6 +9579,17 @@ impl eframe::App for App {
         }
         crate::paineis::recolher(ctx, &mut self.settings);
         crate::desempenho::marca("arvore_status");
+        // B608: ao fechar um comando a árvore reaparece sob o mouse parado; ela só volta a acender a
+        // peça quando a pessoa mexe o mouse
+        let mouse = ctx.input(|i| i.pointer.latest_pos());
+        if std::mem::take(&mut self.fim_de_comando) {
+            self.arvore_parada = mouse;
+        }
+        if !sem_correcao_b608() && self.arvore_parada.is_some_and(|p| mouse.is_none_or(|q| q.distance(p) < 6.)) {
+            self.hover_now.set(None);
+        } else {
+            self.arvore_parada = None;
+        }
         // realce dinâmico do item sob o mouse
         if self.hover_now.get() != self.hover_item {
             self.hover_item = self.hover_now.get();
@@ -9690,7 +9759,12 @@ impl eframe::App for App {
         if crate::chapa_deformacao::sincroniza(ctx, &mut self.settings.mostrar_deformacao) {
             self.scene_dirty = true;
         }
+        // o conjunto aceso é refeito aqui: um Concluir clicado neste quadro já saiu dele
+        if !sem_correcao_b608() {
+            self.atualizar_conjunto();
+        }
         if self.scene_dirty && !esperando_vista {
+            self.ultimos_realces = self.realces_3d();
             let forma_oculta = crate::forma_ui::oculta(self);
             let asm_view = if self.in_asm() { self.asm.as_ref().and_then(|s| s.view.as_ref().map(|v| (&s.view_doc, v))) } else { None };
             let (scene_doc, scene_res) = match asm_view {
@@ -10184,6 +10258,10 @@ fn settings_page(ui: &mut egui::Ui, page: usize, s: &mut Settings) {
                 }
                 ui.checkbox(&mut s.edges_in_render, tr("arestas no semi-renderizado"));
                 ui.checkbox(&mut s.tangent_edges, tr("arestas de tangência (fim dos raios)"));
+                ui.horizontal(|ui| {
+                    ui.label(tr("Força do realce da seleção"));
+                    ui.add(crate::ui_ext::slider(&mut s.intensidade_selecao, 0.5..=2.0));
+                });
                 ui.checkbox(&mut s.ortho, tr("projeção ortogonal"));
                 graficos_ui(ui, s);
             }
@@ -10288,4 +10366,15 @@ fn demo_camera(c: &mut crate::render::Camera) {
         c.pitch = pitch.to_radians();
         c.dist *= fator;
     }
+}
+
+/// B608: só os testes desligam a correção, para mostrar que o realce fica preso sem ela.
+#[cfg(test)]
+pub(crate) static SEM_CORRECAO_B608: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn sem_correcao_b608() -> bool {
+    #[cfg(test)]
+    return SEM_CORRECAO_B608.load(std::sync::atomic::Ordering::Relaxed);
+    #[cfg(not(test))]
+    false
 }

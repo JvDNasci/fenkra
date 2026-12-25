@@ -34,6 +34,13 @@ pub fn desenhar(r: &RecomputeResult, f: &Fantasma, alvo: fenkra_core::Id, s: &mu
                 s.overlay.push(LineVertex { pos: ponto(c[b]), col });
             }
         }
+        // B601: o volume novo como sólido translúcido
+        let c = f.cor.map(|x| x as f32 / 255.);
+        for t in &v.triangulos {
+            let p = t.map(|q| Vec3::from(ponto(q)));
+            let n: [f32; 3] = (p[1] - p[0]).cross(p[2] - p[0]).normalize_or_zero().into();
+            s.ghost.extend(p.map(|q| crate::render::MeshVertex { pos: q.into(), nrm: n, col: [c[0], c[1], c[2], 0.45], mat: [1., 0., 1., 0.] }));
+        }
         for [a, b] in &v.linhas {
             s.overlay.push(LineVertex { pos: ponto(*a), col });
             s.overlay.push(LineVertex { pos: ponto(*b), col });
@@ -124,7 +131,7 @@ mod testes {
     }
 
     fn viz(valor: f64, chanfro: bool) -> PreviaViz {
-        PreviaViz { feature: fenkra_core::Id(1), arestas: vec![[5., 0., 0.]], valor, chanfro, todas: false, caixas: vec![], pares: vec![], linhas: vec![] }
+        PreviaViz { feature: fenkra_core::Id(1), arestas: vec![[5., 0., 0.]], valor, chanfro, todas: false, caixas: vec![], pares: vec![], linhas: vec![], triangulos: vec![] }
     }
 
     #[test]

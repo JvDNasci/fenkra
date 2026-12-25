@@ -254,6 +254,8 @@ impl App {
                     let tudo = ui.max_rect();
                     let mut dentro = ui.new_child(egui::UiBuilder::new().id_salt("coluna").max_rect(tudo.shrink2(egui::vec2(6., 3.))));
                     dentro.set_clip_rect(tudo);
+                    // B601: texto longo quebra a linha em vez de sair cortado pela borda
+                    dentro.style_mut().wrap_mode = Some(egui::TextWrapMode::Wrap);
                     self.conteudo_da_coluna(&mut dentro, o_que);
                     ui.allocate_rect(tudo, egui::Sense::hover());
                 });

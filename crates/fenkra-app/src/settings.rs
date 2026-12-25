@@ -520,6 +520,9 @@ pub struct Settings {
     pub edges_in_render: bool,
     /// arestas de tangência visíveis (padrão: escondidas, como numa peça real)
     pub tangent_edges: bool,
+    /// B608: força do véu e do contorno da seleção no 3D (1 = padrão)
+    #[serde(default = "um")]
+    pub intensidade_selecao: f32,
     pub ortho: bool,
     pub filter: Filter,
     pub docks: Vec<(Group, Dock)>,
@@ -699,6 +702,7 @@ impl Default for Settings {
             analise_sup: Default::default(),
             edges_in_render: true,
             tangent_edges: false,
+            intensidade_selecao: 1.0,
             ortho: false,
             filter: Filter::default(),
             docks: Group::ALL.iter().map(|g| (*g, Dock::Direita)).collect(),
@@ -1119,4 +1123,8 @@ mod tests {
         g.escolher(PresetMalha::Personalizada);
         assert_eq!(g.qualidade(), QualidadeMalha::ALTA, "a Personalizada parte dos valores do ajuste anterior");
     }
+}
+
+fn um() -> f32 {
+    1.0
 }
