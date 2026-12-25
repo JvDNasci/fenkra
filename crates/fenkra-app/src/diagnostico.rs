@@ -20,7 +20,7 @@ pub struct Falha {
 /// Pais diretos: o que o comando referencia e existe no documento.
 pub fn pais(doc: &Document, id: Id) -> Vec<Id> {
     if let Some(f) = doc.feature(id) {
-        return Document::refs_of(&f.kind).into_iter().filter(|x| *x != id && (doc.feature(*x).is_some() || doc.reference(*x).is_some())).collect();
+        return doc.refs_com_donos(&f.kind).into_iter().filter(|x| *x != id && (doc.feature(*x).is_some() || doc.reference(*x).is_some())).collect();
     }
     if let Some(r) = doc.reference(id) {
         return r.kind.deps().into_iter().filter(|x| *x != id).collect();
@@ -31,7 +31,7 @@ pub fn pais(doc: &Document, id: Id) -> Vec<Id> {
 /// Filhos diretos: o que referencia este objeto.
 pub fn filhos(doc: &Document, id: Id) -> Vec<Id> {
     let mut v: Vec<Id> = doc.references.iter().filter(|r| r.kind.deps().contains(&id)).map(|r| r.id).collect();
-    v.extend(doc.features.iter().filter(|f| f.id != id && Document::refs_of(&f.kind).contains(&id)).map(|f| f.id));
+    v.extend(doc.features.iter().filter(|f| f.id != id && doc.refs_com_donos(&f.kind).contains(&id)).map(|f| f.id));
     v
 }
 

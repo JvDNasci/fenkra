@@ -718,10 +718,10 @@ pub fn curve_name(doc: &Document, c: &CurveRef) -> String {
     match c {
         CurveRef::Axis(a) => format!("Origem · eixo {a:?}"),
         CurveRef::Ref(id) => doc.reference(*id).map(|r| r.name.clone()).or_else(|| crate::slots::label(*id)).unwrap_or_else(|| format!("⚠ perdida #{}", id.0)),
-        CurveRef::SketchLine { sketch, entity } => format!("{} · linha #{}", doc.name_of(*sketch), entity.0),
+        CurveRef::SketchLine { sketch, entity } => doc.nome_no_sketch(*sketch, *entity),
         CurveRef::Edge(p) => format!("Aresta ({} pontos)", p.len()),
         CurveRef::BodyEdge { key, .. } => crate::ref_nome::aresta(doc, key),
-        CurveRef::SketchCurve { sketch, curve } => format!("{} · curva #{}", doc.name_of(*sketch), curve.0),
+        CurveRef::SketchCurve { sketch, curve } => doc.nome_no_sketch(*sketch, *curve),
         CurveRef::Segment { curve, index } => format!("{} · trecho {}", doc.name_of(*curve), index + 1),
     }
 }
@@ -863,7 +863,7 @@ pub(crate) fn curve_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docum
 pub(crate) fn axis_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Document, me: Id, a: &mut AxisRef, seed: &Seed) {
     let name = match a {
         AxisRef::Origin(x) => format!("Origem · eixo {x:?}"),
-        AxisRef::SketchLine { sketch, entity } => format!("{} · linha #{}", doc.name_of(*sketch), entity.0),
+        AxisRef::SketchLine { sketch, entity } => doc.nome_no_sketch(*sketch, *entity),
         AxisRef::Ref(id) => crate::slots::label(*id).unwrap_or_else(|| doc.name_of(*id)),
         AxisRef::Fixed { .. } => "Aresta (direção fixa)".into(),
         AxisRef::Face { .. } | AxisRef::Edge { .. } => crate::ref_nome::eixo(doc, a),
@@ -889,7 +889,7 @@ pub(crate) fn axis_slot(ui: &mut egui::Ui, salt: &str, label: &str, doc: &Docume
                 for f in &doc.features {
                     if let FeatureKind::Sketch(s) = &f.kind {
                         for e in s.data.curves.iter().filter(|e| matches!(e.geom, fenkra_core::sketch::Curve::Line { .. })) {
-                            ui.selectable_value(a, AxisRef::SketchLine { sketch: f.id, entity: e.id }, format!("{} · linha #{}", f.name, e.id.0));
+                            ui.selectable_value(a, AxisRef::SketchLine { sketch: f.id, entity: e.id }, doc.nome_no_sketch(f.id, e.id));
                         }
                     }
                 }

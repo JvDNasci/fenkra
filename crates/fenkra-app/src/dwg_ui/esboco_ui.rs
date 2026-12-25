@@ -41,11 +41,12 @@ const COTAS: [TipoCota; 5] = [
     TipoCota::Raio,
     TipoCota::Diametro,
 ];
-const RESTRICOES: [CKind; 11] = [
+const RESTRICOES: [CKind; 12] = [
     CKind::Coincident,
     CKind::Horizontal,
     CKind::Vertical,
     CKind::Parallel,
+    CKind::Collinear,
     CKind::Perpendicular,
     CKind::Tangent,
     CKind::Equal,

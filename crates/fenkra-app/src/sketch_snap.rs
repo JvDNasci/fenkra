@@ -161,9 +161,10 @@ fn sem_repetir(sk: &mut SketchData, al: &mut impl FnMut() -> Id, k: Kind) {
     }
 }
 
-/// O ponto guarda o apoio do snap como restrição. Spline e elipse não têm equação de ponto sobre a curva.
+/// O ponto guarda o apoio do snap como restrição. Spline e elipse projetada não têm equação de ponto
+/// sobre a curva; a elipse própria tem (B613).
 pub fn vincula(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, tipo: TipoSnap, curvas: [Option<Id>; 2]) {
-    let sobre = |sk: &SketchData, c: Id| !matches!(sk.curve(c).map(|x| &x.geom), Some(Curve::Spline { .. } | Curve::Ellipse { .. }) | None);
+    let sobre = |sk: &SketchData, c: Id| sk.e_elipse_propria(c) || !matches!(sk.curve(c).map(|x| &x.geom), Some(Curve::Spline { .. } | Curve::Ellipse { .. }) | None);
     match (tipo, curvas) {
         (TipoSnap::Meio, [Some(c), _]) if matches!(sk.curve(c).map(|x| &x.geom), Some(Curve::Line { .. })) => {
             sem_repetir(sk, al, Kind::Midpoint(p, c));

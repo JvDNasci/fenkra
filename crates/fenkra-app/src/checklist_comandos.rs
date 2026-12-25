@@ -244,7 +244,9 @@ mod tests {
     /// B526 (botão Origem) entra sem GIF pelo mesmo motivo: +1, e volta a 297 com os GIFs do B519.
     /// B550 (retângulo por 3 pontos, paralelogramo e círculo tangente a 3) também: +3.
     /// B611 (botão Corte 3D): +1; cai quando o GIF `corte3d` (roteiro nas notas da interface) entrar no pacote.
-    const TETO_FORA_SEM_GIF: usize = 314;
+    /// B613 (elipse, girar, escalar, padrões linear e circular, colinear): +6. O gravador de GIF ainda não
+    /// opera o editor de sketch, e nenhuma ferramenta dele tem roteiro.
+    const TETO_FORA_SEM_GIF: usize = 320;
     const TETO_FORA_SEM_ICONE: usize = 0;
     const TETO_FORA_SEM_TOOLTIP: usize = 10;
 

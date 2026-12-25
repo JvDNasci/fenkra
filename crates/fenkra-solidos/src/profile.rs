@@ -44,6 +44,10 @@ pub struct EvalSketch {
     pub link_ops: Vec<fenkra_core::vinculo::OpVinculo>,
     pub warnings: Vec<String>,
     pub report: SolveReport,
+    /// B578: o sketch visto só pelas curvas de cada domínio
+    pub dominios: HashMap<Id, std::sync::Arc<EvalSketch>>,
+    /// contorno (aberto ou fechado) na forma exata, na ordem do percurso: um domínio serve de guia
+    pub cadeias: Vec<Vec<Seg2>>,
 }
 
 fn seg(s: Seg) -> Seg2 {
@@ -99,15 +103,42 @@ pub fn plano_do(f: &Frame) -> fenkra_core::projecao::Plano {
 
 pub fn eval_sketch(data: &SketchData, vars: &Vars) -> Result<EvalSketch, String> {
     let mut sk = data.clone();
+    // B613: quantidade que mudou por parâmetro. O documento só ganha as cópias ao ser editado; aqui elas
+    // recebem ids longe dos dele, sempre os mesmos para a mesma quantidade
+    let mut livre = ID_COPIA;
+    sk.sincronizar_padroes(
+        &mut || {
+            livre += 1;
+            Id(livre)
+        },
+        vars,
+    )?;
     let report = sk.solve(vars, &[]);
-    let mut out = EvalSketch::default();
     if !report.errors.is_empty() {
         return Err(report.errors.join("; "));
     }
+    let mut out = extrai(&sk);
     if !report.converged {
         out.warnings.push(format!("restrições em conflito ({} não satisfeitas)", report.failing.len()));
     }
+    for d in &sk.dominios {
+        let mut e = extrai(&sk.so_curvas(&d.curvas));
+        e.warnings = out.warnings.clone();
+        e.report = report.clone();
+        out.dominios.insert(d.id, std::sync::Arc::new(e));
+    }
+    out.report = report;
+    Ok(out)
+}
+
+/// Primeiro id das cópias criadas só no recompute.
+const ID_COPIA: u64 = 1 << 48;
+
+/// Perfis, pontos e curvas do sketch já resolvido.
+fn extrai(sk: &SketchData) -> EvalSketch {
+    let mut out = EvalSketch::default();
     let (loops, open) = sk.chains();
+    out.cadeias = open.iter().chain(&loops).map(|l| l.iter().cloned().map(seg).collect()).collect();
     out.loops = loops.into_iter().map(|l| l.into_iter().map(seg).collect()).collect();
     // cadeias abertas: servem de perfil para parede fina (não é erro)
     out.open = open.into_iter().map(|c| sample(&c.into_iter().map(seg).collect::<Vec<_>>())).filter(|v| v.len() >= 2).collect();
@@ -149,8 +180,7 @@ pub fn eval_sketch(data: &SketchData, vars: &Vars) -> Result<EvalSketch, String>
         }
         out.viz.push((c.construction, pts));
     }
-    out.report = report;
-    Ok(out)
+    out
 }
 
 /// B559: o segmento exato do sketch no espaço, no plano `fr`.
@@ -168,6 +198,24 @@ pub fn trecho3(fr: &Frame, s: &Seg2) -> fenkra_kernel::Trecho3 {
             Trecho3::Elipse { centro: p(*c), normal: fr.normal, maior, menor: *r, t0: *t0, t1: *t1 }
         }
     }
+}
+
+/// Domínio como guia: as curvas dele encadeadas numa só, na forma exata.
+pub fn guia(fr: &Frame, d: &EvalSketch) -> Result<crate::geo3d::Curve3, String> {
+    let [cadeia] = d.cadeias.as_slice() else {
+        return Err(if d.cadeias.is_empty() {
+            "o domínio só tem pontos ou linhas de construção: a guia precisa de uma curva".into()
+        } else {
+            format!("o domínio tem {} trechos separados: a guia precisa de curvas ligadas pelas pontas", d.cadeias.len())
+        });
+    };
+    let mut p: Vec<[f64; 3]> = sample(cadeia).iter().map(|q| fr.point(q[0], q[1])).collect();
+    let fechada = p.len() > 2 && crate::geo3d::dist(p[0], p[p.len() - 1]) < 1e-6;
+    if fechada {
+        p.pop();
+    }
+    let trechos = cadeia.iter().map(|s| trecho3(fr, s)).collect();
+    Ok(crate::geo3d::Curve3::poly(p, fechada)?.com_exata(crate::geo3d::Curva3(trechos)))
 }
 
 /// Amostra o laço em pontos para desenhar.
@@ -233,6 +281,10 @@ pub fn arc_params(a: [f64; 2], m: [f64; 2], b: [f64; 2]) -> Option<([f64; 2], f6
 pub fn to3d(f: &Frame, p: [f64; 2]) -> [f32; 3] {
     f.point(p[0], p[1]).map(|x| x as f32)
 }
+
+#[cfg(test)]
+#[path = "sketch_b613_b578_testes.rs"]
+mod testes_b613_b578;
 
 #[cfg(test)]
 mod tests {

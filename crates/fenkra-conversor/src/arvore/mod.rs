@@ -548,6 +548,9 @@ pub enum Comando {
         fina: Option<ParedeFina>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         direcao: Option<Eixo>,
+        /// regiões do esboço: um ponto [u, v] dentro de cada uma, no plano dele; vazio = perfil inteiro
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        regioes: Vec<[f64; 2]>,
     },
     Revolucao {
         esboco: String,

@@ -5,7 +5,7 @@
 
 use super::*;
 use fenkra_core::sketch::{Constraint, Curve, Kind};
-use fenkra_core::{AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, Unit};
+use fenkra_core::{AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, SketchData, Unit};
 use std::collections::HashSet;
 
 /// Vazio no documento é "0" no arquivo, onde as expressões não podem ser vazias.
@@ -212,7 +212,7 @@ impl Tradutor {
         Ok(match k {
             FeatureKind::Sketch(s) => Comando::Esboco(esboco(self, s)?),
             FeatureKind::Extrude(e) => {
-                if e.ends != ExtrudeEnds::default() {
+                if e.ends != (ExtrudeEnds { regioes: e.ends.regioes.clone(), ..Default::default() }) {
                     return Err("início deslocado ou segundo término não existem na versão 1".into());
                 }
                 Comando::Extrusao {
@@ -223,6 +223,7 @@ impl Tradutor {
                     saida: e.taper.clone(),
                     fina: fina(&e.thin, e.thin_side),
                     direcao: e.dir.as_ref().map(|d| self.eixo(d)).transpose()?,
+                    regioes: e.ends.regioes.iter().map(|r| r.ponto).collect(),
                 }
             }
             FeatureKind::Revolve(r) => Comando::Revolucao {
@@ -459,13 +460,25 @@ fn forma(k: PrimKind) -> Forma {
     }
 }
 
-fn restricao(c: &Constraint) -> Restricao {
+/// O arquivo não tem a colinear, mas ela é o mesmo que as duas pontas da segunda linha sobre a primeira.
+fn restricoes(s: &SketchData, c: &Constraint) -> Vec<Restricao> {
+    let Kind::Colinear(l1, l2) = c.kind else { return restricao(c).into_iter().collect() };
+    let pontas = s.curve(l2).map(|x| SketchData::curve_points(&x.geom)).unwrap_or_default();
+    pontas
+        .into_iter()
+        .filter(|p| !s.ponta_na_linha(*p, l1))
+        .map(|p| Restricao { tipo: TipoRestricao::SobreCurva, entidades: vec![id(p), id(l1)], valor: None, referencia: c.reference, invertida: c.flipped })
+        .collect()
+}
+
+fn restricao(c: &Constraint) -> Option<Restricao> {
     use TipoRestricao as T;
     let tipo = match &c.kind {
         Kind::Coincident(..) => T::Coincidente,
         Kind::Horizontal(_) => T::Horizontal,
         Kind::Vertical(_) => T::Vertical,
         Kind::Parallel(..) => T::Paralela,
+        Kind::Colinear(..) => return None,
         Kind::Perpendicular(..) => T::Perpendicular,
         Kind::Equal(..) => T::Igual,
         Kind::Tangent(..) => T::Tangente,
@@ -487,7 +500,7 @@ fn restricao(c: &Constraint) -> Restricao {
         Kind::PointLineDistance(..) => T::DistanciaPontoReta,
         Kind::LineAngle(..) => T::AnguloReta,
     };
-    Restricao { tipo, entidades: c.kind.refs().into_iter().map(id).collect(), valor: c.kind.clone().value_mut().map(|v| v.clone()), referencia: c.reference, invertida: c.flipped }
+    Some(Restricao { tipo, entidades: c.kind.refs().into_iter().map(id).collect(), valor: c.kind.clone().value_mut().map(|v| v.clone()), referencia: c.reference, invertida: c.flipped })
 }
 
 fn geometria(g: &Curve) -> Geometria {
@@ -506,6 +519,10 @@ fn esboco(t: &Tradutor, s: &Sketch) -> Traducao<Esboco> {
     if !s.data.links.is_empty() {
         return Err("esboço com geometria externa não existe na versão 1".into());
     }
+    // sem o padrão, as cópias virariam curvas soltas que não seguem mais o original
+    if !s.data.padroes.is_empty() {
+        return Err("esboço com padrão não existe na versão 1".into());
+    }
     let p = &s.data.pos;
     let posicao = (*p != Default::default()).then(|| Posicao { origem: p.origem, trocar: p.trocar, inverter_h: p.inverter_h, inverter_v: p.inverter_v });
     Ok(Esboco {
@@ -513,7 +530,7 @@ fn esboco(t: &Tradutor, s: &Sketch) -> Traducao<Esboco> {
         posicao,
         pontos: s.data.points.iter().map(|q| PontoEsboco { id: id(q.id), x: q.x, y: q.y, fixo: q.fixed }).collect(),
         curvas: s.data.curves.iter().map(|c| CurvaEsboco { id: id(c.id), construcao: c.construction, geometria: geometria(&c.geom) }).collect(),
-        restricoes: s.data.constraints.iter().map(restricao).collect(),
+        restricoes: s.data.constraints.iter().flat_map(|c| restricoes(&s.data, c)).collect(),
         tangentes: s.data.spline_tan.iter().map(|k| Tangente { curva: id(k.curve), ponto: id(k.point), direcao: k.dir }).collect(),
     })
 }

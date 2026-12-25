@@ -4263,6 +4263,19 @@ pub struct ExtrudeEnds {
     /// deslocamento do término do lado 2
     #[serde(default)]
     pub offset2: String,
+    /// B493: regiões do esboço escolhidas; vazio = o perfil inteiro (contorno interno vira furo)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regioes: Vec<RegiaoEsboco>,
+}
+
+/// B493: uma região fechada do esboço, onde os contornos se cruzam ou se encaixam.
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct RegiaoEsboco {
+    /// ponto dentro da região, nas coordenadas do plano do esboço
+    pub ponto: [f64; 2],
+    /// curvas dos contornos que envolvem a região (ordenadas): a identidade dela quando o esboço muda
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curvas: Vec<Id>,
 }
 
 fn zero() -> String {
@@ -5133,6 +5146,7 @@ impl Document {
         let id = self.alloc();
         let name = self.copy_name(&f.name);
         self.features.push(Feature { id, name, folder: Some(to), ..f });
+        self.renova_dominios(id);
         if self.rollback == self.features.len() - 1 {
             self.rollback += 1;
         }
@@ -5600,6 +5614,9 @@ impl Document {
             if matches!(f.kind, FeatureKind::Sketch(_) | FeatureKind::Forma(_)) {
                 f.hidden = !shown;
             }
+        } else {
+            // B578: o comando que usa um domínio consome só ele; o resto do sketch segue à vista
+            self.dominio_visivel(id, shown);
         }
     }
 
@@ -5625,6 +5642,13 @@ impl Document {
             return Ok(());
         }
         if self.name_of(id) == name {
+            return Ok(());
+        }
+        // B578: o nome do domínio, da curva e da restrição vale dentro do sketch dele
+        if let Some(s) = self.sketch_do_item(id) {
+            if let Some(s) = self.dados_do_sketch_mut(s) {
+                s.renomear(id, name);
+            }
             return Ok(());
         }
         if self.name_taken(name) {
@@ -5654,7 +5678,7 @@ impl Document {
             }
             for f in &self.features {
                 // comandos de um coletor dependem dele (apagar o corpo leva os comandos)
-                if (Self::refs_of(&f.kind).contains(&cur) || f.target == cur) && !out.contains(&f.id) {
+                if (self.refs_com_donos(&f.kind).contains(&cur) || f.target == cur) && !out.contains(&f.id) {
                     out.push(f.id);
                     frontier.push(f.id);
                 }
@@ -5674,6 +5698,9 @@ impl Document {
         if let Some(c) = self.collectors.iter().find(|c| c.id == id) {
             return c.name.clone();
         }
+        if let Some((s, d)) = self.dominio(id) {
+            return format!("{} · {}", self.name_of(s), d.nome);
+        }
         format!("#{}", id.0)
     }
 
@@ -5684,7 +5711,7 @@ impl Document {
             if let Some(f) = d.feature(id) {
                 return Some(if matches!(f.kind, FeatureKind::Sketch(_)) { 0 } else { 1 });
             }
-            d.reference(id).map(|_| 2)
+            d.reference(id).map(|_| 2).or_else(|| d.dominio(id).map(|_| 0))
         };
         match (kind_of(self, old), kind_of(self, new)) {
             (Some(a), Some(b)) if a == b && old != new => {}
@@ -5723,6 +5750,11 @@ impl Document {
         self.features.retain(|f| !kill.contains(&f.id));
         self.references.retain(|r| !kill.contains(&r.id));
         self.campos.retain(|c| !kill.contains(&c.dono));
+        for f in &mut self.features {
+            if let FeatureKind::Sketch(s) = &mut f.kind {
+                s.data.dominios.retain(|d| !kill.contains(&d.id));
+            }
+        }
         let ids: Vec<Id> = self.features.iter().map(|f| f.id).chain(self.references.iter().map(|r| r.id)).collect();
         let still: HashSet<Id> = ids.iter().flat_map(|i| self.consumed(*i)).collect();
         for x in freed {
@@ -5756,7 +5788,7 @@ impl Document {
         let to = to.min(self.features.len() - 1);
         let f = self.features.remove(from);
         // tudo que o comando usa precisa vir antes; tudo que o usa precisa vir depois
-        let uses = Self::refs_of(&f.kind);
+        let uses = self.refs_com_donos(&f.kind);
         let users = self.dependents(id);
         let ok_before = self.features[..to].iter().filter(|g| uses.contains(&g.id)).count()
             == self.features.iter().filter(|g| uses.contains(&g.id)).count();
@@ -5920,7 +5952,7 @@ impl Document {
         let f = self.feature(id).ok_or(DocError::NotFound)?;
         if self.conteiner_nao_ordenado_em_volta(pasta) {
             let outros = self.membros_do_conteiner(pasta);
-            let usa = Self::refs_of(&f.kind);
+            let usa = self.refs_com_donos(&f.kind);
             let usado_por = self.dependents(id);
             if let Some(v) = outros.into_iter().find(|o| *o != id && (usa.contains(o) || usado_por.contains(o))) {
                 return Err(DocError::Order(self.name_of(v)));

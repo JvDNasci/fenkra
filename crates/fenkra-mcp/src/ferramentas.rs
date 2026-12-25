@@ -266,6 +266,7 @@ fn e_extrudar() -> Value {
     let propriedades = json!({
         "esboco": { "type": "string" }, "operacao": { "enum": ["unir", "cortar", "intersectar"] }, "termino": termino(),
         "inverter": { "type": "boolean", "description": "vai contra a normal do plano do esboço" },
+        "regioes": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "description": "só com contornos que se cruzam ou se encaixam: um ponto [u, v] dentro de cada região a extrudar; sem isto vale o perfil inteiro" },
     });
     objeto(
         juntar(identificacao(), propriedades),

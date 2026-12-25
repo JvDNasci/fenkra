@@ -24,7 +24,7 @@ pub const AJUDAS: &[Linha] = &[
     ("criar_plano", "Plano deslocado para apoiar um esboço.", "deslocamento, base, id, nome", r#"{"base":"XY","deslocamento":"100"}"#, "criar_esboco"),
     ("criar_esboco", "Esboço com pontos e curvas num plano.", "id, nome, plano, pontos, curvas", r#"{"id":"e1","plano":"XY","pontos":[{"id":"p1","x":0,"y":0},{"id":"p2","x":100,"y":0}],"curvas":[{"id":"c1","geometria":{"tipo":"reta","a":"p1","b":"p2"}}]}"#, "extrudar ou adicionar tipo=membro"),
     ("adicionar", "Acrescenta qualquer item do formato da árvore: membro, placa_extremidade, aba, parede_chapa, padrao, solda...", "tipo, id, nome e os campos do tipo. Em membro, `designacao` sozinha traz a seção e as cotas do catálogo", r#"{"tipo":"membro","caminhos":[{"esboco":"e1","curva":"c1"}],"designacao":"40x3","familia":"Tubo quadrado"}"#, "soldar"),
-    ("extrudar", "Extrusão de um esboço.", "esboco, operacao, termino", r#"{"esboco":"e1","operacao":"unir","termino":{"tipo":"cego","distancia":"10"}}"#, "furar"),
+    ("extrudar", "Extrusão de um esboço. Com contornos sobrepostos, regioes escolhe o que extrudar (um ponto [u,v] em cada).", "esboco, operacao, termino, regioes", r#"{"esboco":"e1","operacao":"unir","termino":{"tipo":"cego","distancia":"10"}}"#, "furar"),
     ("furar", "Furos nos pontos de um esboço.", "esboco, diametro, termino, forma", r#"{"esboco":"f1","diametro":"9","termino":{"tipo":"atravessar"}}"#, ""),
     ("filetar", "Arredonda arestas, dadas por pontos sobre elas.", "raio, arestas", r#"{"raio":"3","arestas":[[0,0,5]]}"#, "selecionar"),
     ("chanfrar", "Chanfra arestas.", "distancia, arestas", r#"{"distancia":"1","arestas":[[0,0,5]]}"#, "selecionar"),

@@ -205,13 +205,15 @@ impl<'a> Tabela<'a> {
         if let Some(p) = &e.posicao {
             data.pos = SketchPos { origem: p.origem, trocar: p.trocar, inverter_h: p.inverter_h, inverter_v: p.inverter_v, ..Default::default() };
         }
+        // os eixos cotados da elipse voltam pela forma: dois de construção com meio no centro (B613)
+        data.reconhecer_elipses();
         Ok(Sketch { plane: self.plano(&e.plano)?, data })
     }
 
     fn comando(&self, d: &mut Document, id: &str, c: &Comando) -> Result<FeatureKind, ErroConv> {
         Ok(match c {
             Comando::Esboco(e) => FeatureKind::Sketch(self.esboco(d, id, e)?),
-            Comando::Extrusao { esboco, operacao: op, termino, inverter, saida, fina, direcao } => FeatureKind::Extrude(Extrude {
+            Comando::Extrusao { esboco, operacao: op, termino, inverter, saida, fina, direcao, regioes } => FeatureKind::Extrude(Extrude {
                 sketch: self.achar(esboco)?,
                 op: operacao(*op),
                 extent: self.termino(termino)?,
@@ -220,7 +222,7 @@ impl<'a> Tabela<'a> {
                 thin: fina.as_ref().map(|f| f.espessura.clone()),
                 thin_side: fina.as_ref().map_or(0, |f| f.lado),
                 dir: direcao.as_ref().map(|x| self.eixo(x)).transpose()?,
-                ends: Default::default(),
+                ends: fenkra_core::ExtrudeEnds { regioes: regioes.iter().map(|p| fenkra_core::RegiaoEsboco { ponto: *p, curvas: vec![] }).collect(), ..Default::default() },
             }),
             Comando::Revolucao { esboco, eixo, angulo, angulo2, simetrico, operacao: op, fina } => FeatureKind::Revolve(Revolve {
                 sketch: self.achar(esboco)?,

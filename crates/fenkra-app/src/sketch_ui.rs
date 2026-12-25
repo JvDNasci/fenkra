@@ -31,6 +31,8 @@ pub enum Tool {
     Circle3,
     /// B550: círculo tangente a 3 linhas, círculos ou arcos
     CircleTan3,
+    /// B613: elipse por centro e dois eixos
+    Ellipse,
     Arc3,
     ArcCenter,
     Slot,
@@ -44,6 +46,12 @@ pub enum Tool {
     DimDiameter,
     Move,
     Copy,
+    /// B613: girar e escalar com o valor digitado ou pelo mouse
+    Rotate,
+    Scale,
+    /// B613: padrões do sketch, com a quantidade editável
+    PatLinear,
+    PatCircular,
     Mirror,
     Offset,
     Fillet,
@@ -66,6 +74,8 @@ pub enum CKind {
     Horizontal,
     Vertical,
     Parallel,
+    /// B613: duas linhas na mesma reta
+    Collinear,
     Perpendicular,
     Tangent,
     Equal,
@@ -98,6 +108,7 @@ impl Tool {
             Tool::Parallelogram => ("sk_paralelogramo", "Paralelogramo", "Paralelogramo por 3 cantos", "Clique em três cantos seguidos; o quarto fecha a figura. Os lados opostos ficam paralelos."),
             Tool::Circle3 => ("sk_circulo3", "Círculo 3P", "Círculo por 3 pontos", "Clique em três pontos da circunferência. Ponto existente clicado fica preso ao círculo."),
             Tool::CircleTan3 => ("sk_circulo_tangente", "Círculo tangente", "Círculo tangente a 3 elementos", "Clique em três linhas, círculos ou arcos, do lado em que o círculo deve ficar. Ele nasce com as três tangências e fica definido por elas."),
+            Tool::Ellipse => ("sk_elipse", "Elipse", "Elipse por centro e eixos", "Clique no centro, na ponta de um eixo e na abertura do outro. Os dois eixos nascem como linhas de construção: cote o comprimento e o ângulo deles e a elipse acompanha."),
             Tool::Arc3 => ("sk_arco3", "Arco 3P", "Arco por 3 pontos  (A)", "Clique no início, no fim e em um ponto intermediário do arco."),
             Tool::ArcCenter => ("sk_arco_centro", "Arco centro", "Arco por centro", "Clique no centro, no início e no fim. Entre os dois lados possíveis, sai o arco menor."),
             Tool::Slot => ("sk_rasgo", "Rasgo", "Rasgo centro a centro", "Clique nos dois centros e depois na borda do rasgo: a largura total é medida na perpendicular ao eixo. Cria dois arcos tangentes às linhas, com raios iguais."),
@@ -110,6 +121,10 @@ impl Tool {
             Tool::DimDiameter => ("cota_diametro", "Diâmetro", "Cota de diâmetro", "Clique num círculo ou arco."),
             Tool::Move => ("sk_mover", "Mover", "Mover seleção", "Selecione curvas (ou clique nelas com a ferramenta), depois clique no ponto base e no destino. As restrições continuam valendo."),
             Tool::Copy => ("sk_copiar", "Copiar", "Copiar seleção", "Selecione curvas, clique no ponto base e nos destinos: cada clique cria uma cópia, com as restrições e cotas internas, até o Esc."),
+            Tool::Rotate => ("sk_girar", "Girar", "Girar seleção", "Selecione curvas, clique no centro do giro e depois na nova direção, ou digite o ângulo. Linhas horizontais e verticais passam a ter cota de ângulo; o que prendia a seleção ao resto e não vale mais sai, com aviso."),
+            Tool::Scale => ("sk_escalar", "Escalar", "Escalar seleção", "Selecione curvas, clique no ponto que fica parado e depois no tamanho, ou digite o fator (2 dobra, 0,5 reduz à metade). As cotas da seleção mudam junto, inclusive as que usam parâmetros."),
+            Tool::PatLinear => ("sk_padrao_linear", "Padrão linear", "Padrão linear no sketch", "Selecione curvas, clique no ponto base e na posição da 2ª instância, ou digite espaçamento e ângulo. A quantidade fica numa etiqueta sobre o desenho: clique nela e troque o número. Cotar o original muda todas."),
+            Tool::PatCircular => ("sk_padrao_circular", "Padrão circular", "Padrão circular no sketch", "Selecione curvas e clique no centro do giro. A quantidade fica numa etiqueta no centro: clique nela e troque o número. Apagar uma cópia pula só essa posição."),
             Tool::Mirror => ("sk_espelhar", "Espelhar", "Espelhar seleção", "Selecione curvas e clique na linha de simetria: cria a cópia espelhada com restrições de simetria."),
             Tool::Offset => ("sk_offset", "Offset", "Offset (curva paralela)", "Clique numa linha, círculo ou arco e depois onde a nova curva deve passar. A distância vira cota."),
             Tool::Fillet => ("sk_filete", "Filete", "Filete de canto", "Passe sobre um canto entre duas linhas, ou numa linha perto dele, e veja o arco em prévia. O clique insere o arco tangente e abre a cota do raio; os filetes seguintes de mesmo raio ficam iguais ao primeiro, sem cota nova. Manter canto, em Avançado, deixa um ponto com as cotas do canto antigo."),
@@ -125,6 +140,7 @@ impl Tool {
                 CKind::Horizontal => ("r_horizontal", "Horizontal", "Horizontal", "Linha horizontal, ou dois pontos na mesma altura."),
                 CKind::Vertical => ("r_vertical", "Vertical", "Vertical", "Linha vertical, ou dois pontos alinhados na vertical."),
                 CKind::Parallel => ("r_paralela", "Paralela", "Paralela", "Duas linhas paralelas."),
+                CKind::Collinear => ("r_colinear", "Colinear", "Colinear", "Linhas na mesma reta: ao mover uma, a outra acompanha. O comprimento e o vão entre elas continuam livres. Vale com os eixos do sketch."),
                 CKind::Perpendicular => ("r_perpendicular", "Perpend.", "Perpendicular", "Duas linhas a 90°."),
                 CKind::Tangent => ("r_tangente", "Tangente", "Tangente", "Linha e círculo/arco, dois círculos, ou spline e outra curva. Com ponto comum, a spline sai na direção da curva; sem ponto comum, ela se move até encostar."),
                 CKind::Equal => ("r_igual", "Igual", "Igual", "Duas linhas de mesmo comprimento, ou dois círculos/arcos de mesmo raio."),
@@ -139,10 +155,11 @@ impl Tool {
         match self {
             Tool::Rect | Tool::RectCenter | Tool::Circle => 2,
             Tool::Circle3 | Tool::Arc3 | Tool::ArcCenter | Tool::Slot => 3,
-            Tool::Rect3 | Tool::Parallelogram | Tool::CircleTan3 => 3,
+            Tool::Rect3 | Tool::Parallelogram | Tool::CircleTan3 | Tool::Ellipse => 3,
             Tool::Polygon => 2,
             Tool::Point => 1,
-            Tool::Move | Tool::Copy => 2,
+            Tool::Move | Tool::Copy | Tool::Rotate | Tool::Scale | Tool::PatLinear => 2,
+            Tool::PatCircular => 1,
             _ => 0,
         }
     }
@@ -293,6 +310,12 @@ pub struct SketchEdit {
     pub(crate) gesto: Option<crate::sketch_gesto::Gesto>,
     /// B437: escolha da origem e dos eixos no 3D
     pub(crate) posicao: crate::sketch_posicao_ui::Escolha,
+    /// B613: valores do próximo padrão e a quantidade aberta sobre o desenho
+    pub(crate) padrao: crate::sketch_padrao_ui::Estado,
+    /// B617: a restrição nova que não coube, com as que podem sair no lugar dela
+    pub(crate) conflito: Option<crate::sketch_conflito_ui::Conflito>,
+    /// o painel pediu para mostrar o que sobra
+    pub(crate) ver_conflito: bool,
 }
 
 /// Campo de valor aberto agora: o painel lê daqui o rótulo e a medida atual.
@@ -429,6 +452,8 @@ enum MenuAct {
     SplAuto(Id),
     SplTan(Id, Id, u8),
     SplRemove(Id, Id),
+    /// B578: as curvas da seleção viram um domínio do sketch
+    Dominio,
     Dim(Kind),
     DimRef(Id),
     Constr(CKind),
@@ -498,6 +523,9 @@ impl SketchEdit {
             demo_janela: None,
             gesto: None,
             posicao: Default::default(),
+            padrao: Default::default(),
+            conflito: None,
+            ver_conflito: false,
         }
     }
     /// Plano de corte dos corpos para o renderizador, com o olho em `olho`.
@@ -659,14 +687,14 @@ impl SketchEdit {
         let curvas = self.sel.iter().any(|e| matches!(e, Ent::Cv(_)));
         match self.tool {
             Tool::Constr(_) => self.sel.len(),
-            Tool::Move | Tool::Copy => {
+            Tool::Move | Tool::Copy | Tool::Rotate | Tool::Scale | Tool::PatLinear => {
                 if !curvas {
                     0
                 } else {
                     1 + self.clicks.len().min(1)
                 }
             }
-            Tool::Mirror | Tool::Offset => curvas as usize,
+            Tool::Mirror | Tool::Offset | Tool::PatCircular => curvas as usize,
             // a linha não guarda cliques: o passo é a cadeia em andamento
             Tool::Line => self.chain_last.is_some() as usize,
             t if crate::sketch_fluxo::cota(t) => self.pending.is_some() as usize,
@@ -675,7 +703,7 @@ impl SketchEdit {
     }
     /// Há um passo em curso que o Esc cancela (o mesmo critério de `cancel`).
     pub fn em_passo(&self) -> bool {
-        self.in_step() || self.pending.is_some() || self.dim_edit.is_some()
+        self.in_step() || self.pending.is_some() || self.dim_edit.is_some() || self.padrao.aberto.is_some()
     }
     /// Dica do passo atual, com contagem e o que o Esc faz: junto ao cursor e na barra de status.
     pub fn dica_passo(&self) -> String {
@@ -691,7 +719,7 @@ impl SketchEdit {
             self.posicao.primeira = None;
             return true;
         }
-        if self.menu.take().is_some() {
+        if self.menu.take().is_some() || self.conflito.take().is_some() || self.padrao.aberto.take().is_some() {
             return true;
         }
         if self.entry.active() {
@@ -840,7 +868,7 @@ fn soltar_ponto(sk: &mut SketchData, al: &mut impl FnMut() -> Id, vars: &HashMap
         (true, false) => s.point,
     };
     match alvo {
-        Some(q) => sk.merge_points(p, q),
+        Some(q) => sk.juntar(al, p, q),
         None if s.vincula && s.point.is_none() => crate::sketch_snap::vincula(sk, al, p, s.tipo, s.apoio),
         None => return true,
     }
@@ -894,6 +922,18 @@ pub fn apply_constraint(sk: &mut SketchData, al: &mut impl FnMut() -> Id, k: CKi
                 return Err("selecione uma linha ou dois pontos");
             }
         }
+        CKind::Collinear => {
+            let proprias = lines.iter().filter(|l| !sk.e_eixo(**l)).count();
+            if lines.len() < 2 || proprias == 0 {
+                return Err("selecione duas linhas");
+            }
+            // a reta que manda é o eixo, se houver um; senão, a primeira escolhida
+            let guia = lines.iter().copied().find(|l| sk.e_eixo(*l)).unwrap_or(lines[0]);
+            let outras: Vec<Id> = lines.into_iter().filter(|l| *l != guia && !sk.e_eixo(*l)).collect();
+            for l in outras {
+                add(sk, Kind::Colinear(guia, l));
+            }
+        }
         CKind::Parallel | CKind::Perpendicular => {
             if lines.len() != 2 {
                 return Err("selecione duas linhas");
@@ -902,7 +942,9 @@ pub fn apply_constraint(sk: &mut SketchData, al: &mut impl FnMut() -> Id, k: CKi
         }
         CKind::Tangent => {
             let splines: Vec<Id> = cvs.iter().copied().filter(|c| matches!(sk.curve(*c).map(|x| &x.geom), Some(Curve::Spline { .. }))).collect();
+            let elipses: Vec<Id> = cvs.iter().copied().filter(|c| sk.e_elipse_propria(*c)).collect();
             match (lines.len(), rounds.len(), splines.len()) {
+                (1, 0, 0) if elipses.len() == 1 => add(sk, Kind::Tangent(lines[0], elipses[0])),
                 (1, 1, 0) => add(sk, Kind::Tangent(lines[0], rounds[0])),
                 (0, 2, 0) => add(sk, Kind::Tangent(rounds[0], rounds[1])),
                 (1, 0, 1) => add(sk, Kind::Tangent(splines[0], lines[0])),
@@ -933,7 +975,7 @@ pub fn apply_constraint(sk: &mut SketchData, al: &mut impl FnMut() -> Id, k: CKi
         CKind::Coincident => {
             if pts.len() == 2 {
                 let (keep, gone) = if sk.point(pts[1]).is_some_and(|p| p.fixed) { (pts[1], pts[0]) } else { (pts[0], pts[1]) };
-                sk.merge_points(gone, keep);
+                sk.juntar(al, gone, keep);
             } else if pts.len() == 1 && cvs.len() == 1 {
                 add(sk, Kind::PointOnCurve(pts[0], cvs[0]));
             } else {
@@ -1028,6 +1070,13 @@ fn dim_options(sk: &SketchData, sel: &[Ent]) -> Vec<(&'static str, &'static str,
             Some(Curve::Arc { .. }) => {
                 o.push(("cota_raio", "Raio", Kind::Radius(*c, e())));
                 o.push(("cota_diametro", "Diâmetro", Kind::Diameter(*c, e())));
+            }
+            // a elipse se cota pelos eixos
+            Some(Curve::Ellipse { .. }) => {
+                if let Some(x) = sk.elipse_de(*c) {
+                    o.push(("sk_cota", "Eixo maior", Kind::Length(x.maior, e())));
+                    o.push(("sk_cota", "Eixo menor", Kind::Length(x.menor, e())));
+                }
             }
             _ => {}
         },
@@ -1141,7 +1190,7 @@ fn dim_anchor(sk: &SketchData, k: &Kind) -> Option<[f64; 2]> {
 }
 
 /// Texto da cota: valor medido, com a expressão quando não for número puro.
-fn dim_text(sk: &SketchData, k: &Kind, reference: bool) -> String {
+pub(crate) fn dim_text(sk: &SketchData, k: &Kind, reference: bool) -> String {
     let val = sk.measure(k).unwrap_or(0.);
     let expr = k.clone().value_mut().cloned().unwrap_or_default();
     let base = match k {
@@ -1296,11 +1345,12 @@ fn draw_dim(painter: &egui::Painter, v: &View, sk: &SketchData, k: &Kind, label:
     Some(r)
 }
 
-const ALL_CK: [CKind; 11] = [
+const ALL_CK: [CKind; 12] = [
     CKind::Coincident,
     CKind::Horizontal,
     CKind::Vertical,
     CKind::Parallel,
+    CKind::Collinear,
     CKind::Perpendicular,
     CKind::Tangent,
     CKind::Equal,
@@ -1550,6 +1600,23 @@ fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl:
             }
             sk.add_circulo_tangente(al, [curvas[0], curvas[1], curvas[2]], [c[0], c[1], c[2]], cons);
         }
+        Tool::Ellipse => {
+            let semi = semi_da_elipse(c[0], c[1], c[2]);
+            if d2(c[0], c[1]) < 1e-6 || semi < 1e-6 {
+                return;
+            }
+            let x = sk.add_elipse(al, c[0], c[1], semi, cons);
+            if o.auto_dims {
+                sk.add_constraint(al, Kind::Length(x.maior, fmt(2. * d2(c[0], c[1]))));
+                sk.add_constraint(al, Kind::Length(x.menor, fmt(2. * semi)));
+            }
+            if let Some(Curve::Ellipse { c: pc, .. }) = sk.curve(x.curva).map(|k| k.geom.clone()) {
+                junta_canto(sk, al, pc, cl[0]);
+            }
+            if let Some((_, ponta)) = line_ends(sk, x.maior) {
+                junta_canto(sk, al, ponta, cl[1]);
+            }
+        }
         Tool::Arc3 | Tool::ArcCenter => {
             let geom = if tool == Tool::Arc3 {
                 circum(c[0], c[2], c[1]).map(|(ctr, _)| {
@@ -1611,6 +1678,29 @@ fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl:
     }
 }
 
+/// Semieixo que o cursor `m` abre: a distância dele ao eixo já feito.
+fn semi_da_elipse(c: [f64; 2], ponta: [f64; 2], m: [f64; 2]) -> f64 {
+    let (u, l) = ([ponta[0] - c[0], ponta[1] - c[1]], d2(c, ponta).max(1e-12));
+    ((m[0] - c[0]) * u[1] - (m[1] - c[1]) * u[0]).abs() / l
+}
+
+/// B613: padrão das curvas com os cliques `cl` (o centro, ou o ponto base e a 2ª posição).
+#[allow(clippy::too_many_arguments)]
+fn faz_padrao(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, curvas: &[Id], cl: &[Snap], est: &crate::sketch_padrao_ui::Estado, digitado: &[(&'static str, String, f64)], vars: &HashMap<String, f64>) -> Result<Id, String> {
+    if fenkra_core::sketch_padrao::quantidade(est.n(tool), vars)? < 2 {
+        return Err("o padrão precisa de pelo menos 2 instâncias".into());
+    }
+    let tipo = if tool == Tool::PatCircular {
+        est.circular(point_for(sk, al, cl[0]))
+    } else {
+        if d2(cl[0].uv, cl[1].uv) < 1e-6 {
+            return Err("a 2ª posição precisa ficar longe do ponto base".into());
+        }
+        est.linear(cl[0].uv, cl[1].uv, digitado)
+    };
+    sk.add_padrao(al, tipo, curvas, est.n(tool), vars)
+}
+
 /// Canto novo juntado ao ponto existente (ou à origem) em que o clique caiu.
 fn junta_canto(sk: &mut SketchData, al: &mut impl FnMut() -> Id, canto: Id, s: Snap) {
     if let Some(q) = s.point {
@@ -1631,8 +1721,10 @@ fn points_of(sk: &SketchData, curves: &[Id]) -> Vec<Id> {
 
 /// Mover (devolve os pontos a prender no solver) ou copiar as curvas pelo vetor `d`.
 fn shift_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id], d: [f64; 2], copy: bool) -> Vec<Id> {
-    let pts = points_of(sk, curves);
     if !copy {
+        // a cópia de padrão dá lugar ao original, e a elipse leva os eixos
+        let mut pts: Vec<Id> = sk.o_que_move(curves).1.into_iter().collect();
+        pts.sort();
         for p in &pts {
             if let Some(pp) = sk.point_mut(*p) {
                 if !pp.fixed {
@@ -1643,6 +1735,8 @@ fn shift_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
         }
         return pts;
     }
+    let curves = &sk.com_eixos_da_elipse(curves);
+    let pts = points_of(sk, curves);
     let map: HashMap<Id, Id> = pts
         .iter()
         .map(|p| {
@@ -1652,6 +1746,7 @@ fn shift_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
         .collect();
     let mut map = map;
     map.extend(clone_curves(sk, al, curves, &map, false));
+    sk.copiar_elipses(&map);
     sk.copiar_restricoes(al, &map);
     vec![]
 }
@@ -1671,7 +1766,8 @@ fn clone_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
                 Curve::Point { p } => Curve::Point { p: m(p) },
                 Curve::Spline { ref pts } => Curve::Spline { pts: pts.iter().map(|x| m(*x)).collect() },
                 // o eixo da elipse é um vetor, que os pontos não levam: espelhar pede a origem dela
-                Curve::Ellipse { .. } if flip => continue,
+                // (a desenhada no sketch tem os eixos como linhas, e a forma sai deles)
+                Curve::Ellipse { .. } if flip && !sk.e_elipse_propria(*c) => continue,
                 Curve::Ellipse { c, s, e, major, minor, t0, t1 } => Curve::Ellipse { c: m(c), s: m(s), e: m(e), major, minor, t0, t1 },
             };
             copias.insert(*c, sk.add_curve(al, g, cv.construction));
@@ -1691,6 +1787,7 @@ fn mirror_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id]
         let f = [pa[0] + dd[0] * t, pa[1] + dd[1] * t];
         [2. * f[0] - q[0], 2. * f[1] - q[1]]
     };
+    let curves = &sk.com_eixos_da_elipse(curves);
     let pts = points_of(sk, curves);
     let map: HashMap<Id, Id> = pts
         .iter()
@@ -1699,7 +1796,8 @@ fn mirror_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id]
             (*p, sk.add_point(al, q[0], q[1]))
         })
         .collect();
-    clone_curves(sk, al, curves, &map, true);
+    let copias = clone_curves(sk, al, curves, &map, true);
+    sk.copiar_elipses(&copias);
     for (p, q) in &map {
         sk.add_constraint(al, Kind::Symmetric(*p, *q, axis));
     }
@@ -1793,6 +1891,10 @@ fn measures(tool: Tool, c: &[[f64; 2]], m: [f64; 2]) -> Vec<Measure> {
     match (tool, c.len()) {
         (Tool::Line | Tool::Slot | Tool::Arc3, 1) => vec![len("comprimento"), dir()],
         (Tool::Move | Tool::Copy, 1) => vec![len("distância"), dir()],
+        (Tool::PatLinear, 1) => vec![len("espaçamento"), dir()],
+        (Tool::Rotate, 1) => vec![Measure { label: "giro", ..dir() }],
+        (Tool::Ellipse, 1) => vec![Measure { label: "eixo maior", angle: false, value: 2. * d2(c[0], m), at: mid(c[0], m) }, dir()],
+        (Tool::Ellipse, 2) => vec![Measure { label: "eixo menor", angle: false, value: 2. * semi_da_elipse(c[0], c[1], m), at: m }],
         (Tool::Rect, 1) => vec![
             Measure { label: "largura", angle: false, value: (m[0] - c[0][0]).abs(), at: [(m[0] + c[0][0]) / 2., m[1]] },
             Measure { label: "altura", angle: false, value: (m[1] - c[0][1]).abs(), at: [m[0], (m[1] + c[0][1]) / 2.] },
@@ -1843,7 +1945,20 @@ fn lock_cursor(tool: Tool, c: &[[f64; 2]], m: [f64; 2], locks: &[Option<f64>]) -
     };
     let side = |d: f64| if d < 0. { -1. } else { 1. };
     match (tool, c.len()) {
-        (Tool::Line | Tool::Slot | Tool::Arc3 | Tool::Move | Tool::Copy | Tool::Polygon | Tool::Rect3 | Tool::Parallelogram, 1) => polar(c[0], lock(0), lock(1)),
+        (Tool::Rotate, 1) => {
+            let Some(a) = lock(0) else { return m };
+            // o raio só serve para a direção: longe de zero, para ela não se perder
+            polar(c[0], Some(d2(c[0], m).max(1.)), Some(a))
+        }
+        (Tool::Ellipse, 1) => polar(c[0], lock(0).map(|a| a / 2.), lock(1)),
+        (Tool::Ellipse, 2) => {
+            let Some(b) = lock(0).map(f64::abs) else { return m };
+            let (u, l) = ([c[1][0] - c[0][0], c[1][1] - c[0][1]], d2(c[0], c[1]).max(1e-9));
+            let n = [-u[1] / l, u[0] / l];
+            let h = side((m[0] - c[0][0]) * n[0] + (m[1] - c[0][1]) * n[1]) * b / 2.;
+            [c[0][0] + n[0] * h, c[0][1] + n[1] * h]
+        }
+        (Tool::PatLinear | Tool::Line | Tool::Slot | Tool::Arc3 | Tool::Move | Tool::Copy | Tool::Polygon | Tool::Rect3 | Tool::Parallelogram, 1) => polar(c[0], lock(0), lock(1)),
         (Tool::Rect3, 2) => {
             let Some(h) = lock(0).map(f64::abs) else { return m };
             let (u, l) = ([c[1][0] - c[0][0], c[1][1] - c[0][1]], d2(c[0], c[1]).max(1e-9));
@@ -1990,6 +2105,13 @@ fn dims_from_fields(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool
                 wanted.extend(text("raio").map(|t| Kind::Radius(r, t)));
             }
         }
+        Tool::Ellipse => {
+            if let Some(x) = made.iter().find_map(|c| sk.elipse_de(*c)) {
+                wanted.extend(text("eixo maior").map(|t| Kind::Length(x.maior, t)));
+                wanted.extend(find("ângulo").map(|t| Kind::LineAngle(x.maior, t.1.clone())));
+                wanted.extend(text("eixo menor").map(|t| Kind::Length(x.menor, t)));
+            }
+        }
         // o último círculo é o que comanda: no circunscrito há o dos vértices antes dele
         Tool::Polygon => {
             if let Some(&r) = rounds.last() {
@@ -2059,18 +2181,25 @@ fn draw_fields(painter: &egui::Painter, at: Pos2, entry: &ValueEntry, fields: &[
 /// Com o campo vazio, + e - trocam os lados do polígono em vez de abrir a expressão.
 fn lados_pelo_teclado(keys: Vec<EntryKey>, digitando: bool, lados: &mut usize) -> Vec<EntryKey> {
     use fenkra_core::sketch::{POLIGONO_LADOS_MAX, POLIGONO_LADOS_MIN};
+    let (resto, d) = conta_pelo_teclado(keys, digitando);
+    *lados = (*lados as i64 + d).clamp(POLIGONO_LADOS_MIN as i64, POLIGONO_LADOS_MAX as i64) as usize;
+    resto
+}
+
+/// Separa as teclas + e - (enquanto nenhum campo está aberto) das que são do campo de valor.
+fn conta_pelo_teclado(keys: Vec<EntryKey>, digitando: bool) -> (Vec<EntryKey>, i64) {
     if digitando {
-        return keys;
+        return (keys, 0);
     }
-    let mut resto = vec![];
+    let (mut resto, mut d) = (vec![], 0);
     for k in keys {
         match k {
-            EntryKey::Char('+' | '=') if resto.is_empty() => *lados = (*lados + 1).min(POLIGONO_LADOS_MAX),
-            EntryKey::Char('-') if resto.is_empty() => *lados = lados.saturating_sub(1).max(POLIGONO_LADOS_MIN),
+            EntryKey::Char('+' | '=') if resto.is_empty() => d += 1,
+            EntryKey::Char('-') if resto.is_empty() => d -= 1,
             _ => resto.push(k),
         }
     }
-    resto
+    (resto, d)
 }
 
 /// Dica junto ao cursor das ferramentas de forma.
@@ -2091,6 +2220,7 @@ pub(crate) fn shape_hint(tool: Tool, clicks: usize) -> &'static str {
         (Tool::CircleTan3, n) => ["1º elemento", "2º elemento", "3º elemento"][n.min(2)],
         (Tool::Arc3, n) => ["início", "fim", "ponto do arco"][n.min(2)],
         (Tool::Slot, n) => ["1º centro", "2º centro", "borda: define a largura"][n.min(2)],
+        (Tool::Ellipse, n) => ["centro", "ponta do 1º eixo", "abertura do 2º eixo"][n.min(2)],
         (Tool::Point, _) => "clique para criar o ponto",
         _ => "",
     }
@@ -2104,6 +2234,16 @@ pub(crate) fn edit_hint(tool: Tool, no_curves: bool, nothing_selected: bool, cli
         (Tool::Move | Tool::Copy, false, 0) => "ponto base",
         (Tool::Move, false, _) => "destino",
         (Tool::Copy, false, _) => "destino; cada clique faz uma cópia, Esc encerra",
+        (Tool::Rotate, true, _) => "clique nas curvas a girar",
+        (Tool::Rotate, false, 0) => "centro do giro",
+        (Tool::Rotate, false, _) => "nova direção, ou digite o ângulo",
+        (Tool::Scale, true, _) => "clique nas curvas a escalar",
+        (Tool::Scale, false, 0) => "ponto que fica parado",
+        (Tool::Scale, false, _) => "novo tamanho, ou digite o fator",
+        (Tool::PatLinear | Tool::PatCircular, true, _) => "clique nas curvas a repetir",
+        (Tool::PatLinear, false, 0) => "ponto base; + e - mudam a quantidade",
+        (Tool::PatLinear, false, _) => "posição da 2ª instância; + e - mudam a quantidade",
+        (Tool::PatCircular, false, _) => "centro do giro; + e - mudam a quantidade",
         (Tool::Mirror, true, _) => "selecione as curvas a espelhar",
         (Tool::Mirror, false, _) => "clique na linha de simetria",
         (Tool::Offset, _, _) if nothing_selected => "clique na curva; duplo clique pega a cadeia",
@@ -2273,6 +2413,7 @@ fn glyph(k: &Kind) -> &'static str {
         Kind::Horizontal(_) | Kind::HorizontalPts(..) => "H",
         Kind::Vertical(_) | Kind::VerticalPts(..) => "V",
         Kind::Parallel(..) => "∥",
+        Kind::Colinear(..) => "C",
         Kind::Perpendicular(..) => "⊥",
         Kind::Equal(..) => "=",
         Kind::Tangent(..) => "T",
@@ -2542,7 +2683,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     };
     for c in &sk.constraints {
         let bad = failing.contains(&c.id);
-        let sel = edit.sel.contains(&Ent::Cs(c.id));
+        let sel = edit.sel.contains(&Ent::Cs(c.id)) || edit.conflito.as_ref().is_some_and(|k| k.sob == Some(c.id));
         // oculto, não entra em `hits`: sem desenho e sem clique
         if !(if c.kind.is_dimension() { exibir.cotas } else { exibir.restricoes }) {
             continue;
@@ -2738,7 +2879,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     }
 
     // ---------- inferência: enquanto se desenha, sem apoio mais forte, o cursor procura alinhamentos
-    let desenha = matches!(tool, Tool::Line | Tool::Rect | Tool::RectCenter | Tool::Rect3 | Tool::Parallelogram | Tool::Circle | Tool::Circle3 | Tool::CircleTan3 | Tool::Arc3 | Tool::ArcCenter | Tool::Slot | Tool::Polygon | Tool::Point | Tool::Spline);
+    let desenha = matches!(tool, Tool::Line | Tool::Rect | Tool::RectCenter | Tool::Rect3 | Tool::Parallelogram | Tool::Circle | Tool::Circle3 | Tool::CircleTan3 | Tool::Ellipse | Tool::Arc3 | Tool::ArcCenter | Tool::Slot | Tool::Polygon | Tool::Point | Tool::Spline);
     let mut direcao_inferida = None;
     // B548: H ou V apertado no meio da linha: o cursor vai para o eixo que passa pela última ponta,
     // mesmo sobre outro elemento ou com Ctrl (o pedido explícito vence o encaixe)
@@ -2770,7 +2911,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     }
 
     // glifo do snap, antes do clique e também ao arrastar com Selecionar; corpo de curva não usa snap
-    if let (Some(s), true) = (cur_snap, desenha || matches!(tool, Tool::Move | Tool::Copy) || edit.drag.as_ref().is_some_and(|d| d.corpo.is_none())) {
+    if let (Some(s), true) = (cur_snap, desenha || matches!(tool, Tool::Move | Tool::Copy | Tool::Rotate | Tool::Scale | Tool::PatLinear | Tool::PatCircular) || edit.drag.as_ref().is_some_and(|d| d.corpo.is_none())) {
         crate::sketch_snap::desenha_glifo(&painter, v.to_screen(s.uv), s.tipo, SEL);
     }
 
@@ -2880,6 +3021,11 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         }
     }
 
+    // ---------- B613: quantidade dos padrões, clicável sobre o desenho
+    if !sk.padroes.is_empty() {
+        handle_busy |= crate::sketch_padrao_ui::etiquetas(ui, &painter, &|q| v.to_screen(q), &mut sk, &mut edit.padrao, &mut edit.sel, &vars);
+    }
+
     let mut primary_click = resp.clicked_by(egui::PointerButton::Primary) && !handle_busy && !escolheu;
     let secondary_click = resp.clicked_by(egui::PointerButton::Secondary);
     // clique fora do menu rápido só o fecha
@@ -2907,7 +3053,15 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         }
         _ => None,
     };
+    // o fator 1 é o cursor à distância do ponto mais afastado do centro
+    let raio_da_escala = match (tool, stage.as_slice()) {
+        (Tool::Scale, [c]) => Some((*c, sk.raio_da_selecao(&edit.sel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect::<Vec<_>>(), *c))).filter(|x| x.1 > 1e-9),
+        _ => None,
+    };
     let fields_at = |uv: [f64; 2], sk: &SketchData| -> Vec<Measure> {
+        if let Some((c, raio)) = raio_da_escala {
+            return vec![Measure { label: "fator", angle: false, value: d2(c, uv) / raio, at: uv }];
+        }
         match offset_of {
             Some(c) => offset_field(sk, c, uv).map(|value| Measure { label: "distância", angle: false, value, at: uv }).into_iter().collect(),
             None => measures(tool, &stage, uv),
@@ -2917,6 +3071,10 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     let mut confirm = false;
     if n_fields == 0 {
         edit.entry = ValueEntry::default();
+        // sem campo de valor à espera, + e - são da quantidade
+        if crate::sketch_padrao_ui::e_padrao(tool) && !edit.keyboard_busy && edit.padrao.aberto.is_none() {
+            edit.padrao.teclas(ui, tool);
+        }
     } else if edit.dim_edit.is_none() && !edit.keyboard_busy {
         let keys: Vec<EntryKey> = ui.input(|i| {
             i.events
@@ -2930,7 +3088,15 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 })
                 .collect()
         });
-        let keys = if tool == Tool::Polygon { lados_pelo_teclado(keys, edit.entry.typing(), &mut edit.polygon_sides) } else { keys };
+        let keys = match tool {
+            Tool::Polygon => lados_pelo_teclado(keys, edit.entry.typing(), &mut edit.polygon_sides),
+            Tool::PatLinear => {
+                let (resto, d) = conta_pelo_teclado(keys, edit.entry.typing());
+                edit.padrao.soma(tool, d);
+                resto
+            }
+            _ => keys,
+        };
         for k in keys {
             confirm |= edit.entry.key(k, n_fields, &vars).1;
             if matches!(k, EntryKey::Tab { .. }) {
@@ -2953,6 +3119,12 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         if locks.iter().any(Option::is_some) {
             at = match (offset_of, locks[0]) {
                 (Some(c), Some(d)) => offset_lock(&sk, c, m, d),
+                (_, Some(k)) if raio_da_escala.is_some() => {
+                    let (c, raio) = raio_da_escala.unwrap_or_default();
+                    let l = d2(c, m);
+                    let dir = if l > 1e-9 { [(m[0] - c[0]) / l, (m[1] - c[1]) / l] } else { [1., 0.] };
+                    [c[0] + dir[0] * raio * k.abs(), c[1] + dir[1] * raio * k.abs()]
+                }
                 _ => lock_cursor(tool, &stage, m, &locks),
             };
             cur_snap = Some(Snap::livre(at));
@@ -2993,6 +3165,11 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     Some(Ent::Cv(c)) => match sk.curve(c).map(|c| c.geom.clone()) {
                         Some(Curve::Line { a, b }) => edit.drag = Some(Drag { pts: vec![(a, sk.pos(a)), (b, sk.pos(b))], start, circle: None, corpo: None }),
                         Some(Curve::Circle { .. }) => edit.drag = Some(Drag { pts: vec![], start, circle: Some(c), corpo: None }),
+                        // a elipse anda inteira: o tamanho é das pontas dos eixos
+                        Some(Curve::Ellipse { .. }) if sk.e_elipse_propria(sk.original_de(c)) => {
+                            let pts = sk.o_que_move(&[c]).1.into_iter().map(|p| (p, sk.pos(p))).collect();
+                            edit.drag = Some(Drag { pts, start, circle: None, corpo: None });
+                        }
                         Some(Curve::Arc { .. }) => edit.drag = Some(Drag { pts: vec![], start, circle: None, corpo: Some(Corpo::Arco(c)) }),
                         Some(Curve::Spline { .. }) => edit.drag = Some(Drag { pts: vec![], start, circle: None, corpo: Some(Corpo::Spline(c, sk.spline_param(c, start))) }),
                         _ => {}
@@ -3034,11 +3211,13 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                 }
                 if let Some(cid) = d.circle {
+                    // puxar a borda de uma cópia muda o raio do original, e com ele o de todas
+                    let dono = sk.original_de(cid);
                     let ctr = match sk.curve(cid).map(|c| &c.geom) {
                         Some(Curve::Circle { c, .. }) => sk.pos(*c),
                         _ => [0., 0.],
                     };
-                    if let Some(fenkra_core::sketch::SkCurve { geom: Curve::Circle { r, .. }, .. }) = sk.curves.iter_mut().find(|c| c.id == cid) {
+                    if let Some(fenkra_core::sketch::SkCurve { geom: Curve::Circle { r, .. }, .. }) = sk.curves.iter_mut().find(|c| c.id == dono) {
                         *r = d2(uv, ctr).max(1e-3);
                     }
                 }
@@ -3208,7 +3387,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
         }
 
-        Tool::Rect | Tool::RectCenter | Tool::Rect3 | Tool::Parallelogram | Tool::Circle | Tool::Circle3 | Tool::CircleTan3 | Tool::Arc3 | Tool::ArcCenter | Tool::Slot | Tool::Polygon | Tool::Point => {
+        Tool::Rect | Tool::RectCenter | Tool::Rect3 | Tool::Parallelogram | Tool::Circle | Tool::Circle3 | Tool::CircleTan3 | Tool::Ellipse | Tool::Arc3 | Tool::ArcCenter | Tool::Slot | Tool::Polygon | Tool::Point => {
             if primary_click {
                 if let Some(s) = cur_snap {
                     edit.clicks.push(s);
@@ -3295,6 +3474,15 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 }
             }
             let mut recusa: Option<&'static str> = None;
+            if over.is_some_and(|c| sk.e_copia(c)) {
+                // cortar uma cópia a deixaria diferente do original que ela segue
+                recusa = Some(fenkra_core::sketch_transforma::COPIA);
+                over = None;
+                if primary_click {
+                    toast = Some((fenkra_core::sketch_transforma::COPIA.to_string(), true));
+                    primary_click = false;
+                }
+            }
             if let (Some(c), Some(uv)) = (over, cursor_uv) {
                 if modo == Tool::Trim {
                     if let Some(plano) = rl::plano_aparar(&sk, c, uv) {
@@ -3539,6 +3727,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                     let mestre = edit.mestre_canto(&sk, chamfer);
                     match over.zip(cursor_uv).and_then(|(e, uv)| Some((e, uv, ca::corner_of(&sk, e, uv)?))) {
+                        Some((_, _, Ok(p))) if lines_at(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
                         Some((e, uv, Ok(p))) => {
                             let pedido = ca::Pedido { primeira: ca::primeira_linha(&sk, e, p, uv), ..pedido };
                             let mut g = sk.clone();
@@ -3578,6 +3767,87 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 };
                 let texto = if refusal.is_some() { tr(hint).to_string() } else { crate::sketch_fluxo::dica(tool, edit.indice_passo(), Some(hint), edit.em_passo(), !edit.sel.is_empty()) };
                 painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), col);
+            }
+        }
+
+        // B613: girar, escalar e padrões partem da seleção, como mover e copiar
+        Tool::Rotate | Tool::Scale | Tool::PatLinear | Tool::PatCircular => {
+            let sel_curves: Vec<Id> = edit.sel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect();
+            if sel_curves.is_empty() {
+                if let (true, Some(Ent::Cv(c))) = (primary_click, hover.and_then(|p| pick(p, &sk, &edit.hits))) {
+                    edit.sel.push(Ent::Cv(c));
+                }
+            } else {
+                if let (true, Some(sn)) = (primary_click, cur_snap) {
+                    edit.clicks.push(sn);
+                }
+                let pronto = edit.clicks.len() >= tool.clicks_needed();
+                let mut cl = edit.clicks.clone();
+                if !pronto {
+                    cl.extend(cur_snap);
+                }
+                if cl.len() >= tool.clicks_needed() {
+                    let digitado = !edit.typed.is_empty() || edit.entry.active();
+                    let transforma = |sk: &mut SketchData| -> Result<usize, String> {
+                        let (c, m) = (cl[0].uv, cl[1].uv);
+                        // pelo mouse, valor redondo; digitado, o valor exato
+                        let redondo = |v: f64, casas: f64| if digitado { v } else { (v * casas).round() / casas };
+                        let r = if tool == Tool::Rotate {
+                            sk.girar(&sel_curves, c, redondo((m[1] - c[1]).atan2(m[0] - c[0]).to_degrees(), 100.), &vars)
+                        } else {
+                            let raio = sk.raio_da_selecao(&sel_curves, c);
+                            sk.escalar(&sel_curves, c, redondo(d2(c, m) / raio.max(1e-9), 1000.), &vars)
+                        };
+                        r.map(|t| t.retiradas).map_err(str::to_string)
+                    };
+                    if pronto {
+                        edit.clicks.clear();
+                        if crate::sketch_padrao_ui::e_padrao(tool) {
+                            match faz_padrao(&mut sk, &mut al, tool, &sel_curves, &cl, &edit.padrao, &edit.typed, &vars) {
+                                Ok(id) => {
+                                    // a quantidade abre para digitar, como a cota de um filete novo
+                                    edit.padrao.aberto = Some((id, edit.padrao.n(tool).to_string()));
+                                    edit.report = sk.solve(&vars, &[]);
+                                }
+                                Err(m) => toast = Some((m, true)),
+                            }
+                        } else {
+                            let mut g = sk.clone();
+                            match transforma(&mut g) {
+                                Ok(fora) => {
+                                    sk = g;
+                                    edit.report = sk.solve(&vars, &[]);
+                                    if fora > 0 {
+                                        toast = Some((format!("{fora} {}", tr("restrição(ões) com o resto do desenho deixaram de valer e saíram")), false));
+                                    }
+                                }
+                                Err(m) => toast = Some((m, true)),
+                            }
+                        }
+                    } else {
+                        let mut g = sk.clone();
+                        let feito = if crate::sketch_padrao_ui::e_padrao(tool) {
+                            let previo: Vec<(&'static str, String, f64)> = vec![];
+                            faz_padrao(&mut g, &mut ghost_ids(), tool, &sel_curves, &cl, &edit.padrao, &previo, &vars).is_ok()
+                        } else {
+                            transforma(&mut g).is_ok()
+                        };
+                        if feito {
+                            draw_ghost(&painter, &v, &sk, &g);
+                        }
+                        if crate::sketch_padrao_ui::e_padrao(tool) {
+                            draw_tag(&painter, v.to_screen(cl[0].uv) + egui::vec2(0., -18.), format!("{}×", edit.padrao.n(tool)), dark);
+                        }
+                    }
+                }
+            }
+            if secondary_click {
+                edit.clicks.clear();
+                edit.sel.clear();
+            }
+            if let Some(h) = hover {
+                let texto = edit_hint(tool, sel_curves.is_empty(), edit.sel.is_empty(), edit.clicks.len());
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), crate::sketch_fluxo::dica(tool, edit.indice_passo(), Some(texto), edit.em_passo(), !edit.sel.is_empty()), FREE);
             }
         }
 
@@ -3624,9 +3894,8 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                             if let (Some(a), Some(c)) = (anchor, sk.constraints.iter_mut().find(|c| c.id == id)) {
                                 c.label = Some([uv[0] - a[0], uv[1] - a[1]]);
                             }
-                            if sk.settle_dimension(id, &vars) {
-                                toast = Some(("a cota sobre-restringe o sketch e ficou como referência".into(), false));
-                            } else {
+                            // a que sobra vira referência, e o cartão de conflito diz por quê (B617)
+                            if !sk.settle_dimension(id, &vars) {
                                 edit.dim_edit = Some((id, String::new(), true));
                             }
                             edit.report = sk.solve(&vars, &[]);
@@ -3853,6 +4122,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                             }
                         }
                     }
+                    if has_cv && item(ui, "sk_dominio", tr("Agrupar como domínio")) {
+                        act = Some(MenuAct::Dominio);
+                    }
                     if ui.add(egui::Button::new(tr("✖  Excluir")).frame(false)).clicked() {
                         act = Some(MenuAct::Delete);
                     }
@@ -3901,6 +4173,12 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 edit.pending = None;
                 edit.sel.clear();
                 edit.report = sk.solve(&vars, &[]);
+            }
+            MenuAct::Dominio => {
+                let curvas: Vec<Id> = msel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect();
+                if let Some(nome) = sk.add_dominio(&mut al, &curvas).and_then(|d| sk.dominio(d)).map(|d| d.nome.clone()) {
+                    toast = Some((format!("{nome}: {}", tr("domínio criado; ele está na árvore, dentro do sketch")), false));
+                }
             }
             MenuAct::Tool(t) => edit.set_tool(t),
             MenuAct::SplInflex => edit.inflex = !edit.inflex,
@@ -3966,6 +4244,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
     // ---------- edição do valor da cota
     let mut close_dim = false;
+    let mut cota_editada: Option<Id> = None;
     if let Some((cid, text, _new)) = &mut edit.dim_edit {
         let pos = edit.hits.iter().find(|(_, e)| *e == Ent::Cs(*cid)).map(|(r, _)| r.center_bottom()).or(hover).unwrap_or(rect.center());
         egui::Area::new(egui::Id::unique("cota_edit")).fixed_pos(pos + egui::vec2(-60., 4.)).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
@@ -3985,6 +4264,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     if !text.trim().is_empty() {
                         if let Some(v) = sk.constraints.iter_mut().find(|x| x.id == *cid).and_then(|x| x.kind.value_mut()) {
                             *v = text.trim().to_string();
+                            cota_editada = Some(*cid);
                         }
                     }
                     close_dim = true;
@@ -4013,6 +4293,43 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             } else {
                 edit.last_fillet = m.or(edit.last_fillet);
             }
+        }
+    }
+
+    // ---------- padrões: a quantidade sobre o desenho, e as cópias de acordo com ela
+    if !sk.padroes.is_empty() {
+        if let Err(m) = sk.sincronizar_padroes(&mut al, &vars) {
+            crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr(&m).to_string(), Some(BAD));
+        } else if sk.curves.len() != original.curves.len() {
+            edit.report = sk.solve(&vars, &[]);
+        }
+    }
+
+    // ---------- B617: a restrição nova não coube
+    let nasceu = sk.constraints.iter().rev().find(|c| !original.constraints.iter().any(|o| o.id == c.id)).map(|c| c.id);
+    let suspeita = match cota_editada {
+        Some(c) if !edit.report.converged => {
+            let antigo = original.constraints.iter().find(|x| x.id == c).and_then(|x| x.kind.clone().value_mut().cloned());
+            Some((c, antigo))
+        }
+        // forma nova, cópia e giro cuidam das próprias restrições
+        _ if sk.curves.len() == original.curves.len() && !matches!(tool, Tool::Rotate | Tool::Scale) && edit.drag.is_none() => nasceu.map(|c| (c, None)),
+        _ => None,
+    };
+    let pedido = std::mem::take(&mut edit.ver_conflito).then(|| edit.report.failing.iter().max().map(|c| (*c, None))).flatten();
+    if let Some((nova, antigo)) = suspeita.or(pedido) {
+        let pos = hover.unwrap_or(rect.center());
+        if let Some(c) = crate::sketch_conflito_ui::Conflito::de(&sk, nova, antigo, &vars, pos) {
+            edit.conflito = Some(c);
+        }
+    }
+    if let Some(mut c) = edit.conflito.take().filter(|c| sk.constraints.iter().any(|k| k.id == c.nova)) {
+        match c.mostrar(ui.ctx(), rect, &sk) {
+            Some(a) => {
+                c.aplicar(&mut sk, a);
+                edit.report = sk.solve(&vars, &[]);
+            }
+            None => edit.conflito = Some(c),
         }
     }
 
@@ -4105,6 +4422,9 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     // estado do sketch: abaixo do comando, porque vale para o desenho todo
     let (txt, col) = status_line(&edit.report);
     ui.label(RichText::new(txt).color(col).strong());
+    if !edit.report.converged && edit.conflito.is_none() && ui.button(tr("Ver o que sobra")).on_hover_text(tr("Mostra quais restrições se contrariam e deixa remover uma delas.")).clicked() {
+        edit.ver_conflito = true;
+    }
     crate::sketch_sombra::painel(ui, &mut edit.exibir, &mut edit.fatiar);
     ui.add_space(4.);
     let mut finish = false;
@@ -4164,15 +4484,8 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                     }
                 }
                 Ent::Cv(c) => {
+                    let kind = crate::sketch_arvore::nome(d, *c);
                     if let Some(cv) = d.curves.iter_mut().find(|x| x.id == *c) {
-                        let kind = match cv.geom {
-                            Curve::Line { .. } => "Linha",
-                            Curve::Circle { .. } => "Círculo",
-                            Curve::Arc { .. } => "Arco",
-                            Curve::Point { .. } => "Ponto",
-                            Curve::Spline { .. } => "Spline",
-                            Curve::Ellipse { .. } => "Elipse",
-                        };
                         ui.horizontal(|ui| {
                             ui.label(RichText::new(kind).strong());
                             ui.checkbox(&mut cv.construction, tr("construção"));
@@ -4182,6 +4495,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                 Ent::Cs(_) => {}
             }
         }
+        // a elipse se cota pelos eixos: as cotas deles também são dela
+        let eixos: Vec<Id> = sel_ids.iter().filter_map(|c| d.elipse_de(*c)).flat_map(|x| [x.maior, x.menor]).collect();
+        let sel_ids: Vec<Id> = sel_ids.into_iter().chain(eixos).collect();
+        crate::sketch_padrao_ui::painel(ui, d, &sel, &vars);
         let related: Vec<usize> = (0..d.constraints.len())
             .filter(|i| {
                 let c = &d.constraints[*i];
@@ -4333,6 +4650,10 @@ impl ValueEntry {
 #[cfg(test)]
 #[path = "sketch_primeiro_clique_testes.rs"]
 mod primeiro_clique_testes;
+
+#[cfg(test)]
+#[path = "sketch_onda1_testes.rs"]
+mod onda1_testes;
 
 #[cfg(test)]
 mod tests {

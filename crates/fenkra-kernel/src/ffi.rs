@@ -373,7 +373,8 @@ pub mod bridge {
         fn ray_hit(s: &Shape, px: f64, py: f64, pz: f64, dx: f64, dy: f64, dz: f64) -> Result<Vec<f64>>;
         fn ray_hits(s: &Shape, px: f64, py: f64, pz: f64, dx: f64, dy: f64, dz: f64) -> Result<Vec<f64>>;
         fn same_face(s: &Shape, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64) -> Result<bool>;
-        fn full_round_t(s: &Shape, mx: f64, my: f64, mz: f64, width: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
+        #[allow(clippy::too_many_arguments)]
+        fn full_round_t(s: &Shape, mx: f64, my: f64, mz: f64, ax: f64, ay: f64, az: f64, cx: f64, cy: f64, cz: f64, width: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         fn face_face_fillet_t(
             s: &Shape, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, r: f64, tags: &[i32], out: &mut Vec<i32>,
         ) -> Result<UniquePtr<Shape>>;

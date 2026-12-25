@@ -813,6 +813,8 @@ pub fn picks_da_arvore(doc: &Document, r: Option<&fenkra_solidos::RecomputeResul
                 .map(|(curve, _, p)| Pick::SkCurve { sketch: id, curve: *curve, at: p[p.len() / 2] })
                 .collect()
         }
+        // B578: o domínio entra como um item só, com o id dele no lugar da curva
+        Sel::Feature(id) => crate::sketch_arvore::pick_do_dominio(doc, r, id).into_iter().collect(),
         _ => vec![],
     }
 }

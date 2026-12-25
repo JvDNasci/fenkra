@@ -52,7 +52,7 @@ pub(crate) fn plane_of(r: &fenkra_solidos::RecomputeResult, p: &PlaneRef) -> Opt
 
 /// Centro do perfil de um sketch e a normal do plano dele.
 pub(crate) fn sketch_center(r: &fenkra_solidos::RecomputeResult, id: Id) -> Option<(Vec3, Vec3)> {
-    let s = r.sketches.iter().find(|s| s.feature == id)?;
+    let s = r.perfil(id)?;
     let n = v3(s.frame.normal);
     let c = if s.lines.is_empty() {
         v3(s.frame.origin)
@@ -457,7 +457,7 @@ pub(crate) fn axis_pos(r: &fenkra_solidos::RecomputeResult, doc: &Document, a: &
 fn revolve_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id) {
     let Some(FeatureKind::Revolve(rv)) = app.open.doc.feature(id).map(|f| f.kind.clone()) else { return };
     let Some(r) = app.result.as_ref() else { return };
-    let Some(sk) = r.sketches.iter().find(|s| s.feature == rv.sketch) else { return };
+    let Some(sk) = r.perfil(rv.sketch) else { return };
     let Some((o, d)) = revolve_axis(app, &rv.axis) else { return };
     let c = if sk.lines.is_empty() { v3(sk.frame.origin) } else { sk.lines.iter().fold(Vec3::ZERO, |a, p| a + Vec3::from(*p)) / sk.lines.len() as f32 };
     arc_handle(app, ui, rect, cam, id, c, (o, d), &rv.angle, rv.symmetric, 0, (1., 360.));

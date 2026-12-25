@@ -67,6 +67,9 @@ pub fn de_um_so(t: Tool) -> bool {
             | Tool::Circle
             | Tool::Circle3
             | Tool::CircleTan3
+            | Tool::Ellipse
+            | Tool::PatLinear
+            | Tool::PatCircular
             | Tool::Arc3
             | Tool::ArcCenter
             | Tool::Slot
@@ -83,9 +86,10 @@ pub fn de_um_so(t: Tool) -> bool {
     )
 }
 
-/// Ferramentas que desenham uma forma (curvas). As outras de [`de_um_so`] criam restrição ou cota.
+/// Ferramentas que desenham uma forma (curvas). As outras de [`de_um_so`] criam restrição, cota ou
+/// cópias (que podem ser só pontos).
 fn desenha_forma(t: Tool) -> bool {
-    de_um_so(t) && !matches!(t, Tool::Dimension | Tool::DimH | Tool::DimV | Tool::DimAngle | Tool::DimRadius | Tool::DimDiameter | Tool::Constr(_))
+    de_um_so(t) && !matches!(t, Tool::PatLinear | Tool::PatCircular | Tool::Dimension | Tool::DimH | Tool::DimV | Tool::DimAngle | Tool::DimRadius | Tool::DimDiameter | Tool::Constr(_))
 }
 
 /// B572: o quadro terminou o elemento da ferramenta? `curvas_novas` são as curvas que nasceram no

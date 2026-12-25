@@ -36,6 +36,7 @@ mod gravar;
 mod gerenciador;
 mod roda_app;
 mod demo_janelas;
+mod demo_o1_solidos;
 mod painel_peca;
 mod demo_pmi;
 mod demo_estrutural;
@@ -1336,7 +1337,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             app.begin_sketch_pending = Some(id);
             app.started = true;
         }
-        app.started |= app.demo_previa.is_some();
+        app.started |= app.demo_previa.is_some() || crate::sketch_demo::sketch_fechado(&app.open.doc);
         app.gravar_preparar();
         app.request_recompute();
         app
@@ -2523,6 +2524,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             _ => false,
         };
         if let Sel::Feature(id) = self.sel {
+            // B578: um domínio escolhido na árvore é o perfil no lugar do sketch
+            if !need_points && d.dominio(id).is_some() {
+                return Some(id);
+            }
             if let Some(f) = d.feature(id) {
                 if ok(f) {
                     return Some(id);
@@ -3161,7 +3166,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     Cmd::HoleTapped => (HoleKind::Simples, m.tap_drill, Some(format!("M6x{}", m.pitch)), "M6 roscado"),
                     _ => (HoleKind::Simples, m.clearance[1], None, "M6 passagem normal"),
                 };
-                Sel::Feature(d.add_feature(FeatureKind::Hole(Hole {
+                let mut furo = Hole {
                     sketch: sk,
                     kind,
                     diameter: diameter.to_string(),
@@ -3170,7 +3175,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     thread_modeled: false,
                     standard: Some(s(std)),
                     points: if sk == Id(0) { pts3 } else { vec![] }, dir: None, reverse: false, tip: None, taper: "0".into(), left_hand: false, extra: Default::default(),
-                })))
+                };
+                // B495: o comando abre com as opções da última vez
+                crate::furo_etapas::opcoes_da_ultima_vez(d, &mut furo, c == Cmd::Hole);
+                Sel::Feature(d.add_feature(FeatureKind::Hole(furo)))
             }
             Cmd::Fillet | Cmd::FilletAll | Cmd::Chamfer | Cmd::ChamferAll | Cmd::FilletVar | Cmd::ChamferTwoDist | Cmd::ChamferDistAngle => {
                 let all = matches!(c, Cmd::FilletAll | Cmd::ChamferAll);
@@ -5962,17 +5970,17 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         // entradas do comando (sketch, pontos, curvas, superfícies) como subitens
         // B557: o gerador, quando o recurso está dentro dele, já é o pai na árvore: não repete aqui
         let pai = doc.pai_na_arvore(f.id);
-        let inputs: Vec<Id> = if is_sketch { vec![] } else { Document::refs_of(&f.kind).into_iter().filter(|x| Some(*x) != pai && (doc.reference(*x).is_some() || doc.feature(*x).is_some_and(|g| matches!(g.kind, FeatureKind::Sketch(_))))).collect() };
+        let inputs: Vec<Id> = if is_sketch { vec![] } else { doc.refs_com_donos(&f.kind).into_iter().filter(|x| Some(*x) != pai && (doc.reference(*x).is_some() || doc.feature(*x).is_some_and(|g| matches!(g.kind, FeatureKind::Sketch(_))))).collect() };
         let filhos = doc.filhos_na_arvore(f.id);
         let coletor = crate::st_coletor_ui::coletor(doc, f.id);
         let open_key = ui.make_persistent_id(("entradas", f.id.0));
-        let mut open: bool = ui.ctx().data(|m| m.get_temp(open_key)).unwrap_or(coletor || !filhos.is_empty());
+        let mut open: bool = ui.ctx().data(|m| m.get_temp(open_key)).unwrap_or(coletor || !filhos.is_empty() || (is_sketch && crate::sketch_demo::sketch_fechado(doc)));
         crate::tree_ui::marca(ui);
         let mut tronco = 0.;
         let resp = ui
             .horizontal(|ui| {
-                if coletor || !inputs.is_empty() || !filhos.is_empty() {
-                    let dica = if filhos.is_empty() { tr("entradas do comando") } else { tr("recursos gerados e entradas (arraste um recurso para o nó do corpo para tirá-lo daqui, ou para esta linha para pô-lo de volta)") };
+                if coletor || !inputs.is_empty() || !filhos.is_empty() || crate::sketch_arvore::tem(f) {
+                    let dica = if is_sketch && filhos.is_empty() { tr("geometrias, restrições e domínios do sketch") } else if filhos.is_empty() { tr("entradas do comando") } else { tr("recursos gerados e entradas (arraste um recurso para o nó do corpo para tirá-lo daqui, ou para esta linha para pô-lo de volta)") };
                     let c = crate::tree_ui::caixa(ui, open).on_hover_text(dica);
                     tronco = c.rect.center().x;
                     if c.clicked() {
@@ -6120,6 +6128,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         if open {
             crate::tree_ui::sublista(ui, tronco, |ui| {
                 crate::st_coletor_ui::nos(self, ui, doc, f.id, actions);
+                crate::sketch_arvore::nos(self, ui, f, new_sel, actions);
                 for x in &inputs {
                     let name = doc.name_of(*x);
                     crate::tree_ui::marca(ui);
@@ -6185,6 +6194,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             },
             TreeAction::SolturaRecusada(m) => self.toast(m, true),
             TreeAction::Coletor(a) => self.acao_coletor(a),
+            TreeAction::NoSketch(a) => self.acao_no_sketch(a),
             TreeAction::Move(id, to) => {
                 // contêiner ordenado continua em bloco (B59)
                 if let Err(e) = d.reordenar_comando(id, to) {
@@ -6882,6 +6892,15 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Some(Sel::Feature(f)) if f != id => match self.doc().feature(f).map(|x| &x.kind) {
                 Some(FeatureKind::Sketch(_)) => sketch = Some(f),
                 Some(k) if crate::feat_ui::is_shape(k) => shape = Some(f),
+                // B578: domínio: perfil onde se espera sketch, guia onde se espera curva
+                None if self.doc().dominio(f).is_some() => {
+                    let espera_perfil = crate::contrato::spec_do(&self.open.doc, id).is_some_and(|s| s.entradas.iter().any(|e| e.vazio() && e.tipo == crate::contrato::TipoEntrada::Sketch));
+                    if espera_perfil {
+                        sketch = Some(f);
+                    } else {
+                        seed.curves.push(CurveRef::SketchCurve { sketch: self.doc().sketch_dono(f), curve: f });
+                    }
+                }
                 _ => {}
             },
             _ => return false,
@@ -8033,7 +8052,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let combine_cmd = self.session.as_ref().map(|x| x.id).filter(|id| self.open.doc.feature(*id).is_some_and(|f| crate::entradas::escolhe_corpos(&f.kind)));
                 // corte por região aberto: clicar num pedaço troca entre ficar e sair (B277)
                 let regiao = self.session.as_ref().map(|x| x.id).zip(resp.hover_pos()).and_then(|(id, h)| crate::sup3d::regiao_sob(r, id, &cam, rect, h).map(|i| (id, i)));
-                if regiao.is_some() {
+                // B493: extrusão aberta: clicar numa região do esboço a marca ou desmarca
+                let regiao_ex = resp.hover_pos().and_then(|h| crate::regioes_ui::regiao_sob(self, &cam, rect, h));
+                if regiao.is_some() || regiao_ex.is_some() {
                     ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
                 }
                 // B520: pincel de aparência; o clique escolhe a origem e depois cada destino
@@ -8048,6 +8069,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     }
                 } else if let (Some((rid, i)), true) = (regiao, resp.clicked_by(egui::PointerButton::Primary)) {
                     crate::sup3d::alternar_regiao(&mut self.open.doc, r, rid, i);
+                } else if let (Some((rid, i)), true) = (regiao_ex, resp.clicked_by(egui::PointerButton::Primary)) {
+                    if let Some(r) = self.result.as_ref() {
+                        crate::regioes_ui::clicar(&mut self.open.doc, r, rid, i);
+                    }
                 } else if let (Some(Some(sid)), true, Some(crate::picking::Pick::Face { body, face, .. })) = (
                     self.session.as_ref().map(|x| x.id).map(|id| self.open.doc.feature(id).filter(|f| matches!(f.kind, FeatureKind::SmFlangeLoop(_) | FeatureKind::SmFlange(_) | FeatureKind::SmCurveFlange(_))).map(|f| f.id)),
                     resp.clicked_by(egui::PointerButton::Primary),
@@ -8323,6 +8348,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     crate::asm_ui::gizmo(self, ui, rect, &cam);
                 } else {
                     crate::st_coletor_ui::realce(self, ui, rect, &cam);
+                    crate::regioes_ui::overlay(self, ui, rect, &cam);
                     crate::handles::overlay(self, ui, rect, cam);
                 }
             }
@@ -8719,6 +8745,8 @@ pub(crate) enum TreeAction {
     Soltar(Id, crate::arvore_soltura_ui::Alvo),
     /// B490: destacar, soltar, incorporar e multiedição de membros
     Coletor(crate::st_coletor_ui::Acao),
+    /// B578: item da subárvore do sketch
+    NoSketch(crate::sketch_arvore::Acao),
     /// B446: soltura recusada; o texto é o motivo, já traduzido
     SolturaRecusada(String),
     ObjetoTrabalho(Id),
@@ -9659,6 +9687,11 @@ impl eframe::App for App {
                 self.open.doc = before;
                 self.toast(msg, true);
             } else {
+                // B613: a quantidade do padrão por parâmetro mudou: as cópias ganham lugar no desenho
+                if self.sketch.is_none() {
+                    let v = self.open.doc.eval_params().unwrap_or_default();
+                    self.open.doc.sincronizar_padroes(&v);
+                }
                 let now = ctx.input(|i| i.time);
                 if now - self.last_edit > 0.8 {
                     let depois = self.open.doc.clone();
