@@ -54,4 +54,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Abre as instruções de montagem neste passo.", "Opens the assembly instructions at this step."),
     ("Criar passos…", "Create steps…"),
     ("Passos com peças, vista, texto e explosão. A lista de peças de cada passo é calculada, o programa avisa do que ficou de fora e o resultado sai numa página para imprimir.", "Steps with parts, view, text and exploded view. The parts list of each step is calculated, the program warns about what was left out and the result is a page to print."),
+    ("PDF e imagens…", "PDF and images…"),
+    ("Um PDF vetorial com uma folha A4 por passo e, ao lado dele, um PNG por passo. Exemplo: caixa.pdf e caixa_passo_01.png.", "A vector PDF with one A4 sheet per step and, next to it, one PNG per step. Example: box.pdf and box_passo_01.png."),
 ];

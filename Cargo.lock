@@ -1539,6 +1539,7 @@ dependencies = [
  "blake3",
  "fenkra-core",
  "fenkra-desenho",
+ "fenkra-dxf",
  "fenkra-kernel",
  "fenkra-malha",
  "fenkra-montagem",

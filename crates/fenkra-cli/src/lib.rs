@@ -15,6 +15,7 @@ pub mod ajuda;
 pub mod checador;
 mod desenho;
 mod exportar;
+mod fabrica;
 pub mod filho;
 pub mod pasta;
 mod registro;

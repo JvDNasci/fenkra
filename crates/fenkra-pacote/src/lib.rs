@@ -11,6 +11,7 @@
 
 mod analise;
 pub mod cliente;
+pub mod fabrica;
 pub mod liberacao;
 pub mod miniatura;
 mod folhas;

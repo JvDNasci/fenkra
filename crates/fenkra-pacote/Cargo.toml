@@ -19,3 +19,6 @@ fenkra-project = { path = "../fenkra-project" }
 blake3 = "1"
 # figuras das instruções de montagem (B124)
 image = { version = "0.25", default-features = false, features = ["png"] }
+
+[dev-dependencies]
+fenkra-dxf = { path = "../fenkra-dxf" }

@@ -235,6 +235,7 @@ def desenhos():
     ic("salvar", B="M8 8h25l7 7v25H8z", R="M16 8v10h14V8M14 40V26h20v14")
     ic("importar_arquivo", B=CUBO(24, 20, 12, 6, 10), R="M24 5v12M18 11l6 6 6-6")
     ic("exportar_arquivo", B=CUBO(19, 19, 12, 6, 11), R=S(27, 21, 42, 6, 8))
+    ic("pacote_fabrica", B="M6 42V22l11 7v-7l11 7v-7l11 7V8h3v34z", R="M12 6v10M7 12l5 5 5-5M14 36h5M25 36h5")
     ic("conversao_lote", B=Q(6, 6, 18, 24) + "M12 30v8h18V34", R="M30 18h12M37 13l5 5-5 5")
     ic("formatos_suportados", B=Q(6, 8, 36, 32) + "M6 19h36M6 30h36M19 8v32", R=CHECK(30, 24, 4))
     ic("liberar_revisao", B=Q(8, 6, 24, 34), R=CADEADO(34, 34))
@@ -566,7 +567,7 @@ SO_INTERFACE |= {"pl_regra"}
 SO_INTERFACE |= {"pl_boss", "pl_snap", "pl_grelha", "pl_lip", "pl_ranhura"}
 SO_INTERFACE |= {"custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "pmi_captura", "pmi_captura_modelo"}
 SO_INTERFACE |= {"asm_conjunto", "asm_fileira", "asm_regras_cor"}
-SO_INTERFACE |= {"verificar"}
+SO_INTERFACE |= {"verificar", "pacote_fabrica"}
 SO_INTERFACE |= {"origem"}  # B526
 SO_INTERFACE |= {"render"}  # B157
 

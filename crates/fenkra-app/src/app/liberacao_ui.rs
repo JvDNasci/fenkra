@@ -22,6 +22,14 @@ pub(super) struct LiberacaoUi {
     opcoes: Option<OpcoesLiberacao>,
     destino: String,
     ultimo: Option<Result<ResumoLiberacao, String>>,
+    fabrica: super::fabrica_ui::FabricaUi,
+}
+
+/// Prepara o estado da aba do pacote de fábrica (captura de demonstração).
+pub(super) fn demo_na_aba(f: impl FnOnce(&mut super::fabrica_ui::FabricaUi)) {
+    if let Some(st) = ESTADO.lock().unwrap_or_else(|e| e.into_inner()).as_mut() {
+        f(&mut st.fabrica);
+    }
 }
 
 static ESTADO: Mutex<Option<LiberacaoUi>> = Mutex::new(None);
@@ -109,6 +117,7 @@ impl App {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut st.aba, 0, tr("Pedidos e avisos de mudança"));
                 ui.selectable_value(&mut st.aba, 1, tr("Pacote de liberação"));
+                ui.selectable_value(&mut st.aba, 2, tr("Pacote de fábrica"));
             });
             ui.separator();
             let reg = match &registro {
@@ -207,6 +216,8 @@ impl App {
                         Err(e) => erro = Some(e.to_string()),
                     }
                 }
+            } else if st.aba == 2 {
+                super::fabrica_ui::aba(ui, &mut st.fabrica, p);
             } else {
                 let o = st.opcoes.get_or_insert_with(OpcoesLiberacao::default);
                 ui.horizontal_wrapped(|ui| {

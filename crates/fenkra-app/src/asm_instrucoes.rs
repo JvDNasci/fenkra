@@ -15,15 +15,21 @@ use fenkra_core::Id;
 use fenkra_montagem::bom::BomRow;
 use fenkra_montagem::display::{Cam, DisplayState, Explosao};
 use fenkra_montagem::instrucoes::{AvisoInstrucao, Instrucoes, PassoInstrucao, PecaPasso};
-use fenkra_pacote::instrucoes::{pagina_de_instrucoes, texto_do_aviso, Rotulos};
+use fenkra_pacote::instrucoes::{folhas_de_instrucoes, pagina_de_instrucoes, texto_do_aviso, Folhas, Rotulos};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::sync::mpsc::Receiver;
 
 const PAINEL: &str = "instrucoes_montagem";
 
+/// O que a thread devolve: a página web ou o PDF com um PNG por passo.
+enum Gerado {
+    Pagina(String),
+    Folhas(Folhas),
+}
+
 struct Trabalho {
-    rx: Receiver<Result<String, String>>,
+    rx: Receiver<Result<Gerado, String>>,
     controle: Controle,
     caminho: PathBuf,
 }
@@ -341,7 +347,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             e.enquadrar = false;
             enquadra = true;
         }
-        let (mut acao, mut fechar, mut exportar) = (None, false, false);
+        let (mut acao, mut fechar, mut exportar) = (None, false, None);
         let saida = paineis::mostrar_bancada(ctx, area, PAINEL, tr("Instruções de montagem").to_string(), posicao, |ui, parte| match parte {
             paineis::Parte::Corpo => conteudo(ui, st, e, &selecao, &mut acao),
             paineis::Parte::Rodape => {
@@ -368,8 +374,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 voltar_a_vista(st);
             }
         }
-        if exportar {
-            comecar(st, e, ctx, &mut avisos);
+        if let Some(folhas) = exportar {
+            comecar(st, e, folhas, ctx, &mut avisos);
         }
         if fechar || movido.as_ref().is_some_and(|m| m.fechado) {
             e.aberto = false;
@@ -392,24 +398,35 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
 }
 
-/// Botões da página. Devolve se a pessoa pediu para exportar.
-fn saida_ui(ui: &mut egui::Ui, e: &mut Estado, salva: bool) -> bool {
+/// Botões de saída. Devolve o pedido: `Some(false)` a página web, `Some(true)` o PDF e os PNG.
+fn saida_ui(ui: &mut egui::Ui, e: &mut Estado, salva: bool) -> Option<bool> {
     if let Some(t) = &e.trabalho {
         let (feitos, total) = t.controle.progresso();
         ui.add(egui::ProgressBar::new(t.controle.fracao().unwrap_or(0.)).text(format!("{} {}/{total}", tr("Gerando a página"), feitos.min(total))));
         if ui.button(tr("Cancelar")).on_hover_text(tr("Para a geração e não grava nada.")).clicked() {
             t.controle.cancelar();
         }
-        return false;
+        return None;
     }
-    let mut pediu = false;
+    let mut pediu = None;
     ui.horizontal_wrapped(|ui| {
-        pediu = ui
+        if ui
             .add_enabled_ui(salva, |ui| crate::barra_comando::botao_principal(ui, tr("💾 Exportar página…").to_string(), 160.))
             .inner
             .on_hover_text(tr("Grava um arquivo .html só, com as figuras dentro. Abre em qualquer navegador, sem internet, e imprime em A4."))
             .on_disabled_hover_text(tr("Salve a montagem antes de exportar: as peças são lidas dos arquivos dela."))
-            .clicked();
+            .clicked()
+        {
+            pediu = Some(false);
+        }
+        if ui
+            .add_enabled(salva, egui::Button::new(tr("PDF e imagens…")))
+            .on_hover_text(tr("Um PDF vetorial com uma folha A4 por passo e, ao lado dele, um PNG por passo. Exemplo: caixa.pdf e caixa_passo_01.png."))
+            .on_disabled_hover_text(tr("Salve a montagem antes de exportar: as peças são lidas dos arquivos dela."))
+            .clicked()
+        {
+            pediu = Some(true);
+        }
         if let Some(p) = &e.gravado {
             if ui.button(tr("Abrir no navegador")).on_hover_text(p.display().to_string()).clicked() {
                 let _ = crate::app::abrir_no_navegador(p);
@@ -419,20 +436,21 @@ fn saida_ui(ui: &mut egui::Ui, e: &mut Estado, salva: bool) -> bool {
     pediu
 }
 
-fn comecar(st: &AsmState, e: &mut Estado, ctx: &egui::Context, avisos: &mut Vec<(String, bool)>) {
+fn comecar(st: &AsmState, e: &mut Estado, folhas: bool, ctx: &egui::Context, avisos: &mut Vec<(String, bool)>) {
     let Some(dir) = st.dir() else { return };
-    let Some(caminho) = crate::dialogo_dono::novo().add_filter(tr("Página web"), &["html"]).set_file_name(format!("{} - {}.html", st.asm.name, tr("instruções"))).save_file() else { return };
+    let (tipo, ext) = if folhas { ("PDF", "pdf") } else { (tr("Página web"), "html") };
+    let Some(caminho) = crate::dialogo_dono::novo().add_filter(tipo, &[ext]).set_file_name(format!("{} - {}.{ext}", st.asm.name, tr("instruções"))).save_file() else { return };
     let (asm, r, controle) = (st.asm.clone(), rotulos(), Controle::novo());
     let (tx, rx) = std::sync::mpsc::channel();
     let (acordar, c) = (ctx.clone(), controle.clone());
     let nasceu = std::thread::Builder::new().name("instrucoes".into()).spawn(move || {
         fenkra_kernel::reduzir_prioridade_da_thread();
         let _guarda = fenkra_kernel::ligar_cancelamento(c.bandeira());
-        let _ = tx.send(pagina_de_instrucoes(&asm, &dir, &r, Some(c)));
+        let _ = tx.send(if folhas { folhas_de_instrucoes(&asm, &dir, &r, Some(c)).map(Gerado::Folhas) } else { pagina_de_instrucoes(&asm, &dir, &r, Some(c)).map(Gerado::Pagina) });
         acordar.request_repaint();
     });
     match nasceu {
-        Ok(_) => e.trabalho = Some(Trabalho { rx, controle, caminho: caminho.with_extension("html") }),
+        Ok(_) => e.trabalho = Some(Trabalho { rx, controle, caminho: caminho.with_extension(ext) }),
         Err(x) => avisos.push((format!("{}: {x}", tr("Falha ao exportar")), true)),
     }
 }
@@ -451,7 +469,7 @@ fn concluir(e: &mut Estado, ctx: &egui::Context, avisos: &mut Vec<(String, bool)
     avisos.push(match r {
         Err(_) if t.controle.cancelado() => (tr("Exportação cancelada: nada foi gravado.").to_string(), false),
         Err(x) => (format!("{}: {x}", tr("Falha ao exportar")), true),
-        Ok(h) => match std::fs::write(&t.caminho, h) {
+        Ok(g) => match gravar_saida(&t.caminho, g) {
             Err(x) => (format!("{}: {x}", t.caminho.display()), true),
             Ok(()) => {
                 let m = format!("{}: {}", tr("Exportado"), t.caminho.display());
@@ -460,6 +478,18 @@ fn concluir(e: &mut Estado, ctx: &egui::Context, avisos: &mut Vec<(String, bool)
             }
         },
     });
+}
+
+/// Grava a página, ou o PDF com os PNG ao lado (`<nome>_passo_01.png`…).
+fn gravar_saida(caminho: &std::path::Path, g: Gerado) -> std::io::Result<()> {
+    match g {
+        Gerado::Pagina(h) => std::fs::write(caminho, h),
+        Gerado::Folhas(f) => {
+            std::fs::write(caminho, f.pdf)?;
+            let nome = caminho.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+            f.pngs.iter().enumerate().try_for_each(|(i, p)| std::fs::write(caminho.with_file_name(format!("{nome}_passo_{:02}.png", i + 1)), p))
+        }
+    }
 }
 
 /// Nó "Instruções" na árvore da montagem: um passo por linha; clicar abre o painel nele.
