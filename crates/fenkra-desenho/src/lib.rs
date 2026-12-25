@@ -12,6 +12,7 @@ pub mod arranjo;
 pub mod automatico;
 pub mod baloes;
 pub mod camadas;
+pub mod conjunto_linhas;
 pub mod camadas_desenho;
 pub mod carimbo;
 pub mod centros;
@@ -867,6 +868,9 @@ pub struct Drawing {
     /// altura do texto das cotas (mm) e casas decimais
     #[serde(default = "size35")]
     pub text_height: f64,
+    /// B599: espessura das linhas sem estilo próprio; desenho antigo abre como médio
+    #[serde(default)]
+    pub conjunto_linhas: conjunto_linhas::ConjuntoLinhas,
     #[serde(default = "one")]
     pub decimals: u8,
     /// método de projeção das vistas (1º ou 3º diedro)
@@ -921,6 +925,7 @@ impl Drawing {
             centros_ocultos: vec![],
             title: TitleBlock::default(),
             text_height: 3.5,
+            conjunto_linhas: conjunto_linhas::ConjuntoLinhas::Fino,
             decimals: 1,
             projection: novo::Projecao::Primeiro,
             esbocos: vec![],

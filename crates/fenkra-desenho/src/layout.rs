@@ -618,6 +618,8 @@ pub fn view_items(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
     let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
     view_into(&mut o, d, v, &p, d.text_height, ap.as_deref());
     crate::camadas_desenho::aplicar(d, &mut o.items);
+    // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
+    d.conjunto_linhas.aplicar(&mut o.items);
     o.items
 }
 
@@ -966,6 +968,8 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
         }
     }
     crate::camadas_desenho::aplicar(d, &mut o.items);
+    // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
+    d.conjunto_linhas.aplicar(&mut o.items);
     o.items
 }
 

@@ -2,6 +2,10 @@
 //! Traduções das linhas do 3D (B599).
 
 pub static TEXTOS: &[(&str, &str)] = &[
+    ("Vale para as linhas sem espessura própria, na tela e na exportação.", "Applies to lines without their own weight, on screen and on export."),
+    ("Fino (0,35 / 0,18)", "Thin (0.35 / 0.18)"),
+    ("Médio (0,5 / 0,25)", "Medium (0.5 / 0.25)"),
+    ("Grosso (0,7 / 0,35)", "Thick (0.7 / 0.35)"),
     ("Linhas do 3D: espessura e estilo", "3D lines: width and style"),
     ("Escolhe a aparência das arestas e ajusta cada tipo de linha, vendo na própria peça.", "Picks how edges look and tunes each kind of line, previewed on the part itself."),
     ("Linhas do 3D", "3D lines"),
