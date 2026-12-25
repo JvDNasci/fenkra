@@ -934,7 +934,7 @@ mod tests {
             RefKind::SurfSweep { profile: SweepProfile::Curve(c()), spine: c(), mode: SweepMode::Corrigido, mais: vec![] },
             RefKind::SurfBlend { a: c(), sa: Some(s()), b: c(), sb: Some(s()), cont: Continuity::G1, tension: "1".into(), tension2: None },
             RefKind::SurfOffset { surface: s(), dist: "2".into(), both: false, join: Default::default() },
-            RefKind::SurfHeal { surface: s(), tol: "0.1".into() },
+            RefKind::SurfHeal { surface: s(), tol: "0.1".into(), suavizar: false },
             RefKind::SurfLoft { sections: vec![], guide: Some(c()), ruled: false, closed: false, opts: Default::default() },
             RefKind::CurveProjectSurf { curve: c(), surface: s(), dir: None },
             RefKind::CurveCopy { curve: c(), mais: vec![] },

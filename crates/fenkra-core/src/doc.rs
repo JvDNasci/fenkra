@@ -943,7 +943,13 @@ pub enum RefKind {
         curves: Vec<CurveRef>,
     },
     /// Curar: fecha frestas até a tolerância e une faces do mesmo suporte.
-    SurfHeal { surface: SurfRef, tol: String },
+    SurfHeal {
+        surface: SurfRef,
+        tol: String,
+        /// B535: troca as faces por uma face lisa só, afastada da original no máximo a tolerância
+        #[serde(default)]
+        suavizar: bool,
+    },
     /// Dividir uma superfície por outra (ou plano) e ficar com um lado.
     SurfSplit {
         surface: SurfRef,
@@ -1498,7 +1504,7 @@ impl RefKind {
                 }
                 exprs(tol)
             }
-            SurfHeal { surface, tol } => {
+            SurfHeal { surface, tol, .. } => {
                 surface.walk(ids);
                 exprs(tol)
             }

@@ -20,6 +20,7 @@ pub mod forma_cache;
 pub mod forma_brep_cache;
 pub mod forma_vinculo;
 pub mod polimento;
+mod suavizar;
 pub mod geo3d;
 pub mod varredura_guias;
 #[cfg(test)]
@@ -3118,7 +3119,10 @@ impl Ctx<'_> {
                 self.notes.borrow_mut().insert(id, RefNote { join: Some(rep), ..Default::default() });
                 Geo::Surface(acc)
             }
-            SurfHeal { surface, tol } => Geo::Surface(self.cut_shape(surface, d)?.healed(e(tol, "tolerância")?).map_err(|x| x.0)?),
+            SurfHeal { surface, tol, suavizar } => {
+                let (sh, t) = (self.cut_shape(surface, d)?, e(tol, "tolerância")?);
+                Geo::Surface(if *suavizar { suavizar::suavizar(&sh, t)? } else { sh.healed(t).map_err(|x| x.0)? })
+            }
             SurfSplit { surface, tool, flip, more, curve, more_flip } => {
                 let mut sh = self.cut_shape(surface, d)?;
                 let mut cut_any = false;
