@@ -249,3 +249,107 @@ fn porta_com_duas_dobradicas() {
     let lido: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
     limpo(&lido, a);
 }
+
+/// Posições (|y|, |z|) dos parafusos, em ordem crescente, num tubo ao longo de X.
+fn parafusos_na_secao(d: &Document) -> Vec<[f64; 2]> {
+    structural_members(d)
+        .iter()
+        .filter(|m| m.name.starts_with("Parafuso"))
+        .map(|m| {
+            let (a, b) = (m.frame.origin[1].abs(), m.frame.origin[2].abs());
+            [a.min(b), a.max(b)]
+        })
+        .collect()
+}
+
+/// Emenda de tubo: placas de topo com os parafusos por fora da seção.
+#[test]
+fn emenda_de_tubo_usa_placas_de_topo_com_parafusos_por_fora() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let mut d = Document::new("emenda tubo");
+    let dims = ["100", "4"];
+    let a = membro(&mut d, [0., 0., 0.], [1000., 0., 0.], SectionKind::TuboQuadrado, &dims, "0");
+    let b = membro(&mut d, [1000., 0., 0.], [2000., 0., 0.], SectionKind::TuboQuadrado, &dims, "0");
+    let l = criar(&mut d, Ligacao::nova(TipoLigacao::Emenda, ponta(a, true), Some(ponta(b, false)))).unwrap();
+    limpo(&d, l);
+    // h = 100 → M12, chapa 9,5; parede 4 → filete 3; colunas em 100 + 2·(3 + 24/2 + 2) = 134 → 135
+    // altura: ±max(50 − 25, 2,7·12/2) = ±25; pega 19 → L ≥ 19 + 5 + 10,8 + 3,5 = 38,3 → 40
+    assert_eq!(quantos(&d, "Placa de topo"), 2);
+    assert_eq!(quantos(&d, "Parafuso ISO 4017 M12 x 40"), 4);
+    let p = parafusos_na_secao(&d);
+    assert!(p.len() == 4 && p.iter().all(|q| (q[0] - 25.).abs() < 1e-6 && (q[1] - 67.5).abs() < 1e-6), "{p:?}");
+    // placa 185 x 120 x 9,5 com 4 furos de 13,5
+    let v = 185. * 120. * 9.5 - 4. * std::f64::consts::PI * 6.75 * 6.75 * 9.5;
+    for x in volume_de(&d, "Placa de topo") {
+        assert!((x - v).abs() < 1., "{x} contra {v}");
+    }
+    // cada tubo recua a espessura da sua placa
+    assert!(cut_list(&d).iter().all(|r| (r.length - 990.5).abs() < 0.05), "{:?}", cut_list(&d));
+}
+
+/// Placa de topo de tubo contra um pilar: parafusos fora do tubo, e recusa quando a face não dá.
+#[test]
+fn placa_de_topo_em_tubo_nao_poe_parafuso_dentro() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let caso = |pilar: &[&str; 4], giro: &str| {
+        let mut d = Document::new("tubo no pilar");
+        let p = membro(&mut d, [0., 0., 0.], [0., 0., 2000.], SectionKind::PerfilI, pilar, giro);
+        let viga = membro(&mut d, [0., 0., 1500.], [1500., 0., 1500.], SectionKind::TuboQuadrado, &["100", "4"], "0");
+        let r = criar(&mut d, Ligacao::nova(TipoLigacao::PlacaDeTopo, ponta(viga, false), Some(ponta(p, false))));
+        (d, r)
+    };
+    let largo = ["250", "250", "9", "14"];
+    let (giro, d, l) = ["0", "90"].iter().find_map(|g| match caso(&largo, g) { (d, Ok(l)) => Some((*g, d, l)), _ => None }).expect("uma das faces é a mesa");
+    limpo(&d, l);
+    let ys: Vec<f64> = structural_members(&d).iter().filter(|m| m.name.starts_with("Parafuso")).map(|m| m.frame.origin[1].abs()).collect();
+    assert!(ys.len() == 4 && ys.iter().all(|y| (y - 67.5).abs() < 1e-6 || (y - 25.).abs() < 1e-6), "{ys:?}");
+    // mesa de 100 mm: os parafusos por fora pedem 135 + 2,5·12 = 165
+    let erro = caso(&W200, giro).1.unwrap_err();
+    assert!(erro.contains("165"), "{erro}");
+}
+
+/// Placa soldada: o filete contra o pilar segue a mínima da peça mais fina daquela junta.
+#[test]
+fn perna_de_cada_junta_segue_a_peca_mais_fina_dela() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let mut d = Document::new("perna");
+    let pilar = membro(&mut d, [0., 0., 0.], [0., 0., 2000.], SectionKind::PerfilI, &["250", "250", "9", "14"], "0");
+    let viga = membro(&mut d, [0., 0., 1500.], [1500., 0., 1500.], SectionKind::PerfilI, &W200, "0");
+    let mut lig = Ligacao::nova(TipoLigacao::PlacaDeTopo, ponta(viga, false), Some(ponta(pilar, false)));
+    lig.fixacao = Fixacao::Soldado;
+    let l = criar(&mut d, lig).unwrap();
+    limpo(&d, l);
+    // viga de parede 5,2 na placa de 12,5 → 3; placa de 12,5 no pilar de mesa 14 → 5
+    let mut pernas: Vec<f64> = weld_beads(&d).iter().map(|c| c.perna).collect();
+    pernas.sort_by(f64::total_cmp);
+    assert_eq!(pernas, vec![3., 5.]);
+}
+
+/// Cantoneira mais larga que a mesa do pilar: avisa a medida que serve.
+#[test]
+fn cantoneira_larga_demais_diz_a_face_que_pede() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let caso = |giro: &str, fixacao| {
+        let mut d = Document::new("cantoneira");
+        let p = membro(&mut d, [0., 0., 0.], [0., 0., 2000.], SectionKind::PerfilI, &W200, giro);
+        let viga = membro(&mut d, [0., 0., 1500.], [1500., 0., 1500.], SectionKind::PerfilI, &W200, "0");
+        let mut lig = Ligacao::nova(TipoLigacao::Cantoneira, ponta(viga, false), Some(ponta(p, false)));
+        lig.fixacao = fixacao;
+        let r = criar(&mut d, lig);
+        (d, r)
+    };
+    // parafusada, o furo só cai no material quando a face é a mesa
+    let giro = ["0", "90"].into_iter().find(|g| caso(g, Fixacao::Parafusado).1.is_ok()).expect("uma das faces é a mesa");
+    let (d, l) = caso(giro, Fixacao::Soldado);
+    // 2·(4,3/2 + 76,2 + 3) = 162,7 → 163 mm, contra a mesa de 100
+    let status = format!("{:?}", recompute(&d).status[&l.unwrap()]);
+    assert!(status.contains("163 mm") && status.contains("100 mm"), "{status}");
+}
