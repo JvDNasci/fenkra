@@ -1167,6 +1167,8 @@ struct FeatEntry {
 #[derive(Default)]
 pub struct Cache {
     feats: HashMap<Id, FeatEntry>,
+    /// corpos como ficaram no último cálculo (ver `forma_final`)
+    finais: HashMap<Id, Body>,
     /// malhas dos corpos, só das assinaturas do último cálculo (`limitar`)
     meshes: HashMap<(Id, u64), Mesh>,
     /// massa e faces de cada corpo: vêm da forma exata, então sobrevivem à troca de qualidade
@@ -7254,6 +7256,22 @@ impl Ctx<'_> {
                         if mode == CornerMode::Nenhum {
                             continue;
                         }
+                        // B627: dois trechos em linha reta que se emendam num nó (o travessão que chega
+                        // dos dois lados do montante) não se recortam um ao outro; o corte degenerado
+                        // dava sólido inválido conforme o arredondamento das coordenadas
+                        if !em_t && matches!(mode, CornerMode::Aparar | CornerMode::Encaixe) && gi.straight && og.straight && geo3d::norm(geo3d::cross(di, dj)) < 1e-6 {
+                            continue;
+                        }
+                        // B627: duas barras que chegam ao mesmo ponto no meio de uma terceira, a 90° ou
+                        // mais uma da outra (travessão que vira o canto no montante), param nela e não se
+                        // recortam: o corte de uma na outra caía dentro do montante e a barra sumia
+                        if !em_t
+                            && matches!(mode, CornerMode::Aparar | CornerMode::Encaixe)
+                            && geo3d::dot(di, dj) < 1e-6
+                            && lines.iter().any(|(_, _, _, h)| t_junction(&gi, h).is_some_and(|(q, ..)| geo3d::dist(q, p) < 1e-4) && t_junction(og, h).is_some_and(|(q, ..)| geo3d::dist(q, p) < 1e-4))
+                        {
+                            continue;
+                        }
                         // sobra na ponta para o tratamento cortar
                         let e = diag(&gi).max(diag(og));
                         if geo3d::dist(p, gi.start) < 1e-4 {
@@ -7314,7 +7332,10 @@ impl Ctx<'_> {
                             CornerMode::Aparar | CornerMode::Encaixe => {
                                 // o membro 2 para no membro 1 (plano da face ou contorno, com folga)
                                 let mut o2 = og.clone();
-                                let hi = g.w.max(g.h) / 2.;
+                                // B627: canto oblíquo (montante num corrimão inclinado) pede mais sobra no
+                                // membro que corta, senão o contorno não atravessa a ponta que chega
+                                let sen = geo3d::norm(geo3d::cross(*di, *dj)).max(0.25);
+                                let hi = (g.w.max(g.h) + og.w.max(og.h)) / 2. / sen;
                                 if geo3d::dist(*p, o2.start) < 1e-4 {
                                     o2.ext.0 = o2.ext.0.max(hi);
                                 } else if geo3d::dist(*p, o2.end) < 1e-4 {
@@ -7517,7 +7538,13 @@ impl Ctx<'_> {
                 if logging_members() {
                     let explicit = (ev(&m.ext1, &self.vars, "")?, ev(&m.ext2, &self.vars, "")?);
                     let profile = member_profile(m, &self.vars)?;
-                    let name = format!("{} {}", m.family, m.designation);
+                    // sem designação (cotas por parâmetro), o perfil sai pelas medidas do cálculo
+                    let designacao = if m.designation.trim().is_empty() {
+                        m.dims.iter().map(|e| ev(e, &self.vars, "cota da seção").map(|v| format!("{v}").replace('.', ","))).collect::<Result<Vec<_>, _>>()?.join("x")
+                    } else {
+                        m.designation.clone()
+                    };
+                    let name = format!("{} {designacao}", m.family);
                     for (&i, sh) in kept.iter().zip(&shapes) {
                         let g = &geo[i];
                         let (len, frame) = match fundidos.get(&i) {
@@ -8405,6 +8432,7 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             }
         }
     }
+    cache.finais = cx.bodies.clone();
     cache.feats.retain(|id, _| seen.contains(id));
     cache.outro_estado.feats.retain(|id, _| seen.contains(id));
     // linhas de dobra no planificado: cada dobra leva as linhas pelas dobras anteriores
@@ -8956,6 +8984,19 @@ fn loops_points(loops: &[fenkra_kernel::Loop2]) -> Vec<Vec<[f64; 2]>> {
 /// meia-esquadria deixava vão. O sinal é fixo (Z, senão X, senão Y positivo) para não girar o perfil
 /// assimétrico entre recálculos.
 fn plano_inclinado(pieces: &[Curve3]) -> Option<V3> {
+    // B627: só um quadro (trechos que se tocam) toma a orientação do plano. Linhas soltas no mesmo
+    // plano, como os degraus de uma escada, continuam niveladas
+    let toca = |p: V3, c: &Curve3| {
+        let (a, b) = (c.start(), c.end());
+        let d = geo3d::sub(b, a);
+        let l2 = geo3d::dot(d, d);
+        let t = if l2 > 0. { (geo3d::dot(geo3d::sub(p, a), d) / l2).clamp(0., 1.) } else { 0. };
+        geo3d::dist(p, geo3d::add(a, geo3d::mul(d, t))) < 0.05
+    };
+    let ligados = |a: &Curve3, b: &Curve3| toca(a.start(), b) || toca(a.end(), b) || toca(b.start(), a) || toca(b.end(), a);
+    if pieces.len() > 1 && !pieces.iter().enumerate().all(|(i, a)| pieces.iter().enumerate().any(|(j, b)| i != j && ligados(a, b))) {
+        return None;
+    }
     let pts: Vec<V3> = pieces.iter().flat_map(|c| c.pts.iter().copied()).collect();
     let p0 = *pts.first()?;
     let p1 = *pts.iter().max_by(|a, b| geo3d::dist(**a, p0).total_cmp(&geo3d::dist(**b, p0)))?;
@@ -10012,6 +10053,20 @@ pub fn export_com_preset(doc: &Document, collector: Option<Id>, path: &str, pres
         }
     };
     r.map_err(|e| e.0)
+}
+
+impl Cache {
+    /// A mesma forma de `final_shape`, tirada do último `recompute_cached` deste documento, sem
+    /// calcular tudo de novo.
+    pub fn forma_final(&self, doc: &Document) -> Option<Shape> {
+        let mut all = Shape::empty();
+        for c in doc.collectors.iter().filter(|c| c.visible) {
+            if let Some((b, _, _)) = self.finais.get(&c.id).filter(|(s, _, _)| !s.is_null()) {
+                all = if all.is_null() { b.clone() } else { all.compound(b) };
+            }
+        }
+        (!all.is_null()).then(|| all.sem_malha())
+    }
 }
 
 /// Forma final da peça (todos os corpos visíveis juntos) — usada pela montagem para achar faces
