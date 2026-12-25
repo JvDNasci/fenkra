@@ -1267,6 +1267,8 @@ c('B624', 4, 'P0', 'Missão asa: painel completo com longarina, nervuras, refor�
   ['USR-CHECK'], [], 700, 'Auto + Visual', 'Projeto', status='a fazer'),
 c('B625', 4, 'P1', 'Chapa: painel reforçado com desvios, alívios e ingletes automáticos', 'Pedido do usuário em 25/12: alívio e desvio em Z criados sozinhos onde um reforçador cruza outra peça, furos de alívio flangeados em série com diâmetro que segue a altura da alma, estampos de reforço em fileira e canto em inglete entre abas de comprimentos e ângulos diferentes. Aceite: nervura com cinco furos flangeados de diâmetros diferentes e três passagens de reforçador muda junto com o perfil e planifica.',
   ['USR-CHECK'], [], 350, 'Auto + Visual', 'Chapa metálica', status='a fazer'),
+c('B626', 4, 'P0', 'Configurações e Personalizar com desenho profissional', 'Pedido do usuário em 25/12: barras e painéis está meio quebrado e os menus de configuração estão simples demais. Crítica de imagem deu 4,5 de 10 no geral e 2 em Barras e painéis. Conjunto único de componentes (linha de ajuste, grupo, chave, seletor em segmentos, deslizante com valor, cor, atalho, restaurar por grupo), navegação lateral com ícones da família, busca em todas as opções, páginas reorganizadas e mapa da janela onde se vê e se arrasta cada barra. Aceite: todas as páginas no padrão novo em quatro temas, nenhum texto interno, nada cortado em 1280 por 720, configuração antiga abre igual e nova crítica com nota 8 ou mais.',
+  ['USR-CHECK'], [], 450, 'Auto + Visual', 'Interface', status='em andamento'),
 ]
 def main():
     for x in B:
