@@ -1,0 +1,7 @@
+{
+  "descricao": "Abrir com FENKRA_DEMO_PREVIA=falha_filete. Conclui com Enter: o painel tem de continuar aberto, com a mensagem e o botão da correção. Depois clicar no botão da correção pela foto e concluir de novo.",
+  "passos": [
+    {"acao": "tecla", "tecla": "enter", "nome": "concluir_falha"},
+    {"acao": "mover", "x": 1500, "y": 900, "nome": "painel_com_erro"}
+  ]
+}

@@ -76,6 +76,7 @@ mod textos_qualidade_sup;
 mod selecao;
 mod selecao_regras;
 mod continuar;
+mod correcao;
 mod ajuda_f1;
 mod scan;
 mod textos_ger8;

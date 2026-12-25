@@ -633,6 +633,8 @@ pub struct Settings {
     pub bench: Bench,
     /// recálculo automático a cada mudança (desligado: só com "Atualizar")
     pub auto_update: bool,
+    /// B487: com um comando aberto, refaz a prévia a cada mudança; desligada, só pelo botão
+    pub previa_automatica: bool,
     /// teto de memória do histórico de desfazer, em MB (0 = sem teto)
     pub historico_mb: u32,
     /// painel de edição à esquerda (junto da árvore) em vez da direita
@@ -807,6 +809,7 @@ impl Default for Settings {
             macro_src: String::new(),
             bench: Default::default(),
             auto_update: true,
+            previa_automatica: true,
             historico_mb: 128,
             editor_left: true,
             sketch_in_geometry: true,

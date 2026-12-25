@@ -126,6 +126,8 @@ fn concluir_pelo_botao_apaga_o_realce_no_mesmo_quadro_em_toda_familia() {
         let id = abrir(&mut c, familia);
         let p = botao(&mut c, "Concluir");
         c.clicar(p);
+        // B568: comando com prévia leve espera o cálculo inteiro antes de fechar
+        esperar(&mut c);
         assert!(c.app.session.is_none(), "{familia}: concluiu");
         sem_realce(&c, id, familia);
         assert!(c.app.realces_3d().is_empty(), "{familia}: com o mouse parado onde clicou, {:?}", c.app.realces_3d());
@@ -151,6 +153,7 @@ fn chanfro_concluido_por_enter_aplicar_e_cancelar_nao_fica_aceso() {
     let mut c = Cena::nova();
     let id = abrir(&mut c, "chanfro");
     c.passo(tecla(egui::Key::Enter, Default::default()));
+    esperar(&mut c);
     assert!(c.app.session.is_none(), "Enter concluiu");
     sem_realce(&c, id, "Enter");
 
@@ -158,6 +161,7 @@ fn chanfro_concluido_por_enter_aplicar_e_cancelar_nao_fica_aceso() {
     let id = abrir(&mut c, "chanfro");
     let p = botao(&mut c, "Aplicar e continuar");
     c.clicar(p);
+    esperar(&mut c);
     sem_realce(&c, id, "Aplicar e continuar");
 
     let mut c = Cena::nova();
@@ -268,7 +272,16 @@ fn sem_a_correcao_o_chanfro_ficava_aceso_depois_de_concluir() {
     for pressed in [true, false] {
         c.passo(vec![egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
     }
-    let preso = c.app.ultimos_realces.contains(&id);
+    // B568: fecha quando o cálculo inteiro volta; a árvore acende nos quadros seguintes
+    let mut preso = false;
+    for _ in 0..500 {
+        c.passo(vec![]);
+        preso |= c.app.ultimos_realces.contains(&id) && c.app.session.is_none();
+        if preso {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
     SEM_CORRECAO_B608.store(false, std::sync::atomic::Ordering::Relaxed);
     assert!(c.app.session.is_none(), "concluiu");
     assert!(preso, "o defeito relatado: {:?}", c.app.ultimos_realces);
