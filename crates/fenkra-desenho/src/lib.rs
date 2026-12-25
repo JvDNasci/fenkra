@@ -8,6 +8,7 @@
 //! - [`export`]: PDF, SVG e DXF.
 
 pub mod alcas;
+pub mod arranjo;
 pub mod automatico;
 pub mod baloes;
 pub mod camadas;

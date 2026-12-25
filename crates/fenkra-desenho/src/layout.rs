@@ -485,7 +485,7 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
     for c in d.views.iter() {
         if let Some(a) = c.aux.as_ref().filter(|a| a.mae == v.id) {
             o.owner = Some(c.id);
-            seta_auxiliar(o, v, p, c, a, th);
+            seta_auxiliar(o, d, v, p, c, a, th);
             o.owner = Some(v.id);
         }
         match &c.kind {
@@ -545,23 +545,69 @@ fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&
     }
 }
 
-/// Seta e letra na vista mãe dizendo de onde a vista auxiliar olha, fora do desenho da vista.
-fn seta_auxiliar(o: &mut Out, v: &View, p: &Proj, filha: &View, a: &crate::vistas::Auxiliar, th: f64) {
+/// Seta e letra na vista mãe dizendo de onde a vista auxiliar olha, fora do desenho da vista e sem
+/// cruzar cota nem rótulo: a seta corre pela aresta inclinada e se afasta até achar lugar livre.
+fn seta_auxiliar(o: &mut Out, d: &Drawing, v: &View, p: &Proj, filha: &View, a: &crate::vistas::Auxiliar, th: f64) {
     let ViewKind::Camera { toward, .. } = filha.kind else { return };
     let Some(ax) = p.axes else { return };
+    // o que já está desenhado: os textos da vista e as cotas dela
+    let mut cotas = Out::default();
+    for dm in d.dims.iter().filter(|x| x.view == v.id) {
+        if let Some((val, pts)) = dim_value(dm, v, p) {
+            dim_into(&mut cotas, d, dm, v, p, val, &pts);
+        }
+    }
+    let mut segs: Vec<(V2, V2)> = vec![];
+    for it in o.items.iter().filter(|it| matches!(it.prim, Prim::Text { .. })).chain(&cotas.items) {
+        let pts = crate::geometria::pontos(it);
+        segs.extend(pts.windows(2).map(|w| (w[0], w[1])));
+        if !matches!(it.prim, Prim::Line { .. }) && pts.len() > 2 {
+            segs.push((pts[pts.len() - 1], pts[0]));
+        }
+    }
     // lado de quem olha, no plano da mãe
     let n = v2unit(ax.project(toward));
-    let meio = to_sheet(v, p, [(a.a[0] + a.b[0]) / 2., (a.a[1] + a.b[1]) / 2.]);
     let (lo, hi) = view_rect(v, p);
-    // distância até sair da caixa da vista
-    let sai = (0..2).filter(|k| n[*k].abs() > 1e-9).map(|k| ((if n[k] > 0. { hi[k] } else { lo[k] }) - meio[k]) / n[k]).fold(f64::MAX, f64::min);
-    let sai = if sai == f64::MAX { 0. } else { sai.max(0.) };
-    let ponta = v2add(meio, v2mul(n, sai + 2.));
+    let lado = |t: f64| {
+        let meio = to_sheet(v, p, [a.a[0] + (a.b[0] - a.a[0]) * t, a.a[1] + (a.b[1] - a.a[1]) * t]);
+        // distância até sair da caixa da vista
+        let sai = (0..2).filter(|k| n[*k].abs() > 1e-9).map(|k| ((if n[k] > 0. { hi[k] } else { lo[k] }) - meio[k]) / n[k]).fold(f64::MAX, f64::min);
+        v2add(meio, v2mul(n, if sai == f64::MAX { 2. } else { sai.max(0.) + 2. }))
+    };
+    let livre = |ponta: V2| {
+        let cauda = v2add(ponta, v2mul(n, 9.));
+        let letra = v2add(cauda, v2mul(n, th));
+        let r = th * 0.6 + 1.;
+        let caixa = [[letra[0] - r, letra[1] - r], [letra[0] + r, letra[1] - r], [letra[0] + r, letra[1] + r], [letra[0] - r, letra[1] + r]];
+        !segs.iter().any(|s| {
+            distancia_entre(*s, (ponta, cauda)) < 1.5
+                || (0..4).any(|k| distancia_entre(*s, (caixa[k], caixa[(k + 1) % 4])) < 1e-9)
+                || (0..2).all(|k| (s.0[k] - letra[k]).abs() < r)
+        })
+    };
+    let ponta = (0..40)
+        .flat_map(|i| [0.5, 0.35, 0.65, 0.2, 0.8, 0.05, 0.95].map(|t| v2add(lado(t), v2mul(n, i as f64 * 2.))))
+        .find(|q| livre(*q))
+        .unwrap_or_else(|| lado(0.5));
     let cauda = v2add(ponta, v2mul(n, 9.));
     o.seg(cauda, ponta, Style::Thin);
     o.arrow(ponta, v2mul(n, -1.), 3.);
     let letra = v2add(cauda, v2mul(n, th));
     o.text([letra[0], letra[1] - th / 2.], a.letra.clone(), th * 1.2, 0., Align::Center);
+}
+
+/// Distância entre dois segmentos (0 quando se cruzam).
+fn distancia_entre(a: (V2, V2), b: (V2, V2)) -> f64 {
+    let lado = |p: V2, q: V2, r: V2| (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    if lado(a.0, a.1, b.0) * lado(a.0, a.1, b.1) < 0. && lado(b.0, b.1, a.0) * lado(b.0, b.1, a.1) < 0. {
+        return 0.;
+    }
+    let ponto = |q: V2, s: (V2, V2)| {
+        let u = [s.1[0] - s.0[0], s.1[1] - s.0[1]];
+        let t = (((q[0] - s.0[0]) * u[0] + (q[1] - s.0[1]) * u[1]) / (u[0] * u[0] + u[1] * u[1]).max(1e-12)).clamp(0., 1.);
+        (q[0] - s.0[0] - u[0] * t).hypot(q[1] - s.0[1] - u[1] * t)
+    };
+    ponto(a.0, b).min(ponto(a.1, b)).min(ponto(b.0, a)).min(ponto(b.1, a))
 }
 
 /// Primitivas de uma vista só (prévia/fantasma), sem moldura nem o resto da folha.
@@ -729,9 +775,14 @@ pub fn cabecalho_em(pos: V2, title: &str, fin: &crate::tabela::TabelaFinal, cfg:
 /// Caixa (canto inferior esquerdo, canto superior direito) que a tabela ocupa na folha onde mora,
 /// com `pos` como canto superior esquerdo. `None` se a tabela está vazia ou não desenha nesta folha.
 pub fn tabela_caixa(m: &mut Models, d: &Drawing, t: &crate::Table, pos: V2) -> Option<(V2, V2)> {
+    tabela_caixa_na(m, d, t, t.sheet, pos)
+}
+
+/// Como `tabela_caixa`, numa folha qualquer (a tabela dividida em folhas continua nas seguintes).
+pub fn tabela_caixa_na(m: &mut Models, d: &Drawing, t: &crate::Table, folha: Id, pos: V2) -> Option<(V2, V2)> {
     let fin = crate::tabela::dados(m, t, d);
     let total = crate::tabela::n_blocos(fin.data.rows.len(), t.cfg.dividir);
-    let faixa = crate::tabela::blocos_na_folha(d, t, t.sheet, total)?;
+    let faixa = crate::tabela::blocos_na_folha(d, t, folha, total)?;
     let mut o = Out::default();
     o.reset(Some(t.id));
     let [w, h] = tabela_cfg(&mut o, pos, t.kind.label(), &fin, &t.cfg, d.text_height * 0.8, faixa);
@@ -1012,7 +1063,11 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
                 o.seg([x, h - top], [x, h - top + 4.], Style::Thin);
             }
             if i < nx {
-                let xc = l + iw * (i as f64 + 0.5) / nx as f64;
+                let mut xc = l + iw * (i as f64 + 0.5) / nx as f64;
+                // a marca de centro não passa por cima do número
+                if (xc - w / 2.).abs() < 2. {
+                    xc = w / 2. + 3.;
+                }
                 o.text([xc, bot - 3.6], (i + 1).to_string(), 2.5, 0., Align::Center);
                 o.text([xc, h - top + 1.2], (i + 1).to_string(), 2.5, 0., Align::Center);
             }
@@ -1025,10 +1080,13 @@ fn frame(o: &mut Out, d: &Drawing, sh: &Sheet, fields: &std::collections::HashMa
                 o.seg([w - rr, y], [w - rr + 4., y], Style::Thin);
             }
             if j < ny {
-                let yc = h - top - ih * (j as f64 + 0.5) / ny as f64 - 1.2;
+                let mut yc = h - top - ih * (j as f64 + 0.5) / ny as f64 - 1.2;
+                if (yc + 1.25 - h / 2.).abs() < 2.5 {
+                    yc = h / 2. + 1.;
+                }
                 let c = letters.chars().nth(j % letters.len()).unwrap().to_string();
                 o.text([l - 2., yc], c.clone(), 2.5, 0., Align::Center);
-                o.text([w - rr + 2.4, yc], c, 2.5, 0., Align::Center);
+                o.text([w - rr + 2., yc], c, 2.5, 0., Align::Center);
             }
         }
         // linha de corte das zonas a 4 mm da moldura
