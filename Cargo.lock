@@ -1378,6 +1378,7 @@ dependencies = [
  "fenkra-desenho",
  "fenkra-escoamento",
  "fenkra-kernel",
+ "fenkra-laminado",
  "fenkra-malha",
  "fenkra-montagem",
  "fenkra-pacote",
@@ -1496,6 +1497,14 @@ dependencies = [
  "cxx",
  "cxx-build",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "fenkra-laminado"
+version = "0.1.0-alpha.44"
+dependencies = [
+ "fenkra-dxf",
+ "fenkra-malha",
 ]
 
 [[package]]

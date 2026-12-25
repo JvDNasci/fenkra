@@ -85,10 +85,14 @@ pub enum Group {
     CamPreparo,
     CamOperacoes,
     CamSaida,
+    /// B622: laminado de fibra sobre um molde
+    LamCamadas,
+    LamConferir,
+    LamSaida,
 }
 
 impl Group {
-    pub const ALL: [Group; 51] = [
+    pub const ALL: [Group; 54] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -140,6 +144,9 @@ impl Group {
         Group::CamPreparo,
         Group::CamOperacoes,
         Group::CamSaida,
+        Group::LamCamadas,
+        Group::LamConferir,
+        Group::LamSaida,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -222,6 +229,9 @@ impl Group {
             Group::CamPreparo => tr("Preparação"),
             Group::CamOperacoes => tr("Operações de corte"),
             Group::CamSaida => tr("Simulação e G-code"),
+            Group::LamCamadas => tr("Molde e camadas"),
+            Group::LamConferir => tr("Corte e fibras"),
+            Group::LamSaida => tr("Livro e sólido"),
         }
     }
 }
@@ -243,6 +253,8 @@ pub enum Bench {
     Simulacao,
     /// usinagem 2.5D e corte 2D (B308)
     Cam,
+    /// laminados de fibra sobre um molde (B622)
+    Compositos,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação

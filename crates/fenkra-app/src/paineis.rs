@@ -880,7 +880,9 @@ fn mostrar_todo<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posic
                 if let Some(w) = largura_do_corpo {
                     ui.set_max_width(w);
                 }
-                conteudo(ui, Parte::Corpo)
+                // `set_max_height` também põe um fim no cursor deste Ui: passado o teto, o egui encaixa
+                // cada item no meio do que falta e eles se sobrepõem. O Ui de dentro não tem esse fim.
+                ui.vertical(|ui| conteudo(ui, Parte::Corpo)).inner
             });
             corpo = Some(out.inner_rect.top());
             dentro = out.inner;
@@ -1988,5 +1990,30 @@ mod testes_coluna {
         assert!(ultimo.height() >= area.height() - 2. * MARGEM - 4., "altura {ultimo:?}");
         assert!(ultimo.top() <= area.top() + MARGEM + 1., "topo {ultimo:?}");
     }
-}
 
+    /// Conteúdo mais alto que o painel rola: cada linha começa abaixo da anterior.
+    #[test]
+    fn conteudo_mais_alto_que_o_painel_nao_se_sobrepoe() {
+        let ctx = egui::Context::default();
+        let area = Rect::from_min_size(Pos2::ZERO, egui::vec2(1200., 500.));
+        let posicao = Posicao { encaixe: Encaixe::Direita, ..Default::default() };
+        let mut linhas = vec![];
+        for i in 0..4 {
+            let entrada = egui::RawInput { screen_rect: Some(area), time: Some(i as f64 * 0.1), ..Default::default() };
+            linhas.clear();
+            let mut saida = ctx.run_ui(entrada, |ui| {
+                mostrar_bancada(ui.ctx(), area, "alto", "Alto".into(), posicao, |ui, parte| {
+                    if parte == Parte::Corpo {
+                        linhas.extend((0..60).map(|k| ui.label(format!("linha {k}")).rect));
+                    }
+                });
+            });
+            saida.textures_delta.clear();
+        }
+        let linhas = &linhas[linhas.len() - 60..];
+        assert!(linhas[59].bottom() - linhas[0].top() > area.height(), "o teste precisa passar do teto");
+        for (k, l) in linhas.windows(2).enumerate() {
+            assert!(l[1].top() >= l[0].bottom(), "linha {} sobre a {k}: {:?} {:?}", k + 1, l[0], l[1]);
+        }
+    }
+}

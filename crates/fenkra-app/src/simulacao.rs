@@ -63,11 +63,15 @@ pub fn achar_face(b: &BodyResult, f: &FaceEstudo) -> Option<usize> {
         let topo = Topology { faces: b.mesh.face_info.clone(), edge_mids: vec![], edge_faces: vec![] };
         return refs::find_face(&refs::View { topo: &topo, owners: &b.face_owner, roles: &b.face_role }, k, Some(f.ponto)).ok();
     }
-    let m = &b.mesh;
+    face_no_ponto(&b.mesh, f.ponto)
+}
+
+/// Face da malha que passa pelo ponto, a menos de 0,05 mm.
+pub fn face_no_ponto(m: &fenkra_kernel::Mesh, p: [f64; 3]) -> Option<usize> {
     let (mut melhor, mut d) = (None, 0.05f64 * 0.05);
     for j in 0..m.face_ranges.len() {
         for t in m.indices[faixa(m, j)].chunks_exact(3) {
-            let x = dist2(f.ponto, [ponto(m, t[0]), ponto(m, t[1]), ponto(m, t[2])]);
+            let x = dist2(p, [ponto(m, t[0]), ponto(m, t[1]), ponto(m, t[2])]);
             if x < d {
                 (melhor, d) = (Some(j), x);
             }

@@ -4724,6 +4724,9 @@ pub struct Document {
     /// B308: preparação e operações da bancada CAM; ausente = a peça nunca passou por ela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cam: Option<crate::cam::Cam>,
+    /// B622: laminado da bancada Compósitos; ausente = a peça nunca passou por ela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub laminado: Option<crate::laminado::LaminadoDoc>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -4795,6 +4798,7 @@ impl Document {
             soltos_do_gerador: vec![],
             campos: vec![],
             cam: None,
+            laminado: None,
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);

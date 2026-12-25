@@ -308,3 +308,18 @@ resumo da busca, como indicado.
   busca; óleo SAE 30 por https://wiki.anton-paar.com/en/engine-oil/ (resumo da busca, sem o grau confirmado na
   tabela). **Sem conferência em fonte**: ar (1,204 kg/m³ e 1,82e-5 Pa·s) e densidade da glicerina (1261 kg/m³), de
   conhecimento geral. Os quatro são valores de partida, editáveis na tela.
+
+## Compósitos (B622, B137, B199, B200, ADR 0121), 25/12/2026
+
+- Rigidez, espessura e densidade do carbono com epóxi, a ambiente e a seco: relatórios públicos de qualificação do
+  NIAR (Wichita State University), programa NCAMP: CAM-RP-2010-002 Rev A, tabela 2-1 (unidirecional), e NCP-RP-2010-011
+  Rev B, tabela 3-3 (tecido tela). Só números, convertidos de Msi, ksi e polegada.
+- Resistências: entra só o que uma segunda fonte aberta confirma na mesma ordem, e vale a menor das duas. A segunda
+  é uma ficha de fabricante hospedada pelo ORNL (laboratório nacional de Oak Ridge). A compressão atravessada dos
+  dois materiais e o cisalhamento do tecido tinham uma fonte só: ficam vazios, e o fator de segurança não aparece
+  até a pessoa preencher.
+- **Sem conferência em fonte**, marcados como exemplo editável: os dois vidros e o núcleo de espuma. Os ângulos de
+  aviso e de limite do cisalhamento também são valores de partida.
+- Teoria clássica dos laminados, Tsai-Wu com F12 = −½√(F11·F22), tensão máxima e modelo de rede para a acomodação:
+  conhecimento geral de livro-texto, escrito com nossas palavras. A recomendação de ao menos 10 % das camadas em cada
+  direção e de no máximo quatro iguais seguidas vem de apostila de curso; nada foi copiado.
