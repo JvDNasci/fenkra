@@ -207,6 +207,16 @@
       "altura": 220
     },
     {
+      "id": "corte3d",
+      "hash_roteiro": "175b3d2e2d630514",
+      "gif": "saida/corte3d.gif",
+      "bytes_gif": 150063,
+      "hash_gif": "33efe9fcd2ab8343",
+      "quadros": 19,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "custos",
       "hash_roteiro": "97ba9f93ca3ea938",
       "gif": "saida/custos.gif",
@@ -433,6 +443,66 @@
       "bytes_gif": 12540,
       "hash_gif": "90cbc5c0216dd8a8",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "lam_camada",
+      "hash_roteiro": "17daccea30300ca9",
+      "gif": "saida/lam_camada.gif",
+      "bytes_gif": 48873,
+      "hash_gif": "1201a34de80e12a8",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "lam_corte",
+      "hash_roteiro": "3f8dc9b8d15f3f09",
+      "gif": "saida/lam_corte.gif",
+      "bytes_gif": 22628,
+      "hash_gif": "a9a69f5aa98fdcf3",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "lam_fibras",
+      "hash_roteiro": "6eedcc88b7e3b9a9",
+      "gif": "saida/lam_fibras.gif",
+      "bytes_gif": 22240,
+      "hash_gif": "7afc65e129508c24",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "lam_livro",
+      "hash_roteiro": "47a593a66f86b017",
+      "gif": "saida/lam_livro.gif",
+      "bytes_gif": 27793,
+      "hash_gif": "a6d821904d3dcdfa",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "lam_molde",
+      "hash_roteiro": "70ae30cf7fde8769",
+      "gif": "saida/lam_molde.gif",
+      "bytes_gif": 13777,
+      "hash_gif": "78e2d28d7b33cde1",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "lam_solido",
+      "hash_roteiro": "16b6a14cab660e9c",
+      "gif": "saida/lam_solido.gif",
+      "bytes_gif": 125645,
+      "hash_gif": "dd98c1dee9854899",
+      "quadros": 26,
       "largura": 360,
       "altura": 220
     },
@@ -862,6 +932,16 @@
       "gif": "saida/sm_dobra_conica.gif",
       "bytes_gif": 50147,
       "hash_gif": "3513909a58167b68",
+      "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "st_assistente",
+      "hash_roteiro": "6c3970a8f0305f88",
+      "gif": "saida/st_assistente.gif",
+      "bytes_gif": 12866,
+      "hash_gif": "fd772920fea78e90",
       "quadros": 36,
       "largura": 360,
       "altura": 220

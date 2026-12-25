@@ -21,15 +21,15 @@
     540,
     330
   ],
-  "fps": 12,
-  "duracao": 3.3,
+  "fps": 10,
+  "duracao": 2.6,
   "animacoes": [
     {
       "campo": "/andamento",
       "de": 0,
       "ate": 1,
       "t0": 0.2,
-      "t1": 2.9
+      "t1": 2.2
     }
   ]
 }
