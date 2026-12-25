@@ -159,6 +159,8 @@ pub mod st_tubo_real;
 pub mod st_portico_doc;
 pub mod st_verifica_aco;
 pub mod st_ligacoes;
+pub mod ligacoes;
+mod st_lig_plano;
 mod st_placas;
 pub mod st_solda;
 pub mod st_ifc;
@@ -3616,6 +3618,13 @@ impl Ctx<'_> {
     /// Geometria de cada membro (eixos da seção, tamanho, prolongamentos — pontas ligadas ganham
     /// sobra para o tratamento de canto cortar).
     fn members(&self, id: Id, m: &StructMember) -> Result<Vec<MemberGeom>, String> {
+        let mut out = self.members_brutos(id, m)?;
+        self.aparar_para_ligacoes(id, &mut out);
+        Ok(out)
+    }
+
+    /// Como `members`, sem o recuo das ligações (é a base do plano delas).
+    fn members_brutos(&self, id: Id, m: &StructMember) -> Result<Vec<MemberGeom>, String> {
         let dims: Vec<f64> = m.dims.iter().map(|e| ev(e, &self.vars, "cota da seção")).collect::<Result<_, _>>()?;
         let (loops, w, h, cen) = structural::section(m.kind, &dims)?;
         // B253: espelhar a seção troca o lado dos perfis sem simetria (a caixa não muda)
@@ -7495,6 +7504,7 @@ impl Ctx<'_> {
             FeatureKind::StructPlate(pl) => self.struct_plate(f, pl),
             FeatureKind::StructGusset(gs) => self.struct_gusset(f, gs),
             FeatureKind::StructWeld(w) => self.struct_weld(f, w),
+            FeatureKind::StructLigacao(l) => self.struct_ligacao(f, l),
             FeatureKind::Plastico(p) => self.plastico_rec(f, p),
             FeatureKind::MoveBody(m) => {
                 let (b, owners, roles) = self.body_owned(f.target).ok_or("não há corpo para mover")?;
@@ -8142,6 +8152,17 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
                 }
             }
             parts.push(doc.props.stock_length.clone());
+            // B628: as ligações recuam a ponta; o outro membro delas entra junto
+            for g in ligacoes::que_tocam(doc, f.id) {
+                parts.push(feature_sig(g));
+                let mut gi = vec![];
+                g.kind.clone().walk(&mut |x| gi.push(*x), &mut |_| {});
+                for x in gi.into_iter().filter(|x| *x != f.id) {
+                    if let Some(o) = doc.feature(x) {
+                        parts.push(feature_sig(o));
+                    }
+                }
+            }
         }
         let mut touched = vec![f.target];
         let mut all = ["\"Face\"", "\"Vertex\""].iter().any(|k| js.contains(k)) && !matches!(f.kind, FeatureKind::Sketch(_));
@@ -9061,6 +9082,8 @@ pub enum StructItem {
     Gusset,
     /// cordão de solda sólido (B285)
     Weld,
+    /// parafuso, porca, arruela, chumbador ou pino de uma ligação (B628)
+    Fixador,
 }
 
 /// Assinatura de um item: peças com a mesma assinatura são iguais (mesmo perfil, comprimento,
@@ -9188,7 +9211,7 @@ fn log_struct(f: &Feature, index: usize, kind: StructItem, name: &str, profile: 
 /// Um sólido por trecho de membro (com os cortes de canto e juntas), mais as placas e reforços,
 /// cada um no seu referencial local.
 pub fn structural_members(doc: &Document) -> Vec<MemberSolid> {
-    if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_))) {
+    if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_) | FeatureKind::StructLigacao(_))) {
         return vec![];
     }
     lembrado(doc, |l| &mut l.membros, || {

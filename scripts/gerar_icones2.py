@@ -498,6 +498,13 @@ def desenhos():
 
     # ---------- estrutural ----------
     ic("st_corte", B=TABELA(6, 8, 36, 14, 2, 1), R=Q(6, 28, 36, 12) + L((22, 28), (18, 40)))
+    # B628: assistente de ligações (perfil em base, peça em resultado)
+    ic("st_assistente", B=Q(19, 6, 10, 26), R=Q(8, 32, 32, 6) + C(13, 42, 2) + C(35, 42, 2) + L((32, 14), (38, 8)) + L((34, 20), (42, 18)))
+    ic("st_lig_base", B=Q(19, 6, 10, 28), R=Q(7, 34, 34, 6) + L((12, 30), (12, 44)) + L((36, 30), (36, 44)))
+    ic("st_lig_emenda", B=Q(5, 17, 17, 14) + Q(26, 17, 17, 14), R=Q(13, 20, 22, 8) + C(18, 24, 2) + C(30, 24, 2), fr="")
+    ic("st_lig_topo", B=Q(7, 6, 10, 36), R=Q(17, 13, 5, 22) + Q(22, 19, 20, 10))
+    ic("st_lig_cant", B=Q(7, 6, 10, 36) + Q(22, 17, 20, 12), R=Z((17, 29), (32, 29), (32, 34), (22, 34), (22, 40), (17, 40)))
+    ic("st_lig_dobradica", B=Q(7, 10, 13, 28) + Q(28, 10, 13, 28), R=Q(20, 8, 8, 32) + L((20, 18), (28, 18)) + L((20, 30), (28, 30)))
 
     # ---------- controles da interface: não têm par em assets/icons ----------
     LUPA = C(21, 21, 13) + "M31 31l11 11"
@@ -540,7 +547,7 @@ ic("furo_escareado", B="M6 10h3M39 10h3M6 10v30h13M42 10v30H29", R="M9 10l10 14v
 ic("furo_contrafurado", B="M6 10h8M34 10h8M6 10v30h13M42 10v30H29", R="M14 10v10l5 16v4M34 10v10l-5 16v4", fb="M6 10h8v10l5 16v4H6zM42 10h-8v10l-5 16v4h13z", fr="M14 10h20v10l-5 16H19l-5-16z")
 ic("furo_roscado", B="M6 10h10M32 10h10M6 38h10M32 38h10M6 10v28M42 10v28", R=DENTES(16, 10, 38, 6, 8) + DENTES(32, 10, 38, -6, 8), b="M24 4v40", fb=Q(6, 10, 10, 28) + Q(32, 10, 10, 28), fr="")
 
-SO_INTERFACE = {"sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob", "importar_arquivo", "asm_catalogo", "arvore_zoom_mais", "arvore_zoom_menos", "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais", "exportar_arquivo", "liberar_revisao", "onde_usado", "comparar", "estado_sem_revisao", "estado_liberada", "estado_editado", "estado_leitura", "estado_conflito", "forma", "forma_caixa", "forma_esfera", "forma_cilindro", "forma_plano", "forma_anel", "forma_extrudar", "forma_laco", "forma_aresta", "forma_borda", "forma_tangencia", "forma_simetria", "forma_converter", "des_cota_inteligente", "curso", "mapa_macro", "perfil_fluxo", "an_conexao", "an_desvio", "an_pente", "sup_regrada", "st_solda", "conversao_lote", "formatos_suportados", "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete"}
+SO_INTERFACE = {"st_assistente", "st_lig_base", "st_lig_emenda", "st_lig_topo", "st_lig_cant", "st_lig_dobradica", "sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob", "importar_arquivo", "asm_catalogo", "arvore_zoom_mais", "arvore_zoom_menos", "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais", "exportar_arquivo", "liberar_revisao", "onde_usado", "comparar", "estado_sem_revisao", "estado_liberada", "estado_editado", "estado_leitura", "estado_conflito", "forma", "forma_caixa", "forma_esfera", "forma_cilindro", "forma_plano", "forma_anel", "forma_extrudar", "forma_laco", "forma_aresta", "forma_borda", "forma_tangencia", "forma_simetria", "forma_converter", "des_cota_inteligente", "curso", "mapa_macro", "perfil_fluxo", "an_conexao", "an_desvio", "an_pente", "sup_regrada", "st_solda", "conversao_lote", "formatos_suportados", "edit_mover_face", "edit_apagar_face", "edit_deslocar_face", "edit_raio_filete"}
 
 SO_INTERFACE |= {"filete_assimetrico"}
 SO_INTERFACE |= {"an_inclinacao", "an_isofotas", "an_dfm"}

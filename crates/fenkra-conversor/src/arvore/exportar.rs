@@ -5,7 +5,7 @@
 
 use super::*;
 use fenkra_core::sketch::{Constraint, Curve, Kind};
-use fenkra_core::{AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, Unit};
+use fenkra_core::{Fixacao, Ligacao, TipoLigacao, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, Unit};
 use std::collections::HashSet;
 
 /// Vazio no documento é "0" no arquivo, onde as expressões não podem ser vazias.
@@ -369,6 +369,35 @@ impl Tradutor {
                 },
                 furos: p.holes.as_ref().map(|h| FurosPlaca { diametro: h.diameter.clone(), borda: h.edge.clone() }),
             },
+            FeatureKind::StructLigacao(l) => {
+                let padrao = serde_json::to_value(Ligacao::default()).map_err(|e| e.to_string())?;
+                let cheio = serde_json::to_value(l).map_err(|e| e.to_string())?;
+                let opcoes = cheio
+                    .as_object()
+                    .into_iter()
+                    .flatten()
+                    .filter(|(k, v)| !["tipo", "fixacao", "a", "b"].contains(&k.as_str()) && padrao.get(k.as_str()) != Some(v))
+                    .map(|(k, v)| (k.clone(), v.clone()))
+                    .collect();
+                Comando::Ligacao {
+                    ligacao: match l.tipo {
+                        TipoLigacao::PlacaDeBase => "placa_de_base",
+                        TipoLigacao::Emenda => "emenda",
+                        TipoLigacao::PlacaDeTopo => "placa_de_topo",
+                        TipoLigacao::Cantoneira => "cantoneira",
+                        TipoLigacao::Dobradica => "dobradica",
+                    }
+                    .into(),
+                    membro: self.exige(l.a.membro)?,
+                    trecho: l.a.trecho,
+                    fim: l.a.fim,
+                    outro: l.b.map(|b| self.exige(b.membro)).transpose()?,
+                    trecho_outro: l.b.map_or(0, |b| b.trecho),
+                    fim_outro: l.b.is_some_and(|b| b.fim),
+                    soldado: l.fixacao == Fixacao::Soldado,
+                    opcoes,
+                }
+            }
             FeatureKind::StructWeld(w) => {
                 if w.end_plane.is_some() {
                     return Err("cordão com plano de término não existe na versão 1".into());

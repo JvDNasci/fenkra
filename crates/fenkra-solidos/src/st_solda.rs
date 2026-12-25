@@ -285,7 +285,7 @@ thread_local! {
 /// Cordões de solda do documento, com caminhos, trechos, comprimentos e volume. Recalcula o
 /// documento; chame sob demanda (a interface guarda o resultado).
 pub fn weld_beads(doc: &Document) -> Vec<CordaoCalculado> {
-    if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructWeld(_))) {
+    if !doc.active_features().any(|(_, f)| matches!(f.kind, FeatureKind::StructWeld(_) | FeatureKind::StructLigacao(_))) {
         return vec![];
     }
     crate::lembrado(doc, |l| &mut l.cordoes, || {
@@ -304,6 +304,45 @@ fn opcional(src: &str, vars: &Vars, campo: &str) -> Result<f64, String> {
 }
 
 impl Ctx<'_> {
+    /// Cordões de caminho já conhecido (ligações, B628): o mesmo filete sólido, a mesma lista de
+    /// solda e o mesmo símbolo do comando de cordão. Um `CordaoCalculado` por perna.
+    pub(super) fn cordoes_prontos(&mut self, f: &Feature, cordoes: &[st_lig_plano::Cordao], seq: &mut usize) -> Result<(), String> {
+        let k = |e: KernelError| e.0;
+        let mut solidos = Shape::empty();
+        let mut feitos: Vec<CordaoCalculado> = vec![];
+        for c in cordoes {
+            let fechada = c.pts.len() > 3 && geo3d::dist(c.pts[0], c.pts[c.pts.len() - 1]) < 1e-4;
+            let tr = Trilha { pts: c.pts.clone(), ua: c.ua.clone(), ub: c.ub.clone(), fechada };
+            let s = Shape::from_mesh(&malha_do_cordao(&tr, c.perna, BeadShape::Plano), true).map_err(k)?;
+            let volume = s.mass().volume;
+            if volume.abs() < 1e-9 {
+                return Err("o cordão da ligação saiu sem volume: confira a perna".into());
+            }
+            let total = tr.comprimento();
+            let t = geo3d::unit(geo3d::sub(tr.pts[1], tr.pts[0])).unwrap_or([1., 0., 0.]);
+            let n = geo3d::unit(geo3d::add(tr.ua[0], tr.ub[0])).unwrap_or(geo3d::any_perp(t));
+            let nome = format!("Cordão z{}", num_curto(c.perna));
+            log_struct(f, *seq, StructItem::Weld, &nome, format!("Filete z{}", num_curto(c.perna)), total, Frame { origin: tr.pts[0], x: t, normal: n }, &s, "");
+            *seq += 1;
+            solidos = if solidos.is_null() { s } else { solidos.compound(&s) };
+            let caminho = CaminhoCordao { pts: tr.pts.clone(), comprimento: total, fechado: fechada, trechos: vec![TrechoCordao { pts: tr.pts.clone(), comprimento: total }], pernas: tr.ua.iter().zip(&tr.ub).map(|(a, b)| (*a, *b)).collect() };
+            match feitos.iter_mut().find(|x| (x.perna - c.perna).abs() < 1e-9) {
+                Some(x) => {
+                    x.volume += volume;
+                    x.caminhos.push(caminho);
+                }
+                None => feitos.push(CordaoCalculado { feature: f.id, modo: BeadMode::Solido, formato: BeadShape::Plano, padrao: BeadPattern::Continuo, alternado: false, perna: c.perna, comprimento_trecho: 0., vao: 0., caminhos: vec![caminho], volume, folga: 0. }),
+            }
+        }
+        self.add_separate(f, solidos);
+        WELD_LOG.with(|l| {
+            if let Some(v) = l.borrow_mut().as_mut() {
+                v.extend(feitos);
+            }
+        });
+        Ok(())
+    }
+
     /// Faces de um conjunto como uma forma só (com a cadeia tangente quando pedido).
     fn faces_do_conjunto(&self, corpo: &Shape, pts: &[V3], tangente: bool) -> Result<Shape, String> {
         let k = |e: KernelError| e.0;

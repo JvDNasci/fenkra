@@ -275,6 +275,8 @@ mod st_secao;
 mod st_painel;
 mod st_placas_ui;
 mod st_solda_ui;
+mod st_ligacao_ui;
+mod textos_ligacoes;
 mod biblioteca_ui;
 mod reparo_ui;
 #[cfg(test)]

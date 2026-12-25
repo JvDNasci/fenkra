@@ -451,6 +451,7 @@ pub fn etiqueta(k: &FeatureKind) -> &'static str {
         F::Forma(_) => "forma",
         F::StructMember(_) => "st_membro",
         F::StructPlate(_) => "st_placa",
+        F::StructLigacao(_) => "st_assistente",
         F::StructGusset(_) => "st_reforco",
         F::StructWeld(_) => "st_solda",
         _ => "outro",

@@ -96,6 +96,7 @@ pub fn so_no_fim(k: &FeatureKind) -> bool {
             | K::StructPlate(_)
             | K::StructGusset(_)
             | K::StructWeld(_)
+            | K::StructLigacao(_)
     )
 }
 

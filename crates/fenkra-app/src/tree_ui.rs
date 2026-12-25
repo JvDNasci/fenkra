@@ -502,6 +502,7 @@ pub fn icone_comando(k: &FeatureKind) -> &'static str {
         SmSurfFlange(_) => "sm_aba_superficie",
         StructMember(_) => "st_membro",
         StructPlate(_) => "st_placa",
+        StructLigacao(_) => "st_assistente",
         StructGusset(_) => "st_reforco",
         StructWeld(_) => "st_solda",
     }

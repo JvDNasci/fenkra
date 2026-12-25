@@ -69,6 +69,16 @@ pub fn montar(caso: &str) -> Option<(Document, FeatureKind)> {
             d.add_feature(primitivo(PrimKind::Cilindro, "6", "40", "0"));
             FeatureKind::Thread(Thread { face: [6., 0., 20.], spec: s("M10x1.5"), length: s("4"), modeled: false, end: None, start: s("6"), face_key: None })
         }
+        // B628: a placa de base do exemplo, com a ligação como comando animado
+        "ligacao_base" => {
+            d = crate::st_ligacao_ui::exemplo("base");
+            let mut kind = d.features.pop()?.kind;
+            if let FeatureKind::StructLigacao(l) = &mut kind {
+                l.espessura = s("12.5");
+                (l.n, l.m) = (String::new(), String::new());
+            }
+            kind
+        }
         "prim_caixa" => primitivo(PrimKind::Caixa, "20", "20", "10"),
         "prim_cilindro" => primitivo(PrimKind::Cilindro, "6", "40", "0"),
         "prim_esfera" => primitivo(PrimKind::Esfera, "5", "0", "0"),

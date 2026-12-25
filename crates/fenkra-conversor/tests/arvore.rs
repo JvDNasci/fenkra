@@ -658,3 +658,19 @@ fn canto_com_dobra_de_tubo_fica_de_fora_com_o_motivo() {
     let x = exportar_peca(&d);
     assert!(x.fora.iter().any(|f| f.motivo.contains("dobra de tubo")), "{:?}", x.fora);
 }
+
+#[test]
+fn ligacao_volta_com_as_mesmas_pecas() {
+    precisa_kernel!();
+    let mut d = Document::new("base");
+    let c = reta(&mut d, [0., 0., 0.], [0., 0., 1000.]);
+    let m = d.add_feature(FeatureKind::StructMember(membro(vec![c], SectionKind::TuboQuadrado, &["100", "4"], CornerMode::Nenhum)));
+    let mut l = Ligacao::nova(TipoLigacao::PlacaDeBase, PontaRef { membro: m, trecho: 0, fim: false }, None);
+    l.nervuras = true;
+    l.espessura = "16".into();
+    d.add_feature(FeatureKind::StructLigacao(l));
+    let lida = ida_e_volta(&d);
+    igual(&medir(&d), &medir(&lida), "ligação");
+    let nomes = |d: &Document| fenkra_solidos::structural_members(d).iter().map(|x| x.name.clone()).collect::<Vec<_>>();
+    assert_eq!(nomes(&lida), nomes(&d));
+}

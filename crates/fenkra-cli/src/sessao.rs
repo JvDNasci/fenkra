@@ -1332,6 +1332,7 @@ fn rotulo_do_tipo(tipo: &str) -> String {
     match tipo {
         "revolucao" => "Revolução".into(),
         "padrao" => "Padrão".into(),
+        "ligacao" => "Ligação".into(),
         "parede_chapa" => "Parede".into(),
         "placa_extremidade" => "Placa".into(),
         "reforco" => "Reforço".into(),

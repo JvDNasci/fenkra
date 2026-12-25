@@ -243,6 +243,10 @@ pub fn ifc_da_estrutura(doc: &Document) -> Result<IfcEstrutura, String> {
                     let tipo = if g.signature.kind == StructItem::Plate { "Placa" } else { "Reforço" };
                     o.linha(format!("IFCPLATE('{id}',$,'{nome}',$,'{}',#{lugar},#{definicao},'{tag}',.USERDEFINED.)", codificar(tipo)))
                 }
+                StructItem::Fixador => {
+                    saida.placas += 1;
+                    o.linha(format!("IFCMECHANICALFASTENER('{id}',$,'{nome}',$,$,#{lugar},#{definicao},'{tag}',$,$,.USERDEFINED.)"))
+                }
                 StructItem::Weld => {
                     saida.soldas += 1;
                     o.linha(format!("IFCFASTENER('{id}',$,'{nome}',$,$,#{lugar},#{definicao},'{tag}',.WELD.)"))
@@ -265,7 +269,7 @@ pub fn ifc_da_estrutura(doc: &Document) -> Result<IfcEstrutura, String> {
             let qto = match g.signature.kind {
                 StructItem::Member => "Qto_MemberBaseQuantities",
                 StructItem::Plate | StructItem::Gusset => "Qto_PlateBaseQuantities",
-                StructItem::Weld => "Qto_FastenerBaseQuantities",
+                StructItem::Weld | StructItem::Fixador => "Qto_FastenerBaseQuantities",
             };
             let lista_q: Vec<String> = q.iter().map(|k| format!("#{k}")).collect();
             let id = o.id();

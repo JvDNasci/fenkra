@@ -159,7 +159,7 @@ fn padrao_da_origem(origem: &Origem) -> Result<Pedido, ErroApi> {
                 p.tabelas.push(TableKind::CutList);
                 p.baloes = true;
             }
-            if doc.active_features().any(|(_, f)| matches!(f.kind, fenkra_core::FeatureKind::StructWeld(_))) {
+            if doc.active_features().any(|(_, f)| matches!(f.kind, fenkra_core::FeatureKind::StructWeld(_) | fenkra_core::FeatureKind::StructLigacao(_))) {
                 p.tabelas.push(TableKind::Welds);
                 p.solda = true;
             }

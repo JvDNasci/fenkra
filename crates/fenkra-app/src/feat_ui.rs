@@ -40,6 +40,7 @@ pub fn add_face(k: &mut FeatureKind, p: [f64; 3]) {
         }
         // B255: o clique na face da ponta grava o ponto dela; o recálculo acha a ponta que a tem
         FeatureKind::StructPlate(pl) => pl.at = p,
+        FeatureKind::StructLigacao(l) => l.clique = Some(p),
         FeatureKind::StructWeld(w) => w.adicionar(p, None),
         FeatureKind::SmFlangedHole(h) => h.points.push(p),
         // B90: cada clique na face é um furo novo, normal à superfície no ponto clicado
@@ -570,6 +571,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::StructPlate(p) => {
             crate::st_placas_ui::placa_panel(ui, doc, me, p, vars, seed);
         }
+        FeatureKind::StructLigacao(l) => crate::st_ligacao_ui::painel(ui, doc, l, seed),
         FeatureKind::StructGusset(g) => {
             crate::st_placas_ui::reforco_panel(ui, doc, me, g, vars, seed);
         }

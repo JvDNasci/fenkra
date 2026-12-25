@@ -308,3 +308,12 @@ resumo da busca, como indicado.
   busca; óleo SAE 30 por https://wiki.anton-paar.com/en/engine-oil/ (resumo da busca, sem o grau confirmado na
   tabela). **Sem conferência em fonte**: ar (1,204 kg/m³ e 1,82e-5 Pa·s) e densidade da glicerina (1261 kg/m³), de
   conhecimento geral. Os quatro são valores de partida, editáveis na tela.
+
+## Assistente de ligações (B628, 25/12)
+- Nenhuma fonte nova foi consultada. Resistências pelas funções de `st_ligacoes.rs` (NBR 8800, já registradas no B135).
+  Distâncias mínimas (1,25·d à borda, 2,7·d entre furos), folga de furo de 1,5 mm e perna mínima de filete por
+  espessura: conhecimento geral da NBR 8800, **sem conferência em fonte nesta entrega**.
+- Parafusos, porcas e arruelas: famílias ISO 4017, ISO 4014, ISO 4032 e ISO 7089 já existentes na biblioteca.
+- Dobradiças: **medidas de exemplo, editáveis**, escritas para o desenho; não são tabela de fabricante nem norma.
+- Regras de arranjo sugeridas (tamanho do parafuso pela altura do perfil, chumbador embutido 20·d, furo de chumbador
+  d + 6, espessura de chapa em função do parafuso) são escolhas práticas do programa, não norma.
