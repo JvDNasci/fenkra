@@ -2087,6 +2087,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Linhas guia (esqueleto)", "Guide lines (skeleton)"),
     ("Linhas ocultas (tracejadas)", "Hidden lines (dashed)"),
     ("Lista de corte", "Cut list"),
+    ("Lista de solda", "Weld list"),
     ("Lista de corte exportada", "Cut list exported"),
     ("Lista de materiais (BOM)", "Bill of materials (BOM)"),
     ("Marca de centro", "Center mark"),

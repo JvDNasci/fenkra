@@ -19,6 +19,8 @@ use std::time::{Duration, Instant};
 pub enum Trabalho {
     Importar { caminho: PathBuf, opcoes: OpcoesImportar },
     Converter { origem: PathBuf, destino: PathBuf, importar: OpcoesImportar, exportar: OpcoesExportar },
+    /// DWG de fora lido pela biblioteca nativa, longe do programa.
+    DwgParaDxf { origem: PathBuf, destino: PathBuf },
     /// Só para testar o isolamento: encerra como uma falha de memória faria.
     Queda,
     /// Só para testar o limite de tempo.
@@ -43,6 +45,11 @@ fn executar(t: Trabalho) -> Result<Resposta, ErroConv> {
     match t {
         Trabalho::Importar { caminho, opcoes } => registro.importar(&caminho, &opcoes).map(|i| Resposta::Importado(Box::new(i))),
         Trabalho::Converter { origem, destino, importar, exportar } => registro.converter(&origem, &destino, &importar, &exportar).map(|()| Resposta::Convertido),
+        Trabalho::DwgParaDxf { origem, destino } => {
+            let dxf = crate::dwg::nativo_para_dxf(&origem)?;
+            std::fs::write(&destino, dxf).map_err(|e| ErroConv::Gravacao(e.to_string()))?;
+            Ok(Resposta::Convertido)
+        }
         Trabalho::Queda => std::process::abort(),
         Trabalho::Trava => loop {
             std::thread::sleep(Duration::from_secs(60));
@@ -52,6 +59,7 @@ fn executar(t: Trabalho) -> Result<Resposta, ErroConv> {
 
 /// Ponto de entrada do binário `fenkra-conv`. Devolve o código de saída.
 pub fn principal() -> i32 {
+    crate::dwg::NO_FILHO.store(true, Ordering::Relaxed);
     let mut entrada = String::new();
     if std::io::stdin().read_to_string(&mut entrada).is_err() {
         return 2;

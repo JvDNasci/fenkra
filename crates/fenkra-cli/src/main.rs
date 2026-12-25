@@ -14,7 +14,13 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   medir PECA                    volume, área, centroide, inércia e caixa
   parametros PECA
   definir PECA NOME EXPR --saida ARQ [--sobrescrever]
-  exportar PECA SAIDA.step [--sobrescrever]
+  exportar PECA SAIDA.EXT [--sobrescrever]
+                                pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
+  detalhar PECA --saida X.pdf [--saida X.dxf] [--formato A3] [--escala 1:5] [--vistas LISTA]
+           [--tabelas LISTA] [--corte vertical|horizontal] [--norma iso|abnt|ansi] [--versao-dwg 2000]
+                                desenho 2D cotado em pdf, svg, dxf ou dwg; PECA pode ser .fka
+  lista_de_corte PECA | lista_de_solda PECA
+  biblioteca [BUSCA]            fixadores e perfis: M8, "tubo 40x3"
   topologia ARQ | faces ARQ | cilindros ARQ | planos ARQ | caixa ARQ
   features ARQ                  features inferidas (furos, filetes, chanfros)
   comparar ALVO ARQ             checador de similaridade
@@ -27,6 +33,9 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
                                 pacote de visualização para o navegador (.fkp, .fka ou .fkd);
                                 --compactar grava as malhas com a extensão glTF meshopt
   servir                        um pedido JSON por linha na entrada padrão
+
+`fenkra-cli ajuda COMANDO` (ou COMANDO --help) explica cada um com exemplo; exemplos prontos em
+exemplos/cli/.
 
 PECA é .fkx ou .fkp; ARQ pode ser também .step. Todo caminho fica dentro de --pasta (padrão: a pasta
 atual). Nada é sobrescrito sem --sobrescrever. Saída: 0 ok, 1 erro do comando, 2 uso errado.
@@ -44,6 +53,11 @@ struct Linha {
     zoom: Option<f64>,
     tamanho: Option<String>,
     resto: Vec<String>,
+    /// todas as `--saida`, para o `detalhar`
+    saidas: Vec<String>,
+    ajuda: bool,
+    /// opções do desenho, já no formato dos argumentos da API
+    desenho: serde_json::Map<String, Value>,
 }
 
 fn ler_argumentos() -> Result<Linha, String> {
@@ -59,12 +73,24 @@ fn ler_argumentos() -> Result<Linha, String> {
         zoom: None,
         tamanho: None,
         resto: vec![],
+        saidas: vec![],
+        ajuda: false,
+        desenho: serde_json::Map::new(),
     };
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
             "--pasta" => l.pasta = a.next().ok_or("--pasta pede um caminho")?,
-            "--saida" => l.saida = Some(a.next().ok_or("--saida pede um caminho")?),
+            "--saida" => {
+                let v = a.next().ok_or("--saida pede um caminho")?;
+                l.saidas.push(v.clone());
+                l.saida = Some(v);
+            }
+            "--help" | "-h" => l.ajuda = true,
+            "--formato" | "--escala" | "--vistas" | "--tabelas" | "--norma" | "--nome" | "--versao-dwg" => {
+                let v = a.next().ok_or_else(|| format!("{x} pede um valor"))?;
+                l.desenho.insert(x[2..].replace('-', "_"), json!(v));
+            }
             "--html" => l.html = Some(a.next().ok_or("--html pede um caminho")?),
             "--decimar" => {
                 let v = a.next().ok_or("--decimar pede uma fração")?;
@@ -72,14 +98,14 @@ fn ler_argumentos() -> Result<Linha, String> {
             }
             "--compactar" => l.compactar = true,
             "--vista" => l.vista = Some(a.next().ok_or("--vista pede o nome da vista")?),
-            "--corte" => l.corte = Some(a.next().ok_or("--corte pede EIXO=POSICAO, por exemplo z=10")?),
+            "--corte" => l.corte = Some(a.next().ok_or("--corte pede EIXO=POSICAO (no detalhar: vertical ou horizontal)")?),
             "--tamanho" => l.tamanho = Some(a.next().ok_or("--tamanho pede LARGURAxALTURA")?),
             "--zoom" => {
                 let v = a.next().ok_or("--zoom pede um número")?;
                 l.zoom = Some(v.replace(',', ".").parse().map_err(|_| "--zoom pede um número de 0,1 a 50")?);
             }
             "--sobrescrever" => l.sobrescrever = true,
-            _ if x.starts_with("--") => return Err(format!("opção desconhecida: {x}")),
+            _ if x.starts_with("--") => return Err(format!("opção desconhecida: {x} (veja `fenkra-cli ajuda`)")),
             _ => l.resto.push(x),
         }
     }
@@ -139,9 +165,26 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
             abrir(p),
             (
                 "exportar",
-                json!({ "arquivo": s, "sobrescrever": l.sobrescrever }),
+                json!({ "arquivo": s, "sobrescrever": l.sobrescrever, "versao_dwg": l.desenho.get("versao_dwg") }),
             ),
         ],
+        ["detalhar", p] => {
+            let mut a = Value::Object(l.desenho.clone());
+            a["peca"] = json!(p);
+            a["sobrescrever"] = json!(l.sobrescrever);
+            a["saida"] = json!(l.saidas);
+            if let Some(c) = &l.corte {
+                a["corte"] = json!(c);
+            }
+            if l.saidas.is_empty() {
+                return Err("falta --saida (por exemplo --saida desenho.pdf)".into());
+            }
+            vec![("detalhar", a)]
+        }
+        ["lista_de_corte", p] => vec![abrir(p), ("lista_de_corte", json!({}))],
+        ["lista_de_solda", p] => vec![abrir(p), ("lista_de_solda", json!({}))],
+        ["biblioteca"] => vec![("biblioteca", json!({}))],
+        ["biblioteca", busca] => vec![("biblioteca", json!({ "busca": busca }))],
         ["topologia", a] => vec![("topologia", json!({ "arquivo": a }))],
         ["faces", a] => topologia(a, &["faces"]),
         ["cilindros", a] => topologia(a, &["cilindros"]),
@@ -156,7 +199,13 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
                 json!({ "arquivo": saida()?, "sobrescrever": l.sobrescrever }),
             ),
         ],
-        _ => return Err("comando ou argumentos errados".into()),
+        [c, ..] => {
+            return Err(match fenkra_cli::ajuda::texto(c) {
+                Some(t) => format!("argumentos errados para '{c}'.\n\n{t}"),
+                None => format!("comando '{c}' não existe; {}", fenkra_cli::ajuda::parecidos(c)),
+            })
+        }
+        [] => return Err("falta o comando".into()),
     })
 }
 
@@ -202,9 +251,26 @@ fn main() {
             std::process::exit(2);
         }
     };
-    if l.resto.is_empty() || l.resto[0] == "ajuda" {
-        print!("{AJUDA}");
-        std::process::exit(if l.resto.is_empty() { 2 } else { 0 });
+    let pedido = match l.resto.first().map(String::as_str) {
+        Some("ajuda") => Some(l.resto.get(1).cloned()),
+        c if l.ajuda => Some(c.map(str::to_string)),
+        None => {
+            print!("{AJUDA}");
+            std::process::exit(2);
+        }
+        _ => None,
+    };
+    if let Some(c) = pedido {
+        match c.as_deref().map(|c| (c, fenkra_cli::ajuda::texto(c))) {
+            Some((_, Some(t))) => print!("{t}"),
+            // `visualizar` e `servir` são da linha de comando, não da sessão
+            Some((c, None)) if c != "visualizar" && c != "servir" => {
+                eprintln!("comando '{c}' não existe; {}", fenkra_cli::ajuda::parecidos(c));
+                std::process::exit(2);
+            }
+            _ => print!("{AJUDA}"),
+        }
+        std::process::exit(0);
     }
     let mut alvo = match saida::reservar_stdout() {
         Ok(f) => f,

@@ -3,6 +3,7 @@
 //! forma e calcula as projeções (HLR), cortes, detalhes e os dados das tabelas.
 
 use crate::*;
+use crate::solda_cordao;
 use fenkra_core::Document;
 use fenkra_kernel::Shape;
 use fenkra_montagem::load::{full_path, PartCache};
@@ -963,6 +964,17 @@ impl Models {
                         // o número é o do item da estrutura (o mesmo da montagem gerada e dos balões); sem sólido cai no índice
                         let item = if r.item > 0 { r.item } else { i + 1 };
                         vec![item.to_string(), r.designation.clone(), num(r.length), r.count.to_string(), (r.bars * r.count).to_string()]
+                    })
+                    .collect(),
+            },
+            (TableKind::Welds, Model::Part(doc)) => TableData {
+                headers: ["Nº", "Solda", "Perna", "Cordões", "Comprimento", "Soldado"].map(String::from).to_vec(),
+                rows: fenkra_solidos::weld_beads(doc)
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let tipo = if c.intermitente() { format!("filete {}", solda_cordao::comprimento(c)) } else { "filete contínuo".to_string() };
+                        vec![(i + 1).to_string(), tipo, format!("z{}", num(c.perna)), c.caminhos.len().to_string(), num(c.comprimento_total()), num(c.comprimento_soldado())]
                     })
                     .collect(),
             },

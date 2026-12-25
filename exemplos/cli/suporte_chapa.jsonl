@@ -1,0 +1,11 @@
+{"comando":"nova_peca","args":{"nome":"suporte"}}
+{"comando":"criar_esboco","args":{"id":"base","plano":"XY","pontos":[{"id":"p0","x":0,"y":0},{"id":"p1","x":100,"y":0},{"id":"p2","x":100,"y":60},{"id":"p3","x":0,"y":60},{"id":"f0","x":25,"y":15},{"id":"f1","x":75,"y":15},{"id":"f2","x":75,"y":45},{"id":"f3","x":25,"y":45}],"curvas":[{"id":"c0","geometria":{"tipo":"reta","a":"p0","b":"p1"}},{"id":"c1","geometria":{"tipo":"reta","a":"p1","b":"p2"}},{"id":"c2","geometria":{"tipo":"reta","a":"p2","b":"p3"}},{"id":"c3","geometria":{"tipo":"reta","a":"p3","b":"p0"}},{"id":"o0","geometria":{"tipo":"circulo","centro":"f0","raio":4.5}},{"id":"o1","geometria":{"tipo":"circulo","centro":"f1","raio":4.5}},{"id":"o2","geometria":{"tipo":"circulo","centro":"f2","raio":4.5}},{"id":"o3","geometria":{"tipo":"circulo","centro":"f3","raio":4.5}}]}}
+{"comando":"definir_chapa","args":{"espessura":2,"raio":2,"fator_k":0.44}}
+{"comando":"adicionar","args":{"tipo":"parede_chapa","id":"parede","esboco":"base"}}
+{"comando":"adicionar","args":{"tipo":"aba","id":"aba_direita","aresta":[100,30,2],"comprimento":40,"angulo":90}}
+{"comando":"adicionar","args":{"tipo":"aba","id":"aba_esquerda","aresta":[0,30,2],"comprimento":40,"angulo":90}}
+{"comando":"recalcular","args":{}}
+{"comando":"salvar","args":{"arquivo":"suporte.fkp"}}
+{"comando":"exportar","args":{"arquivo":"suporte.step"}}
+{"comando":"exportar","args":{"arquivo":"suporte_corte_laser.dxf"}}
+{"comando":"detalhar","args":{"peca":"suporte.fkp","saida":["suporte.pdf","suporte.svg","suporte.dxf"]}}

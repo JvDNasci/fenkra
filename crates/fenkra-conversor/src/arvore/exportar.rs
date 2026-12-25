@@ -5,7 +5,7 @@
 
 use super::*;
 use fenkra_core::sketch::{Constraint, Curve, Kind};
-use fenkra_core::{AxisRef, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, Unit};
+use fenkra_core::{AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, Unit};
 use std::collections::HashSet;
 
 /// Vazio no documento é "0" no arquivo, onde as expressões não podem ser vazias.
@@ -28,6 +28,12 @@ fn forma_alivio(k: u8) -> FormaAlivio {
         2 => FormaAlivio::Rasgo,
         _ => FormaAlivio::Retangular,
     }
+}
+
+/// Nome da seção no formato da árvore (`tubo_quadrado`, `perfil_i`...), para quem escolhe o perfil
+/// pelo catálogo e monta o comando `membro`.
+pub fn nome_da_secao(k: SectionKind) -> String {
+    serde_json::to_value(secao(k)).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default()
 }
 
 fn secao(k: SectionKind) -> Secao {
@@ -363,6 +369,35 @@ impl Tradutor {
                 },
                 furos: p.holes.as_ref().map(|h| FurosPlaca { diametro: h.diameter.clone(), borda: h.edge.clone() }),
             },
+            FeatureKind::StructWeld(w) => {
+                if w.end_plane.is_some() {
+                    return Err("cordão com plano de término não existe na versão 1".into());
+                }
+                let (a, b) = w.conjuntos();
+                let preenchido = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
+                let (comprimento, passo, vao) = match w.pattern {
+                    BeadPattern::Continuo => (None, None, None),
+                    BeadPattern::ComprimentoEPasso => (preenchido(&w.seg_len), preenchido(&w.spacing), None),
+                    BeadPattern::ComprimentoEVao => (preenchido(&w.seg_len), None, preenchido(&w.spacing)),
+                };
+                Comando::Solda {
+                    faces1: a.to_vec(),
+                    faces2: b.to_vec(),
+                    perna: w.leg.clone(),
+                    formato: match w.shape {
+                        BeadShape::Plano => FormatoCordao::Plano,
+                        BeadShape::Convexo => FormatoCordao::Convexo,
+                        BeadShape::Concavo => FormatoCordao::Concavo,
+                    },
+                    solido: w.mode == BeadMode::Solido,
+                    comprimento,
+                    passo,
+                    vao,
+                    alternado: w.staggered,
+                    tangentes: w.tangent,
+                    material: w.material.clone(),
+                }
+            }
             FeatureKind::StructGusset(g) => {
                 if g.profile == GussetProfile::Poligonal {
                     return Err("reforço de contorno livre não existe na versão 1".into());

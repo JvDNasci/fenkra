@@ -14,6 +14,7 @@ pub mod centros;
 pub mod conjunto;
 pub mod corte;
 pub mod cotas;
+pub mod detalhar;
 pub mod esboco;
 pub mod esboco_editar;
 pub mod export;
@@ -654,6 +655,8 @@ pub enum TableKind {
     Holes,
     Bends,
     CutList,
+    /// cordões de solda do modelo
+    Welds,
     /// características do plano de inspeção (B117): vêm do próprio desenho
     Caracteristicas,
 }
@@ -665,6 +668,7 @@ impl TableKind {
             TableKind::Holes => "Tabela de furos",
             TableKind::Bends => "Tabela de dobras",
             TableKind::CutList => "Lista de corte",
+            TableKind::Welds => "Lista de solda",
             TableKind::Caracteristicas => "Características de inspeção",
         }
     }

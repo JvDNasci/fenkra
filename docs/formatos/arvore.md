@@ -99,6 +99,7 @@ A ordem da lista é a ordem do histórico. Cada item tem `id`, `nome`, `comando`
 | `dobra` | `a`, `b` (pontos da linha sobre a face), `angulo`; `raio`, `inverter` (o outro lado gira), `para_baixo`, `esboco` (cada reta dele vira uma dobra), `posicao` (`centro`, `inicio`, `fim`, `vertice_externo`) |
 | `membro` | `caminhos` (curvas), `secao`, `cotas`; `familia`, `designacao`, `ancoragem` (0 a 9), `angulo`, `deslocamento_x`, `deslocamento_y`, `prolongamento1`, `prolongamento2`, `canto` (`nenhum`, `meia_esquadria`, `aparar`, `encaixe`), `folga`, `material`, `espelhar` |
 | `placa_extremidade` | `em` (ponto na face da ponta do membro), `espessura`, `sobra`; `lado` (`externo`, `interno`), `recuo`, `sobra_em` (`mm` ou `parede`), `furos` (`diametro`, `borda`) |
+| `solda` | `faces1`, `faces2` (um ponto sobre cada face), `perna`; `formato` (`plano`, `convexo`, `concavo`), `solido`, `comprimento` e `passo` ou `vao` (intermitente), `alternado`, `tangentes`, `material`. As faces dos dois conjuntos precisam se tocar |
 | `reforco` | `em` (ponto perto do encontro de dois membros), `aba`, `espessura`; `chanfro`, `aba2`, `trocar`, `lado` (`dois_lados`, `interno`, `externo`), `posicao` (`inicio`, `meio`, `fim`), `afastamento`, `repeticao` (`nenhuma`, `quantidade`, `espacamento`), `quantidade`, `espacamento` |
 
 - `fina` é `{"espessura": expr, "lado": 0}`, com lado 0, 1 ou 2 (simétrica).
@@ -200,7 +201,7 @@ e `cor`. Posições valem no sistema da montagem. Restrições entre peças não
 
 Varredura, multi-seções, superfícies e outros comandos fora da tabela; na chapa, aba por perfil, curva ou
 superfície, recorte, estampo, veneziana, furo flangeado, cantos, desdobrar parcial, parede a partir de
-superfície e ordem de dobra escolhida à mão; no estrutural, solda, dobra de tubo no nó, regra própria por canto
+superfície e ordem de dobra escolhida à mão; no estrutural, solda que termina num plano, dobra de tubo no nó, regra própria por canto
 e reforço de contorno livre; término até superfície;
 início deslocado e segundo término de extrusão; furo com pontos 3D, direção própria, conicidade ou rosca modelada;
 filete variável e chanfro de duas medidas; padrão por pontos; geometria externa de esboço; parâmetros que não são
