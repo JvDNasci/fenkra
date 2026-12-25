@@ -11,8 +11,8 @@
 |---|---|---|---|---|
 | DXF | esboço da peça | 6 curvas, 80,000 × 50,000 | 6 curvas, 80,000 × 50,000 | igual |
 | SVG | esboço da peça | 6 curvas, 80,000 × 50,000 | 6 curvas, 80,000 × 50,000 | igual |
-| DXF | folha do desenho | 5 curvas e 1 texto, 125,500 × 87,500 | 5 curvas e 1 texto, 125,500 × 87,500 | igual |
-| SVG | folha do desenho | 5 curvas e 1 texto, 125,500 × 87,500 | 5 curvas e 1 texto, 125,500 × 87,500 | igual a 0,01 mm |
+| DXF | folha do desenho | 5 curvas e 1 texto, 131,608 × 87,500 | 5 curvas e 1 texto, 131,608 × 87,500 | igual |
+| SVG | folha do desenho | 5 curvas e 1 texto, 131,608 × 87,500 | 5 curvas e 1 texto, 131,608 × 87,500 | igual a 0,01 mm |
 | IFC | peças (gravar e ler) | 2 sólidos fechados, 540000000 mm³, 4300,000 × 300,000 × 3000,000 | 2 sólidos fechados, 540000000 mm³, 4300,000 × 300,000 × 3000,000 | igual |
 | IFC | extrusão de perfil de aço (ler) | 2 sólidos fechados, 6505000 mm³, 450,000 × 190,000 × 1000,000 | 2 sólidos fechados, 6505000 mm³, 450,000 × 190,000 × 1000,000 | igual |
 | DWG | esboço e folha | DXF R2000 pelo dxf2dwg | DXF pelo dwg2dxf | com o LibreDWG instalado |

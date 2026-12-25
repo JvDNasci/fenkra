@@ -646,7 +646,7 @@ BASE_POR_CIMA = {
 }
 
 # aqui até o traço do resultado passa pelo contorno: a base fecha o desenho
-BASE_NO_FIM = {"hib_malha"}
+BASE_NO_FIM = {"hib_malha", "hib_preencher", "sup_preenchida", "sup_varredura_av"}
 
 def svg(nome):
     B, R, b, r, pb, pr, fb, fr = I[nome]

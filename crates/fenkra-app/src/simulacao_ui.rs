@@ -1140,9 +1140,9 @@ fn rgba(c: Color32, a: f32) -> [f32; 4] {
     [c.r() as f32 / 255., c.g() as f32 / 255., c.b() as f32 / 255., a]
 }
 
-/// Cor de uma condição: a fixação na cor de destaque, a carga na de aviso.
+/// Cor de uma condição: a fixação na cor de destaque, a carga na de ferramenta (laranja é só aviso).
 fn cor_da(c: &Condicao, v: &egui::Visuals) -> Color32 {
-    if c.tipo == TipoCondicao::Fixacao { crate::theme::accent(v) } else { crate::theme::st_warn() }
+    if c.tipo == TipoCondicao::Fixacao { crate::theme::accent(v) } else { crate::theme::papel_ferramenta() }
 }
 
 /// Posição do vértice `i` deformado.

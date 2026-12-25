@@ -81,6 +81,8 @@ struct Estado {
     so_desenho: bool,
     calcular_logo: bool,
     demo: u8,
+    /// o cálculo cabe na faixa e na grade (o rodapé consulta)
+    cabe: bool,
     /// gravação do GIF de ajuda
     midia: Option<Midia>,
 }
@@ -111,6 +113,7 @@ impl Default for Estado {
             so_desenho: false,
             calcular_logo: false,
             demo: 0,
+            cabe: false,
             midia: None,
         }
     }
@@ -629,7 +632,7 @@ fn limites(ui: &mut egui::Ui) {
 
 /// Painel livre. Chamado a cada quadro; também recolhe os cálculos.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
-    use crate::paineis::{self, Painel};
+    use crate::paineis::{self, Parte};
     let mut st = ST.with(|s| s.take());
     demo(app, &mut st);
     if !st.aberto || app.sem_peca_em_edicao() {
@@ -657,36 +660,10 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let foto_antes = foto(&st);
     let antes = app.open.doc.clone();
     let mut estudo = antes.escoamento.clone();
-    let cfg = Painel { nome: "escoamento".into(), titulo: tr("Escoamento").to_string(), padrao: paineis::abaixo_do_cubo(area, 380.), largura: 380., redimensiona: true };
-    let posicao = app.settings.painel(&cfg.nome, paineis::Encaixe::Livre);
+    let posicao = app.settings.painel("escoamento", paineis::Encaixe::Direita);
     let (mut comecar, mut exemplo, mut fechar) = (false, false, false);
-    let altura = (area.height() - 190.).max(220.);
-    let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
-        egui::ScrollArea::vertical().max_height(altura).show(ui, |ui| {
-            let Some(e) = &mut estudo else {
-                primeiro_passo(ui, &mut comecar, &mut exemplo);
-                limites(ui);
-                return;
-            };
-            if let Some(r) = app.result.as_ref().filter(|r| r.bodies.len() > 1) {
-                let nome = |id: fenkra_core::Id| app.open.doc.name_of(id);
-                egui::ComboBox::from_label(tr("Corpo")).selected_text(e.corpo.map_or(tr("escolha").to_string(), nome)).show_ui(ui, |ui| {
-                    for b in &r.bodies {
-                        ui.selectable_value(&mut e.corpo, Some(b.collector), nome(b.collector));
-                    }
-                }).response.on_hover_text(tr("A conta analisa um corpo de cada vez."));
-            }
-            painel_fluido(ui, e);
-            let g = grade_atual(&st, e);
-            let boa = g.as_ref().and_then(|g| g.as_ref().ok()).cloned();
-            painel_caminho(ui, e, boa.as_deref());
-            let cabe = boa.as_ref().is_some_and(|g| painel_reynolds(ui, e, g, &mut st.so_desenho));
-            let sem_corpo = st.corpo.as_ref().is_some_and(|c| c.dados.is_none());
-            painel_grade(ui, e, g.as_ref().or(sem_corpo.then_some(&Err(ErroEsc::Incompleto("corpo")))));
-            if sem_corpo {
-                aviso(ui, tr("A peça precisa de um corpo sólido; se houver mais de um, escolha qual analisar."));
-            }
-            passo(ui, 4, "Calcular", Some(cabe));
+    let saida = paineis::mostrar_bancada(ctx, area, "escoamento", tr("Escoamento").to_string(), posicao, |ui, parte| {
+        if parte == Parte::Rodape {
             if let Some(r) = &st.rodando {
                 ui.horizontal(|ui| {
                     ui.add(egui::ProgressBar::new(r.ctl.fracao()).desired_width(220.).show_percentage());
@@ -697,21 +674,52 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 });
             } else {
                 ui.horizontal(|ui| {
-                    if ui.add_enabled(cabe, egui::Button::new(RichText::new(tr("Calcular")).strong())).on_hover_text(tr("Faz o fluido andar até o caminho parar de mudar, por no máximo 10 minutos. Você pode continuar trabalhando.")).clicked() {
-                        st.calcular_logo = true;
+                    if estudo.is_some() {
+                        let r = ui.add_enabled_ui(st.cabe, |ui| crate::barra_comando::botao_principal(ui, tr("Calcular").to_string(), 140.)).inner;
+                        if r.on_hover_text(tr("Faz o fluido andar até o caminho parar de mudar, por no máximo 10 minutos. Você pode continuar trabalhando.")).clicked() {
+                            st.calcular_logo = true;
+                        }
                     }
-                    fechar = ui.button(tr("Fechar")).clicked();
+                    if ui.button(tr("Fechar")).clicked() {
+                        fechar = true;
+                    }
                 });
             }
-            if let Some(m) = &st.erro {
-                aviso(ui, m);
-            }
-            painel_resultado(ui, &mut st);
+            return;
+        }
+        let Some(e) = &mut estudo else {
+            primeiro_passo(ui, &mut comecar, &mut exemplo);
             limites(ui);
-        });
+            return;
+        };
+        if let Some(r) = app.result.as_ref().filter(|r| r.bodies.len() > 1) {
+            let nome = |id: fenkra_core::Id| app.open.doc.name_of(id);
+            egui::ComboBox::from_label(tr("Corpo")).selected_text(e.corpo.map_or(tr("escolha").to_string(), nome)).show_ui(ui, |ui| {
+                for b in &r.bodies {
+                    ui.selectable_value(&mut e.corpo, Some(b.collector), nome(b.collector));
+                }
+            }).response.on_hover_text(tr("A conta analisa um corpo de cada vez."));
+        }
+        painel_fluido(ui, e);
+        let g = grade_atual(&st, e);
+        let boa = g.as_ref().and_then(|g| g.as_ref().ok()).cloned();
+        painel_caminho(ui, e, boa.as_deref());
+        let cabe = boa.as_ref().is_some_and(|g| painel_reynolds(ui, e, g, &mut st.so_desenho));
+        let sem_corpo = st.corpo.as_ref().is_some_and(|c| c.dados.is_none());
+        painel_grade(ui, e, g.as_ref().or(sem_corpo.then_some(&Err(ErroEsc::Incompleto("corpo")))));
+        if sem_corpo {
+            aviso(ui, tr("A peça precisa de um corpo sólido; se houver mais de um, escolha qual analisar."));
+        }
+        st.cabe = cabe;
+        passo(ui, 4, "Calcular", Some(cabe));
+        if let Some(m) = &st.erro {
+            aviso(ui, m);
+        }
+        painel_resultado(ui, &mut st);
+        limites(ui);
     });
     if let Some(m) = saida.movido {
-        app.settings.guardar_painel(&cfg.nome, m);
+        app.settings.guardar_painel("escoamento", m);
     }
     if comecar {
         estudo = Some(novo(false));

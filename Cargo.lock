@@ -1355,7 +1355,7 @@ checksum = "b97b65636e5b9ef369943878ac74335ba1c55c1cb6adbf1e2c293c624248d693"
 
 [[package]]
 name = "fenkra-3dm"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "cc",
  "cxx",
@@ -1365,7 +1365,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-app"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "bytemuck",
  "eframe",
@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-cam"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "clipper2-rust",
  "fenkra-core",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-cli"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "base64",
  "fenkra-conversor",
@@ -1426,7 +1426,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-conversor"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "acadrust",
  "blake3",
@@ -1448,7 +1448,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-core"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "serde",
  "serde_json",
@@ -1457,7 +1457,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-custos"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "serde",
  "serde_json",
@@ -1465,7 +1465,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-desenho"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "fenkra-core",
  "fenkra-dxf",
@@ -1480,18 +1480,18 @@ dependencies = [
 
 [[package]]
 name = "fenkra-dxf"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 
 [[package]]
 name = "fenkra-escoamento"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "fenkra-kernel"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "cxx",
  "cxx-build",
@@ -1500,7 +1500,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-malha"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "manifold-rust",
  "miniz_oxide 0.9.1",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-mcp"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "fenkra-cli",
  "fenkra-core",
@@ -1522,7 +1522,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-montagem"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "fenkra-core",
  "fenkra-custos",
@@ -1534,7 +1534,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-pacote"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "blake3",
  "fenkra-core",
@@ -1551,7 +1551,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-project"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "blake3",
  "fenkra-core",
@@ -1564,7 +1564,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-render"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "glam",
  "image",
@@ -1572,14 +1572,14 @@ dependencies = [
 
 [[package]]
 name = "fenkra-simulacao"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "fenkra-solidos"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "blake3",
  "fenkra-core",
@@ -1593,7 +1593,7 @@ dependencies = [
 
 [[package]]
 name = "fenkra-tolerancias"
-version = "0.1.0-alpha.43"
+version = "0.1.0-alpha.44"
 dependencies = [
  "serde",
 ]

@@ -9,6 +9,7 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Barra | Comando | Ícone | Tooltip | GIF | Manipulação 3D | Aplicar e continuar | Enter/Esc | Estados da alça | Observação |
 |---|---|---|---|---|---|---|---|---|---|
 | DesArquivo | Folha | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| DesArquivo | Bloco de título | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | DesArquivo | Novo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | DesArquivo | Abrir | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | DesArquivo | Salvar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -88,12 +89,14 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Montagem | Subconjunto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Peça nova | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Subconjunto da seleção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Montagem | Copiar geometria | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Grupo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Montagem | Copiar geometria | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Substituir | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Repetição | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Numerar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Montagem | Lista de peças | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Montagem | Custos | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| Montagem | Instruções | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 | Restricoes | Automática | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Restricoes | Coincidência | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Restricoes | Contato | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -169,27 +172,22 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Padroes | Afinidade | ok | ok | ok | ok | n/a | ok | ok |  |
 | Wireframe | Coordenadas | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Na curva | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Na superfície | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | No plano | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Na superfície | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Centro | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Entre | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Projeção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Curva × plano | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Curva × curva | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Deslocado | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Tangente | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Na curva (proj.) | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Entre | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Deslocado | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Repetir pontos | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Ponto-ponto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Ponto-direção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Normal à sup. | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Ângulo/normal | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Tangente | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Normal à sup. | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Planos × plano | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Bissetriz | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Eixo de face | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Repetir pontos | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Polilinha | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Juntar curvas | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Deslocado | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Paralelo/ponto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Ângulo/normal | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -214,11 +212,14 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Wireframe | Hélice | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Espiral | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Spine | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Projeção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Projetada | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Interseção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Wireframe | Paralela | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Wireframe | Extrair | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Curva × plano | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Curva × curva | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Interseção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Projetada | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Projeção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Projeção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Wireframe | Na curva (proj.) | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Extrudada | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Revolução | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Esfera | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -231,12 +232,15 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Superficies | Regrada | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Concordância | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Conectar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Superficies | Preenchimento | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Filete | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Superficies | Filete aresta | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Superficies | Preenchimento | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Operacoes | Juntar curvas | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Operacoes | Juntar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Operacoes | Curar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Operacoes | Aparar e dividir | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Operacoes | Extrair | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Operacoes | Extraída | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Operacoes | Extraída | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Operacoes | Multi-extração | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Operacoes | Contorno | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -251,7 +255,6 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Hibrido | Fechar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Hibrido | Costurar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Hibrido | Preencher | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Referencias | Extraída | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Zebra | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Curvatura | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Inclinação | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -260,6 +263,7 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Analise | Conexão | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Desvio | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Pente | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Analise | Medir | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Requisitos | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Regra plástica | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Analise | Normal | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -272,18 +276,32 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Selecao | Janela | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Selecao | Cruzada | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Selecao | Automática | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Vista | Ajustar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Enquadrar tudo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Zoom na seleção | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Vista normal | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Vista | Iso | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Vista | Frente | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| Vista | Topo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Trás | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Esquerda | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Vista | Direita | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Topo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Base | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Estilo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Ocultar/mostrar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Trocar espaço | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Material | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Origem | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Vista | Ortogonal | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Vista | Render | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Linha | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Spline | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Retângulo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Ret. centro | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| SkCriacao | Ret. 3 pontos | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| SkCriacao | Paralelogramo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Círculo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Círculo 3P | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| SkCriacao | Círculo tangente | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Arco 3P | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Arco centro | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | SkCriacao | Rasgo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -348,8 +366,8 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Malha | Impressão | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | Malha | Importar | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | ChDobras | Dobra por linha | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| ChDobras | Dobra cônica | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
-| ChDobras | Joggle | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ChDobras | Dobra cônica | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| ChDobras | Desvio em Z | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | ChCorte | Recorte | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | ChCorte | Alívio de canto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | ChCorte | Fechar canto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
@@ -378,14 +396,33 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | Biblioteca | Cálculo | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | DesGerar | Automático | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 | DesGerar | Balões auto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| Propriedades | Pincel | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| SimEstudo | Estudo | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| SimEstudo | Fixar | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| SimCarga | Força | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| SimCarga | Pressão | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| SimCarga | Peso próprio | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| SimResultado | Calcular | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| SimResultado | Resultado | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| Escoamento | Escoamento | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| Escoamento | Calcular escoamento | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| Escoamento | Linhas de corrente | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamPreparo | Preparação | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamOperacoes | Faceamento | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamOperacoes | Contorno | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamOperacoes | Bolsão | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamOperacoes | Furação | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamOperacoes | Corte 2D | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamSaida | Simular | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| CamSaida | G-code | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 
 - Comandos de sólidos com ok em tudo o que se mede: 62 de 62.
-- Ícone: 370 ok, 0 parcial, 0 falta, 0 n/a, 0 a conferir.
-- Tooltip: 360 ok, 0 parcial, 10 falta, 0 n/a, 0 a conferir.
-- GIF: 72 ok, 298 parcial, 0 falta, 0 n/a, 0 a conferir.
-- Manipulação 3D: 62 ok, 0 parcial, 0 falta, 0 n/a, 308 a conferir.
-- Aplicar e continuar: 21 ok, 0 parcial, 0 falta, 41 n/a, 308 a conferir.
-- Enter/Esc: 62 ok, 0 parcial, 0 falta, 0 n/a, 308 a conferir.
-- Estados da alça: 56 ok, 0 parcial, 0 falta, 6 n/a, 308 a conferir.
+- Ícone: 407 ok, 0 parcial, 0 falta, 0 n/a, 0 a conferir.
+- Tooltip: 397 ok, 0 parcial, 10 falta, 0 n/a, 0 a conferir.
+- GIF: 93 ok, 314 parcial, 0 falta, 0 n/a, 0 a conferir.
+- Manipulação 3D: 62 ok, 0 parcial, 0 falta, 0 n/a, 345 a conferir.
+- Aplicar e continuar: 21 ok, 0 parcial, 0 falta, 41 n/a, 345 a conferir.
+- Enter/Esc: 62 ok, 0 parcial, 0 falta, 0 n/a, 345 a conferir.
+- Estados da alça: 56 ok, 0 parcial, 0 falta, 6 n/a, 345 a conferir.
 
 Alças de sólidos que ainda não usam `EstadoAlca` (só podem encolher): `handles.rs::tag`, `handles.rs::contour_overlay`, `handles.rs::inverter_plano`, `handles/aresta.rs::inverter`, `handles/padrao.rs::pontos`.

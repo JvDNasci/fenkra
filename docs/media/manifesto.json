@@ -30,8 +30,8 @@
       "id": "asm_instrucoes",
       "hash_roteiro": "6e8258a5ad86bf26",
       "gif": "saida/asm_instrucoes.gif",
-      "bytes_gif": 22223,
-      "hash_gif": "6d9b3fa0ef12d890",
+      "bytes_gif": 22588,
+      "hash_gif": "6dd76b51bde842ab",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -70,8 +70,8 @@
       "id": "cam_bolsao",
       "hash_roteiro": "30a5eadd2cbff342",
       "gif": "saida/cam_bolsao.gif",
-      "bytes_gif": 129875,
-      "hash_gif": "2e04b90f550a7fc7",
+      "bytes_gif": 133456,
+      "hash_gif": "c99937687b4709e1",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -80,8 +80,8 @@
       "id": "cam_contorno",
       "hash_roteiro": "ead06619e905959b",
       "gif": "saida/cam_contorno.gif",
-      "bytes_gif": 93871,
-      "hash_gif": "4c7ab585300128a8",
+      "bytes_gif": 97587,
+      "hash_gif": "3b05711e4482b222",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -90,8 +90,8 @@
       "id": "cam_corte2d",
       "hash_roteiro": "880be931f99ae236",
       "gif": "saida/cam_corte2d.gif",
-      "bytes_gif": 58060,
-      "hash_gif": "6c1c6427bd6f66d0",
+      "bytes_gif": 60789,
+      "hash_gif": "4313c31989b88cf1",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -100,8 +100,8 @@
       "id": "cam_facear",
       "hash_roteiro": "10dab08320d33442",
       "gif": "saida/cam_facear.gif",
-      "bytes_gif": 106089,
-      "hash_gif": "481e9290ec18538e",
+      "bytes_gif": 113683,
+      "hash_gif": "bfb3af07769486d0",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -110,8 +110,8 @@
       "id": "cam_furar",
       "hash_roteiro": "89d9ff158b8f1a3c",
       "gif": "saida/cam_furar.gif",
-      "bytes_gif": 47364,
-      "hash_gif": "2140fd8678bb66b5",
+      "bytes_gif": 49467,
+      "hash_gif": "2a7551a22a9c2b66",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -120,8 +120,8 @@
       "id": "cam_gcode",
       "hash_roteiro": "7eedd0e58ae6b994",
       "gif": "saida/cam_gcode.gif",
-      "bytes_gif": 72043,
-      "hash_gif": "ffb913c995a5fd67",
+      "bytes_gif": 72303,
+      "hash_gif": "d83b3195a4b27a1c",
       "quadros": 48,
       "largura": 360,
       "altura": 220
@@ -130,9 +130,19 @@
       "id": "cam_preparo",
       "hash_roteiro": "2cde26e8536e36cd",
       "gif": "saida/cam_preparo.gif",
-      "bytes_gif": 50113,
-      "hash_gif": "28e1952e5c3c66b4",
+      "bytes_gif": 51180,
+      "hash_gif": "37250a28bad638b9",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_simular",
+      "hash_roteiro": "84c23f6ea1ea413c",
+      "gif": "saida/cam_simular.gif",
+      "bytes_gif": 138851,
+      "hash_gif": "4f48426bf1ab6502",
+      "quadros": 41,
       "largura": 360,
       "altura": 220
     },
@@ -187,6 +197,16 @@
       "altura": 220
     },
     {
+      "id": "custos",
+      "hash_roteiro": "97ba9f93ca3ea938",
+      "gif": "saida/custos.gif",
+      "bytes_gif": 50133,
+      "hash_gif": "a39179c540d210fe",
+      "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "edit_apagar_face",
       "hash_roteiro": "9d4e49fd2a63f6e2",
       "gif": "saida/edit_apagar_face.gif",
@@ -223,6 +243,36 @@
       "bytes_gif": 23728,
       "hash_gif": "e97d6d654fbe1e0a",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "esc_calcular",
+      "hash_roteiro": "7d9714f6f29fa717",
+      "gif": "saida/esc_calcular.gif",
+      "bytes_gif": 32330,
+      "hash_gif": "896bc19345710607",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "esc_estudo",
+      "hash_roteiro": "a21e8ee6a7ba0f7b",
+      "gif": "saida/esc_estudo.gif",
+      "bytes_gif": 32881,
+      "hash_gif": "105191bef4f9d9de",
+      "quadros": 40,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "esc_resultado",
+      "hash_roteiro": "afd30d1772917f0d",
+      "gif": "saida/esc_resultado.gif",
+      "bytes_gif": 57388,
+      "hash_gif": "789afcb9f75d9e26",
+      "quadros": 40,
       "largura": 360,
       "altura": 220
     },
@@ -687,6 +737,16 @@
       "altura": 220
     },
     {
+      "id": "render",
+      "hash_roteiro": "a6fca0b60608414e",
+      "gif": "saida/render.gif",
+      "bytes_gif": 40987,
+      "hash_gif": "62367470e0b1aa6d",
+      "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "revolucao",
       "hash_roteiro": "51b124cc7016f823",
       "gif": "saida/revolucao.gif",
@@ -713,6 +773,76 @@
       "bytes_gif": 32484,
       "hash_gif": "012ed3bb016e933f",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_calcular",
+      "hash_roteiro": "dfedaf9869a0a4f2",
+      "gif": "saida/sim_calcular.gif",
+      "bytes_gif": 40470,
+      "hash_gif": "59b5ab65392487a6",
+      "quadros": 42,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_estudo",
+      "hash_roteiro": "8c5a16e027f8045e",
+      "gif": "saida/sim_estudo.gif",
+      "bytes_gif": 38994,
+      "hash_gif": "84af9d02ba854d3a",
+      "quadros": 42,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_fixar",
+      "hash_roteiro": "ea807d3c56eb7aaa",
+      "gif": "saida/sim_fixar.gif",
+      "bytes_gif": 12316,
+      "hash_gif": "1ea13b2556bb5882",
+      "quadros": 42,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_forca",
+      "hash_roteiro": "1ff20a947a802903",
+      "gif": "saida/sim_forca.gif",
+      "bytes_gif": 51302,
+      "hash_gif": "3087a53260b47220",
+      "quadros": 42,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_peso",
+      "hash_roteiro": "b4ca0c5dd2abafe9",
+      "gif": "saida/sim_peso.gif",
+      "bytes_gif": 50996,
+      "hash_gif": "2f938fc4b3d4b318",
+      "quadros": 42,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_pressao",
+      "hash_roteiro": "722df93b90dc343b",
+      "gif": "saida/sim_pressao.gif",
+      "bytes_gif": 48799,
+      "hash_gif": "c03144991d2ac708",
+      "quadros": 42,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sim_resultado",
+      "hash_roteiro": "74dfac064354adc4",
+      "gif": "saida/sim_resultado.gif",
+      "bytes_gif": 49594,
+      "hash_gif": "54925b62aa1fd225",
+      "quadros": 42,
       "largura": 360,
       "altura": 220
     },

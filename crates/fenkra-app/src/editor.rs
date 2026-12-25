@@ -218,7 +218,7 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
             _ => false,
         };
         // B601: o campo cede largura para a unidade não sair do painel estreito
-        let mut te = egui::TextEdit::singleline(s).desired_width((ui.available_width() - 46.).clamp(48., 110.));
+        let mut te = egui::TextEdit::singleline(s).desired_width((ui.available_width() - 46.).clamp(40., 110.));
         if auto.is_some() {
             te = te.hint_text(tr("automático"));
         }
