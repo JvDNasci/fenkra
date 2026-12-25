@@ -7775,7 +7775,7 @@ impl Ctx<'_> {
                 }
                 let Some(c) = fm.conversao.as_ref().filter(|c| !c.pausada) else { return Ok(aviso_vinculo) };
                 let tol = ev(&c.tol, &self.vars, "tolerância")?;
-                let (sh, nomes, rel) = forma_brep_cache::converter(&gaiola, c.continuidade, tol)?;
+                let (sh, nomes, rel) = forma_brep_cache::converter(&gaiola, c.continuidade, tol, c.faces_lisas)?;
                 let aviso = [aviso_vinculo, forma_brep::resumo(&rel)].into_iter().flatten().reduce(|a, b| format!("{a}; {b}"));
                 self.relatorios_forma.push((f.id, rel));
                 if sh.is_solid() {

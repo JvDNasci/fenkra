@@ -960,7 +960,7 @@ mod testes {
         assert!(!FormaConvertida.reconhecida(&Contexto::so_documento(&forma)));
         for f in forma.features.iter_mut() {
             if let FeatureKind::Forma(x) = &mut f.kind {
-                x.conversao = Some(fenkra_core::ConversaoForma { continuidade: 1, tol: "0.01".into(), pausada: false });
+                x.conversao = Some(fenkra_core::ConversaoForma { continuidade: 1, tol: "0.01".into(), pausada: false, faces_lisas: true });
             }
         }
         assert!(FormaConvertida.reconhecida(&Contexto::so_documento(&forma)));

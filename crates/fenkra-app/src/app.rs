@@ -2592,7 +2592,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         None
     }
 
-    fn command(&mut self, c: Cmd) {
+    pub(crate) fn command(&mut self, c: Cmd) {
         // B554: escolher um comando (inclusive o mesmo ícone de novo) solta o preso; só a reabertura mantém
         if !self.reabrindo {
             self.preso.soltar();
@@ -2623,6 +2623,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         self.medir = None;
         self.sair_da_sessao();
+        if self.sel == Sel::None && self.picks.is_empty() {
+            if let Some(id) = crate::forma_ui::pre_escolher(&self.open.doc, self.recem, c) {
+                self.sel = Sel::Feature(id);
+            }
+        }
         let snapshot = self.open.doc.clone();
         let sel_now = self.sel;
         let s = |v: &str| v.to_string();

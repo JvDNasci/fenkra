@@ -278,6 +278,8 @@ pub mod bridge {
         fn fill_surface_x(flat: &[f64], ends: &[u32], orders: &[i32], weights: &[f64], support: &Shape, pts: &[f64], errs: &mut Vec<f64>) -> Result<UniquePtr<Shape>>;
         fn curve_shape(pts: &[f64]) -> Result<UniquePtr<Shape>>;
         fn bezier_faces(poles: &[f64]) -> Result<UniquePtr<Shape>>;
+        /// Face B-spline: polos com u por fora e nós com repetição (`n + grau + 1` em cada direção).
+        fn bspline_face(poles: &[f64], nu: u32, nv: u32, gu: u32, gv: u32, ku: &[f64], kv: &[f64]) -> Result<UniquePtr<Shape>>;
         fn sew_report(s: &Shape) -> Result<Vec<f64>>;
         fn clip_surface(s: &Shape, cutter: &Shape, px: f64, py: f64, pz: f64, extend: bool) -> Result<UniquePtr<Shape>>;
         fn edge_pts_at(s: &Shape, px: f64, py: f64, pz: f64) -> Result<Vec<f64>>;

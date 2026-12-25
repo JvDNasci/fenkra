@@ -2048,6 +2048,10 @@ pub struct ConversaoForma {
     /// gaiola aberta para editar: não converte e o cálculo para aqui até voltar
     #[serde(default)]
     pub pausada: bool,
+    /// B521: remendos lisos vizinhos viram uma face só, sem arestas internas. Arquivo antigo abre com um
+    /// remendo por face, porque os comandos dele apontam para essas faces.
+    #[serde(default)]
+    pub faces_lisas: bool,
 }
 
 /// Tipo de seção de perfil estrutural.

@@ -156,7 +156,7 @@ mod testes {
     }
 
     fn forma(g: Gaiola, v: Vinculos, conversao: bool) -> FeatureKind {
-        let c = conversao.then(|| ConversaoForma { continuidade: 0, tol: s("0.01"), pausada: false });
+        let c = conversao.then(|| ConversaoForma { continuidade: 0, tol: s("0.01"), pausada: false, faces_lisas: false });
         FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: c, vinculos: v })
     }
 

@@ -102,6 +102,7 @@ std::unique_ptr<Shape> fill_surface_x(rust::Slice<const double> flat, rust::Slic
                                       const Shape& support, rust::Slice<const double> pts, rust::Vec<double>& errs);
 std::unique_ptr<Shape> curve_shape(rust::Slice<const double> pts);
 std::unique_ptr<Shape> bezier_faces(rust::Slice<const double> poles);
+std::unique_ptr<Shape> bspline_face(rust::Slice<const double> poles, uint32_t nu, uint32_t nv, uint32_t gu, uint32_t gv, rust::Slice<const double> ku, rust::Slice<const double> kv);
 rust::Vec<double> sew_report(const Shape& s);
 std::unique_ptr<Shape> clip_surface(const Shape& s, const Shape& cutter, double px, double py, double pz, bool extend);
 rust::Vec<double> edge_pts_at(const Shape& s, double px, double py, double pz);
