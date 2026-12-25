@@ -2,6 +2,12 @@
 //! Traduções das linhas do 3D (B599).
 
 pub static TEXTOS: &[(&str, &str)] = &[
+    ("Madeira escura", "Dark wood"),
+    ("Placa eletrônica", "Circuit board"),
+    ("Pintura automotiva", "Automotive paint"),
+    ("Alumínio escovado", "Brushed aluminium"),
+    ("Fibra de carbono", "Carbon fiber"),
+    ("A peça já tem oito texturas: remova uma na lista abaixo para aplicar outra.", "The part already has eight textures: remove one from the list below to apply another."),
     ("Acabamento pronto", "Ready-made finish"),
     ("Ajusta de uma vez a luz, a sombra, o reflexo e as linhas.", "Sets light, shadow, reflection and lines at once."),
     ("Vale para as linhas sem espessura própria, na tela e na exportação.", "Applies to lines without their own weight, on screen and on export."),
