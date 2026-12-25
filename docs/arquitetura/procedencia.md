@@ -360,8 +360,10 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   - ângulo entre as faces de 60° a 135°; folga de até 5 mm, e acima de 1,5 mm a perna cresce do valor da folga;
   - perna mínima pela peça mais fina: até 6,35 mm → 3; até 12,5 → 5; até 19 → 6; acima → 8;
   - perna máxima na borda: a espessura, abaixo de 6,35 mm; a espessura menos 1,5 mm, daí para cima. A página imprime
-    19 mm no segundo limite, o que deixaria um buraco entre 6,35 e 19; usamos 6,35, que consta também de um projeto
-    estrutural público do Governo de Goiás (visto só pelo resumo da busca). **Conferir no texto da norma**;
+    19 mm no segundo limite, o que deixaria um buraco entre 6,35 e 19: é erro de impressão. O limite de 6,35 mm
+    (1/4 pol, com redução de 1/16 pol) foi conferido em 25/12 numa segunda fonte pública, o padrão de soldagem do
+    Los Alamos National Laboratory, ESM capítulo 13, WFP 2-04 anexo 3, rev. 1,
+    https://engstandards.lanl.gov/esm/welding/vol2/WFP%202-04-Att-3-R1.pdf (só o número; nada copiado);
   - comprimento mínimo do filete que trabalha: 4 pernas e 40 mm.
 - Divisão elástica do esforço no cordão como linha: mecânica de domínio público (momento de inércia de uma linha),
   escrita aqui na forma no espaço. O contorno em U do teste usa a fórmula clássica de livro-texto.
