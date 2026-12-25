@@ -76,7 +76,8 @@ impl App {
             ui.close();
         }
         ui.separator();
-        ui.menu_button(tr("Histórico da peça"), |ui| {
+        let coluna = egui::Image::new(crate::icons::get("salvar")).fit_to_exact_size(egui::vec2(16., 16.)).tint(Color32::TRANSPARENT);
+        ui.menu_image_text_button(coluna, tr("Histórico da peça"), |ui| {
             crate::acabamento_ui::menu(ui);
             self.menu_historico(ui)
         });

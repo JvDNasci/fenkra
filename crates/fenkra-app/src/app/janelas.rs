@@ -182,7 +182,10 @@ impl App {
         self.menu_documentos(ui);
         ui.separator();
         // B502: barras fechadas no "x" voltam por aqui, uma a uma, e o layout se restaura
-        ui.menu_button(tr("Barras de ferramentas"), |ui| self.menu_barras(ui));
+        ui.menu_button(tr("Barras de ferramentas"), |ui| {
+            crate::acabamento_ui::menu(ui);
+            self.menu_barras(ui)
+        });
         ui.separator();
         let abertos = self.arquivos_abertos();
         let outros: Vec<PathBuf> = self.settings.recent_files.iter().map(PathBuf::from).filter(|p| p.exists() && Some(p) != atual.as_ref()).take(12).collect();

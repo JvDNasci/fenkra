@@ -270,7 +270,14 @@ fn alca_de_rotacao(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, i
     crate::handles::vocab::Forma::Anel.pinta(&painter, ponta, egui::Vec2::X, cor, if hr.hovered() || hr.dragged() { 2.25 } else { 1.5 });
     let chave = egui::Id::unique(("st_rotulo", id.0, Campo::Angulo as u8));
     if crate::etiquetas3d::visivel(ui, chave, ponta, hr.hovered(), hr.dragged(), 2) {
-        leitura_ancorada(ui, rect, ponta + egui::vec2(14., -10.), egui::Vec2::ZERO, texto_leitura(Campo::Angulo, &m.angle, fim, trava), cor, chave);
+        // o número fica fora do anel, no rumo da alça, ligado a ela por um traço
+        let centro = cam.project(rect, c).unwrap_or(ponta);
+        let anel = (0..8).filter_map(|i| cam.project(rect, em(i as f64 * 45.))).map(|p| (p - centro).length()).fold(0., f32::max);
+        let d = if (ponta - centro).length() > 1. { (ponta - centro).normalized() } else { egui::vec2(1., 0.) };
+        let em_tela = centro + d * (anel.max((ponta - centro).length()) + 28.);
+        let lado = |v: f32| if v < -0.3 { 1. } else if v > 0.3 { 0. } else { 0.5 };
+        painter.line_segment([ponta + d * 11., em_tela], Stroke::new(1., cor.gamma_multiply(0.6)));
+        leitura_ancorada(ui, rect, em_tela, egui::vec2(lado(d.x), lado(d.y)), texto_leitura(Campo::Angulo, &m.angle, fim, trava), cor, chave);
     }
     if hr.dragged() {
         if let Some(mouse) = ui.input(|i| i.pointer.interact_pos()) {

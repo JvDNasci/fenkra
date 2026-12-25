@@ -4070,7 +4070,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         crate::barras_layout::esquecer_tamanhos(ui.ctx());
                         ui.close();
                     }
-                    ui.menu_button(tr("Painéis"), |ui| crate::paineis::menu(ui, &mut self.settings));
+                    ui.menu_button(tr("Painéis"), |ui| {
+                        crate::acabamento_ui::menu(ui);
+                        crate::paineis::menu(ui, &mut self.settings)
+                    });
                     let mut arvore = !self.settings.arvore_fechada;
                     if ui.checkbox(&mut arvore, tr("Árvore")).changed() {
                         self.settings.arvore_fechada = !arvore;
@@ -4082,7 +4085,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         self.controle_visual(ui, &mut acts);
                         acts.into_iter().for_each(|a| self.act(a));
                     });
-                    ui.menu_button(tr("Barras de ferramentas"), |ui| self.menu_barras(ui));
+                    ui.menu_button(tr("Barras de ferramentas"), |ui| {
+                        crate::acabamento_ui::menu(ui);
+                        self.menu_barras(ui)
+                    });
                     if ui.button(tr("⚙ Personalizar comandos…")).clicked() {
                         self.abrir_personalizar(None);
                         ui.close();
@@ -5819,7 +5825,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 actions.push(TreeAction::SketchOn(PlaneRef::Datum(r.id)));
                 ui.close();
             }
-            ui.menu_button(tr("📁 Organizar"), |ui| clip_menu(ui, r.id, doc, &self.multi.borrow(), actions));
+            ui.menu_button(tr("📁 Organizar"), |ui| {
+                crate::acabamento_ui::menu(ui);
+                clip_menu(ui, r.id, doc, &self.multi.borrow(), actions)
+            });
             ui.separator();
             if ui.button(tr("🗑 Apagar   Del")).clicked() {
                 actions.push(TreeAction::Delete(r.id));
@@ -6409,7 +6418,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         use crate::picking::Pick;
         let doc = &self.open.doc;
         let item = |ui: &mut egui::Ui, txt: &str, a: TreeAction, acts: &mut Vec<TreeAction>| {
-            if ui.button(tr(txt)).clicked() {
+            if crate::acabamento_ui::com_atalho(ui, tr(txt)).clicked() {
                 acts.push(a);
                 ui.close();
             }
@@ -8186,13 +8195,19 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if !self.in_asm() {
                     let mut acts: Vec<TreeAction> = vec![];
                     let target = self.ctx_pick;
-                    resp.context_menu(|ui| self.viewport_menu(ui, r, target, &mut acts));
+                    resp.context_menu(|ui| {
+                        crate::acabamento_ui::menu(ui);
+                        self.viewport_menu(ui, r, target, &mut acts)
+                    });
                     self.ctx_actions.extend(acts);
                 } else {
                     // montagem: restrições possíveis entre as seleções e ações do componente
                     let target = self.ctx_pick;
                     let mut act = None;
-                    resp.context_menu(|ui| act = crate::asm_ui::viewport_menu(self, ui, target));
+                    resp.context_menu(|ui| {
+                        crate::acabamento_ui::menu(ui);
+                        act = crate::asm_ui::viewport_menu(self, ui, target)
+                    });
                     if let (Some(x), Some(st)) = (act, self.asm.as_mut()) {
                         st.ctx_act = Some(x);
                     }

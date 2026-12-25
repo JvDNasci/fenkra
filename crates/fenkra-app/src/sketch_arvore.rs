@@ -205,7 +205,10 @@ pub fn nos(app: &App, ui: &mut egui::Ui, f: &Feature, new_sel: &mut Option<Sel>,
             if r.double_clicked() {
                 actions.push(TreeAction::EditSketch(f.id));
             }
-            r.context_menu(|ui| menu_da_curva(ui, sk, f.id, c.id, &sel, actions));
+            r.context_menu(|ui| {
+                crate::acabamento_ui::menu(ui);
+                menu_da_curva(ui, sk, f.id, c.id, &sel, actions)
+            });
         }
         resto(ui, ordem.len());
     });
