@@ -390,7 +390,19 @@
             "canto": { "enum": ["nenhum", "meia_esquadria", "aparar", "encaixe"] },
             "folga": { "$ref": "#/$defs/expressao" },
             "material": { "type": "string" },
-            "espelhar": { "type": "boolean" }
+            "espelhar": { "type": "boolean" },
+            "encaixe": {
+              "type": "object",
+              "required": ["cut", "wall", "face"],
+              "additionalProperties": false,
+              "properties": {
+                "cut": { "enum": ["Boolean", "Normal"] },
+                "wall": { "enum": ["Auto", "Outer", "Inner", "Middle"] },
+                "face": { "enum": ["Outer", "Middle", "Inner"] },
+                "slot": { "enum": ["Nenhum", "Externo", "Interno", "ExternoMenosParede"] },
+                "ordem": { "type": "integer", "minimum": 0, "maximum": 99 }
+              }
+            }
           }
         },
         {

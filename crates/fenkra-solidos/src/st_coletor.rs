@@ -484,6 +484,71 @@ pub fn aplicar_perfil_em(doc: &mut Document, ids: &[Id], f: &structural::Family,
     n
 }
 
+/// Multiedição: o que muda em vários membros de uma vez. O que ficar vazio não é tocado.
+#[derive(Clone, Default)]
+pub struct Edicao {
+    /// família e índice do tamanho
+    pub perfil: Option<(structural::Family, usize)>,
+    pub angulo: Option<String>,
+    pub espelhar: Option<bool>,
+    pub ancora: Option<u8>,
+    pub canto: Option<CornerMode>,
+    pub folga: Option<String>,
+    pub corte: Option<FitCut>,
+    pub parede: Option<FitWall>,
+    pub face: Option<FitFace>,
+    pub rasgo: Option<FitSlot>,
+    pub ordem: Option<u8>,
+}
+
+impl Edicao {
+    pub fn vazia(&self) -> bool {
+        self.perfil.is_none() && self.angulo.is_none() && self.espelhar.is_none() && self.ancora.is_none() && self.canto.is_none() && self.folga.is_none() && !self.muda_o_encaixe()
+    }
+
+    pub fn muda_o_encaixe(&self) -> bool {
+        self.corte.is_some() || self.parede.is_some() || self.face.is_some() || self.rasgo.is_some() || self.ordem.is_some()
+    }
+
+    /// Só os campos de encaixe.
+    pub fn encaixe_em(&self, fit: &mut FitOptions) {
+        fit.cut = self.corte.unwrap_or(fit.cut);
+        fit.wall = self.parede.unwrap_or(fit.wall);
+        fit.face = self.face.unwrap_or(fit.face);
+        fit.slot = self.rasgo.unwrap_or(fit.slot);
+        fit.ordem = self.ordem.unwrap_or(fit.ordem);
+    }
+
+    fn aplicar(&self, m: &mut StructMember) {
+        if let Some((f, i)) = &self.perfil {
+            aplicar_perfil(m, f, *i);
+        }
+        if let Some(a) = &self.angulo {
+            m.angle = a.clone();
+        }
+        m.mirror = self.espelhar.unwrap_or(m.mirror);
+        m.anchor = self.ancora.unwrap_or(m.anchor);
+        m.corner = self.canto.unwrap_or(m.corner);
+        if let Some(g) = &self.folga {
+            m.gap = g.clone();
+        }
+        self.encaixe_em(&mut m.fit);
+    }
+}
+
+/// Aplica a edição em todos os membros de `ids`. Os cantos com regra própria continuam com a deles.
+/// Devolve quantos membros mudaram.
+pub fn editar_em(doc: &mut Document, ids: &[Id], e: &Edicao) -> usize {
+    let mut n = 0;
+    for id in ids {
+        if let Some(m) = membro_mut(doc, *id) {
+            e.aplicar(m);
+            n += 1;
+        }
+    }
+    n
+}
+
 /// Contorno (arestas, no mundo) dos sólidos dos trechos escolhidos, para o destaque no 3D.
 pub fn contornos(doc: &Document, escolhidos: &[(Id, usize)]) -> Vec<Vec<[f64; 3]>> {
     let mut alvo: Vec<Trecho> = vec![];

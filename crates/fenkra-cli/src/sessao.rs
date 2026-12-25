@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 59] = [
+pub const COMANDOS: [&str; 60] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -63,6 +63,7 @@ pub const COMANDOS: [&str; 59] = [
     "lista_de_solda",
     "escada_guarda",
     "soldar_juntas",
+    "editar_membros",
     "analisar_estrutura",
     "interferencias",
     "verificar_soldas",
@@ -81,7 +82,8 @@ pub const COMANDOS: [&str; 59] = [
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
-pub const COMANDOS_DE_MODELO: [&str; 20] = [
+pub const COMANDOS_DE_MODELO: [&str; 21] = [
+    "editar_membros",
     "escada_guarda",
     "soldar_juntas",
     "soldar",
@@ -274,6 +276,7 @@ impl Sessao {
             "lista_de_solda" => self.lista_de_solda(),
             "escada_guarda" => self.escada_guarda(args),
             "soldar_juntas" => self.soldar_juntas(args),
+            "editar_membros" => self.editar_membros(args),
             "analisar_estrutura" => self.analisar_estrutura(args),
             "interferencias" => self.interferencias(args),
             "verificar_soldas" => self.verificar_soldas(args),

@@ -371,7 +371,7 @@ impl<'a> Tabela<'a> {
                 joints: vec![],
                 material: m.material.clone(),
                 mirror: m.espelhar,
-                tube_bend: None, fit: Default::default(),
+                tube_bend: None, fit: m.encaixe.unwrap_or_default(),
             }),
             Comando::PlacaExtremidade { em, espessura, sobra, lado, recuo, sobra_em, furos } => FeatureKind::StructPlate(StructPlate {
                 at: *em,

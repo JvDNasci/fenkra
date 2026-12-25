@@ -8,7 +8,9 @@
 
 use super::{arquivo_de, validar, Modelo, Sessao};
 use crate::{r6, r6v, ErroApi};
-use fenkra_core::{expr::eval_str, CornerMode, Document, FeatureKind, Id, SectionKind};
+use fenkra_conversor::arvore::{Canto, Comando, Membro};
+use fenkra_core::{expr::eval_str, CornerMode, Document, FeatureKind, FitCut, FitFace, FitSlot, FitWall, Id, SectionKind};
+use fenkra_solidos::st_coletor::{editar_em, Edicao};
 use fenkra_solidos::st_acesso::*;
 use fenkra_solidos::st_portico::{analisar, modelo_da_estrutura, Portico, Resultado};
 use fenkra_solidos::st_verifica_aco as va;
@@ -78,6 +80,101 @@ fn secao_do_formato(k: SectionKind) -> &'static str {
         PerfilUe => "perfil_ue",
         PerfilZe => "perfil_ze",
     }
+}
+
+/// Lê de `args` a edição pedida e recusa valor que não existe, dizendo o que vale.
+fn edicao_pedida(args: &Value, vars: &HashMap<String, f64>) -> Result<Edicao, ErroApi> {
+    fn opcao<T: Copy>(args: &Value, chave: &str, valores: &[(&str, T)]) -> Result<Option<T>, ErroApi> {
+        if args[chave].is_null() {
+            return Ok(None);
+        }
+        let dado = args[chave].as_str().unwrap_or_default();
+        valores.iter().find(|v| v.0 == dado).map(|v| Some(v.1)).ok_or_else(|| ErroApi::argumento(format!("`{chave}` é um destes: {}", valores.iter().map(|v| v.0).collect::<Vec<_>>().join(", "))))
+    }
+    let conta = |chave: &str| -> Result<Option<String>, ErroApi> {
+        let v = &args[chave];
+        if v.is_null() {
+            return Ok(None);
+        }
+        numero(v, vars, chave, 0.)?;
+        Ok(Some(v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string())))
+    };
+    let inteiro = |chave: &str, maximo: u64| -> Result<Option<u8>, ErroApi> {
+        match &args[chave] {
+            Value::Null => Ok(None),
+            v => v.as_u64().filter(|n| *n <= maximo).map(|n| Some(n as u8)).ok_or_else(|| ErroApi::argumento(format!("`{chave}` é um inteiro de 0 a {maximo}"))),
+        }
+    };
+    let espelhar = match &args["espelhar"] {
+        Value::Null => None,
+        v => Some(v.as_bool().ok_or_else(|| ErroApi::argumento("`espelhar` é true ou false"))?),
+    };
+    let perfil = match (args["designacao"].as_str(), args["familia"].as_str()) {
+        (None, None) => None,
+        (None, Some(_)) => return Err(ErroApi::argumento("informe `designacao` junto de `familia`")),
+        (Some(d), familia) => {
+            let achados: Vec<_> = crate::biblioteca::perfis()
+                .into_iter()
+                .filter(|f| familia.is_none_or(|n| f.name == n))
+                .filter_map(|f| {
+                    let i = f.sizes.iter().position(|t| t.0 == d)?;
+                    Some((f, i))
+                })
+                .collect();
+            if achados.len() > 1 {
+                return Err(ErroApi::argumento(format!("'{d}' existe em mais de uma família; informe `familia`: {}", achados.iter().map(|x| x.0.name.as_str()).collect::<Vec<_>>().join(", "))));
+            }
+            Some(achados.into_iter().next().ok_or_else(|| ErroApi::argumento(format!("a designação '{d}' não está no catálogo; use biblioteca para consultar")))?)
+        }
+    };
+    Ok(Edicao {
+        perfil,
+        angulo: conta("angulo")?,
+        espelhar,
+        ancora: inteiro("ancoragem", 9)?,
+        canto: opcao(args, "canto", &[("nenhum", CornerMode::Nenhum), ("meia_esquadria", CornerMode::MeiaEsquadria), ("aparar", CornerMode::Aparar), ("encaixe", CornerMode::Encaixe)])?,
+        folga: conta("folga")?,
+        corte: opcao(args, "corte", &[("booleana", FitCut::Boolean), ("normal", FitCut::Normal)])?,
+        parede: opcao(args, "parede", &[("auto", FitWall::Auto), ("externa", FitWall::Outer), ("interna", FitWall::Inner), ("media", FitWall::Middle)])?,
+        face: opcao(args, "face", &[("externa", FitFace::Outer), ("meio", FitFace::Middle), ("interna", FitFace::Inner)])?,
+        rasgo: opcao(args, "rasgo", &[("nenhum", FitSlot::Nenhum), ("externo", FitSlot::Externo), ("interno", FitSlot::Interno), ("externo_menos_parede", FitSlot::ExternoMenosParede)])?,
+        ordem: inteiro("ordem", 99)?,
+    })
+}
+
+/// A mesma edição num item de membro do formato aberto.
+fn editar_item(m: &mut Membro, e: &Edicao) -> Result<(), ErroApi> {
+    let formato = |v: Value| ErroApi::novo("arvore", format!("valor fora do formato da árvore: {v}"));
+    if let Some((f, i)) = &e.perfil {
+        let secao = json!(secao_do_formato(f.kind));
+        m.secao = serde_json::from_value(secao.clone()).map_err(|_| formato(secao))?;
+        let (nome, cotas) = &f.sizes[*i];
+        m.familia = f.name.clone();
+        m.designacao = nome.clone();
+        m.cotas = cotas.iter().map(|v| format!("{v}")).collect();
+    }
+    if let Some(a) = &e.angulo {
+        m.angulo = a.clone();
+    }
+    m.espelhar = e.espelhar.unwrap_or(m.espelhar);
+    m.ancoragem = e.ancora.unwrap_or(m.ancoragem);
+    if let Some(c) = e.canto {
+        m.canto = match c {
+            CornerMode::Nenhum => Canto::Nenhum,
+            CornerMode::Aparar => Canto::Aparar,
+            CornerMode::Encaixe => Canto::Encaixe,
+            CornerMode::MeiaEsquadria | CornerMode::Dobra => Canto::MeiaEsquadria,
+        };
+    }
+    if let Some(g) = &e.folga {
+        m.folga = g.clone();
+    }
+    if e.muda_o_encaixe() {
+        let mut fit = m.encaixe.unwrap_or_default();
+        e.encaixe_em(&mut fit);
+        m.encaixe = (!fit.e_padrao()).then_some(fit);
+    }
+    Ok(())
 }
 
 /// Comandos de membro cujo nome (ou começo de nome) está na lista.
@@ -282,6 +379,57 @@ impl Sessao {
             "nr12": { "atende": fora == 0, "apontamentos": avisos.iter().map(|a| json!({ "item": a.item, "texto": a.texto, "fora": a.fora })).collect::<Vec<_>>() },
             "aviso": "conferidos só os itens geométricos do Anexo III da NR-12; não substitui o engenheiro",
         }))
+    }
+
+    /// B490: perfil, orientação e encaixe de vários membros de uma vez. O que não for dado fica como está.
+    pub(super) fn editar_membros(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        super::campos(args, &["membros", "designacao", "familia", "angulo", "espelhar", "ancoragem", "canto", "folga", "corte", "parede", "face", "rasgo", "ordem"])?;
+        let lista = nomes(&args["membros"]);
+        if lista.is_empty() {
+            return Err(ErroApi::argumento("diga em `membros` o nome (ou o começo do nome) dos membros a mudar"));
+        }
+        let doc = self.calcular()?.doc.clone();
+        let ids = membros_por_nome(&doc, &lista)?;
+        let e = edicao_pedida(args, &self.variaveis()?)?;
+        if e.vazia() {
+            return Err(ErroApi::argumento("nada para mudar: informe designacao, angulo, espelhar, ancoragem, canto, folga, corte, parede, face, rasgo ou ordem"));
+        }
+        let (novo, mudados) = match self.modelo.clone() {
+            Some(Modelo::Documento(mut d)) => {
+                let n = editar_em(&mut d, &ids, &e);
+                (Modelo::Documento(d), n)
+            }
+            _ => {
+                let mut peca = self.peca()?.clone();
+                let mut n = 0;
+                for item in &mut peca.arvore {
+                    let Comando::Membro(m) = &mut item.comando else { continue };
+                    if lista.iter().any(|x| item.nome.starts_with(x.as_str())) {
+                        editar_item(m, &e)?;
+                        n += 1;
+                    }
+                }
+                let v = serde_json::to_value(arquivo_de(&peca)).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
+                (Modelo::Arvore(validar(&v)?), n)
+            }
+        };
+        if mudados == 0 {
+            return Err(ErroApi::argumento("nenhum comando de membro da árvore tem esses nomes"));
+        }
+        self.trocar(novo);
+        // o que não recalcula é dito, e `desfazer` volta
+        let c = self.calcular()?;
+        let com_problema: Vec<Value> = c
+            .doc
+            .features
+            .iter()
+            .filter_map(|f| match c.r.status.get(&f.id) {
+                Some(fenkra_solidos::Status::Error(m)) => Some(json!({ "nome": f.name, "erro": m })),
+                Some(fenkra_solidos::Status::Warning(m)) => Some(json!({ "nome": f.name, "aviso": m })),
+                _ => None,
+            })
+            .collect();
+        Ok(json!({ "mudados": mudados, "com_problema": com_problema, "observacao": "cantos com regra própria continuam com a deles; membros criados por escada_guarda voltam ao pedido do gerador quando um parâmetro muda" }))
     }
 
     /// Cordões de filete onde a ponta dos membros `de` encosta nos membros `em`, ou (sem `em`) na chapa

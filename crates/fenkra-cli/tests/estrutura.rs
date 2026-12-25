@@ -203,3 +203,27 @@ fn flecha_da_viga_emendada_e_medida_de_apoio_a_apoio() {
     assert!((n(&b["flecha"]) - f).abs() / f < 0.01, "flecha {} inteira {f}", b["flecha"]);
 }
 
+
+/// B490: perfil, orientação e encaixe de vários membros de uma vez.
+#[test]
+fn editar_membros_muda_o_perfil_de_todos_e_recusa_valor_errado() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let mut s = sessao("editar");
+    let linhas = [[[0., 0., 0.], [0., 0., 1000.]], [[500., 0., 0.], [500., 0., 1000.]]];
+    membro(&mut s, "Montantes", "tubo_quadrado", json!([40, 3]), &linhas);
+    let volume = |s: &mut Sessao| n(&s.executar("medir", &json!({})).unwrap()["massa"]["volume"]);
+    // 2 barras de 1000 mm: (40² - 34²) = 444 mm² cada
+    assert!((volume(&mut s) - 888_000.).abs() < 1.);
+    let r = s.executar("editar_membros", &json!({ "membros": ["Montantes"], "designacao": "50x3", "familia": "Tubo quadrado", "angulo": 45, "corte": "normal" })).unwrap();
+    assert_eq!(r["mudados"], 1, "{r}");
+    // (50² - 44²) = 564 mm²; a rotação não muda o volume
+    assert!((volume(&mut s) - 1_128_000.).abs() < 1.);
+    for errado in [json!({ "membros": ["Montantes"] }), json!({ "membros": ["Nada"], "angulo": 1 }), json!({ "membros": ["Montantes"], "corte": "torto" }), json!({ "membros": ["Montantes"], "angulo": "nao_existe" })] {
+        assert!(s.executar("editar_membros", &errado).is_err(), "{errado}");
+    }
+    // desfazer volta o perfil
+    s.executar("desfazer", &json!({})).unwrap();
+    assert!((volume(&mut s) - 888_000.).abs() < 1.);
+}

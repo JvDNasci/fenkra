@@ -513,6 +513,25 @@ fn e_juntas() -> Value {
     )
 }
 
+fn e_editar_membros() -> Value {
+    objeto(
+        json!({
+            "membros": { "description": "nome (ou começo do nome) dos membros a mudar" },
+            "designacao": { "type": "string", "description": "tamanho do perfil no catálogo" }, "familia": { "type": "string" },
+            "angulo": valor("rotação da seção, graus"), "espelhar": { "type": "boolean" },
+            "ancoragem": { "type": "integer", "minimum": 0, "maximum": 9 },
+            "canto": { "enum": ["nenhum", "meia_esquadria", "aparar", "encaixe"] },
+            "folga": valor("folga de solda, mm"),
+            "corte": { "enum": ["booleana", "normal"] },
+            "parede": { "enum": ["auto", "externa", "interna", "media"] },
+            "face": { "enum": ["externa", "meio", "interna"] },
+            "rasgo": { "enum": ["nenhum", "externo", "interno", "externo_menos_parede"] },
+            "ordem": { "type": "integer", "minimum": 0, "maximum": 99, "description": "ordem de montagem no nó; menor é montado antes, 0 sem número" },
+        }),
+        &["membros"],
+    )
+}
+
 fn e_analise() -> Value {
     objeto(
         json!({
@@ -690,6 +709,7 @@ pub const FERRAMENTAS: [Ferramenta; 52] = [
     edicao("pacote_fabrica", "Pacote de fábrica", "Grava num ZIP ou pasta o que a oficina precisa: PDF, STEP, DXF planificado de cada chapa, NC1 dos perfis, lista de peças e de corte, com nomes por regra. Vem do projeto da pasta, da montagem em edição ou da peça aberta. Se faltar um dado, responde `gerado: false` com as pendências; mostre-as à pessoa antes de repetir com gerar_com_faltas.", "pacote_fabrica", e_pacote_fabrica, igual),
     edicao("custos", "Custos", "Custo, margem e preço da peça aberta ou da montagem, com a conta aberta. Sem `modelo` os preços são de exemplo (diga isso à pessoa). O que falta fica pendente, com o total vazio.", "custos", e_custos, igual),
     edicao("escada_guarda_corpo", "Escada e guarda-corpo (NR-12)", "Gera escada com degraus, longarinas e guarda-corpo, ou guarda-corpo ao longo da borda de uma plataforma, e devolve os itens do Anexo III da NR-12 que passam ou não. Refaz-se quando um parâmetro citado muda.", "escada_guarda", e_escada, igual),
+    edicao("editar_membros", "Editar vários membros", "Muda perfil, orientação (ângulo, espelho, ancoragem) e encaixe (canto, folga, corte, parede, face, rasgo, ordem de montagem) de vários membros estruturais de uma vez. O que não for dado fica como está.", "editar_membros", e_editar_membros, igual),
     edicao("soldar_juntas", "Soldar juntas", "Um cordão de filete em cada ponta de membro que encosta em outro (ou no pé sobre a chapa), sem precisar dar pontos. Junta que já tem cordão é pulada e contada. A perna aceita parâmetro; o programa não a dimensiona (sem pedido, 5 mm, a definir pelo responsável). Refaz-se quando um parâmetro muda.", "soldar_juntas", e_juntas, igual),
     leitura("analisar_estrutura", "Analisar estrutura", "Análise linear de barras com peso próprio e carga do piso: esforços, flecha, verificação do aço (atende, no limite, não atende) por barra, reações nos apoios e o perfil do catálogo que resolveria. Não substitui o engenheiro.", "analisar_estrutura", e_analise, igual),
     leitura("interferencias", "Interferências da estrutura", "Sólidos estruturais que ocupam o mesmo espaço, par a par, com o volume em comum e o lugar.", "interferencias", e_interferencias, igual),

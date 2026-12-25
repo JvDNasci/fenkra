@@ -7,7 +7,7 @@ use crate::app::{App, Sel, TreeAction};
 use crate::i18n::tr;
 use crate::render::Camera;
 use eframe::egui::{self, RichText};
-use fenkra_core::{CurveRef, Document, FeatureKind, Id, StructMember};
+use fenkra_core::{CornerMode, CurveRef, Document, FeatureKind, Id, StructMember};
 use fenkra_solidos::st_coletor::{self, Recusa};
 
 /// Linha do coletor em arraste na árvore.
@@ -133,7 +133,7 @@ pub fn menu(ui: &mut egui::Ui, doc: &Document, id: Id, multi: &[Id], actions: &m
         });
     }
     let varios: Vec<Id> = multi.iter().copied().filter(|x| membro(doc, *x).is_some()).collect();
-    if varios.len() >= 2 && varios.contains(&id) && ui.button(tr("Editar o perfil dos membros selecionados…")).clicked() {
+    if varios.len() >= 2 && varios.contains(&id) && ui.button(tr("Editar os membros selecionados…")).clicked() {
         actions.push(TreeAction::Coletor(Acao::EditarVarios(varios)));
         ui.close();
     }
@@ -201,24 +201,94 @@ impl App {
     }
 }
 
-/// Janela da multiedição.
+/// Janela da multiedição: perfil, orientação e encaixe. Só o que estiver marcado muda.
 pub fn janela(app: &mut App, ctx: &egui::Context) {
     let Some((ids, mut modelo)) = app.coletor.varios.take() else { return };
     let fams = crate::st_ui::families(&app.settings);
     let (mut aberta, mut aplicar) = (true, false);
-    egui::Window::new(tr("Perfil de vários membros")).id(egui::Id::unique("st_varios")).open(&mut aberta).show(ctx, |ui| {
+    let marcas = egui::Id::new("st_varios_marcas");
+    let (mut perfil, mut orientacao, mut encaixe) = ctx.data(|d| d.get_temp::<(bool, bool, bool)>(marcas)).unwrap_or((true, false, false));
+    egui::Window::new(tr("Editar vários membros")).id(egui::Id::unique("st_varios")).open(&mut aberta).show(ctx, |ui| {
         ui.label(format!("{} {}", ids.len(), tr("membros selecionados")));
-        crate::st_painel::seletor(ui, &fams, &mut modelo);
-        aplicar = ui.button(tr("Aplicar a todos")).on_hover_text(tr("Troca família e medida de todos de uma vez; um único desfazer volta tudo.")).clicked();
+        ui.checkbox(&mut perfil, tr("Mudar o perfil"));
+        if perfil {
+            crate::st_painel::seletor(ui, &fams, &mut modelo);
+        }
+        ui.checkbox(&mut orientacao, tr("Mudar a orientação"));
+        if orientacao {
+            ui.horizontal(|ui| {
+                ui.label(tr("Rotação"));
+                ui.add(egui::TextEdit::singleline(&mut modelo.angle).desired_width(70.)).on_hover_text(tr("Número, parâmetro ou expressão, em graus."));
+            });
+            ui.checkbox(&mut modelo.mirror, tr("Espelhar a seção"));
+            ui.horizontal(|ui| {
+                ui.label(tr("Ancoragem"));
+                ui.add(crate::ui_ext::dv(&mut modelo.anchor).speed(0.05).range(0..=9).dica(tr("Ponto da seção que fica sobre a linha guia: 0 centro, 1 a 8 a caixa da seção, 9 centroide.")));
+            });
+        }
+        ui.checkbox(&mut encaixe, tr("Mudar o encaixe"));
+        if encaixe {
+            let nome = |c: CornerMode| match c {
+                CornerMode::MeiaEsquadria => tr("Meia-esquadria"),
+                CornerMode::Aparar => tr("Aparar"),
+                CornerMode::Encaixe => tr("Encaixe"),
+                CornerMode::Nenhum | CornerMode::Dobra => tr("Nenhum"),
+            };
+            ui.horizontal(|ui| {
+                ui.label(tr("Cantos"));
+                egui::ComboBox::from_id_salt("st_varios_canto").selected_text(nome(modelo.corner)).width(crate::ui_ext::largura_lista(ui, 150.)).truncate().show_ui(ui, |ui| {
+                    for c in [CornerMode::MeiaEsquadria, CornerMode::Aparar, CornerMode::Encaixe, CornerMode::Nenhum] {
+                        ui.selectable_value(&mut modelo.corner, c, nome(c));
+                    }
+                });
+            });
+            ui.horizontal(|ui| {
+                ui.label(tr("Folga de solda"));
+                ui.add(egui::TextEdit::singleline(&mut modelo.gap).desired_width(70.)).on_hover_text(tr("Número, parâmetro ou expressão, em mm."));
+            });
+            crate::st_encaixe_ui::campos_do_fit(ui, &mut modelo.fit, "st_varios_fit");
+            ui.horizontal(|ui| {
+                ui.label(tr("Ordem de montagem"));
+                ui.add(crate::ui_ext::dv(&mut modelo.fit.ordem).speed(0.1).range(0..=99).dica(tr("Nos cantos Aparar e Encaixe, o membro de número menor é montado antes e o outro para nele. 0 deixa sem número: vem depois dos numerados, na ordem do histórico. Uma regra própria do canto vale mais que este número.")));
+            });
+        }
+        let algo = perfil || orientacao || encaixe;
+        aplicar = ui.add_enabled(algo, egui::Button::new(tr("Aplicar a todos"))).on_hover_text(tr("Muda nos membros só o que estiver marcado; um único desfazer volta tudo.")).clicked();
     });
+    ctx.data_mut(|d| d.insert_temp(marcas, (perfil, orientacao, encaixe)));
     if aplicar {
-        if let Some(f) = fams.iter().find(|f| f.name == modelo.family) {
-            let i = f.sizes.iter().position(|(n, _)| *n == modelo.designation).unwrap_or(0);
-            if app.session.is_some() {
-                app.toast(tr("Conclua o comando aberto primeiro"), true);
-            } else if st_coletor::aplicar_perfil_em(&mut app.open.doc, &ids, f, i) > 0 {
-                app.concluir_coletor();
-            }
+        let vars = app.open.doc.eval_params().unwrap_or_default();
+        let ruim = (orientacao && fenkra_core::expr::eval_str(&modelo.angle, &vars).is_err()) || (encaixe && fenkra_core::expr::eval_str(&modelo.gap, &vars).is_err());
+        let mut e = st_coletor::Edicao::default();
+        if perfil {
+            e.perfil = fams.iter().find(|f| f.name == modelo.family).map(|f| (f.clone(), f.sizes.iter().position(|(n, _)| *n == modelo.designation).unwrap_or(0)));
+        }
+        if orientacao {
+            e.angulo = Some(modelo.angle.clone());
+            e.espelhar = Some(modelo.mirror);
+            e.ancora = Some(modelo.anchor);
+        }
+        if encaixe {
+            e.canto = Some(modelo.corner);
+            e.folga = Some(modelo.gap.clone());
+            e.corte = Some(modelo.fit.cut);
+            e.parede = Some(modelo.fit.wall);
+            e.face = Some(modelo.fit.face);
+            e.rasgo = Some(modelo.fit.slot);
+            e.ordem = Some(modelo.fit.ordem);
+        }
+        if app.session.is_some() {
+            app.toast(tr("Conclua o comando aberto primeiro"), true);
+            app.coletor.varios = Some((ids, modelo));
+            return;
+        }
+        if ruim {
+            app.toast(tr("Rotação ou folga com valor que não se calcula: use número, parâmetro ou expressão"), true);
+            app.coletor.varios = Some((ids, modelo));
+            return;
+        }
+        if st_coletor::editar_em(&mut app.open.doc, &ids, &e) > 0 {
+            app.concluir_coletor();
         }
     }
     if aberta && !aplicar {
@@ -254,7 +324,7 @@ pub fn realce(app: &mut App, ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) 
 mod tests {
     use super::*;
     use crate::historico::Historico;
-    use fenkra_core::{CornerMode, PointRef, RefKind, SectionKind};
+    use fenkra_core::{PointRef, RefKind, SectionKind};
     use fenkra_solidos::structural;
 
     fn quatro() -> (Document, Id) {
