@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 138990,
+ "tokens_total_k": 139170,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -12,24 +12,24 @@
    "titulo": "Onda 1 — bugs do design review",
    "versao": "0.1.0-alpha.31",
    "tokens_k": 11610,
-   "pct": 8.4
+   "pct": 8.3
   },
   "2": {
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 23.3
+   "pct": 23.2
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 17.8
+   "pct": 17.7
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 61650,
+   "tokens_k": 61830,
    "pct": 44.4
   }
  },
@@ -9820,6 +9820,22 @@
    "teste": "Auto + Visual",
    "area": "Interface",
    "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B596",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Fonte própria e temas Forja e Prancheta Viva",
+   "oque": "Pedido do usuário em 25/12: fonte original do Fenkra e conceito visual aplicado aos temas. Fonte de títulos com o gesto pena e chanfro (corte a 45 graus), desenhada em vetor por script, com acentos do português e símbolos técnicos, legível a 14 px; texto corrido e números de campo seguem nas fontes atuais. Dois temas novos: Forja (grafite quente e brasa) e Prancheta Viva (papel, azul e cota laranja), com título de painel em linha de cota, item ativo da árvore marcado e botão principal cheio. Os temas atuais continuam. Conferir contraste, peça distinta do fundo e que a fonte não copia nenhuma existente.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 180,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "em andamento",
    "pct": 0.1
   }
  ]

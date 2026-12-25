@@ -1207,6 +1207,8 @@ c('B594', 4, 'P2', 'Avaliar o OpenCASCADE 8.0.2', 'Compilar em pasta à parte, r
   ['USR-CHECK'], [], 80, 'Auto', 'Kernel', status='a fazer'),
 c('B595', 4, 'P1', 'Ícones: refatorar a geometria no estilo atual', 'Decisão do usuário em 25/12: cores e estilo ficam como estão (assets/icons2, traço fino, duas cores do tema); muda só a geometria. Rever primeiro os que dizem pouco sozinhos: filetes, cantos de chapa, abas, bossas e encaixes de plástico, variações de varredura. Mesma peça-base por família, a ação sempre na cor de resultado, conferência em 24 px nos temas claro e escuro, sem dois desenhos iguais. Inclui um movimento curto ao passar o mouse. Depois, aposentar a família antiga assets/icons.',
   ['USR-CHECK'], [], 200, 'Auto + Visual', 'Interface', status='a fazer'),
+c('B596', 4, 'P1', 'Fonte própria e temas Forja e Prancheta Viva', 'Pedido do usuário em 25/12: fonte original do Fenkra e conceito visual aplicado aos temas. Fonte de títulos com o gesto pena e chanfro (corte a 45 graus), desenhada em vetor por script, com acentos do português e símbolos técnicos, legível a 14 px; texto corrido e números de campo seguem nas fontes atuais. Dois temas novos: Forja (grafite quente e brasa) e Prancheta Viva (papel, azul e cota laranja), com título de painel em linha de cota, item ativo da árvore marcado e botão principal cheio. Os temas atuais continuam. Conferir contraste, peça distinta do fundo e que a fonte não copia nenhuma existente.',
+  ['USR-CHECK'], [], 180, 'Auto + Visual', 'Interface', status='em andamento'),
 ]
 def main():
     for x in B:

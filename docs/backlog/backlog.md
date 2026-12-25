@@ -4,15 +4,15 @@ Consolidado do [design review](../contextos/design-review.md), dos [contextos](.
 Versão visual (kanban + comparador): [painel.html](painel.html), gerada por `scripts/benchmark/pagina.py`.
 Gerado por `scripts/benchmark/backlog.py`; o estado de cada item é atualizado aqui a cada entrega.
 
-**Estimativa total:** ≈ 139.0 M tokens (≈ 463 mil linhas de código, pela média das últimas versões).
+**Estimativa total:** ≈ 139.2 M tokens (≈ 464 mil linhas de código, pela média das últimas versões).
 
 | Onda | Versão | Itens | Tokens | % |
 |---|---|---|---|---|
 | Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes) | `0.1.0-alpha.28 a .30` | 36 | ≈ 7180 k | 5.2% |
-| Onda 1 — bugs do design review | `0.1.0-alpha.31` | 58 | ≈ 11610 k | 8.4% |
-| Onda 2 — filosofia base + VPM local | `0.1.0-alpha.32` | 156 | ≈ 32350 k | 23.3% |
-| Onda 3 — módulos novos e lacunas do benchmark | `0.1.0-alpha.33+` | 125 | ≈ 24700 k | 17.8% |
-| Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…) | `0.2.x` | 217 | ≈ 61650 k | 44.4% |
+| Onda 1 — bugs do design review | `0.1.0-alpha.31` | 58 | ≈ 11610 k | 8.3% |
+| Onda 2 — filosofia base + VPM local | `0.1.0-alpha.32` | 156 | ≈ 32350 k | 23.2% |
+| Onda 3 — módulos novos e lacunas do benchmark | `0.1.0-alpha.33+` | 125 | ≈ 24700 k | 17.7% |
+| Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…) | `0.2.x` | 218 | ≈ 61830 k | 44.4% |
 
 Prioridade: **P0** quebra o uso · **P1** importante · **P2** desejável · **P3** futuro.
 Teste: **Auto** = `cargo test` com documento montado em código · **Visual** = captura do app com `FENKRA_DEMO_*` · **Manual** = usuário.
@@ -568,6 +568,7 @@ Teste: **Auto** = `cargo test` com documento montado em código · **Visual** = 
 | B591 | P1 | **Animação da dica em todos os comandos** — Hoje 313 comandos não têm animação na dica. Pedido do usuário em 25/12: tudo didático, com ícones animados. Gerar por família, começando pelos comandos mais usados, e baixar o teto do teste a cada leva. | USR-CHECK |  | 400 k | 0.3% | Auto + Visual | a fazer |
 | B593 | P1 | **Hospedagem Fenkra: rede local, servidor do cliente e serviço pago** — Definição de 25/12: um programa servidor só, em três lugares: pasta de rede ou PC da empresa, servidor alugado pelo cliente e hospedagem nossa por assinatura. Instalação em um comando, cópia de segurança, atualização e migração entre os três sem perder histórico. O serviço pago só depois de empresa, contrato e LGPD. Usa o B215. | USR-CHECK |  | 350 k | 0.3% | Auto + Manual | a fazer |
 | B595 | P1 | **Ícones: refatorar a geometria no estilo atual** — Decisão do usuário em 25/12: cores e estilo ficam como estão (assets/icons2, traço fino, duas cores do tema); muda só a geometria. Rever primeiro os que dizem pouco sozinhos: filetes, cantos de chapa, abas, bossas e encaixes de plástico, variações de varredura. Mesma peça-base por família, a ação sempre na cor de resultado, conferência em 24 px nos temas claro e escuro, sem dois desenhos iguais. Inclui um movimento curto ao passar o mouse. Depois, aposentar a família antiga assets/icons. | USR-CHECK |  | 200 k | 0.1% | Auto + Visual | a fazer |
+| B596 | P1 | **Fonte própria e temas Forja e Prancheta Viva** — Pedido do usuário em 25/12: fonte original do Fenkra e conceito visual aplicado aos temas. Fonte de títulos com o gesto pena e chanfro (corte a 45 graus), desenhada em vetor por script, com acentos do português e símbolos técnicos, legível a 14 px; texto corrido e números de campo seguem nas fontes atuais. Dois temas novos: Forja (grafite quente e brasa) e Prancheta Viva (papel, azul e cota laranja), com título de painel em linha de cota, item ativo da árvore marcado e botão principal cheio. Os temas atuais continuam. Conferir contraste, peça distinta do fundo e que a fonte não copia nenhuma existente. | USR-CHECK |  | 180 k | 0.1% | Auto + Visual | em andamento |
 | B111 | P2 | **Calculadora de rolamento, engrenagem e estriado** — Vida L10 e verificação de engrenagem. Dados do fabricante como camada. (BN01b; módulo Cálculo mecânico; depende de BN01, B44). | PESQ-MOD |  | 250 k | 0.2% | Auto | em andamento |
 | B115 | P2 | **Verificação por norma de barras (aço)** — Utilização por NBR 8800 / EN 1993 / AISC. Relatório. (BN03b; módulo Estrutural; depende de BN03). | PESQ-MOD |  | 300 k | 0.2% | Auto | em andamento |
 | B120 | P2 | **Lattice e preenchimento implícito** — Lattice e preenchimento implícito sobre corpo de malha: TPMS uniforme (giroide, Schwarz-P, diamante) intersectado com o corpo e casca externa, fração de volume como alvo, parede mínima por processo, superfície por marching cubes ou dual contouring sobre grade esparsa (OpenVDB Apache-2.0 ou grade própria em Rust). Vigas, 3MF Beam Lattice e gradiente por campo ficam em item separado. | PESQ-MOD |  | 450 k | 0.3% | Auto | a fazer |
