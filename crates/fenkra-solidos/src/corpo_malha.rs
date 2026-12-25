@@ -231,13 +231,29 @@ pub(crate) fn ao_reaproveitar(malhas: &mut HashMap<Id, CorpoMalha>, f: &Feature)
     }
 }
 
+/// Gravação mais nova que isto ainda pode ser seguida de outra com a mesma data: o relógio do disco
+/// anda em passos (até 2 s em cartão e em alguns discos de rede).
+const DATA_RECENTE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Identidade do arquivo externo na chave das malhas guardadas: caminho, tamanho e data. Arquivo
+/// recém-gravado leva também o conteúdo, porque tamanho e data iguais não provam que nada mudou.
+fn identidade_do_arquivo(arquivo: &std::path::Path) -> std::io::Result<Vec<u8>> {
+    let meta = std::fs::metadata(arquivo)?;
+    let data = meta.modified().ok();
+    let mut id = format!("{}|{}|{data:?}", arquivo.display(), meta.len()).into_bytes();
+    // data no futuro ou desconhecida conta como recente
+    if !data.and_then(|d| d.elapsed().ok()).is_some_and(|d| d > DATA_RECENTE) {
+        id.extend_from_slice(blake3::hash(&std::fs::read(arquivo)?).as_bytes());
+    }
+    Ok(id)
+}
+
 impl Ctx<'_> {
     pub(crate) fn importar_corpo_malha(&mut self, f: &Feature, m: &MeshImport) -> Result<Option<String>, String> {
         // B454: caminho relativo é lido da pasta do documento, não da pasta de trabalho
         let arquivo = self.doc.arquivo_externo(&m.path);
         let origem: Vec<u8> = if m.dados.is_empty() {
-            let meta = std::fs::metadata(&arquivo).map_err(|e| format!("não foi possível ler '{}': {e}", arquivo.display()))?;
-            format!("{}|{}|{:?}", arquivo.display(), meta.len(), meta.modified().ok()).into_bytes()
+            identidade_do_arquivo(&arquivo).map_err(|e| format!("não foi possível ler '{}': {e}", arquivo.display()))?
         } else {
             m.dados.clone().into_bytes()
         };
@@ -782,10 +798,13 @@ mod testes {
         let dir = std::env::temp_dir().join(format!("fenkra corpo disco {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("c.stl");
+        let data = std::time::SystemTime::now();
         let grava = |l: f64| {
             let mut c = fenkra_malha::Cena::default();
             c.raiz_com(caixa([l, l, l], [0.; 3]));
             std::fs::write(&p, fenkra_malha::stl::gravar(&c, true, 1.)).unwrap();
+            // mesma data nas duas gravações: é o que acontece quando elas caem no mesmo passo do relógio
+            std::fs::File::options().write(true).open(&p).unwrap().set_modified(data).unwrap();
         };
         grava(10.);
         let mut d = Document::new("m");
