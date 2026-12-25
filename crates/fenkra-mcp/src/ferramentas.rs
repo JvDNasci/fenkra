@@ -135,6 +135,21 @@ fn e_exportar_arquivo() -> Value {
     )
 }
 
+fn e_pacote_fabrica() -> Value {
+    objeto(
+        json!({
+            "saida": { "type": "string", "description": "um .zip ou o nome de uma pasta, relativo à pasta do projeto" },
+            "sobrescrever": { "type": "boolean" },
+            "projeto": { "type": "boolean", "description": "usa o projeto da pasta (padrão quando não há peça nem montagem em edição)" },
+            "montagem": { "type": "boolean", "description": "usa a montagem em edição" },
+            "so_liberadas": { "type": "boolean", "description": "só peças liberadas, na revisão (padrão true, no projeto)" },
+            "regra": { "type": "string", "description": "nome dos arquivos; padrão {codigo}_rev{rev}_{esp}_{material}_q{qtd}" },
+            "gerar_com_faltas": { "type": "boolean", "description": "gera mesmo com pendências" },
+        }),
+        &["saida"],
+    )
+}
+
 /// Campos comuns de `detalhar` e `criar_desenho`.
 fn campos_da_folha() -> Value {
     json!({
@@ -548,7 +563,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 46] = [
+pub const FERRAMENTAS: [Ferramenta; 47] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -573,6 +588,7 @@ pub const FERRAMENTAS: [Ferramenta; 46] = [
     leitura("consultar_biblioteca", "Consultar biblioteca de normas", "Famílias de fixadores normalizados, tamanhos, medidas e a faixa do furo de passagem. Use antes de furar para um parafuso.", "biblioteca", e_biblioteca, igual),
     edicao("exportar_step", "Exportar STEP", "Grava o sólido em STEP. Nunca troca um arquivo que existe sem `sobrescrever`.", "exportar", e_exportar, t_exportar_step),
     edicao("exportar", "Exportar", "Grava a peça ou a montagem no formato da extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf (chapa planificada). Formato que não se aplica à peça devolve erro. Desenho 2D sai por detalhar.", "exportar", e_exportar_arquivo, igual),
+    edicao("pacote_fabrica", "Pacote de fábrica", "Grava num ZIP ou pasta o que a oficina precisa: PDF, STEP, DXF planificado de cada chapa, NC1 dos perfis, lista de peças e de corte, com nomes por regra. Vem do projeto da pasta, da montagem em edição ou da peça aberta. Se faltar um dado, responde `gerado: false` com as pendências; mostre-as à pessoa antes de repetir com gerar_com_faltas.", "pacote_fabrica", e_pacote_fabrica, igual),
     leitura("lista_de_solda", "Lista de solda", "Cordões com perna, padrão, número de caminhos, comprimento total e comprimento de fato soldado.", "lista_de_solda", sem_args, igual),
     edicao("detalhar", "Detalhar", "Faz o desenho 2D inteiro de uma vez: folha e legenda, vistas em 1º diedro e isométrica, cotas, balões, símbolos de solda, tabelas (peças, corte, solda, dobras) e grava em `saida`. Devolve a escala, as cotas, as tabelas e a conferência de sobreposição.", "detalhar", e_detalhar, igual),
     edicao("criar_desenho", "Criar desenho", "Folha vazia para montar em passos: depois adicionar_vista, cotar, anotar_solda, balonar, adicionar_tabela e exportar_desenho.", "criar_desenho", e_criar_desenho, igual),

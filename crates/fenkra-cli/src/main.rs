@@ -16,6 +16,9 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   definir PECA NOME EXPR --saida ARQ [--sobrescrever]
   exportar PECA SAIDA.EXT [--sobrescrever]
                                 pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
+  pacote_fabrica [PECA] --saida X.zip|PASTA [--gerar-com-faltas] [--todas] [--regra R] [--sobrescrever]
+                                pacote de fábrica do projeto da --pasta, ou da PECA: PDF, STEP, DXF
+                                das chapas, NC1 dos perfis e listas
   detalhar PECA --saida X.pdf [--saida X.dxf] [--formato A3] [--escala 1:5] [--vistas LISTA]
            [--tabelas LISTA] [--corte vertical|horizontal] [--norma iso|abnt|ansi] [--versao-dwg 2000]
                                 desenho 2D cotado em pdf, svg, dxf ou dwg; PECA pode ser .fka
@@ -56,6 +59,9 @@ struct Linha {
     /// todas as `--saida`, para o `detalhar`
     saidas: Vec<String>,
     ajuda: bool,
+    gerar_com_faltas: bool,
+    todas: bool,
+    regra: Option<String>,
     /// opções do desenho, já no formato dos argumentos da API
     desenho: serde_json::Map<String, Value>,
 }
@@ -75,6 +81,9 @@ fn ler_argumentos() -> Result<Linha, String> {
         resto: vec![],
         saidas: vec![],
         ajuda: false,
+        gerar_com_faltas: false,
+        todas: false,
+        regra: None,
         desenho: serde_json::Map::new(),
     };
     let mut a = std::env::args().skip(1);
@@ -87,6 +96,9 @@ fn ler_argumentos() -> Result<Linha, String> {
                 l.saida = Some(v);
             }
             "--help" | "-h" => l.ajuda = true,
+            "--gerar-com-faltas" => l.gerar_com_faltas = true,
+            "--todas" => l.todas = true,
+            "--regra" => l.regra = Some(a.next().ok_or("--regra pede o modelo do nome")?),
             "--formato" | "--escala" | "--vistas" | "--tabelas" | "--norma" | "--nome" | "--versao-dwg" => {
                 let v = a.next().ok_or_else(|| format!("{x} pede um valor"))?;
                 l.desenho.insert(x[2..].replace('-', "_"), json!(v));
@@ -168,6 +180,19 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
                 json!({ "arquivo": s, "sobrescrever": l.sobrescrever, "versao_dwg": l.desenho.get("versao_dwg") }),
             ),
         ],
+        ["pacote_fabrica", resto @ ..] if resto.len() <= 1 => {
+            let mut a = json!({ "saida": saida()?, "sobrescrever": l.sobrescrever, "gerar_com_faltas": l.gerar_com_faltas });
+            if let Some(r) = &l.regra {
+                a["regra"] = json!(r);
+            }
+            match resto.first() {
+                Some(p) => vec![abrir(p), ("pacote_fabrica", a)],
+                None => {
+                    a["so_liberadas"] = json!(!l.todas);
+                    vec![("pacote_fabrica", a)]
+                }
+            }
+        }
         ["detalhar", p] => {
             let mut a = Value::Object(l.desenho.clone());
             a["peca"] = json!(p);

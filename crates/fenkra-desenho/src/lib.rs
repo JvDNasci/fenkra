@@ -38,6 +38,7 @@ pub mod ocupacao;
 pub mod opcoes;
 pub mod fundo;
 pub mod hlr_processos;
+pub mod instrucoes;
 pub mod hlr_rapida;
 pub(crate) mod hlr_disco;
 pub mod setas_nota;

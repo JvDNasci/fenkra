@@ -559,7 +559,9 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             quantidade: g.members.len(),
             kind: m.kind,
             dims,
-            comprimento: linha.map(|r| r.length).unwrap_or(g.signature.length_mm()),
+            // B612: o comprimento do DSTV é o da serra. A meia-esquadria passa do nó (ponta longa),
+            // e o comprimento pelo eixo cortaria a barra curta; só o tubo dobrado leva o desenvolvido
+            comprimento: linha.map(|r| if r.tubo.is_some() { r.length } else { r.length.max(r.long) }).unwrap_or(g.signature.length_mm()),
             kg_m,
             pintura_m,
             cortes,

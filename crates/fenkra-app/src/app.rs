@@ -74,6 +74,7 @@ mod visualizador_plm;
 pub(crate) use visualizador_plm::abrir_no_sistema;
 mod arvore_produto_ui;
 mod liberacao_ui;
+mod fabrica_ui;
 mod polir;
 mod projeto;
 mod ramos_ui;
@@ -692,6 +693,8 @@ impl App {
             } else if modo == "liberacao" {
                 // B141: pedido aprovado com aviso emitido, outro aberto, e a janela Mudanças e liberação
                 app.demo_liberacao();
+            } else if modo == "fabrica" {
+                app.demo_fabrica();
             } else {
                 app.demo_projeto(modo == "comparar");
             }
@@ -7469,6 +7472,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             if ui.button(tr("Mudanças e liberação")).on_hover_text(tr("Pedidos de mudança (ECR), avisos de mudança (ECN) e o pacote de liberação com STEP, PDF, DXF e lista de peças.")).clicked() {
                 self.abrir_liberacao(0);
+            }
+            let (rotulo, frase, passos) = estado_doc::FABRICA;
+            if estado_doc::botao(ui, true, "pacote_fabrica", rotulo, frase, passos).clicked() {
+                self.abrir_liberacao(2);
             }
             if ui.button(tr("📄 Estrutura CSV")).clicked() {
                 if let Some(path) = crate::dialogo_dono::novo().add_filter("CSV", &["csv"]).set_file_name("estrutura.csv").save_file() {

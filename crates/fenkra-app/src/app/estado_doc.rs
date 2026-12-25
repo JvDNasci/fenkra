@@ -191,6 +191,8 @@ pub(super) const EXPORTAR: (&str, &str, &str) = ("Exportar", "Grava a peça aber
 pub(super) const ONDE_USADO: (&str, &str, &str) = ("Onde é usado", "Mostra as montagens e os desenhos que usam este documento.", "Confira antes de mudar ou liberar: quem usa o documento recebe a mudança.");
 pub(super) const COMPARAR: (&str, &str, &str) = ("Comparar", "Lista o que mudou desde a última revisão.", "Mostra comandos novos, removidos e alterados, e os parâmetros com valor diferente.");
 
+pub(super) const FABRICA: (&str, &str, &str) = ("Pacote de fábrica", "PDF, STEP, DXF das chapas, NC1 dos perfis e listas, num pacote para a oficina.", "Escolha o que entra, clique em Gerar. Se faltar um dado, a lista aparece antes de gravar.");
+
 /// Rótulos que a tabela geral já traduz.
 #[cfg(test)]
 const JA_TRADUZIDOS: [&str; 2] = ["Importar", "Onde é usado"];

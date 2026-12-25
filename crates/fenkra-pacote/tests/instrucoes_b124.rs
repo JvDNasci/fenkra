@@ -6,7 +6,7 @@ use fenkra_core::*;
 use fenkra_montagem::display::{Cam, Explosao, ModoPasso, PassoExplosao};
 use fenkra_montagem::instrucoes::{AvisoInstrucao, PassoInstrucao};
 use fenkra_montagem::{Assembly, NodeKind, Placement};
-use fenkra_pacote::instrucoes::{pagina_de_instrucoes, Rotulos};
+use fenkra_pacote::instrucoes::{folhas_de_instrucoes, pagina_de_instrucoes, Rotulos};
 use std::path::{Path, PathBuf};
 
 fn pasta(nome: &str) -> PathBuf {
@@ -145,4 +145,36 @@ fn a_figura_usa_a_configuracao_escolhida() {
     let vol = |nome: &str| pac.manifesto["arvore"].as_array().unwrap().iter().find(|e| e["nome"] == nome).unwrap()["atributos"]["volume_mm3"].as_f64().unwrap();
     assert!((vol("Curta") - 10000.).abs() < 1e-3 && (vol("Longa") - 20000.).abs() < 1e-3, "{} {}", vol("Curta"), vol("Longa"));
     std::fs::remove_dir_all(&dir).ok();
+}
+
+#[test]
+fn pdf_vetorial_e_png_por_passo() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let dir = pasta("folhas");
+    let (mut a, _) = caixa(&dir);
+    a.instrucoes.titulo = "Montar a caixa".into();
+    a.instrucoes.passos[1].texto = "Ponha um pino em cada canto.".into();
+    let f = folhas_de_instrucoes(&a, &dir, &Rotulos::default(), None).unwrap();
+    // para conferir com os olhos: FENKRA_SAIDA=<pasta>
+    if let Some(p) = std::env::var_os("FENKRA_SAIDA") {
+        std::fs::write(Path::new(&p).join("instrucoes.pdf"), &f.pdf).unwrap();
+        for (i, png) in f.pngs.iter().enumerate() {
+            std::fs::write(Path::new(&p).join(format!("passo_{}.png", i + 1)), png).unwrap();
+        }
+    }
+    let t = String::from_utf8_lossy(&f.pdf);
+    assert!(t.starts_with("%PDF") && t.contains("/Count 3"), "uma página por passo");
+    // vetorial: sem imagem dentro
+    assert!(!t.contains("/Subtype /Image"));
+    assert_eq!(f.pngs.len(), 3);
+    for p in &f.pngs {
+        let img = image::load_from_memory(p).unwrap();
+        assert_eq!((img.width(), img.height()), (1200, 800));
+    }
+    assert!(f.pngs[0] != f.pngs[1] && f.pngs[1] != f.pngs[2]);
+    let c = Controle::novo();
+    c.cancelar();
+    assert!(folhas_de_instrucoes(&a, &dir, &Rotulos::default(), Some(c)).is_err());
 }

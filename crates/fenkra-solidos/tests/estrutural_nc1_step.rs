@@ -64,7 +64,9 @@ fn itens_saem_em_nc1_e_step() {
     let lista = cut_list(&d);
     for tubo in &tubos {
         let ct = lista.iter().find(|c| c.item == tubo.item).unwrap();
-        assert!((tubo.comprimento - ct.length).abs() < 1e-9);
+        // B612: trecho de 600 pelo eixo, tubo 80 × 40 em meia-esquadria: a ponta longa passa do nó
+        // em meia largura (40 ou 20, conforme o lado que fica no plano do L)
+        assert!((tubo.comprimento - ct.long).abs() < 1e-9 && tubo.comprimento > ct.length + 19., "{} {}", tubo.comprimento, ct.length);
         assert_eq!(ct.count, tubo.quantidade);
         // meia-esquadria num canto de 90°: 45° numa ponta, reto na outra
         let inclinados: Vec<f64> = tubo.cortes.iter().copied().filter(|a| a.abs() > 1e-6).collect();

@@ -61,7 +61,7 @@ pub struct ResumoLiberacao {
 }
 
 /// Nome seguro para dentro do ZIP.
-fn seguro(s: &str) -> String {
+pub(crate) fn seguro(s: &str) -> String {
     let t: String = s.chars().map(|c| if c.is_alphanumeric() || c == '-' || c == '_' || c == '.' { c } else { '_' }).collect();
     if t.is_empty() {
         "sem_nome".into()
@@ -74,7 +74,7 @@ fn xml(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-fn csv(s: &str) -> String {
+pub(crate) fn csv(s: &str) -> String {
     if s.contains([';', '"', '\n']) {
         format!("\"{}\"", s.replace('"', "\"\""))
     } else {
@@ -83,7 +83,7 @@ fn csv(s: &str) -> String {
 }
 
 /// STEP do sólido final da peça.
-fn step_de(doc: &fenkra_core::Document) -> Result<Vec<u8>, String> {
+pub(crate) fn step_de(doc: &fenkra_core::Document) -> Result<Vec<u8>, String> {
     let forma = fenkra_solidos::final_shape(doc).ok_or("a peça não tem sólido")?;
     let tmp = std::env::temp_dir().join(format!("fenkra_lib_{}_{}.step", std::process::id(), blake3::hash(doc.to_json().as_bytes()).to_hex()));
     forma.export_step(&tmp.to_string_lossy()).map_err(|e| e.to_string())?;
@@ -147,6 +147,25 @@ fn bom_xml(nome: &str, l: &[Value]) -> String {
     s + "</lista>\n"
 }
 
+/// Peças que entram num pacote: (id, rótulo da revisão, hash da versão). Com aviso de mudança, só as
+/// peças dele na revisão "depois"; `so_liberadas`, a última revisão liberada (vale mesmo com edição
+/// nova por cima: o estado volta a "em trabalho" ao salvar, mas é a revisão que a fábrica usa;
+/// obsoleta não sai); senão, a versão atual.
+pub(crate) fn escolher_pecas(p: &Project, so_liberadas: bool, aviso: Option<&fenkra_project::mudancas::AvisoMudanca>) -> Vec<(u64, String, String)> {
+    let mut pecas = vec![];
+    for e in &p.index.documents {
+        let escolha = match aviso {
+            Some(a) => a.itens.iter().find(|i| i.id == e.id).and_then(|i| e.revisions.iter().find(|r| r.label == i.revisao_depois)).map(|r| (r.label.clone(), r.hash.clone())),
+            None if so_liberadas => (e.state != fenkra_project::DocState::Obsoleto).then(|| e.current_revision()).flatten().map(|r| (r.label.clone(), r.hash.clone())),
+            None => e.versions.last().map(|v| (e.current_revision().filter(|r| r.hash == v.hash).map(|r| r.label.clone()).unwrap_or_else(|| format!("v{}", e.versions.len())), v.hash.clone())),
+        };
+        if let Some((rev, hash)) = escolha {
+            pecas.push((e.id, rev, hash));
+        }
+    }
+    pecas
+}
+
 /// Monta o pacote de liberação do projeto e grava em `destino`.
 pub fn pacote_liberacao(p: &Project, destino: &Path, o: &OpcoesLiberacao) -> Result<ResumoLiberacao, String> {
     let mut arquivos: Vec<(String, Vec<u8>)> = vec![];
@@ -156,20 +175,7 @@ pub fn pacote_liberacao(p: &Project, destino: &Path, o: &OpcoesLiberacao) -> Res
         Some(n) => Some(registro.aviso(n).ok_or_else(|| format!("aviso de mudança {n} não existe"))?.clone()),
         None => None,
     };
-    // peças: (id, rótulo da revisão, hash da versão)
-    let mut pecas: Vec<(u64, String, String)> = vec![];
-    for e in &p.index.documents {
-        let escolha = match &aviso {
-            Some(a) => a.itens.iter().find(|i| i.id == e.id).and_then(|i| e.revisions.iter().find(|r| r.label == i.revisao_depois)).map(|r| (r.label.clone(), r.hash.clone())),
-            // a última revisão liberada vale mesmo com edição nova por cima (o estado volta a "em
-            // trabalho" ao salvar, mas a revisão A continua sendo a que a fábrica usa); obsoleta não sai
-            None if o.so_liberadas => (e.state != fenkra_project::DocState::Obsoleto).then(|| e.current_revision()).flatten().map(|r| (r.label.clone(), r.hash.clone())),
-            None => e.versions.last().map(|v| (e.current_revision().filter(|r| r.hash == v.hash).map(|r| r.label.clone()).unwrap_or_else(|| format!("v{}", e.versions.len())), v.hash.clone())),
-        };
-        if let Some((rev, hash)) = escolha {
-            pecas.push((e.id, rev, hash));
-        }
-    }
+    let pecas = escolher_pecas(p, o.so_liberadas, aviso.as_ref());
     if pecas.is_empty() {
         return Err(if o.so_liberadas && aviso.is_none() { "nenhuma peça liberada no projeto".into() } else { "nenhuma peça para o pacote".into() });
     }

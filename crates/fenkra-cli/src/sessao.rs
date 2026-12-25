@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 52] = [
+pub const COMANDOS: [&str; 53] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -71,6 +71,7 @@ pub const COMANDOS: [&str; 52] = [
     "desenho",
     "exportar_desenho",
     "salvar_desenho",
+    "pacote_fabrica",
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
@@ -272,6 +273,7 @@ impl Sessao {
             "abrir" => self.abrir(args),
             "salvar" => self.salvar(args),
             "exportar" => self.exportar(args),
+            "pacote_fabrica" => self.pacote_fabrica(args),
             "arvore" => self.arvore(),
             "relatorio" => self.relatorio(),
             "parametros" => self.parametros(),
@@ -486,6 +488,25 @@ impl Sessao {
         let forma = self.forma()?;
         let doc = self.calcular()?.doc.clone();
         exportar::exportar(&self.pasta, &Conteudo::Peca(&doc, forma), &arquivo, sobrescrever, versao)
+    }
+
+    /// B612: o projeto da pasta (`projeto`, ou quando não há nada em edição), a montagem em edição
+    /// (`montagem`, ou quando é o que há) ou a peça aberta.
+    fn pacote_fabrica(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, &["saida", "sobrescrever", "projeto", "montagem", "so_liberadas", "regra", "gerar_com_faltas"])?;
+        let projeto = args["projeto"].as_bool().unwrap_or(self.modelo.is_none() && self.montagem.is_none());
+        let montagem = args["montagem"].as_bool().unwrap_or(self.modelo.is_none() && self.montagem.is_some());
+        let origem = if projeto {
+            crate::fabrica::do_projeto_da_pasta(&self.pasta, args["so_liberadas"].as_bool().unwrap_or(true))?
+        } else if montagem {
+            let asm = self.montagem_mut()?.asm.clone();
+            crate::fabrica::da_montagem(&self.pasta, &asm)?
+        } else {
+            let doc = self.calcular()?.doc.clone();
+            let nome = doc.name.clone();
+            fenkra_pacote::fabrica::de_documentos(&nome, vec![fenkra_pacote::fabrica::PecaFabrica::solta(doc, 1)])
+        };
+        crate::fabrica::pacote(&self.pasta, &origem, args)
     }
 
     fn forma_da_montagem(&mut self) -> Result<(String, Shape), ErroApi> {
