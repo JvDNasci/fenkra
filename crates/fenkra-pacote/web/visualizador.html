@@ -312,6 +312,21 @@ const P = { zip:null, m:null, glb:null, entradas:new Map(), raizes:[], sel:null,
   pmiFiltro:null, pmiSel:null, capAtiva:null, estadoAtivo:null, offsets:new Map(), cores:new Map() };
 
 /* ---------------- 3D ---------------- */
+/* Toda aresta da malha tem exatamente dois triângulos? (os vértices são soldados pela posição) */
+function malhaFechada(geo){
+  if (geo.userData.fechada!==undefined) return geo.userData.fechada;
+  const ix = geo.index.array, p = geo.attributes.position;
+  if (ix.length>450000) return geo.userData.fechada = false;
+  const ids = new Map(), nome = new Uint32Array(p.count);
+  for (let i=0;i<p.count;i++){ const k = p.getX(i)+","+p.getY(i)+","+p.getZ(i); let n = ids.get(k); if (n===undefined) ids.set(k, n=ids.size); nome[i]=n; }
+  const saldo = new Map();
+  for (let i=0;i<ix.length;i+=3) for (let j=0;j<3;j++){
+    const a=nome[ix[i+j]], b=nome[ix[i+(j+1)%3]]; if (a===b) continue;
+    const k = Math.min(a,b)*4294967296+Math.max(a,b); saldo.set(k,(saldo.get(k)||0)+(a<b?1:-1));
+  }
+  for (const v of saldo.values()) if (v) return geo.userData.fechada = false;
+  return geo.userData.fechada = true;
+}
 const V3 = {
   pronto:false, cam:{alvo:[0,0,0],yaw:-0.785,pitch:0.6,dist:300,orto:false}, raio:100,
   precisa:true, corte:{on:false,eixo:2,valor:0,inv:false,min:-1,max:1}, medindo:false, pts:[], cenaRaiz:null, geoms:new Map(),
@@ -332,6 +347,7 @@ const V3 = {
     this.luz = new THREE.DirectionalLight(0xffffff,0.55); this.s.add(this.luz); this.s.add(this.luz.target);
     this.grupo = new THREE.Group(); this.s.add(this.grupo);
     this.anot = new THREE.Group(); this.s.add(this.anot);
+    this.tampas = new THREE.Group(); this.s.add(this.tampas);
     this.mark = new THREE.Group(); this.s.add(this.mark);
     this.plano = new THREE.Plane(new THREE.Vector3(0,0,1),0);
     this.ray = new THREE.Raycaster();
@@ -363,6 +379,7 @@ const V3 = {
     const cor = P.cores.get(e.id) || e.cor || [178,180,226];
     const m = e.malhaObj.material; m.color.copy(this.corVisivel(cor));
     if (e.malhaObj.userData.arestas) e.malhaObj.userData.arestas.material.color.set(corCSS("--aresta"));
+    if (e.tampa) e.tampa.material.color.copy(m.color).multiplyScalar(0.72);
     const sel = P.sel && (P.sel===e.id || e.id.startsWith(P.sel+"/"));
     m.emissive.set(sel ? corCSS("--destaque") : "#000000"); m.emissiveIntensity = sel ? 0.22 : 1;
   },
@@ -407,7 +424,8 @@ const V3 = {
       }
     });
     const raiz = J.nodes.findIndex(n=>n.extras&&n.extras.fkv_raiz);
-    this.grupo.clear();
+    this.grupo.clear(); this.tampas.clear();
+    for (const e of P.entradas.values()) e.tampa = undefined;
     for (const c of (J.nodes[raiz]||{children:[]}).children||[]) this.grupo.add(nos[c]);
     for (const e of P.entradas.values()){
       e.obj = nos[e.no];
@@ -437,10 +455,22 @@ const V3 = {
   ajustar(animar=true){
     const b = this.caixa(true); if (b.isEmpty()) return;
     const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
-    const r = Math.max(0.5*s.length(),1);
-    this.raio = r;
-    this.irPara({alvo:[c.x,c.y,c.z], yaw:this.cam.yaw, pitch:this.cam.pitch, dist: r/Math.sin(0.3)*1.05, orto:this.cam.orto}, animar);
+    this.raio = Math.max(0.5*s.length(),1);
+    const barra = $("#barra"), baixo = barra ? barra.offsetHeight+24 : 0;
+    this.irPara({alvo:[c.x,c.y,c.z], yaw:this.cam.yaw, pitch:this.cam.pitch, dist:this.distPara(b, this.w-32, this.h-2*baixo), orto:this.cam.orto}, animar);
     this.corte.min = [b.min.x,b.min.y,b.min.z]; this.corte.max=[b.max.x,b.max.y,b.max.z];
+  },
+  /* distância para a caixa `b` caber em `larg` x `alt` pixels, vista do ângulo atual */
+  distPara(b, larg, alt){
+    const {yaw,pitch} = this.cam, cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+    const t = Math.tan(0.3)/this.h, tx = t*Math.max(80,larg), ty = t*Math.max(80,alt), s = b.getSize(new THREE.Vector3());
+    let d = 1;
+    for (let i=0;i<8;i++){
+      const x=(i&1?.5:-.5)*s.x, y=(i&2?.5:-.5)*s.y, z=(i&4?.5:-.5)*s.z, chao = x*cy+y*sy;
+      const frente = chao*cp+z*sp, lado = Math.abs(y*cy-x*sy), alto = Math.abs(z*cp-chao*sp);
+      d = Math.max(d, frente+lado/tx, frente+alto/ty);
+    }
+    return d*1.04;
   },
   irPara(c, animar=true){
     const de = JSON.parse(JSON.stringify(this.cam)), para = {alvo:c.alvo, yaw:c.yaw, pitch:c.pitch, dist:c.dist, orto:!!c.orto};
@@ -540,7 +570,37 @@ const V3 = {
     const planos = c.on ? [this.plano] : [];
     for (const e of P.entradas.values()){ const m=e.malhaObj; if(!m) continue; m.material.clippingPlanes = planos; m.material.needsUpdate = true;
       if (m.userData.arestas){ m.userData.arestas.material.clippingPlanes = planos; m.userData.arestas.material.needsUpdate=true; } }
+    this.taparCorte(planos);
     this.precisa = true;
+  },
+  /* A seção de um sólido aparece cheia: conta entradas e saídas no estêncil e pinta o plano onde sobra
+     dentro. Malha aberta (superfície) e conjunto muito grande ficam sem tampa. */
+  taparCorte(planos){
+    const c = this.corte; this.tampas.visible = c.on;
+    const lista = [...P.entradas.values()].filter(e=>e.malhaObj);
+    if (c.on && lista.length<=300) for (const e of lista){
+      if (e.tampa!==undefined) continue;
+      e.tampa = null;
+      const m = e.malhaObj; if (!malhaFechada(m.geometry)) continue;
+      const ordem = 10+lista.indexOf(e)*2;
+      const conta = (side,op)=>{
+        const o = new THREE.Mesh(m.geometry, new THREE.MeshBasicMaterial({side, depthWrite:false, depthTest:false, colorWrite:false,
+          stencilWrite:true, stencilFunc:THREE.AlwaysStencilFunc, stencilFail:op, stencilZFail:op, stencilZPass:op}));
+        o.renderOrder = ordem; o.raycast = ()=>{}; m.add(o); return o;
+      };
+      const contas = [conta(THREE.BackSide,THREE.IncrementWrapStencilOp), conta(THREE.FrontSide,THREE.DecrementWrapStencilOp)];
+      const t = new THREE.Mesh(this.quadro ||= new THREE.PlaneGeometry(1,1), new THREE.MeshBasicMaterial({side:THREE.DoubleSide, stencilWrite:true,
+        stencilRef:0, stencilFunc:THREE.NotEqualStencilFunc, stencilFail:THREE.ReplaceStencilOp, stencilZFail:THREE.ReplaceStencilOp, stencilZPass:THREE.ReplaceStencilOp}));
+      t.renderOrder = ordem+1; t.onAfterRender = r=>r.clearStencil(); t.userData.contas = contas;
+      e.tampa = t; this.tampas.add(t); this.pintar(e);
+    }
+    if (!this.tampas.children.length) return;
+    const b = this.caixa(false), p = b.getCenter(new THREE.Vector3()), l = Math.max(1,2*b.getSize(new THREE.Vector3()).length());
+    p.setComponent(c.eixo, c.valor);
+    for (const t of this.tampas.children){
+      t.position.copy(p); t.scale.set(l,l,1); t.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1), this.plano.normal);
+      for (const o of t.userData.contas){ o.visible = c.on; o.material.clippingPlanes = planos; o.material.needsUpdate = true; }
+    }
   },
   /* medição 3D */
   /* Captura em espaço de tela: o ponto exato mais perto do toque, sem estar escondido atrás da peça.

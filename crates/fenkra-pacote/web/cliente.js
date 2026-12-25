@@ -343,10 +343,9 @@ function iniciar(){
     /* enquadra o conjunto inteiro na área livre, também em tela em pé */
     V3.ajustar = function(animar=true){
       const b = this.caixa(true); if (b.isEmpty()) return;
-      const c = b.getCenter(new THREE.Vector3()), r = Math.max(0.5*b.getSize(new THREE.Vector3()).length(),1), m = margens();
-      const livre = Math.max(80, Math.min(this.w-m.direita-16, this.h-m.cima-m.baixo));
-      this.raio = r;
-      this.irPara({alvo:[c.x,c.y,c.z], yaw:this.cam.yaw, pitch:this.cam.pitch, dist:r/Math.sin(0.3)*(this.h/livre)*0.84, orto:this.cam.orto}, animar);
+      const c = b.getCenter(new THREE.Vector3()), m = margens();
+      this.raio = Math.max(0.5*b.getSize(new THREE.Vector3()).length(),1);
+      this.irPara({alvo:[c.x,c.y,c.z], yaw:this.cam.yaw, pitch:this.cam.pitch, dist:this.distPara(b, this.w-m.direita-32, this.h-m.cima-m.baixo-16), orto:this.cam.orto}, animar);
     };
     /* na medida: bolinhas pequenas e um número só, com uma casa */
     const medidaBase = V3.medidaAtualizar.bind(V3);
