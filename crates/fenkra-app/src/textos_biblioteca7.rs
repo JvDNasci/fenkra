@@ -3,6 +3,36 @@
 //! Tabela própria para não disputar `i18n.rs`.
 
 pub static TEXTOS: &[(&str, &str)] = &[
+    // vedações (O-ring) e chapa
+    ("Anel de vedação", "O-ring"),
+    ("Anel de vedação (O-ring AS568)", "O-ring (AS568)"),
+    ("diâmetro da seção", "cross-section diameter"),
+    ("Titânio Ti-6Al-4V", "Titanium Ti-6Al-4V"),
+    ("Bloqueado: as fontes discordam", "Blocked: the sources disagree"),
+    // texturas prontas
+    ("Texturas prontas", "Ready-made textures"),
+    ("Clique para aplicar na peça", "Click to apply to the part"),
+    ("Clique numa amostra para vestir a peça; o tamanho da repetição muda na lista abaixo.", "Click a swatch to dress the part; change the repeat size in the list below."),
+    ("Madeira", "Wood"),
+    ("Aço escovado", "Brushed steel"),
+    ("Chapa de revestimento", "Cladding plates"),
+    ("Pintura desgastada", "Worn paint"),
+    // motores (B150)
+    ("Motor", "Motor"),
+    ("Comprimento da carcaça", "Frame length"),
+    ("A norma fixa a furação, o ressalto e o eixo; o comprimento da carcaça muda por fabricante. A forma da carcaça é simplificada.", "The standard fixes the bolt pattern, the pilot and the shaft; the frame length varies by manufacturer. The frame shape is simplified."),
+    ("Motor elétrico NEMA com pés (carcaças 56 e T)", "NEMA foot-mounted electric motor (56 and T frames)"),
+    ("Motor elétrico NEMA com face C", "NEMA C-face electric motor"),
+    ("Motor de passo NEMA 14, 17 e 23", "NEMA 14, 17 and 23 stepper motor"),
+    ("altura do eixo sobre a base", "shaft height above base"),
+    ("diâmetro do eixo de saída", "output shaft diameter"),
+    ("comprimento útil do eixo", "usable shaft length"),
+    ("círculo dos furos da face", "face bolt circle"),
+    ("rosca dos furos da face", "face hole thread"),
+    ("distância entre os furos dos pés ao longo do eixo", "foot hole spacing along the shaft"),
+    ("do ombro do eixo ao primeiro furo do pé", "shaft shoulder to first foot hole"),
+    ("lado do quadrado dos furos", "hole square side"),
+    ("meia distância dos furos dos pés ou lado da face", "half foot hole spacing or face side"),
     ("Rebite", "Rivet"),
     ("Abaulada", "Domed"),
     ("pega", "grip"),

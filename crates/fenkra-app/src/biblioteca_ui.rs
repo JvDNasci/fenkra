@@ -537,6 +537,30 @@ fn ficha_ui(ui: &mut egui::Ui, est: &mut Estado) {
             }
         }
     }
+    // motor: o comprimento da carcaça muda por fabricante; a série é só sugestão
+    if fam.tipo == TipoFixador::Motor {
+        if let Some(t) = est.tamanho.as_deref().and_then(|t| fam.tamanho(t)) {
+            let serie = fam.comprimentos_de(t);
+            if let (Some(&lo), Some(&hi)) = (serie.first(), serie.last()) {
+                ui.horizontal(|ui| {
+                    ui.label(tr("Comprimento da carcaça"));
+                    let mut c = est.comprimento.unwrap_or(lo).clamp(lo, hi);
+                    let r = ui.add(crate::ui_ext::dv(&mut c).range(lo..=hi).suffix(" mm"));
+                    egui::ComboBox::from_id_salt("biblioteca_carcaca").selected_text(tr("Padrão")).show_ui(ui, |ui| {
+                        for l in &serie {
+                            if ui.selectable_label(est.comprimento == Some(*l), fmt(*l)).clicked() {
+                                c = *l;
+                            }
+                        }
+                    });
+                    est.comprimento = Some(c);
+                    r
+                })
+                .inner
+                .on_hover_text(tr("A norma fixa a furação, o ressalto e o eixo; o comprimento da carcaça muda por fabricante. A forma da carcaça é simplificada."));
+            }
+        }
+    }
     // comprimento
     if fam.tipo.e_parafuso() {
         if let Some(t) = est.tamanho.as_deref().and_then(|t| fam.tamanho(t)) {
@@ -613,6 +637,11 @@ fn ficha_ui(ui: &mut egui::Ui, est: &mut Estado) {
                     corpo.row(altura, |mut linha| {
                         linha.col(|ui| {
                             let sel = l.designacao == tamanho_atual;
+                            if let Some(motivo) = &l.bloqueado {
+                                ui.add_enabled(false, egui::Button::new(format!("🚫 {}", l.designacao)).frame(false))
+                                    .on_disabled_hover_text(format!("{}: {motivo}", tr("Bloqueado: as fontes discordam")));
+                                return;
+                            }
                             let r = ui.selectable_label(sel, &l.designacao);
                             let arrasto = ui.interact(r.rect, r.id.with("arrasto"), Sense::drag());
                             if r.clicked() {
@@ -1013,7 +1042,15 @@ fn esquema(ui: &mut egui::Ui, ficha: &catalogo::Ficha, l: &catalogo::LinhaTamanh
             notas.push((format!("d {}", fmt(d)), 0.));
             notas.push((format!("L {}", fmt(ls)), 1.));
         }
-        TipoFixador::Anel => {
+        TipoFixador::Motor => {
+            // vista lateral: carcaça e eixo; as cotas saem na lista ao lado
+            let (cx, cy) = (rect.left() + 60., rect.top() + 60.);
+            p.rect_stroke(Rect::from_center_size(Pos2::new(cx, cy), egui::vec2(70., 56.)), 0., traco, egui::StrokeKind::Middle);
+            p.rect_stroke(Rect::from_min_max(Pos2::new(cx + 35., cy - 7.), Pos2::new(cx + 60., cy + 7.)), 0., traco, egui::StrokeKind::Middle);
+            p.line_segment([Pos2::new(cx - 42., cy), Pos2::new(cx + 68., cy)], fino);
+            notas.push((format!("U {}", fmt(d)), 0.));
+        }
+        TipoFixador::Anel | TipoFixador::Vedacao => {
             // vista de frente: anel entre o diâmetro do eixo/furo e o diâmetro externo do anel
             let esc = (rect.width() * 0.5 - 20.) / (d as f32 * 1.4);
             let c = Pos2::new(rect.left() + 70., rect.top() + 60.);

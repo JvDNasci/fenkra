@@ -1,0 +1,147 @@
+{
+ "id": "nema_pe",
+ "nome": "Motor elétrico NEMA com pés (carcaças 56 e T)",
+ "norma": "NEMA MG 1 (pés)",
+ "revisao": "tabelas públicas colhidas em 2026",
+ "versao": 1,
+ "gerador": "motor_pe",
+ "nivel": "C",
+ "licenca": "CC BY 4.0 (dados)",
+ "fontes": [
+  {
+   "rotulo": "Engineering ToolBox — Electrical Motors, Frame Dimensions",
+   "url": "https://www.engineeringtoolbox.com/nema-electrical-motor-frame-dimensions-d_1504.html"
+  },
+  {
+   "rotulo": "USA Roller Chain — Electric Motor Frame Dimensions",
+   "url": "https://usarollerchain.com/pages/electric-motor-dimensions-chart"
+  }
+ ],
+ "campos": [
+  "D",
+  "E",
+  "F",
+  "BA",
+  "NW",
+  "U"
+ ],
+ "tamanhos": [
+  {
+   "designacao": "56",
+   "d_nominal": 15.875,
+   "valores": {
+    "D": 88.9,
+    "E": 61.912,
+    "F": 76.2,
+    "BA": 69.85,
+    "NW": 47.625,
+    "U": 15.875
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    200.0,
+    220.0,
+    250.0,
+    280.0
+   ],
+   "nota": "D, E, F (2F), BA, N-W e U conferidos nas duas tabelas. Carcaça, base e furos dos pés simplificados; o comprimento da carcaça é escolha, não medida da norma."
+  },
+  {
+   "designacao": "143T",
+   "d_nominal": 22.225,
+   "valores": {
+    "D": 88.9,
+    "E": 69.85,
+    "F": 101.6,
+    "BA": 57.15,
+    "NW": 57.15,
+    "U": 22.225
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    250.0,
+    280.0,
+    300.0,
+    320.0
+   ],
+   "nota": "D, E, F (2F), BA, N-W e U conferidos nas duas tabelas. Carcaça, base e furos dos pés simplificados; o comprimento da carcaça é escolha, não medida da norma."
+  },
+  {
+   "designacao": "145T",
+   "d_nominal": 22.225,
+   "valores": {
+    "D": 88.9,
+    "E": 69.85,
+    "F": 127.0,
+    "BA": 57.15,
+    "NW": 57.15,
+    "U": 22.225
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    250.0,
+    280.0,
+    300.0,
+    320.0
+   ],
+   "nota": "D, E, F (2F), BA, N-W e U conferidos nas duas tabelas. Carcaça, base e furos dos pés simplificados; o comprimento da carcaça é escolha, não medida da norma."
+  },
+  {
+   "designacao": "182T",
+   "d_nominal": 28.575,
+   "valores": {
+    "D": 114.3,
+    "E": 95.25,
+    "F": 114.3,
+    "BA": 69.85,
+    "NW": 69.85,
+    "U": 28.575
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    330.0,
+    360.0,
+    400.0
+   ],
+   "nota": "D, E, F (2F), BA, N-W e U conferidos nas duas tabelas. Carcaça, base e furos dos pés simplificados; o comprimento da carcaça é escolha, não medida da norma."
+  },
+  {
+   "designacao": "184T",
+   "d_nominal": 28.575,
+   "valores": {
+    "D": 114.3,
+    "E": 95.25,
+    "F": 139.7,
+    "BA": 69.85,
+    "NW": 69.85,
+    "U": 28.575
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    330.0,
+    360.0,
+    400.0
+   ],
+   "nota": "D, E, F (2F), BA, N-W e U conferidos nas duas tabelas. Carcaça, base e furos dos pés simplificados; o comprimento da carcaça é escolha, não medida da norma."
+  },
+  {
+   "designacao": "213T",
+   "d_nominal": 34.925,
+   "valores": {
+    "D": 133.35,
+    "E": 107.95,
+    "F": 139.7,
+    "BA": 88.9,
+    "NW": 85.725,
+    "U": 34.925
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    400.0,
+    450.0,
+    500.0
+   ],
+   "nota": "D, E, F (2F), BA, N-W e U conferidos nas duas tabelas. Carcaça, base e furos dos pés simplificados; o comprimento da carcaça é escolha, não medida da norma."
+  }
+ ]
+}

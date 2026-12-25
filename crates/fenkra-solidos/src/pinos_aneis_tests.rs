@@ -57,6 +57,10 @@ fn cotas_dos_aneis_batem_com_as_fontes() {
     for (c, x) in [("s", 2.), ("d3", 54.2), ("a", 6.5), ("b", 4.6), ("d5", 2.5), ("d2", 53.), ("m", 2.15), ("n", 4.5)] {
         assert!((t.valor(c).unwrap() - x).abs() < 1e-9, "472 Ø50 {c}");
     }
+    // linhas conferidas com fasten.it e bd_warehouse
+    for (n, d) in [("din471", "Ø5"), ("din471", "Ø56"), ("din471", "Ø95"), ("din472", "Ø14"), ("din472", "Ø60")] {
+        assert_eq!(familia(n).unwrap().tamanho(d).unwrap().confirmado_por, 2, "{n} {d}");
+    }
     // linha com uma fonte só não passa por conferida
     let fraca: Vec<_> = f.tamanhos.iter().filter(|t| t.confirmado_por < 2).collect();
     assert!(!fraca.is_empty() && fraca.iter().all(|t| t.nota.as_deref().is_some_and(|n| n.contains("PENDENTE"))));
@@ -148,9 +152,17 @@ fn hi_lok_hl18pb5_tem_l_pela_pega() {
     assert!((hi[0] - lo[0] - dk).abs() < 0.05);
     let esp = PI * (dk / 2.).powi(2) * k + PI * (d / 2.).powi(2) * l(3.);
     assert!((vol - esp).abs() < 0.01 * esp, "{vol} {esp}");
-    // PB6 tem uma fonte só e diz isso
+    // PB6 -3: L 0,512 pol com pega 3/16 pol (Boeing Distribution e Military Fasteners)
     let t6 = f.tamanho("HL18PB6").unwrap();
-    assert!(t6.confirmado_por == 1 && t6.nota.as_deref().unwrap().contains("PENDENTE"));
+    assert_eq!(t6.confirmado_por, 2);
+    assert!(t6.comprimentos.iter().any(|x| (x / POL - 0.5125).abs() < 1e-3));
+    let doc = fixador_documento("hl18", "HL18PB6", Some(0.5125 * POL)).unwrap();
+    let (vol, lo, hi) = medir(&doc);
+    let (dk, k, d) = (0.305 * POL, 0.05 * POL, 0.19 * POL);
+    assert!((lo[2] + 0.5125 * POL).abs() < 1e-2 && (hi[2] - k).abs() < 1e-3, "{lo:?} {hi:?}");
+    assert!((hi[0] - lo[0] - dk).abs() < 0.05);
+    let esp = PI * (dk / 2.).powi(2) * k + PI * (d / 2.).powi(2) * 0.5125 * POL;
+    assert!((vol - esp).abs() < 0.01 * esp, "{vol} {esp}");
 }
 
 #[test]
@@ -175,4 +187,19 @@ fn colar_entra_abaixo_da_pega_maxima() {
     let ruim = json.replace(r#""hc":5"#, r#""hc":9"#);
     let lib = biblioteca::Biblioteca::de_jsons(Camada::Usuario, &[("pc.json", ruim.as_str())]).unwrap();
     assert!(gerar(lib.familia("pc_teste").unwrap(), "T5", Some(12.)).is_err());
+}
+
+#[test]
+fn oring_as568_com_duas_fontes_gera_o_toro() {
+    let f = familia("as568").unwrap();
+    assert!(f.tamanhos.len() == 341 && f.tamanhos.iter().all(|t| t.confirmado_por == 2));
+    // -210: diâmetro interno 0,734 pol e seção 0,139 pol nas duas tabelas
+    let (d1, d2) = (0.734 * POL, 0.139 * POL);
+    assert!((v("as568", "-210", "d1") - d1).abs() < 1e-3 && (v("as568", "-210", "d2") - d2).abs() < 1e-3);
+    let (vol, lo, hi) = medir(&fixador_documento("as568", "-210", None).unwrap());
+    let (r, maior) = (d2 / 2., (d1 + d2) / 2.);
+    let esp = 2. * PI * PI * maior * r * r;
+    assert!((vol - esp).abs() < 0.01 * esp, "{vol} {esp}");
+    assert!((lo[2] + d2).abs() < 0.02 && hi[2].abs() < 0.02, "{lo:?} {hi:?}");
+    assert!((hi[0] - lo[0] - (d1 + 2. * d2)).abs() < 0.05, "{lo:?} {hi:?}");
 }

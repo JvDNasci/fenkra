@@ -185,6 +185,7 @@ mod textos_biblioteca4;
 mod textos_biblioteca5;
 mod textos_biblioteca6;
 mod textos_biblioteca7;
+mod texturas_prontas;
 mod textos_conversor;
 mod textos_dwg_dxf;
 mod textos_formatos;

@@ -76,7 +76,7 @@ pub fn cabeca_de(f: &Familia) -> Cabeca {
         TipoFixador::ParafusoCruz => Cabeca::Panela,
         TipoFixador::Rebite => Cabeca::Abaulada,
         TipoFixador::PinoComColar => Cabeca::Nenhuma,
-        TipoFixador::Pino | TipoFixador::Anel => Cabeca::Nenhuma,
+        TipoFixador::Pino | TipoFixador::Anel | TipoFixador::Motor | TipoFixador::Vedacao => Cabeca::Nenhuma,
         TipoFixador::PatimLinear | TipoFixador::PorcaEsferas | TipoFixador::FusoEsferas | TipoFixador::TerminalRotular | TipoFixador::FixacaoCilindro => Cabeca::Nenhuma,
         TipoFixador::Porca | TipoFixador::Arruela | TipoFixador::Rolamento | TipoFixador::Prisioneiro | TipoFixador::CilindroPneumatico | TipoFixador::TrilhoLinear => Cabeca::Nenhuma,
     }
@@ -261,6 +261,8 @@ fn ordem_do_tipo(t: TipoFixador) -> u8 {
         TipoFixador::Pino => 15,
         TipoFixador::Anel => 16,
         TipoFixador::PinoComColar => 17,
+        TipoFixador::Motor => 18,
+        TipoFixador::Vedacao => 19,
     }
 }
 
@@ -323,6 +325,20 @@ pub fn nome_da_cota(tipo: TipoFixador, simbolo: &str) -> &'static str {
         (TipoFixador::Pino, "cmin" | "cmax") => "largura do olho",
         (TipoFixador::PinoComColar, "k") => "altura da cabeça",
         (TipoFixador::PinoComColar, "sobra") => "trecho do comprimento além da pega (colar e ponta)",
+        // motores (B150)
+        (TipoFixador::Vedacao, "d1") => "diâmetro interno",
+        (TipoFixador::Vedacao, "d2") => "diâmetro da seção",
+        (TipoFixador::Motor, "D") => "altura do eixo sobre a base",
+        (TipoFixador::Motor, "U") => "diâmetro do eixo de saída",
+        (TipoFixador::Motor, "NW") => "comprimento útil do eixo",
+        (TipoFixador::Motor, "AJ") => "círculo dos furos da face",
+        (TipoFixador::Motor, "AK") => "diâmetro do ressalto",
+        (TipoFixador::Motor, "BF") => "rosca dos furos da face",
+        (TipoFixador::Motor, "F") => "distância entre os furos dos pés ao longo do eixo",
+        (TipoFixador::Motor, "BA") => "do ombro do eixo ao primeiro furo do pé",
+        (TipoFixador::Motor, "S") => "lado do quadrado dos furos",
+        (TipoFixador::Motor, "P") => "diâmetro do ressalto",
+        (TipoFixador::Motor, "E") => "meia distância dos furos dos pés ou lado da face",
         (_, "P") => "passo da rosca",
         (_, "dk") => "diâmetro da cabeça",
         (TipoFixador::ParafusoAllen | TipoFixador::ParafusoSextavado | TipoFixador::ParafusoCruz | TipoFixador::Rebite, "k") => "altura da cabeça",
@@ -411,6 +427,7 @@ pub struct LinhaTamanho {
     pub valores: Vec<f64>,
     pub comprimentos: Vec<f64>,
     pub confirmado_por: u32,
+    pub bloqueado: Option<String>,
     pub nota: Option<String>,
     pub massa_g: Option<f64>,
     pub pn: Option<String>,
@@ -451,6 +468,7 @@ pub fn ficha(f: &Familia) -> Result<Ficha, String> {
             valores,
             comprimentos: if f.tipo.usa_comprimento() { f.comprimentos_de(t) } else { vec![] },
             confirmado_por: t.confirmado_por,
+            bloqueado: t.bloqueado.clone(),
             nota: t.nota.clone(),
             massa_g: t.massa_g,
             pn: t.pn.clone(),
@@ -594,9 +612,9 @@ mod testes {
     #[test]
     fn chips_filtram_por_sistema_cabeca_e_material() {
         let f = |c: Filtro| buscar(familias(), &c).len();
-        // em polegada: ASME B18.3, o parafuso AN, as porcas AN310, AN315 e MS21042, os rebites AN470 e AN426 e, do B43, MS20004, MS20073, MS20002, MS20392 e MS21250
-        assert_eq!(f(Filtro { sistema: Some(Sistema::Metrico), ..Default::default() }), familias().len() - 13);
-        assert_eq!(f(Filtro { sistema: Some(Sistema::Polegada), ..Default::default() }), 13);
+        // em polegada: ASME B18.3, o parafuso AN, as porcas AN310, AN315 e MS21042, os rebites AN470 e AN426 e, do B43, MS20004, MS20073, MS20002, MS20392 e MS21250, mais as três famílias de motor NEMA (B150) e o O-ring AS568
+        assert_eq!(f(Filtro { sistema: Some(Sistema::Metrico), ..Default::default() }), familias().len() - 17);
+        assert_eq!(f(Filtro { sistema: Some(Sistema::Polegada), ..Default::default() }), 17);
         // ISO 4762, ISO 7380-1, ISO 7379, ASME B18.3 e o MS20004 (B43)
         assert_eq!(f(Filtro { cabeca: Some(Cabeca::Allen), ..Default::default() }), 5);
         assert_eq!(f(Filtro { cabeca: Some(Cabeca::Sextavada), ..Default::default() }), 6);
@@ -607,8 +625,8 @@ mod testes {
         assert_eq!(f(Filtro { cabeca: Some(Cabeca::Panela), ..Default::default() }), 1);
         // 5 porcas, 4 arruelas, 2 prisioneiros e os rolamentos (60, 62, 63, 68, 69, 160, 72, NU2 e 302) o cilindro ISO 15552 e o trilho HGR
         // e as três porcas aeronáuticas, o minicilindro ISO 6432 e a porca do nariz dele
-        // e o patim, a porca e o fuso de esferas (B46), o terminal rotular (B397) e as quatro fixações de cilindro (B45) e, do B63, os cinco pinos e anéis (DIN 471, 472, 7, 94, ISO 8752) e o HL18
-        assert_eq!(f(Filtro { cabeca: Some(Cabeca::Nenhuma), ..Default::default() }), 43);
+        // e o patim, a porca e o fuso de esferas (B46), o terminal rotular (B397) e as quatro fixações de cilindro (B45) e, do B63, os cinco pinos e anéis (DIN 471, 472, 7, 94, ISO 8752) e o HL18 e, do B150, três motores
+        assert_eq!(f(Filtro { cabeca: Some(Cabeca::Nenhuma), ..Default::default() }), 47);
         assert_eq!(f(Filtro { material: Some("Aço".into()), ..Default::default() }), familias().len());
         assert_eq!(f(Filtro { material: Some("Aço inoxidável".into()), ..Default::default() }), 0);
         assert_eq!(f(Filtro { tipo: Some(TipoFixador::Arruela), ..Default::default() }), 5);
@@ -622,7 +640,7 @@ mod testes {
         let a = arvore(&todas);
         let total: usize = a.iter().flat_map(|n| &n.tipos).map(|t| t.familias.len()).sum();
         assert_eq!(total, familias().len());
-        assert_eq!(a.iter().map(|n| n.entidade.as_str()).collect::<Vec<_>>(), ["AN", "ASME", "DIN", "Fenkra", "Hi-Shear", "Hiwin", "ISO", "MS"]);
+        assert_eq!(a.iter().map(|n| n.entidade.as_str()).collect::<Vec<_>>(), ["AN", "ASME", "DIN", "Fenkra", "Hi-Shear", "Hiwin", "ISO", "MS", "NEMA", "SAE"]);
         let iso = a.iter().find(|n| n.entidade == "ISO").unwrap();
         assert_eq!(iso.tipos[0].tipo, TipoFixador::ParafusoAllen);
     }

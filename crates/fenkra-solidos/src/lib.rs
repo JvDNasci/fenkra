@@ -146,6 +146,7 @@ mod chapa_fluxo_tests;
 mod chapa_b558_tests;
 pub use chapa_laco::{descreve_laco, laco_de_malha, recuos_extensao, LacoDesc};
 pub mod planificada;
+pub mod motores;
 pub mod nesting;
 pub mod chapa_dobra_sim;
 pub use chapa_flat::{passos_planificados, PassoPlanificado};

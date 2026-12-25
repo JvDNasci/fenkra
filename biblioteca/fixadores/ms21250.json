@@ -125,7 +125,7 @@
     "b": 12.497
    },
    "confirmado_por": 1,
-   "nota": "Rosca 1/4-28 UNJF. Folha MS21250 rev. L: flange Ø 0.428 a 0.438 pol, elemento de 12 pontos de Ø 0.297 a 0.312 pol (chave nominal 0.3125), altura da cabeça H = 0.300 pol e espessura do flange Q = 0.069 pol; a leitura de Q como espessura do flange é do Fenkra (a folha dá só a coluna). Rosca T mín ref 0.492 pol; L = pega + T. Inativa para projeto novo desde 4 dez 1990 (substituta NASM21250). PENDENTE: só a folha MS conferida; o 12 pontos é um prisma de 12 lados reto (sem as ondas do elemento de chave).",
+   "nota": "Rosca 1/4-28 UNJF. Folha MS21250 rev. L: flange Ø 0.428 a 0.438 pol, elemento de 12 pontos de Ø 0.297 a 0.312 pol (chave nominal 0.3125), altura da cabeça H = 0.300 pol e espessura do flange Q = 0.069 pol; a leitura de Q como espessura do flange é do Fenkra (a folha dá só a coluna). Rosca T mín ref 0.492 pol; L = pega + T. Inativa para projeto novo desde 4 dez 1990 (substituta NASM21250). PENDENTE: só a folha MS conferida; o 12 pontos é um prisma de 12 lados reto (sem as ondas do elemento de chave). As fichas de distribuidor dão L = pega + T + 0,020 pol (0,5 mm a mais que a série daqui); sem explicação, o tamanho não foi dado como conferido.",
    "comprimentos": [
     18.847,
     22.022,
@@ -156,6 +156,7 @@
   },
   {
    "designacao": "MS21250-05",
+   "bloqueado": "sem segunda ficha que bata em todas as cotas (flange) e o comprimento publicado diverge em 0,020 pol",
    "original": "5/16-24 UNJF",
    "d_nominal": 7.938,
    "valores": {
@@ -168,7 +169,7 @@
     "b": 14.707
    },
    "confirmado_por": 1,
-   "nota": "Rosca 5/16-24 UNJF. Folha MS21250 rev. L: flange Ø 0.521 a 0.531 pol, elemento de 12 pontos de Ø 0.360 a 0.375 pol (chave nominal 0.3750), altura da cabeça H = 0.348 pol e espessura do flange Q = 0.082 pol; a leitura de Q como espessura do flange é do Fenkra (a folha dá só a coluna). Rosca T mín ref 0.579 pol; L = pega + T. Inativa para projeto novo desde 4 dez 1990 (substituta NASM21250). PENDENTE: só a folha MS conferida; o 12 pontos é um prisma de 12 lados reto (sem as ondas do elemento de chave).",
+   "nota": "Rosca 5/16-24 UNJF. Folha MS21250 rev. L: flange Ø 0.521 a 0.531 pol, elemento de 12 pontos de Ø 0.360 a 0.375 pol (chave nominal 0.3750), altura da cabeça H = 0.348 pol e espessura do flange Q = 0.082 pol; a leitura de Q como espessura do flange é do Fenkra (a folha dá só a coluna). Rosca T mín ref 0.579 pol; L = pega + T. Inativa para projeto novo desde 4 dez 1990 (substituta NASM21250). PENDENTE: só a folha MS conferida; o 12 pontos é um prisma de 12 lados reto (sem as ondas do elemento de chave). As fichas de distribuidor dão L = pega + T + 0,020 pol (0,5 mm a mais que a série daqui); sem explicação, o tamanho não foi dado como conferido.",
    "comprimentos": [
     21.057,
     24.232,
@@ -211,7 +212,7 @@
     "b": 15.875
    },
    "confirmado_por": 1,
-   "nota": "Rosca 3/8-24 UNJF. Folha MS21250 rev. L: flange Ø 0.639 a 0.649 pol, elemento de 12 pontos de Ø 0.422 a 0.437 pol (chave nominal 0.4375), altura da cabeça H = 0.388 pol e espessura do flange Q = 0.091 pol; a leitura de Q como espessura do flange é do Fenkra (a folha dá só a coluna). Rosca T mín ref 0.625 pol; L = pega + T. Inativa para projeto novo desde 4 dez 1990 (substituta NASM21250). PENDENTE: só a folha MS conferida; o 12 pontos é um prisma de 12 lados reto (sem as ondas do elemento de chave).",
+   "nota": "Rosca 3/8-24 UNJF. Folha MS21250 rev. L: flange Ø 0.639 a 0.649 pol, elemento de 12 pontos de Ø 0.422 a 0.437 pol (chave nominal 0.4375), altura da cabeça H = 0.388 pol e espessura do flange Q = 0.091 pol; a leitura de Q como espessura do flange é do Fenkra (a folha dá só a coluna). Rosca T mín ref 0.625 pol; L = pega + T. Inativa para projeto novo desde 4 dez 1990 (substituta NASM21250). PENDENTE: só a folha MS conferida; o 12 pontos é um prisma de 12 lados reto (sem as ondas do elemento de chave). As fichas de distribuidor dão L = pega + T + 0,020 pol (0,5 mm a mais que a série daqui); sem explicação, o tamanho não foi dado como conferido.",
    "comprimentos": [
     22.225,
     25.4,

@@ -96,7 +96,8 @@ fn alvo_do_link(peca: &Path, caminho: &str) -> PathBuf {
 
 /// Arquivo de malha ou de textura que existe: absoluto, ao lado da peça ou relativo à pasta de trabalho.
 fn arquivo_de_recurso(peca: &Path, caminho: &str) -> Option<PathBuf> {
-    if caminho.is_empty() {
+    // textura que vem com o programa: não há arquivo a copiar
+    if caminho.is_empty() || caminho.starts_with("embutida:") {
         return None;
     }
     let c = arquivo_da_ref(pasta_de(peca), TipoRef::Malha, caminho);
@@ -253,7 +254,7 @@ impl Project {
             caminhos.extend(it.doc.textures.iter_mut().map(|t| &mut t.path));
             for c in caminhos {
                 let Some(orig) = arquivo_de_recurso(&it.original, c) else {
-                    if !c.is_empty() && !res.ausentes.contains(c) {
+                    if !c.is_empty() && !c.starts_with("embutida:") && !res.ausentes.contains(c) {
                         res.ausentes.push(c.clone());
                     }
                     continue;

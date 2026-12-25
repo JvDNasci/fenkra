@@ -1,0 +1,3096 @@
+{
+ "id": "as568",
+ "nome": "Anel de vedação (O-ring AS568)",
+ "norma": "SAE AS568",
+ "revisao": "tabelas de fabricantes conferidas em 2026",
+ "versao": 1,
+ "gerador": "anel_oring",
+ "tipo": "vedacao",
+ "nivel": "C",
+ "licenca": "CC BY 4.0 (dados)",
+ "fontes": [
+  {
+   "rotulo": "Greene, Tweed — AS568 O-ring size chart (seção e diâmetro interno)",
+   "url": "https://www.gtweed.com/wp-content/uploads/AS568-standard-o-ring-sizing.pdf"
+  },
+  {
+   "rotulo": "Apple Rubber — Quick reference AS568 (diâmetro interno e seção)",
+   "url": "https://www.applerubber.com/products/pdf/quickref.pdf"
+  }
+ ],
+ "campos": [
+  "d1",
+  "d2"
+ ],
+ "tamanhos": [
+  {
+   "designacao": "-005",
+   "d_nominal": 2.565,
+   "valores": {
+    "d1": 2.565,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-006",
+   "d_nominal": 2.896,
+   "valores": {
+    "d1": 2.896,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-007",
+   "d_nominal": 3.683,
+   "valores": {
+    "d1": 3.683,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-008",
+   "d_nominal": 4.47,
+   "valores": {
+    "d1": 4.47,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-009",
+   "d_nominal": 5.283,
+   "valores": {
+    "d1": 5.283,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-010",
+   "d_nominal": 6.071,
+   "valores": {
+    "d1": 6.071,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-011",
+   "d_nominal": 7.645,
+   "valores": {
+    "d1": 7.645,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-012",
+   "d_nominal": 9.246,
+   "valores": {
+    "d1": 9.246,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-013",
+   "d_nominal": 10.82,
+   "valores": {
+    "d1": 10.82,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-014",
+   "d_nominal": 12.421,
+   "valores": {
+    "d1": 12.421,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-015",
+   "d_nominal": 13.995,
+   "valores": {
+    "d1": 13.995,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-016",
+   "d_nominal": 15.596,
+   "valores": {
+    "d1": 15.596,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-017",
+   "d_nominal": 17.17,
+   "valores": {
+    "d1": 17.17,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-018",
+   "d_nominal": 18.771,
+   "valores": {
+    "d1": 18.771,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-019",
+   "d_nominal": 20.345,
+   "valores": {
+    "d1": 20.345,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-020",
+   "d_nominal": 21.946,
+   "valores": {
+    "d1": 21.946,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-021",
+   "d_nominal": 23.52,
+   "valores": {
+    "d1": 23.52,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-022",
+   "d_nominal": 25.121,
+   "valores": {
+    "d1": 25.121,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-023",
+   "d_nominal": 26.695,
+   "valores": {
+    "d1": 26.695,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-024",
+   "d_nominal": 28.296,
+   "valores": {
+    "d1": 28.296,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-025",
+   "d_nominal": 29.87,
+   "valores": {
+    "d1": 29.87,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-026",
+   "d_nominal": 31.471,
+   "valores": {
+    "d1": 31.471,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-027",
+   "d_nominal": 33.045,
+   "valores": {
+    "d1": 33.045,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-028",
+   "d_nominal": 34.646,
+   "valores": {
+    "d1": 34.646,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-029",
+   "d_nominal": 37.821,
+   "valores": {
+    "d1": 37.821,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-030",
+   "d_nominal": 40.996,
+   "valores": {
+    "d1": 40.996,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-031",
+   "d_nominal": 44.171,
+   "valores": {
+    "d1": 44.171,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-032",
+   "d_nominal": 47.346,
+   "valores": {
+    "d1": 47.346,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-033",
+   "d_nominal": 50.521,
+   "valores": {
+    "d1": 50.521,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-034",
+   "d_nominal": 53.696,
+   "valores": {
+    "d1": 53.696,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-035",
+   "d_nominal": 56.871,
+   "valores": {
+    "d1": 56.871,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-036",
+   "d_nominal": 60.046,
+   "valores": {
+    "d1": 60.046,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-037",
+   "d_nominal": 63.221,
+   "valores": {
+    "d1": 63.221,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-038",
+   "d_nominal": 66.396,
+   "valores": {
+    "d1": 66.396,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-039",
+   "d_nominal": 69.571,
+   "valores": {
+    "d1": 69.571,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-040",
+   "d_nominal": 72.746,
+   "valores": {
+    "d1": 72.746,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-041",
+   "d_nominal": 75.921,
+   "valores": {
+    "d1": 75.921,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-042",
+   "d_nominal": 82.271,
+   "valores": {
+    "d1": 82.271,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-043",
+   "d_nominal": 88.621,
+   "valores": {
+    "d1": 88.621,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-044",
+   "d_nominal": 94.971,
+   "valores": {
+    "d1": 94.971,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-045",
+   "d_nominal": 101.321,
+   "valores": {
+    "d1": 101.321,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-046",
+   "d_nominal": 107.671,
+   "valores": {
+    "d1": 107.671,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-047",
+   "d_nominal": 114.021,
+   "valores": {
+    "d1": 114.021,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-048",
+   "d_nominal": 120.371,
+   "valores": {
+    "d1": 120.371,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-049",
+   "d_nominal": 126.721,
+   "valores": {
+    "d1": 126.721,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-050",
+   "d_nominal": 133.071,
+   "valores": {
+    "d1": 133.071,
+    "d2": 1.778
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-103",
+   "d_nominal": 2.057,
+   "valores": {
+    "d1": 2.057,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-104",
+   "d_nominal": 2.845,
+   "valores": {
+    "d1": 2.845,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-105",
+   "d_nominal": 3.632,
+   "valores": {
+    "d1": 3.632,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-106",
+   "d_nominal": 4.42,
+   "valores": {
+    "d1": 4.42,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-107",
+   "d_nominal": 5.232,
+   "valores": {
+    "d1": 5.232,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-108",
+   "d_nominal": 6.02,
+   "valores": {
+    "d1": 6.02,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-109",
+   "d_nominal": 7.595,
+   "valores": {
+    "d1": 7.595,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-110",
+   "d_nominal": 9.195,
+   "valores": {
+    "d1": 9.195,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-111",
+   "d_nominal": 10.77,
+   "valores": {
+    "d1": 10.77,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-112",
+   "d_nominal": 12.37,
+   "valores": {
+    "d1": 12.37,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-113",
+   "d_nominal": 13.945,
+   "valores": {
+    "d1": 13.945,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-114",
+   "d_nominal": 15.545,
+   "valores": {
+    "d1": 15.545,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-115",
+   "d_nominal": 17.12,
+   "valores": {
+    "d1": 17.12,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-116",
+   "d_nominal": 18.72,
+   "valores": {
+    "d1": 18.72,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-117",
+   "d_nominal": 20.295,
+   "valores": {
+    "d1": 20.295,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-118",
+   "d_nominal": 21.895,
+   "valores": {
+    "d1": 21.895,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-119",
+   "d_nominal": 23.47,
+   "valores": {
+    "d1": 23.47,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-120",
+   "d_nominal": 25.07,
+   "valores": {
+    "d1": 25.07,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-121",
+   "d_nominal": 26.645,
+   "valores": {
+    "d1": 26.645,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-122",
+   "d_nominal": 28.245,
+   "valores": {
+    "d1": 28.245,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-123",
+   "d_nominal": 29.82,
+   "valores": {
+    "d1": 29.82,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-124",
+   "d_nominal": 31.42,
+   "valores": {
+    "d1": 31.42,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-125",
+   "d_nominal": 32.995,
+   "valores": {
+    "d1": 32.995,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-126",
+   "d_nominal": 34.595,
+   "valores": {
+    "d1": 34.595,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-127",
+   "d_nominal": 36.17,
+   "valores": {
+    "d1": 36.17,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-128",
+   "d_nominal": 37.77,
+   "valores": {
+    "d1": 37.77,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-129",
+   "d_nominal": 39.345,
+   "valores": {
+    "d1": 39.345,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-130",
+   "d_nominal": 40.945,
+   "valores": {
+    "d1": 40.945,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-131",
+   "d_nominal": 42.52,
+   "valores": {
+    "d1": 42.52,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-132",
+   "d_nominal": 44.12,
+   "valores": {
+    "d1": 44.12,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-133",
+   "d_nominal": 45.695,
+   "valores": {
+    "d1": 45.695,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-134",
+   "d_nominal": 47.295,
+   "valores": {
+    "d1": 47.295,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-135",
+   "d_nominal": 48.895,
+   "valores": {
+    "d1": 48.895,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-136",
+   "d_nominal": 50.47,
+   "valores": {
+    "d1": 50.47,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-137",
+   "d_nominal": 52.07,
+   "valores": {
+    "d1": 52.07,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-138",
+   "d_nominal": 53.645,
+   "valores": {
+    "d1": 53.645,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-139",
+   "d_nominal": 55.245,
+   "valores": {
+    "d1": 55.245,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-140",
+   "d_nominal": 56.82,
+   "valores": {
+    "d1": 56.82,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-141",
+   "d_nominal": 58.42,
+   "valores": {
+    "d1": 58.42,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-142",
+   "d_nominal": 59.995,
+   "valores": {
+    "d1": 59.995,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-143",
+   "d_nominal": 61.595,
+   "valores": {
+    "d1": 61.595,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-144",
+   "d_nominal": 63.17,
+   "valores": {
+    "d1": 63.17,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-145",
+   "d_nominal": 64.77,
+   "valores": {
+    "d1": 64.77,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-146",
+   "d_nominal": 66.345,
+   "valores": {
+    "d1": 66.345,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-147",
+   "d_nominal": 67.945,
+   "valores": {
+    "d1": 67.945,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-148",
+   "d_nominal": 69.52,
+   "valores": {
+    "d1": 69.52,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-149",
+   "d_nominal": 71.12,
+   "valores": {
+    "d1": 71.12,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-150",
+   "d_nominal": 72.695,
+   "valores": {
+    "d1": 72.695,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-151",
+   "d_nominal": 75.87,
+   "valores": {
+    "d1": 75.87,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-152",
+   "d_nominal": 82.22,
+   "valores": {
+    "d1": 82.22,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-153",
+   "d_nominal": 88.57,
+   "valores": {
+    "d1": 88.57,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-154",
+   "d_nominal": 94.92,
+   "valores": {
+    "d1": 94.92,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-155",
+   "d_nominal": 101.27,
+   "valores": {
+    "d1": 101.27,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-156",
+   "d_nominal": 107.62,
+   "valores": {
+    "d1": 107.62,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-157",
+   "d_nominal": 113.97,
+   "valores": {
+    "d1": 113.97,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-158",
+   "d_nominal": 120.32,
+   "valores": {
+    "d1": 120.32,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-159",
+   "d_nominal": 126.67,
+   "valores": {
+    "d1": 126.67,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-160",
+   "d_nominal": 133.02,
+   "valores": {
+    "d1": 133.02,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-161",
+   "d_nominal": 139.37,
+   "valores": {
+    "d1": 139.37,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-162",
+   "d_nominal": 145.72,
+   "valores": {
+    "d1": 145.72,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-163",
+   "d_nominal": 152.07,
+   "valores": {
+    "d1": 152.07,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-164",
+   "d_nominal": 158.42,
+   "valores": {
+    "d1": 158.42,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-165",
+   "d_nominal": 164.77,
+   "valores": {
+    "d1": 164.77,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-166",
+   "d_nominal": 171.12,
+   "valores": {
+    "d1": 171.12,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-167",
+   "d_nominal": 177.47,
+   "valores": {
+    "d1": 177.47,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-168",
+   "d_nominal": 183.82,
+   "valores": {
+    "d1": 183.82,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-169",
+   "d_nominal": 190.17,
+   "valores": {
+    "d1": 190.17,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-170",
+   "d_nominal": 196.52,
+   "valores": {
+    "d1": 196.52,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-171",
+   "d_nominal": 202.87,
+   "valores": {
+    "d1": 202.87,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-172",
+   "d_nominal": 209.22,
+   "valores": {
+    "d1": 209.22,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-173",
+   "d_nominal": 215.57,
+   "valores": {
+    "d1": 215.57,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-174",
+   "d_nominal": 221.92,
+   "valores": {
+    "d1": 221.92,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-175",
+   "d_nominal": 228.27,
+   "valores": {
+    "d1": 228.27,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-176",
+   "d_nominal": 234.62,
+   "valores": {
+    "d1": 234.62,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-177",
+   "d_nominal": 240.97,
+   "valores": {
+    "d1": 240.97,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-178",
+   "d_nominal": 247.32,
+   "valores": {
+    "d1": 247.32,
+    "d2": 2.616
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-201",
+   "d_nominal": 4.343,
+   "valores": {
+    "d1": 4.343,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-202",
+   "d_nominal": 5.944,
+   "valores": {
+    "d1": 5.944,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-203",
+   "d_nominal": 7.518,
+   "valores": {
+    "d1": 7.518,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-204",
+   "d_nominal": 9.119,
+   "valores": {
+    "d1": 9.119,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-205",
+   "d_nominal": 10.693,
+   "valores": {
+    "d1": 10.693,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-206",
+   "d_nominal": 12.294,
+   "valores": {
+    "d1": 12.294,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-207",
+   "d_nominal": 13.868,
+   "valores": {
+    "d1": 13.868,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-208",
+   "d_nominal": 15.469,
+   "valores": {
+    "d1": 15.469,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-209",
+   "d_nominal": 17.043,
+   "valores": {
+    "d1": 17.043,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-210",
+   "d_nominal": 18.644,
+   "valores": {
+    "d1": 18.644,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-211",
+   "d_nominal": 20.218,
+   "valores": {
+    "d1": 20.218,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-212",
+   "d_nominal": 21.819,
+   "valores": {
+    "d1": 21.819,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-213",
+   "d_nominal": 23.393,
+   "valores": {
+    "d1": 23.393,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-214",
+   "d_nominal": 24.994,
+   "valores": {
+    "d1": 24.994,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-215",
+   "d_nominal": 26.568,
+   "valores": {
+    "d1": 26.568,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-216",
+   "d_nominal": 28.169,
+   "valores": {
+    "d1": 28.169,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-217",
+   "d_nominal": 29.743,
+   "valores": {
+    "d1": 29.743,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-218",
+   "d_nominal": 31.344,
+   "valores": {
+    "d1": 31.344,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-219",
+   "d_nominal": 32.918,
+   "valores": {
+    "d1": 32.918,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-220",
+   "d_nominal": 34.519,
+   "valores": {
+    "d1": 34.519,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-221",
+   "d_nominal": 36.093,
+   "valores": {
+    "d1": 36.093,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-222",
+   "d_nominal": 37.694,
+   "valores": {
+    "d1": 37.694,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-223",
+   "d_nominal": 40.869,
+   "valores": {
+    "d1": 40.869,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-224",
+   "d_nominal": 44.044,
+   "valores": {
+    "d1": 44.044,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-225",
+   "d_nominal": 47.219,
+   "valores": {
+    "d1": 47.219,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-226",
+   "d_nominal": 50.394,
+   "valores": {
+    "d1": 50.394,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-227",
+   "d_nominal": 53.569,
+   "valores": {
+    "d1": 53.569,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-228",
+   "d_nominal": 56.744,
+   "valores": {
+    "d1": 56.744,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-229",
+   "d_nominal": 59.919,
+   "valores": {
+    "d1": 59.919,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-230",
+   "d_nominal": 63.094,
+   "valores": {
+    "d1": 63.094,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-231",
+   "d_nominal": 66.269,
+   "valores": {
+    "d1": 66.269,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-232",
+   "d_nominal": 69.444,
+   "valores": {
+    "d1": 69.444,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-233",
+   "d_nominal": 72.619,
+   "valores": {
+    "d1": 72.619,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-234",
+   "d_nominal": 75.794,
+   "valores": {
+    "d1": 75.794,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-235",
+   "d_nominal": 78.969,
+   "valores": {
+    "d1": 78.969,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-236",
+   "d_nominal": 82.144,
+   "valores": {
+    "d1": 82.144,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-237",
+   "d_nominal": 85.319,
+   "valores": {
+    "d1": 85.319,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-238",
+   "d_nominal": 88.494,
+   "valores": {
+    "d1": 88.494,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-239",
+   "d_nominal": 91.669,
+   "valores": {
+    "d1": 91.669,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-240",
+   "d_nominal": 94.844,
+   "valores": {
+    "d1": 94.844,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-241",
+   "d_nominal": 98.019,
+   "valores": {
+    "d1": 98.019,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-242",
+   "d_nominal": 101.194,
+   "valores": {
+    "d1": 101.194,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-243",
+   "d_nominal": 104.369,
+   "valores": {
+    "d1": 104.369,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-244",
+   "d_nominal": 107.544,
+   "valores": {
+    "d1": 107.544,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-245",
+   "d_nominal": 110.719,
+   "valores": {
+    "d1": 110.719,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-246",
+   "d_nominal": 113.894,
+   "valores": {
+    "d1": 113.894,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-247",
+   "d_nominal": 117.069,
+   "valores": {
+    "d1": 117.069,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-248",
+   "d_nominal": 120.244,
+   "valores": {
+    "d1": 120.244,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-249",
+   "d_nominal": 123.419,
+   "valores": {
+    "d1": 123.419,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-250",
+   "d_nominal": 126.594,
+   "valores": {
+    "d1": 126.594,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-251",
+   "d_nominal": 129.769,
+   "valores": {
+    "d1": 129.769,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-252",
+   "d_nominal": 132.944,
+   "valores": {
+    "d1": 132.944,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-253",
+   "d_nominal": 136.119,
+   "valores": {
+    "d1": 136.119,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-254",
+   "d_nominal": 139.294,
+   "valores": {
+    "d1": 139.294,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-255",
+   "d_nominal": 142.469,
+   "valores": {
+    "d1": 142.469,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-256",
+   "d_nominal": 145.644,
+   "valores": {
+    "d1": 145.644,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-257",
+   "d_nominal": 148.819,
+   "valores": {
+    "d1": 148.819,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-258",
+   "d_nominal": 151.994,
+   "valores": {
+    "d1": 151.994,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-259",
+   "d_nominal": 158.344,
+   "valores": {
+    "d1": 158.344,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-260",
+   "d_nominal": 164.694,
+   "valores": {
+    "d1": 164.694,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-261",
+   "d_nominal": 171.044,
+   "valores": {
+    "d1": 171.044,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-262",
+   "d_nominal": 177.394,
+   "valores": {
+    "d1": 177.394,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-263",
+   "d_nominal": 183.744,
+   "valores": {
+    "d1": 183.744,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-264",
+   "d_nominal": 190.094,
+   "valores": {
+    "d1": 190.094,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-265",
+   "d_nominal": 196.444,
+   "valores": {
+    "d1": 196.444,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-266",
+   "d_nominal": 202.794,
+   "valores": {
+    "d1": 202.794,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-267",
+   "d_nominal": 209.144,
+   "valores": {
+    "d1": 209.144,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-268",
+   "d_nominal": 215.494,
+   "valores": {
+    "d1": 215.494,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-269",
+   "d_nominal": 221.844,
+   "valores": {
+    "d1": 221.844,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-270",
+   "d_nominal": 228.194,
+   "valores": {
+    "d1": 228.194,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-271",
+   "d_nominal": 234.544,
+   "valores": {
+    "d1": 234.544,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-272",
+   "d_nominal": 240.894,
+   "valores": {
+    "d1": 240.894,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-273",
+   "d_nominal": 247.244,
+   "valores": {
+    "d1": 247.244,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-274",
+   "d_nominal": 253.594,
+   "valores": {
+    "d1": 253.594,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-275",
+   "d_nominal": 266.294,
+   "valores": {
+    "d1": 266.294,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-276",
+   "d_nominal": 278.994,
+   "valores": {
+    "d1": 278.994,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-277",
+   "d_nominal": 291.694,
+   "valores": {
+    "d1": 291.694,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-278",
+   "d_nominal": 304.394,
+   "valores": {
+    "d1": 304.394,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-279",
+   "d_nominal": 329.794,
+   "valores": {
+    "d1": 329.794,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-280",
+   "d_nominal": 355.194,
+   "valores": {
+    "d1": 355.194,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-281",
+   "d_nominal": 380.594,
+   "valores": {
+    "d1": 380.594,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-282",
+   "d_nominal": 405.257,
+   "valores": {
+    "d1": 405.257,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-283",
+   "d_nominal": 430.657,
+   "valores": {
+    "d1": 430.657,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-284",
+   "d_nominal": 456.057,
+   "valores": {
+    "d1": 456.057,
+    "d2": 3.531
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-309",
+   "d_nominal": 10.465,
+   "valores": {
+    "d1": 10.465,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-310",
+   "d_nominal": 12.065,
+   "valores": {
+    "d1": 12.065,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-311",
+   "d_nominal": 13.64,
+   "valores": {
+    "d1": 13.64,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-312",
+   "d_nominal": 15.24,
+   "valores": {
+    "d1": 15.24,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-313",
+   "d_nominal": 16.815,
+   "valores": {
+    "d1": 16.815,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-314",
+   "d_nominal": 18.415,
+   "valores": {
+    "d1": 18.415,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-315",
+   "d_nominal": 19.99,
+   "valores": {
+    "d1": 19.99,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-316",
+   "d_nominal": 21.59,
+   "valores": {
+    "d1": 21.59,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-317",
+   "d_nominal": 23.165,
+   "valores": {
+    "d1": 23.165,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-318",
+   "d_nominal": 24.765,
+   "valores": {
+    "d1": 24.765,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-319",
+   "d_nominal": 26.34,
+   "valores": {
+    "d1": 26.34,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-320",
+   "d_nominal": 27.94,
+   "valores": {
+    "d1": 27.94,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-321",
+   "d_nominal": 29.515,
+   "valores": {
+    "d1": 29.515,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-322",
+   "d_nominal": 31.115,
+   "valores": {
+    "d1": 31.115,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-323",
+   "d_nominal": 32.69,
+   "valores": {
+    "d1": 32.69,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-324",
+   "d_nominal": 34.29,
+   "valores": {
+    "d1": 34.29,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-325",
+   "d_nominal": 37.465,
+   "valores": {
+    "d1": 37.465,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-326",
+   "d_nominal": 40.64,
+   "valores": {
+    "d1": 40.64,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-327",
+   "d_nominal": 43.815,
+   "valores": {
+    "d1": 43.815,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-328",
+   "d_nominal": 46.99,
+   "valores": {
+    "d1": 46.99,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-329",
+   "d_nominal": 50.165,
+   "valores": {
+    "d1": 50.165,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-330",
+   "d_nominal": 53.34,
+   "valores": {
+    "d1": 53.34,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-331",
+   "d_nominal": 56.515,
+   "valores": {
+    "d1": 56.515,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-332",
+   "d_nominal": 59.69,
+   "valores": {
+    "d1": 59.69,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-333",
+   "d_nominal": 62.865,
+   "valores": {
+    "d1": 62.865,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-334",
+   "d_nominal": 66.04,
+   "valores": {
+    "d1": 66.04,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-335",
+   "d_nominal": 69.215,
+   "valores": {
+    "d1": 69.215,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-336",
+   "d_nominal": 72.39,
+   "valores": {
+    "d1": 72.39,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-337",
+   "d_nominal": 75.565,
+   "valores": {
+    "d1": 75.565,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-338",
+   "d_nominal": 78.74,
+   "valores": {
+    "d1": 78.74,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-339",
+   "d_nominal": 81.915,
+   "valores": {
+    "d1": 81.915,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-340",
+   "d_nominal": 85.09,
+   "valores": {
+    "d1": 85.09,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-341",
+   "d_nominal": 88.265,
+   "valores": {
+    "d1": 88.265,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-342",
+   "d_nominal": 91.44,
+   "valores": {
+    "d1": 91.44,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-343",
+   "d_nominal": 94.615,
+   "valores": {
+    "d1": 94.615,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-344",
+   "d_nominal": 97.79,
+   "valores": {
+    "d1": 97.79,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-345",
+   "d_nominal": 100.965,
+   "valores": {
+    "d1": 100.965,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-346",
+   "d_nominal": 104.14,
+   "valores": {
+    "d1": 104.14,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-347",
+   "d_nominal": 107.315,
+   "valores": {
+    "d1": 107.315,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-348",
+   "d_nominal": 110.49,
+   "valores": {
+    "d1": 110.49,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-349",
+   "d_nominal": 113.665,
+   "valores": {
+    "d1": 113.665,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-350",
+   "d_nominal": 116.84,
+   "valores": {
+    "d1": 116.84,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-351",
+   "d_nominal": 120.015,
+   "valores": {
+    "d1": 120.015,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-352",
+   "d_nominal": 123.19,
+   "valores": {
+    "d1": 123.19,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-353",
+   "d_nominal": 126.365,
+   "valores": {
+    "d1": 126.365,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-354",
+   "d_nominal": 129.54,
+   "valores": {
+    "d1": 129.54,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-355",
+   "d_nominal": 132.715,
+   "valores": {
+    "d1": 132.715,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-356",
+   "d_nominal": 135.89,
+   "valores": {
+    "d1": 135.89,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-357",
+   "d_nominal": 139.065,
+   "valores": {
+    "d1": 139.065,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-358",
+   "d_nominal": 142.24,
+   "valores": {
+    "d1": 142.24,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-359",
+   "d_nominal": 145.415,
+   "valores": {
+    "d1": 145.415,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-360",
+   "d_nominal": 148.59,
+   "valores": {
+    "d1": 148.59,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-361",
+   "d_nominal": 151.765,
+   "valores": {
+    "d1": 151.765,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-362",
+   "d_nominal": 158.115,
+   "valores": {
+    "d1": 158.115,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-363",
+   "d_nominal": 164.465,
+   "valores": {
+    "d1": 164.465,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-364",
+   "d_nominal": 170.815,
+   "valores": {
+    "d1": 170.815,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-365",
+   "d_nominal": 177.165,
+   "valores": {
+    "d1": 177.165,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-366",
+   "d_nominal": 183.515,
+   "valores": {
+    "d1": 183.515,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-367",
+   "d_nominal": 189.865,
+   "valores": {
+    "d1": 189.865,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-368",
+   "d_nominal": 196.215,
+   "valores": {
+    "d1": 196.215,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-369",
+   "d_nominal": 202.565,
+   "valores": {
+    "d1": 202.565,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-370",
+   "d_nominal": 208.915,
+   "valores": {
+    "d1": 208.915,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-371",
+   "d_nominal": 215.265,
+   "valores": {
+    "d1": 215.265,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-372",
+   "d_nominal": 221.615,
+   "valores": {
+    "d1": 221.615,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-373",
+   "d_nominal": 227.965,
+   "valores": {
+    "d1": 227.965,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-374",
+   "d_nominal": 234.315,
+   "valores": {
+    "d1": 234.315,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-375",
+   "d_nominal": 240.665,
+   "valores": {
+    "d1": 240.665,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-376",
+   "d_nominal": 247.015,
+   "valores": {
+    "d1": 247.015,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-377",
+   "d_nominal": 253.365,
+   "valores": {
+    "d1": 253.365,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-378",
+   "d_nominal": 266.065,
+   "valores": {
+    "d1": 266.065,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-379",
+   "d_nominal": 278.765,
+   "valores": {
+    "d1": 278.765,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-380",
+   "d_nominal": 291.465,
+   "valores": {
+    "d1": 291.465,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-381",
+   "d_nominal": 304.165,
+   "valores": {
+    "d1": 304.165,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-382",
+   "d_nominal": 329.565,
+   "valores": {
+    "d1": 329.565,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-383",
+   "d_nominal": 354.965,
+   "valores": {
+    "d1": 354.965,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-384",
+   "d_nominal": 380.365,
+   "valores": {
+    "d1": 380.365,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-385",
+   "d_nominal": 405.257,
+   "valores": {
+    "d1": 405.257,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-386",
+   "d_nominal": 430.657,
+   "valores": {
+    "d1": 430.657,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-387",
+   "d_nominal": 456.057,
+   "valores": {
+    "d1": 456.057,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-388",
+   "d_nominal": 481.457,
+   "valores": {
+    "d1": 481.457,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-389",
+   "d_nominal": 506.857,
+   "valores": {
+    "d1": 506.857,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-390",
+   "d_nominal": 532.257,
+   "valores": {
+    "d1": 532.257,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-392",
+   "d_nominal": 582.676,
+   "valores": {
+    "d1": 582.676,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-393",
+   "d_nominal": 608.076,
+   "valores": {
+    "d1": 608.076,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-394",
+   "d_nominal": 633.476,
+   "valores": {
+    "d1": 633.476,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-395",
+   "d_nominal": 658.876,
+   "valores": {
+    "d1": 658.876,
+    "d2": 5.334
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-425",
+   "d_nominal": 113.665,
+   "valores": {
+    "d1": 113.665,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-426",
+   "d_nominal": 116.84,
+   "valores": {
+    "d1": 116.84,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-427",
+   "d_nominal": 120.015,
+   "valores": {
+    "d1": 120.015,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-428",
+   "d_nominal": 123.19,
+   "valores": {
+    "d1": 123.19,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-429",
+   "d_nominal": 126.365,
+   "valores": {
+    "d1": 126.365,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-430",
+   "d_nominal": 129.54,
+   "valores": {
+    "d1": 129.54,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-431",
+   "d_nominal": 132.715,
+   "valores": {
+    "d1": 132.715,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-432",
+   "d_nominal": 135.89,
+   "valores": {
+    "d1": 135.89,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-433",
+   "d_nominal": 139.065,
+   "valores": {
+    "d1": 139.065,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-434",
+   "d_nominal": 142.24,
+   "valores": {
+    "d1": 142.24,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-435",
+   "d_nominal": 145.415,
+   "valores": {
+    "d1": 145.415,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-436",
+   "d_nominal": 148.59,
+   "valores": {
+    "d1": 148.59,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-437",
+   "d_nominal": 151.765,
+   "valores": {
+    "d1": 151.765,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-438",
+   "d_nominal": 158.115,
+   "valores": {
+    "d1": 158.115,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-439",
+   "d_nominal": 164.465,
+   "valores": {
+    "d1": 164.465,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-440",
+   "d_nominal": 170.815,
+   "valores": {
+    "d1": 170.815,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-441",
+   "d_nominal": 177.165,
+   "valores": {
+    "d1": 177.165,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-442",
+   "d_nominal": 183.515,
+   "valores": {
+    "d1": 183.515,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-443",
+   "d_nominal": 189.865,
+   "valores": {
+    "d1": 189.865,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-444",
+   "d_nominal": 196.215,
+   "valores": {
+    "d1": 196.215,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-445",
+   "d_nominal": 202.565,
+   "valores": {
+    "d1": 202.565,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-446",
+   "d_nominal": 215.265,
+   "valores": {
+    "d1": 215.265,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-447",
+   "d_nominal": 227.965,
+   "valores": {
+    "d1": 227.965,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-448",
+   "d_nominal": 240.665,
+   "valores": {
+    "d1": 240.665,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-449",
+   "d_nominal": 253.365,
+   "valores": {
+    "d1": 253.365,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-450",
+   "d_nominal": 266.065,
+   "valores": {
+    "d1": 266.065,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-451",
+   "d_nominal": 278.765,
+   "valores": {
+    "d1": 278.765,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-452",
+   "d_nominal": 291.465,
+   "valores": {
+    "d1": 291.465,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-453",
+   "d_nominal": 304.165,
+   "valores": {
+    "d1": 304.165,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-454",
+   "d_nominal": 316.865,
+   "valores": {
+    "d1": 316.865,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-455",
+   "d_nominal": 329.565,
+   "valores": {
+    "d1": 329.565,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-456",
+   "d_nominal": 342.265,
+   "valores": {
+    "d1": 342.265,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-457",
+   "d_nominal": 354.965,
+   "valores": {
+    "d1": 354.965,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-458",
+   "d_nominal": 367.665,
+   "valores": {
+    "d1": 367.665,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-459",
+   "d_nominal": 380.365,
+   "valores": {
+    "d1": 380.365,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-460",
+   "d_nominal": 393.065,
+   "valores": {
+    "d1": 393.065,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-461",
+   "d_nominal": 405.257,
+   "valores": {
+    "d1": 405.257,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-462",
+   "d_nominal": 417.957,
+   "valores": {
+    "d1": 417.957,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-463",
+   "d_nominal": 430.657,
+   "valores": {
+    "d1": 430.657,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-464",
+   "d_nominal": 443.357,
+   "valores": {
+    "d1": 443.357,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-465",
+   "d_nominal": 456.057,
+   "valores": {
+    "d1": 456.057,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-466",
+   "d_nominal": 468.757,
+   "valores": {
+    "d1": 468.757,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-467",
+   "d_nominal": 481.457,
+   "valores": {
+    "d1": 481.457,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-468",
+   "d_nominal": 494.157,
+   "valores": {
+    "d1": 494.157,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-471",
+   "d_nominal": 557.657,
+   "valores": {
+    "d1": 557.657,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-472",
+   "d_nominal": 582.676,
+   "valores": {
+    "d1": 582.676,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-473",
+   "d_nominal": 608.076,
+   "valores": {
+    "d1": 608.076,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-474",
+   "d_nominal": 633.476,
+   "valores": {
+    "d1": 633.476,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  },
+  {
+   "designacao": "-475",
+   "d_nominal": 658.876,
+   "valores": {
+    "d1": 658.876,
+    "d2": 6.985
+   },
+   "confirmado_por": 2
+  }
+ ]
+}

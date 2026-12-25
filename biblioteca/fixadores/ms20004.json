@@ -17,6 +17,10 @@
   {
    "rotulo": "Military Fasteners — fichas MS20004-4, MS20005-8, MS20006-8 e MS20008-10 (cabeça, altura, sextavado, comprimento roscado)",
    "url": "https://military-fasteners.com/catalog/pdf/MS20004-4"
+  },
+  {
+   "rotulo": "Military Fasteners — ficha MS20007-10",
+   "url": "https://military-fasteners.com/bolts/internal+wrenching+bolts/MS20007-10"
   }
  ],
  "campos": [
@@ -159,8 +163,8 @@
     "s": 7.976,
     "b": 20.637
    },
-   "confirmado_por": 1,
-   "nota": "Rosca 7/16-20 UNF classe 3A. O número do traço é a pega em 1/16 pol (traço -10 = 5/8 pol); L = pega + b. Folha MS20004 a MS20024, rev. E: cabeça Ø 0.740 a 0.750 pol, altura 0.438 pol, sextavado interno 0.3130 a 0.3150 pol, rosca mínima S + 0,025 = 0.8125 pol. A cabeça real é cônica com rebaixo; o modelo usa cilindro. PENDENTE: só a folha MS conferida; nenhuma ficha de distribuidor legível para este tamanho.",
+   "confirmado_por": 2,
+   "nota": "Rosca 7/16-20 UNF classe 3A. O número do traço é a pega em 1/16 pol (traço -10 = 5/8 pol); L = pega + b. Folha MS20004 a MS20024, rev. E: cabeça Ø 0.740 a 0.750 pol, altura 0.438 pol, sextavado interno 0.3130 a 0.3150 pol, rosca mínima S + 0,025 = 0.8125 pol. A cabeça real é cônica com rebaixo; o modelo usa cilindro. Conferido na ficha pública MS20007-10 (cabeça, altura, sextavado, rosca e comprimento).",
    "comprimentos": [
     33.337,
     36.512,

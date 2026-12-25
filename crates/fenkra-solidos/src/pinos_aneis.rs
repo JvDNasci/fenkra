@@ -103,3 +103,14 @@ pub(crate) fn pino_colar(m: &mut Montador, fam: &Familia, t: &Tamanho, l: f64) -
     }
     Ok(())
 }
+
+/// Anel de vedação (O-ring): um toro de diâmetro interno `d1` e seção `d2`, sob a face de apoio.
+pub(crate) fn oring(m: &mut Montador, fam: &Familia, t: &Tamanho) -> Result<(), String> {
+    for c in ["d1", "d2"] {
+        let v = t.valor(c).filter(|v| *v > 0.).ok_or_else(|| format!("{} {}: falta '{c}'", fam.id, t.designacao))?;
+        m.param(c, &v.to_string())?;
+    }
+    let meio = m.plano("Plano_meio", "-d2/2")?;
+    m.prim("Anel", PrimKind::Toro, meio, ["(d1+d2)/2", "d2/2", "0", "0"], BoolOp::Add)?;
+    Ok(())
+}
