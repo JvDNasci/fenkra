@@ -724,6 +724,9 @@ pub enum Comando {
         tangentes: bool,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         material: String,
+        /// folga de montagem aceita entre os conjuntos (mm); ausente = 1
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        folga_max: Option<String>,
     },
     /// estrutural: reforço entre dois membros
     Reforco {

@@ -99,7 +99,7 @@ A ordem da lista é a ordem do histórico. Cada item tem `id`, `nome`, `comando`
 | `dobra` | `a`, `b` (pontos da linha sobre a face), `angulo`; `raio`, `inverter` (o outro lado gira), `para_baixo`, `esboco` (cada reta dele vira uma dobra), `posicao` (`centro`, `inicio`, `fim`, `vertice_externo`) |
 | `membro` | `caminhos` (curvas), `secao`, `cotas`; `familia`, `designacao`, `ancoragem` (0 a 9), `angulo`, `deslocamento_x`, `deslocamento_y`, `prolongamento1`, `prolongamento2`, `canto` (`nenhum`, `meia_esquadria`, `aparar`, `encaixe`), `folga`, `material`, `espelhar` |
 | `placa_extremidade` | `em` (ponto na face da ponta do membro), `espessura`, `sobra`; `lado` (`externo`, `interno`), `recuo`, `sobra_em` (`mm` ou `parede`), `furos` (`diametro`, `borda`) |
-| `solda` | `faces1`, `faces2` (um ponto sobre cada face), `perna`; `formato` (`plano`, `convexo`, `concavo`), `solido`, `comprimento` e `passo` ou `vao` (intermitente), `alternado`, `tangentes`, `material`. As faces dos dois conjuntos precisam se tocar |
+| `solda` | `faces1`, `faces2` (um ponto sobre cada face), `perna`; `formato` (`plano`, `convexo`, `concavo`), `solido`, `comprimento` e `passo` ou `vao` (intermitente), `alternado`, `tangentes`, `material`. As faces se tocam ou têm folga de até `folga_max` mm (padrão 1); acima disso o cordão não é aplicado e há aviso |
 | `reforco` | `em` (ponto perto do encontro de dois membros), `aba`, `espessura`; `chanfro`, `aba2`, `trocar`, `lado` (`dois_lados`, `interno`, `externo`), `posicao` (`inicio`, `meio`, `fim`), `afastamento`, `repeticao` (`nenhuma`, `quantidade`, `espacamento`), `quantidade`, `espacamento` |
 
 - `fina` é `{"espessura": expr, "lado": 0}`, com lado 0, 1 ou 2 (simétrica).

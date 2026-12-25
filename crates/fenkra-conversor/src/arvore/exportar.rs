@@ -396,6 +396,7 @@ impl Tradutor {
                     alternado: w.staggered,
                     tangentes: w.tangent,
                     material: w.material.clone(),
+                    folga_max: preenchido(&w.max_gap),
                 }
             }
             FeatureKind::StructGusset(g) => {

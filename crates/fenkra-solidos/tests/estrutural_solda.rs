@@ -215,8 +215,8 @@ fn sem_faces_ou_sem_encontro_avisa_ou_falha_sem_derrubar() {
     let id2 = d2.add_feature(FeatureKind::StructWeld(w));
     match &recompute(&d2).status[&id2] {
         // a mensagem diz a que distância um conjunto ficou do outro (faces opostas do tubo 40)
-        Status::Error(e) => assert!(e.contains("cerca de 40.0 mm"), "{e}"),
-        o => panic!("devia falhar: {o:?}"),
+        Status::Warning(e) => assert!(e.contains("cerca de 40.0 mm"), "{e}"),
+        o => panic!("devia avisar: {o:?}"),
     }
     // perna inválida
     let (d3, id3) = cordao(|w| w.leg = s("0"));
@@ -234,4 +234,48 @@ fn ida_e_volta_em_json_e_campos_novos_com_padrao() {
     assert_eq!(w.mode, BeadMode::Cosmetico);
     assert_eq!(w.pattern, BeadPattern::Continuo);
     assert_eq!(w.conjuntos().0.len(), 1);
+}
+
+/// Dois tubos 40x3 em L com meia esquadria e `folga` no canto; cordão entre a face interna da coluna
+/// e a face de baixo da travessa.
+fn canto_com_folga(folga: &str, maxima: &str) -> (Document, Id) {
+    let mut d = Document::new("folga");
+    let linha = |d: &mut Document, a: [f64; 3], b: [f64; 3]| CurveRef::Ref(d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed(a), b: PointRef::Fixed(b), start: s("0"), end: s("0") }));
+    let paths = vec![linha(&mut d, [0., 0., 0.], [0., 0., 500.]), linha(&mut d, [0., 0., 500.], [400., 0., 500.])];
+    let (base, _) = montagem();
+    let Some(FeatureKind::StructMember(mut m)) = base.features.iter().map(|f| f.kind.clone()).find(|k| matches!(k, FeatureKind::StructMember(_))) else { panic!("sem membro") };
+    m.paths = paths;
+    m.corner = CornerMode::MeiaEsquadria;
+    m.gap = s(folga);
+    d.add_feature(FeatureKind::StructMember(m));
+    let mut w = StructWeld::novo("3");
+    w.max_gap = s(maxima);
+    w.adicionar([20., 0., 250.], None);
+    w.picking_b = true;
+    w.adicionar([200., 0., 480.], None);
+    let id = d.add_feature(FeatureKind::StructWeld(w));
+    (d, id)
+}
+
+#[test]
+fn folga_ate_o_limite_solda_e_acima_dele_avisa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    // encostado: a linha do canto interno tem a largura do tubo
+    for (folga, maxima) in [("0", ""), ("0.6", ""), ("2", "3")] {
+        let (d, id) = canto_com_folga(folga, maxima);
+        let r = recompute(&d);
+        assert_eq!(r.status[&id], Status::Ok, "folga {folga}: {:?}", r.status[&id]);
+        let c = weld_beads(&d);
+        assert_eq!(c.len(), 1);
+        assert!(perto(c[0].comprimento_soldado(), 40., 0.01), "folga {folga}: {}", c[0].comprimento_soldado());
+        assert!(perto(c[0].folga, folga.parse().unwrap(), 0.01), "folga {folga}: {}", c[0].folga);
+    }
+    let (d, id) = canto_com_folga("2", "");
+    match &recompute(&d).status[&id] {
+        Status::Warning(m) => assert!(m.contains("2.0 mm") && m.contains("folga máxima de 1 mm"), "{m}"),
+        o => panic!("devia avisar: {o:?}"),
+    }
+    assert!(weld_beads(&d).is_empty());
 }

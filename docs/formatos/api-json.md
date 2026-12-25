@@ -52,7 +52,7 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `salvar` | `arquivo` (`.fkx`, `.fkp`), `sobrescrever` | `arquivo`, `fora` |
 | `exportar` | `arquivo` (`.step`, `.iges`, `.stl`, `.3mf`, `.obj`, `.ifc`, `.nc1`, `.dxf` da chapa planificada), `sobrescrever`, `montagem` | `arquivo`; `arquivos` quando sai mais de um (`.obj` com `.mtl`, um `.nc1` por item) |
 | `soldar` | campos do tipo `solda` do [formato da árvore](arvore.md) | status, volume e caixa |
-| `lista_de_solda` | | `linhas` (perna, caminhos, trechos, comprimento, soldado, volume), `comprimento_soldado_total` |
+| `lista_de_solda` | | `linhas` (perna, caminhos, trechos, comprimento, soldado, volume, folga), `comprimento_soldado_total` |
 | `detalhar` | `saida` (`.pdf`, `.svg`, `.dxf`, `.dwg`; texto ou lista), `peca`, `montagem`, `formato`, `escala`, `vistas`, `corte`, `tabelas`, `cotas`, `solda`, `baloes`, `norma`, `nome`, `sobrescrever` | `formato`, `escala`, `vistas`, `cotas`, `tabelas`, `conferencia`, `avisos` |
 | `criar_desenho`, `adicionar_vista`, `cotar`, `anotar_solda`, `balonar`, `adicionar_tabela` | o mesmo pedido, em passos | estado da folha |
 | `desenho`, `exportar_desenho`, `salvar_desenho` | `arquivo`, `sobrescrever` | estado da folha; grava (`.fkd` é o desenho editável) |

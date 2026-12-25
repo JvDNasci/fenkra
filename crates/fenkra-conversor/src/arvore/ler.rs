@@ -344,7 +344,7 @@ impl<'a> Tabela<'a> {
                 },
                 holes: furos.as_ref().map(|f| PlateHoles { diameter: f.diametro.clone(), edge: f.borda.clone() }),
             }),
-            Comando::Solda { faces1, faces2, perna, formato, solido, comprimento, passo, vao, alternado, tangentes, material } => {
+            Comando::Solda { faces1, faces2, perna, formato, solido, comprimento, passo, vao, alternado, tangentes, material, folga_max } => {
                 if faces1.is_empty() || faces2.is_empty() {
                     return Err(ErroConv::Leitura("a solda pede ao menos uma face em `faces1` e outra em `faces2`".into()));
                 }
@@ -370,6 +370,7 @@ impl<'a> Tabela<'a> {
                 w.spacing = spacing;
                 w.staggered = *alternado;
                 w.material = material.clone();
+                w.max_gap = folga_max.clone().unwrap_or_default();
                 FeatureKind::StructWeld(w)
             }
             Comando::Reforco { em, aba, espessura, chanfro, aba2, trocar, lado, posicao, afastamento, repeticao, quantidade, espacamento } => FeatureKind::StructGusset(StructGusset {

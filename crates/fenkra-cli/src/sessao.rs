@@ -526,7 +526,7 @@ impl Sessao {
                     "item": i + 1, "nome": doc.feature(c.feature).map(|f| f.name.clone()), "tipo": "filete", "perna": r6(c.perna),
                     "intermitente": c.intermitente(), "trecho": r6(c.comprimento_trecho), "vao": r6(c.vao), "alternado": c.alternado,
                     "caminhos": c.caminhos.len(), "trechos": c.trechos(), "comprimento": r6(c.comprimento_total()),
-                    "comprimento_soldado": r6(c.comprimento_soldado()), "volume": r6(c.volume),
+                    "comprimento_soldado": r6(c.comprimento_soldado()), "volume": r6(c.volume), "folga": r6(c.folga),
                 })
             })
             .collect();
