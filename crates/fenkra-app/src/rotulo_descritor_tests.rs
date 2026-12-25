@@ -56,7 +56,7 @@ fn rotulo_do_painel_vem_do_descritor() {
         RefKind::SurfExtrude { curve: l1.clone(), dir: z, length: s("30"), length2: s("0"), until: None, until2: None, mais: vec![l2.clone()] },
         RefKind::SurfRevolve { curve: l1.clone(), axis: AxisRef::Origin(OriginAxis::X), angle: s("90"), angle2: s("0"), mais: vec![l2.clone()] },
         RefKind::SurfSweep { profile: SweepProfile::Curve(l1.clone()), spine: l3.clone(), mode: SweepMode::Corrigido, mais: vec![l2.clone()] },
-        RefKind::SurfBlend { a: l1.clone(), sa: Some(sa), b: l2.clone(), sb: Some(sb), cont: Continuity::G1, tension: s("1"), tension2: None },
+        RefKind::SurfBlend { a: l1.clone(), sa: Some(sa), b: l2.clone(), sb: Some(sb), cont: Continuity::G1, tension: s("1"), tension2: None, mais: Default::default() },
         RefKind::SurfSplit { surface: sa, tool: sb, flip: false, more: vec![], curve: Some(l3.clone()), more_flip: vec![] },
         RefKind::CurveParallel { curve: l1.clone(), support: SurfRef::Plane(PlaneRef::Origin(OriginPlane::XY)), d1: s("5"), d2: s("5"), flip: false, more: vec![], both: false, d_other: String::new() },
         RefKind::SurfLoft { sections: vec![l1.clone(), l2.clone()], guide: Some(l3.clone()), ruled: false, closed: false, opts: Default::default() },

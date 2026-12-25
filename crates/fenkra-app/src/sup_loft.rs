@@ -81,9 +81,11 @@ pub fn setas(doc: &Document, r: &RecomputeResult, id: Id) -> Vec<Seta> {
             let valor = |e: &String| if e.trim().is_empty() { "0".to_string() } else { e.clone() };
             q.iter().enumerate().map(|(i, (b, d))| (1 + i as u8, v3(*b), v3(*d), 1., valor(&opts.tangents[i]), "Tangência")).collect()
         }
-        RefKind::SurfBlend { cont, tension, tension2, .. } | RefKind::SurfConnect { cont, tension, tension2, .. } if *cont != Continuity::G0 => {
+        RefKind::SurfBlend { tension, tension2, .. } | RefKind::SurfConnect { tension, tension2, .. } => {
             let t = [tension.clone(), tension2.clone().unwrap_or_else(|| tension.clone())];
-            nota.map_or(vec![], |n| n.tensoes.iter().enumerate().take(2).map(|(i, (b, d, corda))| (1 + i as u8, v3(*b), v3(*d), *corda as f32, t[i].clone(), ["Tensão 1", "Tensão 2"][i])).collect())
+            // o lado G0 não tem tangente para puxar
+            let puxa = continuidade(doc, id).unwrap_or_default().map(|c| c != Continuity::G0);
+            nota.map_or(vec![], |n| n.tensoes.iter().enumerate().take(2).filter(|(i, _)| puxa[*i]).map(|(i, (b, d, corda))| (1 + i as u8, v3(*b), v3(*d), *corda as f32, t[i].clone(), ["Tensão 1", "Tensão 2"][i])).collect())
         }
         _ => vec![],
     }
@@ -170,7 +172,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
     let forte = ui.visuals().strong_text_color();
     let pintor = ui.painter_at(rect);
     let pega = egui::vec2(crate::handles::PEGA * 0.7, crate::handles::PEGA * 0.7);
-    let (mut inverter, mut mover, mut ciclo, mut troca) = (None, None, false, None);
+    let (mut inverter, mut mover, mut ciclo, mut troca) = (None, None, None, None);
     if let (Some(sec), Some(RefKind::SurfLoft { opts, .. })) = (secoes(doc, r, id), doc.reference(id).map(|x| &x.kind)) {
         for (i, c) in sec.iter().enumerate() {
             let virada = nota_sentido(r, id, i);
@@ -221,16 +223,21 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
                 }
             }
         }
-        // etiqueta de continuidade no meio da ponte
+        // etiqueta de continuidade: na concordância, uma perto de cada borda; no Conectar, no meio da ponte
         if let (Some(c), [a, b, ..]) = (continuidade(doc, id), n.tensoes.as_slice()) {
-            if let Some(q) = cam.project(rect, (v3(a.0) + v3(b.0)) / 2.) {
-                let t = pintor.layout_no_wrap(tr(nome_da_continuidade(c)).to_string(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), destaque);
+            let por_lado = matches!(doc.reference(id).map(|x| &x.kind), Some(RefKind::SurfBlend { .. }));
+            let lugares: &[(usize, f32)] = if por_lado { &[(0, 0.2), (1, 0.8)] } else { &[(0, 0.5)] };
+            for &(k, f) in lugares {
+                let Some(q) = cam.project(rect, v3(a.0).lerp(v3(b.0), f)) else { continue };
+                let t = pintor.layout_no_wrap(tr(nome_da_continuidade(c[k])).to_string(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), destaque);
                 let caixa = Rect::from_center_size(q, t.size() + Vec2::new(12., 6.));
-                let hr = ui.interact(caixa, egui::Id::unique(("cont_3d", id.0)), egui::Sense::click());
+                let hr = ui.interact(caixa, egui::Id::unique(("cont_3d", id.0, k)), egui::Sense::click());
                 pintor.rect_filled(caixa, 4., fundo);
                 pintor.rect_stroke(caixa, 4., Stroke::new(if hr.hovered() { 2. } else { 1. }, destaque), egui::StrokeKind::Inside);
                 pintor.galley(caixa.min + egui::vec2(6., 3.), t, destaque);
-                ciclo = hr.on_hover_text(tr("Clique para trocar a continuidade.")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked();
+                if hr.on_hover_text(tr("Clique para trocar a continuidade.")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                    ciclo = Some(k);
+                }
             }
         }
     }
@@ -245,7 +252,12 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
                 opts.connectors[k][i] = f;
             }
         }
-        Some(RefKind::SurfBlend { cont, .. } | RefKind::SurfConnect { cont, .. }) if ciclo => *cont = proxima(*cont),
+        Some(RefKind::SurfConnect { cont, .. }) if ciclo.is_some() => *cont = proxima(*cont),
+        Some(RefKind::SurfBlend { cont, mais, .. }) => {
+            if let Some(k) = ciclo {
+                trocar_lado(cont, mais, k);
+            }
+        }
         _ => {}
     }
     if let Some((lado, m)) = troca {
@@ -258,9 +270,19 @@ fn nota_sentido(r: &RecomputeResult, id: Id, i: usize) -> bool {
     r.notes.get(&id).and_then(|n| n.sentidos.get(i).copied()).unwrap_or(false)
 }
 
-fn continuidade(doc: &Document, id: Id) -> Option<Continuity> {
+/// Passa o lado `k` da concordância para a próxima continuidade, sem mexer no outro.
+fn trocar_lado(cont: &mut Continuity, mais: &mut ConcordanciaMais, k: usize) {
+    let mut c = [*cont, mais.cont2.unwrap_or(*cont)];
+    c[k] = proxima(c[k]);
+    *cont = c[0];
+    mais.cont2 = (c[1] != c[0]).then_some(c[1]);
+}
+
+/// Continuidade de cada lado.
+fn continuidade(doc: &Document, id: Id) -> Option<[Continuity; 2]> {
     match doc.reference(id).map(|x| &x.kind) {
-        Some(RefKind::SurfBlend { cont, .. } | RefKind::SurfConnect { cont, .. }) => Some(*cont),
+        Some(RefKind::SurfBlend { cont, mais, .. }) => Some([*cont, mais.cont2.unwrap_or(*cont)]),
+        Some(RefKind::SurfConnect { cont, .. }) => Some([*cont; 2]),
         _ => None,
     }
 }
@@ -312,7 +334,7 @@ mod tests {
     #[test]
     fn seta_separa_as_tensoes_na_primeira_mexida() {
         let mut d = Document::new("t");
-        let k = RefKind::SurfBlend { a: CurveRef::default(), sa: None, b: CurveRef::default(), sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None };
+        let k = RefKind::SurfBlend { a: CurveRef::default(), sa: None, b: CurveRef::default(), sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None, mais: Default::default() };
         let id = d.add_geometry(k);
         assert!(escrever(&mut d, id, 2, "1.5"));
         let Some(RefKind::SurfBlend { tension, tension2, .. }) = d.reference(id).map(|r| &r.kind) else { panic!() };
@@ -387,6 +409,16 @@ mod tests {
     }
 
     #[test]
+    fn etiqueta_troca_so_o_lado_clicado() {
+        let (mut c, mut m) = (Continuity::G1, ConcordanciaMais::default());
+        trocar_lado(&mut c, &mut m, 1);
+        assert_eq!((c, m.cont2), (Continuity::G1, Some(Continuity::G2)));
+        trocar_lado(&mut c, &mut m, 0);
+        // os dois lados iguais: volta à forma curta do arquivo
+        assert_eq!((c, m.cont2), (Continuity::G2, None));
+    }
+
+    #[test]
     fn etiqueta_percorre_as_continuidades() {
         assert_eq!(proxima(proxima(proxima(Continuity::G0))), Continuity::G0);
     }
@@ -397,12 +429,12 @@ mod tests {
         let outra = CurveRef::Edge(vec![[0., 5., 0.], [1., 5., 0.]]);
         let s = SurfRef::Ref(Id(7));
         let seed = Seed { apoios: vec![(borda.clone(), s)], ..Default::default() };
-        let mut k = RefKind::SurfBlend { a: borda.clone(), sa: None, b: outra.clone(), sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None };
+        let mut k = RefKind::SurfBlend { a: borda.clone(), sa: None, b: outra.clone(), sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None, mais: Default::default() };
         aplicar_apoios(&mut k, &seed);
         let RefKind::SurfBlend { sa, sb, .. } = &k else { panic!() };
         assert_eq!((*sa, *sb), (Some(s), None));
         let dono = SurfRef::Ref(Id(9));
-        let mut k = RefKind::SurfBlend { a: borda, sa: Some(dono), b: outra, sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None };
+        let mut k = RefKind::SurfBlend { a: borda, sa: Some(dono), b: outra, sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None, mais: Default::default() };
         aplicar_apoios(&mut k, &seed);
         assert!(matches!(k, RefKind::SurfBlend { sa: Some(x), .. } if x == dono));
     }

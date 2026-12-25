@@ -475,7 +475,7 @@ fn concordancia_pela_aresta_clicada_fica_tangente() {
     let mut d = Document::new("blend");
     let (a, b) = duas_folhas(&mut d);
     let borda = |x: f64, z: f64| CurveRef::Edge(vec![[x, 0., z], [x, 40., z]]);
-    let id = d.add_geometry(RefKind::SurfBlend { a: borda(0., 0.), sa: Some(SurfRef::Ref(a)), b: borda(30., 20.), sb: Some(SurfRef::Ref(b)), cont: Continuity::G1, tension: t("1"), tension2: None });
+    let id = d.add_geometry(RefKind::SurfBlend { a: borda(0., 0.), sa: Some(SurfRef::Ref(a)), b: borda(30., 20.), sb: Some(SurfRef::Ref(b)), cont: Continuity::G1, tension: t("1"), tension2: None, mais: Default::default() });
     let ca = check(&mut d, CheckMode::Conexao, SurfRef::Ref(id), SurfRef::Ref(a), CurveRef::default(), "8", "0.05");
     let cb = check(&mut d, CheckMode::Conexao, SurfRef::Ref(id), SurfRef::Ref(b), CurveRef::default(), "8", "0.05");
     let r = recompute(&d);
@@ -499,7 +499,7 @@ fn tensao_por_lado_muda_so_aquele_lado() {
     let mut d = Document::new("tensao");
     let (a, b) = duas_folhas(&mut d);
     let borda = |x: f64, z: f64| CurveRef::Edge(vec![[x, 0., z], [x, 40., z]]);
-    let mk = |d: &mut Document, t2: Option<&str>| d.add_geometry(RefKind::SurfBlend { a: borda(0., 0.), sa: Some(SurfRef::Ref(a)), b: borda(30., 20.), sb: Some(SurfRef::Ref(b)), cont: Continuity::G1, tension: t("1"), tension2: t2.map(t) });
+    let mk = |d: &mut Document, t2: Option<&str>| d.add_geometry(RefKind::SurfBlend { a: borda(0., 0.), sa: Some(SurfRef::Ref(a)), b: borda(30., 20.), sb: Some(SurfRef::Ref(b)), cont: Continuity::G1, tension: t("1"), tension2: t2.map(t), mais: Default::default() });
     let (igual, forte) = (mk(&mut d, None), mk(&mut d, Some("3")));
     let r = recompute(&d);
     ok(&r, igual);

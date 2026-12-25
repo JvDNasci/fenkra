@@ -909,7 +909,7 @@ mod tests {
         let k = RefKind::SurfSweep { profile: SweepProfile::Curve(c(3)), spine: slots::curve(), mode: SweepMode::Corrigido, mais: vec![] };
         assert_eq!(FeatureSpec::de(Alvo::Ref(&k)).ordem_tab(), vec!["g_pf", "g_sp"]);
         assert_eq!(id_do_ativo(Alvo::Ref(&k)), Some("g_sp"));
-        let k = RefKind::SurfBlend { a: c(3), sa: Some(SurfRef::Ref(Id(9))), b: slots::curve(), sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None };
+        let k = RefKind::SurfBlend { a: c(3), sa: Some(SurfRef::Ref(Id(9))), b: slots::curve(), sb: None, cont: Continuity::G1, tension: "1".into(), tension2: None, mais: Default::default() };
         assert_eq!(FeatureSpec::de(Alvo::Ref(&k)).ordem_tab(), vec!["g_borda1", "g_apoio1", "g_borda2"]);
         assert_eq!(id_do_ativo(Alvo::Ref(&k)), Some("g_borda2"));
         let k = RefKind::CurveCopy { curve: c(3), mais: vec![c(4)] };
@@ -932,7 +932,7 @@ mod tests {
             RefKind::SurfExtrude { curve: c(), dir: AxisRef::Origin(OriginAxis::Z), length: "30".into(), length2: "0".into(), until: None, until2: None, mais: vec![] },
             RefKind::SurfRevolve { curve: c(), axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), angle2: "0".into(), mais: vec![] },
             RefKind::SurfSweep { profile: SweepProfile::Curve(c()), spine: c(), mode: SweepMode::Corrigido, mais: vec![] },
-            RefKind::SurfBlend { a: c(), sa: Some(s()), b: c(), sb: Some(s()), cont: Continuity::G1, tension: "1".into(), tension2: None },
+            RefKind::SurfBlend { a: c(), sa: Some(s()), b: c(), sb: Some(s()), cont: Continuity::G1, tension: "1".into(), tension2: None, mais: Default::default() },
             RefKind::SurfOffset { surface: s(), dist: "2".into(), both: false, join: Default::default() },
             RefKind::SurfHeal { surface: s(), tol: "0.1".into(), suavizar: false },
             RefKind::SurfLoft { sections: vec![], guide: Some(c()), ruled: false, closed: false, opts: Default::default() },

@@ -8,6 +8,7 @@ pub mod erro;
 pub mod erro_acionavel;
 mod erro_corpo;
 mod dominio_viz;
+mod concordancia;
 mod secao_corpo;
 pub mod validade;
 pub mod sentido_corte;
@@ -1974,66 +1975,6 @@ impl Ctx<'_> {
         })
     }
 
-    /// Concordância entre duas bordas: seções de Hermite (G1 cúbica, G2 quíntica com curvatura
-    /// nula nas pontas) que saem tangentes às superfícies de apoio; G0 liga em linha reta.
-    #[allow(clippy::too_many_arguments)]
-    fn blend(&self, id: Id, a: &CurveRef, sa: Option<&SurfRef>, b: &CurveRef, sb: Option<&SurfRef>, cont: Continuity, tensoes: [f64; 2], d: u32) -> Result<Shape, String> {
-        use geo3d::*;
-        const N: usize = 24;
-        let (ca, cb) = (self.curve(a, d)?, self.curve(b, d)?);
-        let pa = resample(&ca, N);
-        let mut pb = resample(&cb, N);
-        // mesmo sentido nas duas bordas
-        if dist(pa[0], pb[0]) + dist(pa[N - 1], pb[N - 1]) > dist(pa[0], pb[N - 1]) + dist(pa[N - 1], pb[0]) {
-            pb.reverse();
-        }
-        let sha = match sa {
-            Some(s) => Some(self.cut_shape(s, d)?),
-            None => None,
-        };
-        let shb = match sb {
-            Some(s) => Some(self.cut_shape(s, d)?),
-            None => None,
-        };
-        let tan = |v: &[V3], i: usize| unit(sub(v[(i + 1).min(N - 1)], v[i.saturating_sub(1)])).unwrap_or([1., 0., 0.]);
-        // direção que sai da borda, no plano tangente da superfície, apontando para o outro lado
-        let out = |sh: &Option<Shape>, v: &[V3], i: usize, toward: V3| -> Result<Option<V3>, String> {
-            let Some(sh) = sh else { return Ok(None) };
-            let (_, n) = sh.surface_near(v[i]).map_err(|x| x.0)?;
-            let mut w = unit(cross(n, tan(v, i))).ok_or("borda tangente à normal")?;
-            if dot(w, sub(toward, v[i])) < 0. {
-                w = mul(w, -1.);
-            }
-            Ok(Some(w))
-        };
-        let mut sections = vec![];
-        for i in 0..N {
-            let chord = dist(pa[i], pb[i]);
-            if chord < 1e-6 {
-                return Err("as bordas se tocam — a concordância precisa de afastamento".into());
-            }
-            let sec = if cont == Continuity::G0 {
-                // sem seta, mas a etiqueta de continuidade precisa saber onde fica a ponte
-                if i == N / 2 {
-                    let d = unit(sub(pb[i], pa[i])).unwrap_or([1., 0., 0.]);
-                    self.notes.borrow_mut().entry(id).or_default().tensoes = vec![(pa[i], d, chord), (pb[i], mul(d, -1.), chord)];
-                }
-                vec![pa[i], pb[i]]
-            } else {
-                let da = out(&sha, &pa, i, pb[i])?.unwrap_or_else(|| unit(sub(pb[i], pa[i])).unwrap());
-                let db = out(&shb, &pb, i, pa[i])?.unwrap_or_else(|| unit(sub(pa[i], pb[i])).unwrap());
-                if i == N / 2 {
-                    self.notes.borrow_mut().entry(id).or_default().tensoes = vec![(pa[i], da, chord), (pb[i], db, chord)];
-                }
-                let pts = hermite(pa[i], mul(da, chord * tensoes[0]), [0.; 3], pb[i], mul(db, -chord * tensoes[1]), [0.; 3], matches!(cont, Continuity::G2 | Continuity::G3));
-                pts.into_iter().step_by(4).chain(std::iter::once(pb[i])).collect::<Vec<_>>()
-            };
-            sections.push(sec);
-        }
-        // as seções vão de uma borda à outra; o loft liga uma seção à seguinte
-        Shape::loft_surface(&sections, cont == Continuity::G0, false, None).map_err(|x| x.0)
-    }
-
     /// Prolonga a borda em `p` com uma faixa regrada na normal à borda, no plano tangente da superfície.
     fn extend_normal(&self, sh: &Shape, p: V3, len: f64) -> Result<Shape, String> {
         use geo3d::*;
@@ -2818,7 +2759,7 @@ impl Ctx<'_> {
                 }
                 let t1 = e(tension, "tensão")?;
                 let t2 = tension2.as_ref().map_or(Ok(t1), |t| e(t, "tensão 2"))?;
-                Geo::Surface(self.blend(id, &CurveRef::Edge(ea), Some(a), &CurveRef::Edge(eb), Some(b), *cont, [t1, t2], d)?)
+                Geo::Surface(self.blend(id, &CurveRef::Edge(ea), Some(a), &CurveRef::Edge(eb), Some(b), *cont, &Default::default(), [t1, t2], d)?)
             }
             SurfSweepX { kind, spine, solution, smooth, sections } => {
                 let n = e(sections, "seções")?.round().clamp(4., 200.) as usize;
@@ -3089,10 +3030,10 @@ impl Ctx<'_> {
                 nota.text = texto;
                 Geo::Point(pior)
             }
-            SurfBlend { a, sa, b, sb, cont, tension, tension2 } => {
+            SurfBlend { a, sa, b, sb, cont, tension, tension2, mais } => {
                 let t1 = e(tension, "tensão")?;
                 let t2 = tension2.as_ref().map_or(Ok(t1), |t| e(t, "tensão 2"))?;
-                Geo::Surface(self.blend(id, a, sa.as_ref(), b, sb.as_ref(), *cont, [t1, t2], d)?)
+                Geo::Surface(self.blend(id, a, sa.as_ref(), b, sb.as_ref(), *cont, mais, [t1, t2], d)?)
             }
             SurfJoin { items, tol, curves } => {
                 let t = e(tol, "tolerância")?;
@@ -11754,6 +11695,7 @@ mod tests {
             cont: Continuity::G1,
             tension: s("1"),
             tension2: None,
+            mais: Default::default(),
         });
         let join = d.add_geometry(RefKind::SurfJoin { items: vec![SurfRef::Ref(fa), SurfRef::Ref(blend), SurfRef::Ref(fb)], tol: s("0.01"), curves: vec![] });
         let bounds = d.add_geometry(RefKind::CurveBoundary { surface: SurfRef::Ref(join), which: 0, prop: Propagation::Nenhuma, near: None, expected: None });
