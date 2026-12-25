@@ -1,0 +1,601 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! Caminhos das operações 2.5D: faceamento, contorno, bolsão com ilhas e furação, e o contorno do
+//! feixe (laser e plasma).
+//!
+//! Regras de movimento, iguais em todas: rápido só anda em XY na altura segura e só desce até
+//! `aproximacao` acima do que já foi cortado; dali em diante é avanço. Fresa que não corta no centro
+//! nunca desce reto: entra em rampa ao longo do próprio laço ou em hélice.
+//!
+//! Sentido: o fuso gira no horário visto de cima, então no corte concordante o material fica à direita
+//! de quem anda. Por fora da peça isso é volta horária; dentro de um bolsão, anti-horária.
+
+use crate::geo::{self, Laco, Regiao, Trecho, P2, P3};
+use crate::preparo::Montado;
+use crate::problema::{Codigo, Problema};
+use crate::protecao::Protecao;
+use fenkra_core::cam::{Aneis, AlvoGeo, Entrada, Fundo, Lado, Operacao, TipoFerramenta, TipoOp};
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Mov {
+    Rapido(P3),
+    Reta { p: P3, f: f64 },
+    Arco { p: P3, centro: P2, horario: bool, f: f64 },
+    /// pausa em segundos
+    Pausa(f64),
+    /// feixe
+    Liga,
+    Desliga,
+}
+
+pub struct Ambiente<'a> {
+    pub montado: &'a Montado,
+    pub protecao: &'a Protecao,
+    pub aproximacao: f64,
+    pub tolerancia: f64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Caminho {
+    pub movs: Vec<Mov>,
+    pub problemas: Vec<Problema>,
+    /// plano deixado por um faceamento: a próxima operação começa nele
+    pub topo_novo: Option<f64>,
+}
+
+/// Escreve movimentos lembrando onde a ferramenta está.
+struct Caneta<'a> {
+    movs: Vec<Mov>,
+    pos: P3,
+    op: &'a Operacao,
+    seguro: f64,
+    aprox: f64,
+}
+
+impl Caneta<'_> {
+    fn xy(&self) -> P2 {
+        [self.pos[0], self.pos[1]]
+    }
+    fn subir(&mut self) {
+        if self.pos[2] != self.seguro {
+            self.pos[2] = self.seguro;
+            self.movs.push(Mov::Rapido(self.pos));
+        }
+    }
+    /// Rápido por cima e descida até perto de `z_livre` (altura já sem material).
+    fn ir(&mut self, p: P2, z_livre: f64) {
+        self.subir();
+        self.pos = [p[0], p[1], self.seguro];
+        self.movs.push(Mov::Rapido(self.pos));
+        let z = (z_livre + self.aprox).min(self.seguro);
+        if z < self.seguro {
+            self.pos[2] = z;
+            self.movs.push(Mov::Rapido(self.pos));
+        }
+    }
+    fn mergulhar(&mut self, z: f64) {
+        if (self.pos[2] - z).abs() > 1e-9 {
+            self.pos[2] = z;
+            self.movs.push(Mov::Reta { p: self.pos, f: self.op.corte.avanco_z });
+        }
+    }
+    fn reta(&mut self, p: P2) {
+        if geo::dist(p, self.xy()) > 1e-6 {
+            self.pos = [p[0], p[1], self.pos[2]];
+            self.movs.push(Mov::Reta { p: self.pos, f: self.op.corte.avanco });
+        }
+    }
+    fn arco(&mut self, p: P3, centro: P2, horario: bool, f: f64) {
+        self.pos = p;
+        self.movs.push(Mov::Arco { p, centro, horario, f });
+    }
+    /// Uma volta completa do laço, a partir do primeiro ponto dele.
+    fn volta(&mut self, l: &[P2], tol: f64) {
+        let mut l = l.to_vec();
+        l.push(l[0]);
+        for t in geo::com_arcos(&l, tol) {
+            match t {
+                Trecho::Reta(p) => self.reta(p),
+                Trecho::Arco { fim, centro, horario } => self.arco([fim[0], fim[1], self.pos[2]], centro, horario, self.op.corte.avanco),
+            }
+        }
+    }
+    /// Desce de `pos.z` até `z` andando pelo laço; devolve o laço girado para começar onde parou.
+    fn rampa(&mut self, l: &[P2], z: f64) -> Laco {
+        let z0 = self.pos[2];
+        let total = (z0 - z) / inclinacao(self.op);
+        if total <= 1e-9 {
+            return l.to_vec();
+        }
+        let (mut andou, mut i) = (0., 0);
+        // na rampa vale o menor dos avanços
+        let f = self.op.corte.avanco.min(self.op.corte.avanco_z.max(0.25 * self.op.corte.avanco));
+        let per = geo::perimetro(l);
+        while total - andou > 1e-9 && i < 200_000 {
+            let (a, b) = (l[i % l.len()], l[(i + 1) % l.len()]);
+            let d = geo::dist(a, b);
+            let k = if d > 0. { ((total - andou) / d).min(1.) } else { 1. };
+            let q = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+            andou += d * k;
+            self.pos = [q[0], q[1], (z0 - andou * inclinacao(self.op)).max(z)];
+            self.movs.push(Mov::Reta { p: self.pos, f });
+            i += 1;
+        }
+        self.pos[2] = z;
+        geo::comecar_em(l, total.rem_euclid(per))
+    }
+}
+
+fn inclinacao(op: &Operacao) -> f64 {
+    op.angulo_rampa.clamp(0.5, 30.).to_radians().tan()
+}
+
+/// Alturas dos passes, da primeira até o fundo, com passos iguais e no máximo `passe`.
+pub fn niveis(topo: f64, fundo: f64, passe: f64) -> Vec<f64> {
+    let h = topo - fundo;
+    if h <= 1e-6 {
+        return vec![];
+    }
+    let n = ((h / passe.max(0.01)) - 1e-6).ceil().max(1.) as usize;
+    (1..=n).map(|k| if k == n { fundo } else { topo - h * k as f64 / n as f64 }).collect()
+}
+
+struct Alvos {
+    /// região das faces ou dos laços de arestas
+    regiao: Regiao,
+    /// altura da face mais baixa escolhida
+    z: Option<f64>,
+    furos: Vec<Furo>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Furo {
+    centro: P2,
+    raio: f64,
+    fundo: f64,
+}
+
+/// Leva os alvos para a máquina e confere se servem.
+fn preparar(op: &Operacao, alvos: &[AlvoGeo], m: &Montado, erro: &mut Vec<Problema>) -> Alvos {
+    let id = Some(op.id);
+    let mut faces: Regiao = vec![];
+    let mut arestas = vec![];
+    let mut out = Alvos { regiao: vec![], z: None, furos: vec![] };
+    for a in alvos {
+        match a {
+            AlvoGeo::Face { normal, aneis } => {
+                let n = m.quadro.direcao(*normal);
+                if n[2].abs() < 0.9999 || (n[2] < 0. && !matches!(op.tipo, TipoOp::Contorno { .. })) {
+                    erro.push(Problema::grave(Codigo::Alvo, id, "A face escolhida não está virada para a ferramenta. Troque o eixo da ferramenta na preparação ou escolha outra face.", &[]));
+                    continue;
+                }
+                let aneis: Vec<Vec<P3>> = aneis.iter().map(|l| l.iter().map(|p| m.quadro.para_maquina(*p)).collect()).collect();
+                let z = aneis.iter().flatten().map(|p| p[2]).fold(f64::MAX, f64::min);
+                out.z = Some(out.z.map_or(z, |v: f64| v.min(z)));
+                faces.extend(geo::normalizar(&aneis.iter().map(|l| l.iter().map(|p| [p[0], p[1]]).collect()).collect::<Vec<_>>()));
+            }
+            AlvoGeo::Cilindro { a, b, raio, interno } => {
+                let (a, b) = (m.quadro.para_maquina(*a), m.quadro.para_maquina(*b));
+                if !*interno || geo::dist([a[0], a[1]], [b[0], b[1]]) > 1e-3 {
+                    erro.push(Problema::grave(Codigo::Alvo, id, "O cilindro escolhido não é um furo alinhado com a ferramenta.", &[]));
+                    continue;
+                }
+                out.furos.push(Furo { centro: [a[0], a[1]], raio: *raio, fundo: a[2].min(b[2]) });
+            }
+            AlvoGeo::Aresta(l) => arestas.push(l.iter().map(|p| m.quadro.para_maquina(*p)).map(|p| [p[0], p[1]]).collect::<Vec<P2>>()),
+        }
+    }
+    out.regiao = geo::somar(&faces);
+    if !arestas.is_empty() {
+        match geo::encadear(arestas, 0.01) {
+            Ok(l) => out.regiao = geo::somar(&[out.regiao.clone(), geo::normalizar(&l)].concat()),
+            Err(p) => erro.push(Problema::grave(Codigo::Alvo, id, "As arestas escolhidas não fecham um contorno: há uma ponta solta em X {0} Y {1}.", &p)),
+        }
+    }
+    out
+}
+
+/// Gera o caminho de uma operação. `topo` é a altura em que o material começa.
+pub fn gerar(op: &Operacao, alvos: &[AlvoGeo], amb: &Ambiente, topo: f64) -> Caminho {
+    let id = Some(op.id);
+    let mut out = Caminho::default();
+    let e = &mut out.problemas;
+    if let Err(m) = crate::biblioteca::validar(&op.ferramenta) {
+        e.push(Problema::grave(Codigo::Dados, id, "Ferramenta incompleta: {0}.", &[]).com(m));
+    }
+    let c = op.corte;
+    if ![c.avanco, c.avanco_z, c.passe_z].iter().all(|v| v.is_finite() && *v > 0.) || !(c.rpm.is_finite() && c.rpm > 0.) {
+        e.push(Problema::grave(Codigo::Dados, id, "Rotação, avanços e passe precisam ser maiores que zero.", &[]));
+    }
+    if !(op.sobremetal.is_finite() && op.sobremetal >= 0. && op.sobrepasse.is_finite() && op.sobrepasse >= 0.) {
+        e.push(Problema::grave(Codigo::Dados, id, "Sobremetal e sobrepasse não podem ser negativos.", &[]));
+    }
+    let feixe = op.ferramenta.tipo == TipoFerramenta::Feixe;
+    let serve = match op.tipo {
+        TipoOp::Contorno { .. } => op.ferramenta.tipo != TipoFerramenta::Broca,
+        TipoOp::Furacao { .. } => !feixe,
+        _ => op.ferramenta.tipo == TipoFerramenta::Topo,
+    };
+    if !serve {
+        e.push(Problema::grave(Codigo::Dados, id, "Esta ferramenta não faz esta operação.", &[]));
+    }
+    let m = amb.montado;
+    let topo = op.inicio.map_or(topo, |d| m.bloco.max[2] - d.max(0.));
+    let a = preparar(op, alvos, m, e);
+    if e.iter().any(|p| p.grave) {
+        return out;
+    }
+    let mut cx = Caneta { movs: vec![], pos: [f64::NAN, f64::NAN, f64::NAN], op, seguro: m.z_seguro, aprox: amb.aproximacao.max(0.1) };
+    let fundo = |auto: f64| match op.fundo {
+        Fundo::Automatico => auto,
+        Fundo::Profundidade(d) => topo - d,
+    };
+    let z_fim = match op.tipo {
+        TipoOp::Faceamento { ao_longo_de_y } => {
+            let z = fundo(a.z.unwrap_or(m.peca.max[2]));
+            facear(&mut cx, m, topo, z, ao_longo_de_y);
+            if cx.movs.is_empty() {
+                out.problemas.push(Problema::aviso(Codigo::Ajuste, id, "Não há material acima do plano para facear.", &[]));
+            }
+            out.topo_novo = Some(z.min(topo));
+            z
+        }
+        TipoOp::Contorno { lado, aneis } => {
+            if a.regiao.is_empty() {
+                out.problemas.push(Problema::grave(Codigo::Alvo, id, "Escolha uma face plana ou as arestas de um contorno fechado.", &[]));
+                return out;
+            }
+            let z = fundo(m.peca.min[2] - op.sobrepasse);
+            contorno(&mut cx, &a.regiao, lado, aneis, topo, z, amb, &mut out.problemas);
+            if feixe { topo } else { z }
+        }
+        TipoOp::Bolsao => {
+            if a.regiao.is_empty() {
+                out.problemas.push(Problema::grave(Codigo::Alvo, id, "Escolha a face do fundo do bolsão ou as arestas de um contorno fechado.", &[]));
+                return out;
+            }
+            let z = fundo(a.z.unwrap_or(m.peca.min[2] - op.sobrepasse));
+            bolsao(&mut cx, &a.regiao, topo, z, amb, &mut out.problemas);
+            z
+        }
+        TipoOp::Furacao { bicada, ponta_alem } => {
+            if a.furos.is_empty() {
+                out.problemas.push(Problema::grave(Codigo::Alvo, id, "Escolha a parede de um ou mais furos.", &[]));
+                return out;
+            }
+            furar(&mut cx, &a.furos, topo, bicada, ponta_alem, m, &mut out.problemas)
+        }
+    };
+    if !feixe && topo - z_fim > op.ferramenta.corte_util + 1e-6 {
+        out.problemas.push(Problema::grave(Codigo::MaisFundoQueOCorte, id, "A operação desce {0} mm e a ferramenta só corta {1} mm.", &[topo - z_fim, op.ferramenta.corte_util]));
+    }
+    cx.subir_se_andou();
+    out.movs = cx.movs;
+    if out.movs.is_empty() && !out.problemas.iter().any(|p| p.grave || p.codigo == Codigo::Ajuste) {
+        out.problemas.push(Problema::grave(Codigo::Alvo, id, "A operação não tem o que cortar: o fundo está no início ou acima dele.", &[]));
+    }
+    out
+}
+
+impl Caneta<'_> {
+    fn subir_se_andou(&mut self) {
+        if !self.movs.is_empty() {
+            self.subir();
+        }
+    }
+}
+
+fn facear(c: &mut Caneta, m: &Montado, topo: f64, fundo: f64, por_y: bool) {
+    let r = 0.5 * c.op.ferramenta.diametro;
+    let passo = c.op.ferramenta.diametro * c.op.corte.passo_lateral.clamp(0.05, 0.5);
+    // `u` ao longo dos passes, `v` de um passe para o outro
+    let (u, v) = if por_y { (1, 0) } else { (0, 1) };
+    let (u0, u1) = (m.bloco.min[u] - r - 2., m.bloco.max[u] + r + 2.);
+    let p = |a: f64, b: f64| if por_y { [b, a] } else { [a, b] };
+    let mut linhas = vec![m.bloco.min[v] - r + passo];
+    while linhas[linhas.len() - 1] + r < m.bloco.max[v] - 1e-9 {
+        linhas.push(linhas[linhas.len() - 1] + passo);
+    }
+    for z in niveis(topo, fundo, c.op.corte.passe_z) {
+        c.ir(p(u0, linhas[0]), z);
+        c.mergulhar(z);
+        for (i, w) in linhas.iter().enumerate() {
+            let (a, b) = if i % 2 == 0 { (u0, u1) } else { (u1, u0) };
+            c.reta(p(a, *w));
+            c.reta(p(b, *w));
+        }
+        c.subir();
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn contorno(c: &mut Caneta, regiao: &[Laco], lado: Lado, aneis: Aneis, topo: f64, fundo: f64, amb: &Ambiente, e: &mut Vec<Problema>) {
+    let id = Some(c.op.id);
+    let feixe = c.op.ferramenta.tipo == TipoFerramenta::Feixe;
+    let d = 0.5 * c.op.ferramenta.diametro + c.op.sobremetal;
+    let externos: Vec<Laco> = regiao.iter().filter(|l| geo::area_laco(l) > 0. && aneis != Aneis::Internos).cloned().collect();
+    let internos: Vec<Laco> = regiao.iter().filter(|l| geo::area_laco(l) < 0. && aneis != Aneis::Externo).map(|l| l.iter().rev().copied().collect()).collect();
+    // (laço da ferramenta, refugo do lado de fora)
+    let mut lacos: Vec<(Laco, bool)> = vec![];
+    let fora = |v: &[Laco], out: &mut Vec<(Laco, bool)>| {
+        out.extend(geo::deslocar(&geo::somar(v), d).into_iter().map(|mut l| {
+            if c.op.concordante {
+                l.reverse();
+            }
+            (l, true)
+        }));
+    };
+    let mut dentro = |v: &[Laco], out: &mut Vec<(Laco, bool)>| {
+        for l in v {
+            let r = geo::deslocar(std::slice::from_ref(l), -d);
+            if r.is_empty() {
+                e.push(Problema::grave(Codigo::NaoCabe, id, "A ferramenta de {0} mm não cabe por dentro do contorno.", &[c.op.ferramenta.diametro]));
+            }
+            out.extend(r.into_iter().map(|mut l| {
+                if !c.op.concordante {
+                    l.reverse();
+                }
+                (l, false)
+            }));
+        }
+    };
+    match lado {
+        Lado::Automatico => {
+            // furos antes: depois do contorno externo a peça pode sair do lugar
+            dentro(&internos, &mut lacos);
+            fora(&externos, &mut lacos);
+        }
+        Lado::Fora => fora(&[internos, externos].concat(), &mut lacos),
+        Lado::Dentro => dentro(&[internos, externos].concat(), &mut lacos),
+        Lado::Sobre => lacos.extend(internos.into_iter().chain(externos).map(|l| (l, false))),
+    }
+    let mut solta = false;
+    for (l, por_fora) in lacos {
+        solta |= por_fora && !feixe && fundo < amb.montado.peca.min[2] + 1e-6;
+        if feixe {
+            feixe_no_laco(c, &l, por_fora, lado == Lado::Sobre, topo, amb);
+        } else {
+            passes_no_laco(c, &l, topo, fundo, amb, e);
+        }
+    }
+    if solta {
+        e.push(Problema::aviso(Codigo::PecaSolta, id, "O último passe solta a peça do bloco: prenda a peça antes ou deixe material no fundo.", &[]));
+    }
+}
+
+fn mergulha(op: &Operacao) -> bool {
+    op.entrada == Entrada::Mergulho && op.ferramenta.corta_centro
+}
+
+fn passes_no_laco(c: &mut Caneta, l: &[P2], topo: f64, fundo: f64, amb: &Ambiente, e: &mut Vec<Problema>) {
+    let ns = niveis(topo, fundo, c.op.corte.passe_z);
+    if ns.is_empty() || !cabe_rampa(c.op, l, e) {
+        return;
+    }
+    let mut l = geo::comecar_em(l, geo::meio_do_maior(l));
+    c.ir(l[0], topo);
+    c.mergulhar(topo);
+    for z in ns {
+        if mergulha(c.op) {
+            c.mergulhar(z);
+        } else {
+            l = c.rampa(&l, z);
+        }
+        c.volta(&l, arco_tol(amb));
+    }
+    c.subir();
+}
+
+fn arco_tol(amb: &Ambiente) -> f64 {
+    (0.2 * amb.tolerancia).clamp(0.0005, 0.005)
+}
+
+/// Fresa que não corta no centro deixa um miolo se a rampa anda menos que meio diâmetro.
+fn cabe_rampa(op: &Operacao, l: &[P2], e: &mut Vec<Problema>) -> bool {
+    if op.ferramenta.corta_centro {
+        return true;
+    }
+    let ok = geo::caixa(&[l.to_vec()]).is_some_and(|(a, b)| geo::dist(a, b) >= 0.5 * op.ferramenta.diametro);
+    if !ok {
+        e.push(Problema::grave(Codigo::SemEntrada, Some(op.id), "Não há espaço para a rampa: esta fresa não corta no centro e não pode descer reto.", &[]));
+    }
+    ok
+}
+
+fn feixe_no_laco(c: &mut Caneta, l: &[P2], por_fora: bool, sobre: bool, topo: f64, amb: &Ambiente) {
+    let l = geo::comecar_em(l, geo::meio_do_maior(l));
+    let (a, b) = (l[0], l[1 % l.len()]);
+    let d = geo::dist(a, b).max(1e-9);
+    // refugo à esquerda ou à direita de quem anda, conforme o sentido e o lado
+    let anti = geo::area_laco(&l) > 0.;
+    let s = if anti == por_fora { 1. } else { -1. };
+    let n = [s * (b[1] - a[1]) / d, -s * (b[0] - a[0]) / d];
+    let mut inicio = a;
+    if !sobre {
+        // a perfuração fica no refugo; em furo pequeno a entrada encurta até caber
+        let peca = amb.protecao.acima(amb.montado.peca.min[2] + 1e-3);
+        let raio = 0.5 * c.op.ferramenta.diametro;
+        let mut comp = c.op.entrada_feixe.max(0.);
+        for _ in 0..8 {
+            let p = [a[0] + n[0] * comp, a[1] + n[1] * comp];
+            // por dentro, sem passar do outro lado do furo
+            let livre = geo::area(&geo::intersectar(&geo::varrer(&[vec![p, a]], (raio - 0.02).max(0.01)), &peca)) < 0.01 && (por_fora || geo::dentro_do_laco(&l, p));
+            if livre {
+                inicio = p;
+                break;
+            }
+            comp *= 0.5;
+        }
+    }
+    c.ir(inicio, topo);
+    c.movs.push(Mov::Liga);
+    c.movs.push(Mov::Pausa(c.op.perfuracao.max(0.)));
+    c.reta(a);
+    c.volta(&l, arco_tol(amb));
+    c.movs.push(Mov::Desliga);
+    c.subir();
+}
+
+fn bolsao(c: &mut Caneta, regiao: &[Laco], topo: f64, fundo: f64, amb: &Ambiente, e: &mut Vec<Problema>) {
+    let id = Some(c.op.id);
+    let r = 0.5 * c.op.ferramenta.diametro;
+    let d = r + c.op.sobremetal;
+    // laço interno do fundo: ilha se há peça acima dele; se é a boca de um furo, a fresa passa por cima
+    let sombra = amb.protecao.acima(fundo + 0.02);
+    let regiao: Regiao = geo::somar(&regiao.iter().filter(|l| {
+        let a = geo::area_laco(l);
+        if a > 0. {
+            return true;
+        }
+        let miolo: Laco = l.iter().rev().copied().collect();
+        geo::area(&geo::intersectar(&[miolo], &sombra)) > 0.01 * a.abs()
+    }).cloned().collect::<Vec<_>>());
+    let ns = niveis(topo, fundo, c.op.corte.passe_z);
+    if ns.is_empty() {
+        return;
+    }
+    let passo = c.op.ferramenta.diametro * c.op.corte.passo_lateral.clamp(0.05, 0.5);
+    let mut falta = 0.;
+    for parte in geo::partes(&regiao) {
+        let livre = geo::deslocar(&parte, -d);
+        if livre.is_empty() {
+            e.push(Problema::grave(Codigo::NaoCabe, id, "A ferramenta de {0} mm não cabe no bolsão.", &[c.op.ferramenta.diametro]));
+            continue;
+        }
+        // canto que a fresa não alcança sobra sempre; pedaço maior que r² é passagem estreita
+        falta += geo::partes(&geo::subtrair(&parte, &geo::deslocar(&livre, d + 0.005))).iter().map(|p| geo::area(p)).filter(|a| *a > r * r).sum::<f64>();
+        for comp in geo::partes(&livre) {
+            esvaziar(c, &comp, topo, &ns, passo, amb, e);
+        }
+    }
+    if falta > 0. {
+        e.push(Problema::aviso(Codigo::SobraMaterial, id, "A ferramenta não alcança {0} mm² do bolsão: use uma fresa menor para o resto.", &[falta]));
+    }
+}
+
+/// Esvazia uma parte ligada: laços paralelos à parede, do meio para fora, em cada passe.
+fn esvaziar(c: &mut Caneta, comp: &[Laco], topo: f64, ns: &[f64], passo: f64, amb: &Ambiente, e: &mut Vec<Problema>) {
+    let tol = arco_tol(amb);
+    let mut camadas: Vec<Vec<Laco>> = vec![];
+    let mut k = 0.;
+    loop {
+        let mut v = geo::deslocar(comp, -k * passo);
+        // resto menor que um risco: o laço de fora já cobre
+        if k > 0. {
+            v.retain(|l| geo::perimetro(l) > 0.05);
+        }
+        if v.is_empty() || camadas.len() > 5000 {
+            break;
+        }
+        if !c.op.concordante {
+            v.iter_mut().for_each(|l| l.reverse());
+        }
+        camadas.push(v);
+        k += 1.;
+    }
+    camadas.reverse();
+    let dia = c.op.ferramenta.diametro;
+    let helice = (c.op.entrada == Entrada::Espiral).then(|| geo::centro_mais_fundo(comp)).flatten().map(|(p, f)| (p, (0.4 * dia).min(0.98 * f))).filter(|(_, r)| *r >= if c.op.ferramenta.corta_centro { 0.1 } else { 0.25 } * dia);
+    let mut z0 = topo;
+    for &z in ns {
+        let mut entrou = false;
+        if let Some((p, r)) = helice {
+            let a = [p[0] + r, p[1]];
+            c.ir(a, z0);
+            c.mergulhar(z0);
+            let meia = std::f64::consts::PI * r * inclinacao(c.op);
+            let n = ((z0 - z) / meia).ceil().max(1.) as usize;
+            for i in 1..=n + 2 {
+                let lado = if i % 2 == 1 { -r } else { r };
+                let zi = if i >= n { z } else { z0 + (z - z0) * i as f64 / n as f64 };
+                let f = if i <= n { c.op.corte.avanco.min(c.op.corte.avanco_z.max(0.25 * c.op.corte.avanco)) } else { c.op.corte.avanco };
+                c.arco([p[0] + lado, p[1], zi], p, false, f);
+            }
+            entrou = true;
+        }
+        for camada in &camadas {
+            let mut resto: Vec<&Laco> = camada.iter().collect();
+            while !resto.is_empty() {
+                let aqui = c.xy();
+                let perto = |l: &Laco| l.iter().map(|p| geo::dist(*p, aqui)).fold(f64::MAX, f64::min);
+                let i = if entrou { (0..resto.len()).min_by(|a, b| perto(resto[*a]).total_cmp(&perto(resto[*b]))).unwrap_or(0) } else { 0 };
+                let l = resto.swap_remove(i);
+                let l2 = geo::comecar_em(l, if entrou { geo::vertice_perto(l, aqui) } else { geo::meio_do_maior(l) });
+                if entrou && geo::segmento_dentro(comp, aqui, l2[0], 0.002) {
+                    c.reta(l2[0]);
+                    c.volta(&l2, tol);
+                    continue;
+                }
+                if !cabe_rampa(c.op, l, e) {
+                    return;
+                }
+                c.ir(l2[0], z0);
+                c.mergulhar(z0);
+                let l2 = if mergulha(c.op) {
+                    c.mergulhar(z);
+                    l2
+                } else {
+                    c.rampa(&l2, z)
+                };
+                c.volta(&l2, tol);
+                entrou = true;
+            }
+        }
+        z0 = z;
+        c.subir();
+    }
+}
+
+fn furar(c: &mut Caneta, furos: &[Furo], topo: f64, bicada: Option<f64>, ponta_alem: bool, m: &Montado, e: &mut Vec<Problema>) -> f64 {
+    let f = &c.op.ferramenta;
+    let id = Some(c.op.id);
+    let broca = f.tipo == TipoFerramenta::Broca;
+    if !broca && !f.corta_centro {
+        e.push(Problema::grave(Codigo::SemEntrada, id, "Esta fresa não corta no centro e não pode furar.", &[]));
+        return topo;
+    }
+    let ponta = if broca { 0.5 * f.diametro / (0.5 * f.angulo_ponta).to_radians().tan() } else { 0. };
+    let mut resta: Vec<Furo> = vec![];
+    for h in furos {
+        if !resta.iter().any(|x| geo::dist(x.centro, h.centro) < 0.01) {
+            resta.push(*h);
+        }
+        if f.diametro > 2. * h.raio + 0.02 {
+            e.push(Problema::grave(Codigo::NaoCabe, id, "A ferramenta de {0} mm não cabe no furo de {1} mm.", &[f.diametro, 2. * h.raio]));
+        } else if f.diametro < 2. * h.raio - 0.1 {
+            e.push(Problema::aviso(Codigo::Ajuste, id, "O furo de {1} mm sai com {0} mm, o diâmetro da ferramenta.", &[f.diametro, 2. * h.raio]));
+        }
+    }
+    let mut fundo = topo;
+    let mut aqui = [m.bloco.min[0], m.bloco.min[1]];
+    while !resta.is_empty() {
+        let i = (0..resta.len()).min_by(|a, b| geo::dist(resta[*a].centro, aqui).total_cmp(&geo::dist(resta[*b].centro, aqui))).unwrap_or(0);
+        let h = resta.swap_remove(i);
+        aqui = h.centro;
+        let z = match c.op.fundo {
+            Fundo::Profundidade(d) => topo - d - if ponta_alem { ponta } else { 0. },
+            Fundo::Automatico => {
+                let passante = h.fundo <= m.peca.min[2] + 0.01;
+                h.fundo - if passante { c.op.sobrepasse } else { 0. } - if passante || ponta_alem { ponta } else { 0. }
+            }
+        };
+        if z >= topo - 1e-6 {
+            continue;
+        }
+        fundo = fundo.min(z);
+        c.ir(h.centro, topo);
+        let ns = niveis(topo, z, bicada.filter(|q| *q > 0.).unwrap_or(f64::MAX));
+        for (k, n) in ns.iter().enumerate() {
+            if k > 0 {
+                // sai inteira para soltar o cavaco e volta até perto do fundo já furado
+                let fora = (topo + c.aprox).min(c.seguro);
+                c.pos[2] = fora;
+                c.movs.push(Mov::Rapido(c.pos));
+                c.pos[2] = (ns[k - 1] + 0.5).min(fora);
+                c.movs.push(Mov::Rapido(c.pos));
+            }
+            c.mergulhar(*n);
+        }
+        c.subir();
+    }
+    fundo
+}

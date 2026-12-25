@@ -4707,6 +4707,9 @@ pub struct Document {
     /// tangente). A lista de itens fica no próprio comando; aqui só o agrupamento.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub campos: Vec<crate::campo_dados::DadosCampo>,
+    /// B308: preparação e operações da bancada CAM; ausente = a peça nunca passou por ela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cam: Option<crate::cam::Cam>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -4775,6 +4778,7 @@ impl Document {
             medidas: vec![],
             soltos_do_gerador: vec![],
             campos: vec![],
+            cam: None,
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);

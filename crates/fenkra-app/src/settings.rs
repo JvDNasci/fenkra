@@ -75,10 +75,14 @@ pub enum Group {
     DesGerar,
     /// B506: propriedades gráficas da seleção (cor, transparência, linha, símbolo, material, textura)
     Propriedades,
+    // B308: bancada CAM, na ordem do trabalho
+    CamPreparo,
+    CamOperacoes,
+    CamSaida,
 }
 
 impl Group {
-    pub const ALL: [Group; 44] = [
+    pub const ALL: [Group; 47] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -123,6 +127,9 @@ impl Group {
         Group::Biblioteca,
         Group::DesGerar,
         Group::Propriedades,
+        Group::CamPreparo,
+        Group::CamOperacoes,
+        Group::CamSaida,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -198,6 +205,9 @@ impl Group {
             Group::AsmRecursos => tr("Recursos de montagem"),
             Group::Biblioteca => tr("Biblioteca"),
             Group::DesGerar => tr("Gerar cotas"),
+            Group::CamPreparo => tr("Preparação"),
+            Group::CamOperacoes => tr("Operações de corte"),
+            Group::CamSaida => tr("Simulação e G-code"),
         }
     }
 }
@@ -215,6 +225,8 @@ pub enum Bench {
     Desenho,
     /// modelagem orgânica por subdivisão
     FormaLivre,
+    /// usinagem 2.5D e corte 2D (B308)
+    Cam,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação

@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/fenkra-core",
     "crates/fenkra-malha",
+    "crates/fenkra-cam",
     "crates/fenkra-kernel",
     "crates/fenkra-3dm",
     "crates/fenkra-dxf",

@@ -31,6 +31,8 @@ pub struct Gravador {
     base: Option<serde_json::Value>,
     /// B185: caso de cota; o roteiro anima a lista de anotações em vez de um comando
     pmi: Option<Vec<fenkra_core::pmi::Pmi>>,
+    /// B308: caso da bancada CAM; o roteiro anima a etapa e o instante da simulação
+    cam: bool,
     captura: Arc<Mutex<Option<Arc<egui::ColorImage>>>>,
 }
 
@@ -65,7 +67,7 @@ impl Gravador {
             eprintln!("gravar: {}: {e}", pasta.display());
             std::process::exit(2);
         }
-        Some(Gravador { roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, captura: Default::default() })
+        Some(Gravador { cam: crate::cam_demo::caso(&r.caso).is_some(), roteiro: r, pasta, quadro: 0, fase: Fase::Janela(0), id: None, base: None, pmi: None, captura: Default::default() })
     }
 }
 
@@ -82,6 +84,12 @@ impl App {
                 g.base = serde_json::to_value(&lista).ok();
                 g.pmi = Some(lista);
             }
+            return;
+        }
+        // B308: caso da bancada CAM
+        if let Some(modo) = crate::cam_demo::caso(&g.roteiro.caso) {
+            crate::cam_demo::abrir(self, modo);
+            self.settings.animacoes = false;
             return;
         }
         let Some((doc, kind)) = casos::montar(&g.roteiro.caso) else {
@@ -103,7 +111,7 @@ impl App {
         ctx.request_repaint();
         let agora = ctx.input(|i| i.time);
         // câmera fixa do roteiro, sobre qualquer enquadramento automático
-        if g.id.is_some() {
+        if g.id.is_some() || g.cam {
             let [yaw, pitch, dist, x, y, z] = g.roteiro.camera;
             if let Some(vp) = self.viewport.as_mut() {
                 vp.camera.yaw = yaw.to_radians();
@@ -122,7 +130,10 @@ impl App {
             }
             Fase::Base => {
                 if self.result.is_some() && !self.calculando() {
-                    if let Some(lista) = g.pmi.take() {
+                    if g.cam {
+                        crate::cam_ui::calcular_agora(self, ctx);
+                        g.fase = Fase::Aplicar;
+                    } else if let Some(lista) = g.pmi.take() {
                         g.id = lista.first().map(|p| p.id);
                         self.open.doc.pmi = lista;
                         self.scene_dirty = true;
@@ -138,6 +149,12 @@ impl App {
                         self.request_recompute();
                         g.fase = Fase::Aplicar;
                     }
+                }
+            }
+            Fase::Aplicar if g.cam => {
+                let u = g.roteiro.animacoes.first().map_or(0., |a| Roteiro::valor(a, g.roteiro.tempo(g.quadro)));
+                if crate::cam_demo::quadro(self, &g.roteiro.caso, u) {
+                    g.fase = Fase::Assentar(agora);
                 }
             }
             Fase::Aplicar => {
@@ -201,7 +218,7 @@ impl App {
                 g.fase = Fase::Assentar(agora);
             }
             Fase::Assentar(desde) => {
-                if self.calculando() {
+                if self.calculando() || (g.cam && crate::cam_ui::com(|e| e.calculando())) {
                     g.fase = Fase::Assentar(agora);
                 } else if agora - desde >= ASSENTAR_S {
                     let slot = g.captura.clone();
@@ -286,6 +303,11 @@ mod testes {
                 let a: Vec<fenkra_core::pmi::Pmi> = serde_json::from_value(ini).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 let b: Vec<fenkra_core::pmi::Pmi> = serde_json::from_value(fim).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 assert_ne!(a, b, "{nome}: o roteiro não move nada");
+                continue;
+            }
+            // B308: a animação da bancada CAM move a etapa e o tempo da simulação
+            if crate::cam_demo::caso(&r.caso).is_some() {
+                assert_eq!(r.animacoes.first().map(|a| (a.de, a.ate)), Some((0., 1.)), "{nome}");
                 continue;
             }
             let (doc, kind) = casos::montar(&r.caso).unwrap_or_else(|| panic!("{nome}: caso {} desconhecido", r.caso));

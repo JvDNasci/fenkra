@@ -278,6 +278,22 @@ pub const AULAS: &[Aula] = &[
         p("Gere a montagem com um componente por membro.", "st_montagem", Comando("st_montagem")),
     ]),
     // ---- Desenho
+    a("cam_preparo", "Preparar a usinagem", "A máquina precisa saber o tamanho do bloco e de onde medir.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_preparo"), &[
+        p("Abra a Preparação e veja o bloco em volta da peça.", "cam_preparo", Comando("cam_preparo")),
+        p("Confira onde está o zero: é nele que você encosta a ferramenta na máquina.", "cam_preparo", Manual),
+    ]),
+    a("cam_operacoes", "Operações de corte", "Cada operação tira um pedaço do material com uma ferramenta.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_bolsao"), &[
+        p("Escolha o fundo do rebaixo e use Bolsão.", "cam_bolsao", Comando("cam_bolsao")),
+        p("Escolha a parede dos furos e use Furação.", "cam_furar", Comando("cam_furar")),
+    ]),
+    a("cam_simular", "Simular a usinagem", "Ver o corte na tela antes de cortar de verdade.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_simular"), &[
+        p("Abra a Simulação e aperte reproduzir.", "cam_simular", Comando("cam_simular")),
+        p("No fim, veja em cores o que sobrou e o que foi cortado demais.", "cam_simular", Manual),
+    ]),
+    a("cam_gcode", "Gravar o G-code", "O arquivo só sai quando não há erro grave.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_gcode"), &[
+        p("Abra o G-code, leia os avisos e grave o arquivo.", "cam_gcode", Comando("cam_gcode")),
+        p("Na máquina, rode primeiro sem material.", "cam_gcode", Manual),
+    ]),
     a("des_folha", "Folha e carimbo", "O desenho nasce numa folha com formato, escala e carimbo.", Desenho, Iniciante, None, None, &[
         p("Crie um desenho novo; ele nasce com uma folha.", "des_novo", Folhas(1)),
         p("Preencha o carimbo: título e desenhista.", "", Carimbo),
@@ -304,6 +320,7 @@ pub const TRILHAS: &[Trilha] = &[
     Trilha { id: "montagem", titulo: "Montagens", resumo: "Inserir, restringir, verificar e documentar.", nivel: Intermediario, aulas: &["mon_inserir", "mon_restringir", "mon_fixadores", "mon_verificar", "mon_documentar"] },
     Trilha { id: "chapa", titulo: "Chapa metálica", resumo: "Da chapa base à planificação e ao desenho de fabricação.", nivel: Intermediario, aulas: &["ch_base", "ch_abas", "ch_recortes", "ch_planificar", "ch_desenho"] },
     Trilha { id: "estrutural", titulo: "Estruturas soldadas", resumo: "Esqueleto, perfis, cantos, placas e lista de corte.", nivel: Intermediario, aulas: &["est_membros", "est_cantos", "est_placas", "est_corte"] },
+    Trilha { id: "usinagem", titulo: "Usinagem", resumo: "Bloco, operações, simulação e G-code.", nivel: Iniciante, aulas: &["cam_preparo", "cam_operacoes", "cam_simular", "cam_gcode"] },
     Trilha { id: "desenho", titulo: "Desenho técnico", resumo: "Folha, vistas, cotas e tabelas.", nivel: Intermediario, aulas: &["des_folha", "des_vistas", "des_cotas", "des_tabelas"] },
     Trilha { id: "peca_ao_desenho", titulo: "Da peça ao desenho", resumo: "Modele uma peça simples e entregue a folha pronta.", nivel: Intermediario, aulas: &["sol_esboco", "sol_volume", "des_folha", "des_vistas", "des_cotas"] },
 ];
@@ -333,6 +350,7 @@ pub fn trilha_da_bancada(b: Bench) -> &'static Trilha {
         Bench::Solidos => "solidos",
         Bench::Superficies => "superficies",
         Bench::FormaLivre => "forma_livre",
+        Bench::Cam => "usinagem",
         Bench::Montagem => "montagem",
         Bench::Chapa => "chapa",
         Bench::Estrutural => "estrutural",
@@ -651,7 +669,7 @@ mod testes {
 
     #[test]
     fn toda_bancada_tem_trilha_com_aulas_da_propria_bancada() {
-        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho, Bench::Cam] {
             let t = trilha_da_bancada(b);
             assert!(!t.aulas.is_empty());
             assert_eq!(aulas_da_trilha(t).len(), aulas_da_bancada(b).len(), "{b:?}");

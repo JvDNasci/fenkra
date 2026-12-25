@@ -202,6 +202,7 @@ impl Contexto {
             Bench::Chapa => "chapa",
             Bench::Estrutural => "estrutural",
             Bench::FormaLivre => "forma_livre",
+            Bench::Cam => "cam",
             Bench::Desenho => "desenho",
         };
         let m = match self.modo {
@@ -599,7 +600,7 @@ mod testes {
         let (mf, ma) = (ic(Bench::Montagem, Modo::Montagem, Selecao::Face), ic(Bench::Montagem, Modo::Montagem, Selecao::Aresta));
         assert!(mf.contains(&"rest_contato".to_string()) && !ma.contains(&"rest_contato".to_string()));
         // sem conteúdo específico, a roda cai no geral, nunca vazia nem maior que uma página
-        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho, Bench::FormaLivre] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho, Bench::FormaLivre, Bench::Cam] {
             for m in [Modo::Peca, Modo::Sketch, Modo::Montagem, Modo::Desenho] {
                 for s in [Selecao::Nada, Selecao::Face, Selecao::Aresta, Selecao::Vertice, Selecao::Superficie, Selecao::Outra] {
                     let v = ic(b, m, s);

@@ -19,7 +19,7 @@ pub const FOLHA: &str = "Folha da placa";
 
 /// Peças de exemplo só do curso: nome, bancada em que abrem e o documento.
 pub fn pecas() -> Vec<(&'static str, Bench, Document)> {
-    vec![("Forma suave", Bench::FormaLivre, forma_suave()), ("Superfícies de exemplo", Bench::Superficies, superficies())]
+    vec![("Forma suave", Bench::FormaLivre, forma_suave()), ("Superfícies de exemplo", Bench::Superficies, superficies()), (crate::cam_demo::NOME, Bench::Cam, crate::cam_demo::placa())]
 }
 
 /// Exemplos compostos (montagem e desenho): nome e bancada.

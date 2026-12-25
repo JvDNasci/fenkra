@@ -98,6 +98,16 @@ pub const MAPAS: &[Mapa] = &[
         ],
     },
     Mapa {
+        bancada: Bench::Cam,
+        resumo: "Da peça pronta ao programa da máquina, conferido na simulação.",
+        etapas: &[
+            e("cam_preparo", "Dizer de que lado a ferramenta entra, o tamanho do bloco, o zero e a máquina.", &["cam_preparo"]),
+            e("cam_operacoes", "Escolher faces e furos e criar o que a ferramenta faz em cada um.", &["cam_facear", "cam_contorno", "cam_bolsao", "cam_furar", "cam_corte2d"]),
+            e("cam_simular", "Ver a ferramenta tirar o material e comparar o que sobrou com a peça.", &["cam_simular"]),
+            e("cam_gcode", "Conferir os avisos e gravar o arquivo que a máquina lê.", &["cam_gcode"]),
+        ],
+    },
+    Mapa {
         bancada: Bench::Desenho,
         resumo: "Da folha em branco ao desenho exportado, com vistas ligadas ao modelo.",
         etapas: &[
@@ -134,6 +144,7 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
         Bench::Solidos => "Modelagem Sólida",
         Bench::Superficies => "Superfícies",
         Bench::FormaLivre => "Forma livre",
+        Bench::Cam => "Usinagem",
         Bench::Montagem => "Montagem",
         Bench::Chapa => "Chapa metálica",
         Bench::Estrutural => "Estrutural",
@@ -141,7 +152,7 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
     }
 }
 
-pub const BANCADAS: [Bench; 7] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Desenho];
+pub const BANCADAS: [Bench; 8] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Cam, Bench::Desenho];
 
 #[cfg(test)]
 mod testes {

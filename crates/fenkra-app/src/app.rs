@@ -61,6 +61,7 @@ mod lote;
 mod plm;
 pub(crate) use plm::medidas_do_resultado;
 mod visualizador_plm;
+pub(crate) use visualizador_plm::abrir_no_sistema;
 mod arvore_produto_ui;
 mod liberacao_ui;
 mod polir;
@@ -1061,6 +1062,10 @@ impl App {
                 app.started = true;
             }
         }
+        // desenvolvimento: FENKRA_DEMO_CAM=<preparo|operacoes|simular|erro|comparar|gcode|laser> abre a bancada CAM
+        if let Ok(modo) = std::env::var("FENKRA_DEMO_CAM") {
+            crate::cam_demo::abrir(&mut app, &modo);
+        }
         // desenvolvimento: FENKRA_DEMO_IMPRESSAO=1 abre o preparo de impressão com a peça aberta
         if std::env::var("FENKRA_DEMO_IMPRESSAO").is_ok() {
             app.abrir_impressao();
@@ -1360,6 +1365,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         self.hist.registrar(antes, &depois);
         self.open.modified = true;
         self.request_recompute();
+    }
+
+    /// Registra no desfazer uma mudança que não mexe na geometria (dados da bancada CAM): sem recálculo.
+    pub fn push_undo_sem_recalculo(&mut self, antes: Document) {
+        let depois = self.open.doc.clone();
+        self.hist.registrar(antes, &depois);
+        self.open.modified = true;
     }
 
     /// Câmera atual (para estados de exibição e animações).
@@ -3026,6 +3038,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         return;
                     }
                 }
+            }
+            Cmd::Cam(a) => {
+                crate::cam_ui::acionar(self, a);
+                return;
             }
             Cmd::Impressao => {
                 self.abrir_impressao();
@@ -8550,6 +8566,8 @@ pub enum Cmd {
     BoundaryFill,
     /// painel de preparo de impressão
     Impressao,
+    /// bancada CAM (B308)
+    Cam(crate::cam_ui::AcaoCam),
     /// comando sobre o corpo de malha
     Malha(crate::malha_ui::AcaoMalha),
     MeshImport,
@@ -9445,6 +9463,7 @@ impl eframe::App for App {
         self.painel_exportar(ctx, area);
         self.painel_visualizacao(ctx, area);
         self.painel_impressao(ctx, area);
+        crate::cam_ui::painel(self, ctx, area);
         self.painel_lote(ctx, area);
         crate::pmi_baloes_ui::janela(self, ctx, area);
         if let Some(id) = ctx.data(|m| m.get_temp::<Id>(egui::Id::unique("fenkra_props"))) {
@@ -9729,6 +9748,9 @@ impl eframe::App for App {
                     crate::previa::reter_ultima(&mut sess.ultima_valida, &mut s, r.status.get(&sess.id));
                 }
                 crate::impressao_ui::na_cena(self.impressao.as_ref(), &mut s);
+                if asm_view.is_none() {
+                    crate::cam_cena::na_cena(&ctx.global_style().visuals, &mut s);
+                }
                 crate::asm_ui::contexto_na_cena(self.asm.as_ref(), &mut s);
                 crate::asm_cmd::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                 crate::asm_interf::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);

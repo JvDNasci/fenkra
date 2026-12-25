@@ -173,6 +173,7 @@ fn tool(t: Tool) -> Item {
 
 pub fn entries(g: Group) -> Vec<Entry> {
     use crate::app::Cmd as C;
+    use crate::cam_ui::AcaoCam as A;
     use Act::*;
     use Entry::{Family, One};
     match g {
@@ -567,6 +568,19 @@ pub fn entries(g: Group) -> Vec<Entry> {
             ]),
             One(it("hib_costurar", "Costurar", "Costurar superfície no corpo", "Acrescenta o volume entre a superfície e o corpo, ou remove o lado escolhido.", Cmd(C::SewSurface))),
             One(it("hib_preencher", "Preencher", "Preencher fronteiras", "Sólido dos volumes fechados por superfícies, faces e planos; escolha as células que ficam de fora.", Cmd(C::BoundaryFill))),
+        ],
+        // B308: na ordem do trabalho: preparar, cortar, simular, gravar
+        Group::CamPreparo => vec![One(it("cam_preparo", "Preparação", "Preparar a usinagem", "Mostra o bloco bruto em volta da peça. Escolha de que lado a ferramenta entra, a sobra do bloco, o zero e a máquina.", Cmd(C::Cam(A::Preparo))))],
+        Group::CamOperacoes => vec![
+            One(it("cam_facear", "Faceamento", "Facear o topo", "Alisa o topo do bloco em faixas, até a altura da peça. Costuma ser a primeira operação.", Cmd(C::Cam(A::Facear)))),
+            One(it("cam_contorno", "Contorno", "Contornar a peça", "Segue a borda da face escolhida com a fresa ao lado da linha: por fora na peça, por dentro nos recortes.", Cmd(C::Cam(A::Contorno)))),
+            One(it("cam_bolsao", "Bolsão", "Esvaziar um bolsão", "Tira todo o material acima da face escolhida, sem tocar nas paredes nem nas ilhas.", Cmd(C::Cam(A::Bolsao)))),
+            One(it("cam_furar", "Furação", "Furar com broca", "Fura no centro das paredes cilíndricas escolhidas, de uma vez ou subindo para quebrar o cavaco.", Cmd(C::Cam(A::Furar)))),
+            One(it("cam_corte2d", "Corte 2D", "Cortar com laser ou plasma", "Corta o contorno e os furos da face escolhida, com desconto da largura do corte. Pede uma máquina de laser ou plasma.", Cmd(C::Cam(A::Corte2d)))),
+        ],
+        Group::CamSaida => vec![
+            One(it("cam_simular", "Simular", "Simular a usinagem", "Mostra a ferramenta tirando o material passo a passo, marca as batidas e compara o resultado com a peça.", Cmd(C::Cam(A::Simular)))),
+            One(it("cam_gcode", "G-code", "Conferir e gravar o G-code", "Lista os erros e avisos por operação e grava o arquivo da máquina quando não há erro grave.", Cmd(C::Cam(A::Gcode)))),
         ],
         Group::Malha => vec![
             Family("hib_malha", vec![
