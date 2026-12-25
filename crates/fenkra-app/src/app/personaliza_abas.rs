@@ -70,7 +70,7 @@ impl App {
         }
         // o ícone segue o tamanho das Configurações, dentro do que cabe na barra
         let lado = (self.settings.icon_size * 0.6).clamp(16., 22.).round();
-        let fonte = egui::FontId::proportional(12.);
+        let fonte = crate::theme::fonte_de_titulo(ui, 12.);
         let largura_texto = |ui: &egui::Ui, s: &str| ui.painter().layout_no_wrap(s.to_string(), fonte.clone(), Color32::WHITE).size().x.ceil();
         let maior = self.settings.abas_todas().iter().map(|id| largura_texto(ui, &icone_e_nome(&self.settings, id).1)).fold(0., f32::max);
         let caixa = match modo {

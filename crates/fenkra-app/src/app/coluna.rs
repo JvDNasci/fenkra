@@ -289,7 +289,7 @@ impl App {
                 flutuar = true;
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(RichText::new(titulo).strong()).truncate().selectable(false));
+                crate::theme::titulo_de_painel(ui, titulo, egui::TextStyle::Body);
             });
         });
         let mut janela = false;

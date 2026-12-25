@@ -31,7 +31,7 @@ pub fn principal(destaque: [u8; 3]) -> ([u8; 3], [u8; 3]) {
 
 /// O botão preenchido da ação principal.
 pub fn botao_principal(ui: &mut egui::Ui, texto: String, largura: f32) -> egui::Response {
-    let d = crate::theme::accent(ui.visuals());
+    let d = crate::theme::cor_principal(ui.visuals());
     let (f, t) = principal([d.r(), d.g(), d.b()]);
     let cor = crate::theme::cor_de;
     ui.add(egui::Button::new(RichText::new(texto).strong().color(cor(t))).fill(cor(f)).min_size(egui::vec2(largura, 28.)))
@@ -82,7 +82,7 @@ mod testes {
     #[test]
     fn botao_principal_le_em_todos_os_temas() {
         for t in crate::theme::builtin() {
-            let (f, x) = principal(t.accent);
+            let (f, x) = principal(t.principal.unwrap_or(t.accent));
             assert!(crate::estilo::contraste(f, x) >= 4.5, "{}", t.name);
         }
     }
