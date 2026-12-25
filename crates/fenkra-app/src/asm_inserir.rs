@@ -269,7 +269,7 @@ pub fn colocar_copia(st: &mut crate::asm_ui::AsmState, est: &mut Estado, origem:
 /// Devolve `false` quando o comando acabou.
 fn encerrar_mao(projeto: Option<&fenkra_project::Project>, st: &mut crate::asm_ui::AsmState, est: &mut Estado) -> Result<bool, String> {
     est.mao = None;
-    while !est.fila.is_empty() {
+    if !est.fila.is_empty() {
         let f = est.fila.remove(0);
         crate::asm_inserir_projeto::pegar_ou_avisar(projeto, st, est, &f)?;
         return Ok(true);

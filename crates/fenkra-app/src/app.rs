@@ -1888,7 +1888,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let sz = 150. * (0.85 + 0.15 * appear);
             let img = egui::Image::new(egui::include_image!("../../../assets/app/fenix-256.png")).corner_radius(26.).tint(Color32::WHITE.gamma_multiply(appear * fade));
             img.paint_at(ui, Rect::from_center_size(c, egui::vec2(sz, sz)));
-            wordmark(&painter, c + egui::vec2(0., 160.), 34., tx.gamma_multiply(255. / 255. * fade), accent.gamma_multiply(fade));
+            wordmark(&painter, c + egui::vec2(0., 160.), 34., tx.gamma_multiply(fade), accent.gamma_multiply(fade));
             painter.text(c + egui::vec2(0., 192.), egui::Align2::CENTER_CENTER, tr(BRAND_TAGLINE), egui::FontId::proportional(13.5), tx.gamma_multiply(160. / 255. * fade));
             let bar = Rect::from_center_size(c + egui::vec2(0., 226.), egui::vec2(340., 5.));
             painter.rect_filled(bar, 3., tx.gamma_multiply(28. / 255. * fade));

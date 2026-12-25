@@ -57,8 +57,11 @@ fn main() {
 /// Copia as DLLs do OCCT e dependências para a pasta do executável.
 fn copy_dlls(bin: &Path) {
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
-    // OUT_DIR = target/<perfil>/build/<crate>/out
-    let Some(target) = out.ancestors().nth(3) else { return };
+    // OUT_DIR = target/<perfil>/build/<crate>/out; no cargo 1.100, target/<perfil>/build/<crate>/<hash>/out
+    let Some(target) = out.ancestors().find(|p| p.file_name().is_some_and(|n| n == "build")).and_then(Path::parent) else { return };
+    // o cargo põe no PATH de `cargo test` e `cargo run` as pastas de ligação que ficam dentro do target:
+    // o executável de teste acha as DLLs mesmo quando não está ao lado delas
+    println!("cargo:rustc-link-search=native={}", target.display());
     for dir in [target.to_path_buf(), target.join("deps")] {
         for e in std::fs::read_dir(bin).into_iter().flatten().flatten() {
             let p = e.path();
