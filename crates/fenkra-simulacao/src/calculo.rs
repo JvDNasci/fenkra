@@ -409,7 +409,8 @@ impl Resolvedor for Interno {
         let chave = |c: usize| g.dim(c).map(|v| (v / tam * 1e9).round() as i64);
         let mut cheias: HashMap<[i64; 3], Vec<f64>> = HashMap::new();
         for el in &mt.elems {
-            if g.celulas[el.celula] == Celula::Cheia {
+            // grade com trechos finos tem muitos tamanhos: guarda só os primeiros, 28 KB cada
+            if g.celulas[el.celula] == Celula::Cheia && cheias.len() < 1000 {
                 cheias.entry(chave(el.celula)).or_insert_with(|| rigidez(g.dim(el.celula), &volume_de(el.celula), lambda, mu));
             }
         }
@@ -426,7 +427,7 @@ impl Resolvedor for Interno {
             let ks = em_paralelo(ids, |i| {
                 let el = &mt.elems[*i as usize];
                 let mut k = match g.celulas[el.celula] {
-                    Celula::Cheia => cheias[&chave(el.celula)].clone(),
+                    Celula::Cheia if cheias.contains_key(&chave(el.celula)) => cheias[&chave(el.celula)].clone(),
                     _ => rigidez(g.dim(el.celula), &volume_de(el.celula), lambda, mu),
                 };
                 if let Some(pts) = mola.get(i) {
@@ -543,8 +544,8 @@ fn termos(d: V3) -> [f64; 10] {
 /// hexaedro de 20 nós é mais certo). Lida direto na borda, a derivada do elemento oscila, mais ainda na
 /// célula cortada, e o pico de tensão pula de um tamanho de elemento para outro.
 fn ajustar_tensao(g: &Grade, mt: &Montado, x: &[V3], els: &[u32], (lambda, mu): (f64, f64)) -> HashMap<u32, [[f64; 6]; 10]> {
-    let largura: f64 = std::env::var("SIM_L").ok().and_then(|v| v.parse().ok()).unwrap_or(1.);
-    let freio: f64 = std::env::var("SIM_R").ok().and_then(|v| v.parse().ok()).unwrap_or(1e-3);
+    // freio dos termos quadráticos: só decide onde faltam amostras; onde elas sobram, pesa um milésimo
+    let freio = 1e-3;
     let fracao = |c: usize| match g.celulas[c] {
         Celula::Fora => 0.,
         Celula::Cheia => 1.,
@@ -601,7 +602,7 @@ fn ajustar_tensao(g: &Grade, mt: &Montado, x: &[V3], els: &[u32], (lambda, mu): 
             }
             for (p, s) in &amostras[usados.binary_search(o).expect("elemento amostrado")] {
                 let q = [0, 1, 2].map(|k| (p[k] - c[k]) / d[k]);
-                let w = f * (-dot(q, q) / (largura * largura)).exp();
+                let w = f * (-dot(q, q)).exp();
                 let t = termos(q);
                 soma += w;
                 for (l, tl) in a.iter_mut().zip(t) {

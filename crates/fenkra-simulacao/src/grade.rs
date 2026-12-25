@@ -137,7 +137,67 @@ pub struct Grade {
 /// Maior grade aceita (células, contando as vazias).
 const MAX_CELULAS: usize = 6_000_000;
 
-fn linhas_do_eixo(pos: &[V3], m: &MalhaFechada, k: usize, h: f64, diag: f64) -> Vec<f64> {
+/// Trecho de um eixo onde a grade fica mais fina: começo, fim e lado.
+type Trecho = (f64, f64, f64);
+
+/// Furo e canto arredondado por dentro concentram tensão num trecho da ordem do raio, e elemento do
+/// tamanho do raio não enxerga isso. Para cada face curva côncava, o lado cai até um terço de `h` (parando
+/// em um oitavo do raio) nos eixos em que ela se curva. O lado local acompanha `h`, então refinar a peça
+/// refina o furo junto e a comparação entre tamanhos continua valendo.
+fn trechos_finos(pos: &[V3], m: &MalhaFechada, h: f64) -> [Vec<Trecho>; 3] {
+    #[derive(Clone, Copy)]
+    struct Curva {
+        raio: f64,
+        lo: V3,
+        hi: V3,
+        nmax: V3,
+    }
+    let mut lados: HashMap<(u32, u32), usize> = HashMap::new();
+    let mut faces: HashMap<u32, Curva> = HashMap::new();
+    for (i, t) in m.tri.iter().enumerate() {
+        for e in 0..3 {
+            let (a, b) = (t[e], t[(e + 1) % 3]);
+            let Some(j) = lados.insert((a.min(b), a.max(b)), i) else { continue };
+            if m.face[i] != m.face[j] {
+                continue;
+            }
+            let p = [t, &m.tri[j]].map(|t| t.map(|v| pos[v as usize]));
+            let n = p.map(|p| unit(area_vet(&p)));
+            let giro = norma(cruz(n[0], n[1])).atan2(dot(n[0], n[1]));
+            // distância entre os centros medida atravessando a aresta comum
+            let c = p.map(|p| [0, 1, 2].map(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.));
+            let dir = unit(sub(pos[b as usize], pos[a as usize]));
+            let v = sub(c[0], c[1]);
+            let ao_longo = dot(v, dir);
+            let passo = norma([0, 1, 2].map(|k| v[k] - ao_longo * dir[k]));
+            // côncava: as normais se fecham uma para a outra
+            if giro < 0.02 || giro > 1. || dot(sub(n[0], n[1]), v) >= 0. {
+                continue;
+            }
+            // os centros ficam a um terço ou dois terços da corda da faceta; 1,5 leva à corda inteira
+            let raio = 1.5 * passo / giro;
+            let f = faces.entry(m.face[i]).or_insert(Curva { raio, lo: p[0][0], hi: p[0][0], nmax: [0.; 3] });
+            f.raio = f.raio.min(raio);
+            for k in 0..3 {
+                for q in p.iter().flatten() {
+                    f.lo[k] = f.lo[k].min(q[k]);
+                    f.hi[k] = f.hi[k].max(q[k]);
+                }
+                f.nmax[k] = f.nmax[k].max(n[0][k].abs()).max(n[1][k].abs());
+            }
+        }
+    }
+    [0, 1, 2].map(|k| {
+        faces
+            .values()
+            .filter(|c| c.nmax[k] > 0.3)
+            .map(|c| (c.lo[k] - c.raio / 2., c.hi[k] + c.raio / 2., h.min((h / 3.).max(c.raio / 8.))))
+            .filter(|t| t.2 < 0.95 * h)
+            .collect()
+    })
+}
+
+fn linhas_do_eixo(pos: &[V3], m: &MalhaFechada, k: usize, h: f64, diag: f64, finos: &[Trecho]) -> Vec<f64> {
     let tol = diag * 1e-5;
     let mut planas: Vec<(f64, f64)> = vec![];
     let mut total = 0.;
@@ -171,11 +231,27 @@ fn linhas_do_eixo(pos: &[V3], m: &MalhaFechada, k: usize, h: f64, diag: f64) -> 
         }
     }
     c.sort_by(f64::total_cmp);
+    // lado pedido em cada ponto: o do trecho fino, crescendo 0,4 por unidade de distância até `h`
+    let lado = |x: f64| finos.iter().fold(h, |s, t| s.min(t.2 + 0.4 * (t.0 - x).max(x - t.1).max(0.)));
     let mut l = vec![c[0]];
     for w in c.windows(2) {
-        let n = (((w[1] - w[0]) / h - 1e-6).ceil() as usize).clamp(1, 1_000_000);
+        // quantos lados cabem até cada ponto; as linhas ficam em frações iguais dessa contagem
+        let m = if finos.is_empty() { 1 } else { 2000 };
+        let mut soma = vec![0.];
+        for i in 0..m {
+            let x = w[0] + (w[1] - w[0]) * (i as f64 + 0.5) / m as f64;
+            soma.push(soma[i] + (w[1] - w[0]) / m as f64 / lado(x));
+        }
+        let n = ((soma[m] - 1e-6).ceil() as usize).clamp(1, 1_000_000);
         for i in 1..=n {
-            l.push(if i == n { w[1] } else { w[0] + (w[1] - w[0]) * i as f64 / n as f64 });
+            if i == n {
+                l.push(w[1]);
+                break;
+            }
+            let alvo = soma[m] * i as f64 / n as f64;
+            let j = soma.partition_point(|s| *s <= alvo).clamp(1, m);
+            let f = (alvo - soma[j - 1]) / (soma[j] - soma[j - 1]);
+            l.push(w[0] + (w[1] - w[0]) * (j as f64 - 1. + f) / m as f64);
         }
     }
     l
@@ -250,7 +326,8 @@ impl Grade {
         let mut pos: Vec<V3> = m.pos.iter().map(|p| rot.ida(*p)).collect();
         let (lo, hi) = caixa(&pos);
         let diag = norma(sub(hi, lo));
-        let linhas = [0, 1, 2].map(|k| linhas_do_eixo(&pos, m, k, h, diag));
+        let finos = trechos_finos(&pos, m, h);
+        let linhas = [0, 1, 2].map(|k| linhas_do_eixo(&pos, m, k, h, diag, &finos[k]));
         let total = linhas.iter().map(|l| l.len() - 1).fold(1usize, |a, b| a.saturating_mul(b));
         if total > MAX_CELULAS {
             return Err(ErroSim::MalhaGrande { nos: total, maximo: MAX_CELULAS });

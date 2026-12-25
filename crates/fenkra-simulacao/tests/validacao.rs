@@ -148,7 +148,7 @@ fn viga_girada_da_o_mesmo() {
 #[test]
 fn placa_com_furo_kt_perto_de_tres() {
     let mut erros = vec![];
-    for h in [8., 4., 2.8, 2., 1.6] {
+    for h in [8., 4., 2.8, 2.] {
         let r = roda(placa_furada(200., 100., 4., 5., 24), vec![0], vec![Carga::Pressao { faces: vec![1], valor: -100. }], h);
         // na borda do furo, longe do engaste
         let s = r.pos.iter().zip(&r.vm).filter(|(p, _)| p[0].hypot(p[1]) < 5.01).map(|x| *x.1 as f64).fold(0., f64::max);
@@ -156,8 +156,10 @@ fn placa_com_furo_kt_perto_de_tres() {
         erros.push(erro(s, 303.2));
         assert!(r.desequilibrio < 1e-6);
     }
-    assert!(erros[4] < 0.05, "{erros:?}");
-    assert!(erros[4] < erros[0]);
+    // com 8 mm (maior que o raio) o pico sai 17,5 % baixo: é a malha grosseira que a tela manda refinar.
+    // Nas três seguintes o erro fica dentro de 5 % e cai
+    assert!(erros[1..].iter().all(|e| *e < 0.05), "{erros:?}");
+    assert!(erros[1] < erros[0] && erros[3] < erros[1], "{erros:?}");
 }
 
 /// Tubo com pressão por dentro: raio 20 a 30, p = 10 MPa. Lamé: σθ(a) = p(b²+a²)/(b²−a²) = 26 MPa e

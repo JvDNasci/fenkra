@@ -20,17 +20,35 @@ favor da falsa segurança.
    célula cortada pela superfície integra só no material de dentro.
 3. **Célula com pouco material** não vota sozinha: os nós que só ela usa seguem o polinômio da vizinha boa
    (agregação). Sem isso, uma lasca de material deixa a conta mal condicionada.
-4. **Fixação por molas rígidas na superfície**, não em nós, porque a grade não tem nós na face. A reação é a
+   Em furo e canto arredondado por dentro a grade afina sozinha: até um terço do elemento, parando em um
+   oitavo do raio.
+4. **Tensão ajustada**: na superfície, um polinômio do segundo grau por mínimos quadrados sobre os pontos de
+   Gauss dos elementos vizinhos. Lida direto no elemento, a tensão oscila na célula cortada. Antes destas
+   duas mudanças a placa com furo não convergia (Kt de 2,92 a 3,42 conforme o elemento).
+5. **Fixação por molas rígidas na superfície**, não em nós, porque a grade não tem nós na face. A reação é a
    força dessas molas, e a soma dela contra a das cargas é conferida em força e em momento.
-5. **Solução** por gradiente conjugado em blocos de 3, com correção grossa de corpo rígido, em vários fios da
+6. **Solução** por gradiente conjugado em blocos de 3, com correção grossa de corpo rígido, em vários fios da
    biblioteca padrão (`rayon` não está no projeto). Roda fora do fio da interface e se cancela.
-6. **Documento**: `Document::estudos`, fora do arquivo quando vazio. Face pela referência estável (ADR 0010);
+7. **Documento**: `Document::estudos`, fora do arquivo quando vazio. Face pela referência estável (ADR 0010);
    chave que não resolve é face perdida e impede o cálculo. O resultado não vai no arquivo e vale só para a
    identidade do modelo (medidas exatas do B-rep, material, faces e cargas).
 
 ## Precisão medida
 
-@@TABELA@@
+Aço, E = 200 GPa, ν = 0,3. Erro contra a conta à mão, do elemento maior para o menor:
+
+| Caso | Referência | Elemento (mm) | Erro |
+|---|---|---|---|
+| Barra tracionada, alongamento | 0,0500 mm | 10 / 5 / 2,5 | −0,46 / −0,35 / −0,31 % |
+| Viga engastada, flecha | 2,0156 mm | 20 / 10 / 5 / 3,4 | −1,69 / −0,80 / −0,56 / −0,51 % |
+| Viga engastada, tensão no meio do vão | 150 MPa | 10 / 5 / 3,4 | menor que 0,01 % |
+| Placa com furo Ø10, pico na borda | 303,2 MPa (Kt 3,03) | 8 / 4 / 2,8 / 2 | −17,5 / −4,2 / −0,7 / +0,9 % |
+| Tubo com pressão, média na parede interna | 32,19 MPa | 8 / 5 / 3,5 | +0,13 / +0,19 / +0,22 % |
+| Peso próprio, alongamento | 1,9245e-4 mm | 25 | −0,36 % |
+
+As reações fecham com as cargas em força e momento com diferença relativa abaixo de 1e-9. No tubo, ponto a
+ponto, a tensão na parede interna varia de 31,8 a 32,8 MPa. Elemento maior que o raio do furo dá pico
+**abaixo** do real (−17,5 %), contra a segurança: por isso a tela pede para refinar até a tensão parar de mudar.
 
 Os testes estão em `crates/fenkra-simulacao/tests/validacao.rs`, com a conta à mão no comentário.
 

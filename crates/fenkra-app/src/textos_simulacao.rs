@@ -61,7 +61,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("elastômero, não é linear", "elastomer, not linear"),
     ("muda com a direção da fibra", "changes with the grain direction"),
     ("típico, peça injetada", "typical, molded part"),
-    ("típico, seco; úmido resiste menos", "typical, dry; weaker when moist"),
+    ("não conferido em duas fontes", "not checked against two sources"),
     // ---- condições
     ("Onde está presa", "Where it is held"),
     ("O que empurra", "What pushes"),
