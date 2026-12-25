@@ -203,3 +203,75 @@ fn revolucao_usa_so_a_regiao_escolhida() {
     let v = volume(&d, id);
     assert!((v - esperado).abs() < 1e-3, "{v} != {esperado}");
 }
+
+/// Corta o canto (0, 0) do retângulo em 5 por 5, com uma linha nova entre as duas do canto.
+fn corta_o_canto(d: &mut Document, sk: Id) {
+    let ids = [d.alloc(), d.alloc(), d.alloc()];
+    let FeatureKind::Sketch(s) = &mut d.feature_mut(sk).unwrap().kind else { panic!("sketch") };
+    let mut livres = ids.into_iter();
+    let mut al = || livres.next().unwrap();
+    let (x, y) = (s.data.add_point(&mut al, 5., 0.), s.data.add_point(&mut al, 0., 5.));
+    let origem = s.data.points[0].id;
+    for c in &mut s.data.curves {
+        if let fenkra_core::sketch::Curve::Line { a, b } = &mut c.geom {
+            // o retângulo dá a volta: a primeira linha sai do canto e a última chega nele
+            if *a == origem {
+                *a = x;
+            } else if *b == origem {
+                *b = y;
+            }
+        }
+    }
+    s.data.add_curve(&mut al, fenkra_core::sketch::Curve::Line { a: y, b: x }, false);
+}
+
+#[test]
+fn b493_a_escolha_sobrevive_ao_canto_cortado() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("canto");
+    let sk = esboco(&mut d, ([40., 20.], 10.));
+    let id = d.add_feature(extrusao(sk, vec![]));
+    let lista = regioes_de(&recompute(&d), sk);
+    let resto = lista.iter().find(|(a, _)| (a - (800. - QUARTO)).abs() < 0.2).unwrap().1.clone();
+    d.feature_mut(id).unwrap().kind = extrusao(sk, vec![resto]);
+    corta_o_canto(&mut d, sk);
+    // o resto do retângulo perde o triângulo de 5 por 5: (800 − 78,5398 − 12,5) × 10
+    let v = volume(&d, id);
+    assert!((v - (800. - QUARTO - 12.5) * 10.).abs() < 1e-3, "{v}");
+}
+
+#[test]
+fn b493_apagar_o_circulo_nao_troca_a_intersecao_pelo_retangulo() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("apagado");
+    let sk = esboco(&mut d, ([40., 20.], 10.));
+    let id = d.add_feature(extrusao(sk, vec![]));
+    let lista = regioes_de(&recompute(&d), sk);
+    let comum = lista.iter().find(|(a, _)| (a - QUARTO).abs() < 0.2).unwrap().1.clone();
+    d.feature_mut(id).unwrap().kind = extrusao(sk, vec![comum]);
+    if let FeatureKind::Sketch(s) = &mut d.feature_mut(sk).unwrap().kind {
+        let k = s.data.curves.iter().find(|c| matches!(c.geom, fenkra_core::sketch::Curve::Circle { .. })).unwrap().id;
+        s.data.remove_curve(k);
+    }
+    assert!(matches!(&recompute(&d).status[&id], Status::Error(m) if m.contains("não existe mais")));
+}
+
+#[test]
+fn b493_salvar_e_abrir_guarda_a_escolha() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("salvo");
+    let sk = esboco(&mut d, ([40., 20.], 10.));
+    let id = d.add_feature(extrusao(sk, vec![]));
+    let lista = regioes_de(&recompute(&d), sk);
+    let comum = lista.iter().find(|(a, _)| (a - QUARTO).abs() < 0.2).unwrap().1.clone();
+    d.feature_mut(id).unwrap().kind = extrusao(sk, vec![comum]);
+    let volta = Document::from_json(&d.to_json()).unwrap();
+    let v = volume(&volta, id);
+    assert!((v - QUARTO * 10.).abs() < 1e-3, "{v}");
+}
