@@ -4,15 +4,15 @@ Consolidado do [design review](../contextos/design-review.md), dos [contextos](.
 Versão visual (kanban + comparador): [painel.html](painel.html), gerada por `scripts/benchmark/pagina.py`.
 Gerado por `scripts/benchmark/backlog.py`; o estado de cada item é atualizado aqui a cada entrega.
 
-**Estimativa total:** ≈ 139.2 M tokens (≈ 464 mil linhas de código, pela média das últimas versões).
+**Estimativa total:** ≈ 139.4 M tokens (≈ 465 mil linhas de código, pela média das últimas versões).
 
 | Onda | Versão | Itens | Tokens | % |
 |---|---|---|---|---|
-| Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes) | `0.1.0-alpha.28 a .30` | 36 | ≈ 7180 k | 5.2% |
+| Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes) | `0.1.0-alpha.28 a .30` | 36 | ≈ 7180 k | 5.1% |
 | Onda 1 — bugs do design review | `0.1.0-alpha.31` | 58 | ≈ 11610 k | 8.3% |
 | Onda 2 — filosofia base + VPM local | `0.1.0-alpha.32` | 156 | ≈ 32350 k | 23.2% |
 | Onda 3 — módulos novos e lacunas do benchmark | `0.1.0-alpha.33+` | 125 | ≈ 24700 k | 17.7% |
-| Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…) | `0.2.x` | 218 | ≈ 61830 k | 44.4% |
+| Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…) | `0.2.x` | 219 | ≈ 62090 k | 44.5% |
 
 Prioridade: **P0** quebra o uso · **P1** importante · **P2** desejável · **P3** futuro.
 Teste: **Auto** = `cargo test` com documento montado em código · **Visual** = captura do app com `FENKRA_DEMO_*` · **Manual** = usuário.
@@ -468,6 +468,7 @@ Teste: **Auto** = `cargo test` com documento montado em código · **Visual** = 
 | B583 | P0 | **Motor: booleana em vários fios e cópias sobrepostas** — Booleana do OpenCASCADE em vários fios, com resultado idêntico, e composto de sólidos sobrepostos tratado como uma ferramenta por sólido (antes o corte não removia nada e saía válido). ADR 0110. Medido: cascas de spline de 34,8 s para 5,8 s; nervura em asa enflechada de 465 s para 209 s. | USR-CHECK |  | 120 k | 0.1% | Auto | em andamento |
 | B584 | P0 | **CLI: projeto e detalhamento completos** — Teste do usuário em 25/12 na alpha.43: pelo CLI há membro, placa, lista de corte, biblioteca e lista de peças, mas não há solda, desenho 2D nem exportação além de STEP. Entregar solda na árvore com lista, folha com vistas, cotas automáticas, símbolos e tabelas, exportação pela extensão, ajuda por comando e três exemplos que rodam em teste. Inclui estudo do que os programas abertos oferecem sem interface. | USR-CHECK |  | 500 k | 0.4% | Auto | em andamento |
 | B592 | P0 | **Verificação automática do GitHub verde** — A verificação nunca passou. Falta: cache do OpenCASCADE gravado mesmo quando um passo falha, nova tentativa de download e testes que dependem do kernel separados na rodada sem ele, sem deixar de rodar na rodada completa. | USR-CHECK |  | 80 k | 0.1% | Auto | em andamento |
+| B597 | P0 | **Personalização completa das abas, menus e barras** — Pedido do usuário em 25/12: tudo funcional, principalmente a personalização das abas dos menus. (1) Abas de bancada: mostrar, esconder, reordenar arrastando na própria barra e criar aba própria com nome, ícone e grupos escolhidos; nunca dá para esconder todas. (2) Grupos: mover comando entre grupos e renomear arrastando, na barra (modo personalizar) ou na janela, com prévia do destino, busca e caminho pelo teclado. (3) Botão direito em qualquer comando: esconder, mover, adicionar a uma aba ou grupo. (4) Vale por bancada e no modo sketch, grava sozinho, volta igual ao reabrir, desfaz e refaz, restaura só a aba, só o grupo ou tudo. (5) O perfil de interface que já exporta e importa em arquivo passa a levar as abas, os grupos e as barras; vários perfis com nome. (6) Comando escondido continua na busca e no atalho; comando novo de versão nova aparece no grupo de origem; configuração antiga carrega sem perder nada. (7) Funciona em todos os temas, em português e inglês, e em tela estreita. Fechar com teste de mouse em cada caminho. | USR-CHECK |  | 260 k | 0.2% | Auto + Visual | a fazer |
 | B110 | P1 | **Calculadoras de projeto: parafuso, ajuste forçado, mola, viga** — Painel de cálculo com fatores de segurança. Insere ou ajusta o componente. (BN01; módulo Cálculo mecânico; depende de B28, B52, B42, B90). | PESQ-MOD |  | 300 k | 0.2% | Auto | feito |
 | B112 | P1 | **Perfil de regras DFM (furo, bolso, chapa)** — Motor de regras DFM com perfis JSON por processo (furo, bolso, chapa, injeção, aditivo), cada regra com identificador, tipo de entidade, limites, severidade e texto; varredura devolve violações com referência estável à face e realce 3D; limites editáveis sem recompilar. É a base de B113, B166 e B167. Referências: CAD avançado A DFMXpress, Protolabs, DFMPro. | PESQ-MOD |  | 300 k | 0.2% | Auto | feito |
 | B113 | P1 | **Análise de espessura, saliência e canto vivo** — Mapa de espessura por raio-bola máxima ou ray casting sobre pontos das faces, saliência pela normal contra a direção de construção (B164) e canto vivo por raio mínimo da ferramenta, com legenda, filtro por violação e limites vindos do perfil do processo (B112). Aceite: degrau de 1 mm e 3 mm gera duas faixas com erro até 5%. | PESQ-MOD |  | 200 k | 0.1% | Auto | feito |
