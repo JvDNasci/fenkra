@@ -79,7 +79,7 @@ fn arquivo_e_sobrescrever(descricao: &str) -> Value {
 fn e_ver() -> Value {
     objeto(
         json!({
-            "vista": { "enum": ["frente", "tras", "topo", "base", "esquerda", "direita", "iso", "todas"], "description": "padrão iso; todas junta frente, topo, direita e iso" },
+            "vista": { "enum": ["frente", "tras", "topo", "base", "esquerda", "direita", "iso", "iso_tras", "todas"], "description": "padrão iso; iso_tras olha do canto oposto; todas junta frente, topo, direita e iso" },
             "corte": {
                 "type": "object",
                 "description": "tira a metade da peça de um lado do plano eixo = posição",
@@ -91,6 +91,8 @@ fn e_ver() -> Value {
                 "required": ["eixo", "posicao"]
             },
             "zoom": { "type": "number", "description": "1 enquadra a peça; de 0,1 a 50" },
+            "centro": { "type": "array", "items": { "type": "number" }, "description": "ponto [x, y, z] em mm no meio da imagem, para aproximar de um detalhe" },
+            "montagem": { "type": "boolean", "description": "desenha a montagem em edição" },
             "largura": { "type": "integer", "description": "pixels, de 64 a 2400; padrão 800" },
             "altura": { "type": "integer", "description": "pixels, de 64 a 2400; padrão 600" },
             "arestas": { "type": "boolean", "description": "desenha as arestas; padrão verdadeiro" },
@@ -440,6 +442,52 @@ fn e_topologia_sem_secoes() -> Value {
     sem_args()
 }
 
+fn e_escada() -> Value {
+    objeto(
+        json!({
+            "modo": { "enum": ["escada", "guarda"], "description": "escada com degraus e guarda-corpo, ou guarda-corpo ao longo de uma borda" },
+            "altura": valor("desnível da escada, mm (aceita parâmetro)"), "largura": valor("largura útil, mm"),
+            "tipo": { "enum": ["com_espelho", "sem_espelho"] }, "origem": { "type": "array", "description": "[x, y, z] da frente do primeiro degrau; números ou expressões" },
+            "chegada": { "type": "array", "description": "[x, y, z] do último bocel; no lugar de origem, e acompanha a altura" },
+            "giro": valor("giro em torno de Z, graus: 0 sobe para +Y"), "descanso": valor("comprimento do descanso, mm"), "piso": valor("profundidade do degrau, mm"), "espelho_max": valor("altura máxima entre degraus, mm"),
+            "borda": { "type": "array", "description": "modo guarda: pontos [x, y, z] do piso, em sequência" }, "fora_direita": { "type": "boolean", "description": "lado de fora da borda" },
+            "guarda": { "type": "boolean" }, "guarda_altura": valor("mm, padrão 1100"), "intermediario": valor("mm, padrão 700"), "rodape": valor("mm, padrão 200"), "vao_montantes": valor("mm, padrão 1500"),
+            "somente": { "enum": ["estrutura", "guarda"], "description": "escada: só longarinas e degraus, ou só o guarda-corpo dela (para aparar a estrutura entre um e outro)" },
+            "prefixo": { "type": "string", "description": "começo do nome dos membros criados" }, "sobra_rodape": valor("mm que o rodapé passa de cada ponta, para aparar na vertical"), "montante": valor("montantes em tubo quadrado deste lado, parede 2 (ausente = tubo redondo 33,7)"), "material": { "type": "string", "description": "material dos membros; vazio = o da peça" },
+        }),
+        &["modo"],
+    )
+}
+
+fn e_juntas() -> Value {
+    objeto(
+        json!({
+            "de": { "description": "nome (ou começo do nome) dos membros que chegam" },
+            "em": { "description": "nome dos membros que recebem; ausente = pé sobre a chapa de base" },
+            "perna": valor("perna do filete, mm"), "prefixo": { "type": "string" },
+        }),
+        &["de"],
+    )
+}
+
+fn e_analise() -> Value {
+    objeto(
+        json!({
+            "piso": { "description": "membros que recebem a carga do piso" },
+            "carga_piso": valor("sobrecarga, kN/m²; ausente usa o parâmetro carga_piso"), "permanente": valor("piso e acessórios, kN/m²"),
+            "fora": { "description": "membros que não entram no modelo de barras (guarda-corpo, degraus)" },
+            "apoios": { "type": "array", "description": "pontos [x, y, z]; ausente = todos os nós do nível mais baixo, articulados" },
+            "fy": valor("MPa, padrão 250"), "k": valor("coeficiente de flambagem, padrão 1"), "gama_g": valor("padrão 1,25"), "gama_q": valor("padrão 1,5"), "flecha_limite": valor("vão/flecha mínimo, padrão 350"),
+            "relatorio": { "type": "string", "description": "arquivo .json ou .txt" }, "sobrescrever": { "type": "boolean" },
+        }),
+        &[],
+    )
+}
+
+fn e_interferencias() -> Value {
+    objeto(json!({ "tolerancia": { "type": "number", "description": "volume em comum ignorado, mm³" } }), &[])
+}
+
 fn e_verificar() -> Value {
     objeto(
         json!({
@@ -571,7 +619,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 47] = [
+pub const FERRAMENTAS: [Ferramenta; 51] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -597,6 +645,10 @@ pub const FERRAMENTAS: [Ferramenta; 47] = [
     edicao("exportar_step", "Exportar STEP", "Grava o sólido em STEP. Nunca troca um arquivo que existe sem `sobrescrever`.", "exportar", e_exportar, t_exportar_step),
     edicao("exportar", "Exportar", "Grava a peça ou a montagem no formato da extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf (chapa planificada). Formato que não se aplica à peça devolve erro. Desenho 2D sai por detalhar.", "exportar", e_exportar_arquivo, igual),
     edicao("pacote_fabrica", "Pacote de fábrica", "Grava num ZIP ou pasta o que a oficina precisa: PDF, STEP, DXF planificado de cada chapa, NC1 dos perfis, lista de peças e de corte, com nomes por regra. Vem do projeto da pasta, da montagem em edição ou da peça aberta. Se faltar um dado, responde `gerado: false` com as pendências; mostre-as à pessoa antes de repetir com gerar_com_faltas.", "pacote_fabrica", e_pacote_fabrica, igual),
+    edicao("escada_guarda_corpo", "Escada e guarda-corpo (NR-12)", "Gera escada com degraus, longarinas e guarda-corpo, ou guarda-corpo ao longo da borda de uma plataforma, e devolve os itens do Anexo III da NR-12 que passam ou não. Refaz-se quando um parâmetro citado muda.", "escada_guarda", e_escada, igual),
+    edicao("soldar_juntas", "Soldar juntas", "Um cordão de filete em cada ponta de membro que encosta em outro (ou no pé sobre a chapa), sem precisar dar pontos. Junta que já tem cordão é pulada e contada. A perna aceita parâmetro; o programa não a dimensiona (sem pedido, 5 mm, a definir pelo responsável). Refaz-se quando um parâmetro muda.", "soldar_juntas", e_juntas, igual),
+    leitura("analisar_estrutura", "Analisar estrutura", "Análise linear de barras com peso próprio e carga do piso: esforços, flecha, verificação do aço (atende, no limite, não atende) por barra, reações nos apoios e o perfil do catálogo que resolveria. Não substitui o engenheiro.", "analisar_estrutura", e_analise, igual),
+    leitura("interferencias", "Interferências da estrutura", "Sólidos estruturais que ocupam o mesmo espaço, par a par, com o volume em comum e o lugar.", "interferencias", e_interferencias, igual),
     leitura("lista_de_solda", "Lista de solda", "Cordões com perna, padrão, número de caminhos, comprimento total e comprimento de fato soldado.", "lista_de_solda", sem_args, igual),
     edicao("detalhar", "Detalhar", "Faz o desenho 2D inteiro de uma vez: folha e legenda, vistas em 1º diedro e isométrica, cotas, balões, símbolos de solda, tabelas (peças, corte, solda, dobras) e grava em `saida`. Devolve a escala, as cotas, as tabelas e a conferência de sobreposição.", "detalhar", e_detalhar, igual),
     edicao("criar_desenho", "Criar desenho", "Folha vazia para montar em passos: depois adicionar_vista, cotar, anotar_solda, balonar, adicionar_tabela e exportar_desenho.", "criar_desenho", e_criar_desenho, igual),

@@ -620,7 +620,12 @@ fn montar(peca: &Peca) -> Result<Document, ErroConv> {
 
 /// Remonta a peça e reancora as referências pela geometria.
 pub fn ler_peca(peca: &Peca) -> Result<Remontada, ErroConv> {
+    ler_peca_com(peca, &mut fenkra_solidos::Cache::default())
+}
+
+/// `ler_peca` com o cache de cálculo de quem chama.
+pub fn ler_peca_com(peca: &Peca, cache: &mut fenkra_solidos::Cache) -> Result<Remontada, ErroConv> {
     let mut doc = montar(peca)?;
-    let reancoragem = reancorar(&mut doc);
+    let reancoragem = reancorar_com(&mut doc, cache);
     Ok(Remontada { doc, reancoragem })
 }

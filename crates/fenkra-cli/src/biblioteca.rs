@@ -26,7 +26,7 @@ fn tamanho_json(f: &Familia, t: &Tamanho) -> Value {
 }
 
 /// Famílias de perfis estruturais: as de fábrica do comando e as do catálogo de normas.
-fn perfis() -> Vec<Family> {
+pub(crate) fn perfis() -> Vec<Family> {
     let mut v = structural::builtin();
     for f in fenkra_solidos::perfis_catalogo::familias() {
         match v.iter_mut().find(|x| x.name == f.name && x.kind == f.kind) {
@@ -84,7 +84,21 @@ fn achar_perfis(busca: &str) -> Vec<Value> {
 /// Completa um `membro` pedido pelo catálogo: com `designacao` (e, se preciso, `familia`) e sem
 /// `cotas`, entram a seção e as cotas da norma.
 pub(crate) fn completar_membro(comando: &mut serde_json::Map<String, Value>) -> Result<(), ErroApi> {
-    if comando.contains_key("cotas") {
+    if let Some(cotas) = comando.get("cotas").and_then(Value::as_array).cloned() {
+        // B627: sem designação a lista de corte saía com o perfil em branco
+        if comando.get("designacao").and_then(Value::as_str).unwrap_or_default().is_empty() {
+            // cota por parâmetro fica sem designação gravada: o cálculo a monta com o valor do momento
+            let texto: Vec<String> = cotas.iter().map(|c| c.as_str().map(str::to_string).unwrap_or_else(|| c.to_string())).collect();
+            if texto.iter().all(|t| t.parse::<f64>().is_ok()) {
+                comando.insert("designacao".into(), json!(texto.join("x")));
+            }
+            if comando.get("familia").and_then(Value::as_str).unwrap_or_default().is_empty() {
+                let secao = comando.get("secao").and_then(Value::as_str).unwrap_or_default().replace('_', " ");
+                let mut letras = secao.chars();
+                let nome = letras.next().map(|l| l.to_uppercase().collect::<String>() + letras.as_str()).unwrap_or_default();
+                comando.insert("familia".into(), json!(nome));
+            }
+        }
         return Ok(());
     }
     let Some(d) = comando.get("designacao").and_then(Value::as_str).map(str::to_string) else { return Ok(()) };

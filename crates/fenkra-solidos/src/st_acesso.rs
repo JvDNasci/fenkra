@@ -268,6 +268,20 @@ pub struct Peca {
     pub linhas: Vec<Vec<V3>>,
 }
 
+impl Peca {
+    /// Como as pontas se acertam: montante e travessão intermediário são recortados em boca de lobo.
+    pub fn canto(&self) -> CornerMode {
+        let quadrado = self.perfil.kind == SectionKind::TuboQuadrado;
+        if (self.papel.ends_with("montantes") && !quadrado) || self.papel.ends_with("travessão intermediário") || (self.papel.ends_with("travessão superior") && self.linhas.iter().all(|l| l.len() == 2)) {
+            CornerMode::Encaixe
+        } else if self.linhas.iter().any(|l| l.len() > 2) {
+            CornerMode::MeiaEsquadria
+        } else {
+            CornerMode::Nenhum
+        }
+    }
+}
+
 fn sub(a: V3, b: V3) -> V3 {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
@@ -355,32 +369,83 @@ pub fn guarda_corpo(piso: &[V3], fora_direita: bool, gc: &GuardaCorpo, prefixo: 
     let mut out = vec![];
     let rodape = Perfil::novo("Barra chata", &format!("{:.0}x{}", gc.rodape, fmt_mm(t)), SectionKind::BarraChata, &[t, gc.rodape]);
     out.push(Peca { papel: format!("{prefixo}rodapé"), perfil: rodape, ancora: 6, linhas: vec![piso.to_vec()] });
-    // montantes: nas pontas de cada trecho e no meio, a no máximo `vao_montantes`
+    // todos os tubos no mesmo plano, o dos montantes; a ordem importa porque o encaixe recorta quem
+    // vem depois: o montante abraça o travessão superior e o intermediário abraça os montantes
     let eixo = deslocar(piso, fora_direita, t / 2. + dm / 2., 0.);
+    let norma = |v: V3| v.iter().map(|c| c * c).sum::<f64>().sqrt();
     let mut pes: Vec<V3> = vec![];
+    let mut vaos: Vec<[V3; 2]> = vec![];
     for (j, w) in eixo.windows(2).enumerate() {
         // o número de vãos sai do trecho da borda, não do eixo deslocado (que cresce nos cantos)
-        let l = (sub(piso[j + 1], piso[j]).iter().map(|c| c * c).sum::<f64>()).sqrt();
+        let l = norma(sub(piso[j + 1], piso[j]));
         let n = (l / gc.vao_montantes.max(1.) - 1e-9).ceil().max(1.) as usize;
+        let ponto = |k: usize| soma(w[0], sub(w[1], w[0]), k as f64 / n as f64);
         for k in 0..=n {
-            let p = soma(w[0], sub(w[1], w[0]), k as f64 / n as f64);
-            if !pes.iter().any(|q| (sub(*q, p).iter().map(|c| c * c).sum::<f64>()).sqrt() < 1.) {
+            let p = ponto(k);
+            if !pes.iter().any(|q| norma(sub(*q, p)) < 1.) {
                 pes.push(p);
+            }
+            if k > 0 {
+                vaos.push([ponto(k - 1), p]);
             }
         }
     }
+    let superior = gc.altura - ht / 2.;
+    // montante de tubo quadrado: vai até a altura do guarda-corpo, fechado por tampa, e os travessões
+    // são trechos entre as faces dele
+    if gc.montante.kind == SectionKind::TuboQuadrado {
+        out.extend(montantes_com_tampa(&pes, &vaos, gc, superior, prefixo));
+        return out;
+    }
+    out.push(Peca { papel: format!("{prefixo}travessão superior"), perfil: gc.travessao.clone(), ancora: 0, linhas: vec![deslocar(piso, fora_direita, t / 2. + dm / 2., superior)] });
     // o pé desce 150 mm para soldar na lateral da longarina ou da borda da plataforma
-    let topo = gc.altura - ht;
-    let montantes: Vec<Vec<V3>> = pes.iter().map(|p| vec![[p[0], p[1], p[2] - 150.], [p[0], p[1], p[2] + topo]]).collect();
+    let montantes: Vec<Vec<V3>> = pes.iter().map(|p| vec![[p[0], p[1], p[2] - 150.], [p[0], p[1], p[2] + superior]]).collect();
     out.push(Peca { papel: format!("{prefixo}montantes"), perfil: gc.montante.clone(), ancora: 0, linhas: montantes });
-    out.push(Peca { papel: format!("{prefixo}travessão superior"), perfil: gc.travessao.clone(), ancora: 0, linhas: vec![deslocar(piso, fora_direita, t / 2. + dm / 2., gc.altura - ht / 2.)] });
-    out.push(Peca { papel: format!("{prefixo}travessão intermediário"), perfil: gc.travessao.clone(), ancora: 0, linhas: vec![deslocar(piso, fora_direita, t / 2. + dm + dt / 2., gc.intermediario)] });
+    let meio = vaos.iter().map(|v| v.iter().map(|p| [p[0], p[1], p[2] + gc.intermediario]).collect()).collect();
+    out.push(Peca { papel: format!("{prefixo}travessão intermediário"), perfil: gc.travessao.clone(), ancora: 0, linhas: meio });
     out
 }
 
 fn fmt_mm(v: f64) -> String {
     let t = format!("{:.2}", v);
     t.trim_end_matches('0').trim_end_matches('.').replace('.', ",")
+}
+
+const TAMPA: f64 = 3.;
+
+/// Montantes inteiros com tampa soldada e travessões entre eles (B627). No trecho inclinado o montante
+/// sobe o que o travessão sobe nas faces dele, para a ponta não passar por cima da tampa.
+fn montantes_com_tampa(pes: &[V3], vaos: &[[V3; 2]], gc: &GuardaCorpo, superior: f64, prefixo: &str) -> Vec<Peca> {
+    let (lado, _) = gc.montante.wh();
+    let (_, ht) = gc.travessao.wh();
+    let perto = |a: V3, b: V3| sub(a, b).iter().map(|c| c * c).sum::<f64>() < 1.;
+    let topo = |p: V3| {
+        let sobra = vaos
+            .iter()
+            .filter(|v| perto(v[0], p) || perto(v[1], p))
+            .map(|v| {
+                let d = sub(v[1], v[0]);
+                let m = (d[2] / d[0].hypot(d[1]).max(1e-9)).abs();
+                if m < 1e-9 {
+                    0.
+                } else {
+                    lado / 2. * m + ht / 2. * (1. + m * m).sqrt() - ht / 2. + 1.
+                }
+            })
+            .fold(0., f64::max);
+        p[2] + gc.altura - TAMPA + sobra
+    };
+    let montantes = pes.iter().map(|p| vec![[p[0], p[1], p[2] - 150.], [p[0], p[1], topo(*p)]]).collect();
+    let trechos = |h: f64| vaos.iter().map(|v| v.iter().map(|p| [p[0], p[1], p[2] + h]).collect()).collect();
+    let aba = lado / 2. + TAMPA;
+    let tampas = pes.iter().map(|p| vec![[p[0] - aba, p[1], topo(*p)], [p[0] + aba, p[1], topo(*p)]]).collect();
+    let chapa = Perfil::novo("Barra chata", &format!("{:.0}x{}", 2. * aba, fmt_mm(TAMPA)), SectionKind::BarraChata, &[2. * aba, TAMPA]);
+    vec![
+        Peca { papel: format!("{prefixo}montantes"), perfil: gc.montante.clone(), ancora: 0, linhas: montantes },
+        Peca { papel: format!("{prefixo}travessão superior"), perfil: gc.travessao.clone(), ancora: 0, linhas: trechos(superior) },
+        Peca { papel: format!("{prefixo}travessão intermediário"), perfil: gc.travessao.clone(), ancora: 0, linhas: trechos(gc.intermediario) },
+        Peca { papel: format!("{prefixo}tampas dos montantes"), perfil: chapa, ancora: 6, linhas: tampas },
+    ]
 }
 
 /// Linha dos bocéis de um lado da escada: do piso até a chegada, com os descansos na horizontal.
@@ -437,8 +502,25 @@ pub fn pecas_escada(e: &Escada) -> Result<(Dimensoes, Vec<Peca>), String> {
     if let Some(gc) = &e.guarda {
         // o rodapé fica sobre a longarina, no mesmo plano dela
         let gc = GuardaCorpo { espessura_rodape: ts, ..gc.clone() };
+        // o guarda-corpo para meio montante antes da borda de chegada (o montante do topo fica fora da
+        // estrutura que recebe a escada) e começa um pouco acima do pé, onde o montante já tem longarina
+        // onde soldar
+        let (r, mut lados) = (gc.montante.wh().0 / 2., lados);
+        for l in &mut lados {
+            let n = l.len();
+            let (a, b) = (l[n - 2], l[n - 1]);
+            l[n - 1] = soma(b, sub(a, b), (r / (b[1] - a[1]).abs().max(r)).min(1.));
+            let (a, b) = (l[0], l[1]);
+            l[0] = soma(a, sub(b, a), (150. / (b[1] - a[1]).abs().max(150.)).min(1.));
+        }
         out.extend(guarda_corpo(&lados[0], false, &gc, "Guarda-corpo esquerdo: "));
         out.extend(guarda_corpo(&lados[1], true, &gc, "Guarda-corpo direito: "));
+        // B627: o montante do primeiro degrau desce pela longarina, mas não atravessa o piso
+        for peca in out.iter_mut().filter(|p| p.papel.ends_with("montantes")) {
+            for ponto in peca.linhas.iter_mut().flatten() {
+                ponto[2] = ponto[2].max(0.);
+            }
+        }
     }
     Ok((d, out))
 }
@@ -461,7 +543,7 @@ pub fn inserir(doc: &mut Document, pecas: &[Peca], origem: V3, graus: f64) -> Ve
                 paths.push(CurveRef::Ref(doc.add_geometry(RefKind::LinePoints { a: PointRef::Fixed(w[0]), b: PointRef::Fixed(w[1]), start: "0".into(), end: "0".into() })));
             }
         }
-        let canto = if p.linhas.iter().any(|l| l.len() > 2) { CornerMode::MeiaEsquadria } else { CornerMode::Nenhum };
+        let canto = p.canto();
         let m = StructMember {
             paths,
             family: p.perfil.familia.clone(),
@@ -550,5 +632,24 @@ mod testes {
         let topo = p.iter().find(|x| x.papel == "travessão superior").unwrap();
         // centro do travessão a 1100 − 33,7/2 do piso
         assert!((topo.linhas[0][0][2] - (1100. - 33.7 / 2.)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn tubos_do_guarda_corpo_no_mesmo_plano() {
+        let gc = GuardaCorpo::default();
+        let p = guarda_corpo(&[[0., 0., 0.], [3000., 0., 0.]], true, &gc, "");
+        let y = |papel: &str| p.iter().find(|x| x.papel == papel).unwrap().linhas.iter().flatten().map(|v| v[1]).collect::<Vec<_>>();
+        let plano = y("montantes")[0];
+        assert!(["travessão superior", "travessão intermediário"].iter().all(|t| y(t).iter().all(|v| (v - plano).abs() < 1e-9)));
+        // o intermediário termina em montante nas duas pontas de cada vão
+        assert_eq!(p.iter().find(|x| x.papel == "travessão intermediário").unwrap().linhas.len(), 2);
+    }
+
+    #[test]
+    fn nenhum_montante_da_escada_atravessa_o_piso() {
+        let (_, pecas) = pecas_escada(&Escada::default()).unwrap();
+        let montantes = pecas.iter().filter(|p| p.papel.ends_with("montantes"));
+        let fundo = montantes.flat_map(|p| p.linhas.iter().flatten()).map(|p| p[2]).fold(f64::MAX, f64::min);
+        assert_eq!(fundo, 0.);
     }
 }

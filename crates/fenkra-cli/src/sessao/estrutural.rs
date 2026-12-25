@@ -1,0 +1,800 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! B627: o que faltava na sessão (CLI e MCP) para uma estrutura metálica de ponta a ponta. Nada de
+//! motor novo: a escada e o guarda-corpo saem de `st_acesso`, a análise de `st_portico` e a
+//! verificação de `st_verifica_aco`, os mesmos da interface.
+//!
+//! `escada_guarda` e `soldar_juntas` são geradores: a sessão lembra o pedido e, quando um parâmetro
+//! muda, apaga o que o pedido criou e refaz. É assim que degraus e cordões acompanham a altura.
+
+use super::{arquivo_de, validar, Modelo, Sessao};
+use crate::{r6, r6v, ErroApi};
+use fenkra_core::{expr::eval_str, CornerMode, Document, FeatureKind, Id, SectionKind};
+use fenkra_solidos::st_acesso::*;
+use fenkra_solidos::st_portico::{analisar, modelo_da_estrutura, Portico, Resultado};
+use fenkra_solidos::st_verifica_aco as va;
+use fenkra_solidos::structural::kind_label;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, HashMap};
+
+/// Pedido lembrado e os itens da árvore que ele criou.
+#[derive(Clone)]
+pub(crate) struct Gerador {
+    pub comando: &'static str,
+    pub args: Value,
+    pub itens: Vec<String>,
+}
+
+type V3 = [f64; 3];
+
+fn soma(a: V3, b: V3, k: f64) -> V3 {
+    [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
+}
+fn sub(a: V3, b: V3) -> V3 {
+    soma(a, b, -1.)
+}
+fn dot(a: V3, b: V3) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+fn norma(a: V3) -> f64 {
+    dot(a, a).sqrt()
+}
+
+/// Número, ou expressão com os parâmetros da peça.
+fn numero(v: &Value, vars: &HashMap<String, f64>, chave: &str, padrao: f64) -> Result<f64, ErroApi> {
+    match v {
+        Value::Null => Ok(padrao),
+        Value::Number(n) => Ok(n.as_f64().unwrap_or(padrao)),
+        Value::String(s) => eval_str(s, vars).map_err(|e| ErroApi::argumento(format!("`{chave}`: {e}"))),
+        _ => Err(ErroApi::argumento(format!("`{chave}` é um número ou uma expressão"))),
+    }
+}
+
+fn ponto(v: &Value, vars: &HashMap<String, f64>, chave: &str) -> Result<V3, ErroApi> {
+    let l = v.as_array().filter(|l| l.len() == 3).ok_or_else(|| ErroApi::argumento(format!("`{chave}` é [x, y, z]")))?;
+    Ok([numero(&l[0], vars, chave, 0.)?, numero(&l[1], vars, chave, 0.)?, numero(&l[2], vars, chave, 0.)?])
+}
+
+fn nomes(v: &Value) -> Vec<String> {
+    match v {
+        Value::String(s) => vec![s.clone()],
+        Value::Array(l) => l.iter().filter_map(|x| x.as_str().map(str::to_string)).collect(),
+        _ => vec![],
+    }
+}
+
+fn secao_do_formato(k: SectionKind) -> &'static str {
+    use SectionKind::*;
+    match k {
+        TuboRedondo => "tubo_redondo",
+        TuboQuadrado => "tubo_quadrado",
+        TuboRetangular => "tubo_retangular",
+        BarraChata => "barra_chata",
+        BarraRedonda => "barra_redonda",
+        BarraQuadrada => "barra_quadrada",
+        PerfilI => "perfil_i",
+        PerfilU => "perfil_u",
+        Cantoneira => "cantoneira",
+        PerfilT => "perfil_t",
+        PerfilUe => "perfil_ue",
+        PerfilZe => "perfil_ze",
+    }
+}
+
+/// Comandos de membro cujo nome (ou começo de nome) está na lista.
+fn membros_por_nome(doc: &Document, lista: &[String]) -> Result<Vec<Id>, ErroApi> {
+    let mut out = vec![];
+    for n in lista {
+        let antes = out.len();
+        out.extend(doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::StructMember(_)) && f.name.starts_with(n.as_str())).map(|f| f.id));
+        if out.len() == antes {
+            return Err(ErroApi::argumento(format!("nenhum membro se chama '{n}'")));
+        }
+    }
+    Ok(out)
+}
+
+impl Sessao {
+    fn variaveis(&mut self) -> Result<HashMap<String, f64>, ErroApi> {
+        let c = self.calcular()?;
+        c.doc.eval_params().map_err(|e| ErroApi::novo("parametro", e.to_string()))
+    }
+
+    /// Acrescenta vários itens de uma vez: um recálculo só e um passo de desfazer só.
+    fn adicionar_lote(&mut self, base: &str, itens: Vec<(String, Value)>) -> Result<Vec<String>, ErroApi> {
+        let mut v = serde_json::to_value(arquivo_de(self.peca()?)).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
+        let mut usados: Vec<String> = self.peca()?.arvore.iter().map(|i| i.id.clone()).collect();
+        let mut ids = vec![];
+        let mut n = 1;
+        for (nome, mut comando) in itens {
+            while usados.contains(&format!("{base}{n}")) {
+                n += 1;
+            }
+            let id = format!("{base}{n}");
+            usados.push(id.clone());
+            fenkra_conversor::arvore::numeros_em_texto("comando", &mut comando);
+            v["pecas"][0]["arvore"].as_array_mut().expect("a árvore é uma lista").push(json!({ "id": id, "nome": nome, "comando": comando }));
+            ids.push(id);
+        }
+        let nova = validar(&v)?;
+        fenkra_conversor::arvore::ler_peca_com(&nova, &mut self.cache).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
+        self.trocar(Modelo::Arvore(nova));
+        Ok(ids)
+    }
+
+    /// Refaz os geradores depois de um parâmetro mudar. O que foi desfeito não volta.
+    pub(super) fn refazer_geradores(&mut self) -> Result<Vec<String>, ErroApi> {
+        // peça fora do formato aberto muda parâmetro, mas não ganha item: não há o que refazer
+        if self.geradores.is_empty() || self.peca().is_err() {
+            return Ok(vec![]);
+        }
+        let antigos = std::mem::take(&mut self.geradores);
+        let marca = self.historico.len();
+        // primeiro sai tudo o que os pedidos criaram: cordão velho, no lugar antigo, não vale para pular junta
+        let mut limpa = self.peca()?.clone();
+        let vivos: Vec<Gerador> = antigos.into_iter().filter(|g| !g.itens.is_empty() && g.itens.iter().all(|id| limpa.arvore.iter().any(|i| i.id == *id))).collect();
+        let mut feitos = vec![];
+        // a ordem da árvore de antes: um furo feito depois da escada tem de continuar depois dela
+        let ordem: Vec<String> = limpa.arvore.iter().map(|i| i.id.clone()).collect();
+        if !vivos.is_empty() {
+            limpa.arvore.retain(|i| !vivos.iter().any(|g| g.itens.contains(&i.id)));
+            self.trocar(Modelo::Arvore(limpa));
+        }
+        for g in vivos {
+            match g.comando {
+                "escada_guarda" => self.escada_guarda(&g.args)?,
+                _ => self.soldar_juntas(&g.args)?,
+            };
+            feitos.push(g.comando.to_string());
+        }
+        if !feitos.is_empty() {
+            let mut peca = self.peca()?.clone();
+            // item novo (um degrau ou cordão a mais) fica junto do anterior do mesmo lote
+            let mut anterior = 0;
+            let mut com_chave: Vec<_> = std::mem::take(&mut peca.arvore)
+                .into_iter()
+                .map(|i| {
+                    anterior = ordem.iter().position(|id| *id == i.id).unwrap_or(anterior);
+                    (anterior, i)
+                })
+                .collect();
+            com_chave.sort_by_key(|(k, _)| *k);
+            peca.arvore = com_chave.into_iter().map(|(_, i)| i).collect();
+            self.trocar(Modelo::Arvore(peca));
+        }
+        self.historico.truncate(marca);
+        Ok(feitos)
+    }
+
+    /// Escada ou guarda-corpo de plataforma pelo gerador da interface (B136), conferido na NR-12.
+    pub(super) fn escada_guarda(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        let vars = self.variaveis()?;
+        let n = |k: &str, p: f64| numero(&args[k], &vars, k, p);
+        let mut gc = GuardaCorpo::default();
+        gc.altura = n("guarda_altura", gc.altura)?;
+        gc.intermediario = n("intermediario", gc.intermediario)?;
+        gc.rodape = n("rodape", gc.rodape)?;
+        gc.vao_montantes = n("vao_montantes", gc.vao_montantes)?;
+        // montante de tubo quadrado: tem face plana para soldar na viga ou na longarina
+        if !args["montante"].is_null() {
+            let lado = n("montante", 40.)?;
+            gc.montante = Perfil::novo("Tubo quadrado", &format!("{lado}x{lado}x2"), SectionKind::TuboQuadrado, &[lado, 2.]);
+        }
+        let com_guarda = args["guarda"].as_bool().unwrap_or(true);
+        let mut origem = if args["origem"].is_null() { [0.; 3] } else { ponto(&args["origem"], &vars, "origem")? };
+        let giro = n("giro", 0.)?;
+        let prefixo = args["prefixo"].as_str().unwrap_or("").to_string();
+        let (pecas, avisos, medidas) = match args["modo"].as_str().unwrap_or("escada") {
+            "escada" => {
+                let mut e = Escada { guarda: com_guarda.then(|| gc.clone()), ..Escada::default() };
+                e.altura = n("altura", e.altura)?;
+                e.largura = n("largura", e.largura)?;
+                e.espelho_max = n("espelho_max", e.espelho_max)?;
+                e.descanso = n("descanso", e.descanso)?;
+                if !args["piso"].is_null() {
+                    e.piso = Some(n("piso", 250.)?);
+                }
+                if args["tipo"].as_str() == Some("sem_espelho") {
+                    e.tipo = TipoEscada::SemEspelho;
+                }
+                let (d, p) = pecas_escada(&e).map_err(|m| ErroApi::novo("escada", m))?;
+                let v = verificar(&e, &d);
+                // `chegada`: o gerador acha a origem pelo último bocel, que muda com a altura
+                if !args["chegada"].is_null() {
+                    let c = ponto(&args["chegada"], &vars, "chegada")?;
+                    let fim = *linha_dos_bocéis(&e, &d, 0.).last().expect("a linha tem pontos");
+                    origem = sub(c, posicionar(fim, [0.; 3], giro));
+                }
+                let medidas = json!({ "degraus": d.espelhos, "espelho": r6(d.h), "piso": r6(d.g), "angulo": r6(d.angulo), "comprimento_em_planta": r6(d.comprimento), "lances": d.lances, "largura": e.largura });
+                (p, v, medidas)
+            }
+            "guarda" => {
+                let borda: Vec<V3> = args["borda"].as_array().ok_or_else(|| ErroApi::argumento("`borda` é a lista de pontos [x, y, z] do piso"))?.iter().map(|p| ponto(p, &vars, "borda")).collect::<Result<_, _>>()?;
+                let p = guarda_corpo(&borda, args["fora_direita"].as_bool().unwrap_or(false), &gc, "Guarda-corpo: ");
+                (p, verificar_guarda(&gc), Value::Null)
+            }
+            m => return Err(ErroApi::argumento(format!("`modo` é escada ou guarda, não '{m}'"))),
+        };
+        // o rodapé da escada pode sobrar nas duas pontas para ser aparado na vertical
+        let sobra = n("sobra_rodape", 0.)?;
+        let pecas: Vec<Peca> = pecas
+            .into_iter()
+            .map(|mut p| {
+                if sobra > 0. && p.papel.ends_with("rodapé") {
+                    for l in &mut p.linhas {
+                        let k = l.len();
+                        for (i, j) in [(0, 1), (k - 1, k - 2)] {
+                            let d: V3 = [l[i][0] - l[j][0], l[i][1] - l[j][1], l[i][2] - l[j][2]];
+                            let c = d.iter().map(|x| x * x).sum::<f64>().sqrt().max(1e-9);
+                            l[i] = [l[i][0] + d[0] / c * sobra, l[i][1] + d[1] / c * sobra, l[i][2] + d[2] / c * sobra];
+                        }
+                    }
+                }
+                p
+            })
+            .collect();
+        // `somente`: a estrutura da escada ou o guarda-corpo dela, para aparar a estrutura antes do guarda-corpo
+        let somente = args["somente"].as_str();
+        if !matches!(somente, None | Some("estrutura") | Some("guarda")) {
+            return Err(ErroApi::argumento("`somente` é estrutura ou guarda"));
+        }
+        let itens: Vec<(String, Value)> = pecas
+            .iter()
+            // o rodapé vai com a estrutura: é aparado junto com as longarinas
+            .filter(|p| somente.is_none_or(|s| (p.papel.starts_with("Guarda-corpo") && !p.papel.ends_with("rodapé")) == (s == "guarda")))
+            .map(|p| {
+                let caminhos: Vec<Value> = p.linhas.iter().map(|l| json!({ "pontos": l.iter().map(|v| r6v(posicionar(*v, origem, giro))).collect::<Vec<_>>() })).collect();
+                let canto = match p.canto() {
+                    CornerMode::Encaixe => "encaixe",
+                    CornerMode::MeiaEsquadria => "meia_esquadria",
+                    _ => "nenhum",
+                };
+                let mut comando = json!({
+                    "tipo": "membro", "caminhos": caminhos, "secao": secao_do_formato(p.perfil.kind),
+                    "cotas": p.perfil.dims.iter().map(|v| v.to_string()).collect::<Vec<_>>(),
+                    "familia": p.perfil.familia, "designacao": p.perfil.designacao, "ancoragem": p.ancora, "canto": canto,
+                });
+                if let Some(m) = args["material"].as_str() {
+                    comando["material"] = json!(m);
+                }
+                (format!("{prefixo}{}", p.papel), comando)
+            })
+            .collect();
+        let ids = self.adicionar_lote("acesso", itens)?;
+        self.geradores.push(Gerador { comando: "escada_guarda", args: args.clone(), itens: ids.clone() });
+        let fora = avisos.iter().filter(|a| a.fora).count();
+        // uma linha que não gera sólido não pode passar calada
+        let feitos: Vec<String> = self.peca()?.arvore.iter().map(|i| i.id.clone()).collect();
+        let c = self.calcular()?;
+        let com_problema: Vec<Value> = c
+            .doc
+            .features
+            .iter()
+            .zip(&feitos)
+            .filter(|(_, id)| ids.contains(id))
+            .filter_map(|(f, id)| match c.r.status.get(&f.id) {
+                Some(fenkra_solidos::Status::Ok) | None => None,
+                Some(s) => Some(json!({ "id": id, "nome": f.name, "motivo": format!("{s:?}") })),
+            })
+            .collect();
+        Ok(json!({
+            "itens": ids, "medidas": medidas, "com_problema": com_problema,
+            "guarda_corpo": if com_guarda { json!({ "altura": gc.altura, "intermediario": gc.intermediario, "rodape": gc.rodape }) } else { Value::Null },
+            "nr12": { "atende": fora == 0, "apontamentos": avisos.iter().map(|a| json!({ "item": a.item, "texto": a.texto, "fora": a.fora })).collect::<Vec<_>>() },
+            "aviso": "conferidos só os itens geométricos do Anexo III da NR-12; não substitui o engenheiro",
+        }))
+    }
+
+    /// Cordões de filete onde a ponta dos membros `de` encosta nos membros `em`, ou (sem `em`) na chapa
+    /// sob o pé. Um cordão por junta.
+    pub(super) fn soldar_juntas(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        let doc = self.calcular()?.doc.clone();
+        let vars = self.variaveis()?;
+        let perna = numero(&args["perna"], &vars, "perna", 5.)?;
+        let de = membros_por_nome(&doc, &nomes(&args["de"]))?;
+        let em = if args["em"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["em"]))? };
+        let quadros = |ids: &[Id]| ids.iter().flat_map(|id| fenkra_solidos::st_frames::member_frames(&doc, *id).into_iter().map(|f| (*id, f))).collect::<Vec<_>>();
+        let (qa, qb) = (quadros(&de), quadros(&em));
+        // cordões que já existem (à mão ou de uma ligação): a junta deles não é soldada de novo
+        let ja: Vec<V3> = {
+            let c = self.calcular()?;
+            c.doc
+                .features
+                .iter()
+                .filter_map(|f| match &f.kind {
+                    FeatureKind::StructWeld(w) => Some(w),
+                    _ => None,
+                })
+                .flat_map(|w| w.faces.iter().take(w.split).copied())
+                .collect()
+        };
+        let soldada = |p: V3, u: V3, alcance: f64, raio: f64| {
+            ja.iter().any(|x| {
+                let d = sub(*x, p);
+                let t = dot(d, u);
+                (-1. ..=alcance).contains(&t) && norma(soma(d, u, -t)) <= raio
+            })
+        };
+        let mut puladas = 0;
+        let mut itens = vec![];
+        for (ida, a) in &qa {
+            let raio = a.w.hypot(a.h) / 2. + 1.;
+            if args["em"].is_null() {
+                // pé sobre a chapa de base: só a ponta de baixo de quem é vertical
+                if a.z[2].abs() < 0.99 {
+                    continue;
+                }
+                let (p, u) = if a.start[2] < a.end[2] { (a.start, [0., 0., 1.]) } else { (a.end, [0., 0., 1.]) };
+                let p = a.no_centro(p);
+                if soldada(p, u, 105., raio) {
+                    puladas += 1;
+                    continue;
+                }
+                let q = soma(p, u, 80.);
+                let lados = [soma(q, a.x, a.w / 2.), soma(q, a.x, -a.w / 2.), soma(q, a.y, a.h / 2.), soma(q, a.y, -a.h / 2.)];
+                itens.push((format!("Solda do pé {}", itens.len() + 1), lados.to_vec(), soma(p, a.x, a.w / 2. + 8.)));
+                continue;
+            }
+            for (p, u) in [(a.start, a.z), (a.end, [-a.z[0], -a.z[1], -a.z[2]])] {
+                // o apoio em cujo eixo a ponta cai; no canto, o pilar antes da viga (que para na face dele)
+                let apoios = qb.iter().filter(|(idb, b)| {
+                    let d = sub(b.end, b.start);
+                    let l = norma(d);
+                    if idb == ida && b.line == a.line || l < 1. || dot(u, b.z).abs() > 0.95 {
+                        return false;
+                    }
+                    let t = dot(sub(p, b.start), d) / (l * l);
+                    // a ponta está dentro (ou na face) da seção do apoio, e não só sobre a linha dele
+                    let r = sub(a.no_centro(p), b.no_centro(soma(b.start, d, t)));
+                    (-0.001..=1.001).contains(&t) && dot(r, b.x).abs() <= b.w / 2. + 1. && dot(r, b.y).abs() <= b.h / 2. + 1.
+                });
+                let achado = apoios.min_by_key(|(_, b)| u8::from(b.z[2].abs() < 0.9));
+                let Some((_, b)) = achado else { continue };
+                // face do apoio que olha para quem chega
+                let (cx, cy) = (dot(u, b.x), dot(u, b.y));
+                let (n, meia) = if cx.abs() >= cy.abs() { ([b.x[0] * cx.signum(), b.x[1] * cx.signum(), b.x[2] * cx.signum()], b.w / 2.) } else { ([b.y[0] * cy.signum(), b.y[1] * cy.signum(), b.y[2] * cy.signum()], b.h / 2.) };
+                let un = dot(u, n).max(0.2);
+                // quanto falta, ao longo da barra, para a ponta dela chegar à face do apoio: com o apoio
+                // ancorado pelo topo, a linha guia passa longe do meio dele
+                let d = sub(b.end, b.start);
+                let t = dot(sub(p, b.start), d) / dot(d, d);
+                let no_apoio = b.no_centro(soma(b.start, d, t));
+                let folga = ((meia + dot(sub(no_apoio, a.no_centro(p)), n)) / un).max(0.);
+                // o cordão fica onde a seção está, não na linha guia (ancoragem pelo topo, por exemplo)
+                let pc = a.no_centro(p);
+                if soldada(pc, u, folga + a.w.max(a.h) + 45., raio) {
+                    puladas += 1;
+                    continue;
+                }
+                let q = soma(pc, u, folga + a.w.max(a.h) + 20.);
+                let lados = [soma(q, a.x, a.w / 2.), soma(q, a.x, -a.w / 2.), soma(q, a.y, a.h / 2.), soma(q, a.y, -a.h / 2.)];
+                // ponto na face do apoio, ao lado da seção que chega e dentro do comprimento dele
+                let ate_fim = norma(sub(b.end, p));
+                let ate_ini = norma(sub(b.start, p));
+                let sentido = if ate_fim >= ate_ini { 1. } else { -1. };
+                let ao_lado = (a.w.max(a.h) / 2. + 12.).min(ate_fim.max(ate_ini) * 0.5);
+                let na_face = soma(soma(no_apoio, n, meia), b.z, sentido * ao_lado);
+                itens.push((format!("Solda {}", itens.len() + 1), lados.to_vec(), na_face));
+            }
+        }
+        if itens.is_empty() && puladas == 0 {
+            return Err(ErroApi::novo("sem_junta", "nenhuma ponta de `de` encosta nos apoios de `em`"));
+        }
+        if itens.is_empty() {
+            return Ok(json!({ "juntas": 0, "puladas_ja_soldadas": puladas, "perna": perna, "com_problema": [] }));
+        }
+        let prefixo = args["prefixo"].as_str().unwrap_or("");
+        // a expressão do pedido fica no cordão, ligada ao parâmetro
+        let expressao = args["perna"].as_str().map(str::to_string).unwrap_or_else(|| perna.to_string());
+        let comandos: Vec<(String, Value)> = itens
+            .into_iter()
+            .map(|(nome, lados, face)| {
+                (format!("{prefixo}{nome}"), json!({ "tipo": "solda", "faces1": lados.iter().map(|p| r6v(*p)).collect::<Vec<_>>(), "faces2": [r6v(face)], "perna": expressao }))
+            })
+            .collect();
+        let mut ids = self.adicionar_lote("junta", comandos)?;
+        // cordão que o programa não consegue formar sai da árvore e vai relatado: item em erro não fica
+        let arvore: Vec<String> = self.peca()?.arvore.iter().map(|i| i.id.clone()).collect();
+        let c = self.calcular()?;
+        let sem_cordao: Vec<(String, String, String)> = c
+            .doc
+            .features
+            .iter()
+            .zip(&arvore)
+            .filter(|(_, id)| ids.contains(id))
+            .filter_map(|(f, id)| match c.r.status.get(&f.id) {
+                Some(fenkra_solidos::Status::Error(m)) => Some((id.clone(), f.name.clone(), m.clone())),
+                _ => None,
+            })
+            .collect();
+        if !sem_cordao.is_empty() {
+            let mut limpa = self.peca()?.clone();
+            limpa.arvore.retain(|i| !sem_cordao.iter().any(|(id, ..)| *id == i.id));
+            ids.retain(|id| !sem_cordao.iter().any(|(x, ..)| x == id));
+            self.modelo = Some(Modelo::Arvore(limpa));
+            self.calculado = None;
+        }
+        let sem_cordao: Vec<Value> = sem_cordao.into_iter().map(|(_, nome, m)| json!({ "nome": nome, "motivo": m })).collect();
+        self.geradores.push(Gerador { comando: "soldar_juntas", args: args.clone(), itens: ids.clone() });
+        let c = self.calcular()?;
+        let falhas: Vec<Value> = c
+            .doc
+            .features
+            .iter()
+            .filter(|f| matches!(f.kind, FeatureKind::StructWeld(_)))
+            .filter_map(|f| match c.r.status.get(&f.id) {
+                Some(fenkra_solidos::Status::Error(m) | fenkra_solidos::Status::Warning(m)) => Some(json!({ "nome": f.name, "mensagem": m })),
+                _ => None,
+            })
+            .collect();
+        let origem = if args["perna"].is_null() {
+            "valor inicial do programa (5 mm), sem norma nem cálculo por trás: a definir pelo responsável"
+        } else {
+            "informada no pedido; o programa não dimensiona o filete"
+        };
+        Ok(json!({ "juntas": ids.len(), "puladas_ja_soldadas": puladas, "perna": perna, "origem_da_perna": origem, "com_problema": falhas, "sem_cordao": sem_cordao }))
+    }
+
+    /// Sólidos estruturais que ocupam o mesmo espaço: par a par, depois das caixas envolventes.
+    pub(super) fn interferencias(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        let doc = self.calcular()?.doc.clone();
+        let tolerancia = args["tolerancia"].as_f64().unwrap_or(5.);
+        let solidos: Vec<(String, fenkra_kernel::Shape, V3, V3)> = membros_aparados(&doc).into_iter().map(|(f, s, lo, hi)| (doc.name_of(f), s, lo, hi)).collect();
+        let mut pares = vec![];
+        for (i, a) in solidos.iter().enumerate() {
+            for b in &solidos[i + 1..] {
+                if (0..3).any(|k| a.3[k] <= b.2[k] + 1e-6 || b.3[k] <= a.2[k] + 1e-6) {
+                    continue;
+                }
+                let Ok(c) = a.1.boolean(&b.1, fenkra_kernel::Bool::Common) else { continue };
+                let v = c.mass().volume;
+                if v > tolerancia {
+                    let meio: Vec<f64> = c.bbox().map(|(lo, hi)| (0..3).map(|k| r6(((lo[k] + hi[k]) / 2.).round())).collect()).unwrap_or_default();
+                    pares.push(json!({ "a": a.0, "b": b.0, "volume_mm3": v.round(), "onde": meio }));
+                }
+            }
+        }
+        Ok(json!({ "solidos": solidos.len(), "interferencias": pares.len(), "tolerancia_mm3": tolerancia, "pares": pares }))
+    }
+
+    /// Pórtico, combinações, flecha, verificação do aço e o perfil do catálogo que resolveria.
+    pub(super) fn analisar_estrutura(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        let doc = self.calcular()?.doc.clone();
+        let vars = self.variaveis()?;
+        let n = |k: &str, p: f64| numero(&args[k], &vars, k, p);
+        let caso = Caso {
+            fy: n("fy", 250.)?,
+            k: n("k", 1.)?,
+            gg: n("gama_g", 1.25)?,
+            gq: n("gama_q", 1.5)?,
+            limite: n("flecha_limite", 350.)?,
+            carga: n("carga_piso", vars.get("carga_piso").copied().unwrap_or(0.))?,
+            permanente: n("permanente", 0.)?,
+            piso: if args["piso"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["piso"]))? },
+            fora: if args["fora"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["fora"]))? },
+            apoios: match args["apoios"].as_array() {
+                Some(l) => l.iter().map(|a| apoio(a, &vars)).collect::<Result<_, _>>()?,
+                None => vec![],
+            },
+        };
+        if caso.carga > 0. && caso.piso.is_empty() {
+            return Err(ErroApi::argumento("informe em `piso` os membros que recebem a carga do piso"));
+        }
+        let res = caso.rodar(&doc).map_err(|m| ErroApi::novo("analise", m))?;
+        // perfil que resolve, por comando reprovado: o mais leve do catálogo que passa
+        let mut sugestoes = vec![];
+        let ruins: Vec<Id> = {
+            let mut v: Vec<Id> = res.linhas.iter().filter(|l| l.situacao == "não atende").map(|l| l.comando).collect();
+            v.dedup();
+            v
+        };
+        for id in &ruins {
+            let Some(FeatureKind::StructMember(m)) = doc.feature(*id).map(|f| &f.kind) else { continue };
+            let atual = secao_area(m.kind, &avaliar(&m.dims, &vars));
+            let mut candidatos: Vec<(f64, String, String, Vec<f64>)> = crate::biblioteca::perfis()
+                .into_iter()
+                .filter(|f| f.kind == m.kind)
+                .flat_map(|f| {
+                    let nome = f.name.clone();
+                    f.sizes.into_iter().map(move |(d, dims)| (secao_area(f.kind, &dims), nome.clone(), d, dims))
+                })
+                .filter(|c| c.0 > atual)
+                .collect();
+            candidatos.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let achado = candidatos.into_iter().find(|c| {
+                let mut d = doc.clone();
+                if let Some(FeatureKind::StructMember(m)) = d.feature_mut(*id).map(|f| &mut f.kind) {
+                    m.dims = c.3.iter().map(|x| x.to_string()).collect();
+                }
+                caso.rodar(&d).is_ok_and(|r| r.linhas.iter().filter(|l| l.comando == *id).all(|l| l.situacao != "não atende"))
+            });
+            let nome = doc.name_of(*id);
+            sugestoes.push(match achado {
+                Some(c) => json!({ "membro": nome, "familia": c.1, "designacao": c.2, "cotas": c.3 }),
+                None => json!({ "membro": nome, "designacao": null, "motivo": "nenhum perfil da mesma família no catálogo passa sozinho: mude a seção, o vão ou o apoio" }),
+            });
+        }
+        let linhas: Vec<Value> = res
+            .linhas
+            .iter()
+            .map(|l| {
+                json!({
+                    "membro": doc.name_of(l.comando), "barra": l.linha + 1, "perfil": l.perfil, "vao": r6(l.vao),
+                    "N": r6(l.n.round()), "M": r6(l.m.round()), "V": r6(l.v.round()), "utilizacao": r6((l.util * 1000.).round() / 1000.),
+                    "flecha": r6((l.flecha * 100.).round() / 100.), "flecha_vao_sobre": if l.flecha > 1e-3 && l.vao > 0. { json!((l.vao / l.flecha).round()) } else { Value::Null },
+                    "situacao": l.situacao, "avisos": l.avisos,
+                })
+            })
+            .collect();
+        let saida = json!({
+            "atende": ruins.is_empty(),
+            "unidades": "N, N·mm, mm",
+            "combinacao": format!("resistência: {} × permanente + {} × sobrecarga; flecha: cargas sem majoração, limite vão/{}", caso.gg, caso.gq, caso.limite),
+            "carga_piso_kN_m2": caso.carga, "permanente_kN_m2": caso.permanente, "fy_MPa": caso.fy, "K": caso.k,
+            "barras": linhas,
+            "reacoes": res.reacoes,
+            "perfil_que_resolve": sugestoes,
+            "limites": [
+                "análise linear de barras: sem segunda ordem, sem flambagem global do pórtico, sem vibração",
+                "ligações, solda, parafusos, chumbadores e fundação não são verificados aqui",
+                "flambagem local só na compressão; na flexão, FLT só no perfil I; sem torção",
+                "não considera vento, impacto, fadiga nem carga no guarda-corpo",
+                "não substitui o cálculo nem a responsabilidade de um engenheiro",
+            ],
+        });
+        if let Some(a) = args["relatorio"].as_str() {
+            let texto = serde_json::to_string_pretty(&saida).map_err(|e| ErroApi::novo("gravacao", e.to_string()))?;
+            self.pasta.gravar(a, &["json", "txt"], args["sobrescrever"].as_bool().unwrap_or(false), |p| std::fs::write(p, texto).map_err(|e| ErroApi::novo("gravacao", e.to_string())))?;
+        }
+        Ok(saida)
+    }
+}
+
+/// Leva o sólido do referencial local do membro (X, Y, Z = X, Y, eixo) para o mundo.
+fn no_mundo(forma: &fenkra_kernel::Shape, q: &fenkra_kernel::Frame) -> Option<fenkra_kernel::Shape> {
+    use fenkra_kernel::Xform;
+    let m = [q.x, q.y(), q.normal];
+    // matriz com os eixos nas colunas: r[linha][coluna] = m[coluna][linha]
+    let r = |l: usize, c: usize| m[c][l];
+    let angulo = ((r(0, 0) + r(1, 1) + r(2, 2) - 1.) / 2.).clamp(-1., 1.).acos();
+    let girada = if angulo < 1e-9 {
+        forma.clone()
+    } else {
+        let eixo = if (std::f64::consts::PI - angulo).abs() < 1e-6 {
+            let c = (0..3).max_by(|i, j| r(*i, *i).total_cmp(&r(*j, *j)))?;
+            [r(0, c) + f64::from(c == 0), r(1, c) + f64::from(c == 1), r(2, c) + f64::from(c == 2)]
+        } else {
+            [r(2, 1) - r(1, 2), r(0, 2) - r(2, 0), r(1, 0) - r(0, 1)]
+        };
+        let n = norma(eixo);
+        forma.transformed(Xform::Rotate([0.; 3], [eixo[0] / n, eixo[1] / n, eixo[2] / n], angulo.to_degrees())).ok()?
+    };
+    girada.transformed(Xform::Translate(q.origin)).ok()
+}
+
+const ARTICULADO: [bool; 6] = [true, true, true, false, false, false];
+
+/// `[x, y, z]` (articulado) ou `{"em": [x, y, z], "preso": [ux, uy, uz, rx, ry, rz]}`.
+fn apoio(v: &Value, vars: &HashMap<String, f64>) -> Result<(V3, [bool; 6]), ErroApi> {
+    if v.is_array() {
+        return Ok((ponto(v, vars, "apoios")?, ARTICULADO));
+    }
+    let mut g = ARTICULADO;
+    if let Some(l) = v["preso"].as_array() {
+        for (i, x) in l.iter().take(6).enumerate() {
+            g[i] = x.as_bool().unwrap_or(x.as_f64() == Some(1.));
+        }
+    }
+    Ok((ponto(&v["em"], vars, "apoios")?, g))
+}
+
+fn avaliar(dims: &[String], vars: &HashMap<String, f64>) -> Vec<f64> {
+    dims.iter().map(|d| eval_str(d.trim(), vars).unwrap_or(0.)).collect()
+}
+
+fn secao_area(k: SectionKind, d: &[f64]) -> f64 {
+    fenkra_solidos::st_portico::secao_do_membro(k, d).map(|s| s.area).unwrap_or(0.)
+}
+
+struct Caso {
+    fy: f64,
+    k: f64,
+    gg: f64,
+    gq: f64,
+    limite: f64,
+    /// sobrecarga e permanente do piso, kN/m² (= 0,001 N/mm²)
+    carga: f64,
+    permanente: f64,
+    piso: Vec<Id>,
+    fora: Vec<Id>,
+    /// ponto e graus presos; vazio = os nós do nível mais baixo
+    apoios: Vec<(V3, [bool; 6])>,
+}
+
+struct LinhaRes {
+    comando: Id,
+    linha: usize,
+    perfil: String,
+    vao: f64,
+    n: f64,
+    m: f64,
+    v: f64,
+    util: f64,
+    flecha: f64,
+    situacao: &'static str,
+    avisos: Vec<String>,
+}
+
+struct Saida {
+    linhas: Vec<LinhaRes>,
+    reacoes: Vec<Value>,
+}
+
+impl Caso {
+    /// Largura de influência de cada linha de piso (mm): meia distância até as vizinhas paralelas.
+    fn influencia(&self, doc: &Document) -> HashMap<(Id, usize), f64> {
+        let linhas: Vec<(Id, fenkra_solidos::st_frames::MemberFrame)> = self.piso.iter().flat_map(|id| fenkra_solidos::st_frames::member_frames(doc, *id).into_iter().map(move |f| (*id, f))).collect();
+        linhas
+            .iter()
+            .map(|(id, f)| {
+                let lado = [-f.z[1], f.z[0], 0.];
+                let pos = |g: &fenkra_solidos::st_frames::MemberFrame| dot(g.start, lado);
+                let eu = pos(f);
+                let paralelas = linhas.iter().filter(|(_, g)| dot(g.z, f.z).abs() > 0.999);
+                let (mut antes, mut depois) = (0f64, 0f64);
+                for (_, g) in paralelas {
+                    let d = pos(g) - eu;
+                    if d < -1. && (antes == 0. || -d < antes) {
+                        antes = -d;
+                    }
+                    if d > 1. && (depois == 0. || d < depois) {
+                        depois = d;
+                    }
+                }
+                ((*id, f.line), (antes + depois) / 2.)
+            })
+            .collect()
+    }
+
+    fn modelo(&self, doc: &Document, gg: f64, gq: f64) -> Result<(Portico, Vec<(Id, usize)>), String> {
+        let mut sem = doc.clone();
+        for f in &mut sem.features {
+            if self.fora.contains(&f.id) {
+                f.suppressed = true;
+            }
+        }
+        let (mut p, origem) = modelo_da_estrutura(&sem)?;
+        let trib = self.influencia(&sem);
+        let apoios: Vec<(V3, [bool; 6])> = if self.apoios.is_empty() {
+            let chao = p.nos.iter().map(|n| n.p[2]).fold(f64::MAX, f64::min);
+            p.nos.iter().filter(|n| n.p[2] < chao + 1.).map(|n| (n.p, ARTICULADO)).collect()
+        } else {
+            self.apoios.clone()
+        };
+        for n in &mut p.nos {
+            if let Some((_, g)) = apoios.iter().find(|(a, _)| norma(sub(*a, n.p)) < 1.) {
+                n.apoio = *g;
+            }
+        }
+        for (b, o) in p.barras.iter_mut().zip(&origem) {
+            let material = match doc.feature(o.0).map(|f| &f.kind) {
+                Some(FeatureKind::StructMember(m)) if !m.material.trim().is_empty() => m.material.clone(),
+                _ => doc.props.material.clone(),
+            };
+            let proprio = b.secao.area * fenkra_core::materiais::densidade(&material) * 1e-6 * fenkra_solidos::st_portico_doc::G;
+            let l = trib.get(o).copied().unwrap_or(0.);
+            b.q = [0., 0., -(gg * (proprio + self.permanente * 1e-3 * l) + gq * self.carga * 1e-3 * l)];
+        }
+        Ok((p, origem))
+    }
+
+    fn rodar(&self, doc: &Document) -> Result<Saida, String> {
+        let (elu, origem) = self.modelo(doc, self.gg, self.gq)?;
+        let (els, _) = self.modelo(doc, 1., 1.)?;
+        let ru: Resultado = analisar(&elu)?;
+        let rs: Resultado = analisar(&els)?;
+        let secoes = fenkra_solidos::st_portico_doc::secoes_aco(doc, &origem, self.fy)?;
+        let ver = va::verificar(&elu, &ru, &secoes, self.fy, self.k);
+        let mut por_linha: BTreeMap<(u64, usize), Vec<usize>> = BTreeMap::new();
+        for (i, o) in origem.iter().enumerate() {
+            por_linha.entry((o.0 .0, o.1)).or_default().push(i);
+        }
+        // deslocamento transversal global no ponto x de cada barra, na combinação sem majoração
+        let desloc = |i: usize, e: &fenkra_solidos::st_portico::Esforcos| -> V3 {
+            let ex = rs.barras[i].eixos;
+            soma(soma([0.; 3], ex[1], e.v), ex[2], e.w)
+        };
+        let mut linhas = vec![];
+        for ((id, linha), barras) in por_linha {
+            let id = Id(id);
+            let (primeira, ultima) = (barras[0], *barras.last().expect("há barra"));
+            let vao: f64 = barras.iter().map(|i| rs.barras[*i].comprimento).sum();
+            let horizontal = rs.barras[primeira].eixos[0][2].abs() < 0.3;
+            let ini = rs.barras[primeira].diagrama.first().map(|e| desloc(primeira, e)).unwrap_or_default();
+            let fim = rs.barras[ultima].diagrama.last().map(|e| desloc(ultima, e)).unwrap_or_default();
+            let mut flecha = 0f64;
+            if horizontal {
+                let mut x0 = 0.;
+                for &i in &barras {
+                    for e in &rs.barras[i].diagrama {
+                        let t = if vao > 0. { (x0 + e.x) / vao } else { 0. };
+                        let corda = soma(ini, sub(fim, ini), t);
+                        flecha = flecha.max(norma(sub(desloc(i, e), corda)));
+                    }
+                    x0 += rs.barras[i].comprimento;
+                }
+            }
+            let max = |f: &dyn Fn(&va::Verificacao) -> f64| barras.iter().map(|i| f(&ver[*i])).fold(0., f64::max);
+            let util = max(&|v| v.utilizacao);
+            let uso_flecha = if horizontal && vao > 0. { flecha / (vao / self.limite) } else { 0. };
+            let pior = util.max(uso_flecha);
+            let mut avisos: Vec<String> = barras.iter().flat_map(|i| ver[*i].avisos.clone()).collect();
+            avisos.dedup();
+            let perfil = match doc.feature(id).map(|f| &f.kind) {
+                Some(FeatureKind::StructMember(m)) if !m.designation.is_empty() => format!("{} {}", m.family, m.designation),
+                Some(FeatureKind::StructMember(m)) => kind_label(m.kind).to_string(),
+                _ => String::new(),
+            };
+            linhas.push(LinhaRes {
+                comando: id,
+                linha,
+                perfil,
+                vao,
+                n: max(&|v| v.n_sd),
+                m: max(&|v| v.my_sd.max(v.mz_sd)),
+                v: max(&|v| v.v_sd),
+                util,
+                flecha,
+                situacao: if pior > 1. { "não atende" } else if pior > 0.9 { "no limite" } else { "atende" },
+                avisos,
+            });
+        }
+        let reacoes = elu
+            .nos
+            .iter()
+            .enumerate()
+            .filter(|(_, n)| n.apoio.iter().any(|a| *a))
+            .map(|(k, n)| json!({ "no": r6v(n.p), "caracteristica_N": r6v([rs.reacoes[k][0].round(), rs.reacoes[k][1].round(), rs.reacoes[k][2].round()]), "majorada_N": r6v([ru.reacoes[k][0].round(), ru.reacoes[k][1].round(), ru.reacoes[k][2].round()]) }))
+            .collect();
+        Ok(Saida { linhas, reacoes })
+    }
+}
+
+/// O comando de membro `id` recalculado sem os outros itens estruturais; `None` quando nada corta nem
+/// fura depois dele.
+fn so_com_os_cortes(doc: &Document, id: Id) -> Option<fenkra_kernel::Shape> {
+    let k = doc.features.iter().position(|f| f.id == id)?;
+    let corta = |f: &fenkra_core::Feature| !f.suppressed && (matches!(&f.kind, FeatureKind::Extrude(e) if e.op == fenkra_core::BoolOp::Cut) || matches!(f.kind, FeatureKind::Hole(_)));
+    if !matches!(doc.features[k].kind, FeatureKind::StructMember(_)) || !doc.features[k + 1..].iter().any(corta) {
+        return None;
+    }
+    let mut so = doc.clone();
+    for f in &mut so.features {
+        if f.id != id && matches!(f.kind, FeatureKind::StructMember(_) | FeatureKind::StructPlate(_) | FeatureKind::StructGusset(_) | FeatureKind::StructWeld(_)) {
+            f.suppressed = true;
+        }
+    }
+    fenkra_solidos::final_shape(&so)
+}
+
+/// Um sólido por trecho, no mundo e já com os cortes e furos, com a caixa envolvente.
+fn membros_aparados(doc: &Document) -> Vec<(Id, fenkra_kernel::Shape, V3, V3)> {
+    // os sólidos por trecho vêm sem os cortes feitos depois: cada comando cortado é refeito sozinho
+    // (só ele e os cortes) e o trecho fica com a parte que sobra nele
+    let mut cortados: HashMap<Id, Option<fenkra_kernel::Shape>> = HashMap::new();
+    fenkra_solidos::structural_members(doc)
+        .iter()
+        .filter_map(|m| {
+            let mut s = no_mundo(&m.shape, &m.frame)?;
+            if let Some(c) = cortados.entry(m.feature).or_insert_with(|| so_com_os_cortes(doc, m.feature)) {
+                s = s.boolean(c, fenkra_kernel::Bool::Common).ok()?;
+            }
+            let (lo, hi) = s.bbox()?;
+            Some((m.feature, s, lo, hi))
+        })
+        .collect()
+}
+
+/// Onde está cada trecho: serve para conferir que toda barra prevista existe e toca o que deve.
+pub(super) fn caixas_dos_membros(doc: &Document) -> Vec<Value> {
+    membros_aparados(doc).into_iter().map(|(f, _, lo, hi)| json!({ "nome": doc.name_of(f), "min": lo.map(r6), "max": hi.map(r6) })).collect()
+}

@@ -19,10 +19,10 @@ mod reancorar;
 
 pub use esquema::{numeros_em_texto, validar, ErroEsquema};
 pub use exportar::{exportar_peca, nome_da_secao, Exportado, Fora};
-pub use ler::{ler_peca, ler_texto, Remontada};
+pub use ler::{ler_peca, ler_peca_com, ler_texto, Remontada};
 pub(crate) use montagem::nome_de_arquivo;
 pub use montagem::{exportar_montagem, gravar_em_pasta, remontar, Conjunto};
-pub use reancorar::{atualizar_pontos, reancorar, Reancoragem};
+pub use reancorar::{atualizar_pontos, reancorar, reancorar_com, Reancoragem};
 
 pub(crate) use importar::importar;
 

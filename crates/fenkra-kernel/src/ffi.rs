@@ -408,6 +408,8 @@ pub mod bridge {
         fn mesh_algo() -> i32;
         /// Fios que o pool do OpenCASCADE tem agora; acompanha o teto na malha seguinte.
         fn mesh_pool_threads() -> i32;
+        /// Cópia sem a triangulação.
+        fn sem_malha(s: &Shape) -> UniquePtr<Shape>;
         /// [xmin, ymin, zmin, xmax, ymax, zmax]
         fn bounding_box(s: &Shape) -> Vec<f64>;
         /// [volume, área, cx, cy, cz]

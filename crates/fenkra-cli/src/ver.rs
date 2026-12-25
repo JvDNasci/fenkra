@@ -11,7 +11,7 @@
 use serde_json::{json, Value};
 
 /// Vistas padrão, com a mesma convenção da folha de desenho: (direção do olho, direita da imagem).
-pub const VISTAS: [&str; 7] = ["frente", "tras", "topo", "base", "esquerda", "direita", "iso"];
+pub const VISTAS: [&str; 8] = ["frente", "tras", "topo", "base", "esquerda", "direita", "iso", "iso_tras"];
 
 /// A vista "todas" junta frente, superior, direita e isométrica numa imagem só.
 pub const VISTA_TODAS: &str = "todas";
@@ -27,6 +27,7 @@ fn eixo_da_vista(nome: &str) -> Option<([f64; 3], [f64; 3])> {
         "esquerda" => ([-1., 0., 0.], [0., -1., 0.]),
         "direita" => ([1., 0., 0.], [0., 1., 0.]),
         "iso" => ([k, -k, k], [s, s, 0.]),
+        "iso_tras" => ([-k, k, k], [-s, -s, 0.]),
         _ => return None,
     })
 }
@@ -49,6 +50,8 @@ pub struct Pedido {
     pub altura: u32,
     /// 1 enquadra a peça; maior aproxima
     pub zoom: f64,
+    /// ponto do modelo que fica no meio da imagem; sem ele, o meio da caixa
+    pub centro: Option<[f64; 3]>,
     pub corte: Option<Corte>,
     pub arestas: bool,
     pub fundo_escuro: bool,
@@ -56,7 +59,7 @@ pub struct Pedido {
 
 impl Default for Pedido {
     fn default() -> Self {
-        Pedido { vista: "iso".into(), largura: 800, altura: 600, zoom: 1., corte: None, arestas: true, fundo_escuro: false }
+        Pedido { vista: "iso".into(), largura: 800, altura: 600, zoom: 1., centro: None, corte: None, arestas: true, fundo_escuro: false }
     }
 }
 
@@ -120,6 +123,9 @@ pub fn pedido_do_json(a: &Value) -> Result<Pedido, String> {
             return Err("'zoom' vai de 0,1 a 50".into());
         }
         p.zoom = z;
+    }
+    if !a["centro"].is_null() {
+        p.centro = Some(serde_json::from_value(a["centro"].clone()).map_err(|_| "'centro' é [x, y, z] em mm".to_string())?);
     }
     p.corte = corte_do_json(&a["corte"])?;
     if let Some(b) = a["arestas"].as_bool() {
@@ -272,7 +278,7 @@ fn uma_vista(m: &Malha, p: &Pedido, vista: &str, largura: u32, altura: u32) -> I
     }
     // a caixa inteira cabe em 90% do lado menor; o zoom aproxima a partir daí
     let escala = 0.45 * (w.min(h) as f64) / meio * p.zoom;
-    let cam = Camera { centro, olho, direita, cima, escala, cx: w as f64 / 2., cy: h as f64 / 2. };
+    let cam = Camera { centro: p.centro.unwrap_or(centro), olho, direita, cima, escala, cx: w as f64 / 2., cy: h as f64 / 2. };
 
     // luz: de cima, da esquerda e de trás do olho
     let luz = norm([olho[0] + cima[0] * 0.7 - direita[0] * 0.5, olho[1] + cima[1] * 0.7 - direita[1] * 0.5, olho[2] + cima[2] * 0.7 - direita[2] * 0.5]);

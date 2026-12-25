@@ -28,13 +28,22 @@ pub struct MemberFrame {
     /// rotação da seção em graus
     pub angle: f64,
     pub straight: bool,
+    /// quanto a seção foi recuada da linha guia (ancoragem menos deslocamento), em X e Y da seção
+    pub recuo: [f64; 2],
+}
+
+impl MemberFrame {
+    /// Centro da caixa da seção para um ponto `p` da linha guia.
+    pub fn no_centro(&self, p: V3) -> V3 {
+        [0, 1, 2].map(|i| p[i] - self.x[i] * self.recuo[0] - self.y[i] * self.recuo[1])
+    }
 }
 
 /// Referenciais das linhas do membro `id` (vazio se o comando não é um membro ou não resolve).
 pub fn member_frames(doc: &Document, id: Id) -> Vec<MemberFrame> {
     let Some(FeatureKind::StructMember(m)) = doc.feature(id).map(|f| &f.kind) else { return vec![] };
     let Ok(vars) = doc.eval_params() else { return vec![] };
-    let cx = Ctx {
+    let mut cx = Ctx {
         doc,
         vars,
         qualidade: Default::default(),
@@ -62,13 +71,20 @@ pub fn member_frames(doc: &Document, id: Id) -> Vec<MemberFrame> {
         promoted: RefCell::new(None),
         aviso_cantos: RefCell::new(None),
     };
+    // B627: a linha guia costuma ser um esboço. Sem resolver os esboços aqui, o membro sumia calado
+    // da análise, das juntas e das alças
+    for (_, f) in doc.active_features() {
+        if matches!(f.kind, FeatureKind::Sketch(_)) {
+            let _ = cx.run(f);
+        }
+    }
     let Ok(geo) = cx.members(id, m) else { return vec![] };
     let num = |e: &str| ev(e, &cx.vars, "").unwrap_or(0.);
     let off = [num(&m.off_x), num(&m.off_y)];
     let angle = num(&m.angle);
     geo.into_iter()
         .enumerate()
-        .map(|(line, g)| MemberFrame { line, start: g.start, end: g.end, z: g.z, x: g.x, x0: g.x0, y: g.y, w: g.w, h: g.h, ext: g.ext, off, angle, straight: g.straight })
+        .map(|(line, g)| MemberFrame { line, start: g.start, end: g.end, z: g.z, x: g.x, x0: g.x0, y: g.y, w: g.w, h: g.h, ext: g.ext, off, angle, straight: g.straight, recuo: g.shift })
         .collect()
 }
 
@@ -136,6 +152,17 @@ mod tests {
         // com rotação de 90° o eixo X gira um quarto de volta em relação ao de rotação 0
         assert!(geo3d::dot(f.x, f.x0).abs() < 1e-9, "x {:?} x0 {:?}", f.x, f.x0);
         assert!(member_frames(&d, Id(u64::MAX)).is_empty());
+    }
+
+    #[test]
+    fn linhas_soltas_num_plano_inclinado_ficam_niveladas() {
+        // os degraus de uma escada: paralelos, sem se tocar, todos no plano da rampa
+        let mut d = Document::new("t");
+        let l = vec![linha(&mut d, [0., 0., 0.], [800., 0., 0.]), linha(&mut d, [0., 227., 200.], [800., 227., 200.])];
+        let id = d.add_feature(FeatureKind::StructMember(membro(l, "0", ["0", "0"], ["0", "0"])));
+        for f in member_frames(&d, id) {
+            assert!(f.y[2].abs() > 1. - 1e-9, "a seção tombou: y {:?}", f.y);
+        }
     }
 
     #[test]
