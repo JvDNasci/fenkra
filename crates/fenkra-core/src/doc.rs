@@ -4888,6 +4888,12 @@ impl Document {
         d
     }
 
+    /// Leva o contador para um bloco escolhido por quem monta o documento de uma receita e precisa
+    /// de ids que não mudem quando a receita cresce. Os blocos não podem se sobrepor.
+    pub fn ir_para_id(&mut self, id: u64) {
+        self.next_id = id;
+    }
+
     /// Próximo id que será alocado (sem alocar).
     pub fn peek_id(&self) -> u64 {
         self.next_id
