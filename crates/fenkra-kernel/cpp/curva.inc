@@ -170,6 +170,7 @@ void arestas_do_trecho(LeitorCurva& r, std::vector<TopoDS_Edge>& out) {
             for (size_t k = 0; k < p.size(); ++k) arr->SetValue(static_cast<int>(k) + 1, p[k]);
             // a mesma interpolação do perfil do sketch (make_face): é a definição única da spline
             GeomAPI_Interpolate it(arr, fechada && p.size() >= 3 ? Standard_True : Standard_False, 1e-7);
+            if (!(fechada && p.size() >= 3)) pontas_sem_laco(it, arr);
             it.Perform();
             if (!it.IsDone()) throw std::runtime_error("a spline não pôde ser criada pelos pontos");
             out.push_back(BRepBuilderAPI_MakeEdge(it.Curve()).Edge());

@@ -72,6 +72,8 @@ fn spline_unica_igual_ao_kernel() {
     let casos: Vec<(Vec<[f64; 3]>, bool)> = vec![
         // espaçamento desigual, com uma volta apertada
         (vec![[0., 0., 0.], [20., 0., 0.], [21., 6., 0.], [40., 6., 0.], [55., -3., 2.], [60., 10., 4.]], false),
+        // B558: dois pontos juntos e o seguinte longe nas duas pontas (tangente do círculo)
+        (vec![[0., 0., 0.], [3., 1., 0.], [6., 3., 0.], [90., 20., 4.], [100., 4., 0.], [102., 1., 0.]], false),
         // três pontos: parábola
         (vec![[0., 0., 0.], [10., 8., 0.], [30., 0., 0.]], false),
         // quatro pontos

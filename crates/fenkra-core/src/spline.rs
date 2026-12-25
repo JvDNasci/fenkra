@@ -128,6 +128,32 @@ pub enum Pontas {
     SemNo,
 }
 
+/// Limite da velocidade na ponta (o parâmetro é a corda, então a curva bem comportada anda perto de 1).
+const VELOCIDADE_PONTA: f64 = 1.5;
+
+/// Derivada na ponta da spline aberta, a mesma do kernel (`derivada_da_ponta` em `kernel.cpp`): a da
+/// cúbica pelos 4 pontos da ponta. B558: com pontos muito desiguais ela estoura e a curva dá um laço
+/// enorme; fora de [1/1,5; 1,5] vale a tangente do círculo pelos 3 pontos da ponta.
+fn derivada_da_ponta<const D: usize>(u: &[f64], p: &[[f64; D]], fim: bool) -> [f64; D] {
+    let n = p.len();
+    let (idx, i0) = if fim { ([n - 4, n - 3, n - 2, n - 1], n - 1) } else { ([0, 1, 2, 3], 0) };
+    let d = derivada_lagrange(u, p, &idx, i0);
+    let v = dist(d, [0.; D]);
+    if (1. / VELOCIDADE_PONTA..=VELOCIDADE_PONTA).contains(&v) {
+        return d;
+    }
+    // andando para dentro da curva a partir da ponta
+    let (q1, q2) = if fim { (n - 2, n - 3) } else { (1, 2) };
+    let (a, b) = (sub(p[q1], p[i0]), sub(p[q2], p[i0]));
+    let quad = |v: [f64; D]| dist(v, [0.; D]).powi(2).max(1e-24);
+    let mut t = sub(mul(a, 1. / quad(a)), mul(b, 1. / quad(b)));
+    if dist(t, [0.; D]) < 1e-12 {
+        t = a;
+    }
+    let l = dist(t, [0.; D]).max(1e-300);
+    mul(t, if fim { -1. / l } else { 1. / l })
+}
+
 /// Derivadas da cúbica C2 aberta em todos os pontos (sistema tridiagonal de primeira derivada).
 fn derivadas_c2<const D: usize>(u: &[f64], p: &[[f64; D]], pontas: Pontas) -> Vec<[f64; D]> {
     let n = p.len();
@@ -143,9 +169,9 @@ fn derivadas_c2<const D: usize>(u: &[f64], p: &[[f64; D]], pontas: Pontas) -> Ve
     match pontas {
         Pontas::Lagrange => {
             b[0] = 1.;
-            r[0] = derivada_lagrange(u, p, &[0, 1, 2, 3], 0);
+            r[0] = derivada_da_ponta(u, p, false);
             b[n - 1] = 1.;
-            r[n - 1] = derivada_lagrange(u, p, &[n - 4, n - 3, n - 2, n - 1], n - 1);
+            r[n - 1] = derivada_da_ponta(u, p, true);
         }
         Pontas::Natural => {
             b[0] = 2.;

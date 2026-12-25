@@ -298,6 +298,52 @@ double area_of(const TopoDS_Shape& f) {
     return std::abs(p.Mass());
 }
 
+// B558: nas pontas, a interpolação usa a derivada da cúbica pelos 4 primeiros (ou últimos) pontos,
+// extrapolada até a ponta. Com pontos muito desiguais (dois cliques juntos perto do bordo de ataque e
+// o seguinte longe) ela fica várias vezes maior que 1 (o parâmetro é a corda) e a curva dá um laço
+// enorme, longe dos pontos. Quando a velocidade na ponta sai de [1/1,5; 1,5], a tangente passa a ser a
+// do círculo pelos 3 pontos da ponta. Fora disso nada muda. A réplica em Rust está em
+// `fenkra-core/src/spline.rs` (`derivada_da_ponta`).
+constexpr double kVelocidadePonta = 1.5;
+
+gp_Vec derivada_da_ponta(const TColgp_Array1OfPnt& p, bool fim) {
+    const int n = p.Length();
+    const int primeiro = fim ? n - 4 : 0;
+    double u[4] = {0, 0, 0, 0};
+    gp_XYZ q[4];
+    for (int i = 0; i < 4; ++i) q[i] = p.Value(p.Lower() + primeiro + i).XYZ();
+    for (int i = 1; i < 4; ++i) u[i] = u[i - 1] + std::max((q[i] - q[i - 1]).Modulus(), 1e-12);
+    const double x = fim ? u[3] : u[0];
+    gp_XYZ d(0, 0, 0);
+    for (int j = 0; j < 4; ++j) {
+        double lj = 0;
+        for (int k = 0; k < 4; ++k) {
+            if (k == j) continue;
+            double t = 1. / (u[j] - u[k]);
+            for (int l = 0; l < 4; ++l)
+                if (l != j && l != k) t *= (x - u[l]) / (u[j] - u[l]);
+            lj += t;
+        }
+        d += q[j] * lj;
+    }
+    const double v = d.Modulus();
+    if (v >= 1. / kVelocidadePonta && v <= kVelocidadePonta) return gp_Vec(d);
+    // círculo pela ponta e pelos dois pontos seguintes (andando para dentro da curva)
+    const int i0 = fim ? 3 : 0, passo = fim ? -1 : 1;
+    const gp_XYZ a = q[i0 + passo] - q[i0], b = q[i0 + 2 * passo] - q[i0];
+    gp_XYZ t = a / std::max(a.SquareModulus(), 1e-24) - b / std::max(b.SquareModulus(), 1e-24);
+    if (t.Modulus() < 1e-12) t = a;
+    t.Normalize();
+    return gp_Vec(fim ? t.Reversed() : t);
+}
+
+// Condição das pontas da spline aberta pelos pontos (sketch e wireframe): chamar antes de `Perform`.
+void pontas_sem_laco(GeomAPI_Interpolate& it, const Handle(TColgp_HArray1OfPnt)& arr) {
+    if (arr->Length() < 4) return;
+    const gp_Vec ini = derivada_da_ponta(*arr, false), fim = derivada_da_ponta(*arr, true);
+    it.Load(ini, fim, Standard_False);
+}
+
 }  // namespace
 
 std::unique_ptr<Shape> shape_clone(const Shape& s) { return wrap(s.s); }
@@ -375,6 +421,7 @@ std::unique_ptr<Shape> make_face(const Frame& fr, rust::Slice<const Seg> segs, r
                             Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, static_cast<int>(spl.size()));
                             for (size_t k = 0; k < spl.size(); ++k) arr->SetValue(static_cast<int>(k) + 1, spl[k]);
                             GeomAPI_Interpolate it(arr, Standard_False, 1e-7);
+                            pontas_sem_laco(it, arr);
                             it.Perform();
                             if (!it.IsDone()) throw std::runtime_error("spline do sketch não pôde ser criada");
                             mw.Add(BRepBuilderAPI_MakeEdge(it.Curve()).Edge());
