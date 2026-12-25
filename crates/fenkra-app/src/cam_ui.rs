@@ -29,6 +29,8 @@ pub enum AcaoCam {
     Bolsao,
     Furar,
     Corte2d,
+    /// torneamento externo, num painel próprio (B587)
+    Tornear,
     Simular,
     Gcode,
 }
@@ -42,7 +44,7 @@ pub enum Etapa {
     Gcode,
 }
 
-const ETAPAS: [(Etapa, &str, &str); 4] = [
+pub(crate) const ETAPAS: [(Etapa, &str, &str); 4] = [
     (Etapa::Preparo, "1 Preparação", "Bloco, zero e máquina."),
     (Etapa::Operacoes, "2 Operações", "O que cada ferramenta corta."),
     (Etapa::Simular, "3 Simulação", "Veja o corte antes de cortar."),
@@ -50,11 +52,11 @@ const ETAPAS: [(Etapa, &str, &str); 4] = [
 ];
 
 /// Desvio e ângulo da malha usada para conferir o caminho.
-const DESVIO: f64 = 0.01;
-const ANGULO: f64 = 0.2;
+pub(crate) const DESVIO: f64 = 0.01;
+pub(crate) const ANGULO: f64 = 0.2;
 const LARGURA: f32 = 350.;
 /// Velocidades da reprodução.
-const VELOCIDADES: [f64; 6] = [1., 4., 16., 64., 256., 1024.];
+pub(crate) const VELOCIDADES: [f64; 6] = [1., 4., 16., 64., 256., 1024.];
 
 struct Trabalho {
     rx: mpsc::Receiver<Result<Option<Programa>, String>>,
@@ -150,12 +152,12 @@ fn arquivo_da_biblioteca() -> Option<std::path::PathBuf> {
     std::env::var_os("APPDATA").or_else(|| std::env::var_os("HOME")).map(|a| std::path::Path::new(&a).join("Fenkra").join("cam").join("biblioteca.json"))
 }
 
-fn cam_de(d: &Document) -> Cam {
+pub(crate) fn cam_de(d: &Document) -> Cam {
     d.cam.clone().unwrap_or_default()
 }
 
 /// Grava os dados na peça com desfazer.
-fn gravar(app: &mut App, c: Cam) {
+pub(crate) fn gravar(app: &mut App, c: Cam) {
     let antes = app.open.doc.clone();
     app.open.doc.cam = Some(c);
     app.push_undo_sem_recalculo(antes);
@@ -224,6 +226,15 @@ fn ferramenta_para(lib: &Biblioteca, acao: AcaoCam, furo: Option<f64>, maq: &Maq
 pub fn acionar(app: &mut App, a: AcaoCam) {
     app.started = true;
     app.scene_dirty = true;
+    // o torno tem painel próprio, com as mesmas etapas: preparação, simulação e G-code seguem o que está aberto
+    if a == AcaoCam::Tornear || (crate::torno_ui::aberto() && matches!(a, AcaoCam::Preparo | AcaoCam::Simular | AcaoCam::Gcode)) {
+        com(|e| {
+            e.aberto = false;
+            e.rep.tocando = false;
+        });
+        return crate::torno_ui::acionar(app, a);
+    }
+    crate::torno_ui::fechar();
     let etapa = match a {
         AcaoCam::Preparo => Etapa::Preparo,
         AcaoCam::Simular => Etapa::Simular,
@@ -364,14 +375,14 @@ fn atualizar(app: &mut App) {
     }
 }
 
-fn numero(ui: &mut egui::Ui, nome: &str, v: &mut f64, passo: f64, faixa: std::ops::RangeInclusive<f64>, sufixo: &str, dica: &'static str) -> bool {
+pub(crate) fn numero(ui: &mut egui::Ui, nome: &str, v: &mut f64, passo: f64, faixa: std::ops::RangeInclusive<f64>, sufixo: &str, dica: &'static str) -> bool {
     ui.horizontal(|ui| {
         ui.add_sized([128., 18.], egui::Label::new(tr(nome)).truncate()).on_hover_text(tr(dica));
         ui.add(dv(v).speed(passo).range(faixa).suffix(sufixo).dica(tr(dica))).changed()
     }).inner
 }
 
-fn escolha<T: PartialEq + Copy>(ui: &mut egui::Ui, nome: &str, v: &mut T, opcoes: &[(T, &'static str)], dica: &'static str) -> bool {
+pub(crate) fn escolha<T: PartialEq + Copy>(ui: &mut egui::Ui, nome: &str, v: &mut T, opcoes: &[(T, &'static str)], dica: &'static str) -> bool {
     let antes = *v;
     ui.horizontal(|ui| {
         ui.add_sized([128., 18.], egui::Label::new(tr(nome)).truncate()).on_hover_text(tr(dica));
@@ -385,11 +396,11 @@ fn escolha<T: PartialEq + Copy>(ui: &mut egui::Ui, nome: &str, v: &mut T, opcoes
     *v != antes
 }
 
-fn marca(ui: &mut egui::Ui, nome: &str, v: &mut bool, dica: &'static str) -> bool {
+pub(crate) fn marca(ui: &mut egui::Ui, nome: &str, v: &mut bool, dica: &'static str) -> bool {
     ui.checkbox(v, tr(nome)).on_hover_text(tr(dica)).changed()
 }
 
-fn fraco(ui: &mut egui::Ui, t: &str) {
+pub(crate) fn fraco(ui: &mut egui::Ui, t: &str) {
     ui.label(RichText::new(tr(t)).small().weak());
 }
 
@@ -398,7 +409,7 @@ pub fn tempo(s: f64) -> String {
     if s >= 3600 { format!("{} h {:02} min", s / 3600, s % 3600 / 60) } else if s >= 60 { format!("{} min {:02} s", s / 60, s % 60) } else { format!("{s} s") }
 }
 
-fn mm(v: f64) -> String {
+pub(crate) fn mm(v: f64) -> String {
     crate::app::fmt((v * 1000.).round() / 1000.)
 }
 
@@ -1105,7 +1116,7 @@ fn gcode(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, m: &m
 }
 
 /// Aviso de segurança, sempre à vista nas etapas de simulação e G-code.
-fn aviso(ui: &mut egui::Ui) {
+pub(crate) fn aviso(ui: &mut egui::Ui) {
     let cor = crate::theme::st_warn();
     egui::Frame::new().stroke(egui::Stroke::new(1., cor)).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1117,6 +1128,7 @@ fn aviso(ui: &mut egui::Ui) {
 /// Painel da bancada.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     use crate::paineis::{self, Encaixe, Parte};
+    crate::torno_ui::painel(app, ctx, area);
     receber(app, ctx);
     if !com(|e| e.aberto) || app.sem_peca_em_edicao() {
         return;

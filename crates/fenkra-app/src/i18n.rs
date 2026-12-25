@@ -43,6 +43,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_chaveta::TEXTOS,
             crate::textos_calculo::TEXTOS,
             crate::textos_cam::TEXTOS,
+            crate::textos_torno::TEXTOS,
             crate::textos_transmissao::TEXTOS,
             crate::textos_intercambio::TEXTOS,
             crate::textos_conversor::TEXTOS,

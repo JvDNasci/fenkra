@@ -10,6 +10,7 @@
 
 pub mod aba_unif;
 pub mod cam;
+pub mod torno;
 pub mod campo_dados;
 pub mod arvore_nivel;
 pub mod arvore_soltura;

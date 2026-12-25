@@ -109,6 +109,9 @@ fn laser(c: &mut Cam) {
 
 /// Mostra a peça de exemplo numa etapa. Usado nas capturas e nas animações.
 pub fn abrir(app: &mut App, modo: &str) {
+    if crate::torno_ui::demo(app, modo) {
+        return;
+    }
     let mut d = placa();
     if modo != "vazio" {
         let mut c = operacoes(&d);
@@ -152,13 +155,16 @@ pub fn abrir(app: &mut App, modo: &str) {
 
 /// Modo de `abrir` para um caso de roteiro de mídia (`cam_bolsao`, `cam_simular`…).
 pub fn caso(nome: &str) -> Option<&'static str> {
-    ["preparo", "facear", "contorno", "bolsao", "furar", "laser", "simular", "gcode"].into_iter().find(|m| nome.strip_prefix("cam_") == Some(m))
+    ["preparo", "facear", "contorno", "bolsao", "furar", "laser", "tornear", "simular", "gcode"].into_iter().find(|m| nome.strip_prefix("cam_") == Some(m))
 }
 
 /// Deixa a bancada no ponto `u` (0 a 1) da animação da dica: a peça antes, a ação e o resultado.
 /// Devolve se já dá para fotografar.
 pub fn quadro(app: &mut App, nome: &str, u: f64) -> bool {
     app.scene_dirty = true;
+    if nome == "cam_tornear" {
+        return crate::torno_ui::quadro(u);
+    }
     if nome == "cam_preparo" {
         // o bloco cresce em volta da peça
         let k = (1.4 * u).min(1.);

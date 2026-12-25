@@ -17,19 +17,20 @@ const SUPORTE: f64 = 25.;
 /// Teto de segmentos do caminho na tela: passou disso, desenha um a cada tantos.
 const TETO_CAMINHO: usize = 40_000;
 
-fn cor(c: Color32) -> [f32; 4] {
+pub(crate) fn cor(c: Color32) -> [f32; 4] {
     [c.r(), c.g(), c.b(), 255].map(|v| f32::from(v) / 255.)
 }
 
-fn f3(p: V3) -> [f32; 3] {
+pub(crate) fn f3(p: V3) -> [f32; 3] {
     p.map(|v| v as f32)
 }
 
-fn tinge(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
+pub(crate) fn tinge(a: [f32; 4], b: [f32; 4], k: f32) -> [f32; 4] {
     [0, 1, 2, 3].map(|i| a[i] + (b[i] - a[i]) * k)
 }
 
 pub fn na_cena(v: &Visuals, s: &mut Scene) {
+    crate::torno_cena::na_cena(v, s);
     com(|e| {
         if !e.aberto {
             return;

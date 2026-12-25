@@ -38,6 +38,10 @@ fn ponto(a: P3, b: P3) -> f64 {
 }
 
 impl Quadro {
+    /// Quadro com os eixos da máquina escritos no modelo e a origem em `origem` (no modelo).
+    pub fn novo(eixos: [P3; 3], origem: P3) -> Self {
+        Quadro { eixos, zero: eixos.map(|e| ponto(e, origem)) }
+    }
     pub fn para_maquina(&self, p: P3) -> P3 {
         [0, 1, 2].map(|i| ponto(self.eixos[i], p) - self.zero[i])
     }

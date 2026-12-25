@@ -72,7 +72,7 @@ impl Programa {
 }
 
 /// FNV-1a de 64 bits: igual em qualquer máquina e versão, porque vai gravada na peça.
-fn resumo(t: &str) -> String {
+pub(crate) fn resumo(t: &str) -> String {
     let h = t.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3));
     format!("{h:016x}")
 }

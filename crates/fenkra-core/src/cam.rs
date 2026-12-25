@@ -378,11 +378,14 @@ pub struct Cam {
     pub maquina: Maquina,
     pub pos: Pos,
     pub operacoes: Vec<Operacao>,
+    /// torneamento da mesma peça (B587)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub torno: Option<crate::torno::Torno>,
 }
 
 impl Default for Cam {
     fn default() -> Self {
-        Cam { versao: VERSAO_CAM, preparo: Preparo::default(), maquina: Maquina::default(), pos: Pos::default(), operacoes: vec![] }
+        Cam { versao: VERSAO_CAM, preparo: Preparo::default(), maquina: Maquina::default(), pos: Pos::default(), operacoes: vec![], torno: None }
     }
 }
 
