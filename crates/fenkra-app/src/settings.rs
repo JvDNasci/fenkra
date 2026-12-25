@@ -626,6 +626,10 @@ pub struct Settings {
     /// B455: realce e fundo animados da tela inicial (desligam sozinhos no modo leve, no adaptador
     /// por software e com "reduzir movimento")
     pub animar_inicio: bool,
+    /// B595: o ícone se move uma vez quando o mouse entra ou o foco chega nele
+    pub animar_icones: bool,
+    /// B595: parar os ícones quando o Windows pede menos movimento
+    pub icones_seguem_sistema: bool,
     /// B347: no máximo quantos quadros por segundo enquanto algo se move
     pub limite_quadros: crate::desempenho::Limite,
     /// B347: sincronismo vertical (cada quadro espera a tela atualizar)
@@ -758,6 +762,8 @@ impl Default for Settings {
             leve_anterior: None,
             animacoes: true,
             animar_inicio: true,
+            animar_icones: true,
+            icones_seguem_sistema: false,
             limite_quadros: Default::default(),
             vsync: true,
             contador_fps: false,

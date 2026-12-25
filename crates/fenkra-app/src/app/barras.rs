@@ -47,7 +47,7 @@ fn botao_icone(ui: &mut egui::Ui, icone: &str, nome: &str, ativo: bool) -> egui:
         } else if resp.hovered() {
             ui.painter().rect_filled(r, 4., ui.visuals().widgets.hovered.weak_bg_fill);
         }
-        egui::Image::new(crate::icons::get(icone)).paint_at(ui, Rect::from_center_size(r.center(), egui::vec2(ICONE_TOPO, ICONE_TOPO)));
+        crate::icons::pintar_em(ui, Rect::from_center_size(r.center(), egui::vec2(ICONE_TOPO, ICONE_TOPO)), icone, resp.id, resp.hovered() || resp.has_focus());
     }
     resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, ativo, nome));
     resp

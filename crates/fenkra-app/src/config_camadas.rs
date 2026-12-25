@@ -125,6 +125,8 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("leve_anterior", Maquina),
     ("animacoes", Maquina),
     ("animar_inicio", Interface),
+    ("animar_icones", Interface),
+    ("icones_seguem_sistema", Interface),
     ("limite_quadros", Maquina),
     ("vsync", Maquina),
     ("contador_fps", Interface),

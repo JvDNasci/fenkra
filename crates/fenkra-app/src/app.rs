@@ -9032,6 +9032,13 @@ impl eframe::App for App {
         crate::desempenho::marca("pre_atalhos");
         crate::ui_ext::definir_modo_roda(crate::ui_ext::ModoRoda::de_u8(self.settings.wheel_mode));
         crate::dica_anim::definir(self.settings.dica_simples, self.settings.acessibilidade.reduzir_movimento);
+        let segue = self.settings.icones_seguem_sistema;
+        crate::icone_anim::definir(crate::icone_anim::permitida(
+            self.settings.animar_icones,
+            self.settings.acessibilidade.reduzir_movimento,
+            segue,
+            segue && crate::tela_inicial::sistema_reduz_movimento(),
+        ));
         crate::ajuda_f1::definir_atraso(ctx, self.settings.atraso_dica_ms);
         crate::ajuda_f1::janela(ctx);
         // cores salvas: preferências ↔ paleta usada pelos painéis
@@ -10032,6 +10039,8 @@ fn settings_page(ui: &mut egui::Ui, page: usize, s: &mut Settings) {
                 ui.checkbox(&mut s.acessibilidade.reduzir_movimento, tr("reduzir movimento")).on_hover_text(tr("A câmera salta em vez de deslizar e a interface não anima transições."));
                 crate::tela_inicial::opcao_ui(ui, s);
                 ui.add(crate::ui_ext::slider(&mut s.icon_size, 20.0..=48.0).text("tamanho dos ícones"));
+                ui.checkbox(&mut s.animar_icones, tr("Animar ícones")).on_hover_text(tr("Ao passar o mouse ou chegar pelo teclado, o desenho do comando se move uma vez."));
+                ui.add_enabled(s.animar_icones, egui::Checkbox::new(&mut s.icones_seguem_sistema, tr("parar os ícones quando o Windows pedir menos movimento")));
                 ui.checkbox(&mut s.show_labels, tr("mostrar o nome embaixo dos ícones"));
                 ui.checkbox(&mut s.dica_simples, tr("dicas simples (sem animação nem passo a passo)")).on_hover_text(tr("A dica mostra só o nome e a frase do comando. Desligada, parar o mouse sobre um botão mostra também a animação e o passo a passo."));
                 ui.add(crate::ui_ext::slider(&mut s.atraso_dica_ms, 100..=3000).text(tr("atraso das dicas (ms)"))).on_hover_text(tr("Quanto o mouse fica parado sobre um botão antes da dica aparecer. A animação e o passo a passo vêm 0,7 s depois."));
