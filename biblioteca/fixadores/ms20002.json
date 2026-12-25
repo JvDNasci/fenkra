@@ -17,6 +17,10 @@
   {
    "rotulo": "Military Fasteners — fichas MS20002-4 e MS20002-5 (externo, furo, espessura)",
    "url": "https://military-fasteners.com/products/ms20002-4-flat-washer"
+  },
+  {
+   "rotulo": "Military Fasteners — fichas MS20002-6 a -10 e -12",
+   "url": "https://military-fasteners.com/catalog/pdf/MS20002-6"
   }
  ],
  "campos": [
@@ -58,8 +62,8 @@
     "d2": 17.45,
     "h": 1.575
    },
-   "confirmado_por": 1,
-   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.687 pol, furo 0.378 a 0.388 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. PENDENTE: só a folha MS conferida."
+   "confirmado_por": 2,
+   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.687 pol, furo 0.378 a 0.388 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. Conferido na ficha pública do distribuidor (externo, furo e espessura)."
   },
   {
    "designacao": "MS20002-7",
@@ -70,8 +74,8 @@
     "d2": 19.837,
     "h": 1.575
    },
-   "confirmado_por": 1,
-   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.781 pol, furo 0.441 a 0.451 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. PENDENTE: só a folha MS conferida."
+   "confirmado_por": 2,
+   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.781 pol, furo 0.441 a 0.451 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. Conferido na ficha pública do distribuidor (externo, furo e espessura)."
   },
   {
    "designacao": "MS20002-8",
@@ -82,8 +86,8 @@
     "d2": 22.225,
     "h": 1.575
    },
-   "confirmado_por": 1,
-   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.875 pol, furo 0.504 a 0.515 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. PENDENTE: só a folha MS conferida."
+   "confirmado_por": 2,
+   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.875 pol, furo 0.504 a 0.515 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. Conferido na ficha pública do distribuidor (externo, furo e espessura)."
   },
   {
    "designacao": "MS20002-9",
@@ -94,8 +98,8 @@
     "d2": 24.587,
     "h": 1.575
    },
-   "confirmado_por": 1,
-   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.968 pol, furo 0.568 a 0.579 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. PENDENTE: só a folha MS conferida."
+   "confirmado_por": 2,
+   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 0.968 pol, furo 0.568 a 0.579 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. Conferido na ficha pública do distribuidor (externo, furo e espessura)."
   },
   {
    "designacao": "MS20002-10",
@@ -106,8 +110,8 @@
     "d2": 26.975,
     "h": 1.575
    },
-   "confirmado_por": 1,
-   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 1.062 pol, furo 0.631 a 0.643 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. PENDENTE: só a folha MS conferida."
+   "confirmado_por": 2,
+   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 1.062 pol, furo 0.631 a 0.643 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. Conferido na ficha pública do distribuidor (externo, furo e espessura)."
   },
   {
    "designacao": "MS20002-12",
@@ -118,8 +122,8 @@
     "d2": 31.75,
     "h": 1.575
    },
-   "confirmado_por": 1,
-   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 1.250 pol, furo 0.757 a 0.770 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. PENDENTE: só a folha MS conferida."
+   "confirmado_por": 2,
+   "nota": "Arruela lisa para uso sob a porca, espessura 0,062 pol (desenho da folha). Folha MS20002E: Ø externo 1.250 pol, furo 0.757 a 0.770 pol. A versão escareada (sufixo C, espessura 0,078 pol, para sob a cabeça) não é modelada. Conferido na ficha pública do distribuidor (externo, furo e espessura)."
   },
   {
    "designacao": "MS20002-14",

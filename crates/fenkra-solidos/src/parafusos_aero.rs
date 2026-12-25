@@ -118,8 +118,8 @@ mod tests {
         }
         let f = familia("ms20392").unwrap();
         let t = tamanho("ms20392", "MS20392-3").unwrap();
-        // MS20392-3C15: G = 15/32 pol e L = G + 0,203 pol (folha: 0,672)
-        let l = 0.672 * POL;
+        // MS20392-3C15: G = 15/32 pol; sob a cabeça L = G + 0,141 pol (os 0,203 da folha incluem a cabeça)
+        let l = (15. / 32. + 0.141) * POL;
         assert!(t.comprimentos.iter().any(|c| (c - l).abs() < 2e-2), "L da série");
         let doc = fixador_documento("ms20392", "MS20392-3", Some(t.comprimentos.iter().copied().find(|c| (c - l).abs() < 2e-2).unwrap())).unwrap();
         let (v, lo, hi) = medir(&doc);
@@ -136,6 +136,20 @@ mod tests {
         assert_eq!(f.tamanhos.len(), 9);
         // o tamanho 1/4 pol tem duas fontes (folha + páginas do MS20392-3C15)
         assert_eq!(t.confirmado_por, 2);
+    }
+
+    #[test]
+    fn ms20392_comprimento_e_o_sob_a_cabeca_das_fichas() {
+        // fichas 1C9, 2C11, 3C17 e 4C17 (meio da faixa do comprimento sob a cabeça)
+        for (n, g, l) in [("MS20392-1", 9., 0.407), ("MS20392-2", 11., 0.470), ("MS20392-3", 17., 0.672), ("MS20392-4", 17., 0.719)] {
+            let t = tamanho("ms20392", n).unwrap();
+            let serie = t.comprimentos.iter().copied().find(|c| (c / POL - l).abs() < 2e-3);
+            let serie = serie.unwrap_or_else(|| panic!("{n}: falta L {l} pol"));
+            assert!((serie - t.valor("OL").unwrap() - g / 32. * POL).abs() < 0.02, "{n}: G = {g}/32");
+            let doc = fixador_documento("ms20392", n, Some(serie)).unwrap();
+            let (_, lo, _) = medir(&doc);
+            assert!((lo[2] + serie).abs() < 1e-2, "{n} {lo:?}");
+        }
     }
     /// Cada família confere as cotas com a folha MS e, onde há segunda fonte, com a ficha do distribuidor.
     #[test]

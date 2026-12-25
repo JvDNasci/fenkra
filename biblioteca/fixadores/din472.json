@@ -16,6 +16,10 @@
     {
       "rotulo": "Westfield Fasteners — ficha técnica DIN 472, tabelas 1 e 2",
       "url": "https://westfieldfasteners.co.uk/Standards/Clip-CircInt.pdf"
+    },
+    {
+      "rotulo": "bd_warehouse (Apache-2.0) — din472.csv; origem da tabela não declarada",
+      "url": "https://github.com/build123d/bd_warehouse/blob/main/src/bd_warehouse/data/din472.csv"
     }
   ],
   "campos": [
@@ -138,8 +142,8 @@
         "m": 1.1,
         "n": 0.9
       },
-      "confirmado_por": 1,
-      "nota": "PENDENTE: só a fonte fasten.it traz esta linha em forma legível; a tabela do Westfield (PDF) não deixa a linha casar sem dúvida. Coroa plana sem abertura nem olhais."
+      "confirmado_por": 2,
+      "nota": "s, d3, a, b, d5, d2, m e n: fasten.it e bd_warehouse concordam (s, d3, a, b, d5 e d2 também na bancada Fasteners do FreeCAD). A origem das tabelas não é declarada. Coroa plana sem abertura nem olhais."
     },
     {
       "designacao": "Ø15",
@@ -234,8 +238,8 @@
         "m": 1.1,
         "n": 1.5
       },
-      "confirmado_por": 1,
-      "nota": "PENDENTE: só a fonte fasten.it traz esta linha em forma legível; a tabela do Westfield (PDF) não deixa a linha casar sem dúvida. Coroa plana sem abertura nem olhais."
+      "confirmado_por": 2,
+      "nota": "s, d3, a, b, d5, d2, m e n: fasten.it e bd_warehouse concordam (s, d3, a, b, d5 e d2 também na bancada Fasteners do FreeCAD). A origem das tabelas não é declarada. Coroa plana sem abertura nem olhais."
     },
     {
       "designacao": "Ø21",
@@ -362,8 +366,8 @@
         "m": 1.3,
         "n": 2.6
       },
-      "confirmado_por": 1,
-      "nota": "PENDENTE: só a fonte fasten.it traz esta linha em forma legível; a tabela do Westfield (PDF) não deixa a linha casar sem dúvida. Coroa plana sem abertura nem olhais."
+      "confirmado_por": 2,
+      "nota": "s, d3, a, b, d5, d2, m e n: fasten.it e bd_warehouse concordam (s, d3, a, b, d5 e d2 também na bancada Fasteners do FreeCAD). A origem das tabelas não é declarada. Coroa plana sem abertura nem olhais."
     },
     {
       "designacao": "Ø32",
@@ -378,8 +382,8 @@
         "m": 1.3,
         "n": 2.6
       },
-      "confirmado_por": 1,
-      "nota": "PENDENTE: só a fonte fasten.it traz esta linha em forma legível; a tabela do Westfield (PDF) não deixa a linha casar sem dúvida. Coroa plana sem abertura nem olhais."
+      "confirmado_por": 2,
+      "nota": "s, d3, a, b, d5, d2, m e n: fasten.it e bd_warehouse concordam (s, d3, a, b, d5 e d2 também na bancada Fasteners do FreeCAD). A origem das tabelas não é declarada. Coroa plana sem abertura nem olhais."
     },
     {
       "designacao": "Ø34",
@@ -490,8 +494,8 @@
         "m": 1.85,
         "n": 3.8
       },
-      "confirmado_por": 1,
-      "nota": "PENDENTE: só a fonte fasten.it traz esta linha em forma legível; a tabela do Westfield (PDF) não deixa a linha casar sem dúvida. Coroa plana sem abertura nem olhais."
+      "confirmado_por": 2,
+      "nota": "s, d3, a, b, d5, d2, m e n: fasten.it e bd_warehouse concordam (s, d3, a, b, d5 e d2 também na bancada Fasteners do FreeCAD). A origem das tabelas não é declarada. Coroa plana sem abertura nem olhais."
     },
     {
       "designacao": "Ø45",
@@ -634,8 +638,8 @@
         "m": 2.15,
         "n": 4.5
       },
-      "confirmado_por": 1,
-      "nota": "PENDENTE: só a fonte fasten.it traz esta linha em forma legível; a tabela do Westfield (PDF) não deixa a linha casar sem dúvida. Coroa plana sem abertura nem olhais."
+      "confirmado_por": 2,
+      "nota": "s, d3, a, b, d5, d2, m e n: fasten.it e bd_warehouse concordam (s, d3, a, b, d5 e d2 também na bancada Fasteners do FreeCAD). A origem das tabelas não é declarada. Coroa plana sem abertura nem olhais."
     },
     {
       "designacao": "Ø62",
@@ -719,6 +723,7 @@
     },
     {
       "designacao": "Ø72",
+      "bloqueado": "diâmetro livre d3: as tabelas dão 76,5 e 76,6 mm",
       "d_nominal": 72,
       "valores": {
         "s": 2.5,
@@ -783,6 +788,7 @@
     },
     {
       "designacao": "Ø82",
+      "bloqueado": "espessura s: as tabelas dão 2,5 e 3,0 mm (3,0 não cabe no canal de 2,65)",
       "d_nominal": 82,
       "valores": {
         "s": 2.5,
@@ -831,6 +837,7 @@
     },
     {
       "designacao": "Ø90",
+      "bloqueado": "diâmetro livre d3: as tabelas dão 95,5 e 95,55 mm",
       "d_nominal": 90,
       "valores": {
         "s": 3,

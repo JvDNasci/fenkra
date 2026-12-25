@@ -17,6 +17,10 @@
   {
    "rotulo": "Military Fasteners — fichas MS20073-03-04 e MS20073-04-10 (entre faces, altura, comprimento roscado)",
    "url": "https://military-fasteners.com/catalog/pdf/MS20073-04-10"
+  },
+  {
+   "rotulo": "Military Fasteners — ficha MS20073-05-10",
+   "url": "https://military-fasteners.com/catalog/pdf/MS20073-05-10"
   }
  ],
  "campos": [
@@ -116,8 +120,8 @@
     "k": 7.15,
     "b": 13.894
    },
-   "confirmado_por": 1,
-   "nota": "Rosca 5/16-24 UNF classe 3A. Folha MS20073 rev. B: entre faces 0.492 a 0.501 pol, altura da cabeça 0.266 a 0.297 pol; L = pega + b com b = L − pega da tabela de comprimentos (0.547 pol). Os furos de arame da cabeça (3 de Ø 0,070 pol) não são modelados. PENDENTE: só a folha MS conferida.",
+   "confirmado_por": 2,
+   "nota": "Rosca 5/16-24 UNF classe 3A. Folha MS20073 rev. B: entre faces 0.492 a 0.501 pol, altura da cabeça 0.266 a 0.297 pol; L = pega + b com b = L − pega da tabela de comprimentos (0.547 pol). Os furos de arame da cabeça (3 de Ø 0,070 pol) não são modelados. Conferido na ficha pública MS20073-05-10 (entre faces, altura, rosca e comprimento). Ressalva: a ficha dá a rosca em faixa (0,515 a 0,594 pol) e o modelo usa 0,547 pol, da folha.",
    "comprimentos": [
     20.244,
     23.419,

@@ -9766,6 +9766,9 @@ impl eframe::App for App {
                     .textures
                     .iter()
                     .map(|t| {
+                        if let Some(img) = crate::texturas_prontas::imagem(&t.path) {
+                            return (img, t.scale as f32);
+                        }
                         // B454: relativo vale da pasta da peça; a raiz do projeto fica de reserva
                         let p = std::path::Path::new(&t.path);
                         let perto = self.open.doc.arquivo_externo(&t.path);

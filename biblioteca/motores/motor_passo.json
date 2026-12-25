@@ -1,0 +1,83 @@
+{
+ "id": "motor_passo",
+ "nome": "Motor de passo NEMA 14, 17 e 23",
+ "norma": "NEMA (flange)",
+ "revisao": "tabelas públicas colhidas em 2026",
+ "versao": 1,
+ "gerador": "motor_passo",
+ "nivel": "C",
+ "licenca": "CC BY 4.0 (dados)",
+ "fontes": [
+  {
+   "rotulo": "JLCMC — NEMA Stepper Motor Sizes",
+   "url": "https://jlcmc.com/blog/nema-stepper-motor-sizes"
+  },
+  {
+   "rotulo": "NopSCADlib (GPL-3, só conferência) — stepper_motors.scad",
+   "url": "https://github.com/nophead/NopSCADlib/blob/master/vitamins/stepper_motors.scad"
+  }
+ ],
+ "campos": [
+  "E",
+  "S",
+  "P",
+  "U"
+ ],
+ "tamanhos": [
+  {
+   "designacao": "NEMA 14",
+   "d_nominal": 5,
+   "valores": {
+    "E": 35,
+    "S": 26,
+    "P": 22,
+    "U": 5
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    26.0,
+    34.0,
+    36.0,
+    48.0
+   ],
+   "nota": "Lado da face (nominal; difere até 0,6 mm na conferência), quadrado dos furos, ressalto e eixo conferidos. Ø dos furos, altura do ressalto e comprimento do eixo simplificados."
+  },
+  {
+   "designacao": "NEMA 17",
+   "d_nominal": 5,
+   "valores": {
+    "E": 42,
+    "S": 31,
+    "P": 22,
+    "U": 5
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    34.0,
+    40.0,
+    48.0,
+    60.0
+   ],
+   "nota": "Lado da face (nominal; difere até 0,6 mm na conferência), quadrado dos furos, ressalto e eixo conferidos. Ø dos furos, altura do ressalto e comprimento do eixo simplificados."
+  },
+  {
+   "designacao": "NEMA 23",
+   "d_nominal": 6.35,
+   "valores": {
+    "E": 57,
+    "S": 47.1,
+    "P": 38.1,
+    "U": 6.35
+   },
+   "confirmado_por": 2,
+   "comprimentos": [
+    41.0,
+    51.0,
+    56.0,
+    76.0,
+    112.0
+   ],
+   "nota": "Lado da face (nominal; difere até 0,6 mm na conferência), quadrado dos furos, ressalto e eixo conferidos. Ø dos furos, altura do ressalto e comprimento do eixo simplificados."
+  }
+ ]
+}

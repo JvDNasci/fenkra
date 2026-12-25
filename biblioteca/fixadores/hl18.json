@@ -16,6 +16,10 @@
     {
       "rotulo": "Boeing Distribution — HL18PB5-14 e HL18PB6-2/-3 (comprimento total, cabeça, rosca)",
       "url": "https://shop.boeing.com/cpd/bdi_hl18pb5-14%3D28"
+    },
+    {
+      "rotulo": "Military Fasteners — HL18PB6-3 (cabeça, haste, rosca, comprimento, pega)",
+      "url": "https://military-fasteners.com/catalog/pdf/HL18PB6-3"
     }
   ],
   "campos": [
@@ -63,7 +67,7 @@
         "k": 1.27,
         "sobra": 8.255
       },
-      "confirmado_por": 1,
+      "confirmado_por": 2,
       "comprimentos": [
         9.842,
         11.43,
@@ -82,7 +86,7 @@
         32.067,
         33.655
       ],
-      "nota": "PENDENTE: uma fonte só (Boeing Distribution: cabeça Ø 0,295–0,315 pol × 0,045–0,055 pol, rosca 0,19-32, L 0,45 pol em -2 e 0,512 pol em -3, o que dá L = n/16 + 0,325 pol); o Ø da haste foi tomado como o da rosca, 0,19 pol, sem fonte para a haste. O colar HL70 não é modelado."
+      "nota": "Cabeça Ø 0,295–0,315 pol × 0,045–0,055 pol, rosca 0,19-32 e L = pega n/16 + 0,325 pol: Boeing Distribution (-2, -3 e =28) e ficha HL18PB6-3 da Military Fasteners concordam; usados os pontos médios e o Ø nominal da rosca. Os demais dashes seguem a regra, sem conferência um a um. O colar HL70 não é modelado."
     }
   ]
 }

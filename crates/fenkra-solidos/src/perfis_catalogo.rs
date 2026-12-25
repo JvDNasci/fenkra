@@ -249,6 +249,8 @@ const UPE_STAD: (&str, &str) = ("EN 10365, tabela de perfis UPE da Stad", "2017"
 const UPE_2: &str = "Catálogo de perfis UPE da Kocaer (EN 10365)";
 const S_AMES: (&str, &str) = ("AISC, tabela de perfis S (American Standard) do AMESweb", "tabela vigente, colhida em 2026-11-13");
 const S_2: &str = "Tabela de vigas I padrão (perfis S) da Sugar Steel";
+const L_AMES: (&str, &str) = ("AISC, tabela de cantoneiras do AMESweb", "tabela vigente, colhida em 2026-12-24");
+const L_2: &str = "Tabela de cantoneiras de aço do Engineering ToolBox";
 
 /// B27 (leva s9): HEM e UPE (EN 10365) e S (AISC), cada linha conferida em duas tabelas gratuitas.
 fn perfis_s9() -> Vec<Linha> {
@@ -267,6 +269,9 @@ fn perfis_s9() -> Vec<Linha> {
     }
     for (des, d, bf, tw, tf, a, p) in S_TAB {
         v.push(duas(pol("AISC", "Perfil S (AISC)", PerfilI, des, &[d, bf, tw, tf], a, p, S_AMES), S_2));
+    }
+    for (des, a, b, t, area, p) in L_TAB {
+        v.push(duas(pol("AISC", "Cantoneira L (AISC)", Cantoneira, des, &[a, b, t], area, p, L_AMES), L_2));
     }
     v
 }
@@ -314,6 +319,62 @@ const S_TAB: [(&str, f64, f64, f64, f64, f64, f64); 12] = [
     ("S18x54.7", 18.0, 6.001, 0.461, 0.691, 16.1, 54.7),
     ("S20x66", 20.0, 6.255, 0.505, 0.795, 19.4, 66.0),
     ("S24x80", 24.0, 7.0, 0.5, 0.87, 23.5, 80.0),
+];
+
+/// Cantoneiras de abas iguais (B27): designação, aba a, aba b, espessura (pol), A (pol²), massa
+/// (lb/ft). Área e massa a 1 % (ou iguais no arredondamento da tabela menos precisa) entre as duas.
+const L_TAB: [(&str, f64, f64, f64, f64, f64); 51] = [
+    ("L2x2x1/8", 2.0, 2.0, 0.125, 0.484, 1.65),
+    ("L2x2x3/16", 2.0, 2.0, 0.1875, 0.715, 2.44),
+    ("L2x2x1/4", 2.0, 2.0, 0.25, 0.938, 3.19),
+    ("L2x2x5/16", 2.0, 2.0, 0.3125, 1.15, 3.92),
+    ("L2x2x3/8", 2.0, 2.0, 0.375, 1.36, 4.7),
+    ("L2-1/2x2-1/2x3/16", 2.5, 2.5, 0.1875, 0.9, 3.07),
+    ("L2-1/2x2-1/2x1/4", 2.5, 2.5, 0.25, 1.19, 4.1),
+    ("L2-1/2x2-1/2x5/16", 2.5, 2.5, 0.3125, 1.46, 5.0),
+    ("L2-1/2x2-1/2x3/8", 2.5, 2.5, 0.375, 1.73, 5.9),
+    ("L2-1/2x2-1/2x1/2", 2.5, 2.5, 0.5, 2.25, 7.7),
+    ("L3x3x3/16", 3.0, 3.0, 0.1875, 1.09, 3.71),
+    ("L3x3x1/4", 3.0, 3.0, 0.25, 1.44, 4.9),
+    ("L3x3x5/16", 3.0, 3.0, 0.3125, 1.78, 6.1),
+    ("L3x3x3/8", 3.0, 3.0, 0.375, 2.11, 7.2),
+    ("L3x3x7/16", 3.0, 3.0, 0.4375, 2.43, 8.3),
+    ("L3x3x1/2", 3.0, 3.0, 0.5, 2.75, 9.4),
+    ("L3-1/2x3-1/2x1/4", 3.5, 3.5, 0.25, 1.69, 5.8),
+    ("L3-1/2x3-1/2x5/16", 3.5, 3.5, 0.3125, 2.09, 7.2),
+    ("L3-1/2x3-1/2x3/8", 3.5, 3.5, 0.375, 2.48, 8.5),
+    ("L3-1/2x3-1/2x7/16", 3.5, 3.5, 0.4375, 2.87, 9.8),
+    ("L3-1/2x3-1/2x1/2", 3.5, 3.5, 0.5, 3.25, 11.1),
+    ("L4x4x1/4", 4.0, 4.0, 0.25, 1.94, 6.6),
+    ("L4x4x5/16", 4.0, 4.0, 0.3125, 2.4, 8.2),
+    ("L4x4x3/8", 4.0, 4.0, 0.375, 2.86, 9.8),
+    ("L4x4x7/16", 4.0, 4.0, 0.4375, 3.31, 11.3),
+    ("L4x4x1/2", 4.0, 4.0, 0.5, 3.75, 12.8),
+    ("L4x4x5/8", 4.0, 4.0, 0.625, 4.61, 15.7),
+    ("L4x4x3/4", 4.0, 4.0, 0.75, 5.44, 18.5),
+    ("L5x5x5/16", 5.0, 5.0, 0.3125, 3.03, 10.3),
+    ("L5x5x3/8", 5.0, 5.0, 0.375, 3.61, 12.3),
+    ("L5x5x7/16", 5.0, 5.0, 0.4375, 4.18, 14.3),
+    ("L5x5x1/2", 5.0, 5.0, 0.5, 4.75, 16.2),
+    ("L5x5x5/8", 5.0, 5.0, 0.625, 5.86, 20.0),
+    ("L5x5x3/4", 5.0, 5.0, 0.75, 6.94, 23.6),
+    ("L5x5x7/8", 5.0, 5.0, 0.875, 7.98, 27.2),
+    ("L6x6x5/16", 6.0, 6.0, 0.3125, 3.67, 12.4),
+    ("L6x6x3/8", 6.0, 6.0, 0.375, 4.38, 14.9),
+    ("L6x6x7/16", 6.0, 6.0, 0.4375, 5.08, 17.2),
+    ("L6x6x1/2", 6.0, 6.0, 0.5, 5.77, 19.6),
+    ("L6x6x9/16", 6.0, 6.0, 0.5625, 6.45, 21.9),
+    ("L6x6x5/8", 6.0, 6.0, 0.625, 7.13, 24.2),
+    ("L6x6x3/4", 6.0, 6.0, 0.75, 8.46, 28.7),
+    ("L6x6x7/8", 6.0, 6.0, 0.875, 9.75, 33.1),
+    ("L6x6x1", 6.0, 6.0, 1.0, 11.0, 37.4),
+    ("L8x8x1/2", 8.0, 8.0, 0.5, 7.75, 26.4),
+    ("L8x8x9/16", 8.0, 8.0, 0.5625, 8.68, 29.6),
+    ("L8x8x5/8", 8.0, 8.0, 0.625, 9.61, 32.7),
+    ("L8x8x3/4", 8.0, 8.0, 0.75, 11.4, 38.9),
+    ("L8x8x7/8", 8.0, 8.0, 0.875, 13.2, 45.0),
+    ("L8x8x1", 8.0, 8.0, 1.0, 15.0, 51.0),
+    ("L8x8x1-1/8", 8.0, 8.0, 1.125, 16.7, 56.9),
 ];
 
 /// Tubos redondos, quadrados e retangulares das tabelas colhidas (dados em `perfis_catalogo_tubos`).
@@ -460,7 +521,12 @@ mod tests {
             }
             let erro = (calc - l.massa_kg_m).abs() / l.massa_kg_m;
             // W nacional e HP: massa nominal da designação, arredondada pelo fabricante (até 3,5 %)
-            let lim = if l.familia == FAMILIA_W_NAC || l.familia == FAMILIA_HP { 0.035 } else { 0.01 };
+            // cantoneira AISC: as tabelas publicam a massa com uma casa (até 1,6 % nas leves)
+            let lim = match l.familia {
+                FAMILIA_W_NAC | FAMILIA_HP => 0.035,
+                "Cantoneira L (AISC)" => 0.016,
+                _ => 0.01,
+            };
             if erro > lim {
                 falhas.push(format!("{} {}: área {} cm² dá {calc:.2} kg/m, publicado {} ({:.2} %)", l.familia, l.designacao, l.area_cm2, l.massa_kg_m, erro * 100.));
             }
@@ -519,6 +585,30 @@ mod tests {
         // S8x18.4: 8 pol de altura, 18,4 lb/ft = 27,38 kg/m
         let l = buscar("Perfil S (AISC)", "S8x18.4").unwrap();
         assert!((l.dims[0] - 203.2).abs() < 1e-9 && (l.massa_kg_m - 27.38).abs() < 0.01, "{:?} {}", l.dims, l.massa_kg_m);
+    }
+
+    #[test]
+    fn cantoneira_aisc_com_duas_fontes_gera_solido() {
+        let ls: Vec<Linha> = linhas().into_iter().filter(|l| l.familia == "Cantoneira L (AISC)").collect();
+        assert_eq!(ls.len(), 51);
+        assert!(ls.iter().all(|l| l.nivel == Nivel::DuasFontes && l.fonte2.is_some()));
+        // L4x4x1/4: 101,6 x 6,35 mm, 1,94 pol², 6,6 lb/ft
+        let l = buscar("Cantoneira L (AISC)", "L4x4x1/4").expect("L4x4x1/4");
+        assert_eq!((l.dims.clone(), l.area_cm2, l.massa_kg_m), (vec![101.6, 101.6, 6.35], 12.52, 9.82));
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let (loops, ..) = structural::section(l.kind, &l.dims).unwrap();
+        let fr = fenkra_kernel::Frame { origin: [0., 0., 0.], x: [1., 0., 0.], normal: [0., 0., 1.] };
+        let sol = fenkra_kernel::Shape::face(&fr, &loops).unwrap().extrude([0., 0., 1.], 1000., 0.).unwrap();
+        assert!(sol.is_valid());
+        let a = area_da_secao_cm2(l.kind, &l.dims).unwrap();
+        assert!((a - l.area_cm2).abs() / l.area_cm2 < 0.06, "seção {a} contra {}", l.area_cm2);
+        assert!((sol.mass().volume - a * 1e5).abs() / (a * 1e5) < 1e-3);
+        let (lo, hi) = sol.bbox().unwrap();
+        for (i, c) in [101.6, 101.6, 1000.].into_iter().enumerate() {
+            assert!((hi[i] - lo[i] - c).abs() < 0.1, "{i}: {}", hi[i] - lo[i]);
+        }
     }
 
     #[test]
