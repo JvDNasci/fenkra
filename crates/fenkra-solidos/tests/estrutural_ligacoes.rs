@@ -90,8 +90,11 @@ fn placa_de_base_com_quatro_chumbadores() {
     assert_eq!(quantos(&d, "Arruela ISO 7089 M20"), 4);
     assert_eq!(quantos(&d, "Porca ISO 4032 M20"), 4);
     // 130 no sentido da altura do perfil (200) e 80 no da mesa (100): a caixa da chapa (340 × 240) diz qual é qual
-    let (lo, hi) = structural_members(&d).iter().find(|m| m.name.starts_with("Placa de base")).unwrap().shape.bbox().unwrap();
-    let (dx, dy) = if hi[0] - lo[0] > hi[1] - lo[1] { (130., 80.) } else { (80., 130.) };
+    let r = recompute(&d);
+    let m = &r.bodies[0].mesh.positions;
+    let larg = |k: usize| m.iter().skip(k).step_by(3).fold([f32::MAX, f32::MIN], |a, x| [a[0].min(*x), a[1].max(*x)]);
+    let (lx, ly) = (larg(0), larg(1));
+    let (dx, dy) = if lx[1] - lx[0] > ly[1] - ly[0] { (130., 80.) } else { (80., 130.) };
     for m in structural_members(&d).iter().filter(|m| m.name.starts_with("Chumbador")) {
         assert!((m.frame.origin[0].abs() - dx).abs() < 1e-6 && (m.frame.origin[1].abs() - dy).abs() < 1e-6, "{:?}", m.frame.origin);
     }
