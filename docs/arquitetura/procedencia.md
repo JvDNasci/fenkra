@@ -381,3 +381,7 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Corrente e correia sincronizadora (B150, 25/12)
 - Comprimento do laço em passos, distância corrigida, diâmetro primitivo p/sen(π/z) e z·p/π: fórmulas de livro-texto
   de elementos de máquinas. Nenhuma medida de norma: o passo é digitado pela pessoa.
+
+## Servidor de projetos (B215, B216, B593, 25/12)
+- Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
+- Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.

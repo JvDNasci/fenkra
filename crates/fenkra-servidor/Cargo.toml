@@ -1,0 +1,15 @@
+[package]
+name = "fenkra-servidor"
+description = "Servidor de projetos que a própria pessoa hospeda: versões, revisões e reserva de arquivo (B215)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+fenkra-core = { path = "../fenkra-core" }
+fenkra-project = { path = "../fenkra-project" }
+serde.workspace = true
+serde_json.workspace = true
+blake3 = "1"
+getrandom = "0.3"
