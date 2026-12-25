@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-10-29",
- "tokens_total_k": 139430,
+ "tokens_total_k": 139850,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -18,7 +18,7 @@
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 23.2
+   "pct": 23.1
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
@@ -29,8 +29,8 @@
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 62090,
-   "pct": 44.5
+   "tokens_k": 62510,
+   "pct": 44.7
   }
  },
  "itens": [
@@ -9853,6 +9853,22 @@
    "area": "Interface",
    "status": "a fazer",
    "pct": 0.2
+  },
+  {
+   "id": "B598",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Repaginada de acabamento: setas, realce, dicas, menus, roleta e configurações",
+   "oque": "Pedido do usuário em 25/12: manter formato e organização, refinar o desenho e sair da caixa; diferente, bonito e rápido. (1) Setas de manipulação 3D com volume (haste, ponta cônica, luz), anel graduado e estados normal, sob o cursor e arrastando, num desenho único para todas as bancadas; o tamanho na tela não muda com o zoom. (2) Realce suave e animação curta sob o cursor em comandos, menus, árvore, abas e campos. (3) Dica com nome, tecla de atalho, como funciona e GIF; atalhos, dicas, realce e animações ligam e desligam em separado. (4) Menus com ícone, atalho alinhado e grupos, abrindo com transição curta. (5) Roleta abre com animação no estilo dos menus, sem atrasar o gesto rápido. (6) Configurações com busca, cartões e prévia ao vivo; a da roleta monta arrastando. (7) Linhas e arabescos revistos em todos os temas. Desempenho: parado não redesenha, animação de até 180 ms, sem perda medida de quadros em PC fraco.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 420,
+   "teste": "Auto + Visual",
+   "area": "Interface",
+   "status": "a fazer",
+   "pct": 0.3
   }
  ]
 }
