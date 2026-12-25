@@ -140,6 +140,9 @@ mod tests {
 
     #[test]
     fn ms20392_comprimento_e_o_sob_a_cabeca_das_fichas() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         // fichas 1C9, 2C11, 3C17 e 4C17 (meio da faixa do comprimento sob a cabeça)
         for (n, g, l) in [("MS20392-1", 9., 0.407), ("MS20392-2", 11., 0.470), ("MS20392-3", 17., 0.672), ("MS20392-4", 17., 0.719)] {
             let t = tamanho("ms20392", n).unwrap();

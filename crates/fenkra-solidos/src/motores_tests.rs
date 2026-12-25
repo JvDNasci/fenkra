@@ -47,6 +47,9 @@ fn familias_de_motor_tem_duas_fontes() {
 #[test]
 fn motor_nema_face_c_56c() {
     let l = 220.;
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (v, lo, hi) = medir("nema_face", "56C", l);
     let (d, nw, ak, bf, u) = (3.5 * POL, 1.875 * POL, 4.5 * POL, 0.375 * POL, 0.625 * POL);
     let r = 1.9 * d / 2.;
@@ -62,6 +65,9 @@ fn motor_nema_face_c_56c() {
 #[test]
 fn motor_nema_face_c_182tc_fura_o_ressalto() {
     let l = 330.;
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (v, lo, hi) = medir("nema_face", "182TC", l);
     let (d, nw, ak, bf, u) = (4.5 * POL, 2.75 * POL, 8.5 * POL, 0.5 * POL, 1.125 * POL);
     let r = 1.9 * d / 2.;
@@ -76,6 +82,9 @@ fn motor_nema_face_c_182tc_fura_o_ressalto() {
 #[test]
 fn motor_nema_com_pes_145t() {
     let l = 280.;
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (v, lo, hi) = medir("nema_pe", "145T", l);
     let (d, e, f, nw) = (3.5 * POL, 2.75 * POL, 5. * POL, 2.25 * POL);
     perto(lo[1], -d, 1e-2, "base a D do eixo");
@@ -92,6 +101,9 @@ fn motor_nema_com_pes_145t() {
 #[test]
 fn motor_de_passo_nema_17() {
     let l = 40.;
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     let (v, lo, hi) = medir("motor_passo", "NEMA 17", l);
     let (e, p, u) = (42., 22., 5.);
     perto(lo[0], -e / 2., 1e-2, "face");
@@ -104,6 +116,9 @@ fn motor_de_passo_nema_17() {
 
 #[test]
 fn todo_tamanho_de_motor_gera_solido() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
     for id in ["nema_face", "nema_pe", "motor_passo"] {
         let f = familia(id).unwrap();
         for t in &f.tamanhos {
