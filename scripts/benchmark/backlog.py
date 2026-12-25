@@ -1251,6 +1251,8 @@ c('B616', 4, 'P1', 'Texto gravado e tabela de solda', 'Do mapa de lacunas (B606)
   ['USR-CHECK'], [], 160, 'Auto + Visual', 'Sólidos', status='a fazer'),
 c('B617', 4, 'P1', 'Repetir o último comando e digitar valor durante o traço', 'Do mapa de lacunas (B606): Enter ou botão direito no vazio repete o último comando; ao desenhar, digitar comprimento e ângulo sem abrir caixa; conflito de cota explica qual restrição sobra e oferece remover. Aceite: três furos seguidos sem voltar à barra; retângulo de 80 por 40 digitado no traço.',
   ['USR-CHECK'], [], 120, 'Auto + Visual', 'Interface', status='a fazer'),
+c('B618', 4, 'P0', 'Mapa funcional em grafo: a documentação do software em fichas ligadas', 'Pedido do usuário em 25/12: uma documentação em forma de grafo, que sirva para qualquer software que ele fizer, em que cada comando já diz como funciona sem precisar ler o código todo. Ficha curta por comando (para que serve, entradas, passos, campos, motor, saída, erros, atalho, nome no CLI e no MCP, estilo visual, testes, comandos irmãos) e ligações entre elas; gerada do código onde der e completada à mão onde não der, com aviso quando a ficha ficou velha. Motor genérico com adaptador por projeto; consulta por linha de comando que devolve só a ficha pedida e as vizinhas; página navegável. Completa o B565. Aceite: todos os comandos registrados têm ficha; perguntar por um comando devolve menos de 60 linhas com arquivo e linha certos; comando novo sem ficha falha na conferência; funciona num segundo projeto pequeno de exemplo.',
+  ['USR-CHECK'], [], 250, 'Auto', 'Projeto', status='em andamento'),
 ]
 def main():
     for x in B:
