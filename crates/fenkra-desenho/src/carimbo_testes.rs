@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
 // Testes do B602. O DXF é montado aqui mesmo: nada de arquivo de terceiros.
 
 use super::*;

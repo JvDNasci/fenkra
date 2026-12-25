@@ -65,10 +65,12 @@ fn forno_branco_conserva_energia() {
 
 /// Esfera difusa sob luz pontual: radiância = albedo/π × I × cos θ / d². O centro da imagem vê o
 /// ponto (0, −10, 0), normal −Y; a luz em (0, −30, 0) está a 20 mm, θ = 0, I = 400:
-/// 0,6/π × 400/400 = 0,19099.
+/// 0,6/π × 400/400 = 0,19099. A câmera é fechada porque a conta vale para um ponto: com o ângulo das
+/// outras cenas cada ponto da imagem cobre 3 mm da esfera e a média já cai 7%.
 #[test]
 fn luz_pontual_bate_com_a_conta() {
     let mut c = cena(Material { cor: Vec3::splat(0.6), especular: 0., ..Default::default() });
+    c.camera = Camera::olhando(Vec3::new(0., -100., 0.), Vec3::ZERO, Vec3::Z, 0.02);
     c.luzes.push(Luz::Ponto { pos: Vec3::new(0., -30., 0.), intensidade: Vec3::splat(400.), raio: 0. });
     let v = centro(c, 64).x;
     assert!((v - 0.6 / PI).abs() < 0.002, "{v}");

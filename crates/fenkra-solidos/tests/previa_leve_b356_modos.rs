@@ -188,7 +188,7 @@ fn chapa_base() -> Document {
 }
 
 #[test]
-fn aba_de_chapa_leve_mostra_a_caixa_da_aba_e_guarda_a_linha_de_dobra() {
+fn aba_de_chapa_leve_mostra_a_forma_da_aba_e_guarda_a_linha_de_dobra() {
     if !kernel_disponivel() {
         return;
     }
@@ -201,8 +201,10 @@ fn aba_de_chapa_leve_mostra_a_caixa_da_aba_e_guarda_a_linha_de_dobra() {
     let v = leve.previas.iter().find(|p| p.feature == id).expect("prévia da aba");
     // as alças de ângulo, raio e recuos leem a linha de dobra do comando: ela continua na prévia
     assert!(leve.bend_lines.iter().any(|b| b.feature == id), "a linha de dobra da aba fica na prévia");
-    let zona = caixa_dos_cantos(&v.caixas[0]);
-    assert!(zona.1[0] - zona.0[0] > 99.9, "a caixa da aba vai de ponta a ponta da aresta: {zona:?}");
+    // B601: a aba aparece com a forma dela (triângulos e arestas), não mais como uma caixa
+    assert!(v.caixas.is_empty() && !v.triangulos.is_empty() && !v.linhas.is_empty(), "a prévia traz a forma da aba");
+    let zona = v.triangulos.iter().flatten().fold(([f64::MAX; 3], [f64::MIN; 3]), |a, p| ([0, 1, 2].map(|i| a.0[i].min(p[i])), [0, 1, 2].map(|i| a.1[i].max(p[i]))));
+    assert!(zona.1[0] - zona.0[0] > 99.9, "a aba vai de ponta a ponta da aresta: {zona:?}");
     assert!(ok(&final_, id), "{:?}", final_.status.get(&id));
     assert!(volume_total(&final_) > sem + 1000.);
     // o material novo (tudo o que sai da parede de 2 mm) cabe na zona
