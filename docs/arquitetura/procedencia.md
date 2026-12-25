@@ -326,7 +326,8 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Assistente de ligações (B628, 25/12)
 - Nenhuma fonte nova foi consultada. Resistências pelas funções de `st_ligacoes.rs` (NBR 8800, já registradas no B135).
   Distâncias mínimas (1,25·d à borda, 2,7·d entre furos), folga de furo de 1,5 mm e perna mínima de filete por
-  espessura: conhecimento geral da NBR 8800, **sem conferência em fonte nesta entrega**.
+  espessura: conhecimento geral da NBR 8800, **sem conferência em fonte nesta entrega**. A perna mínima foi conferida
+  depois, no B631 (abaixo); as outras continuam sem conferência.
 - Parafusos, porcas e arruelas: famílias ISO 4017, ISO 4014, ISO 4032 e ISO 7089 já existentes na biblioteca.
 - Dobradiças: **medidas de exemplo, editáveis**, escritas para o desenho; não são tabela de fabricante nem norma.
 - Regras de arranjo sugeridas (tamanho do parafuso pela altura do perfil, chumbador embutido 20·d, furo de chumbador
@@ -346,3 +347,22 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 - Teoria clássica dos laminados, Tsai-Wu com F12 = −½√(F11·F22), tensão máxima e modelo de rede para a acomodação:
   conhecimento geral de livro-texto, escrito com nossas palavras. A recomendação de ao menos 10 % das camadas em cada
   direção e de no máximo quatro iguais seguidas vem de apostila de curso; nada foi copiado.
+
+## Verificação das soldas pelo pórtico (B631, 25/12)
+- **Só valores numéricos e fórmulas**, lidos nas notas de aula públicas da UFPR (Marco André Argenta, *Estruturas
+  Metálicas*, 2015, capítulo 10, Ligações Soldadas,
+  https://estruturas.ufpr.br/wp-content/uploads/2017/05/NotasEstruturasMet%C3%A1licas-2015-Capitulo10-Soldas.pdf), que
+  reproduzem a NBR 8800. Nenhum texto, tabela ou figura copiado:
+  - resistência do metal da solda: 415 MPa (E60XX) e 485 MPa (E70XX);
+  - γw2 = 1,35 nas combinações normais; metal base ao cisalhamento 0,6·A·fy/γa1;
+  - ângulo entre as faces de 60° a 135°; folga de até 5 mm, e acima de 1,5 mm a perna cresce do valor da folga;
+  - perna mínima pela peça mais fina: até 6,35 mm → 3; até 12,5 → 5; até 19 → 6; acima → 8;
+  - perna máxima na borda: a espessura, abaixo de 6,35 mm; a espessura menos 1,5 mm, daí para cima. A página imprime
+    19 mm no segundo limite, o que deixaria um buraco entre 6,35 e 19; usamos 6,35, que consta também de um projeto
+    estrutural público do Governo de Goiás (visto só pelo resumo da busca). **Conferir no texto da norma**;
+  - comprimento mínimo do filete que trabalha: 4 pernas e 40 mm.
+- Divisão elástica do esforço no cordão como linha: mecânica de domínio público (momento de inércia de uma linha),
+  escrita aqui na forma no espaço. O contorno em U do teste usa a fórmula clássica de livro-texto.
+- **Parede do tubo que recebe outro tubo: sem fonte conferida.** O que apareceu foi um artigo que cita a EN 1993-1-8 sem
+  permitir conferir os coeficientes. Por isso o programa só avisa que a parede não foi verificada; não calcula a
+  resistência nem a rigidez dela.

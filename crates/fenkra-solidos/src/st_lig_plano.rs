@@ -185,7 +185,7 @@ fn chapa_comercial(min: f64) -> f64 {
     CHAPAS.iter().copied().find(|t| *t >= min - 1e-9).unwrap_or(min.ceil())
 }
 
-/// Perna mínima do filete pela peça mais fina (NBR 8800, tabela 10).
+/// Perna mínima do filete pela peça mais fina. Faixas conferidas em fonte (B631, `procedencia.md`).
 pub fn perna_minima(t: f64) -> f64 {
     if t <= 6.35 {
         3.
