@@ -222,3 +222,20 @@ fn b578_duplicar_o_sketch_da_ids_novos_aos_dominios() {
     assert_ne!(novo, dom);
     assert_eq!((d.sketch_dono(dom), d.sketch_dono(novo)), (sk, copia));
 }
+
+#[test]
+fn b578_arquivo_antigo_abre_sem_dominios() {
+    let mut d = Document::new("t");
+    let sk = novo_sketch(&mut d, |s, mut al| {
+        s.add_rect(&mut al, [0., 0.], [40., 20.], false);
+    });
+    extruda(&mut d, sk, "5");
+    let json = d.to_json();
+    // sem domínio o campo nem é gravado: é o mesmo texto de um arquivo de antes deles
+    assert!(!json.contains("dominios"));
+    let volta = Document::from_json(&json).unwrap();
+    assert!(volta.dados_do_sketch(sk).unwrap().dominios.is_empty());
+    if fenkra_kernel::AVAILABLE {
+        perto(volume(&recompute(&volta)), 40. * 20. * 5.);
+    }
+}

@@ -281,18 +281,16 @@ pub fn offset_caminho(sk: &mut SketchData, al: &mut impl FnMut() -> Id, cam: &Ca
 
 /// Cantos entre duas linhas das curvas dadas: os pontos em que Filete e Chanfro agem.
 pub fn cantos(sk: &SketchData, curvas: &[Id]) -> Vec<Id> {
-    let mut chegam: HashMap<Id, Vec<Id>> = HashMap::new();
-    for c in &sk.curves {
-        if let Curve::Line { a, b } = c.geom {
-            chegam.entry(a).or_default().push(c.id);
-            chegam.entry(b).or_default().push(c.id);
-        }
-    }
+    // a cópia de um padrão segue o original: o canto se faz nele
+    let serve = |p: Id| {
+        let l = crate::sketch_canto::linhas_do_canto(sk, p);
+        l.len() == 2 && l.iter().all(|x| curvas.contains(&x.0) && !sk.e_copia(x.0))
+    };
     let mut v: Vec<Id> = vec![];
     for c in curvas {
         if let Some(Curve::Line { a, b }) = sk.curve(*c).map(|x| &x.geom) {
             for p in [*a, *b] {
-                if !v.contains(&p) && chegam.get(&p).is_some_and(|l| l.len() == 2 && l.iter().all(|x| curvas.contains(x))) {
+                if !v.contains(&p) && serve(p) {
                     v.push(p);
                 }
             }

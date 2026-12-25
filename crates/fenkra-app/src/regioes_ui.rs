@@ -60,8 +60,14 @@ fn indice(d: &Dados, e: &RegiaoEsboco) -> Option<usize> {
     if e.curvas.is_empty() {
         return (0..d.regioes.len()).find(contem);
     }
-    let iguais: Vec<usize> = (0..d.regioes.len()).filter(|i| d.regioes[*i].id.curvas == e.curvas).collect();
-    iguais.iter().copied().find(contem).or_else(|| iguais.first().copied())
+    // a mesma regra do cálculo: o que o painel marca é o que vira sólido
+    let lista: Vec<(&RegiaoEsboco, &[Vec<Id>])> = d.regioes.iter().map(|r| (&r.id, r.contornos.as_slice())).collect();
+    let iguais = fenkra_solidos::regioes_esboco::candidatas(&lista, e);
+    let longe = |i: &usize| {
+        let q = d.regioes[*i].id.ponto;
+        (q[0] - e.ponto[0]).powi(2) + (q[1] - e.ponto[1]).powi(2)
+    };
+    iguais.iter().copied().find(contem).or_else(|| iguais.iter().copied().min_by(|a, b| longe(a).total_cmp(&longe(b))))
 }
 
 fn marcadas(d: &Dados, escolhas: &[RegiaoEsboco]) -> Vec<usize> {
@@ -185,7 +191,7 @@ mod testes {
 
     fn quadrado(x: f32) -> RegiaoViz {
         let p = |a: f32, b: f32| [x + a, b, 0.];
-        RegiaoViz { id: RegiaoEsboco { ponto: [x as f64 + 0.5, 0.5], curvas: vec![Id(x as u64 + 1)] }, area: 1., triangulos: vec![p(0., 0.), p(1., 0.), p(1., 1.), p(0., 0.), p(1., 1.), p(0., 1.)], contorno: vec![] }
+        RegiaoViz { id: RegiaoEsboco { ponto: [x as f64 + 0.5, 0.5], curvas: vec![Id(x as u64 + 1)] }, area: 1., triangulos: vec![p(0., 0.), p(1., 0.), p(1., 1.), p(0., 0.), p(1., 1.), p(0., 1.)], contorno: vec![], contornos: vec![vec![Id(x as u64 + 1)]] }
     }
 
     #[test]
@@ -200,5 +206,11 @@ mod testes {
         assert_eq!(marcadas(&d, &e), vec![0]);
         assert_eq!(indice(&d, &RegiaoEsboco { ponto: [2.5, 0.5], curvas: vec![] }), Some(1));
         assert_eq!(indice(&d, &RegiaoEsboco { ponto: [9., 9.], curvas: vec![] }), None);
+        // o contorno ganhou uma curva: a escolha antiga continua marcada
+        let mut com_filete = quadrado(0.);
+        com_filete.id.curvas.push(Id(50));
+        com_filete.contornos[0].push(Id(50));
+        let d = Dados { regioes: Arc::new(vec![com_filete, quadrado(2.)]), ..d };
+        assert_eq!(marcadas(&d, &e), vec![0]);
     }
 }

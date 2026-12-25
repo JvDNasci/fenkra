@@ -20,6 +20,8 @@ pub struct Regiao {
     pub face: Shape,
     pub area: f64,
     pub id: RegiaoEsboco,
+    /// curvas de cada contorno que a envolve
+    pub contornos: Vec<Vec<Id>>,
 }
 
 /// Região pronta para a tela: malha e contorno em coordenadas do mundo.
@@ -30,6 +32,8 @@ pub struct RegiaoViz {
     pub triangulos: Vec<[f32; 3]>,
     /// pares de pontos (segmentos)
     pub contorno: Vec<[f32; 3]>,
+    /// curvas de cada contorno que a envolve
+    pub contornos: Vec<Vec<Id>>,
 }
 
 fn seg_no_meio(s: &Seg2) -> Vec<[f64; 2]> {
@@ -144,7 +148,8 @@ pub fn calcular(frame: &Frame, sk: &EvalSketch) -> Result<Vec<Regiao>, String> {
             ids.dedup();
             let ponto = ponto_interno(&face, frame)?;
             let area = face.mass().area;
-            Some(Regiao { face, area, id: RegiaoEsboco { ponto, curvas: ids } })
+            let contornos = dentro.iter().map(|i| curvas[*i].clone()).collect();
+            Some(Regiao { face, area, id: RegiaoEsboco { ponto, curvas: ids }, contornos })
         })
         .collect())
 }
@@ -165,13 +170,27 @@ fn contem(face: &Shape, frame: &Frame, q: [f64; 2]) -> bool {
     })
 }
 
+/// Regiões que podem ser a escolhida, pelas curvas: as envolvidas pelo mesmo conjunto ou, se nenhuma,
+/// aquelas cujo contorno só ganhou curvas (o arco de um filete, o pedaço de uma linha dividida). Todas
+/// as curvas gravadas precisam continuar lá, e todo contorno precisa ter alguma delas: contorno que
+/// sumiu ou que passou a cobrir a região é outra região, e quem escolheu tem de decidir de novo.
+pub fn candidatas(regioes: &[(&RegiaoEsboco, &[Vec<Id>])], escolha: &RegiaoEsboco) -> Vec<usize> {
+    let quais = |f: &dyn Fn(&RegiaoEsboco, &[Vec<Id>]) -> bool| -> Vec<usize> { regioes.iter().enumerate().filter(|(_, (id, c))| f(id, c)).map(|(i, _)| i).collect() };
+    let iguais = quais(&|id, _| id.curvas == escolha.curvas);
+    if !iguais.is_empty() || escolha.curvas.is_empty() {
+        return iguais;
+    }
+    quais(&|id, contornos| escolha.curvas.iter().all(|c| id.curvas.contains(c)) && contornos.iter().all(|c| c.iter().any(|x| escolha.curvas.contains(x))))
+}
+
 /// Qual região calculada corresponde à escolha gravada. Vale primeiro o conjunto de curvas que a
 /// envolvem; o ponto desempata (e é o único critério de quem só informou o ponto, pela linha de comando).
 pub fn achar(regioes: &[Regiao], frame: &Frame, escolha: &RegiaoEsboco) -> Option<usize> {
     if escolha.curvas.is_empty() {
         return regioes.iter().position(|r| contem(&r.face, frame, escolha.ponto));
     }
-    let iguais: Vec<usize> = (0..regioes.len()).filter(|i| regioes[*i].id.curvas == escolha.curvas).collect();
+    let lista: Vec<(&RegiaoEsboco, &[Vec<Id>])> = regioes.iter().map(|r| (&r.id, r.contornos.as_slice())).collect();
+    let iguais = candidatas(&lista, escolha);
     match iguais.len() {
         0 => None,
         1 => Some(iguais[0]),
@@ -198,7 +217,7 @@ fn para_exibir(frame: &Frame, sk: &EvalSketch) -> Vec<RegiaoViz> {
             let p = |k: usize| [m.positions[k * 3], m.positions[k * 3 + 1], m.positions[k * 3 + 2]];
             let triangulos = m.indices.iter().map(|k| p(*k as usize)).collect();
             let contorno = m.edges.chunks_exact(6).flat_map(|s| [[s[0], s[1], s[2]], [s[3], s[4], s[5]]]).collect();
-            Some(RegiaoViz { id: r.id, area: r.area, triangulos, contorno })
+            Some(RegiaoViz { id: r.id, area: r.area, triangulos, contorno, contornos: r.contornos })
         })
         .collect()
 }

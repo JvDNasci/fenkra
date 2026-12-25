@@ -1,0 +1,29 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Círculo, os três modos pela tecla M: centro e raio, 3 pontos e tangente a 3. Esperado: o de 3 pontos passa pelos cliques; o último toca as três linhas do triângulo por dentro.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 520, "y": 340, "foto": false},
+    {"acao": "mover", "x": 620, "y": 340, "esperar": 1, "nome": "previa_centro_raio"},
+    {"acao": "clicar", "x": 620, "y": 340, "nome": "centro_raio"},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 480, "y": 700, "foto": false},
+    {"acao": "clicar", "x": 680, "y": 700, "foto": false},
+    {"acao": "mover", "x": 580, "y": 600, "esperar": 1, "nome": "previa_3_pontos"},
+    {"acao": "clicar", "x": 580, "y": 600, "nome": "tres_pontos"},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 1100, "y": 800, "foto": false},
+    {"acao": "clicar", "x": 1500, "y": 800, "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 450, "foto": false},
+    {"acao": "clicar", "x": 1100, "y": 800, "nome": "triangulo"},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 1240, "y": 800, "foto": false},
+    {"acao": "clicar", "x": 1430, "y": 678, "foto": false},
+    {"acao": "clicar", "x": 1160, "y": 695, "nome": "tangente_a_3"}
+  ]
+}

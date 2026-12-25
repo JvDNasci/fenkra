@@ -61,6 +61,7 @@ pub mod sketch_elipse;
 pub mod sketch_formas;
 pub mod sketch_origem;
 pub mod sketch_padrao;
+pub mod sketch_sobre;
 pub mod sketch_transforma;
 pub mod subd;
 pub mod subd_ops;

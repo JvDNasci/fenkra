@@ -1,0 +1,33 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Girar (45° digitados) e Escalar (0,5 digitado). Esperado: a linha gira em torno do ponto clicado e depois fica com metade do comprimento. A posição das linhas do menu da seta foi calculada pelo código, não medida: confira a foto menu_* antes do clique seguinte.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 600, "y": 600, "foto": false},
+    {"acao": "clicar", "x": 1000, "y": 600, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "clicar", "x": 1853, "y": 277, "nome": "menu_girar"},
+    {"acao": "clicar", "x": 1755, "y": 366, "nome": "ferramenta_girar"},
+    {"acao": "clicar", "x": 800, "y": 600, "foto": false},
+    {"acao": "clicar", "x": 600, "y": 600, "foto": false},
+    {"acao": "mover", "x": 900, "y": 400, "esperar": 1, "nome": "previa_girar"},
+    {"acao": "digitar", "texto": "45", "foto": false},
+    {"acao": "tecla", "tecla": "enter", "nome": "girada_45"},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 600, "y": 600, "foto": false},
+    {"acao": "clicar", "x": 1000, "y": 600, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "clicar", "x": 1853, "y": 277, "nome": "menu_escalar"},
+    {"acao": "clicar", "x": 1755, "y": 391, "nome": "ferramenta_escalar"},
+    {"acao": "clicar", "x": 800, "y": 600, "foto": false},
+    {"acao": "clicar", "x": 600, "y": 600, "foto": false},
+    {"acao": "mover", "x": 1200, "y": 600, "esperar": 1, "nome": "previa_escalar"},
+    {"acao": "digitar", "texto": "0.5", "foto": false},
+    {"acao": "tecla", "tecla": "enter", "nome": "metade"}
+  ]
+}

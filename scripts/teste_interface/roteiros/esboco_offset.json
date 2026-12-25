@@ -1,0 +1,24 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Offset: círculo para fora e linha para baixo, pela posição do clique. Esperado: círculo concêntrico e linha paralela, cada um com a cota da distância.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 620, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 720, "y": 400, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 1100, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 1500, "y": 400, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "shift+o", "foto": false},
+    {"acao": "clicar", "x": 720, "y": 400, "foto": false},
+    {"acao": "mover", "x": 780, "y": 400, "esperar": 1, "nome": "previa_circulo"},
+    {"acao": "clicar", "x": 780, "y": 400, "nome": "offset_circulo"},
+    {"acao": "tecla", "tecla": "shift+o", "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 400, "foto": false},
+    {"acao": "mover", "x": 1300, "y": 480, "esperar": 1, "nome": "previa_linha"},
+    {"acao": "clicar", "x": 1300, "y": 480, "nome": "offset_linha"}
+  ]
+}

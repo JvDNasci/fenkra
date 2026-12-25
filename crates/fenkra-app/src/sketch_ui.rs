@@ -17,6 +17,9 @@ use crate::i18n::tr;
 use crate::sketch_canto::{Canto, ModoChanfro, Pedido};
 use crate::sketch_snap::TipoSnap;
 
+#[path = "sketch_prende.rs"]
+mod prende;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Tool {
     Select,
@@ -880,130 +883,16 @@ fn soltar_ponto(sk: &mut SketchData, al: &mut impl FnMut() -> Id, vars: &HashMap
     true
 }
 
-fn is_line(sk: &SketchData, id: Id) -> bool {
+pub(crate) fn is_line(sk: &SketchData, id: Id) -> bool {
     matches!(sk.curve(id).map(|c| &c.geom), Some(Curve::Line { .. }))
 }
-fn is_round(sk: &SketchData, id: Id) -> bool {
+pub(crate) fn is_round(sk: &SketchData, id: Id) -> bool {
     matches!(sk.curve(id).map(|c| &c.geom), Some(Curve::Circle { .. } | Curve::Arc { .. }))
 }
 
 /// Aplica uma restrição à seleção. Devolve Err com a explicação quando a seleção não serve.
 pub fn apply_constraint(sk: &mut SketchData, al: &mut impl FnMut() -> Id, k: CKind, sel: &[Ent]) -> Result<(), &'static str> {
-    let pts: Vec<Id> = sel.iter().filter_map(|e| if let Ent::Pt(p) = e { Some(*p) } else { None }).collect();
-    let cvs: Vec<Id> = sel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect();
-    let lines: Vec<Id> = cvs.iter().copied().filter(|c| is_line(sk, *c)).collect();
-    let rounds: Vec<Id> = cvs.iter().copied().filter(|c| is_round(sk, *c)).collect();
-    let mut add = |sk: &mut SketchData, kind| {
-        sk.add_constraint(al, kind);
-    };
-    match k {
-        CKind::Horizontal | CKind::Vertical => {
-            // B437: com um eixo junto, a restrição vale para o resto; ponto e eixo, alinhado à origem
-            let eixos = sk.eixos;
-            let proprias: Vec<Id> = lines.iter().copied().filter(|l| !sk.e_eixo(*l)).collect();
-            let tem_eixo = lines.len() > proprias.len();
-            let lines = if tem_eixo { proprias } else { lines };
-            if tem_eixo && lines.is_empty() && pts.len() == 1 {
-                if let Some(o) = eixos.map(|e| e.origem).filter(|o| *o != pts[0]) {
-                    add(sk, if k == CKind::Horizontal { Kind::HorizontalPts(pts[0], o) } else { Kind::VerticalPts(pts[0], o) });
-                    return Ok(());
-                }
-            }
-            if tem_eixo && lines.is_empty() && pts.len() != 2 {
-                return Err("os eixos já são fixos: selecione também a geometria");
-            }
-            if !lines.is_empty() {
-                for l in lines {
-                    add(sk, if k == CKind::Horizontal { Kind::Horizontal(l) } else { Kind::Vertical(l) });
-                }
-            } else if pts.len() == 2 {
-                add(sk, if k == CKind::Horizontal { Kind::HorizontalPts(pts[0], pts[1]) } else { Kind::VerticalPts(pts[0], pts[1]) });
-            } else {
-                return Err("selecione uma linha ou dois pontos");
-            }
-        }
-        CKind::Collinear => {
-            let proprias = lines.iter().filter(|l| !sk.e_eixo(**l)).count();
-            if lines.len() < 2 || proprias == 0 {
-                return Err("selecione duas linhas");
-            }
-            // a reta que manda é o eixo, se houver um; senão, a primeira escolhida
-            let guia = lines.iter().copied().find(|l| sk.e_eixo(*l)).unwrap_or(lines[0]);
-            let outras: Vec<Id> = lines.into_iter().filter(|l| *l != guia && !sk.e_eixo(*l)).collect();
-            for l in outras {
-                add(sk, Kind::Colinear(guia, l));
-            }
-        }
-        CKind::Parallel | CKind::Perpendicular => {
-            if lines.len() != 2 {
-                return Err("selecione duas linhas");
-            }
-            add(sk, if k == CKind::Parallel { Kind::Parallel(lines[0], lines[1]) } else { Kind::Perpendicular(lines[0], lines[1]) });
-        }
-        CKind::Tangent => {
-            let splines: Vec<Id> = cvs.iter().copied().filter(|c| matches!(sk.curve(*c).map(|x| &x.geom), Some(Curve::Spline { .. }))).collect();
-            let elipses: Vec<Id> = cvs.iter().copied().filter(|c| sk.e_elipse_propria(*c)).collect();
-            match (lines.len(), rounds.len(), splines.len()) {
-                (1, 0, 0) if elipses.len() == 1 => add(sk, Kind::Tangent(lines[0], elipses[0])),
-                (1, 1, 0) => add(sk, Kind::Tangent(lines[0], rounds[0])),
-                (0, 2, 0) => add(sk, Kind::Tangent(rounds[0], rounds[1])),
-                (1, 0, 1) => add(sk, Kind::Tangent(splines[0], lines[0])),
-                (0, 1, 1) => add(sk, Kind::Tangent(splines[0], rounds[0])),
-                (0, 0, 2) if sk.spline_contact(splines[1], splines[0]).is_some() => add(sk, Kind::Tangent(splines[0], splines[1])),
-                (0, 0, 2) => return Err("duas splines só ficam tangentes num ponto comum"),
-                _ => return Err("selecione linha + círculo/arco, dois círculos, ou spline + outra curva"),
-            }
-        }
-        CKind::Equal => {
-            if lines.iter().any(|l| sk.e_eixo(*l)) {
-                return Err("o eixo não tem comprimento");
-            }
-            if lines.len() == 2 {
-                add(sk, Kind::Equal(lines[0], lines[1]))
-            } else if rounds.len() == 2 {
-                add(sk, Kind::Equal(rounds[0], rounds[1]))
-            } else {
-                return Err("selecione duas linhas ou dois círculos/arcos");
-            }
-        }
-        CKind::Concentric => {
-            if rounds.len() != 2 {
-                return Err("selecione dois círculos/arcos");
-            }
-            add(sk, Kind::Concentric(rounds[0], rounds[1]));
-        }
-        CKind::Coincident => {
-            if pts.len() == 2 {
-                let (keep, gone) = if sk.point(pts[1]).is_some_and(|p| p.fixed) { (pts[1], pts[0]) } else { (pts[0], pts[1]) };
-                sk.juntar(al, gone, keep);
-            } else if pts.len() == 1 && cvs.len() == 1 {
-                add(sk, Kind::PointOnCurve(pts[0], cvs[0]));
-            } else {
-                return Err("selecione dois pontos, ou um ponto e uma curva");
-            }
-        }
-        CKind::Midpoint => {
-            if pts.len() != 1 || lines.len() != 1 {
-                return Err("selecione um ponto e uma linha");
-            }
-            add(sk, Kind::Midpoint(pts[0], lines[0]));
-        }
-        CKind::Fixed => {
-            if pts.is_empty() {
-                return Err("selecione pontos");
-            }
-            for p in pts {
-                add(sk, Kind::Fixed(p));
-            }
-        }
-        CKind::Symmetric => {
-            if pts.len() != 2 || lines.len() != 1 {
-                return Err("selecione dois pontos e uma linha");
-            }
-            add(sk, Kind::Symmetric(pts[0], pts[1], lines[0]));
-        }
-    }
-    Ok(())
+    crate::sketch_restringe::aplicar(sk, al, k, sel)
 }
 
 pub(crate) fn line_ends(sk: &SketchData, l: Id) -> Option<(Id, Id)> {
@@ -1511,8 +1400,29 @@ fn slot_radius(c1: [f64; 2], c2: [f64; 2], m: [f64; 2]) -> f64 {
     (((m[0] - c1[0]) * d[1] - (m[1] - c1[1]) * d[0]) / l).abs().max(0.1)
 }
 
-/// Cria a forma dos cliques `cl`, que devem estar completos para a ferramenta.
-fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl: &[Snap], o: &Build) {
+/// Cria a forma dos cliques `cl`, que devem estar completos para a ferramenta, e prende cada ponto ao
+/// que o clique acertou. Se a forma não existe com esses cliques, o sketch fica como estava e volta o
+/// motivo.
+fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl: &[Snap], o: &Build) -> Option<&'static str> {
+    let antes = sk.clone();
+    let pontos: HashSet<Id> = antes.points.iter().map(|p| p.id).collect();
+    let curvas: HashSet<Id> = antes.curves.iter().map(|c| c.id).collect();
+    forma_dos_cliques(sk, al, tool, cl, o);
+    let novas: Vec<Id> = sk.curves.iter().map(|c| c.id).filter(|c| !curvas.contains(c)).collect();
+    if novas.is_empty() {
+        *sk = antes;
+        return Some(prende::motivo(tool));
+    }
+    if o.construction {
+        for c in sk.curves.iter_mut().filter(|c| novas.contains(&c.id)) {
+            c.construction = true;
+        }
+    }
+    prende::cliques(sk, al, &pontos, &novas, cl);
+    None
+}
+
+fn forma_dos_cliques(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl: &[Snap], o: &Build) {
     let c = cl.iter().map(|x| x.uv).collect::<Vec<_>>();
     let cons = o.construction;
     match tool {
@@ -1552,8 +1462,11 @@ fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl:
             }
         }
         Tool::Circle => {
+            let r = d2(c[0], c[1]);
+            if r < 1e-6 {
+                return;
+            }
             let ctr = point_for(sk, al, cl[0]);
-            let r = d2(c[0], c[1]).max(1e-3);
             let cv = sk.add_curve(al, Curve::Circle { c: ctr, r }, cons);
             if o.auto_dims {
                 sk.add_constraint(al, Kind::Diameter(cv, fmt(2. * r)));
@@ -1631,7 +1544,13 @@ fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl:
                 let e = c[2];
                 Some((c[0], if ((c[1][0] - c[0][0]) * (e[1] - c[0][1]) - (c[1][1] - c[0][1]) * (e[0] - c[0][0])) >= 0. { (0, 1) } else { (1, 0) }))
             };
-            if let Some((ctr, order)) = geom {
+            // sem raio, ou com o fim na direção do início, não há arco
+            let nulo = tool == Tool::ArcCenter && {
+                let (u, w) = ([c[1][0] - c[0][0], c[1][1] - c[0][1]], [c[2][0] - c[0][0], c[2][1] - c[0][1]]);
+                let (lu, lw) = (u[0].hypot(u[1]), w[0].hypot(w[1]));
+                lu < 1e-6 || lw < 1e-6 || ((u[0] * w[1] - u[1] * w[0]).abs() < 1e-9 * lu * lw && u[0] * w[0] + u[1] * w[1] > 0.)
+            };
+            if let (Some((ctr, order)), false) = (geom, nulo) {
                 let pc = if tool == Tool::ArcCenter { point_for(sk, al, cl[0]) } else { sk.add_point(al, ctr[0], ctr[1]) };
                 let (i0, i1) = if tool == Tool::Arc3 { (0, 1) } else { (1, 2) };
                 let mut ends = [cl[i0], cl[i1]];
@@ -1653,13 +1572,11 @@ fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl:
             }
         }
         Tool::Slot => {
+            if d2(c[0], c[1]) < 1e-6 {
+                return;
+            }
             let r = slot_radius(c[0], c[1], c[2]);
             let (c1, c2, arc) = sk.add_slot(al, c[0], c[1], r);
-            for (i, q) in [(0usize, c1), (1, c2)] {
-                if let Some(p) = cl[i].point {
-                    sk.merge_points(q, p);
-                }
-            }
             if o.auto_dims {
                 sk.add_constraint(al, Kind::Distance(c1, c2, fmt(d2(c[0], c[1]))));
                 // o diâmetro do arco é a largura total do rasgo: a cota mostra o que a pessoa pediu
@@ -1667,11 +1584,15 @@ fn build_shape(sk: &mut SketchData, al: &mut impl FnMut() -> Id, tool: Tool, cl:
             }
         }
         Tool::Polygon => {
-            let r = d2(c[0], c[1]).max(0.1);
+            let r = d2(c[0], c[1]);
+            if r < 1e-6 {
+                return;
+            }
             let a0 = (c[1][1] - c[0][1]).atan2(c[1][0] - c[0][0]);
-            let circ = if o.circunscrito { sk.add_polygon_circunscrito(al, c[0], r, o.sides, a0) } else { sk.add_polygon(al, c[0], r, o.sides, a0) };
-            if let (Some(p), Some(Curve::Circle { c: pc, .. })) = (cl[0].point, sk.curve(circ).map(|c| c.geom.clone())) {
-                sk.merge_points(pc, p);
+            if o.circunscrito {
+                sk.add_polygon_circunscrito(al, c[0], r, o.sides, a0);
+            } else {
+                sk.add_polygon(al, c[0], r, o.sides, a0);
             }
         }
         _ => {}
@@ -1725,7 +1646,9 @@ fn shift_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
         // a cópia de padrão dá lugar ao original, e a elipse leva os eixos
         let mut pts: Vec<Id> = sk.o_que_move(curves).1.into_iter().collect();
         pts.sort();
-        for p in &pts {
+        // Fixar prende o ponto onde ele está: o solver não o move, e mover à mão o deixaria noutro lugar
+        let presos: HashSet<Id> = sk.constraints.iter().filter_map(|k| if let Kind::Fixed(p) = k.kind { Some(p) } else { None }).collect();
+        for p in pts.iter().filter(|p| !presos.contains(p)) {
             if let Some(pp) = sk.point_mut(*p) {
                 if !pp.fixed {
                     pp.x += d[0];
@@ -1745,15 +1668,15 @@ fn shift_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
         })
         .collect();
     let mut map = map;
-    map.extend(clone_curves(sk, al, curves, &map, false));
+    map.extend(clone_curves(sk, al, curves, &map));
     sk.copiar_elipses(&map);
+    crate::sketch_espelho::copia_alcas(sk, &map, &map, |d| d);
     sk.copiar_restricoes(al, &map);
     vec![]
 }
 
-/// Copia as curvas trocando os pontos por `map`, e devolve cada curva com a sua cópia. `flip`: o
-/// espelho inverte o sentido do arco.
-fn clone_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id], map: &HashMap<Id, Id>, flip: bool) -> HashMap<Id, Id> {
+/// Copia as curvas trocando os pontos por `map`, e devolve cada curva com a sua cópia.
+fn clone_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id], map: &HashMap<Id, Id>) -> HashMap<Id, Id> {
     let m = |x: Id| map[&x];
     let mut copias = HashMap::new();
     for c in curves {
@@ -1761,13 +1684,9 @@ fn clone_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
             let g = match cv.geom {
                 Curve::Line { a, b } => Curve::Line { a: m(a), b: m(b) },
                 Curve::Circle { c, r } => Curve::Circle { c: m(c), r },
-                Curve::Arc { c, s, e } if flip => Curve::Arc { c: m(c), s: m(e), e: m(s) },
                 Curve::Arc { c, s, e } => Curve::Arc { c: m(c), s: m(s), e: m(e) },
                 Curve::Point { p } => Curve::Point { p: m(p) },
                 Curve::Spline { ref pts } => Curve::Spline { pts: pts.iter().map(|x| m(*x)).collect() },
-                // o eixo da elipse é um vetor, que os pontos não levam: espelhar pede a origem dela
-                // (a desenhada no sketch tem os eixos como linhas, e a forma sai deles)
-                Curve::Ellipse { .. } if flip && !sk.e_elipse_propria(*c) => continue,
                 Curve::Ellipse { c, s, e, major, minor, t0, t1 } => Curve::Ellipse { c: m(c), s: m(s), e: m(e), major, minor, t0, t1 },
             };
             copias.insert(*c, sk.add_curve(al, g, cv.construction));
@@ -1776,35 +1695,14 @@ fn clone_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id],
     copias
 }
 
-/// Espelha as curvas na linha `axis`, com restrições de simetria.
-fn mirror_curves(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curves: &[Id], axis: Id) {
-    let Some((la, lb)) = line_ends(sk, axis) else { return };
-    let (pa, pb) = (sk.pos(la), sk.pos(lb));
-    let dd = [pb[0] - pa[0], pb[1] - pa[1]];
-    let l2 = dd[0] * dd[0] + dd[1] * dd[1];
-    let refl = |q: [f64; 2]| {
-        let t = ((q[0] - pa[0]) * dd[0] + (q[1] - pa[1]) * dd[1]) / l2.max(1e-12);
-        let f = [pa[0] + dd[0] * t, pa[1] + dd[1] * t];
-        [2. * f[0] - q[0], 2. * f[1] - q[1]]
-    };
-    let curves = &sk.com_eixos_da_elipse(curves);
-    let pts = points_of(sk, curves);
-    let map: HashMap<Id, Id> = pts
-        .iter()
-        .map(|p| {
-            let q = refl(sk.pos(*p));
-            (*p, sk.add_point(al, q[0], q[1]))
-        })
-        .collect();
-    let copias = clone_curves(sk, al, curves, &map, true);
-    sk.copiar_elipses(&copias);
-    for (p, q) in &map {
-        sk.add_constraint(al, Kind::Symmetric(*p, *q, axis));
-    }
-}
+const OFFSET_EIXO: &str = "o eixo do sketch não tem offset: escolha uma linha desenhada";
+const OFFSET_ZERO: &str = "o cursor está sobre a curva: afaste para dar a distância";
 
 /// Curva paralela passando por `uv`. Devolve a cota da distância.
 fn offset_curve(sk: &mut SketchData, al: &mut impl FnMut() -> Id, c: Id, uv: [f64; 2], construction: bool) -> Result<Id, &'static str> {
+    if sk.e_eixo(c) {
+        return Err(OFFSET_EIXO);
+    }
     match sk.curve(c).map(|x| x.geom.clone()) {
         Some(Curve::Line { a, b }) => {
             let (pa, pb) = (sk.pos(a), sk.pos(b));
@@ -1812,20 +1710,29 @@ fn offset_curve(sk: &mut SketchData, al: &mut impl FnMut() -> Id, c: Id, uv: [f6
             let len = (dd[0] * dd[0] + dd[1] * dd[1]).sqrt().max(1e-12);
             let n = [-dd[1] / len, dd[0] / len];
             let dist = (uv[0] - pa[0]) * n[0] + (uv[1] - pa[1]) * n[1];
+            if dist.abs() < 1e-6 {
+                return Err(OFFSET_ZERO);
+            }
             let na = sk.add_point(al, pa[0] + n[0] * dist, pa[1] + n[1] * dist);
             let nb = sk.add_point(al, pb[0] + n[0] * dist, pb[1] + n[1] * dist);
             let l2 = sk.add_curve(al, Curve::Line { a: na, b: nb }, construction);
             sk.add_constraint(al, Kind::Parallel(c, l2));
             Ok(sk.add_constraint(al, Kind::PointLineDistance(na, c, fmt(dist.abs()))))
         }
-        Some(Curve::Circle { c: ctr, .. }) => {
+        Some(Curve::Circle { c: ctr, r }) => {
             let r2 = d2(uv, sk.pos(ctr)).max(1e-3);
+            if (r2 - r).abs() < 1e-6 {
+                return Err(OFFSET_ZERO);
+            }
             let cv = sk.add_curve(al, Curve::Circle { c: ctr, r: r2 }, construction);
             Ok(sk.add_constraint(al, Kind::Diameter(cv, fmt(2. * r2))))
         }
         Some(Curve::Arc { c: ctr, s: ps, e: pe }) => {
             let pc = sk.pos(ctr);
             let r2 = d2(uv, pc).max(1e-3);
+            if (r2 - d2(sk.pos(ps), pc)).abs() < 1e-6 {
+                return Err(OFFSET_ZERO);
+            }
             let at = |q: [f64; 2]| {
                 let r = d2(q, pc).max(1e-12);
                 [pc[0] + (q[0] - pc[0]) * r2 / r, pc[1] + (q[1] - pc[1]) * r2 / r]
@@ -2731,33 +2638,32 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
     // ---------- checagem de contornos
     if edit.check {
-        let mut degree: HashMap<Id, usize> = HashMap::new();
-        for c in sk.curves.iter().filter(|c| !c.construction) {
-            let ends = match c.geom {
-                Curve::Line { a, b } => vec![a, b],
-                Curve::Arc { s, e, .. } => vec![s, e],
-                _ => vec![],
-            };
-            for p in ends {
-                *degree.entry(p).or_default() += 1;
-            }
+        let pontas = sk.pontas_soltas();
+        let sobrepostos = prende::sobrepostos(&sk);
+        let (ruim, atencao) = (crate::theme::st_err(), crate::theme::st_warn());
+        for q in &pontas.abertas {
+            painter.circle_stroke(v.to_screen(*q), 9., Stroke::new(2.2, ruim));
         }
-        let open: Vec<Id> = degree.iter().filter(|(_, d)| **d == 1).map(|(p, _)| *p).collect();
-        for p in &open {
-            painter.circle_stroke(v.to_screen(sk.pos(*p)), 9., Stroke::new(2.2, BAD));
+        for q in &pontas.encontros {
+            painter.circle_stroke(v.to_screen(*q), 6., Stroke::new(1.6, atencao));
         }
-        let mut overlaps = 0;
-        for (i, a) in sk.points.iter().enumerate() {
-            for b in &sk.points[i + 1..] {
-                if (a.x - b.x).abs() < 1e-6 && (a.y - b.y).abs() < 1e-6 {
-                    overlaps += 1;
-                    painter.circle_stroke(v.to_screen([a.x, a.y]), 12., Stroke::new(1.6, Color32::from_rgb(255, 160, 40)));
-                }
-            }
+        for q in &sobrepostos {
+            painter.circle_stroke(v.to_screen(*q), 12., Stroke::new(1.6, atencao));
         }
         let (loops, _) = sk.loops();
-        let msg = format!("Contornos: {} fechado(s) · {} ponta(s) aberta(s) · {} ponto(s) sobreposto(s)", loops.len(), open.len(), overlaps);
-        let col = if open.is_empty() && overlaps == 0 { Color32::from_rgb(120, 210, 130) } else { Color32::from_rgb(255, 170, 60) };
+        let msg = format!(
+            "{} {} · {} {} · {} {} · {} {}",
+            loops.len(),
+            tr("contorno(s) fechado(s)"),
+            pontas.abertas.len(),
+            tr("ponta(s) aberta(s)"),
+            pontas.encontros.len(),
+            tr("encontro(s) de 3 ou mais curvas"),
+            sobrepostos.len(),
+            tr("ponto(s) sobreposto(s)")
+        );
+        let limpo = pontas.abertas.is_empty() && pontas.encontros.is_empty() && sobrepostos.is_empty();
+        let col = if limpo { crate::theme::st_ok() } else { atencao };
         painter.text(rect.left_top() + egui::vec2(10., 62.), egui::Align2::LEFT_TOP, msg, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), col);
     }
 
@@ -3405,8 +3311,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 with.push(s);
                 if with.len() >= tool.clicks_needed() {
                     let mut g = sk.clone();
-                    build_shape(&mut g, &mut ghost_ids(), tool, &with, &opts);
-                    draw_ghost(&painter, &v, &sk, &g);
+                    if build_shape(&mut g, &mut ghost_ids(), tool, &with, &opts).is_none() {
+                        draw_ghost(&painter, &v, &sk, &g);
+                    }
                 } else {
                     // ainda falta um clique: só o trecho já definido
                     draw_ghost_uv(&painter, &v, &[cl[cl.len() - 1].uv, s.uv], false);
@@ -3418,8 +3325,20 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
             if done {
                 edit.clicks.clear();
-                build_shape(&mut sk, &mut al, tool, &cl, &opts);
+                let ja: HashSet<Id> = sk.constraints.iter().map(|c| c.id).collect();
+                if let Some(m) = build_shape(&mut sk, &mut al, tool, &cl, &opts) {
+                    toast = Some((m.to_string(), true));
+                }
                 edit.report = sk.solve(&vars, &[]);
+                // a cota automática que os pontos clicados já decidem vira referência: ela informa sem
+                // deixar o sketch redundante
+                if edit.report.redundant > 0 || !edit.report.converged {
+                    let cotas: Vec<Id> = sk.constraints.iter().filter(|c| c.kind.is_dimension() && !ja.contains(&c.id)).map(|c| c.id).collect();
+                    for id in cotas {
+                        sk.settle_dimension(id, &vars);
+                    }
+                    edit.report = sk.solve(&vars, &[]);
+                }
             }
             if let Some(h) = hover {
                 painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, edit.dica_passo(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), FREE);
@@ -3598,7 +3517,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                         let mut g = sk.clone();
                         let pins = shift_curves(&mut g, &mut ghost_ids(), &sel_curves, d, copy);
                         if !copy && g.points.len() <= PREVIEW_SOLVE_POINTS {
-                            g.solve(&vars, &pins);
+                            refusal = prende::resolve_movido(&mut g, &sk, &vars, &pins, d, report.converged).err();
                         }
                         draw_ghost(&painter, &v, &sk, &g);
                         for m in measures(tool, &[cl[0].uv], sn.uv) {
@@ -3608,8 +3527,19 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     if cl.len() >= 2 {
                         edit.destino_feito(copy);
                         let d = [cl[1].uv[0] - cl[0].uv[0], cl[1].uv[1] - cl[0].uv[1]];
+                        let antes = sk.clone();
                         let pins = shift_curves(&mut sk, &mut al, &sel_curves, d, copy);
-                        edit.report = sk.solve(&vars, &pins);
+                        if copy {
+                            edit.report = sk.solve(&vars, &pins);
+                        } else {
+                            match prende::resolve_movido(&mut sk, &antes, &vars, &pins, d, report.converged) {
+                                Ok(rep) => edit.report = rep,
+                                Err(m) => {
+                                    toast = Some((m.to_string(), true));
+                                    edit.report = sk.solve(&vars, &[]);
+                                }
+                            }
+                        }
                     }
                 }
                 Tool::Mirror => {
@@ -3619,13 +3549,20 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     };
                     if let Some(c) = axis(over, &sk) {
                         let mut g = sk.clone();
-                        mirror_curves(&mut g, &mut ghost_ids(), &sel_curves, c);
-                        draw_ghost(&painter, &v, &sk, &g);
+                        match crate::sketch_espelho::espelhar(&mut g, &mut ghost_ids(), &sel_curves, c, None) {
+                            Ok(_) => draw_ghost(&painter, &v, &sk, &g),
+                            Err(m) => refusal = Some(m),
+                        }
                     }
                     if let Some(c) = axis(picked, &sk) {
-                        mirror_curves(&mut sk, &mut al, &sel_curves, c);
-                        edit.sel.clear();
-                        edit.report = sk.solve(&vars, &[]);
+                        // recusado, a seleção fica: a pessoa escolhe outra linha sem recomeçar
+                        if let Ok(feito) = crate::sketch_espelho::espelhar(&mut sk, &mut al, &sel_curves, c, Some(&vars)) {
+                            if feito.sem_copia > 0 {
+                                toast = Some((crate::sketch_espelho::SO_DE_FORA.to_string(), true));
+                            }
+                            edit.sel.clear();
+                            edit.report = sk.solve(&vars, &[]);
+                        }
                     } else if let Some(e @ Ent::Cv(_)) = picked {
                         if !edit.sel.contains(&e) {
                             edit.sel.push(e);
@@ -3727,7 +3664,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                     let mestre = edit.mestre_canto(&sk, chamfer);
                     match over.zip(cursor_uv).and_then(|(e, uv)| Some((e, uv, ca::corner_of(&sk, e, uv)?))) {
-                        Some((_, _, Ok(p))) if lines_at(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
+                        Some((_, _, Ok(p))) if ca::linhas_do_canto(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
                         Some((e, uv, Ok(p))) => {
                             let pedido = ca::Pedido { primeira: ca::primeira_linha(&sk, e, p, uv), ..pedido };
                             let mut g = sk.clone();
@@ -4035,7 +3972,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             egui::Frame::menu(ui.style()).show(ui, |ui| {
                 ui.set_min_width(180.);
                 let item = |ui: &mut egui::Ui, icon: &str, name: &str| {
-                    ui.add(egui::Button::image_and_text(egui::Image::new(crate::icons::get(icon)).fit_to_exact_size(egui::vec2(18., 18.)), name).frame(false)).clicked()
+                    ui.add(egui::Button::image_and_text(egui::Image::new(crate::icons::get(icon)).fit_to_exact_size(egui::vec2(18., 18.)), tr(name)).frame(false)).clicked()
                 };
                 let mut act = None;
                 if msel.is_empty() {
@@ -4656,6 +4593,10 @@ mod primeiro_clique_testes;
 mod onda1_testes;
 
 #[cfg(test)]
+#[path = "sketch_edicao_testes.rs"]
+mod edicao_testes;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -5154,7 +5095,7 @@ mod tests {
         let (p, q) = (sk.add_point(&mut al, -50., -6.), sk.add_point(&mut al, 50., -6.));
         let axis = sk.add_curve(&mut al, Curve::Line { a: p, b: q }, false);
         let mut g = sk.clone();
-        mirror_curves(&mut g, &mut ghost_ids(), &all, axis);
+        crate::sketch_espelho::espelhar(&mut g, &mut ghost_ids(), &all, axis, None).unwrap();
         let new = changed_curves(&sk, &g);
         assert_eq!(new.len(), 3);
         assert!(new.iter().all(|(uv, _)| uv.iter().all(|q| q[1] < -6.)), "{new:?}");

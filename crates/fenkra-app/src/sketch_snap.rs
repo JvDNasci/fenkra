@@ -161,10 +161,10 @@ fn sem_repetir(sk: &mut SketchData, al: &mut impl FnMut() -> Id, k: Kind) {
     }
 }
 
-/// O ponto guarda o apoio do snap como restrição. Spline e elipse projetada não têm equação de ponto
-/// sobre a curva; a elipse própria tem (B613).
+/// O ponto guarda o apoio do snap como restrição, em qualquer curva: spline e elipse também têm equação
+/// de ponto sobre elas (B573).
 pub fn vincula(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, tipo: TipoSnap, curvas: [Option<Id>; 2]) {
-    let sobre = |sk: &SketchData, c: Id| sk.e_elipse_propria(c) || !matches!(sk.curve(c).map(|x| &x.geom), Some(Curve::Spline { .. } | Curve::Ellipse { .. }) | None);
+    let sobre = |sk: &SketchData, c: Id| !matches!(sk.curve(c).map(|x| &x.geom), Some(Curve::Point { .. }) | None);
     match (tipo, curvas) {
         (TipoSnap::Meio, [Some(c), _]) if matches!(sk.curve(c).map(|x| &x.geom), Some(Curve::Line { .. })) => {
             sem_repetir(sk, al, Kind::Midpoint(p, c));
@@ -452,6 +452,20 @@ mod testes {
         let x = sk.add_point(&mut al, 0., 0.);
         vincula(&mut sk, &mut al, x, TipoSnap::Intersecao, [Some(l), Some(circ)]);
         assert_eq!(sk.constraints.iter().filter(|k| matches!(k.kind, Kind::PointOnCurve(p, _) if p == x)).count(), 2);
+    }
+
+    #[test]
+    fn apoio_na_spline_e_na_elipse_de_fora_tambem_prende() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let nos = [[0., 0.], [10., 10.], [20., 0.]].map(|q| sk.add_point(&mut al, q[0], q[1]));
+        let s = sk.add_curve(&mut al, Curve::Spline { pts: nos.to_vec() }, false);
+        let c = sk.add_point(&mut al, 100., 0.);
+        let e = sk.add_curve(&mut al, Curve::Ellipse { c, s: c, e: c, major: [10., 0.], minor: 5., t0: 0., t1: std::f64::consts::TAU }, false);
+        for (q, curva) in [([5., 7.5], s), ([100., 5.], e)] {
+            let p = sk.add_point(&mut al, q[0], q[1]);
+            vincula(&mut sk, &mut al, p, TipoSnap::SobreCurva, [Some(curva), None]);
+            assert!(sk.constraints.iter().any(|k| k.kind == Kind::PointOnCurve(p, curva)));
+        }
     }
 
     #[test]

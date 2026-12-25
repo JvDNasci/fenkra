@@ -4,6 +4,10 @@
 //! O canto antigo some junto com as restrições presas nele, a menos que se peça para mantê-lo: aí ele
 //! fica como ponto de construção sobre as duas linhas, e as cotas continuam medindo até lá. Cantos
 //! seguidos com o mesmo valor não criam cota: ficam iguais ao primeiro por restrição.
+//!
+//! B573: o canto também fica quando algo do desenho ainda depende dele (ver `fica_o_canto`). Tirá-lo
+//! deixava a cota de comprimento medindo o lado já encurtado: o retângulo de 40 com um filete de 5
+//! passava a ter 45 de largura.
 
 use crate::app::fmt;
 use crate::sketch_ui::{d2, line_ends, lines_at, Ent};
@@ -51,12 +55,47 @@ impl Pedido {
     }
 }
 
+/// As duas linhas do canto `p`: (linha, ponta oposta). A linha de construção que também chega ali (a
+/// diagonal do retângulo pelo centro) não faz parte dele. Vazio se `p` não é um canto.
+pub(crate) fn linhas_do_canto(sk: &SketchData, p: Id) -> Vec<(Id, Id)> {
+    let mut l = lines_at(sk, p);
+    if l.len() > 2 {
+        l.retain(|x| sk.curve(x.0).is_some_and(|c| !c.construction));
+    }
+    if l.len() != 2 {
+        l.clear();
+    }
+    l
+}
+
+/// O canto precisa continuar existindo depois do corte: ele está preso no lugar, outra curva termina
+/// nele, ou uma cota de tamanho vai até ele.
+fn fica_o_canto(sk: &SketchData, p: Id, linhas: &[(Id, Id)]) -> bool {
+    let das_linhas = |c: Id| linhas.iter().any(|l| l.0 == c);
+    // canto que um filete anterior já manteve: só restou como ponto de construção
+    let mantido = |q: Id| {
+        let mut usam = sk.curves.iter().filter(|c| SketchData::curve_points(&c.geom).contains(&q)).peekable();
+        !sk.e_da_origem(q) && usam.peek().is_some() && usam.all(|c| c.construction)
+    };
+    sk.point(p).is_some_and(|x| x.fixed)
+        || sk.curves.iter().any(|c| !das_linhas(c.id) && !matches!(c.geom, Curve::Point { .. }) && SketchData::curve_points(&c.geom).contains(&p))
+        || sk.constraints.iter().any(|k| match &k.kind {
+            Kind::Fixed(q) => *q == p,
+            Kind::Length(l, _) => das_linhas(*l),
+            Kind::Distance(a, b, _) => (*a == p && mantido(*b)) || (*b == p && mantido(*a)),
+            _ => false,
+        })
+}
+
 /// Canto formado por duas linhas selecionadas antes de escolher Filete ou Chanfro.
 pub(crate) fn corner_da_selecao(sk: &SketchData, sel: &[Ent]) -> Option<Id> {
     let [Ent::Cv(c1), Ent::Cv(c2)] = sel else { return None };
     let (a1, b1) = line_ends(sk, *c1)?;
     let (a2, b2) = line_ends(sk, *c2)?;
-    [a1, b1].into_iter().find(|p| (*p == a2 || *p == b2) && lines_at(sk, *p).len() == 2)
+    [a1, b1].into_iter().find(|p| (*p == a2 || *p == b2) && {
+        let l = linhas_do_canto(sk, *p);
+        l.len() == 2 && l.iter().all(|x| x.0 == *c1 || x.0 == *c2)
+    })
 }
 
 /// Canto indicado pelo que está sob o cursor: o próprio ponto ou, numa linha, a ponta mais próxima.
@@ -76,13 +115,13 @@ pub(crate) fn corner_of(sk: &SketchData, e: Ent, cursor: [f64; 2]) -> Option<Res
         },
         Ent::Cs(_) => return None,
     };
-    Some(if lines_at(sk, p).len() == 2 { Ok(p) } else { Err("esse ponto não é um canto entre duas linhas") })
+    Some(if linhas_do_canto(sk, p).len() == 2 { Ok(p) } else { Err("esse ponto não é um canto entre duas linhas") })
 }
 
 /// Linha do canto `p` que recebe a primeira distância: a que está sob o cursor ou, sobre o ponto, a
 /// mais perto dele. Passar o mouse para a outra linha troca o lado do chanfro.
 pub(crate) fn primeira_linha(sk: &SketchData, e: Ent, p: Id, cursor: [f64; 2]) -> Option<Id> {
-    let linhas = lines_at(sk, p);
+    let linhas = linhas_do_canto(sk, p);
     if let Ent::Cv(c) = e {
         if linhas.iter().any(|l| l.0 == c) {
             return Some(c);
@@ -130,8 +169,9 @@ fn cota_ate_o_canto(sk: &mut SketchData, p: Id, linhas: [(Id, Id); 2]) {
 
 /// Filete no canto `p`.
 fn fillet_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido: &Pedido) -> Result<Canto, &'static str> {
-    let lines = lines_at(sk, p);
+    let lines = linhas_do_canto(sk, p);
     let [(l1id, e1), (l2id, e2)] = lines[..] else { return Err("esse ponto não é um canto entre duas linhas") };
+    let manter = pedido.manter || fica_o_canto(sk, p, &lines);
     let pc = sk.pos(p);
     let (q1, q2) = (sk.pos(e1), sk.pos(e2));
     let unit = |q: [f64; 2]| {
@@ -159,12 +199,15 @@ fn fillet_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido
     let (s1, s2) = (sk.pos(t1), sk.pos(t2));
     let ccw = (s1[0] - ctr[0]) * (s2[1] - ctr[1]) - (s1[1] - ctr[1]) * (s2[0] - ctr[0]) > 0.;
     let arc = sk.add_curve(al, if ccw { Curve::Arc { c: cc, s: t1, e: t2 } } else { Curve::Arc { c: cc, s: t2, e: t1 } }, false);
+    sk.entra_no_dominio(&[l1id, l2id], arc);
     sk.add_constraint(al, Kind::Tangent(l1id, arc));
     sk.add_constraint(al, Kind::Tangent(l2id, arc));
     let cota = sk.add_constraint(al, Kind::Radius(arc, fmt(r)));
-    if pedido.manter {
+    if manter {
         cota_ate_o_canto(sk, p, [(l1id, e1), (l2id, e2)]);
-        sk.add_curve(al, Curve::Point { p }, true);
+        if !sk.curves.iter().any(|c| SketchData::curve_points(&c.geom).contains(&p)) {
+            sk.add_curve(al, Curve::Point { p }, true);
+        }
         sk.add_constraint(al, Kind::PointOnCurve(p, l1id));
         sk.add_constraint(al, Kind::PointOnCurve(p, l2id));
     } else if !sk.curves.iter().any(|c| SketchData::curve_points(&c.geom).contains(&p)) {
@@ -205,10 +248,11 @@ fn recuos(pedido: &Pedido, l1: f64, l2: f64, u1: [f64; 2], u2: [f64; 2]) -> Resu
 
 /// Chanfro no canto `p`, com a medida que `pedido.modo` diz.
 fn chamfer_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido: &Pedido) -> Result<Canto, &'static str> {
-    let mut lines = lines_at(sk, p);
+    let mut lines = linhas_do_canto(sk, p);
     if lines.len() != 2 {
         return Err("esse ponto não é um canto entre duas linhas");
     }
+    let manter = pedido.manter || fica_o_canto(sk, p, &lines);
     if pedido.primeira == Some(lines[1].0) {
         lines.swap(0, 1);
     }
@@ -226,12 +270,13 @@ fn chamfer_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedid
     let t2 = sk.add_point(al, pc[0] + u2[0] * r2, pc[1] + u2[1] * r2);
     retarget_corner(sk, p, [(l1id, t1), (l2id, t2)]);
     let corte = sk.add_curve(al, Curve::Line { a: t1, b: t2 }, false);
+    sk.entra_no_dominio(&[l1id, l2id], corte);
     // o canto vira construção: as linhas de t1 e t2 até ele carregam as medidas. A primeira nasce de
     // t1 para o canto porque a cota de ângulo compara direções, e as duas têm de sair do mesmo ponto
-    if pedido.manter {
+    if manter {
         cota_ate_o_canto(sk, p, [(l1id, e1), (l2id, e2)]);
     }
-    let cpt = if pedido.manter { p } else { sk.add_point(al, pc[0], pc[1]) };
+    let cpt = if manter { p } else { sk.add_point(al, pc[0], pc[1]) };
     let c1 = sk.add_curve(al, Curve::Line { a: t1, b: cpt }, true);
     let c2 = sk.add_curve(al, Curve::Line { a: cpt, b: t2 }, true);
     sk.add_constraint(al, Kind::Parallel(c1, l1id));
@@ -247,7 +292,7 @@ fn chamfer_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedid
         ModoChanfro::DistanciaAngulo => Some(sk.add_constraint(al, Kind::Angle(c1, corte, fmt(pedido.angulo)))),
     };
     let cota = sk.add_constraint(al, Kind::Length(c1, fmt(r1)));
-    if !pedido.manter && !sk.curves.iter().any(|c| SketchData::curve_points(&c.geom).contains(&p)) {
+    if !manter && !sk.curves.iter().any(|c| SketchData::curve_points(&c.geom).contains(&p)) {
         sk.points.retain(|x| x.id != p || x.fixed);
         sk.prune_constraints();
     }
@@ -642,6 +687,90 @@ pub(crate) mod tests {
             assert_eq!(sk.loops().0.len(), 1, "o ponto de construção não entra no perfil");
             assert_eq!(sk.hole_points().len(), 1, "nem vira furo");
         }
+    }
+
+    /// Retângulo com as cotas automáticas (comprimento dos lados), arredondado sem pedir para manter o
+    /// canto: a peça continua 40 por 30, em um canto ou nos quatro.
+    #[test]
+    fn filete_nao_estica_o_lado_cotado() {
+        for chanfro in [false, true] {
+            for quantos in [1usize, 4] {
+                let (mut sk, p) = retangulo_de_comprimentos();
+                let mut al = ids();
+                let pedido = if chanfro { Pedido::chanfro(Some(5.)) } else { Pedido::filete(Some(5.)) };
+                let (_, sobra) = em_lote(&mut sk, &mut al, &[p[1], p[2], p[3], p[0]][..quantos], &pedido, None).unwrap();
+                assert_eq!(sobra, 0);
+                let r = sk.solve(&HashMap::new(), &[]);
+                assert!(r.converged && r.failing.is_empty() && r.dof == 0, "{chanfro} {quantos}: {r:?}");
+                let b = caixa(&sk);
+                assert!(b[0].abs() < 1e-6 && b[1].abs() < 1e-6 && (b[2] - 40.).abs() < 1e-6 && (b[3] - 30.).abs() < 1e-6, "{chanfro} {quantos}: {b:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn retangulo_cotado_com_filetes_vira_solido_do_tamanho_pedido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let (mut sk, p) = retangulo_de_comprimentos();
+        let mut al = ids();
+        em_lote(&mut sk, &mut al, &p, &Pedido::filete(Some(5.)), None).unwrap();
+        assert!(sk.solve(&HashMap::new(), &[]).converged);
+        let (ok, volume, caixa) = extruda(sk, 10.);
+        assert!(ok);
+        // 40·30 menos os quatro cantos: 1200 − (4 − pi)·25 = 1178,54 mm², por 10 de altura
+        let area = 1200. - (4. - std::f64::consts::PI) * 25.;
+        assert!((volume - area * 10.).abs() < 1e-2, "{volume}");
+        assert!((caixa[0] - 40.).abs() < 1e-3 && (caixa[1] - 30.).abs() < 1e-3 && (caixa[2] - 10.).abs() < 1e-3, "{caixa:?}");
+    }
+
+    /// B578: o domínio que tinha as duas linhas ganha o corte entre elas e continua fechado.
+    #[test]
+    fn dominio_continua_fechado_depois_do_filete_e_do_chanfro() {
+        // filete de 5: tira (1 − pi/4)·25; chanfro de 5: tira 5·5/2
+        for (pedido, tira) in [(Pedido::filete(Some(5.)), (1. - std::f64::consts::FRAC_PI_4) * 25.), (Pedido::chanfro(Some(5.)), 12.5)] {
+            let (mut sk, p, l) = retangulo();
+            let mut al = ids();
+            let c = sk.add_point(&mut al, 90., 0.);
+            let fora = sk.add_curve(&mut al, Curve::Circle { c, r: 8. }, false);
+            let dom = sk.add_dominio(&mut al, &l).unwrap();
+            let outro = sk.add_dominio(&mut al, &[l[0], fora]).unwrap();
+            um_canto(&mut sk, &mut al, p[2], &pedido).unwrap();
+            assert!(sk.solve(&HashMap::new(), &[]).converged);
+            assert_eq!(sk.dominio(dom).unwrap().curvas.len(), 5);
+            assert_eq!(sk.dominio(outro).unwrap().curvas.len(), 2, "sem as duas linhas do canto, nada muda");
+            let so = sk.so_dominio(dom).unwrap();
+            assert_eq!(so.loops().0.len(), 1);
+            if fenkra_kernel::AVAILABLE {
+                let (ok, volume, caixa) = extruda(so, 10.);
+                assert!(ok && (volume - (1200. - tira) * 10.).abs() < 1e-2, "{volume}");
+                assert!((caixa[0] - 40.).abs() < 1e-3 && (caixa[1] - 30.).abs() < 1e-3, "{caixa:?}");
+            }
+        }
+    }
+
+    /// Retângulo pelo centro: a diagonal de construção chega a dois cantos e não impede o filete.
+    #[test]
+    fn canto_com_diagonal_de_construcao_arredonda() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let (p, l) = sk.add_rect(&mut al, [-20., -15.], [20., 15.], false);
+        let o = sk.add_point(&mut al, 0., 0.);
+        sk.point_mut(o).unwrap().fixed = true;
+        let diagonal = sk.add_curve(&mut al, Curve::Line { a: p[0], b: p[2] }, true);
+        sk.add_constraint(&mut al, Kind::Midpoint(o, diagonal));
+        sk.add_constraint(&mut al, Kind::Length(l[0], "40".into()));
+        sk.add_constraint(&mut al, Kind::Length(l[1], "30".into()));
+        assert_eq!(corner_da_selecao(&sk, &[Ent::Cv(l[0]), Ent::Cv(l[3])]), Some(p[0]));
+        assert_eq!(corner_da_selecao(&sk, &[Ent::Cv(l[0]), Ent::Cv(diagonal)]), None);
+        let cantos = crate::sketch_cadeia::cantos(&sk, &l);
+        assert_eq!(cantos.len(), 4);
+        let (_, sobra) = em_lote(&mut sk, &mut al, &cantos, &Pedido::filete(Some(5.)), None).unwrap();
+        assert_eq!(sobra, 0);
+        let r = sk.solve(&HashMap::new(), &[]);
+        assert!(r.converged && r.failing.is_empty() && r.dof == 0, "{r:?}");
+        let b = caixa(&sk);
+        assert!((b[0] + 20.).abs() < 1e-6 && (b[3] - 15.).abs() < 1e-6, "continua centrado: {b:?}");
     }
 
     #[test]

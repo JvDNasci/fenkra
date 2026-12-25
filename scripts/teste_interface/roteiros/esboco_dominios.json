@@ -1,0 +1,21 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B578 Domínios: dois círculos, um deles agrupado pelo menu do botão direito, e a subárvore Geometrias, Restrições e Domínios aberta. Esperado: Domínio 1 na árvore, com um círculo só. A linha Agrupar como domínio foi calculada pelo código, não medida: confira a foto menu_do_circulo. Abrir os grupos da subárvore, renomear e excluir ficam para fazer à mão, pela última foto.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 620, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 700, "y": 400, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 1100, "y": 500, "foto": false},
+    {"acao": "clicar", "x": 1200, "y": 500, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "clicar", "x": 700, "y": 400, "nome": "circulo_escolhido"},
+    {"acao": "direito", "x": 700, "y": 400, "nome": "menu_do_circulo"},
+    {"acao": "clicar", "x": 780, "y": 564, "nome": "agrupado"},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "clicar", "x": 18, "y": 92, "nome": "arvore_do_esboco"}
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Linha: polilinha que fecha no 1º ponto (triângulo com sombra), H trava o segmento na horizontal e o botão direito termina. Esperado: 1 perfil fechado e 2 segmentos soltos, o primeiro horizontal.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 560, "y": 400, "foto": false},
+    {"acao": "mover", "x": 800, "y": 400, "esperar": 1, "nome": "previa_da_linha"},
+    {"acao": "clicar", "x": 800, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 680, "y": 250, "foto": false},
+    {"acao": "clicar", "x": 560, "y": 400, "nome": "triangulo_fechado"},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 1200, "y": 700, "foto": false},
+    {"acao": "tecla", "tecla": "h", "foto": false},
+    {"acao": "mover", "x": 1420, "y": 640, "esperar": 1, "nome": "h_trava_a_horizontal"},
+    {"acao": "clicar", "x": 1420, "y": 640, "foto": false},
+    {"acao": "clicar", "x": 1500, "y": 500, "foto": false},
+    {"acao": "direito", "x": 1550, "y": 420, "nome": "terminou"}
+  ]
+}

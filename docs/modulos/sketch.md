@@ -14,21 +14,23 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Arraste direto** (Selecionar) — Arco e spline pelo corpo, mantendo restrições; setas de grau de liberdade vindas do espaço nulo do Jacobiano; pega de valor em filete, offset e offset de cadeia, que leva a cadeia inteira (`sketch_arraste.rs`).
 - **Barra de restrições** (Selecionar) — Abre ao selecionar e fica aberta; fantasma resolvido, vermelho se conflitar, com orçamento de tempo (`sketch_barra.rs`).
 - **Perfil sombreado e o que mostrar** (painel, Mostrar) — Contorno fechado sombreado por `loops`; caixas de perfil, pontos, cotas, restrições, construção e projetadas; fatiar corpos no plano só na tela (`sketch_sombra.rs`). Clicar na sombra seleciona as curvas da região com os laços internos; Shift soma, Ctrl tira. A sombra não entra nos modos de análise.
-- **Offset de curvas** (Offset) — Tool::Offset.
-- **Espelhar e simetria** (Espelhar) — Tool::Mirror.
-- **Filete e chanfro de sketch** (Filete, chanfro) — Tool::Fillet, Chamfer. Cantos seguidos de mesmo valor ficam iguais ao primeiro, com uma cota só; chanfro com distâncias iguais, duas distâncias ou distância e ângulo; manter canto deixa um ponto com as cotas do canto antigo (`sketch_canto.rs`). `BM-SKT-06`
+- **Offset de curvas** (Offset) — Tool::Offset. O eixo do sketch e a distância zero são recusados com mensagem.
+- **Espelhar e simetria** (Espelhar) — Tool::Mirror. Ponto sobre a linha é compartilhado pelas duas metades, o que já é simétrico não se repete, o raio do círculo segue o original e a alça da spline vai junto (`sketch_espelho.rs`).
+- **Cliques que prendem** (todas as formas) — Qualquer clique de qualquer forma guarda o que o glifo do snap mostrou; forma impossível diz o motivo e não deixa ponto solto (`sketch_prende.rs`).
+- **Checar contornos** — Pontas abertas, encontros de três ou mais curvas e pontos sobrepostos, contados como o perfil se fecha (`sketch_sobre.rs`).
+- **Filete e chanfro de sketch** (Filete, chanfro) — Tool::Fillet, Chamfer. Cantos seguidos de mesmo valor ficam iguais ao primeiro, com uma cota só; chanfro com distâncias iguais, duas distâncias ou distância e ângulo; manter canto deixa um ponto com as cotas do canto antigo, e isso acontece sozinho quando uma cota de comprimento, um ponto fixo ou outra curva depende do canto (`sketch_canto.rs`). `BM-SKT-06`
 - **Projetar / converter arestas 3D** (Converter) — Tool::Convert reconhece linha, arco, círculo e elipse exatos pela fórmula da aresta (`projecao.rs`, ADR 0024); política associativa, isolada ou instantânea e estado do vínculo no painel. Se a origem muda de tipo ou de número de pontos, o vínculo refaz a forma sozinho (`vinculo.rs`).
 - **Padrão no sketch** (Padrão linear, Padrão circular) — Tool::PatLinear e PatCircular; quantidade por expressão numa etiqueta sobre o desenho, fileiras, ângulo total e instância pulada; as cópias seguem o original sem graus de liberdade (`sketch_padrao.rs`, ADR 0124). `BM-SKT-06`
 - **Girar e escalar** (Girar, Escalar) — Tool::Rotate e Scale, por clique ou valor digitado; as cotas da seleção escalam e as restrições que deixam de valer saem com aviso (`sketch_transforma.rs`). `BM-SKT-05`
 - **Conflito explicado** (cartão sobre o desenho) — A cota ou restrição que não cabe mostra quais sobram e oferece remover, virar referência ou desfazer (`sketch_conflito.rs`).
-- **Subárvore e domínios** (árvore) — Geometrias, Restrições e Domínios com nome; um domínio é perfil ou guia de um comando no lugar do sketch inteiro (`sketch_dominio.rs`, ADR 0124).
+- **Subárvore e domínios** (árvore) — Geometrias, Restrições e Domínios com nome; um domínio é perfil ou guia de um comando no lugar do sketch inteiro (`sketch_dominio.rs`, ADR 0124). Filete, chanfro e corte ao meio mantêm o domínio fechado; curva e restrição também se excluem pela árvore.
 
 ## 🟡 Parcial
 
 - **Retângulo e variantes** (Retângulo, retângulo pelo centro) — Tool::Rect, RectCenter; sem 3 pontos (inclinado) nem paralelogramo. `BM-SKT-01`
 - **Spline** (Spline (alças Bézier)) — Tool::Spline com alças e inflexões (alpha.25). Não acha tangência com outros elementos do sketch (DR-02); sem modo por polígono de controle no sketch. `DR-02`
 - **Polígono e rasgo** (Polígono, rasgo) — Tool::Polygon de 3 a 40 lados, inscrito ou circunscrito, e Slot reto com largura total na perpendicular. Sem rasgo em arco no sketch (existe SmArcSlot só na chapa). `BM-SKT-03`
-- **Aparar (trim)** (Aparar) — Tool::Trim em linha, arco, círculo e spline (`sketch_relimita.rs`), com trecho vermelho tracejado e cortes marcados antes do clique; Shift alterna com Estender. `DR-50`
+- **Aparar (trim)** (Aparar) — Tool::Trim em linha, arco, círculo e spline (`sketch_relimita.rs`), com trecho vermelho tracejado e cortes marcados antes do clique; Shift alterna com Estender. A linha cortada ao meio vira duas na mesma reta, e a spline é medida pela curva desenhada. `DR-50`
 - **Estender / aparar-estender** (Estender) — Tool::Extend em linha, arco e spline, com prévia até o alvo; a spline segue a tangente da ponta. Shift alterna com Aparar. `DR-51`
 - **Mover e copiar** (Mover, copiar) — Tool::Move e Copy, que repete até Esc e leva as restrições internas; sem esticar dedicado. `BM-SKT-05`
 - **Interseção com o 3D** (Interseção) — Tool::Intersect acha todos os pontos, exatos pela fórmula ou pelo kernel; a quantidade de pontos é fixada ao criar. `DR-06`

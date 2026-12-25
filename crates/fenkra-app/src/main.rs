@@ -388,6 +388,8 @@ mod sketch_fluxo;
 mod sketch_cadeia;
 mod sketch_gesto;
 mod sketch_canto;
+mod sketch_espelho;
+mod sketch_restringe;
 mod sketch_cota;
 mod sketch_relimita;
 mod sketch_arraste;

@@ -1,0 +1,19 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). B573 Arco: por 3 pontos e, com M, pelo centro. Esperado: o primeiro passa pelos três cliques; o segundo é o arco menor entre os dois lados.",
+  "passos": [
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "arrastar", "x0": 345, "y0": 960, "x1": 1700, "y1": 190, "passos": 25, "foto": false},
+    {"acao": "tecla", "tecla": "delete", "foto": false},
+    {"acao": "tecla", "tecla": "a", "foto": false},
+    {"acao": "clicar", "x": 500, "y": 600, "foto": false},
+    {"acao": "clicar", "x": 800, "y": 600, "foto": false},
+    {"acao": "mover", "x": 650, "y": 480, "esperar": 1, "nome": "previa_3_pontos"},
+    {"acao": "clicar", "x": 650, "y": 480, "nome": "arco_3_pontos"},
+    {"acao": "tecla", "tecla": "a", "foto": false},
+    {"acao": "tecla", "tecla": "m", "foto": false},
+    {"acao": "clicar", "x": 1200, "y": 600, "foto": false},
+    {"acao": "clicar", "x": 1400, "y": 600, "foto": false},
+    {"acao": "mover", "x": 1200, "y": 400, "esperar": 1, "nome": "previa_centro"},
+    {"acao": "clicar", "x": 1200, "y": 400, "nome": "arco_centro"}
+  ]
+}
