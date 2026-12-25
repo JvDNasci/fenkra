@@ -32,10 +32,11 @@ pub enum Aba {
     Rolamento,
     Engrenagem,
     Estriado,
+    Laco,
 }
 
 impl Aba {
-    pub const TODAS: [Aba; 7] = [Aba::Parafuso, Aba::Ajuste, Aba::Mola, Aba::Viga, Aba::Rolamento, Aba::Engrenagem, Aba::Estriado];
+    pub const TODAS: [Aba; 8] = [Aba::Parafuso, Aba::Ajuste, Aba::Mola, Aba::Viga, Aba::Rolamento, Aba::Engrenagem, Aba::Estriado, Aba::Laco];
 
     fn rotulo(self) -> &'static str {
         match self {
@@ -46,6 +47,7 @@ impl Aba {
             Aba::Rolamento => "Rolamento",
             Aba::Engrenagem => "Engrenagem",
             Aba::Estriado => "Estriado",
+            Aba::Laco => "Corrente e correia",
         }
     }
 }
@@ -493,6 +495,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             Aba::Rolamento => gravar_camada = crate::calculo_rotativos_ui::aba_rolamento(ui, &mut est.rot),
             Aba::Engrenagem => crate::calculo_rotativos_ui::aba_engrenagem(ui, &mut est.rot),
             Aba::Estriado => crate::calculo_rotativos_ui::aba_estriado(ui, &mut est.rot),
+            Aba::Laco => crate::calculo_rotativos_ui::aba_laco(ui, &mut est.rot),
         });
     });
     if let Some(p) = saida.movido {
@@ -538,6 +541,7 @@ pub fn demo(st: &mut AsmState, nome: &str) {
         "calculo_rolamento" => Aba::Rolamento,
         "calculo_engrenagem" => Aba::Engrenagem,
         "calculo_estriado" => Aba::Estriado,
+        "calculo_laco" => Aba::Laco,
         _ => Aba::Parafuso,
     };
     if e.aba == Aba::Rolamento {

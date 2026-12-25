@@ -263,6 +263,102 @@ pub fn calcular_estriado(e: &EntradaEstriado) -> Result<ResultadoEstriado, Strin
     Ok(ResultadoEstriado { altura_util: h, raio_medio: rm, torque_flancos: t_flancos, pressao, fs_flancos, tau_nucleo: tau, fs_nucleo, avisos })
 }
 
+// ---------------------------------------------------------------- corrente e correia sincronizadora
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum TipoLaco {
+    /// corrente de rolos: número par de elos, para fechar sem elo de redução
+    #[default]
+    Corrente,
+    Correia,
+}
+
+impl TipoLaco {
+    pub fn rotulo(self) -> &'static str {
+        match self {
+            TipoLaco::Corrente => "Corrente de rolos",
+            TipoLaco::Correia => "Correia sincronizadora",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EntradaLaco {
+    pub tipo: TipoLaco,
+    /// passo (mm), do catálogo da corrente ou da correia
+    pub passo: f64,
+    pub z1: u32,
+    pub z2: u32,
+    /// distância pretendida entre os eixos (mm)
+    pub centros: f64,
+    /// rotação do eixo de `z1`
+    pub rpm: f64,
+}
+
+impl Default for EntradaLaco {
+    fn default() -> Self {
+        EntradaLaco { tipo: TipoLaco::Corrente, passo: 12.7, z1: 17, z2: 34, centros: 500., rpm: 1450. }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResultadoLaco {
+    /// diâmetros primitivos (mm)
+    pub d1: f64,
+    pub d2: f64,
+    /// elos da corrente ou dentes da correia
+    pub passos: u32,
+    pub comprimento: f64,
+    /// entre os eixos, com o número inteiro de passos (mm)
+    pub centros: f64,
+    /// abraçamento na roda menor (graus) e dentes dentro dele
+    pub arco: f64,
+    pub dentes_engatados: f64,
+    /// velocidade da corrente ou da correia (m/s)
+    pub velocidade: f64,
+    pub avisos: Vec<String>,
+}
+
+/// Fórmulas de livro-texto de elementos de máquinas: `L = 2C/p + (z1+z2)/2 + ((z2−z1)/2π)²·p/C` passos,
+/// arredondado (par na corrente), e o `C` que sai do `L` inteiro pela inversa da mesma expressão.
+pub fn calcular_laco(e: &EntradaLaco) -> Result<ResultadoLaco, String> {
+    for (v, n) in [(e.passo, "o passo"), (e.centros, "a distância entre os eixos")] {
+        positivo(v, n)?;
+    }
+    if e.z1 < 6 || e.z2 < 6 {
+        return Err("cada roda precisa de pelo menos 6 dentes".into());
+    }
+    let p = e.passo;
+    let primitivo = |z: u32| match e.tipo {
+        TipoLaco::Corrente => p / (PI / z as f64).sin(),
+        TipoLaco::Correia => z as f64 * p / PI,
+    };
+    let (d1, d2) = (primitivo(e.z1), primitivo(e.z2));
+    let encosto = (d1 + d2) / 2.;
+    if e.centros <= encosto {
+        return Err(format!("as rodas se tocam: a distância entre os eixos precisa passar de {encosto:.0} mm"));
+    }
+    let soma = (e.z1 + e.z2) as f64 / 2.;
+    let dif = (e.z2 as f64 - e.z1 as f64) / (2. * PI);
+    let exato = 2. * e.centros / p + soma + dif * dif * p / e.centros;
+    let passos = match e.tipo {
+        TipoLaco::Corrente => 2. * (exato / 2. - 1e-9).ceil(),
+        TipoLaco::Correia => exato.round(),
+    };
+    let a = passos - soma;
+    let centros = p / 4. * (a + (a * a - 8. * dif * dif).max(0.).sqrt());
+    if centros <= encosto {
+        return Err("com o número inteiro de passos as rodas se tocam: afaste os eixos".into());
+    }
+    let arco = 180. - 2. * ((d2 - d1).abs() / (2. * centros)).asin().to_degrees();
+    let dentes_engatados = e.z1.min(e.z2) as f64 * arco / 360.;
+    let mut avisos = vec![];
+    if arco < 120. {
+        avisos.push("abraçamento abaixo de 120° na roda menor: afaste os eixos ou use um esticador".into());
+    }
+    Ok(ResultadoLaco { d1, d2, passos: passos as u32, comprimento: passos * p, centros, arco, dentes_engatados, velocidade: e.z1 as f64 * p * e.rpm / 60_000., avisos })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -290,6 +386,23 @@ mod tests {
         assert!((meia.l10 - 171.5).abs() < 1e-9);
         // sem dado do fabricante não calcula
         assert!(calcular_rolamento(&EntradaRolamento::default()).unwrap_err().contains("fabricante"));
+    }
+
+    /// Corrente de passo 12,7 com 17 e 34 dentes a 500 mm: L = 78,740 + 25,5 + 0,186 = 104,426 passos,
+    /// que sobe para 106 elos (1346,2 mm) e leva os eixos a 510,017 mm. d = p/sin(π/z) = 69,116 e
+    /// 137,642; v = 17·12,7·1450/60000 = 5,2176 m/s. Correia de passo 5 com 20 e 60 dentes a 200 mm:
+    /// 80 + 40 + 1,013 = 121,013 → 121 dentes e C = 199,967.
+    #[test]
+    fn corrente_e_correia_do_exemplo_a_mao() {
+        let c = calcular_laco(&EntradaLaco::default()).unwrap();
+        assert_eq!(c.passos, 106);
+        assert!((c.comprimento - 1346.2).abs() < 1e-9 && (c.centros - 510.017).abs() < 1e-3, "{c:?}");
+        assert!((c.d1 - 69.116).abs() < 1e-3 && (c.d2 - 137.642).abs() < 1e-3);
+        assert!((c.arco - 172.296).abs() < 1e-3 && (c.velocidade - 5.2176).abs() < 1e-4 && c.avisos.is_empty());
+        let b = calcular_laco(&EntradaLaco { tipo: TipoLaco::Correia, passo: 5., z1: 20, z2: 60, centros: 200., ..Default::default() }).unwrap();
+        assert!(b.passos == 121 && (b.centros - 199.967).abs() < 1e-3 && (b.d1 - 31.831).abs() < 1e-3, "{b:?}");
+        assert!(calcular_laco(&EntradaLaco { centros: 90., ..Default::default() }).unwrap_err().contains("se tocam"));
+        assert!(calcular_laco(&EntradaLaco { z1: 3, ..Default::default() }).is_err());
     }
 
     #[test]
