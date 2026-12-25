@@ -299,7 +299,7 @@ fn um_carimbo_preenche_tres_pecas_e_acompanha_a_propriedade() {
     let mut m = importar(&folha_a3(4, 1.), "Oficina", &Opcoes::default()).unwrap().modelo;
     m.arte.as_mut().unwrap().ligar(Confianca::Media);
     assert!(inicio.elapsed().as_secs() < 60);
-    let pasta = std::env::temp_dir().join(format!("fenkra_b602_{}", std::process::id()));
+    let pasta = std::env::temp_dir().join(format!("fenkra_b602_tres_{}", std::process::id()));
     std::fs::create_dir_all(&pasta).unwrap();
     let mut peca = fenkra_solidos::example_document();
     let textos = |d: &Drawing| -> Vec<String> {
