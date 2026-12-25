@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! Traduções do corte 3D (B611) e de repetir o comando (B617).
+
+pub static TEXTOS: &[(&str, &str)] = &[
+    ("Corte 3D", "3D section"),
+    ("Corte 3D da vista  (Shift+X)", "3D section of the view  (Shift+X)"),
+    ("Corta a peça ou a montagem por um plano arrastável, com a face tampada e hachurada, para ver e medir por dentro. A geometria não muda.", "Cuts the part or assembly with a draggable plane, with a capped and hatched face, to see and measure inside. The geometry does not change."),
+    ("Corte 3D   Shift+X", "3D section   Shift+X"),
+    ("Desligar o corte 3D   Shift+X", "Turn off 3D section   Shift+X"),
+    ("Corte deitado: tira o que está acima.", "Horizontal section: removes what is above."),
+    ("Corte em pé, de frente para o plano XZ.", "Upright section, facing the XZ plane."),
+    ("Corte em pé, de lado, no plano YZ.", "Upright side section, on the YZ plane."),
+    ("Pela face", "From face"),
+    ("Clique numa face plana da peça e depois aqui: o corte nasce nela.", "Click a flat face of the part and then here: the section starts on it."),
+    ("Clique primeiro numa face plana da peça.", "Click a flat face of the part first."),
+    ("Onde o plano corta, em milímetros ao longo do eixo. Exemplo: 12 corta a 12 mm da origem.", "Where the plane cuts, in millimetres along the axis. Example: 12 cuts 12 mm from the origin."),
+    ("Arraste aqui, ou a seta no 3D.", "Drag here, or the arrow in 3D."),
+    ("Medir na face cortada", "Measure on the cut face"),
+    ("Clique em dois pontos da face hachurada. O clique gruda nos cantos e no contorno.", "Click two points on the hatched face. The click snaps to corners and to the outline."),
+    ("Clique no primeiro ponto.", "Click the first point."),
+    ("Clique no segundo ponto.", "Click the second point."),
+    ("O plano não atravessa nenhum sólido: arraste-o para dentro da peça.", "The plane does not cross any solid: drag it into the part."),
+    ("Área cortada", "Cut area"),
+    ("Peças que não cortam", "Parts that are not cut"),
+    ("Fica inteira: parafusos, eixos e pinos costumam ficar assim.", "Stays whole: screws, shafts and pins usually do."),
+    ("Guardar ponto de vista", "Save viewpoint"),
+    ("Guarda a câmera e o corte na lista de vistas (barra de espaço).", "Saves the camera and the section in the view list (space bar)."),
+    ("Ponto de vista guardado", "Viewpoint saved"),
+    ("Espaço abre a lista das vistas.", "Space opens the view list."),
+];

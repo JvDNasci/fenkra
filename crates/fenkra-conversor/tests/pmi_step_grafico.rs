@@ -24,10 +24,10 @@ fn doc_com_capturas() -> Document {
     nota.text = "Quebrar cantos vivos".into();
     nota.anchors = vec![[25., 0., 8.]];
     nota.offset = [10., 0., 10.];
-    let frente = NamedView { name: String::new(), target: [0., 0., 4.], yaw: -std::f64::consts::FRAC_PI_2, pitch: 0., dist: 150., ortho: true };
+    let frente = NamedView { name: String::new(), target: [0., 0., 4.], yaw: -std::f64::consts::FRAC_PI_2, pitch: 0., dist: 150., ortho: true, corte: None };
     d.pmi_captures = vec![
         PmiCapture { id: Id(100), name: "Frente".into(), view: frente, shown: vec![Id(3), Id(8), Id(9)], hidden: vec![], with_model: false },
-        PmiCapture { id: Id(101), name: "Topo".into(), view: NamedView { name: String::new(), target: [0.; 3], yaw: 0.3, pitch: 1.5, dist: 200., ortho: false }, shown: vec![Id(5), Id(6)], hidden: vec![], with_model: false },
+        PmiCapture { id: Id(101), name: "Topo".into(), view: NamedView { name: String::new(), target: [0.; 3], yaw: 0.3, pitch: 1.5, dist: 200., ortho: false, corte: None }, shown: vec![Id(5), Id(6)], hidden: vec![], with_model: false },
     ];
     d
 }

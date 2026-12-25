@@ -108,6 +108,9 @@ const NADA: vec4<f32> = vec4<f32>(0.0, 0.0, -2.0, 1.0);
 fn fita(vi: u32, a: vec3<f32>, b: vec3<f32>, col: vec4<f32>) -> Out {
     var o: Out;
     var c = col;
+    // B611: vermelho + 2 marca a linha de peça que o corte 3D não corta
+    let inteira = c.r > 1.5;
+    if (inteira) { c.r = c.r - 2.0; }
     var p = k.par[0];
     if (c.a > 1.5) { c.a = c.a - 2.0; p = k.par[1]; }
     let base = u32(k.base.x);
@@ -145,6 +148,7 @@ fn fita(vi: u32, a: vec3<f32>, b: vec3<f32>, col: vec4<f32>) -> Out {
     o.d = vec3<f32>(s * meia, e * len + (e * 2.0 - 1.0) * folga, len);
     o.t = vec4<f32>(largura, p.p.y, p.p.w, redonda);
     o.wp = select(a, b, e > 0.5);
+    if (inteira) { o.wp = -u.secao.xyz * 1e9; }
     return o;
 }
 

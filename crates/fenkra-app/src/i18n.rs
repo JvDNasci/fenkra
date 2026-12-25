@@ -146,6 +146,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             .chain(crate::preso::TEXTOS.iter())
             .chain(crate::textos_contrato::TEXTOS.iter())
             .chain(crate::textos_custos::TEXTOS.iter())
+            .chain(crate::textos_corte3d::TEXTOS.iter())
             .chain(crate::textos_instrucoes::TEXTOS.iter())
             .copied()
             .chain(crate::textos_campos::pares())

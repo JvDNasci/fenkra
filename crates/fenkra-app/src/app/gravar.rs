@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 
 /// Quanto tempo real a cena precisa parada antes da captura (varredura de recursos, GPU).
 const ASSENTAR_S: f64 = 0.7;
+const CASO_CORTE: &str = "corte3d";
 
 enum Fase {
     Janela(u32),
@@ -118,6 +119,17 @@ impl App {
             }
             return;
         }
+        // B611: o plano de corte varrendo a peça de exemplo; o roteiro anima `/andamento`
+        if g.roteiro.caso == CASO_CORTE {
+            self.load_doc(fenkra_solidos::example_document(), None, None);
+            self.started = true;
+            self.settings.animacoes = false;
+            self.corte3d.ligado = true;
+            if let Some(g) = self.gravador.as_mut() {
+                g.simulacao = true;
+            }
+            return;
+        }
         // B308: caso da bancada CAM
         if let Some(modo) = crate::cam_demo::caso(&g.roteiro.caso) {
             crate::cam_demo::abrir(self, modo);
@@ -209,7 +221,7 @@ impl App {
                         crate::cam_ui::calcular_agora(self, ctx);
                         g.fase = Fase::Aplicar;
                     } else if g.simulacao {
-                        if crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) || crate::escoamento_ui::midia_pronta(self, &g.roteiro.caso) {
+                        if g.roteiro.caso == CASO_CORTE || crate::simulacao_ui::midia_pronta(self, &g.roteiro.caso) || crate::escoamento_ui::midia_pronta(self, &g.roteiro.caso) {
                             g.id = Some(Id(0));
                             g.base = Some(serde_json::json!({ "andamento": 0. }));
                             g.fase = Fase::Aplicar;
@@ -259,6 +271,12 @@ impl App {
                     let andamento = v["andamento"].as_f64().unwrap_or(0.) as f32;
                     crate::simulacao_ui::midia_quadro(andamento);
                     crate::escoamento_ui::midia_quadro(andamento);
+                    if g.roteiro.caso == CASO_CORTE {
+                        // do topo até perto da base: a tampa aparece e os furos se abrem
+                        if let Some((lo, hi)) = self.viewport.as_ref().and_then(|v| v.bounds) {
+                            self.corte3d.pos = Some(hi.z - (hi.z - lo.z) * (0.02 + 0.75 * andamento));
+                        }
+                    }
                     self.scene_dirty = true;
                 } else if let (true, Some(base)) = (cota, g.base.clone()) {
                     let mut v = base;
@@ -416,7 +434,7 @@ mod testes {
                 continue;
             }
             // B159: a cena da simulação só tem o andamento, de 0 a 1
-            if crate::simulacao_ui::CASOS_MIDIA.contains(&r.caso.as_str()) || crate::escoamento_ui::CASOS_MIDIA.contains(&r.caso.as_str()) {
+            if r.caso == CASO_CORTE || crate::simulacao_ui::CASOS_MIDIA.contains(&r.caso.as_str()) || crate::escoamento_ui::CASOS_MIDIA.contains(&r.caso.as_str()) {
                 let mut v = serde_json::json!({ "andamento": -1. });
                 r.aplicar(&mut v, 0.).unwrap_or_else(|e| panic!("{nome}: {e}"));
                 assert_eq!(v["andamento"], 0.);

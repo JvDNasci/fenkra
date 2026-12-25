@@ -236,7 +236,7 @@ mod testes {
 
     #[test]
     fn camera_ativa_pelo_nome_da_vista_salva() {
-        let v = |n: &str, yaw: f64| NamedView { name: n.into(), target: [1., 2., 3.], yaw, pitch: 0.4, dist: 250., ortho: false };
+        let v = |n: &str, yaw: f64| NamedView { name: n.into(), target: [1., 2., 3.], yaw, pitch: 0.4, dist: 250., ortho: false, corte: None };
         let mut vistas = vec![v("Câmera 1", 0.1)];
         assert_eq!(nome_de_camera(&vistas, "Câmera"), "Câmera 2");
         vistas.push(v("Câmera 2", 0.7));
@@ -262,7 +262,7 @@ mod testes {
         c.ambiente = Ambiente { fundo: Fundo::Panoramica { caminho: "estudio.png".into(), rotacao_graus: 35., exposicao: 1.2 }, ambiente: 0.8, chao: true, reflexo_ligado: true, reflexo: 0.45, sombra_no_chao: false };
         c.definir_aparencia(AlvoAparencia::Corpo(corpo), app(40));
         c.definir_aparencia(AlvoAparencia::Face(chave(9, 1, [0., 0., 1.], 50.)), app(90));
-        d.views.push(NamedView { name: "Câmera 1".into(), target: [0.; 3], yaw: -0.785, pitch: 0.6, dist: 300., ortho: false });
+        d.views.push(NamedView { name: "Câmera 1".into(), target: [0.; 3], yaw: -0.785, pitch: 0.6, dist: 300., ortho: false, corte: None });
         d.cena = Some(c.clone());
         let lido = Document::from_json(&d.to_json()).unwrap();
         assert_eq!(lido.cena.as_ref(), Some(&c));

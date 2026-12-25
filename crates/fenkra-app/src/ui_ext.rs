@@ -357,7 +357,7 @@ impl<N: egui::emath::Numeric> egui::Widget for Deslizante<'_, N> {
 }
 
 /// Separador decimal do idioma nos números exibidos (vírgula em português).
-fn dec(s: String) -> String {
+pub(crate) fn dec(s: String) -> String {
     if crate::i18n::english() { s } else { s.replace('.', ",") }
 }
 

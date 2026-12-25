@@ -41,6 +41,7 @@ mod demo_pmi;
 mod demo_estrutural;
 mod demo_folha2d;
 mod estado_doc;
+mod corte3d_app;
 mod exportar;
 mod visualizacao;
 mod controle_visual;
@@ -317,6 +318,10 @@ pub struct App {
     pub compasso: crate::compasso::Compasso,
     /// B509: comando Medir aberto (paquímetro)
     pub medir: Option<crate::medir_ui::Medir>,
+    /// B611: corte 3D da vista
+    pub corte3d: crate::corte3d::Corte3d,
+    /// B617: último comando, para o Enter repetir
+    pub repetir: crate::repetir::Repetir,
     pub(crate) hover_pick: Option<crate::picking::Pick>,
     /// já passou da tela inicial
     pub(crate) started: bool,
@@ -555,6 +560,8 @@ impl App {
             view_choice: None,
             compasso: crate::compasso::Compasso::novo(),
             medir: None,
+            corte3d: Default::default(),
+            repetir: Default::default(),
             hover_item: None,
             ultimos_realces: vec![],
             recem: None,
@@ -793,6 +800,9 @@ impl App {
                 crate::asm_inserir_projeto::demo(&mut app);
             }
             app.started = true;
+        }
+        if let Ok(v) = std::env::var("FENKRA_DEMO_CORTE3D") {
+            app.corte3d_demo(&v);
         }
         // desenvolvimento (B579): FENKRA_DEMO_DEFORMACAO=1 liga "Mostrar deformação" (a aba curva vem pintada)
         if std::env::var("FENKRA_DEMO_DEFORMACAO").is_ok() {
@@ -2560,6 +2570,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         // B441: lembra o comando para sugerir os próximos quando ele terminar
         crate::proximo::registrar(c, &crate::proximo::contexto(self));
+        self.repetir.registrar(c);
         if let Cmd::Pmi(i) = c {
             crate::pmi_ui::command(self, i);
             return;
@@ -3238,6 +3249,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Cmd(c) => self.command(c),
             Act::Preso(a) => self.prender(a),
             Act::Fit => self.fit_pending = true,
+            Act::Corte3d => self.corte3d_alternar(),
             Act::SelMode(m) => {
                 self.settings.box_mode = m;
                 let msg = ["Clique; Ctrl + arrastar faz caixa", "Arrastar faz caixa janela (inteiro dentro)", "Arrastar faz caixa cruzada (toca)", "Arrastar faz caixa: direita = janela, esquerda = cruzada"][m.min(3) as usize];
@@ -4305,6 +4317,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 pitch: cam.pitch as f64,
                 dist: cam.dist as f64,
                 ortho: cam.ortho,
+                corte: self.corte3d.salvo(self.viewport.as_ref().and_then(|v| v.bounds)),
             });
             self.new_view_name.clear();
         }
@@ -4321,6 +4334,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     pub fn apply_view(&mut self, v: &fenkra_core::NamedView) {
+        self.corte3d.restaurar(v.corte.as_ref());
+        self.scene_dirty = true;
         if let Some(vp) = self.viewport.as_mut() {
             let before = vp.camera;
             let (alvo, dist) = crate::abertura::vista_enquadrada(Vec3::from(v.target.map(|x| x as f32)), v.dist as f32, vp.bounds);
@@ -6634,10 +6649,21 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 item(ui, "▱ Plano deslocado deste", TreeAction::WithPicks(vec![Pick::Plane(PlaneRef::Origin(o))], Cmd::Geo(crate::geo_ui::GeoKind::PlaneOffset)), acts);
             }
             _ => {
+                // B617: o botão direito no vazio oferece o último comando em primeiro lugar
+                if let Some(c) = self.repetir.ultimo().filter(|_| self.session.is_none()) {
+                    if let Some(i) = crate::proximo::item_de(Act::Cmd(c)) {
+                        if ui.button(format!("↻ {} {}   Enter", tr("Repetir"), tr(i.name))).clicked() {
+                            acts.push(TreeAction::Run(c));
+                            ui.close();
+                        }
+                        ui.separator();
+                    }
+                }
                 ui.label(RichText::new(tr("Vista")).strong());
                 item(ui, "Seleção por laço", TreeAction::SelLaco, acts);
                 item(ui, "⤢ Ajustar tudo   F", TreeAction::Act(Act::Fit), acts);
                 item(ui, "⟂ Normal à seleção   N", TreeAction::Act(Act::Normal), acts);
+                item(ui, if self.corte3d.ligado { "Desligar o corte 3D   Shift+X" } else { "Corte 3D   Shift+X" }, TreeAction::Act(Act::Corte3d), acts);
                 item(ui, if self.settings.ortho { "Perspectiva" } else { "Ortogonal" }, TreeAction::Act(Act::Ortho), acts);
                 item(ui, if self.hidden_env { "Sair do ambiente de ocultos" } else { "Ambiente de ocultos" }, TreeAction::Act(Act::HiddenEnv), acts);
                 ui.separator();
@@ -7730,7 +7756,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             // B448: duplo clique na seta de uma nota abre a nota, não ajusta a vista
             let na_seta = resp.interact_pointer_pos().and_then(|q| crate::pmi_setas::seta_em(ctx.cumulative_frame_nr(), q)).is_some();
-            if (resp.double_clicked() && self.sketch.is_none() && self.hover_pick.is_none() && forma_clicada.is_none() && !na_seta) || self.fit_pending {
+            if (resp.double_clicked() && self.sketch.is_none() && !self.corte3d.medir && self.hover_pick.is_none() && forma_clicada.is_none() && !na_seta) || self.fit_pending {
                 if let Some(b) = vp.bounds {
                     let before = vp.camera;
                     vp.camera.fit(b);
@@ -7818,6 +7844,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if self.asm.as_ref().is_some_and(|a| self.settings.bench == crate::settings::Bench::Montagem && !a.live.offsets.is_empty()) {
                     style.efeitos.sombra = false;
                 }
+                corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
                 let tex = vp.render(rs, size, style);
                 crate::desempenho::marca("vp_render_cpu");
                 if let Some(m) = vp.aviso_efeitos.take() {
@@ -7968,6 +7995,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let dragging = resp.dragged();
                 let quadro = ctx.cumulative_frame_nr();
                 self.hover_pick = match (resp.hover_pos(), dragging) {
+                    // B611: a régua na face cortada toma o clique
+                    _ if self.corte3d.medir => None,
                     // B448: a seta de uma nota fica à frente do modelo no teste de clique
                     (Some(h), false) if crate::pmi_setas::seta_em(quadro, h).is_some() => None,
                     (Some(h), false) => {
@@ -8234,6 +8263,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             if self.sketch.is_none() {
                 crate::medir_ui::overlay(self, ui, rect, &cam);
+                self.corte3d_na_vista(ui, rect, &cam, &resp);
                 crate::pmi_ui::overlay(self, ui, rect, &cam);
                 crate::asm_ui::context_overlay(self, ui, rect, &cam);
                 crate::asm_cmd::overlay(self, ui, rect, &cam);
@@ -9257,6 +9287,15 @@ impl eframe::App for App {
         if !typing && self.sketch.is_none() && km.pressed(ctx, K::ViewMenu) {
             self.view_menu = !self.view_menu;
         }
+        // B617: Enter repete o último comando quando não há nada aberto nem item escolhido na árvore
+        if self.session.is_some() || self.sketch.is_some() || self.sketch_wait_plane || self.delete_dialog.is_some() || self.apagar_erros.is_some() || egui::Popup::is_any_open(ctx) || matches!(self.sel, Sel::Pmi(_) | Sel::Params) || self.pmi_pending.is_some() || self.medir.is_some() || self.asm.as_ref().is_some_and(|s| asm_mode && s.cmd.is_some()) {
+            self.repetir.marcar_ocupado(ctx.cumulative_frame_nr());
+        } else if !typing && !dwg_mode && !matches!(self.sel, Sel::Feature(_) | Sel::Ref(_)) && ctx.input(|i| i.key_pressed(egui::Key::Enter) && i.modifiers.is_none()) {
+            if let Some(c) = self.repetir.no_enter(ctx.cumulative_frame_nr()) {
+                self.repetir.marcar_ocupado(ctx.cumulative_frame_nr());
+                self.command(c);
+            }
+        }
         // B321: Alt+↑/↓ escolhe o comando vizinho na árvore e Enter abre o escolhido (antes do bloco da
         // sessão: o Enter que conclui não pode reabrir no mesmo quadro)
         if !typing && self.session.is_none() && self.sketch.is_none() && !asm_mode && !dwg_mode {
@@ -9325,7 +9364,7 @@ impl eframe::App for App {
             }
             // B514: no painel de um comando aberto o Tab anda entre os campos (perfil com Tab = ocultar)
             let tab_do_painel = self.session.is_some() && crate::campos::tab_do_painel(ctx) && ctx.input(|i| i.key_pressed(egui::Key::Tab));
-            for (k, a) in [(K::Fit, Act::Fit), (K::Normal, Act::Normal), (K::Ortho, Act::Ortho), (K::HiddenEnv, Act::HiddenEnv), (K::Origem, Act::Origem)] {
+            for (k, a) in [(K::Fit, Act::Fit), (K::Normal, Act::Normal), (K::Ortho, Act::Ortho), (K::HiddenEnv, Act::HiddenEnv), (K::Origem, Act::Origem), (K::Corte3d, Act::Corte3d)] {
                 if km.pressed(ctx, k) && !(tab_do_painel && k == K::HiddenEnv) {
                     self.act(a);
                 }
@@ -9495,6 +9534,7 @@ impl eframe::App for App {
         crate::escoamento_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
         crate::custos_ui::painel(self, ctx, area);
+        self.corte3d_painel(ctx);
         crate::asm_instrucoes::painel(self, ctx, area);
         crate::comparar_ui::painel(self, ctx, area);
         crate::forma_progresso::desenhar(ctx, area, self.gen_done < self.gen_sent);
@@ -9802,6 +9842,7 @@ impl eframe::App for App {
                     deformacao: self.settings.mostrar_deformacao.then(|| crate::sup_analise::paradas(&ctx.global_style().visuals)),
                     instancias: self.asm.as_ref().filter(|_| asm_view.is_some()).map_or(&[], |s| s.instancias.as_slice()),
                 };
+                crate::corte3d::publicar_livres(if self.corte3d.ligado { &self.corte3d.nao_cortam } else { &[] });
                 let mut s = crate::medir_quadros::fase("cena", || scene::build(scene_doc, r, &opts));
                 crate::dfm_ui::decorar(&self.settings, r, &ctx.global_style().visuals, &mut s);
                 if asm_view.is_none() {
