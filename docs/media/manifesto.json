@@ -27,6 +27,16 @@
       "altura": 220
     },
     {
+      "id": "asm_instrucoes",
+      "hash_roteiro": "6e8258a5ad86bf26",
+      "gif": "saida/asm_instrucoes.gif",
+      "bytes_gif": 22223,
+      "hash_gif": "6d9b3fa0ef12d890",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "bool_intersecao",
       "hash_roteiro": "45bff9865b18b1ec",
       "gif": "saida/bool_intersecao.gif",
@@ -52,6 +62,76 @@
       "gif": "saida/bool_unir.gif",
       "bytes_gif": 15749,
       "hash_gif": "12c34d5473be8b91",
+      "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_bolsao",
+      "hash_roteiro": "30a5eadd2cbff342",
+      "gif": "saida/cam_bolsao.gif",
+      "bytes_gif": 129875,
+      "hash_gif": "2e04b90f550a7fc7",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_contorno",
+      "hash_roteiro": "ead06619e905959b",
+      "gif": "saida/cam_contorno.gif",
+      "bytes_gif": 93871,
+      "hash_gif": "4c7ab585300128a8",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_corte2d",
+      "hash_roteiro": "880be931f99ae236",
+      "gif": "saida/cam_corte2d.gif",
+      "bytes_gif": 58060,
+      "hash_gif": "6c1c6427bd6f66d0",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_facear",
+      "hash_roteiro": "10dab08320d33442",
+      "gif": "saida/cam_facear.gif",
+      "bytes_gif": 106089,
+      "hash_gif": "481e9290ec18538e",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_furar",
+      "hash_roteiro": "89d9ff158b8f1a3c",
+      "gif": "saida/cam_furar.gif",
+      "bytes_gif": 47364,
+      "hash_gif": "2140fd8678bb66b5",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_gcode",
+      "hash_roteiro": "7eedd0e58ae6b994",
+      "gif": "saida/cam_gcode.gif",
+      "bytes_gif": 72043,
+      "hash_gif": "ffb913c995a5fd67",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_preparo",
+      "hash_roteiro": "2cde26e8536e36cd",
+      "gif": "saida/cam_preparo.gif",
+      "bytes_gif": 50113,
+      "hash_gif": "28e1952e5c3c66b4",
       "quadros": 36,
       "largura": 360,
       "altura": 220
