@@ -278,7 +278,9 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 crate::selecao_regras::regra_faces_ui(ui, doc, &mut s.regras, &s.faces, &s.face_keys);
                 let before = s.faces.clone();
                 faces_ui(ui, doc, &mut s.faces, &s.face_keys, picked_faces);
-                s.face_keys = carry_keys(&before, &s.face_keys, &s.faces);
+                if before != s.faces {
+                    s.face_keys = carry_keys(&before, &s.face_keys, &s.faces);
+                }
                 crate::selecao_regras::acompanhar_sementes(&mut s.regras, &before, &s.faces);
                 ui.label(RichText::new(tr("As faces escolhidas ficam abertas; o resto vira parede com a espessura.")).weak().small());
                 ui.label(RichText::new(tr("Espessura por face")).strong());
@@ -312,7 +314,9 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             crate::selecao_regras::regra_faces_ui(ui, doc, &mut d.regras, &d.faces, &d.face_keys);
             let before = d.faces.clone();
             faces_ui(ui, doc, &mut d.faces, &d.face_keys, picked_faces);
-            d.face_keys = carry_keys(&before, &d.face_keys, &d.faces);
+            if before != d.faces {
+                d.face_keys = carry_keys(&before, &d.face_keys, &d.faces);
+            }
             crate::selecao_regras::acompanhar_sementes(&mut d.regras, &before, &d.faces);
             ui.label(RichText::new(tr("Inclina as faces a partir do plano neutro; a extração segue a normal dele.")).weak().small());
         }
@@ -325,7 +329,9 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             crate::selecao_regras::regra_faces_ui(ui, doc, &mut t.regras, &t.faces, &t.face_keys);
             let before = t.faces.clone();
             faces_ui(ui, doc, &mut t.faces, &t.face_keys, picked_faces);
-            t.face_keys = carry_keys(&before, &t.face_keys, &t.faces);
+            if before != t.faces {
+                t.face_keys = carry_keys(&before, &t.face_keys, &t.faces);
+            }
             crate::selecao_regras::acompanhar_sementes(&mut t.regras, &before, &t.faces);
             section(ui, "Espessura");
             expr(ui, "Espessura", &mut t.value, vars, "mm");
