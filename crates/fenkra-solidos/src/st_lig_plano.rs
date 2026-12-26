@@ -735,7 +735,8 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
         let fv = c.v.abs() * 1e3 / n_par as f64;
         // esmaga a peça mais fina das duas: a placa ou a face do apoio
         let fina = face.map_or(t, |_| t.min(t_apoio));
-        let fv_rd = pf.cisalhamento().min(calc::contato(m.d, fina, 400., calc::distancia_livre(m.d + 1.5, borda_real, Some(pares))));
+        let fc_rd = calc::contato(m.d, fina, 400., calc::distancia_livre(m.d + 1.5, borda_real, Some(pares)));
+        let fv_rd = pf.cisalhamento();
         // momento em torno da mesa comprimida; tração axial repartida por igual
         let y0 = -(h - a.tf) / 2.;
         let bracos: Vec<f64> = ys.iter().map(|y| y - y0).filter(|b| *b > 0.).collect();
@@ -743,8 +744,10 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
         let maior = bracos.iter().fold(0f64, |a, b| a.max(*b));
         let ft = c.m.abs() * 1e6 * maior / soma2.max(1e-9) + c.n.max(0.) * 1e3 / n_par as f64;
         let ft_rd = calc::tracao(m.d, 800., None);
-        p.contas.push(format!("parafuso {tam}: Fv,Sd = {fv:.0} N (Fv,Rd {fv_rd:.0} N); Ft,Sd = {ft:.0} N (Ft,Rd {ft_rd:.0} N)"));
+        p.contas.push(format!("parafuso {tam}: Fv,Sd = {fv:.0} N (Fv,Rd {fv_rd:.0} N, contato no furo {fc_rd:.0} N); Ft,Sd = {ft:.0} N (Ft,Rd {ft_rd:.0} N)"));
+        // a interação é do parafuso; o contato no furo é outro limite e não soma com a tração
         usar(&mut p, calc::interacao_tracao_cisalhamento(ft, ft_rd, fv, fv_rd).sqrt());
+        usar(&mut p, fv / fc_rd);
     }
     Ok(p)
 }
@@ -817,7 +820,7 @@ fn emenda(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String
             // sem chapas de mesa, a normal também passa pela alma
             let fx = if l.sem_mesas { c.n.abs() * 1e3 } else { 0. };
             let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: lados.len() as u32 };
-            if let Some(g) = calc::grupo(&pos, pf, fx, -c.v.abs() * 1e3, [pos.iter().map(|q| q[0]).sum::<f64>() / pos.len() as f64 - e, 0.], calc::contato(m.d, tw.min(t * lados.len() as f64), 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo)))) {
+            if let Some(g) = calc::grupo(&pos, pf, fx, -c.v.abs() * 1e3, [pos.iter().map(|q| q[0]).sum::<f64>() / pos.len() as f64 - e, 0.], calc::contato(m.d, tw.min(t * lados.len() as f64), 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1 || nc > 1).then_some(passo)))) {
                 p.contas.push(g.conta.clone());
                 usar(&mut p, g.utilizacao);
             }

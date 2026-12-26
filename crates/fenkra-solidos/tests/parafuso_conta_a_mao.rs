@@ -115,17 +115,12 @@ fn emenda(secao: &[&str; 4], campos: Campos, f: V, momento: V) -> Document {
     let so_alma = campos.iter().any(|c| c.0 == "sem_mesas");
     let mut c = CasoPortico::default();
     c.por_apoio([0.; 3], Some([true; 6]));
-    let b;
+    let b = membro(&mut d, [500., 0., 0.], [1000., 0., 0.], secao, [0., 0., 1.]);
     if so_alma {
-        b = membro(&mut d, [500., 0., 0.], [1000., 0., 0.], secao, [0., 0., 1.]);
-        let cc = membro(&mut d, [1000., 0., 0.], [1500., 0., 0.], secao, [0., 0., 1.]);
-        let _ = cc;
+        membro(&mut d, [1000., 0., 0.], [1500., 0., 0.], secao, [0., 0., 1.]);
         c.por_apoio([1500., 0., 0.], Some([false, true, true, false, false, false]));
-        c.por_carga([1000., 0., 0.], [f[0], f[1], f[2], momento[0], momento[1], momento[2]]);
-    } else {
-        b = membro(&mut d, [500., 0., 0.], [1000., 0., 0.], secao, [0., 0., 1.]);
-        c.por_carga([1000., 0., 0.], [f[0], f[1], f[2], momento[0], momento[1], momento[2]]);
     }
+    c.por_carga([1000., 0., 0.], [f[0], f[1], f[2], momento[0], momento[1], momento[2]]);
     criar(&mut d, ligacao(TipoLigacao::Emenda, ponta(a, true), ponta(b, false), campos)).expect("emenda");
     c.gravar(&mut d);
     d
@@ -282,7 +277,7 @@ fn placa_de_topo_tracao_e_combinado() {
     }
 }
 
-/// Esmagamento na parede do apoio (tubo 150 × 3: Fc = 1,2·24,45·3·400/1,35 = 26 080 N, menor que o corte)
+/// Esmagamento na parede do apoio (mesa de 3: Fc = 1,2·24,45·3·400/1,35 = 26 080 N, menor que o corte)
 /// e na chapa de ligação (4,75 mm contra a mesa de 14). Balanço curto para o cortante pesar.
 /// Rasgamento na borda (altura 180: borda de 13,2, lf 4,45) e entre furos (passo 30: lf 12,5).
 #[test]
@@ -291,9 +286,11 @@ fn esmagamento_e_rasgamento_na_placa_de_topo() {
         return;
     }
     let c: Campos = &[("parafuso", "M16"), ("linhas", "4"), ("borda", "30"), ("espessura", "12.5")];
+    // apoio I com mesa de 3: a parede que o parafuso atravessa é a mesa
+    let fino = ["250", "250", "6", "3"];
     let fc = fc_rd(16., 3., 24.45);
-    conferir(&topo(&["150", "3"], 400., c, [0., 0., -40_000.], [0.; 3]), u_topo(400., 40_000., 0., fc), "topo parede do apoio, M+V");
-    conferir(&topo(&["150", "3"], 100., c, [0., 0., -150_000.], [0.; 3]), u_topo(100., 150_000., 0., fc), "topo parede do apoio manda");
+    conferir(&topo(&fino, 400., c, [0., 0., -40_000.], [0.; 3]), u_topo(400., 40_000., 0., fc), "topo parede do apoio, M+V");
+    conferir(&topo(&fino, 100., c, [0., 0., -150_000.], [0.; 3]), u_topo(100., 150_000., 0., fc), "topo parede do apoio manda");
     let c: Campos = &[("parafuso", "M16"), ("linhas", "4"), ("borda", "30"), ("espessura", "4.75")];
     conferir(&topo(&W250, 100., c, [0., 0., -150_000.], [0.; 3]), u_topo(100., 150_000., 0., fc_rd(16., 4.75, 24.45)), "topo chapa de ligação");
     let c: Campos = &[("parafuso", "M16"), ("linhas", "4"), ("borda", "30"), ("espessura", "4.75"), ("altura", "180")];
@@ -377,7 +374,7 @@ fn geometria_dos_parafusos() {
     for (que, d, quantos) in [
         ("emenda", emenda(&W250, emenda_c, [0., 0., -1000.], [0.; 3]), 12 + 16),
         ("topo", topo(&W250, 400., topo_c, [0., 0., -1000.], [0.; 3]), 8),
-        ("topo em tubo", topo(&["150", "5"], 400., topo_c, [0., 0., -1000.], [0.; 3]), 8),
+        ("topo em tubo", topo(&["80", "4"], 400., topo_c, [0., 0., -1000.], [0.; 3]), 8),
         ("cantoneira", cantoneira(1., true, cant_c), 6 + 3),
     ] {
         let todos = structural_members(&d);
