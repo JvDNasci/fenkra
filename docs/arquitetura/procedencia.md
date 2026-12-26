@@ -390,3 +390,11 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Cena em GLB, Blender e linha do tempo do filme (B140, B183, B586, 25/12)
+- glTF 2.0 e extensões KHR (`lights_punctual`, `materials_ior`, `_transmission`, `_clearcoat`, `_specular`,
+  `_emissive_strength`): nomes e unidades da especificação aberta do Khronos, de memória.
+- Radiance HDR (RGBE sem compressão): formato aberto, escrito a partir da descrição conhecida.
+- API Python do Blender (software livre): de memória, conferida rodando o script no Blender 4.4 sem janela. A
+  potência de cada tipo de luz foi medida ali, com uma placa branca, e não copiada de tabela.
+- Caminho da câmera: curva de Catmull-Rom, fórmula de livro-texto.
