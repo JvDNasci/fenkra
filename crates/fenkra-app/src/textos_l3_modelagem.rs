@@ -31,4 +31,10 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("a linha não tem números em x, y e z", "the line has no numbers in x, y and z"),
     ("o arquivo precisa de pelo menos 2 pontos diferentes", "the file needs at least 2 different points"),
     ("o arquivo tem pontos demais (use até 500)", "the file has too many points (use up to 500)"),
+    // substituir face
+    ("Substituir face", "Replace face"),
+    ("Substituir faces por uma superfície (edição direta)", "Replace faces with a surface (direct edit)"),
+    ("Troca faces planas por outra face, superfície ou plano: o corpo cresce ou recua até lá.", "Replaces flat faces with another face, surface or plane: the body grows or shrinks up to it."),
+    ("Escolha faces de um mesmo plano e a superfície, a face ou o plano que toma o lugar delas: o corpo cresce ou recua até lá. A distância afasta a face do destino; negativa aproxima.", "Pick faces of one plane and the surface, face or plane that takes their place: the body grows or shrinks up to it. The distance moves the face away from the target; negative brings it closer."),
+    ("Trocar por", "Replace with"),
 ];

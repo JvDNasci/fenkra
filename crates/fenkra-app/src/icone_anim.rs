@@ -69,6 +69,7 @@ const EXCECOES: &[(&str, Movimento)] = &[
     ("xf_girar", Movimento::Girar),
     ("xf_mover", Movimento::Deslizar),
     ("edit_mover_face", Movimento::Deslizar),
+    ("edit_substituir_face", Movimento::Deslizar),
     ("st_membro", Movimento::Surgir),
     ("junta_prismatica", Movimento::Deslizar),
     ("asm_inserir", Movimento::Descer),

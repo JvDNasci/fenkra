@@ -481,6 +481,12 @@ def desenhar(p, g):
     c.folha([[(0, 0, 18), (20, 0, 18)], [(0, 20, 18), (20, 20, 18)]], "R")
     c.seta((23, 2, 9), (23, 2, 18), "R", dupla=True)
     p.peca("edit_deslocar_face", c)
+    # o topo plano do bloco vira a superfície curva
+    c = bloco(20, 20, 8)
+    curva = [(x, 0, 14 + 5 * math.sin(math.pi * x / 20)) for x in range(0, 21, 4)]
+    c.folha([[(x, y, z) for x, _, z in curva] for y in (0, 20)], "R")
+    c.seta((10, 10, 9), (10, 10, 16), "R")
+    p.peca("edit_substituir_face", c)
 
     # ---------- seleção e vistas: o mesmo cubo ----------
     def cubo(face=None):

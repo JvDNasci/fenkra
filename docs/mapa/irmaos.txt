@@ -15,6 +15,7 @@ furos: furo_simples, furo_rebaixado, furo_escareado, furo_roscado, sm_furo_flang
 paredes e deslocamentos: casca, espessura, hib_engrossar, sup_deslocada, edit_deslocar_face, sk_offset, curva_paralela
 repetições: padrao_linear, padrao_circular, padrao_pontos, padrao_curva, espelho, asm_repeticao, wf_repetir, asm_espelhar, asm_reusar
 espelhos: espelho, xf_simetria, sk_espelhar, asm_espelhar
+trocar ou alcançar uma face: edit_substituir_face, edit_deslocar_face, op_aparar
 mover e girar: xf_mover, xf_girar, sk_mover, sk_copiar, edit_mover_face
 operações entre corpos: bool_unir, bool_subtrair, bool_intersecao, malha_booleana, hib_costurar, op_juntar
 aparar: op_aparar, op_desaparar, hib_dividir, sk_aparar, sk_estender, op_extrapolar

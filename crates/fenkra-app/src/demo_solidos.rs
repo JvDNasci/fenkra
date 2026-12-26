@@ -332,6 +332,17 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
             let k = 3. / 2f64.sqrt();
             edicao(OpDireta::RaioFilete, &[[17. + k, 12. + k, 10.]], "7", ["0", "0", "0"])
         }
+        // o topo do bloco vira a calota: o painel mostra a face e a superfície de destino
+        "edicao_substituir" => {
+            caixa_simples(doc);
+            let c = doc.add_geometry(RefKind::Circle3 { a: PointRef::Fixed([-40., -40., 20.]), b: PointRef::Fixed([0., -40., 40.]), c: PointRef::Fixed([40., -40., 20.]), full: false });
+            let sup = doc.add_geometry(RefKind::SurfExtrude { curve: CurveRef::Ref(c), dir: AxisRef::Origin(OriginAxis::Y), length: s("80"), length2: s("0"), until: None, until2: None, mais: vec![] });
+            let mut e = DirectEdit::novo(OpDireta::Substituir);
+            e.faces = vec![[0., 0., 20.]];
+            e.value = s("0");
+            e.alvo = Some(SurfRef::Ref(sup));
+            DemoPrevia::Comando(FeatureKind::DirectEdit(e))
+        }
         "booleana_cliques" => {
             let (_, b) = dois_corpos(doc);
             DemoPrevia::Comando(FeatureKind::Combine(Combine { tool: b, op: BoolOp::Cut, keep_tool: false }))

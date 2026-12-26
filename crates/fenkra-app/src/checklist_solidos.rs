@@ -100,6 +100,7 @@ pub(crate) const TIPO: &[(&str, &str, bool)] = &[
     ("edit_apagar_face", "DirectEdit", false),
     ("edit_deslocar_face", "DirectEdit", true),
     ("edit_raio_filete", "DirectEdit", true),
+    ("edit_substituir_face", "DirectEdit", false),
     ("rosca", "Thread", true),
     ("padrao_linear", "Pattern", true),
     ("padrao_circular", "Pattern", true),

@@ -1,0 +1,16 @@
+{
+  "descricao": "Substituir face. Rode com FENKRA_DEMO_PREVIA=edicao_substituir, janela 1400 x 850. Posições de partida: confira na primeira captura. Critério: o topo do bloco segue a calota; tirar o destino faz o campo pedir a superfície; Enter conclui sem nada aceso.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 700,
+      "y": 420,
+      "nome": "topo_curvo"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluida"
+    }
+  ]
+}

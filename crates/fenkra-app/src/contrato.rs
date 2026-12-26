@@ -569,7 +569,11 @@ fn declaradas(alvo: Alvo) -> Vec<Entrada> {
             FeatureKind::Shell(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
             FeatureKind::Draft(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
             FeatureKind::Thickness(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
-            FeatureKind::DirectEdit(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
+            FeatureKind::DirectEdit(x) => {
+                let mut v = vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()];
+                v.extend(x.alvo.as_ref().map(|s| sup("ed_alvo", "Trocar por", s).tambem(T::Plano).tambem(T::Face)));
+                v
+            }
             FeatureKind::Thread(t) => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, n_ponto(&t.face)).contando().filtrando()],
             // B243: dobra por linha, joggle e veneziana pedem a face fixa enquanto não têm a linha
             FeatureKind::SmBend(x) if x.sketch.is_none() => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, usize::from(x.a != x.b))],

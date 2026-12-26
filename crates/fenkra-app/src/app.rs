@@ -3086,6 +3086,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 e.faces = faces_r.clone();
                 e.face_keys = keys_r.clone();
                 e.regras = regras_f.clone();
+                crate::edicao_direta_ui::preparar(&mut e);
                 Sel::Feature(d.add_feature(FeatureKind::DirectEdit(e)))
             }
             Cmd::Thread => Sel::Feature(d.add_feature(FeatureKind::Thread(Thread { face: faces.last().copied().unwrap_or([0.; 3]), spec: s("M10x1.5"), length: s("15"), modeled: false, end: None, start: String::new(), face_key: None }))),

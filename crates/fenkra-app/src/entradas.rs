@@ -161,10 +161,10 @@ fn chave_plano(id: Id) -> egui::Id {
     egui::Id::new(("entradas_plano_neutro", id.0))
 }
 
-/// O clique no 3D deve escolher o plano neutro (e não mais uma face da lista)?
+/// O clique no 3D deve escolher o plano neutro, ou o destino do Substituir face (e não mais uma face da lista)?
 /// B478: com o campo ativo em Plano o clique o preenche; só quem pediu mais faces (`mais_faces`) as acrescenta.
 pub fn clique_vai_para_plano(ctx: &egui::Context, id: Id, k: &FeatureKind) -> bool {
-    destino_e_plano(k, ctx.data(|d| d.get_temp::<bool>(chave_plano(id))).unwrap_or(false))
+    crate::edicao_direta_ui::espera_destino(k) || destino_e_plano(k, ctx.data(|d| d.get_temp::<bool>(chave_plano(id))).unwrap_or(false))
 }
 
 fn destino_e_plano(k: &FeatureKind, mais_faces: bool) -> bool {

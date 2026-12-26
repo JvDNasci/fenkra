@@ -7,7 +7,7 @@ mod common;
 use common::*;
 use fenkra_core::sketch::Curve;
 use fenkra_core::*;
-use fenkra_solidos::{recompute, RecomputeResult, Status};
+use fenkra_solidos::{final_shape, recompute, RecomputeResult, Status};
 
 fn s(x: &str) -> String {
     x.into()
@@ -139,6 +139,95 @@ fn ranhura_ate_o_plano_corta_um_quarto() {
         x => panic!("{x:?}"),
     }
     assert!(erro(&recompute(&d), g).contains("simétrico"));
+}
+
+// ------------------------------------------------------------------ substituir face
+
+/// Bloco de 40 x 30 x 20 (24.000 mm³), com o topo em z = 20.
+fn bloco_do_topo(d: &mut Document) {
+    let sk = sk_rect(d, XY, [-20., -15.], [20., 15.]);
+    d.add_feature(ext(sk, BoolOp::Add, "20"));
+}
+
+fn substitui(d: &mut Document, face: [f64; 3], alvo: SurfRef, folga: &str) -> Id {
+    let mut e = DirectEdit::novo(OpDireta::Substituir);
+    (e.faces, e.alvo, e.value) = (vec![face], Some(alvo), s(folga));
+    d.add_feature(FeatureKind::DirectEdit(e))
+}
+
+/// Plano z = `meio` + x/4.
+fn plano_inclinado(d: &mut Document, meio: f64) -> SurfRef {
+    let p = |x: f64, y: f64| PointRef::Fixed([x, y, meio + x / 4.]);
+    SurfRef::Plane(PlaneRef::Datum(d.add_geometry(RefKind::PlaneThreePoints { a: p(-20., 0.), b: p(20., 0.), c: p(0., 10.) })))
+}
+
+/// Telha de raio 50 com o eixo em z = -20 (topo em z = 30), de y = `y0` a y = `y0` + `comprimento`.
+fn telha(d: &mut Document, y0: f64, comprimento: &str) -> SurfRef {
+    let c = d.add_geometry(RefKind::Circle3 { a: PointRef::Fixed([-30., y0, 20.]), b: PointRef::Fixed([0., y0, 30.]), c: PointRef::Fixed([30., y0, 20.]), full: false });
+    SurfRef::Ref(d.add_geometry(RefKind::SurfExtrude { curve: CurveRef::Ref(c), dir: AxisRef::Origin(OriginAxis::Y), length: s(comprimento), length2: s("0"), until: None, until2: None, mais: vec![] }))
+}
+
+#[test]
+fn substituir_face_por_plano_cresce_recua_e_faz_os_dois() {
+    if !kernel_disponivel() {
+        return;
+    }
+    // a altura média do plano é a do meio: volume = 40 · 30 · meio; a ponta alta fica 5 mm acima dele
+    for (meio, folga, volume_certo, topo) in [(30., "0", 36_000., 35.), (20., "0", 24_000., 25.), (10., "0", 12_000., 15.), (30., "-4", 31_200., 31.)] {
+        let mut d = Document::new("substituir face");
+        bloco_do_topo(&mut d);
+        let alvo = plano_inclinado(&mut d, meio);
+        let id = substitui(&mut d, [0., 0., 20.], alvo, folga);
+        let r = recompute(&d);
+        ok(&d, &r, id);
+        assert!((volume(&r) - volume_certo).abs() < 0.5, "meio {meio}, folga {folga}: {}", volume(&r));
+        assert!((caixa(&r).1[2] - topo).abs() < 0.01, "{:?}", caixa(&r));
+        // continua um bloco de seis faces
+        assert_eq!(final_shape(&d).unwrap().face_count(), 6);
+        salva_e_abre(&d);
+    }
+}
+
+#[test]
+fn substituir_face_por_superficie_curva() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("topo curvo");
+    bloco_do_topo(&mut d);
+    let alvo = telha(&mut d, -20., "40");
+    let id = substitui(&mut d, [0., 0., 20.], alvo, "0");
+    let r = recompute(&d);
+    ok(&d, &r, id);
+    // 30 · ∫ (√(2500 − x²) − 20) dx de −20 a 20, com ∫√(R² − x²) = a·√(R² − a²) + R²·asen(a/R)
+    let certo = 30. * (20. * 2100f64.sqrt() + 2500. * 0.4f64.asin() - 800.);
+    assert!((volume(&r) - certo).abs() < 1., "{} e {certo}", volume(&r));
+    assert!((caixa(&r).1[2] - 30.).abs() < 0.05);
+    // a telha que só cobre metade do topo não serve de tampa
+    let mut d = Document::new("telha curta");
+    bloco_do_topo(&mut d);
+    let alvo = telha(&mut d, 0., "20");
+    let id = substitui(&mut d, [0., 0., 20.], alvo, "0");
+    assert!(erro(&recompute(&d), id).contains("cobr"));
+}
+
+#[test]
+fn substituir_face_nao_corta_a_torre_ao_lado() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("degrau");
+    bloco_do_topo(&mut d);
+    // torre de 20 x 30 até z = 40 sobre a metade x < 0
+    let sk = sk_rect(&mut d, XY, [-20., -15.], [0., 15.]);
+    d.add_feature(ext(sk, BoolOp::Add, "40"));
+    let alvo = SurfRef::Plane(PlaneRef::Datum(d.add_offset_plane(XY, "30")));
+    let id = substitui(&mut d, [10., 0., 20.], alvo, "0");
+    let r = recompute(&d);
+    ok(&d, &r, id);
+    // 24.000 + 12.000 da torre + 20 · 30 · 10 do degrau que subiu
+    assert!((volume(&r) - 42_000.).abs() < 0.5, "{}", volume(&r));
+    assert!((caixa(&r).1[2] - 40.).abs() < 0.01);
 }
 
 // ------------------------------------------------------------------ curva combinada

@@ -103,6 +103,7 @@ pub mod massa;
 pub mod termino;
 mod termino_giro;
 mod curva_combinada;
+mod substituir_face;
 mod edicao_direta;
 pub mod reconhece;
 pub mod esquema_pmi;

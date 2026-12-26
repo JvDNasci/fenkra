@@ -332,7 +332,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             ui.label(RichText::new(tr("A seta do 3D mostra para onde a camada cresce; inverter leva a camada para dentro da peça (remove). Valor negativo também remove.")).weak().small());
             operacao_da_camada(ui, &mut t.remove);
         }
-        FeatureKind::DirectEdit(e) => crate::edicao_direta_ui::painel(ui, doc, e, vars, picked_faces),
+        FeatureKind::DirectEdit(e) => crate::edicao_direta_ui::painel(ui, doc, me, e, vars, picked_faces, seed),
         FeatureKind::Pattern(p) => {
             section(ui, "Tipo");
             let cur = match p.kind {

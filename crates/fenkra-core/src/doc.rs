@@ -3661,6 +3661,9 @@ impl FeatureKind {
                 for e in d.delta.iter_mut() {
                     exprs(e)
                 }
+                if let Some(a) = &mut d.alvo {
+                    a.walk(ids)
+                }
             }
             Pattern(p) => {
                 for x in &mut p.sources {
