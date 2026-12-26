@@ -510,7 +510,7 @@ fn demo_centros_tabela(st: &mut DwgState) {
 
 /// Peça ou montagem aberta como origem (precisa estar salva).
 fn current_source(app: &App) -> Option<Source> {
-    let f = app.asm.as_ref().and_then(|s| s.file.clone()).filter(|_| app.settings.bench == crate::settings::Bench::Montagem).or_else(|| app.open.file.clone())?;
+    let f = app.asm.as_ref().and_then(|s| s.file.clone()).filter(|_| crate::ergonomia_ui::na_montagem(app.settings.bench)).or_else(|| app.open.file.clone())?;
     Some(Source { path: f.to_string_lossy().to_string(), display_state: String::new(), hidden: vec![] })
 }
 

@@ -168,7 +168,7 @@ impl App {
             return;
         }
         self.conclude_bar(ui);
-        if !matches!(self.settings.bench, crate::settings::Bench::Desenho | crate::settings::Bench::Montagem) && self.sketch.is_none() {
+        if self.settings.bench != crate::settings::Bench::Desenho && !crate::ergonomia_ui::na_montagem(self.settings.bench) && self.sketch.is_none() {
             editor::barra_fixa(self, ui);
             self.opcoes_do_calculo(ui);
         }
@@ -192,7 +192,7 @@ impl App {
                 crate::dwg_ui::panel(self, ui)
             } else if crate::asm_inserir::na_coluna(self) {
                 crate::asm_inserir::painel(self, ui)
-            } else if self.settings.bench == crate::settings::Bench::Montagem {
+            } else if crate::ergonomia_ui::na_montagem(self.settings.bench) {
                 crate::medir_quadros::fase("painel", || crate::asm_ui::panel(self, ui))
             } else if self.sketch.is_some() {
                 crate::sketch_ui::panel(self, ui)
@@ -502,7 +502,7 @@ impl App {
             let contorno = Contorno::reservar(&ui, regiao);
             match self.left {
                 LeftTab::Peca if self.settings.bench == crate::settings::Bench::Desenho => crate::dwg_ui::tree(self, &mut ui),
-                LeftTab::Peca if self.settings.bench == crate::settings::Bench::Montagem => crate::medir_quadros::fase("arvore", || crate::asm_ui::tree(self, &mut ui)),
+                LeftTab::Peca if crate::ergonomia_ui::na_montagem(self.settings.bench) => crate::medir_quadros::fase("arvore", || crate::asm_ui::tree(self, &mut ui)),
                 LeftTab::Peca => self.tree(&mut ui),
                 LeftTab::Projeto => self.project_panel(&mut ui),
             }
@@ -631,7 +631,7 @@ impl App {
         }
         match self.left {
             LeftTab::Peca if self.settings.bench == crate::settings::Bench::Desenho => crate::dwg_ui::tree(self, &mut ui),
-            LeftTab::Peca if self.settings.bench == crate::settings::Bench::Montagem => crate::medir_quadros::fase("arvore", || crate::asm_ui::tree(self, &mut ui)),
+            LeftTab::Peca if crate::ergonomia_ui::na_montagem(self.settings.bench) => crate::medir_quadros::fase("arvore", || crate::asm_ui::tree(self, &mut ui)),
             LeftTab::Peca => self.tree(&mut ui),
             LeftTab::Projeto => self.project_panel(&mut ui),
         }

@@ -643,6 +643,22 @@ ic("lam_livro", B="M30 6H12a2 2 0 0 0-2 2V40a2 2 0 0 0 2 2H36a2 2 0 0 0 2-2V14z"
 ic("lam_solido", B=CAMADA(40), R=CAMADA(28) + L((6, 28), (6, 40)) + L((42, 28), (42, 40)) + S(24, 18, 24, 6, 5))
 SO_INTERFACE |= {"banc_compositos", "lam_molde", "lam_camada", "lam_corte", "lam_fibras", "lam_livro", "lam_solido"}
 
+# B152: ergonomia. O boneco é o mesmo em toda a família: cabeça, tronco, pernas e um braço.
+def BONECO(x=24, braco=True):
+    """Pessoa de lado, de pé, com a linha do tronco em x."""
+    return C(x, 9, 4.5) + L((x, 14), (x, 28)) + L((x - 6, 43), (x, 28), (x + 6, 43)) + (L((x, 18), (x + 7, 26)) if braco else "")
+
+
+ic("banc_ergonomia", B=L((28, 26), (44, 26)) + L((40, 26), (40, 43)), R=BONECO(15, False) + L((15, 18), (28, 22)))
+ic("erg_manequim", B=L((6, 43), (42, 43)), R=C(24, 9, 4.5) + L((24, 14), (24, 27)) + L((18, 41), (24, 27), (30, 41)) + L((14, 25), (24, 17), (34, 25)))
+ic("erg_postura", B=C(16, 9, 4.5) + L((16, 14), (16, 28)) + L((10, 43), (16, 28), (22, 43)), R=L((16, 28), (30, 17)) + C(35, 13, 4.5) + "M22 9a16 16 0 0 1 6 1", pr=[(16, 28)])
+ic("erg_alcance", B=BONECO(12, False), R=L((12, 18), (30, 18)) + C(35, 18, 5) + "M24 5a22 22 0 0 1 5 7M29 24a22 22 0 0 1-5 7", pr=[(35, 18)])
+ic("erg_conforto", B=BONECO(16), R=Q(30, 6, 12, 10) + Q(30, 19, 12, 10) + Q(30, 32, 12, 10))
+ic("erg_avaliar", B=BONECO(13), R=Q(26, 7, 17, 34) + "M30 15l2 2 3.5-4M30 25l2 2 3.5-4M30 35l2 2 3.5-4")
+ic("erg_animar", B=C(9, 11, 3.5) + L((9, 15), (9, 25)) + L((5, 34), (9, 25), (13, 34)) + L((4, 43), (44, 43)), R=C(23, 11, 3.5) + L((23, 15), (21, 25)) + L((15, 34), (21, 25), (28, 34)) + Z((34, 14), (34, 32), (45, 23)))
+ic("erg_relatorio", B="M30 6H12a2 2 0 0 0-2 2V40a2 2 0 0 0 2 2H36a2 2 0 0 0 2-2V14z" + L((30, 6), (30, 14), (38, 14)), R=C(18, 18, 3) + L((18, 21), (18, 28)) + L((14, 36), (18, 28), (22, 36)) + L((27, 22), (33, 22)) + L((27, 29), (33, 29)) + L((27, 36), (33, 36)))
+SO_INTERFACE |= {"banc_ergonomia", "erg_manequim", "erg_postura", "erg_alcance", "erg_conforto", "erg_avaliar", "erg_animar", "erg_relatorio"}
+
 # B182: cena de apresentação: a peça sobre o chão (o que existia) e a luz que a cena acrescenta
 ic("cena", B=CUBO(18, 14, 12, 6, 12) + E(18, 40, 15, 4), R=C(38, 11, 4) + "M38 2v2M38 18v2M29 11h2M45 11h2M32 5l1.5 1.5M42.5 15.5L44 17M32 17l1.5-1.5M42.5 6.5L44 5")
 SO_INTERFACE |= {"cena"}

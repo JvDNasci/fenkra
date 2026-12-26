@@ -59,6 +59,8 @@ pub enum Act {
     Esc(crate::escoamento_ui::AcaoEsc),
     /// bancada Compósitos (B622)
     Lam(crate::compositos_ui::AcaoLam),
+    /// bancada Ergonomia (B152, B178, B208, B209)
+    Erg(crate::ergonomia_ui::AcaoErg),
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
     /// abre o painel de custos da peça ou da montagem (B118)
@@ -195,6 +197,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
     use crate::escoamento_ui::AcaoEsc as E;
     use crate::cam_ui::AcaoCam as A;
     use crate::compositos_ui::AcaoLam as L;
+    use crate::ergonomia_ui::AcaoErg as H;
     use Act::*;
     use Entry::{Family, One};
     match g {
@@ -691,6 +694,19 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("lam_livro", "Livro de camadas", "Ordem de laminação e cortes para imprimir", "Grava uma página com a ordem, os materiais, os ângulos, a massa e a figura de cada corte. O DXF de cada camada fica no painel.", Lam(L::Livro))),
             One(it("lam_solido", "Sólido do laminado", "Engrossar o molde com o laminado", "Cria um corpo com a espessura das camadas que cobrem o molde inteiro. Mudou o laminado? Use de novo para atualizar.", Lam(L::Solido))),
         ],
+        Group::ErgManequim => vec![
+            One(it("erg_manequim", "Manequim", "Pôr uma pessoa na montagem", "Escolha o tamanho e o lugar da pessoa. Confira o alcance com a pequena (P5) e o espaço com a grande (P95). Fica gravada na montagem, fora da lista de peças.", Erg(H::Manequim))),
+            One(it("erg_postura", "Postura", "Mexer nas juntas do corpo", "Comece por uma postura pronta. Escolha a parte e mude o ângulo; cada junta para no limite do corpo. Exemplo: cotovelo a 90° na bancada.", Erg(H::Postura))),
+            One(it("erg_alcance", "Alcance", "Prender as mãos num ponto da peça", "Clique onde a mão segura e o braço vai até lá. Mova a peça e a mão acompanha. Quando não chega, o painel diz quantos milímetros faltam.", Erg(H::Alcance))),
+        ],
+        Group::ErgAvaliar => vec![
+            One(it("erg_conforto", "Mapa de conforto", "Pintar o corpo pelo conforto", "Verde é tranquilo, amarelo pede atenção e vermelho pede mudança. A cor muda enquanto você mexe no manequim ou na peça.", Erg(H::Conforto))),
+            One(it("erg_avaliar", "Avaliar postura", "Notas RULA, REBA, OWAS e NIOSH", "Diga a carga, a pega e a repetição. Leia a nota de cada lado e abra os pontos para ver de onde ela vem. Não substitui laudo profissional.", Erg(H::Avaliar))),
+        ],
+        Group::ErgSaida => vec![
+            One(it("erg_animar", "Sequência", "Posturas no tempo", "Guarde a postura em cada instante e toque a sequência. O gráfico mostra quando o conforto cai e quanto tempo cada parte passa no vermelho.", Erg(H::Animar))),
+            One(it("erg_relatorio", "Relatório de ergonomia", "Página para imprimir", "Grava a figura da postura, as notas, o levantamento e o gráfico, com campos em branco para o profissional preencher.", Erg(H::Relatorio))),
+        ],
         Group::Organizacao => vec![
             One(it("parametro", "Parâmetro", "Novo parâmetro", "Parâmetro global da peça (nome = expressão), usável em qualquer cota ou comando.", Cmd(C::Param))),
             One(it("pasta", "Pasta", "Nova pasta", "Organiza comandos na árvore; não muda a ordem de execução.", Cmd(C::Folder))),
@@ -821,6 +837,8 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Lam(crate::compositos_ui::AcaoLam::Molde) => crate::compositos_ui::aberto(),
         Act::Lam(crate::compositos_ui::AcaoLam::Corte) => crate::compositos_ui::no_corte(),
         Act::Lam(crate::compositos_ui::AcaoLam::Fibras) => crate::compositos_ui::nas_fibras(),
+        Act::Erg(crate::ergonomia_ui::AcaoErg::Manequim) => crate::ergonomia_ui::aberto(),
+        Act::Erg(crate::ergonomia_ui::AcaoErg::Conforto) => crate::ergonomia_ui::mapa_ligado(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),

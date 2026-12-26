@@ -692,6 +692,14 @@ impl App {
             app.load_doc(crate::reversa_ui::peca_demo(&q), None, None);
             app.started = true;
         }
+        // desenvolvimento: FENKRA_DEMO_ERGONOMIA=<caso> abre a bancada Ergonomia com o posto de exemplo
+        if std::env::var("FENKRA_DEMO_ERGONOMIA").is_ok() {
+            if let Some(arq) = crate::curso_exemplos::gravar_composto(crate::curso_exemplos::POSTO) {
+                app.open_path(&arq);
+                app.settings.bench = crate::settings::Bench::Ergonomia;
+                app.started = true;
+            }
+        }
         // desenvolvimento: FENKRA_DEMO_INICIO=1 mostra a tela inicial
         if std::env::var("FENKRA_DEMO_INICIO").is_ok() {
             app.started = false;
@@ -1416,7 +1424,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     pub fn in_asm(&self) -> bool {
-        self.settings.bench == crate::settings::Bench::Montagem && self.asm.is_some()
+        crate::ergonomia_ui::na_montagem(self.settings.bench) && self.asm.is_some()
     }
 
     /// Leva a câmera até a caixa, com a mesma animação do enquadrar.
@@ -3377,6 +3385,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Sim(a) => crate::simulacao_ui::acao(self, a),
             Act::Esc(a) => crate::escoamento_ui::acao(self, a),
             Act::Lam(a) => crate::compositos_ui::acao(self, a),
+            Act::Erg(a) => crate::ergonomia_ui::acao(self, a),
             Act::RegraPlastica => crate::plastico_ui::abrir(),
             Act::Custos => crate::custos_ui::abrir(),
             Act::Instrucoes => crate::asm_instrucoes::abrir(),
@@ -4235,7 +4244,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // abas de módulo (RF-UI-006), só ícones
                 use crate::settings::Bench;
                 self.abas_de_bancada(ui);
-                if self.asm.as_ref().is_some_and(|s| s.editing_part.is_some()) && self.settings.bench != Bench::Montagem {
+                if self.asm.as_ref().is_some_and(|s| s.editing_part.is_some()) && !crate::ergonomia_ui::na_montagem(self.settings.bench) {
                     ui.add_space(8.);
                     if ui.button(RichText::new(tr("↩ Voltar à montagem")).strong().color(crate::theme::accent(ui.visuals()))).on_hover_text(tr("Fecha a peça ativa; com algo por salvar, pergunta antes")).clicked() {
                         crate::asm_ui::back_to_assembly(self);
@@ -6726,7 +6735,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     }
                 });
             }
-            Bench::Montagem => {
+            Bench::Montagem | Bench::Ergonomia => {
                 let Some(st) = self.asm.as_mut() else { return };
                 // componentes, restrições e juntas têm a barra no próprio painel; aqui só anotações 3D
                 let pmi_sel = st.sel.is_some_and(|s| st.asm.pmi.iter().any(|p| p.id == s));
@@ -7884,7 +7893,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
                 // B601: com as peças explodidas, a sombra projetada cai longe de quem a fez e parece
                 // um desenho solto na base; fica só a sombra de contato
-                if self.asm.as_ref().is_some_and(|a| self.settings.bench == crate::settings::Bench::Montagem && !a.live.offsets.is_empty()) {
+                if self.asm.as_ref().is_some_and(|a| crate::ergonomia_ui::na_montagem(self.settings.bench) && !a.live.offsets.is_empty()) {
                     style.efeitos.sombra = false;
                 }
                 corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
@@ -8422,7 +8431,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             // seta e cota 3D do comando aberto (fast 3D)
             if self.sketch.is_none() {
-                if self.settings.bench == crate::settings::Bench::Montagem && self.asm.is_some() {
+                if self.in_asm() {
+                    crate::ergonomia_ui::overlay(self, ui, rect, &cam);
                     crate::asm_simbolos::overlay(self, ui, rect, &cam);
                     crate::asm_ui::gizmo(self, ui, rect, &cam);
                 } else {
@@ -9678,6 +9688,7 @@ impl eframe::App for App {
         crate::simulacao_ui::painel(self, ctx, area);
         crate::escoamento_ui::painel(self, ctx, area);
         crate::compositos_ui::painel(self, ctx, area);
+        crate::ergonomia_ui::painel(self, ctx, area);
         crate::plastico_ui::painel(self, ctx, area);
         crate::custos_ui::painel(self, ctx, area);
         self.corte3d_painel(ctx);
@@ -10048,6 +10059,7 @@ impl eframe::App for App {
                 crate::engrenagens_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_chaveta::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::eixo_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
+                crate::ergonomia_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::transmissao_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 importar::defeitos_na_cena(self.importar_relatorio.as_ref(), self.importar_defeito, &mut s);
                 features::na_cena(self.features.as_ref(), &ctx.global_style().visuals, &mut s);

@@ -25,7 +25,7 @@ use crate::toolbar::Forma;
 const ICONE_TOPO: f32 = 18.;
 
 /// Bancadas na ordem das abas, com o ícone e o nome de cada uma.
-pub const BANCADAS: [(Bench, &str, &str); 10] = [
+pub const BANCADAS: [(Bench, &str, &str); 11] = [
     (Bench::Solidos, "banc_solidos", "Modelagem Sólida"),
     (Bench::Superficies, "banc_superficies", "Superfícies"),
     (Bench::Montagem, "banc_montagem", "Montagem"),
@@ -35,6 +35,7 @@ pub const BANCADAS: [(Bench, &str, &str); 10] = [
     (Bench::Simulacao, "banc_simulacao", "Simulação"),
     (Bench::Cam, "banc_cam", "Usinagem"),
     (Bench::Compositos, "banc_compositos", "Compósitos"),
+    (Bench::Ergonomia, "banc_ergonomia", "Ergonomia"),
     (Bench::Desenho, "banc_desenho", "Desenho"),
 ];
 
@@ -96,7 +97,7 @@ impl App {
 
     /// O nome do documento sai do topo e vai para o título da janela do sistema.
     pub(super) fn titulo_da_janela(&mut self, ctx: &egui::Context) {
-        let asm = self.asm.as_ref().filter(|_| self.settings.bench == Bench::Montagem).map(|s| format!("{}{}", s.asm.name, if s.modified { " •" } else { "" }));
+        let asm = self.asm.as_ref().filter(|_| crate::ergonomia_ui::na_montagem(self.settings.bench)).map(|s| format!("{}{}", s.asm.name, if s.modified { " •" } else { "" }));
         let dwg = self.dwg.as_ref().filter(|_| self.settings.bench == Bench::Desenho).map(|s| format!("{}{}", s.d.name, if s.modified { " •" } else { "" }));
         let nome = asm.or(dwg).unwrap_or_else(|| match (&self.open.frozen, self.open.modified) {
             (Some(r), _) => format!("{} — {} {r} ({})", self.open.doc.name, tr("revisão"), tr("congelada")),
@@ -196,7 +197,7 @@ impl App {
         let n = self.open.doc.features.len();
         let swept = (((now - self.sweep_t0) / 0.035) as usize).min(n);
         let stale = self.stale_from().is_some() && !busy;
-        let compondo = self.asm.as_ref().filter(|s| self.settings.bench == Bench::Montagem && s.compondo);
+        let compondo = self.asm.as_ref().filter(|s| crate::ergonomia_ui::na_montagem(self.settings.bench) && s.compondo);
         if let Some(s) = compondo {
             let t = match s.progresso_composicao() {
                 Some((f, t)) => format!("⏳ {} {}/{t}", tr("compondo a montagem…"), f.min(t)),
@@ -242,7 +243,7 @@ impl App {
         if let Some(nome) = self.em_trabalho().map(|id| self.open.doc.name_of(id)).filter(|_| crate::barra_estado::mostra_historico(self.sem_peca_em_edicao())) {
             v.push((tr("Em trabalho").to_string(), nome));
         }
-        if let (true, Some(st)) = (self.settings.bench == Bench::Montagem, self.asm.as_ref()) {
+        if let (true, Some(st)) = (crate::ergonomia_ui::na_montagem(self.settings.bench), self.asm.as_ref()) {
             v.push((tr("Graus de liberdade livres").to_string(), st.report.dof.to_string()));
             v.push((tr("Restrições com erro").to_string(), st.report.failed.len().to_string()));
         }
@@ -339,7 +340,7 @@ impl App {
                 } else if self.open.doc.retrocedida() && crate::barra_estado::mostra_historico(self.sem_peca_em_edicao()) && ui.small_button(tr("Voltar ao fim da peça")).clicked() {
                     self.open.doc.voltar_ao_fim_da_peca();
                 }
-                if let (true, Some(st)) = (self.settings.bench == Bench::Montagem, self.asm.as_ref()) {
+                if let (true, Some(st)) = (crate::ergonomia_ui::na_montagem(self.settings.bench), self.asm.as_ref()) {
                     let n = st.report.failed.len();
                     if n > 0 {
                         ui.label(RichText::new(format!("⚙ {n} {}", tr("restrição(ões) com erro"))).small().color(crate::theme::st_err()));
@@ -414,7 +415,7 @@ mod tests {
             assert!(crate::icons::tem_modelo(icone), "sem ícone novo: {icone}");
             assert!(crate::i18n::tem_traducao(nome), "sem tradução: {nome}");
         }
-        assert_eq!(vistos.len(), 10);
+        assert_eq!(vistos.len(), 11);
         assert!(crate::icons::tem_modelo("menu"));
     }
 
@@ -427,7 +428,7 @@ mod tests {
         let celula = toolbar::celula(toolbar::tamanho_na_coluna(&s));
         assert_eq!(toolbar::colunas_para(20, 3, 900., celula.y), 1);
         assert_eq!(toolbar::colunas_para(40, 4, 900., celula.y), 2);
-        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam, Bench::Compositos] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::FormaLivre, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Ergonomia] {
             s.bench = b;
             for sketching in [false, true] {
                 let direita = toolbar::groups_at(&s, Dock::Direita, sketching);

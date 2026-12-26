@@ -38,6 +38,7 @@ pub fn para_que_serve(b: Bench) -> &'static str {
         Bench::Simulacao => "Tensão, deformação e segurança da peça sob carga.",
         Bench::Cam => "Usinagem: operações, simulação do corte e G-code.",
         Bench::Compositos => "Peças de fibra: camadas sobre um molde, corte, massa e livro de camadas.",
+        Bench::Ergonomia => "Pessoa no projeto: alcance, conforto, notas de postura e relatório.",
         Bench::Desenho => "Folhas 2D: vistas, cotas, anotações e tabelas.",
     }
 }

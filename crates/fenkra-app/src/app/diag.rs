@@ -84,7 +84,7 @@ impl App {
         let mut aberto = true;
         let mut troca: Option<dg::Troca> = None;
         let mut acao: Option<(u8, Id)> = None;
-        let montagem = self.asm.as_ref().filter(|_| self.settings.bench == crate::settings::Bench::Montagem).map(|st| st.report.failed.iter().map(|id| (*id, st.asm.name_of(*id))).collect::<Vec<_>>());
+        let montagem = self.asm.as_ref().filter(|_| crate::ergonomia_ui::na_montagem(self.settings.bench)).map(|st| st.report.failed.iter().map(|id| (*id, st.asm.name_of(*id))).collect::<Vec<_>>());
         let mut na_montagem: Option<(u8, Id)> = None;
         crate::paineis::encaixado(ctx, "diagnostico", tr("Diagnóstico"), &mut aberto, 460., |ui| {
             for (id, nome) in montagem.iter().flatten() {

@@ -176,6 +176,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_ligacoes::TEXTOS,
             crate::textos_compositos::TEXTOS,
             crate::textos_reversa::TEXTOS,
+            crate::textos_ergonomia::TEXTOS,
         ];
         tabelas
             .iter()

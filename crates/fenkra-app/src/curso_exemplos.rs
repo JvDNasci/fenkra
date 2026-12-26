@@ -16,6 +16,8 @@ use std::path::PathBuf;
 pub const CONJUNTO: &str = "Conjunto de exemplo";
 /// Nome da folha de exemplo do desenho.
 pub const FOLHA: &str = "Folha da placa";
+/// Nome do posto de trabalho de exemplo da ergonomia.
+pub const POSTO: &str = "Posto de trabalho";
 
 /// Peças de exemplo só do curso: nome, bancada em que abrem e o documento.
 pub fn pecas() -> Vec<(&'static str, Bench, Document)> {
@@ -23,7 +25,7 @@ pub fn pecas() -> Vec<(&'static str, Bench, Document)> {
 }
 
 /// Exemplos compostos (montagem e desenho): nome e bancada.
-pub const COMPOSTOS: [(&str, Bench); 2] = [(CONJUNTO, Bench::Montagem), (FOLHA, Bench::Desenho)];
+pub const COMPOSTOS: [(&str, Bench); 3] = [(CONJUNTO, Bench::Montagem), (FOLHA, Bench::Desenho), (POSTO, Bench::Ergonomia)];
 
 /// Todo nome de exemplo que o curso sabe abrir.
 pub fn existe(nome: &str) -> bool {
@@ -75,6 +77,11 @@ pub fn gravar_composto(nome: &str) -> Option<PathBuf> {
     } else if nome == FOLHA {
         let arq = dir.join("folha.fkd");
         std::fs::write(&arq, folha().to_json()).ok()?;
+        Some(arq)
+    } else if nome == POSTO {
+        std::fs::write(dir.join("mesa.fkp"), crate::examples::mesa_de_trabalho().to_json()).ok()?;
+        let arq = dir.join("posto.fka");
+        std::fs::write(&arq, crate::ergonomia_ui::posto("mesa.fkp").to_json()).ok()?;
         Some(arq)
     } else {
         None
@@ -141,6 +148,10 @@ mod testes {
         let d = fenkra_desenho::Drawing::from_json(&std::fs::read_to_string(&f).unwrap()).unwrap();
         assert_eq!((d.sheets.len(), d.views.len(), d.dims.len(), d.notes.len()), (1, 0, 0, 0));
         assert!(f.with_file_name("placa.fkp").exists());
+        let p = gravar_composto(POSTO).expect("grava o posto");
+        let a = fenkra_montagem::Assembly::from_json(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        assert_eq!(a.manequins.len(), 1);
+        assert!(p.with_file_name("mesa.fkp").exists());
         assert!(gravar_composto("não existe").is_none());
     }
 
