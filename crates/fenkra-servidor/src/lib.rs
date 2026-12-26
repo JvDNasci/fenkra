@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Servidor de projetos do Fenkra (B215, ADR 0126), hospedado por quem usa.
+//! Servidor de projetos do Fenkra (B215, ADR 0140), hospedado por quem usa.
 //!
 //! Os projetos no servidor são pastas comuns do `fenkra-project`: mudar de pasta de rede para
 //! servidor é copiar a pasta, com o histórico junto.
