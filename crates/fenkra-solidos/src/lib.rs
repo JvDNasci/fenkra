@@ -197,6 +197,8 @@ pub mod st_portico_doc;
 pub mod st_verifica_aco;
 pub mod st_ligacoes;
 pub mod st_verifica_solda;
+mod st_memoria;
+mod st_no_solido;
 pub mod ligacoes;
 mod st_lig_plano;
 mod st_placas;
@@ -1204,6 +1206,8 @@ struct FeatEntry {
     relatorios_forma: Vec<(Id, forma_brep::RelatorioForma)>,
     formas_resolvidas: Vec<forma_vinculo::FormaResolvida>,
     steps: Vec<Passo>,
+    /// membros e cordões que o comando pôs na estrutura, quando o cache registra (B631)
+    estrutura: Option<std::sync::Arc<st_memoria::Produzido>>,
 }
 
 /// Cache entre cálculos, por dependência: editar um comando refaz só ele e quem lê o que ele
@@ -1226,6 +1230,9 @@ pub struct Cache {
     notes: HashMap<Id, RefNote>,
     /// quantos comandos foram reaproveitados no último cálculo (diagnóstico)
     pub reused: usize,
+    /// guardar membros e cordões de cada comando para `semear_estrutura` (B631): custa um pouco no
+    /// cálculo, então só liga quem vai tirar listas e conferências da peça
+    pub registrar_estrutura: bool,
     /// qualidade pedida para as malhas; trocar re-tessela sem refazer nenhum comando
     pub qualidade: QualidadeMalha,
     /// qualidade com que as malhas guardadas (`meshes`, `fills`, `refs`) foram feitas
@@ -8315,7 +8322,15 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
                 *cx.aviso_cantos.borrow_mut() = None;
                 // B580: comando em erro não leva o corpo junto: guarda o estado de antes para devolver
                 let antes_do_erro = erro_corpo::guarda(&cx.bodies, &touched);
-                let st = match cx.run(f) {
+                let captura = cache.registrar_estrutura.then(|| {
+                    st_memoria::abrir(f, || {
+                        let antes = doc.active_features().take_while(|x| x.1.id != f.id);
+                        antes.filter_map(|x| cache.feats.get(&x.1.id)?.estrutura.as_deref().cloned()).collect()
+                    })
+                });
+                let rodou = cx.run(f);
+                let estrutura = captura.map(|c| std::sync::Arc::new(st_memoria::fechar(c)));
+                let st = match rodou {
                     Ok(None) => Status::Ok,
                     Ok(Some(w)) => Status::Warning(w),
                     Err(e) => {
@@ -8392,6 +8407,7 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
                         relatorios_forma: cx.relatorios_forma[relatorios_before.min(cx.relatorios_forma.len())..].to_vec(),
                         formas_resolvidas: cx.formas_resolvidas[resolvidas_before.min(cx.formas_resolvidas.len())..].to_vec(),
                         steps: cx.steps.get(&f.id).cloned().unwrap_or_default(),
+                        estrutura,
                     },
                 );
             }
@@ -9066,6 +9082,8 @@ const DOCS_LEMBRADOS: usize = 8;
 struct Lembranca {
     membros: Vec<(Document, Vec<MemberSolid>)>,
     cordoes: Vec<(Document, Vec<st_solda::CordaoCalculado>)>,
+    /// erros e avisos dos comandos de cada documento já calculado
+    avisos: Vec<(Document, Vec<(Id, String)>)>,
 }
 
 thread_local! {
@@ -10043,10 +10061,16 @@ impl Cache {
 /// Forma final da peça (todos os corpos visíveis juntos) — usada pela montagem para achar faces
 /// e eixos das restrições.
 pub fn final_shape(doc: &Document) -> Option<Shape> {
+    final_shape_com_avisos(doc).0
+}
+
+/// `final_shape` mais o motivo de cada comando que deu erro ou aviso, num cálculo só.
+fn final_shape_com_avisos(doc: &Document) -> (Option<Shape>, Vec<(Id, String)>) {
     // B102: vale a configuração ativa; se ela não existe mais, não há forma (nunca a primeira linha)
-    let efetivo = doc.efetivo().ok()?;
+    let Ok(efetivo) = doc.efetivo() else { return (None, vec![]) };
     let doc: &Document = &efetivo;
-    let vars = doc.vars_com_plastico(doc.eval_params().ok()?);
+    let Ok(params) = doc.eval_params() else { return (None, vec![]) };
+    let vars = doc.vars_com_plastico(params);
     let mut cx = Ctx {
         doc,
         vars,
@@ -10075,8 +10099,12 @@ pub fn final_shape(doc: &Document) -> Option<Shape> {
         promoted: RefCell::new(None),
         aviso_cantos: RefCell::new(None),
     };
+    let mut avisos = vec![];
     for f in doc.active_features().map(|(_, f)| f) {
-        let _ = cx.run(f);
+        match cx.run(f) {
+            Ok(None) => {}
+            Ok(Some(m)) | Err(m) => avisos.push((f.id, m)),
+        }
     }
     let mut all = Shape::empty();
     for c in doc.collectors.iter().filter(|c| c.visible) {
@@ -10084,7 +10112,7 @@ pub fn final_shape(doc: &Document) -> Option<Shape> {
             all = if all.is_null() { b.clone() } else { all.compound(b) };
         }
     }
-    (!all.is_null()).then_some(all)
+    ((!all.is_null()).then_some(all), avisos)
 }
 
 /// Ponto fixo de construção na origem do sketch (referência para cotas).

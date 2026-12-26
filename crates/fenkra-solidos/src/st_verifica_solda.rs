@@ -20,11 +20,30 @@
 //! pré-dimensionamento: quem aprova é o engenheiro. Unidades: N, mm, MPa.
 
 use crate::geo3d::{self, V3};
+use crate::st_no_solido::Malha;
 use crate::st_portico::{Portico, Resultado};
+use crate::st_memoria::aquecer_estrutura;
 use crate::{structural_members, weld_beads, MemberSolid, StructItem};
 use fenkra_core::{BeadShape, Document, FeatureKind, Id, SectionKind};
 use fenkra_kernel::cross;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
+
+thread_local! {
+    static TEMPOS: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Segundos gastos em cada etapa da última verificação desta thread.
+pub fn tempos() -> Vec<(&'static str, f64)> {
+    TEMPOS.with(|t| t.borrow().clone())
+}
+
+/// Soma à etapa o tempo desde `t` e devolve o novo início.
+fn marcar(etapa: &'static str, t: Instant) -> Instant {
+    TEMPOS.with(|v| v.borrow_mut().push((etapa, t.elapsed().as_secs_f64())));
+    Instant::now()
+}
 
 /// Frase que acompanha todo resultado.
 pub const AVISO: &str = "pré-dimensionamento: quem aprova é o engenheiro responsável";
@@ -250,6 +269,8 @@ struct Peca<'a> {
     hi: V3,
     barra: bool,
     nome: String,
+    /// feita na primeira pergunta
+    malha: OnceCell<Option<Malha>>,
 }
 
 impl Peca<'_> {
@@ -260,31 +281,31 @@ impl Peca<'_> {
     fn perto(&self, l: V3) -> bool {
         (0..3).all(|k| l[k] > self.lo[k] - 1e-6 && l[k] < self.hi[k] + 1e-6)
     }
-    /// distância com sinal (negativa dentro) de cada ponto do mundo
+    fn malha(&self) -> Option<&Malha> {
+        self.malha.get_or_init(|| Malha::de(&self.m.shape)).as_ref()
+    }
+    /// distância com sinal (negativa dentro) de um ponto do mundo
     fn dentro(&self, p: V3) -> Option<f64> {
         let l = self.local(p);
         if !self.perto(l) {
             return None;
         }
-        self.m.shape.signed_distances(&[l]).ok()?.first().copied().filter(|d| *d < -1e-3)
+        self.malha()?.profundidade(l)
     }
     /// quanto de material há de `p` no sentido `dir` (até 80 mm)
     fn espessura(&self, p: V3, dir: V3) -> Option<f64> {
-        const PASSO: f64 = 0.5;
-        let em = |x: f64| self.local(soma(p, dir, x));
-        let pts: Vec<V3> = (1..160).map(|i| em(i as f64 * PASSO - 0.25)).take_while(|l| self.perto(*l)).collect();
-        if pts.is_empty() {
+        const INICIO: f64 = 0.25;
+        let l = self.local(soma(p, dir, INICIO));
+        if !self.perto(l) {
             return None;
         }
-        let d = self.m.shape.signed_distances(&pts).ok()?;
-        let n = d.iter().take_while(|x| **x < 0.).count();
-        if n == 0 {
+        let malha = self.malha()?;
+        if !malha.contem(l) {
             return None;
         }
-        // no último ponto de dentro, a distância até a face de saída fecha a medida
-        let ult = n as f64 * PASSO - 0.25;
-        let resto = self.m.shape.signed_distances(&[em(ult)]).ok()?.first()?.abs();
-        Some(ult + if ult > 2. * PASSO || resto < ult { resto.min(PASSO) } else { 0. })
+        // a direção no referencial da peça
+        let d = geo3d::sub(self.local(soma(p, dir, 1.)), self.local(p));
+        Some((INICIO + malha.ate_sair(l, d)?).min(80.))
     }
 }
 
@@ -372,6 +393,12 @@ pub fn verificar(doc: &Document, p: &Portico, origem: &[(Id, usize)], r: &Result
 /// Verifica com os apoios e as cargas guardados na peça. Sem pórtico que dê para analisar, todo cordão
 /// volta como não verificado, com o motivo.
 pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> {
+    let _memoria = crate::lembrar_estrutura();
+    TEMPOS.with(|t| t.borrow_mut().clear());
+    let t = Instant::now();
+    // membros, cordões e avisos de uma vez só (nada a calcular se a memória veio semeada)
+    aquecer_estrutura(doc);
+    let t = marcar("calculo_da_peca", t);
     let analise = crate::st_portico_doc::portico_do_documento(doc).and_then(|(p, o)| {
         if p.nos.iter().all(|n| n.apoio.iter().all(|x| !x)) {
             return Err("sem apoio: marque os apoios na janela do pórtico".into());
@@ -380,6 +407,7 @@ pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> 
         let r = crate::st_portico::analisar(&p)?;
         Ok((p, o, r))
     });
+    marcar("portico", t);
     match analise {
         Ok((p, origem, r)) => {
             let sem_carga = p.nos.iter().all(|n| n.carga.iter().all(|x| *x == 0.)) && p.barras.iter().all(|b| b.q == [0.; 3]);
@@ -415,6 +443,8 @@ type Analise<'a> = (&'a Portico, &'a [(Id, usize)], &'a Resultado);
 
 fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<SoldaVerificada> {
     let _memoria = crate::lembrar_estrutura();
+    let t = Instant::now();
+    let avisos_dos_comandos = aquecer_estrutura(doc);
     let cordoes = weld_beads(doc);
     let solidos = structural_members(doc);
     let pecas: Vec<Peca> = solidos
@@ -422,7 +452,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         .filter(|m| matches!(m.kind, StructItem::Member | StructItem::Plate | StructItem::Gusset))
         .filter_map(|m| {
             let (lo, hi) = m.shape.bbox()?;
-            Some(Peca { m, lo, hi, barra: m.kind == StructItem::Member, nome: nome_da_peca(doc, m) })
+            Some(Peca { m, lo, hi, barra: m.kind == StructItem::Member, nome: nome_da_peca(doc, m), malha: OnceCell::new() })
         })
         .collect();
     let dono = |p: V3| {
@@ -454,6 +484,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             }
         }
     }
+
+    let t = marcar("quem_cada_cordao_une", t);
 
     // 2. pares de peças e as pontas de barra
     let mut pares: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
@@ -659,6 +691,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         }
     }
 
+    let t = marcar("esforcos_por_grupo", t);
+
     // 5. uma linha por (cordão, par de peças)
     let mut saida = vec![];
     let mut chaves: BTreeMap<(usize, Option<usize>, Option<usize>), Vec<usize>> = BTreeMap::new();
@@ -815,14 +849,12 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         .filter(|id| !cordoes.iter().any(|c| c.feature == *id))
         .collect();
     if !faltam.is_empty() {
-        let st = crate::recompute(doc).status;
         for id in faltam {
             let ligacao = matches!(doc.feature(id).map(|f| &f.kind), Some(FeatureKind::StructLigacao(_)));
-            let msg = match st.get(&id) {
-                Some(crate::Status::Error(m)) => m.clone(),
+            let msg = match avisos_dos_comandos.iter().find(|x| x.0 == id) {
+                Some(x) => x.1.clone(),
                 // ligação só parafusada não tem cordão para verificar
-                _ if ligacao => continue,
-                Some(x) => x.message().unwrap_or("o comando não gerou cordão").to_string(),
+                None if ligacao => continue,
                 None => "o comando não gerou cordão".into(),
             };
             saida.push(SoldaVerificada {
@@ -854,6 +886,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
     }
     let ordem: BTreeMap<Id, usize> = doc.features.iter().enumerate().map(|(i, f)| (f.id, i)).collect();
     saida.sort_by_key(|s| ordem.get(&s.feature).copied().unwrap_or(usize::MAX));
+    marcar("conta_por_cordao", t);
     saida
 }
 
