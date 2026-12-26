@@ -55,9 +55,10 @@ fn caixa(dir: &Path) -> (Assembly, Id) {
     (a, tampa)
 }
 
-/// Ids dos componentes com este nome, na ordem da árvore.
+/// Ids dos componentes com este nome, na ordem da árvore. A montagem não repete nome: o segundo pino é
+/// "Pino.2".
 fn ids(p: &Pacote, nome: &str) -> Vec<String> {
-    p.manifesto["arvore"].as_array().unwrap().iter().filter(|e| e["nome"] == nome && e["pai"].is_null()).map(|e| e["id"].as_str().unwrap().to_string()).collect()
+    p.manifesto["arvore"].as_array().unwrap().iter().filter(|e| e["pai"].is_null() && e["nome"].as_str().is_some_and(|n| n == nome || n.strip_prefix(nome).is_some_and(|r| r.starts_with('.')))).map(|e| e["id"].as_str().unwrap().to_string()).collect()
 }
 
 fn lista(v: &Value) -> Vec<String> {
