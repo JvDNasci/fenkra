@@ -2709,7 +2709,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let sk = sk_or_unset;
                 let axis = self.seed(true).curves.first().map(crate::geo_ui::axis_of).unwrap_or_else(crate::slots::axis);
                 let d = &mut self.open.doc;
-                Sel::Feature(d.add_feature(FeatureKind::Revolve(Revolve { thin_side: 0,
+                Sel::Feature(d.add_feature(FeatureKind::Revolve(Revolve { end: None, thin_side: 0,
                     sketch: sk,
                     axis,
                     angle: s("360"),

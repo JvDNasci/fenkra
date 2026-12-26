@@ -468,7 +468,7 @@ mod tests {
     /// Revolução: perfil, depois eixo; cada seleção preenche um campo e o ativo avança.
     #[test]
     fn revolucao_pede_perfil_e_depois_eixo() {
-        let mut k = FeatureKind::Revolve(Revolve { sketch: crate::slots::UNSET_SKETCH, axis: crate::slots::axis(), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] });
+        let mut k = FeatureKind::Revolve(Revolve { end: None, sketch: crate::slots::UNSET_SKETCH, axis: crate::slots::axis(), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] });
         assert_eq!(campo_ativo(&k), Some(Espera::Perfil));
         assert!(fill(&mut k, &mut Cands::from_seed(&Seed::default(), Some(Id(42)))));
         assert_eq!(campo_ativo(&k), Some(Espera::Eixo));

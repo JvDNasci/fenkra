@@ -224,7 +224,7 @@ impl<'a> Tabela<'a> {
                 dir: direcao.as_ref().map(|x| self.eixo(x)).transpose()?,
                 ends: fenkra_core::ExtrudeEnds { regioes: regioes.iter().map(|p| fenkra_core::RegiaoEsboco { ponto: *p, curvas: vec![] }).collect(), texto: texto.clone(), ..Default::default() },
             }),
-            Comando::Revolucao { esboco, eixo, angulo, angulo2, simetrico, operacao: op, fina, regioes } => FeatureKind::Revolve(Revolve {
+            Comando::Revolucao { esboco, eixo, angulo, angulo2, simetrico, operacao: op, fina, regioes } => FeatureKind::Revolve(Revolve { end: None,
                 sketch: self.achar(esboco)?,
                 axis: self.eixo(eixo)?,
                 angle: angulo.clone(),

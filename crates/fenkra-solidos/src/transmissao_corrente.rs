@@ -528,7 +528,7 @@ pub fn polia_documento(p: &ParamPolia) -> Result<Document, String> {
         data.add_curve(&mut al, Curve::Line { a: ids[i], b: ids[(i + 1) % ids.len()] }, false);
     }
     let sk = m.sketch("Perfil_polia", PlaneRef::Origin(OriginPlane::XZ), data);
-    let rev = m.doc.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    let rev = m.doc.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     nomear(&mut m, rev, "Polia");
     if p.furo > 0. {
         let plano = m.plano("Plano_furo", "-1")?;

@@ -1151,6 +1151,72 @@ std::unique_ptr<Shape> surf_fillet(const Shape& a, const Shape& b, bool keep_a_p
     });
 }
 
+// Revolução que para numa superfície ou na próxima parede. O perfil gira 355° (aberto, para um corte só já
+// separar) e fica o trecho que passa por dentro da face inicial. `modo`: 0 superfície, 1 parede do corpo no
+// corte, 2 vão até o corpo na soma.
+std::unique_ptr<Shape> revolve_until(const Shape& face, double ox, double oy, double oz, double dx, double dy, double dz, const Shape& alvo, uint8_t modo) {
+    return guard("revolução até", [&] {
+        const gp_Ax1 ax(gp_Pnt(ox, oy, oz), gp_Dir(dx, dy, dz));
+        BRepPrimAPI_MakeRevol mk(face.s, ax, 355.0 * M_PI / 180.0);
+        if (!mk.IsDone()) throw std::runtime_error("falha na revolução");
+        const TopoDS_Shape giro = mk.Shape();
+        std::vector<TopoDS_Vertex> inicio;
+        for (TopExp_Explorer e(face.s, TopAbs_FACE); e.More(); e.Next())
+            inicio.push_back(BRepBuilderAPI_MakeVertex(ponto_dentro(TopoDS::Face(e.Current()))).Vertex());
+        // pedaços de `pecas` que passam pela face inicial, e quantos há ao todo
+        auto do_inicio = [&](const TopoDS_Shape& pecas, int& total, int& ficam) {
+            TopoDS_Compound c;
+            BRep_Builder bb;
+            bb.MakeCompound(c);
+            total = ficam = 0;
+            for (TopExp_Explorer e(pecas, TopAbs_SOLID); e.More(); e.Next()) {
+                ++total;
+                for (const TopoDS_Vertex& v : inicio) {
+                    BRepExtrema_DistShapeShape d(e.Current(), v);
+                    if (!d.IsDone() || d.Value() > 1e-4) continue;
+                    bb.Add(c, e.Current());
+                    ++ficam;
+                    break;
+                }
+            }
+            return c;
+        };
+        int total = 0, ficam = 0;
+        if (modo == 2) {
+            BRepAlgoAPI_Cut corte(giro, alvo.s);
+            if (!corte.IsDone()) throw std::runtime_error("não foi possível achar a próxima parede");
+            const TopoDS_Shape c = do_inicio(corte.Shape(), total, ficam);
+            if (ficam == 0) throw std::runtime_error("o perfil já está dentro do corpo: não há vão até a próxima parede");
+            GProp_GProps antes, depois;
+            BRepGProp::VolumeProperties(giro, antes);
+            BRepGProp::VolumeProperties(corte.Shape(), depois);
+            if (std::abs(antes.Mass() - depois.Mass()) < 1e-6 * std::abs(antes.Mass()))
+                throw std::runtime_error("não há parede do corpo nesse sentido do giro: inverta o sentido ou use um ângulo");
+            return wrap(c);
+        }
+        const double L = size_of(giro, alvo.s);
+        for (const bool estende : {false, true}) {
+            if (estende && modo == 1) break;
+            BRepAlgoAPI_Splitter sp;
+            TopTools_ListOfShape args, tools;
+            args.Append(giro);
+            tools.Append(estende ? extended_faces(alvo.s, L) : alvo.s);
+            sp.SetArguments(args);
+            sp.SetTools(tools);
+            sp.Build();
+            if (sp.HasErrors() || !sp.IsDone()) continue;
+            const TopoDS_Shape c = do_inicio(sp.Shape(), total, ficam);
+            if (ficam == 0 || ficam == total) continue;
+            // a superfície estendida também cruza o giro do lado oposto do eixo: só vale se o trecho chega nela
+            if (estende && BRepExtrema_DistShapeShape(c, alvo.s).Value() > 1e-3)
+                throw std::runtime_error("a face está do outro lado do eixo: inverta o sentido ou escolha uma face maior que o perfil");
+            return wrap(c);
+        }
+        throw std::runtime_error(modo == 1 ? "não há parede do corpo nesse sentido do giro: inverta o sentido ou use um ângulo"
+                                           : "o giro do perfil não encontra a face: inverta o sentido ou escolha outra");
+    });
+}
+
 // B538: o lado de `s` cortada por `outra` prolongada (aparar uma pela outra quando `outra` não atravessa `s`
 // inteira). `qual` é 1 ou 2, para a mensagem.
 std::unique_ptr<Shape> corta_estendida(const Shape& s, const Shape& outra, bool pos, uint8_t qual) {

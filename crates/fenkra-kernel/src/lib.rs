@@ -537,6 +537,13 @@ mod imp {
             Ok((Shape(s), roles))
         }
 
+        /// Gira o perfil em volta do eixo até `alvo` e fica com o trecho que sai do perfil: `modo` 0 = superfície
+        /// (estendida quando é menor que o giro), 1 = a próxima parede do corpo, no corte, 2 = o vão até o corpo,
+        /// na soma. O giro alcança 355°.
+        pub fn revolve_until(&self, origin: [f64; 3], dir: [f64; 3], alvo: &Shape, modo: u8) -> KResult<Shape> {
+            b::revolve_until(&self.0, origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], &alvo.0, modo).map(Shape).map_err(err)
+        }
+
         pub fn boolean(&self, other: &Shape, op: Bool) -> KResult<Shape> {
             b::boolean(&self.0, &other.0, op as u8).map(Shape).map_err(err)
         }
@@ -1765,6 +1772,9 @@ mod imp {
             no()
         }
         pub fn aparada_com(&self, _: &Shape, _: [bool; 2]) -> KResult<Shape> {
+            no()
+        }
+        pub fn revolve_until(&self, _: [f64; 3], _: [f64; 3], _: &Shape, _: u8) -> KResult<Shape> {
             no()
         }
         pub fn regions(&self, _: &Shape, _: bool) -> KResult<Vec<Shape>> {

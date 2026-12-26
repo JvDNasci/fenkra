@@ -45,7 +45,7 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
         },
         Alvo::Feature(k) => match k {
             // simétrico com um ângulo só, ou volta inteira: inverter não muda nada
-            FeatureKind::Revolve(r) if !(r.symmetric && r.angle2.is_none()) && !volta_inteira(&r.angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
+            FeatureKind::Revolve(r) if r.end.is_some() || !(r.symmetric && r.angle2.is_none()) && !volta_inteira(&r.angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
             FeatureKind::Pattern(p) => match &p.kind {
                 PatternKind::Linear { dir2, .. } => {
                     let mut v = vec![Controle { campo: 0, rotulo: "Direção 1" }];

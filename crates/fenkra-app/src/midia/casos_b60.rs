@@ -194,9 +194,9 @@ pub fn montar(caso: &str) -> Option<(Document, FeatureKind)> {
         // eixo Y: o cilindro de partida é uma revolução de 360°, a ranhura gira o perfil no flanco
         "ranhura" => {
             let base = retangulo(&mut d, xy(), [0., 0.], [16., 40.]);
-            d.add_feature(FeatureKind::Revolve(Revolve { sketch: base, axis: AxisRef::Origin(OriginAxis::Y), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+            d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: base, axis: AxisRef::Origin(OriginAxis::Y), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
             let sk = retangulo(&mut d, xy(), [12., 16.], [17., 24.]);
-            FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("20"), symmetric: false, op: BoolOp::Cut, thin: None, thin_side: 0, angle2: None, regioes: vec![] })
+            FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("20"), symmetric: false, op: BoolOp::Cut, thin: None, thin_side: 0, angle2: None, regioes: vec![] })
         }
         // referência 0: a guia; o último ponto se desloca em Y e a guia faz a curva
         "nervura" | "rasgo_varrido" => {

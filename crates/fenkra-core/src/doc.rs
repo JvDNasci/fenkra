@@ -3562,6 +3562,11 @@ impl FeatureKind {
                 if let Some(a) = &mut r.angle2 {
                     exprs(a)
                 }
+                match &mut r.end {
+                    Some(RevolveEnd::Face(s)) => s.walk(ids),
+                    Some(RevolveEnd::Vertex(p)) => p.walk(ids),
+                    Some(RevolveEnd::Next) | None => {}
+                }
                 if let Some(t) = &mut r.thin {
                     exprs(t)
                 }
@@ -4395,6 +4400,20 @@ pub struct Revolve {
     /// B493: regiões do esboço escolhidas; vazio = o perfil inteiro
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regioes: Vec<RegiaoEsboco>,
+    /// onde o giro para, no lugar do ângulo (o sinal do ângulo continua dizendo o sentido)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<RevolveEnd>,
+}
+
+/// Término da revolução e da ranhura que não é por ângulo.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum RevolveEnd {
+    /// na próxima parede do corpo
+    Next,
+    /// numa face, plano ou superfície
+    Face(SurfRef),
+    /// no meio plano que passa pelo eixo e pelo ponto
+    Vertex(PointRef),
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

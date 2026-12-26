@@ -1,0 +1,30 @@
+{
+  "descricao": "Término da revolução. Rode com FENKRA_DEMO_PREVIA=revolucao_ate, janela 1400 x 850. Posições de partida: confira na primeira captura. Critério: o giro para na parede do bloco; trocar para Ângulo mostra o campo e o arco; trocar para Até o vértice pede um ponto; Enter conclui sem nada aceso.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 700,
+      "y": 420,
+      "nome": "giro_ate_a_parede"
+    },
+    {
+      "acao": "clicar",
+      "x": 1170,
+      "y": 430,
+      "esperar": 2,
+      "nome": "termino_angulo"
+    },
+    {
+      "acao": "clicar",
+      "x": 1290,
+      "y": 430,
+      "esperar": 2,
+      "nome": "termino_vertice_pede_ponto"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluido"
+    }
+  ]
+}

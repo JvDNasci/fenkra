@@ -768,7 +768,7 @@ pub fn eixo_exemplo() -> fenkra_core::Document {
         }
     }
     let sketch = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
-    let giro = d.add_feature(FeatureKind::Revolve(Revolve { sketch, axis: AxisRef::Origin(OriginAxis::X), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    let giro = d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch, axis: AxisRef::Origin(OriginAxis::X), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     d.hide_consumed(giro);
     d
 }

@@ -101,6 +101,7 @@ mod fixos;
 pub mod chapa;
 pub mod massa;
 pub mod termino;
+mod termino_giro;
 mod edicao_direta;
 pub mod reconhece;
 pub mod esquema_pmi;
@@ -5617,6 +5618,11 @@ impl Ctx<'_> {
                 let invertido = ang < 0.;
                 let dir = if invertido { geo3d::mul(dir, -1.) } else { dir };
                 let ang = ang.abs();
+                if let Some(fim) = &r.end {
+                    let (tool, roles) = self.revolucao_ate(&face, origin, dir, fim, r, f.target)?;
+                    self.apply_roles(f.target, tool, r.op, f.id, roles)?;
+                    return Ok(None);
+                }
                 // dois ângulos: o segundo vai para o outro lado do plano do sketch
                 let (ang, start) = match &r.angle2 {
                     Some(a2) => {

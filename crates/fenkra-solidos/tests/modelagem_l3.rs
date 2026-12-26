@@ -53,6 +53,93 @@ fn salva_e_abre(d: &Document) {
     assert!((a - b).abs() < 1e-6 * a.max(1.), "{a} e {b}");
 }
 
+// ------------------------------------------------------------------ término da revolução e da ranhura
+
+/// Perfil de 10 × 10 no plano XZ, de raio 20 a 30 e z de 5 a 15: uma volta em Z tem π·(900 − 400)·10 mm³.
+fn giro(d: &mut Document, op: BoolOp, angulo: &str, end: Option<RevolveEnd>) -> Id {
+    let sk = sk_rect(d, PlaneRef::Origin(OriginPlane::XZ), [20., 5.], [30., 15.]);
+    d.add_feature(FeatureKind::Revolve(Revolve { end, sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s(angulo), symmetric: false, op, thin: None, thin_side: 0, angle2: None, regioes: vec![] }))
+}
+
+fn termina(d: &mut Document, id: Id, fim: Option<RevolveEnd>, angulo: &str) {
+    match &mut d.feature_mut(id).unwrap().kind {
+        FeatureKind::Revolve(r) => (r.end, r.angle) = (fim, s(angulo)),
+        x => panic!("{x:?}"),
+    }
+}
+
+const VOLTA: f64 = std::f64::consts::PI * 5000.;
+
+#[test]
+fn revolucao_ate_o_vertice_segue_o_sentido() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("revolução até o vértice");
+    let v = Some(RevolveEnd::Vertex(PointRef::Fixed([0., 50., 0.])));
+    let g = giro(&mut d, BoolOp::Add, "360", v.clone());
+    // do plano XZ até o ponto em +Y são 90°: um quarto de volta
+    let r = recompute(&d);
+    ok(&d, &r, g);
+    assert!((volume(&r) - VOLTA / 4.).abs() < 0.5, "{}", volume(&r));
+    let (lo, hi) = caixa(&r);
+    assert!(perto(lo, [0., 0., 5.], 0.05) && perto(hi, [30., 30., 15.], 0.05), "{lo:?} {hi:?}");
+    salva_e_abre(&d);
+    // pelo outro sentido são 270°
+    termina(&mut d, g, v, "-360");
+    let r = recompute(&d);
+    ok(&d, &r, g);
+    assert!((volume(&r) - VOLTA * 0.75).abs() < 0.5, "{}", volume(&r));
+    // ponto no eixo não define ângulo
+    termina(&mut d, g, Some(RevolveEnd::Vertex(PointRef::Origin)), "360");
+    assert!(erro(&recompute(&d), g).contains("no eixo"));
+}
+
+#[test]
+fn revolucao_ate_a_face_e_ate_o_proximo() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("revolução até a parede");
+    // bloco de 10 × 30 × 20 com a face x = 0 em cima do meio plano de 90°, maior que o perfil
+    let sk = sk_rect(&mut d, XY, [-10., 10.], [0., 40.]);
+    d.add_feature(ext(sk, BoolOp::Add, "20"));
+    let face = SurfRef::Face { point: [0., 25., 10.], normal: [1., 0., 0.], owner: None, key: None };
+    let g = giro(&mut d, BoolOp::Add, "360", Some(RevolveEnd::Face(face)));
+    for fim in [RevolveEnd::Face(face), RevolveEnd::Next, RevolveEnd::Face(SurfRef::Plane(PlaneRef::Origin(OriginPlane::YZ)))] {
+        termina(&mut d, g, Some(fim.clone()), "360");
+        let r = recompute(&d);
+        ok(&d, &r, g);
+        assert!((volume(&r) - 6000. - VOLTA / 4.).abs() < 0.5, "{fim:?}: {}", volume(&r));
+        assert_eq!(r.bodies.len(), 1);
+    }
+    // sem corpo no caminho, "até o próximo" avisa
+    let mut d = Document::new("sem parede");
+    let g = giro(&mut d, BoolOp::Add, "360", Some(RevolveEnd::Next));
+    assert!(erro(&recompute(&d), g).contains("precisa de um corpo"));
+}
+
+#[test]
+fn ranhura_ate_o_plano_corta_um_quarto() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("ranhura até o plano");
+    // bloco de 100 × 100 × 20 centrado na origem: a ranhura inteira fica dentro dele
+    let sk = sk_rect(&mut d, XY, [-50., -50.], [50., 50.]);
+    d.add_feature(ext(sk, BoolOp::Add, "20"));
+    let g = giro(&mut d, BoolOp::Cut, "360", Some(RevolveEnd::Face(SurfRef::Plane(PlaneRef::Origin(OriginPlane::YZ)))));
+    let r = recompute(&d);
+    ok(&d, &r, g);
+    assert!((volume(&r) - 200_000. + VOLTA / 4.).abs() < 0.5, "{}", volume(&r));
+    // dois lados não combinam com esse término: erro, e não um lado ignorado
+    match &mut d.feature_mut(g).unwrap().kind {
+        FeatureKind::Revolve(r) => r.symmetric = true,
+        x => panic!("{x:?}"),
+    }
+    assert!(erro(&recompute(&d), g).contains("simétrico"));
+}
+
 // ------------------------------------------------------------------ padrão ao longo de curva
 
 /// Bloco de 20 × 6 × 5 com o centro em (50, 0).

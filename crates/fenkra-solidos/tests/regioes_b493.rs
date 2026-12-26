@@ -197,7 +197,7 @@ fn revolucao_usa_so_a_regiao_escolhida() {
     let mut d = Document::new("revolução por região");
     let sk = esboco(&mut d, ([40., 20.], 10.));
     // o ponto (36, 16) está no quarto de círculo comum ao retângulo e ao círculo
-    let id = d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![por_ponto([36., 16.])] }));
+    let id = d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![por_ponto([36., 16.])] }));
     // Pappus: área 25π vezes o caminho do centroide, que fica a 40 − 4·10/(3π) do eixo Y
     let esperado = QUARTO * 2. * PI * (40. - 40. / (3. * PI));
     let v = volume(&d, id);

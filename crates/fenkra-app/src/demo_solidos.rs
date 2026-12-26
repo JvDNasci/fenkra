@@ -210,6 +210,17 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
                 skip: vec![(3, 0)],
             }))
         }
+        // revolução que para na parede de um bloco: o painel mostra o término no lugar do ângulo
+        "revolucao_ate" => {
+            let sb = sketch(doc, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
+                data.add_rect(&mut &mut *al, [-10., 10.], [0., 40.], false);
+            });
+            doc.add_feature(extrude(sb, BoolOp::Add, "20"));
+            let sk = sketch(doc, PlaneRef::Origin(OriginPlane::XZ), &|data, al| {
+                data.add_rect(&mut &mut *al, [20., 5.], [30., 15.], false);
+            });
+            DemoPrevia::Comando(FeatureKind::Revolve(Revolve { end: Some(RevolveEnd::Next), sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }))
+        }
         // padrão ao longo de curva: o pino acompanha um arco e gira com ele, com a terceira cópia pulada
         "padrao_curva" => {
             let b = pino(doc, 30., [[-50., -10.], [50., 50.]]);

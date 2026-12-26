@@ -1299,7 +1299,8 @@ pub fn revolve_extras(ui: &mut egui::Ui, r: &mut Revolve, vars: &Vars) {
         r.op = if i == 0 { BoolOp::Add } else { BoolOp::Cut };
     }
     let mut two = r.angle2.is_some();
-    if crate::editor::check(ui, &mut two, "segundo ângulo (para o outro lado)").changed() {
+    // com término até a face, a próxima parede ou o vértice só há um lado
+    if r.end.is_none() && crate::editor::check(ui, &mut two, "segundo ângulo (para o outro lado)").changed() {
         r.angle2 = two.then(|| "0".to_string());
     }
     if let Some(a2) = &mut r.angle2 {

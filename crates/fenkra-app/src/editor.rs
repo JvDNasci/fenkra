@@ -1676,12 +1676,17 @@ fn feature_ui(
                     }
                 });
             });
-            expr(ui, "Ângulo", &mut r.angle, vars, "°");
+            crate::termino_giro_ui::termino(ui, doc, id, r, seed);
+            if r.end.is_none() {
+                expr(ui, "Ângulo", &mut r.angle, vars, "°");
+            }
             // B562: o mesmo campo da seta do 3D (`inverter::alternar_feature`)
-            if !(r.symmetric && r.angle2.is_none()) && !crate::inverter::volta_inteira(&r.angle) {
+            if r.end.is_some() || !(r.symmetric && r.angle2.is_none()) && !crate::inverter::volta_inteira(&r.angle) {
                 crate::inverter::botao_do_sinal(ui, &mut r.angle, r.angle2.as_mut());
             }
-            crate::editor::check(ui, &mut r.symmetric, "simétrico ao plano do sketch");
+            if r.end.is_none() {
+                crate::editor::check(ui, &mut r.symmetric, "simétrico ao plano do sketch");
+            }
             crate::feat_ui::revolve_extras(ui, r, vars);
             target_combo(ui, doc, target);
         }

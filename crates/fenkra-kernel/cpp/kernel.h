@@ -173,6 +173,7 @@ std::unique_ptr<Shape> sm_flange(const Shape& body, double px, double py, double
                                  double off1, double off2, bool flip, bool flat, double k, rust::Vec<double>& info);
 std::unique_ptr<Shape> sm_chain_sweep(const Shape& face, rust::Slice<const double> pts, double nx, double ny, double nz);
 rust::String diag_fusao(const Shape& a, const Shape& b);
+std::unique_ptr<Shape> revolve_until(const Shape& face, double ox, double oy, double oz, double dx, double dy, double dz, const Shape& alvo, uint8_t modo);
 rust::Vec<double> curva_ao_longo(rust::Slice<const double> v, rust::Slice<const double> s);
 rust::Vec<double> curva_projeta(rust::Slice<const double> v, rust::Slice<const double> pts);
 rust::Vec<double> curva_aparada(rust::Slice<const double> v, double ax, double ay, double az, double bx, double by, double bz);

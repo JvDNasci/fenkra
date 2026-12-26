@@ -456,6 +456,10 @@ pub(crate) fn axis_pos(r: &fenkra_solidos::RecomputeResult, doc: &Document, a: &
 /// Alça de ângulo da revolução: arco em volta do eixo; arrastar a ponta muda o ângulo (passo 1°, Shift 5°).
 fn revolve_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id) {
     let Some(FeatureKind::Revolve(rv)) = app.open.doc.feature(id).map(|f| f.kind.clone()) else { return };
+    // o término até a face, a próxima parede ou o vértice manda no ângulo: não há arco a arrastar
+    if rv.end.is_some() {
+        return;
+    }
     let Some(r) = app.result.as_ref() else { return };
     let Some(sk) = r.perfil(rv.sketch) else { return };
     let Some((o, d)) = revolve_axis(app, &rv.axis) else { return };

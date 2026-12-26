@@ -191,7 +191,7 @@ fn corte_anel(m: &mut Montador, nome: &str, r_in: f64, r_out: f64, z0: f64, z1: 
     let mut al = || m.doc.alloc();
     data.add_rect(&mut al, [r_in, z0], [r_out, z1], false);
     let sk = m.sketch(&format!("Perfil_{nome}"), PlaneRef::Origin(OriginPlane::XZ), data);
-    let id = m.doc.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), symmetric: false, op: BoolOp::Cut, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    let id = m.doc.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), symmetric: false, op: BoolOp::Cut, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     nomear(m, id, nome);
 }
 
