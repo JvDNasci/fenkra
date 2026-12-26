@@ -1,0 +1,8 @@
+{
+  "descricao": "ADR 0156: abrir com FENKRA_DEMO_PREVIA=filete_vao. O filete aparece translucido por cima do rasgo, com o campo Raio e o seletor Lado da esfera no painel. Trocar o lado para Arredondar quina tem de dar erro claro; voltar para Automatico e concluir: fica o aviso Experimental na arvore e nada aceso. Repetir com filete_degrau. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {"acao": "mover", "x": 1500, "y": 500, "nome": "previa_e_painel"},
+    {"acao": "tecla", "tecla": "enter", "nome": "concluido_com_aviso"},
+    {"acao": "mover", "x": 900, "y": 900, "nome": "nada_aceso"}
+  ]
+}

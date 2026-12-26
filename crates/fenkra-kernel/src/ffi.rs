@@ -388,6 +388,12 @@ pub mod bridge {
         fn face_face_fillet_t(
             s: &Shape, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, r: f64, tags: &[i32], out: &mut Vec<i32>,
         ) -> Result<UniquePtr<Shape>>;
+        /// ADR 0156: esfera entre duas faces sem aresta comum. `lado`: 0 automático, 1 soma, 2 tira.
+        #[allow(clippy::too_many_arguments)]
+        fn filete_faces_t(
+            s: &Shape, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, r: f64, lado: u8, tags: &[i32], out: &mut Vec<i32>, como: &mut Vec<i32>,
+        ) -> Result<UniquePtr<Shape>>;
+        fn filete_preparar_t(s: &Shape, minima: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
 
         /// Índice da face mais próxima do ponto (ordem de `face_ranges`); -1 se estiver além de `limit`.
         fn face_index(s: &Shape, px: f64, py: f64, pz: f64, limit: f64) -> Result<i32>;

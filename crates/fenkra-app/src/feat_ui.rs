@@ -1366,7 +1366,7 @@ pub fn edge_mode_ui(ui: &mut egui::Ui, o: &mut EdgeOp, vars: &Vars, fillet: bool
         vec![
             ("filete", "Constante", "Mesmo raio ao longo da aresta", cur == 0),
             ("filete_variavel", "Variável", "Raio muda do início ao fim da aresta", cur == 1),
-            ("filete_face_face", "Face-face", "Entre duas faces (arredonda a aresta comum)", cur == 2),
+            ("filete_face_face", "Face-face", "Esfera que rola entre duas faces, mesmo sem aresta comum", cur == 2),
             ("filete_completo", "Completo", "Tritangente: consome a face do meio entre duas laterais", cur == 3),
             ("filete_assimetrico", "Assimétrico", "Um raio em cada face da aresta (reta, entre planos); a seta inverte o lado", cur == 4),
         ]
@@ -1403,6 +1403,19 @@ pub fn edge_mode_ui(ui: &mut egui::Ui, o: &mut EdgeOp, vars: &Vars, fillet: bool
         EdgeMode::Asym(v) => expr(ui, "Raio da 2ª face", v, vars, "mm"),
         EdgeMode::FaceFace(..) => {
             ui.label(RichText::new(tr("Clique nas duas faces na viewport (com o comando aberto).")).weak().small());
+            ui.label(RichText::new(tr("Lado da esfera")).weak());
+            ui.horizontal_wrapped(|ui| {
+                for (i, nome, dica) in [
+                    (0, "Automático", "Escolhe o lado em que a esfera encosta nas duas faces"),
+                    (1, "Preencher canto", "A esfera rola por fora da peça e o filete soma material"),
+                    (2, "Arredondar quina", "A esfera rola por dentro da peça e o filete tira material"),
+                ] {
+                    if ui.selectable_label(o.extra.lado == i, tr(nome)).on_hover_text(tr(dica)).clicked() {
+                        o.extra.lado = i;
+                    }
+                }
+            });
+            ui.label(RichText::new(tr("Faces sem aresta comum: experimental. O que ficar entre elas é engolido pelo filete.")).weak().small());
         }
         EdgeMode::FullRound { .. } => {
             ui.label(RichText::new(tr("Clique na face do meio e depois nas duas laterais. O raio sai da largura (o valor abaixo é ignorado).")).weak().small());

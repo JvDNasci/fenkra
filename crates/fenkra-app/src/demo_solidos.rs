@@ -384,6 +384,23 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
             doc.add_feature(extrude(sk, BoolOp::Add, "20"));
             DemoPrevia::Comando(FeatureKind::Fillet(EdgeOp { value: s("8"), edges: EdgeSel::Edges(vec![[0., -15., 20.], [30., 0., 20.]]), mode: EdgeMode::Constant, prop: Default::default(), keys: vec![], extra: Default::default() }))
         }
+        // ADR 0156: a esfera rola entre o chão e a parede, por cima de um rasgo ou de um degrau
+        "filete_vao" | "filete_degrau" => {
+            let vao = nome == "filete_vao";
+            *doc = Document::new(if vao { "Filete por cima do vão" } else { "Filete que engole o degrau" });
+            let meio: [[f64; 2]; 3] = if vao { [[50., 6.], [46., 6.], [46., 10.]] } else { [[50., 12.], [48., 12.], [48., 10.]] };
+            let sk = sketch(doc, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
+                let mut pts = vec![[0., 0.], [60., 0.], [60., 50.], [50., 50.]];
+                pts.extend(meio);
+                pts.push([0., 10.]);
+                let ids: Vec<Id> = pts.iter().map(|p| data.add_point(&mut &mut *al, p[0], p[1])).collect();
+                for i in 0..ids.len() {
+                    data.add_curve(&mut &mut *al, Curve::Line { a: ids[i], b: ids[(i + 1) % ids.len()] }, false);
+                }
+            });
+            doc.add_feature(extrude(sk, BoolOp::Add, "40"));
+            DemoPrevia::Comando(FeatureKind::Fillet(EdgeOp { value: s("10"), edges: EdgeSel::AllOfBody, mode: EdgeMode::FaceFace([20., 10., 20.], [50., 35., 20.]), prop: Default::default(), keys: vec![], extra: Default::default() }))
+        }
         // B500: arredondamento completo com a lateral no lugar da face do meio
         "falha_faces" => {
             *doc = Document::new("Faces fora de ordem");

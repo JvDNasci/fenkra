@@ -4756,6 +4756,14 @@ pub struct EdgeExtra {
     /// na mesma ordem dos pontos; vazio ou `None` = só o ponto (promovido no primeiro cálculo)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub face_keys: Vec<Option<FaceKey>>,
+    /// ADR 0156, `EdgeMode::FaceFace`: lado da esfera. 0 automático, 1 só o que soma material (canto),
+    /// 2 só o que tira (quina)
+    #[serde(default, skip_serializing_if = "lado_automatico")]
+    pub lado: u8,
+}
+
+fn lado_automatico(l: &u8) -> bool {
+    *l == 0
 }
 
 /// Como uma seleção de arestas cresce a partir da semente (B95).

@@ -1710,6 +1710,9 @@ fn feature_ui(
             let lbl = if fillet { "Raio" } else { "Distância" };
             crate::feat_ui::edge_mode_ui(ui, o, vars, fillet, picked_faces);
             if matches!(o.mode, EdgeMode::FaceFace(..) | EdgeMode::FullRound { .. }) {
+                if matches!(o.mode, EdgeMode::FaceFace(..)) {
+                    expr(ui, lbl, &mut o.value, vars, "mm");
+                }
                 target_combo(ui, doc, target);
                 return;
             }

@@ -238,7 +238,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             Family("filete", vec![
                 it("arestas_selecionar", "Filete", "Filete nas arestas selecionadas", "Arredonda as arestas selecionadas — antes, ou clicando nelas com o comando aberto.", Cmd(C::Fillet)),
                 it("filete_variavel", "Filete variável", "Filete com raio variável", "O raio muda do início ao fim de cada aresta escolhida.", Cmd(C::FilletVar)),
-                it("filete_face_face", "Face-face", "Filete entre duas faces", "Clique em duas faces: arredonda a aresta entre elas.", Cmd(C::FilletFaceFace)),
+                it("filete_face_face", "Face-face", "Filete entre duas faces", "Clique em duas faces: o filete encosta nas duas, mesmo com um vão ou degrau entre elas.", Cmd(C::FilletFaceFace)),
                 it("filete_completo", "Completo", "Filete completo (tritangente)", "Clique na face do meio e nas duas laterais: vira meia-cana.", Cmd(C::FilletFull)),
                 it("arestas_todas", "Filete total", "Filete em todas as arestas", "Arredonda todas as arestas do corpo.", Cmd(C::FilletAll)),
             ]),
