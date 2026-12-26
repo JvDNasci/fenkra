@@ -111,6 +111,22 @@ fn tubo_dobrado_ui(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut StructMemb
         ui.add(te).on_hover_text(tr("Número, parâmetro ou expressão, em mm."));
         ui.label(RichText::new("mm").weak());
     });
+    // B127: limites da ferramenta da pessoa, só para aviso
+    for (nome, dica, valor) in [
+        ("Raio mínimo da ferramenta", "Menor raio de centro que a sua dobradeira faz, em mm. Dobra com raio menor ganha aviso. Vazio não avisa.", &mut b.min_radius),
+        ("Trecho reto mínimo", "Menor trecho reto que a sua dobradeira consegue prender entre dobras e nas pontas, em mm. Trecho menor ganha aviso. Vazio não avisa.", &mut b.min_straight),
+    ] {
+        ui.horizontal(|ui| {
+            ui.add_sized([118., 18.], egui::Label::new(tr(nome)));
+            let ruim = !valor.trim().is_empty() && fenkra_core::expr::eval_str(valor, vars).is_err();
+            let mut te = egui::TextEdit::singleline(valor).desired_width(90.).hint_text(tr("sem aviso"));
+            if ruim {
+                te = te.text_color(crate::theme::st_err());
+            }
+            ui.add(te).on_hover_text(tr(dica));
+            ui.label(RichText::new("mm").weak());
+        });
+    }
     // várias guias: uma cadeia (tubo só) ou separadas
     if m.paths.len() > 1 {
         let atual = doc.dados_campo(me, "caminhos").cloned().unwrap_or_else(|| DadosCampo::novo(me, "caminhos"));

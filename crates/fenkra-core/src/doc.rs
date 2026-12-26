@@ -2308,6 +2308,12 @@ pub struct TubeBend {
     /// gomos do tubo redondo no corte simples (1 = uma esquadria)
     #[serde(default)]
     pub segments: String,
+    /// B127: menor raio de centro que a ferramenta da pessoa faz, em mm (vazio = sem aviso)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub min_radius: String,
+    /// B127: menor trecho reto que a máquina consegue prender, em mm (vazio = sem aviso)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub min_straight: String,
 }
 
 /// Regra de dobra de tubo cadastrável (B330). Todos os números são do usuário: o programa não traz
@@ -3839,8 +3845,8 @@ impl FeatureKind {
                 for e in m.dims.iter_mut().chain([&mut m.angle, &mut m.off_x, &mut m.off_y, &mut m.ext1, &mut m.ext2, &mut m.gap]) {
                     exprs(e)
                 }
-                for b in m.joints.iter_mut().filter_map(|j| j.bend.as_mut()) {
-                    for e in [&mut b.radius, &mut b.k, &mut b.springback, &mut b.cuts, &mut b.root_gap, &mut b.segments] {
+                for b in m.joints.iter_mut().filter_map(|j| j.bend.as_mut()).chain(m.tube_bend.as_mut()) {
+                    for e in [&mut b.radius, &mut b.k, &mut b.springback, &mut b.cuts, &mut b.root_gap, &mut b.bend_gap, &mut b.segments, &mut b.min_radius, &mut b.min_straight] {
                         exprs(e)
                     }
                 }
