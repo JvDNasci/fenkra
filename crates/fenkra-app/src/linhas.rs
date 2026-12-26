@@ -86,6 +86,9 @@ struct U {
     tex_scale: array<vec4<f32>, 2>,
     qual: vec4<f32>,
     secao: vec4<f32>,
+    secao2: vec4<f32>,
+    secao3: vec4<f32>,
+    secao_modo: vec4<f32>,
 };
 struct Par { p: vec4<f32>, cor: vec4<f32> };
 struct K { base: vec4<f32>, par: array<Par, 3>, realce: vec4<f32> };
@@ -102,6 +105,18 @@ struct Out {
     // largura, opacidade, tracejado, ponta redonda
     @location(3) @interpolate(flat) t: vec4<f32>,
 };
+
+// o mesmo teste do sombreador das faces, em `render.rs`
+fn cortado(p: vec3<f32>) -> bool {
+    if (p.x > 1e8 || dot(u.secao.xyz, u.secao.xyz) < 0.5) { return false; }
+    let a = dot(u.secao.xyz, p) > u.secao.w;
+    let ha2 = dot(u.secao2.xyz, u.secao2.xyz) > 0.5;
+    let ha3 = dot(u.secao3.xyz, u.secao3.xyz) > 0.5;
+    let b = dot(u.secao2.xyz, p) > u.secao2.w;
+    let c = dot(u.secao3.xyz, p) > u.secao3.w;
+    if (u.secao_modo.x > 0.5) { return a && (b || !ha2) && (c || !ha3); }
+    return a || (ha2 && b) || (ha3 && c);
+}
 
 const NADA: vec4<f32> = vec4<f32>(0.0, 0.0, -2.0, 1.0);
 
@@ -148,12 +163,12 @@ fn fita(vi: u32, a: vec3<f32>, b: vec3<f32>, col: vec4<f32>) -> Out {
     o.d = vec3<f32>(s * meia, e * len + (e * 2.0 - 1.0) * folga, len);
     o.t = vec4<f32>(largura, p.p.y, p.p.w, redonda);
     o.wp = select(a, b, e > 0.5);
-    if (inteira) { o.wp = -u.secao.xyz * 1e9; }
+    if (inteira) { o.wp = vec3<f32>(1e9); }
     return o;
 }
 
 @fragment fn fs_fita(i: Out) -> @location(0) vec4<f32> {
-    if (dot(u.secao.xyz, u.secao.xyz) > 0.5 && dot(u.secao.xyz, i.wp) > u.secao.w) { discard; }
+    if (cortado(i.wp)) { discard; }
     let meia = i.t.x * 0.5;
     var cobre: f32;
     if (i.t.w > 0.5) {

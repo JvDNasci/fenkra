@@ -56,4 +56,13 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("O tema troca junto com o sistema. Clique numa miniatura clara e numa escura para escolher os dois.", "The theme changes with the system. Click a light and a dark thumbnail to choose both."),
     ("No claro", "In light"),
     ("No escuro", "In dark"),
+    // planos a mais no corte 3D
+    ("Edita este plano. A seta dele fica mais forte no 3D.", "Edits this plane. Its arrow is stronger in 3D."),
+    ("Mais um plano", "Add a plane"),
+    ("Corta também por outro plano, até três.", "Also cuts with another plane, up to three."),
+    ("Tirar este", "Remove this one"),
+    ("Quarto de corte", "Quarter section"),
+    ("Dois planos em pé pelo meio: tira só o canto virado para você.", "Two upright planes through the middle: removes only the corner facing you."),
+    ("Só o canto entre os planos", "Only the corner between planes"),
+    ("Tira apenas o que todos os planos cortam. Desligado, cada plano tira o seu lado.", "Removes only what all planes cut. Off, each plane removes its own side."),
 ];

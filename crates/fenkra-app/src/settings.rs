@@ -1038,6 +1038,8 @@ impl Settings {
             sem_fundo: false,
             realista: self.graficos.iluminacao_realista,
             secao: None,
+            mais_secoes: [None; 2],
+            secao_quarto: false,
             mapa: None,
             efeitos: crate::render_efeitos::demo(self.graficos.efeitos),
             cena: Default::default(),

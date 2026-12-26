@@ -169,6 +169,7 @@ mod corte3d_ui;
 mod repetir;
 mod medir;
 mod medida_rapida;
+mod corte3d_planos;
 mod tema_sistema;
 mod copiar_vista;
 mod selecionar_outro;

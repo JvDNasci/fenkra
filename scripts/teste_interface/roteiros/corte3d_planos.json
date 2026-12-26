@@ -1,0 +1,10 @@
+{
+  "descricao": "Corte 3D com mais planos. Shift+X, Quarto de corte: some só o canto da frente e as duas faces têm hachura que termina na quina comum, sem linha solta fora dela. Arrastar cada seta: a outra não se move e o painel passa ao plano arrastado. Desmarcar Só o canto: sobra o pedaço oposto. Mais um plano, Tirar este. Medir entre as duas faces. Guardar ponto de vista, desligar e voltar pela lista: os planos voltam. Peça que não corta fica inteira, com as arestas.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "corte3d_planos",
+      "esperar": 6
+    }
+  ]
+}
