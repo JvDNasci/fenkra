@@ -203,6 +203,7 @@ mod compositos_ui;
 mod textos_compositos;
 mod textos_escoamento;
 mod simulacao_ui;
+mod simulacao_avancada;
 mod simulacao_confere;
 mod simulacao_relatorio;
 mod simulacao_sondas;
