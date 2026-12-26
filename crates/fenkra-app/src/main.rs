@@ -55,6 +55,7 @@ mod rosca_ui;
 mod furo_painel;
 mod textos_furo_rosca;
 mod textos_o1_solidos;
+mod textos_l3_filete;
 mod regioes_ui;
 mod furo_etapas;
 mod texto_ui;

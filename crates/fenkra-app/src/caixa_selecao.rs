@@ -265,14 +265,21 @@ pub fn publicar_realce(ctx: &egui::Context, pontos: Vec<[f64; 3]>) {
     ctx.data_mut(|d| d.insert_temp(chave_realce(), (passo, pontos)));
 }
 
+fn chave_problema() -> egui::Id {
+    egui::Id::new("realce_problema")
+}
+
+/// B500: arestas que impedem o comando aberto. Lista à parte: a da caixa é regravada pelo painel.
+pub fn publicar_problema(ctx: &egui::Context, pontos: Vec<[f64; 3]>) {
+    let passo = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(chave_problema(), (passo, pontos)));
+}
+
 /// Desenha, por cima da viewport, as arestas marcadas na caixa (só enquanto a caixa está aberta).
 pub fn desenhar_realce(ctx: &egui::Context, painter: &egui::Painter, r: &fenkra_solidos::RecomputeResult, cam: &crate::render::Camera, rect: egui::Rect) {
     let passo = ctx.cumulative_pass_nr();
-    let Some((p, pontos)) = ctx.data(|d| d.get_temp::<(u64, Vec<[f64; 3]>)>(chave_realce())) else { return };
-    if passo.saturating_sub(p) > 2 {
-        return;
-    }
-    for q in pontos {
+    let listas = [chave_realce(), chave_problema()].into_iter().filter_map(|c| ctx.data(|d| d.get_temp::<(u64, Vec<[f64; 3]>)>(c)));
+    for q in listas.filter(|(p, _)| passo.saturating_sub(*p) <= 2).flat_map(|(_, pontos)| pontos) {
         for (bi, b) in r.bodies.iter().enumerate() {
             let m = &b.mesh;
             let d = |v: &[f32]| (0..3).map(|k| (v[k] as f64 - q[k]).powi(2)).sum::<f64>().sqrt();

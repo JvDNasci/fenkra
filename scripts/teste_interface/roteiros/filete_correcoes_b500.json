@@ -1,0 +1,10 @@
+{
+  "descricao": "B500/B494: abrir com FENKRA_DEMO_PREVIA=falha_aresta. Concluir falha, a aresta da lâmina acende, o botão de tirar a aresta destacada muda a lista e o segundo Concluir fecha. Repetir com falha_faces (botão Trocar a ordem das faces). Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {"acao": "mover", "x": 700, "y": 500, "esperar": 2, "nome": "painel_aberto"},
+    {"acao": "tecla", "tecla": "enter", "nome": "falhou_com_aresta_acesa"},
+    {"acao": "clicar", "x": 160, "y": 190, "nome": "correcao_aplicada_painel_aberto"},
+    {"acao": "tecla", "tecla": "enter", "nome": "concluido_sem_nada_aceso"},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "desfeito"}
+  ]
+}

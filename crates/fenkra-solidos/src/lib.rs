@@ -15,6 +15,9 @@ pub mod sentido_corte;
 pub mod regioes_esboco;
 pub mod texto_perfil;
 mod filete_manter;
+pub mod filete_falha;
+pub mod copias;
+pub mod corte_secoes;
 pub mod verificar;
 pub mod forma_brep;
 pub mod forma_cache;
@@ -413,6 +416,10 @@ fn remap(owners: &[Id], out: &[i32], fid: Id) -> Vec<Id> {
 fn remap_roles(roles: &[i32], out: &[i32]) -> Vec<i32> {
     out.iter().map(|t| if *t >= 0 { roles.get(*t as usize).copied().unwrap_or(-1) } else { -1 }).collect()
 }
+
+/// Uma operação que o comando fez no corpo: a ferramenta, o que ela faz e o papel de cada face dela
+/// (vazio quando desconhecido).
+pub(crate) type Passo = (Shape, BoolOp, Vec<i32>);
 
 /// Dono e papel das faces do resultado de uma operação que propaga etiquetas.
 fn remap_body(s: Shape, owners: &[Id], roles: &[i32], out: &[i32], fid: Id) -> Body {
@@ -1009,7 +1016,7 @@ struct Ctx<'a> {
     /// dobrado e o planificado
     sheet_maps: Vec<SheetMap>,
     /// todas as operações de cada comando, em ordem (o padrão repete soma e corte do estampo)
-    steps: HashMap<Id, Vec<(Shape, BoolOp)>>,
+    steps: HashMap<Id, Vec<Passo>>,
     /// a próxima aba sai com as pontas em meia-esquadria
     miter_next: bool,
     /// contorno de cada recorte de chapa nos dois estados (dobrado e planificado)
@@ -1177,7 +1184,7 @@ struct FeatEntry {
     conformacoes: Vec<(Id, chapa_hidro::Analise)>,
     relatorios_forma: Vec<(Id, forma_brep::RelatorioForma)>,
     formas_resolvidas: Vec<forma_vinculo::FormaResolvida>,
-    steps: Vec<(Shape, BoolOp)>,
+    steps: Vec<Passo>,
 }
 
 /// Cache entre cálculos, por dependência: editar um comando refaz só ele e quem lê o que ele
@@ -5317,7 +5324,7 @@ impl Ctx<'_> {
             _ => tool.clone(),
         };
         self.tools.insert(fid, (kept, op));
-        self.steps.entry(fid).or_default().push((tool.clone(), op));
+        self.steps.entry(fid).or_default().push((tool.clone(), op, tool_roles.clone().unwrap_or_default()));
         let next = match (self.body_owned(target), op) {
             (None, BoolOp::Add) => {
                 let n = tool.face_count() as usize;
@@ -5401,30 +5408,43 @@ impl Ctx<'_> {
     }
 
     /// Repete as ferramentas dos comandos `sources` (ou o corpo inteiro) pelas transformações.
-    fn replicate(&mut self, f: &Feature, sources: &[Id], xs: &[Xform]) -> Result<(), String> {
-        let k = |e: KernelError| e.0;
-        if sources.is_empty() {
-            let b = self.body(f.target).ok_or("não há corpo para repetir")?.clone();
-            let mut acc = Shape::empty();
-            for x in xs {
-                let c = b.transformed(*x).map_err(k)?;
+    /// `chaves` é a posição de cada transformação no padrão, que dá nome às faces copiadas.
+    fn replicate(&mut self, f: &Feature, sources: &[Id], xs: &[Xform], chaves: &[(u32, u32)]) -> Result<(), String> {
+        // cópias de uma forma, com o papel de cada face: `nome(cópia, face da forma)`
+        let copiar = |forma: &Shape, nome: &dyn Fn(Option<i32>, usize) -> i32| -> Result<(Shape, Vec<i32>), String> {
+            let etiquetas: Vec<i32> = (0..forma.face_count() as i32).collect();
+            let (mut acc, mut papeis) = (Shape::empty(), vec![]);
+            for (x, chave) in xs.iter().zip(chaves) {
+                let (c, de) = forma.transformed_tagged(*x, &etiquetas).map_err(|e| e.0)?;
+                let n = copias::numero(*chave);
+                papeis.extend(de.iter().map(|t| usize::try_from(*t).map_or(-1, |t| nome(n, t))));
                 acc = if acc.is_null() { c } else { acc.compound(&c) };
             }
-            return self.apply(f.target, acc, BoolOp::Add, f.id);
+            Ok((acc, papeis))
+        };
+        if sources.is_empty() {
+            let (b, donos, papeis) = self.body_owned(f.target).ok_or("não há corpo para repetir")?;
+            let (acc, novos) = copiar(b, &|n, t| match (donos.get(t), papeis.get(t)) {
+                (Some(d), Some(p)) => copias::papel(n, None, 0, *d, *p),
+                _ => -1,
+            })?;
+            return self.apply_roles(f.target, acc, BoolOp::Add, f.id, Some(novos));
         }
-        for src in sources {
+        for (fonte, src) in sources.iter().enumerate() {
             // todas as operações do comando, na ordem (estampo: soma e depois corte)
-            let ops: Vec<(Shape, BoolOp)> = match self.steps.get(src) {
+            let ops: Vec<Passo> = match self.steps.get(src) {
                 Some(v) if v.len() > 1 => v.clone(),
-                _ => vec![self.tools.get(src).cloned().ok_or_else(|| format!("'{}' não gera forma para repetir (ou vem depois)", self.doc.name_of(*src)))?],
-            };
-            for (tool, op) in ops {
-                let mut acc = Shape::empty();
-                for x in xs {
-                    let c = tool.transformed(*x).map_err(k)?;
-                    acc = if acc.is_null() { c } else { acc.compound(&c) };
+                passos => {
+                    let (forma, op) = self.tools.get(src).cloned().ok_or_else(|| format!("'{}' não gera forma para repetir (ou vem depois)", self.doc.name_of(*src)))?;
+                    let papeis = passos.and_then(|v| v.first()).map(|p| p.2.clone()).unwrap_or_default();
+                    vec![(forma, op, papeis)]
                 }
-                self.apply(f.target, acc, op, f.id)?;
+            };
+            for (etapa, (tool, op, papeis)) in ops.into_iter().enumerate() {
+                // lista de papéis que não bate com as faces é de outra forma: melhor sem nome
+                let papeis = if papeis.len() == tool.face_count() as usize { papeis } else { vec![] };
+                let (acc, novos) = copiar(&tool, &|n, t| papeis.get(t).map_or(-1, |p| copias::papel(n, Some(fonte), etapa, *src, *p)))?;
+                self.apply_roles(f.target, acc, op, f.id, Some(novos))?;
             }
         }
         Ok(())
@@ -5981,26 +6001,37 @@ impl Ctx<'_> {
                 let pontas = [intensidade(&l.inicio)?, intensidade(&l.fim)?];
                 let faces: Vec<Shape> = secoes.iter().map(|(frame, lacos)| Shape::face(frame, std::slice::from_ref(lacos))).collect::<Result<_, _>>().map_err(k)?;
                 let (primeira, ultima) = (faces.first().cloned(), faces.last().cloned());
-                let tool = if n >= 2 && pontas.iter().any(|f| *f > 1e-9) {
+                let tool: Result<Shape, String> = if n >= 2 && pontas.iter().any(|f| *f > 1e-9) {
                     // B513: condição Normal com derivada presa nas pontas. Antes uma cópia da seção,
                     // afastada na normal, entrava como seção a mais; o kernel só passa pelas seções, sem
                     // controlar a derivada, e a superfície estufava para fora e saía inclinada (5° com
                     // intensidade 1, 16° com 3), deixando quina onde o loft devia encostar liso.
-                    self.loft_normal(&secoes, pontas).map_err(|e| format!("loft com ponta normal: {e}"))?
+                    self.loft_normal(&secoes, pontas).map_err(|e| format!("loft com ponta normal: {e}"))
                 } else {
                     let mut comp = Shape::empty();
-                    for face in faces {
-                        comp = if comp.is_null() { face } else { comp.compound(&face) };
+                    for face in &faces {
+                        comp = if comp.is_null() { face.clone() } else { comp.compound(face) };
                     }
-                    comp.loft(l.ruled, l.closed, !l.torcao.iter().any(|t| *t != 0)).map_err(k)?
+                    comp.loft(l.ruled, l.closed, !l.torcao.iter().any(|t| *t != 0)).map_err(k)
                 };
                 // B15: tampa inicial na primeira seção, final na última, laterais pelas arestas da primeira
-                let papeis = match (&primeira, &ultima) {
-                    (Some(a), Some(b)) if !l.closed => papeis::por_perfil(&tool, a, papeis::Fim::Perfil(b)).filter(|r| r.len() == tool.face_count() as usize),
+                let papeis = |tool: &Shape| match (&primeira, &ultima) {
+                    (Some(a), Some(b)) if !l.closed => papeis::por_perfil(tool, a, papeis::Fim::Perfil(b)).filter(|r| r.len() == tool.face_count() as usize),
                     _ => None,
                 };
-                self.apply_roles(f.target, tool, l.op, f.id, papeis)?;
-                Ok((!dropped.is_empty()).then(|| format!("contornos descartados: {}", dropped.join("; "))))
+                let mut avisos: Vec<String> = vec![];
+                if !dropped.is_empty() {
+                    avisos.push(format!("contornos descartados: {}", dropped.join("; ")));
+                }
+                if l.op == BoolOp::Cut {
+                    // corte que não tira nada: diz a causa e tenta outro caminho (ver `corte_secoes.rs`)
+                    avisos.extend(self.corta_loft(f, l, tool, &faces, &papeis)?);
+                } else {
+                    let tool = tool?;
+                    let p = papeis(&tool);
+                    self.apply_roles(f.target, tool, l.op, f.id, p)?;
+                }
+                Ok((!avisos.is_empty()).then(|| avisos.join("; ")))
             }
             FeatureKind::Primitive(pr) => {
                 let fr = self.plane(&pr.plane, 0)?;
@@ -6092,16 +6123,17 @@ impl Ctx<'_> {
                     return Ok(Some("padrão com uma só instância".into()));
                 }
                 // B91: instâncias puladas saem da lista; posição que não existe mais é avisada
+                let chaves: Vec<(u32, u32)> = keys.iter().copied().filter(|k| !pt.skip.contains(k)).collect();
                 let (xs, aviso) = padrao::sem_puladas(xs, &keys, &pt.skip);
                 if xs.is_empty() {
                     return Ok(Some("todas as instâncias do padrão estão puladas".into()));
                 }
-                self.replicate(f, &pt.sources, &xs)?;
+                self.replicate(f, &pt.sources, &xs, &chaves)?;
                 Ok(aviso)
             }
             FeatureKind::Mirror(m) => {
                 let pl = self.plane(&m.plane, 0)?;
-                self.replicate(f, &m.sources, &[Xform::Mirror(pl.origin, pl.normal)])?;
+                self.replicate(f, &m.sources, &[Xform::Mirror(pl.origin, pl.normal)], &[(0, 0)])?;
                 Ok(None)
             }
             FeatureKind::SmWall(w) => {
@@ -7757,7 +7789,15 @@ impl Ctx<'_> {
                     EdgeMode::FaceFace(a, c) => {
                         let p = self.resolve_faces(quem, f, b, owners, roles, &[*a, *c], &o.extra.face_keys)?;
                         let (a, c) = (&p[0], &p[1]);
-                        let (s, out) = b.face_face_fillet_tagged(*a, *c, v, &tags).map_err(k)?;
+                        let (s, out) = match b.face_face_fillet_tagged(*a, *c, v, &tags) {
+                            Ok(x) => x,
+                            Err(e) if e.0.contains("não se encontram") => return Err(e.0),
+                            // B500: o maior raio que o kernel aceita entre estas faces
+                            Err(e) => {
+                                let fits = arestas::max_that_fits(v, |x| b.face_face_fillet_tagged(*a, *c, x, &tags).is_ok());
+                                return Err(self.explain_edge_failure(b, None, false, v, fits, &e.0));
+                            }
+                        };
                         let body = remap_body(s, owners, roles, &out, f.id);
                         self.bodies.insert(f.target, body);
                         return Ok(None);
@@ -7765,18 +7805,32 @@ impl Ctx<'_> {
                     EdgeMode::FullRound { mid, a, b: c } => {
                         let p = self.resolve_faces(quem, f, b, owners, roles, &[*mid, *a, *c], &o.extra.face_keys)?;
                         let (mid, a, c) = (&p[0], &p[1], &p[2]);
-                        let (fa, fc) = (b.face_props(*a).map_err(k)?, b.face_props(*c).map_err(k)?);
-                        if fa.kind != 0 || fc.kind != 0 {
-                            return Err("o filete completo precisa de duas faces laterais planas".into());
-                        }
                         // B494: ordem errada (lateral no lugar do meio) dava um raio sem sentido
                         let topo = b.topology().map_err(k)?;
                         let face = |p: [f64; 3]| b.face_index(p, f64::MAX).map_err(k);
-                        let (im, ia, ic) = (face(*mid)?, face(*a)?, face(*c)?);
-                        let encosta = |x: Option<usize>| matches!((im, x), (Some(m), Some(x)) if m != x && topo.edge_faces.iter().any(|f| (f[0] as usize == m && f[1] as usize == x) || (f[1] as usize == m && f[0] as usize == x)));
-                        if ia == ic || !encosta(ia) || !encosta(ic) || geo3d::dot(fa.dir, fc.dir).abs() < 0.999 {
-                            return Err("o filete completo pede três faces nesta ordem: a do meio (a que some) e depois as duas laterais paralelas que encostam nela".into());
+                        let props = |p: [f64; 3]| b.face_props(p).map_err(k);
+                        let serve = |mid: [f64; 3], a: [f64; 3], c: [f64; 3]| -> Result<bool, String> {
+                            let (fa, fc) = (props(a)?, props(c)?);
+                            let (im, ia, ic) = (face(mid)?, face(a)?, face(c)?);
+                            let encosta = |x: Option<usize>| matches!((im, x), (Some(m), Some(x)) if m != x && topo.edge_faces.iter().any(|f| (f[0] as usize == m && f[1] as usize == x) || (f[1] as usize == m && f[0] as usize == x)));
+                            Ok(fa.kind == 0 && fc.kind == 0 && ia != ic && encosta(ia) && encosta(ic) && geo3d::dot(fa.dir, fc.dir).abs() >= 0.999)
+                        };
+                        if !serve(*mid, *a, *c)? {
+                            let (fa, fc) = (props(*a)?, props(*c)?);
+                            // B500: outra das três no meio resolve?
+                            let meio = if serve(*a, *mid, *c).unwrap_or(false) {
+                                filete_falha::dizer_meio(1)
+                            } else if serve(*c, *a, *mid).unwrap_or(false) {
+                                filete_falha::dizer_meio(2)
+                            } else {
+                                String::new()
+                            };
+                            if meio.is_empty() && (fa.kind != 0 || fc.kind != 0) {
+                                return Err("o filete completo precisa de duas faces laterais planas".into());
+                            }
+                            return Err(format!("o filete completo pede três faces nesta ordem: a do meio (a que some) e depois as duas laterais paralelas que encostam nela{meio}"));
                         }
+                        let (fa, fc) = (props(*a)?, props(*c)?);
                         let width = geo3d::dot(geo3d::sub(fa.origin, fc.origin), fa.dir).abs();
                         let (s, out) = b.full_round_tagged(*mid, *a, *c, width, &tags).map_err(k)?;
                         let body = remap_body(s, owners, roles, &out, f.id);
@@ -7871,7 +7925,19 @@ impl Ctx<'_> {
                         // a medida de apoio acompanha a tentada (menos o ângulo, que não escala)
                         let scales = matches!(mode_code, Some(0 | 1 | 3));
                         let fits = arestas::max_that_fits(v, |x| run(x, if scales { v2 * x / v } else { v2 }).is_ok());
-                        return Err(self.explain_edge_failure(b, picked.as_deref(), chamfer, v.max(if scales { v2 } else { 0. }), fits, &e.0));
+                        let mut msg = self.explain_edge_failure(b, picked.as_deref(), chamfer, v.max(if scales { v2 } else { 0. }), fits, &e.0);
+                        // B500: saídas conferidas no kernel, que a janela do comando oferece como botão
+                        if let (Some(mids), EdgeMode::Constant, None) = (&picked, &o.mode, &partial) {
+                            if !chamfer && !o.extra.manter && matches!(filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id), Ok(Some(c)) if c.0.is_valid()) {
+                                msg += filete_falha::dizer_manter();
+                            }
+                            // a posição só vale na lista da pessoa, sem as que as regras somaram
+                            if o.extra.regras.is_empty() && matches!(&o.edges, EdgeSel::Edges(m) if m.len() == mids.len()) {
+                                let cabe = |q: &[usize]| b.edges_tagged(v, &q.iter().map(|i| mids[*i]).collect::<Vec<_>>(), tol, chamfer, &tags).is_ok();
+                                msg += &filete_falha::dizer_culpadas(&filete_falha::culpadas(mids.len(), cabe));
+                            }
+                        }
+                        return Err(msg);
                     }
                 };
                 let (mut s, mut own, mut role) = remap_body(s, owners, roles, &out, f.id);
