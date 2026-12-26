@@ -31,7 +31,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Altura da partição", "Parting height"),
     ("Medida da origem da peça, ao longo da direção.", "Measured from the part origin, along the direction."),
     ("A altura sai da silhueta da peça. Quando o contorno não é plano, o comando pede a altura.", "The height comes from the part silhouette. When the outline is not planar, the command asks for the height."),
-    ("Contração do material", "Material shrinkage"),
     ("Quanto o plástico encolhe ao esfriar. Use o valor da ficha do material: ele muda com o tipo e o reforço.", "How much the plastic shrinks as it cools. Use the value from the material data sheet: it changes with grade and reinforcement."),
     ("Margem em volta", "Margin around"),
     ("Bloco da cavidade", "Cavity block"),

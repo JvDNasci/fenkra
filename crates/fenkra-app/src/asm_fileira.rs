@@ -467,7 +467,8 @@ fn prendedor(ui: &mut egui::Ui, e: &Estado) -> bool {
     let texto = format!("{} · {}", fam.map_or(f.familia.as_str(), |x| x.norma.as_str()), f.tamanho);
     let mut abrir = false;
     linha(ui, "Prendedor", "Trocar o tipo mantém as posições e refaz furo, comprimento e lista de peças.", |ui| {
-        ui.add(egui::Label::new(texto).truncate());
+        // nome de norma é comprido: quebra em linhas em vez de ser cortado
+        ui.add(egui::Label::new(texto.as_str()).wrap()).on_hover_text(texto.as_str());
     });
     ui.add_enabled_ui(e.id.is_some(), |ui| {
         abrir = ui.button(tr("Assistente de prendedores…")).on_hover_text(tr("Tabela com cada ponto: troque família, tamanho, comprimento e pilha.")).clicked();

@@ -179,6 +179,11 @@ fn desenhar(ui: &mut egui::Ui, v: &mut Vista, plana: &Planificada, sim: &Simulac
     if d.maquina.sugestao {
         ui.label(RichText::new(tr("Dobradeira de exemplo, sem fonte: confira as medidas da sua.")).small().color(crate::theme::st_warn()));
     }
+    // a demonstração pede "o último": o último passo que a máquina consegue montar, para a vista aparecer
+    if v.passo == usize::MAX {
+        v.passo = d.passos.iter().rposition(|p| p.is_ok()).unwrap_or(n - 1);
+        v.suja = true;
+    }
     let (passo, abertura) = (v.passo.min(n - 1), v.abertura);
     let mut novo = (passo, abertura);
     ui.horizontal(|ui| {
@@ -213,7 +218,7 @@ fn desenhar(ui: &mut egui::Ui, v: &mut Vista, plana: &Planificada, sim: &Simulac
         }
         ui.ctx().request_repaint();
     }
-    // `usize::MAX` da captura também cai aqui e vira o último passo
+    // mudou o passo ou a abertura: a cena é refeita
     if novo != (v.passo, v.abertura) {
         (v.passo, v.abertura) = novo;
         v.suja = true;

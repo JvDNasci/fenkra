@@ -219,7 +219,7 @@ pub fn janela(ctx: &egui::Context, doc: &Document) {
         return;
     }
     let mut aberta = true;
-    crate::paineis::encaixado(ctx, "chapa_fab", tr("Fabricação da chapa"), &mut aberta, 520., |ui| {
+    crate::paineis::encaixado(ctx, "chapa_fab", tr("Fabricação da chapa"), &mut aberta, 500., |ui| {
         ui.horizontal(|ui| {
             ui.selectable_value(&mut e.aba, 0, tr("Nesting")).on_hover_text(tr("Dispõe as planificadas em chapas comerciais, minimizando a sobra, e grava um DXF por chapa."));
             ui.selectable_value(&mut e.aba, 1, tr("Sequência de dobra")).on_hover_text(tr("Simula a ordem das dobras com o seu punção e a sua matriz: colisão da aba, aba mínima e retorno elástico."));
@@ -385,6 +385,13 @@ fn preenche(p: &[egui::Pos2], cor: egui::Color32) -> egui::Mesh {
 
 fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
     ui.label(RichText::new(tr("Punção, matriz, máquina e material são os seus: digite, ou traga da biblioteca de máquinas e ferramentas. Fórmulas podem citar espessura (ex.: 8*espessura).")).small().weak());
+    // no alto, para "Ver na máquina" não ficar abaixo da dobra do painel
+    if let (Some(p), Some(s)) = (&e.plana, &e.sim) {
+        match ferramental(e, p.espessura) {
+            Ok((f, _)) => crate::chapa_dobra_vista::secao(ui, p, s, &f),
+            Err(er) => drop(ui.label(RichText::new(er).small().color(crate::theme::st_warn()))),
+        }
+    }
     crate::editor::section(ui, "Punções");
     egui::Grid::new("fab_punc").num_columns(5).show(ui, |ui| {
         for h in ["Nome", "Ângulo", "Raio da ponta", "Altura", "Largura do corpo"] {
@@ -392,8 +399,9 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
         }
         ui.end_row();
         for l in e.puncoes.iter_mut() {
-            for c in l.iter_mut() {
-                ui.add(egui::TextEdit::singleline(c).desired_width(70.));
+            // tamanho imposto: na grade, a largura pedida encolhe até a do cabeçalho e corta o nome
+            for (i, c) in l.iter_mut().enumerate() {
+                ui.add_sized([if i == 0 { 130. } else { 56. }, 20.], egui::TextEdit::singleline(c));
             }
             ui.end_row();
         }
@@ -415,8 +423,13 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
         }
         ui.end_row();
         for l in e.matrizes.iter_mut() {
-            for c in l.iter_mut() {
-                ui.add(egui::TextEdit::singleline(c).desired_width(70.));
+            for (i, c) in l.iter_mut().enumerate() {
+                let w = match i {
+                    0 => 130.,
+                    1 => 90.,
+                    _ => 56.,
+                };
+                ui.add_sized([w, 20.], egui::TextEdit::singleline(c));
             }
             ui.end_row();
         }
@@ -485,12 +498,6 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
     if let Some(n) = sobe {
         e.sequencia.swap(n, n - 1);
         simular(e);
-    }
-    if let (Some(p), Some(s)) = (&e.plana, &e.sim) {
-        match ferramental(e, p.espessura) {
-            Ok((f, _)) => crate::chapa_dobra_vista::secao(ui, p, s, &f),
-            Err(er) => drop(ui.label(RichText::new(er).small().color(crate::theme::st_warn()))),
-        }
     }
 }
 

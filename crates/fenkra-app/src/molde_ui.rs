@@ -56,7 +56,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, m: &mut Molde, vars: &Vars) {
         nota(ui, "A altura sai da silhueta da peça. Quando o contorno não é plano, o comando pede a altura.");
     }
     section(ui, "Material");
-    expr(ui, "Contração do material", &mut m.contracao, vars, "%");
+    expr(ui, "Contração", &mut m.contracao, vars, "%");
     nota(ui, "Quanto o plástico encolhe ao esfriar. Use o valor da ficha do material: ele muda com o tipo e o reforço.");
     section(ui, "Bloco");
     expr(ui, "Margem em volta", &mut m.margem, vars, "mm");
