@@ -13,3 +13,5 @@ serde.workspace = true
 serde_json.workspace = true
 blake3 = "1"
 getrandom = "0.3"
+argon2 = "0.6.0"
+rustls = { version = "0.23.49", default-features = false, features = ["ring", "std", "tls12", "logging"] }
