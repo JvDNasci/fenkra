@@ -259,38 +259,49 @@ fn filete_aberto_mostra_uma_so_faixa_de_instrucao() {
     assert!(faixas[0].starts_with("1 aresta escolhida"), "{faixas:?}");
 }
 
-/// O defeito como era: sem a correção, a cena montada no quadro do clique ainda acende o chanfro.
+/// Meio da linha do recurso na árvore, no último quadro.
+fn linha_na_arvore(c: &Cena, id: Id) -> egui::Pos2 {
+    let widget = crate::teclado::linhas_da_arvore(&c.ctx).into_iter().find(|l| l.0 == id).expect("linha na árvore").1;
+    c.ctx.read_response(widget).expect("linha desenhada").rect.center()
+}
+
+/// O defeito como era: ao fechar o comando, a árvore reaparece no lugar do painel e a linha do chanfro nasce sob
+/// o mouse parado, que a acende como se a pessoa a tivesse apontado. O mouse fica em cima dessa linha, e não no
+/// Concluir: no quadro do clique o botão pode estar longe de qualquer linha, e aí o defeito não aparece.
 #[test]
 fn sem_a_correcao_o_chanfro_ficava_aceso_depois_de_concluir() {
     if !fenkra_kernel::AVAILABLE {
         return;
     }
     let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
-    let mut c = Cena::nova();
-    let id = abrir(&mut c, "chanfro");
-    let p = botao(&mut c, "Concluir");
-    // com o resultado inteiro já pronto (B487) o clique fecha no mesmo quadro, o caminho do defeito;
-    // esperando o cálculo (B568) o fecho vem no começo do quadro e o conjunto já nasce certo
-    let pronto = c.app.open.doc.clone();
-    c.app.session.as_mut().expect("aberto").inteiro = Some(pronto);
-    SEM_CORRECAO_B608.store(true, std::sync::atomic::Ordering::Relaxed);
-    c.passo(vec![egui::Event::PointerMoved(p)]);
-    for pressed in [true, false] {
-        c.passo(vec![egui::Event::PointerButton { pos: p, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }]);
-    }
-    // B568: fecha quando o cálculo inteiro volta; a árvore acende nos quadros seguintes
-    let mut preso = false;
-    for _ in 0..500 {
-        c.passo(vec![]);
-        preso |= c.app.ultimos_realces.contains(&id) && c.app.session.is_none();
-        if preso {
-            break;
+    let conclui = |mouse: Option<egui::Pos2>, sem_correcao: bool| {
+        let mut c = Cena::nova();
+        let id = abrir(&mut c, "chanfro");
+        if let Some(p) = mouse {
+            c.passo(vec![egui::Event::PointerMoved(p)]);
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    SEM_CORRECAO_B608.store(false, std::sync::atomic::Ordering::Relaxed);
-    assert!(c.app.session.is_none(), "concluiu");
-    assert!(preso, "o defeito relatado: {:?}", c.app.ultimos_realces);
+        SEM_CORRECAO_B608.store(sem_correcao, std::sync::atomic::Ordering::Relaxed);
+        c.passo(tecla(egui::Key::Enter, Default::default()));
+        esperar(&mut c);
+        for _ in 0..3 {
+            c.passo(vec![]);
+        }
+        SEM_CORRECAO_B608.store(false, std::sync::atomic::Ordering::Relaxed);
+        assert!(c.app.session.is_none(), "concluiu");
+        (c, id)
+    };
+    let (c, id) = conclui(None, false);
+    let p = linha_na_arvore(&c, id);
+
+    let (c, id) = conclui(Some(p), true);
+    assert!(c.app.ultimos_realces.contains(&id), "o defeito relatado: {:?}", c.app.ultimos_realces);
+
+    let (mut c, id) = conclui(Some(p), false);
+    sem_realce(&c, id, "mouse parado sobre a linha");
+    // a linha está mesmo ali: quando a pessoa mexe o mouse sobre ela, a peça acende
+    c.passo(vec![egui::Event::PointerMoved(p + egui::vec2(10., 0.))]);
+    c.passo(vec![]);
+    assert!(c.app.ultimos_realces.contains(&id), "apontar a linha acende: {:?}", c.app.ultimos_realces);
 }
 
 /// Aba aberta: a prévia é o volume da aba (triângulos para o sólido translúcido), não a caixa dela.
