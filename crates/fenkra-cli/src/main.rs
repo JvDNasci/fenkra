@@ -16,6 +16,7 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   definir PECA NOME EXPR --saida ARQ [--sobrescrever]
   exportar PECA SAIDA.EXT [--sobrescrever]
   conjunto_saida DESENHO.fkd [NOME] [--sobrescrever]
+  familia PECA.fkp PASTA [step|stl] [--sobrescrever]
                                 pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
   pacote_fabrica [PECA] --saida X.zip|PASTA [--gerar-com-faltas] [--todas] [--regra R] [--sobrescrever]
                                 pacote de fábrica do projeto da --pasta, ou da PECA: PDF, STEP, DXF
@@ -323,6 +324,25 @@ fn conjunto_de_saida(pasta: &std::path::Path, args: &[String], sobrescrever: boo
     codigo
 }
 
+/// `familia <peça.fkp> <pasta> [formato]`: um arquivo por configuração.
+fn familia_em_lote(pasta: &std::path::Path, args: &[String], sobrescrever: bool) -> i32 {
+    let (Some(peca), Some(saida)) = (args.first(), args.get(1)) else {
+        eprintln!("uso: familia <peça.fkp> <pasta de saída> [step|stl]");
+        return 2;
+    };
+    match fenkra_cli::familia::gerar(&pasta.join(peca), &pasta.join(saida), args.get(2).map_or("step", String::as_str), sobrescrever) {
+        Ok((feitos, falhas)) => {
+            feitos.iter().for_each(|a| println!("{a}"));
+            falhas.iter().for_each(|f| eprintln!("{f}"));
+            i32::from(!falhas.is_empty())
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 fn main() {
     if std::env::args().nth(1).as_deref() == Some(filho::ARGUMENTO) {
         std::process::exit(filho::principal());
@@ -347,7 +367,7 @@ fn main() {
         match c.as_deref().map(|c| (c, fenkra_cli::ajuda::texto(c))) {
             Some((_, Some(t))) => print!("{t}"),
             // `visualizar` e `servir` são da linha de comando, não da sessão
-            Some((c, None)) if c != "visualizar" && c != "servir" && c != "conjunto_saida" => {
+            Some((c, None)) if c != "visualizar" && c != "servir" && c != "conjunto_saida" && c != "familia" => {
                 eprintln!("comando '{c}' não existe; {}", fenkra_cli::ajuda::parecidos(c));
                 std::process::exit(2);
             }
@@ -357,6 +377,9 @@ fn main() {
     }
     if l.resto.first().is_some_and(|c| c == "conjunto_saida") {
         std::process::exit(conjunto_de_saida(std::path::Path::new(&l.pasta), &l.resto[1..], l.sobrescrever));
+    }
+    if l.resto.first().is_some_and(|c| c == "familia") {
+        std::process::exit(familia_em_lote(std::path::Path::new(&l.pasta), &l.resto[1..], l.sobrescrever));
     }
     let mut alvo = match saida::reservar_stdout() {
         Ok(f) => f,
