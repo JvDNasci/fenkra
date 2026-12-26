@@ -292,10 +292,13 @@ fn campos(l: &Ligacao, vars: &Vars) -> Result<Campos, String> {
     })
 }
 
-/// Avisos de distância mínima (NBR 8800 6.3): centro à borda 1,25·d e entre centros 2,7·d.
+/// Avisos de distância mínima (NBR 8800 6.3): centro à borda 1,25·d (borda laminada ou cortada a
+/// maçarico; 1,75·d com serra ou tesoura) e entre centros 2,7·d. Fontes em `procedencia.md` (B135).
 fn conferir_distancias(p: &mut Plano, d: f64, borda: f64, passo: Option<f64>) {
     if borda < 1.25 * d - 1e-9 {
         p.avisos.push(format!("distância do furo à borda de {borda:.1} mm, menor que 1,25·d = {:.1} mm", 1.25 * d));
+    } else if borda < 1.75 * d - 1e-9 {
+        p.avisos.push(format!("distância do furo à borda de {borda:.1} mm: só serve em borda laminada ou cortada a maçarico; com serra ou tesoura, pede 1,75·d = {:.1} mm", 1.75 * d));
     }
     if let Some(s) = passo {
         if s < 2.7 * d - 1e-9 {
@@ -728,7 +731,7 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
     if parafusada && (c.v != 0. || c.n != 0. || c.m != 0.) {
         let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 };
         let fv = c.v.abs() * 1e3 / n_par as f64;
-        let fv_rd = pf.cisalhamento().min(calc::contato(m.d, t, 400., borda_real - (m.d + 1.5) / 2.));
+        let fv_rd = pf.cisalhamento().min(calc::contato(m.d, t, 400., calc::distancia_livre(m.d + 1.5, borda_real, Some(pares))));
         // momento em torno da mesa comprimida; tração axial repartida por igual
         let y0 = -(h - a.tf) / 2.;
         let bracos: Vec<f64> = ys.iter().map(|y| y - y0).filter(|b| *b > 0.).collect();
@@ -808,7 +811,7 @@ fn emenda(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String
             let zg = vao / 2. + borda;
             let pos: Vec<[f64; 2]> = ys.iter().flat_map(|yy| (0..nc).map(move |i| [zg + i as f64 * passo, *yy])).collect();
             let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: lados.len() as u32 };
-            if let Some(g) = calc::grupo(&pos, pf, 0., -c.v.abs() * 1e3, [pos.iter().map(|q| q[0]).sum::<f64>() / pos.len() as f64 - e, 0.], calc::contato(m.d, tw, 400., borda - (m.d + 1.5) / 2.)) {
+            if let Some(g) = calc::grupo(&pos, pf, 0., -c.v.abs() * 1e3, [pos.iter().map(|q| q[0]).sum::<f64>() / pos.len() as f64 - e, 0.], calc::contato(m.d, tw, 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo)))) {
                 p.contas.push(g.conta.clone());
                 usar(&mut p, g.utilizacao);
             }
@@ -837,7 +840,7 @@ fn emenda(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String
         if c.m != 0. || c.n != 0. {
             let f = c.m.abs() * 1e6 / (h - tf) + c.n.abs() * 1e3 / 2.;
             let por = f / (2 * nc) as f64;
-            let rd = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 }.cisalhamento().min(calc::contato(m.d, tf, 400., borda - (m.d + 1.5) / 2.));
+            let rd = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 }.cisalhamento().min(calc::contato(m.d, tf, 400., calc::distancia_livre(m.d + 1.5, borda, (nc > 1).then_some(passo))));
             p.contas.push(format!("mesa: força {f:.0} N em {} parafusos por lado: {por:.0} N contra {rd:.0} N", 2 * nc));
             usar(&mut p, por / rd);
         }
@@ -932,7 +935,7 @@ fn cantoneira(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, St
         if parafusada {
             let pos: Vec<[f64; 2]> = ys.iter().map(|yy| [gab, *yy]).collect();
             let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: lados.len() as u32 };
-            if let Some(g) = calc::grupo(&pos, pf, 0., -v, [0., 0.], calc::contato(m.d, a.tw, 400., borda - (m.d + 1.5) / 2.)) {
+            if let Some(g) = calc::grupo(&pos, pf, 0., -v, [0., 0.], calc::contato(m.d, a.tw, 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo)))) {
                 p.contas.push(g.conta.clone());
                 usar(&mut p, g.utilizacao);
             }
