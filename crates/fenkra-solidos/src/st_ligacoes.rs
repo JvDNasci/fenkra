@@ -11,12 +11,15 @@
 //! * Solda de filete: metal da solda `Fw,Rd = 0,6·Aw·fw/γw2` (γw2 = 1,35; Aw = 0,7·a·l, a garganta
 //!   efetiva de filete de pernas iguais) e metal base `0,6·AMB·fy/γa1` (γa1 = 1,10; AMB = a·l).
 //! * Chapa de base com força de compressão centrada: pressão no concreto `σ = N/(B·L)` contra
-//!   `fcd = fck/(γc·γn)` (γc = 1,4; γn = 1,4 sem confinamento), e espessura pela flexão do balanço `c`
-//!   além da seção: `t ≥ c·√(2·σ·γa1/fy)`.
+//!   `fcd = fck/(γc·γn)` (γc = 1,4; γn = 1,4 sem confinamento), e espessura pela flexão do balanço
+//!   `c`: `t ≥ c·√(2·σ·γa1/fy)`, com `c` o maior de `m = (L − 0,95·ls)/2`, `n = (B − 0,8·bs)/2` e
+//!   `n' = √(ls·bs)/4` (ver `balanco`).
 //! * Parafuso ou chumbador a tração: `Ft,Rd = 0,75·Ab·fub/γa2` (barra rosqueada: até `Ab·fy/γa1`);
 //!   com cisalhamento junto, `(Ft,Sd/Ft,Rd)² + (Fv,Sd/Fv,Rd)² ≤ 1`.
 //! * Chapa de base com compressão e momento: bloco de tensão uniforme no concreto, excentricidade
 //!   crítica e tração nos chumbadores pelo equilíbrio (`chapa_de_base_com_momento`).
+//!
+//! As fontes públicas conferidas, com página e data, estão em `procedencia.md` (B135).
 //!
 //! O cálculo é de pré-dimensionamento: o relatório diz isso e as hipóteses. Unidades: N, mm, MPa.
 
@@ -106,12 +109,26 @@ pub fn filete(a: f64, l: f64, fw: f64, fy: f64) -> (f64, String) {
     (r, format!("filete a{:.0} × {:.0} mm: metal da solda {:.0} N, metal base {:.0} N → {:.0} N", a, l, solda, base, r))
 }
 
+/// Distância livre `lf` na direção da força: até a borda (`borda` é do centro do furo) ou até o furo
+/// seguinte, o que for menor; `passo` é a distância entre centros nessa direção.
+pub fn distancia_livre(d_furo: f64, borda: f64, passo: Option<f64>) -> f64 {
+    let ate_a_borda = borda - d_furo / 2.;
+    passo.map_or(ate_a_borda, |s| ate_a_borda.min(s - d_furo)).max(1e-9)
+}
+
+/// Balanço `c` da chapa de base além das linhas de flexão do pilar: `m = (l − 0,95·ls)/2` na altura da
+/// seção, `n = (b − 0,8·bs)/2` na largura e `n' = √(ls·bs)/4` entre as mesas. O `n'` entra sem o
+/// redutor λ e o 0,8 vale também para tubo (onde caberia 0,95): os dois erram para o lado seguro.
+pub fn balanco(b: f64, l: f64, bs: f64, ls: f64) -> f64 {
+    ((l - 0.95 * ls) / 2.).max((b - 0.8 * bs) / 2.).max((bs * ls).sqrt() / 4.)
+}
+
 /// Chapa de base B × L (mm) sob uma seção de `bs` × `ls` com compressão `n` (N), concreto `fck` e
 /// aço `fy` (MPa): (espessura mínima, utilização do concreto, conta).
 pub fn chapa_de_base(n: f64, b: f64, l: f64, bs: f64, ls: f64, fck: f64, fy: f64) -> (f64, f64, String) {
     let sigma = n / (b * l);
     let fcd = fck / (1.4 * 1.4);
-    let c = ((b - bs) / 2.).max((l - ls) / 2.).max(0.);
+    let c = balanco(b, l, bs, ls);
     let t = c * (2. * sigma * GAMA_A1 / fy).sqrt();
     (t, sigma / fcd, format!("chapa {:.0} × {:.0}: σ = {:.2} MPa contra fcd {:.2} MPa; balanço {:.1} mm; espessura mínima {:.1} mm", b, l, sigma, fcd, c, t))
 }
@@ -162,7 +179,7 @@ pub struct BaseComMomento {
 /// `T = qmax·Y − N`. Sem raiz real, a chapa é pequena demais: volta `None`. A espessura vem da
 /// flexão plástica de uma faixa de 1 mm em balanço além do pilar, `t = √(4·Mpl·γa1/fy)`: do lado do
 /// concreto com o momento da tensão no balanço `c` (todo comprimido, `σ·c²/2`; parte, `σ·Y·(c − Y/2)`)
-/// e do lado tracionado com `T·(f − ls/2)/b`.
+/// e do lado tracionado com `T·(f − 0,95·ls/2)/b`; `c` é o de `balanco`.
 #[allow(clippy::too_many_arguments)]
 pub fn chapa_de_base_com_momento(n: f64, m: f64, b: f64, l: f64, bs: f64, ls: f64, f: f64, fck: f64, fy: f64) -> Option<BaseComMomento> {
     if n <= 0. || b <= 0. || l <= 0. {
@@ -184,9 +201,9 @@ pub fn chapa_de_base_com_momento(n: f64, m: f64, b: f64, l: f64, bs: f64, ls: f6
         let y = a - disc.sqrt();
         (y, fcd, qmax * y - n)
     };
-    let c = ((b - bs) / 2.).max((l - ls) / 2.).max(0.);
+    let c = balanco(b, l, bs, ls);
     let m_conc = if y >= c { sigma * c * c / 2. } else { sigma * y * (c - y / 2.) };
-    let braco = (f - ls / 2.).max(0.);
+    let braco = (f - 0.95 * ls / 2.).max(0.);
     let m_trac = tracao * braco / b;
     let t = |mm: f64| (4. * mm * GAMA_A1 / fy).sqrt();
     let espessura = t(m_conc).max(t(m_trac));
@@ -234,15 +251,63 @@ mod tests {
         // conta à mão: Y = 450 − √(450² − 2·200 000·500/5 102,04)
         let y = 450. - (450f64.powi(2) - 2. * 200_000. * 500. / (fcd * 400.)).sqrt();
         assert!(perto(r.y, y, 1e-12) && (r.y - 45.9).abs() < 0.1, "{}", r.y);
-        // espessura: balanço c = max(100, 100) = 100 > Y → σ·Y·(c − Y/2); tração: T·(200 − 150)/400
-        let m_conc = fcd * y * (100. - y / 2.);
-        let m_trac = r.tracao * 50. / 400.;
+        // espessura: balanço c = max(107,5; 120; 61) = 120 > Y → σ·Y·(c − Y/2);
+        // tração: T·(200 − 142,5)/400
+        let m_conc = fcd * y * (120. - y / 2.);
+        let m_trac = r.tracao * 57.5 / 400.;
         assert!(perto(r.espessura, (4. * m_conc.max(m_trac) * 1.1 / 250.).sqrt(), 1e-12));
         let s = chapa_de_base_com_momento(200_000., 20e6, 400., 500., 200., 300., 200., 25., 250.).unwrap();
         assert_eq!(s.tracao, 0.);
         assert!(perto(s.y, 300., 1e-12) && perto(s.sigma, 200_000. / 120_000., 1e-12));
         // chapa pequena para o momento: sem solução
         assert!(chapa_de_base_com_momento(200_000., 1000e6, 400., 500., 200., 300., 200., 25., 250.).is_none());
+    }
+
+    /// Tabelas 1 e 2 (PDF, p. 15) do guia público Gerdau, "Ligações para estruturas de aço", 7ª ed.,
+    /// 2018: parafusos ASTM A325 (fub 825 MPa) de 5/8" a 1", tração e corte com a rosca no plano, em kN.
+    #[test]
+    fn tracao_e_corte_contra_a_tabela_publicada() {
+        for (d, ft, fv) in [(15.875, 90.8, 48.4), (19.05, 130.6, 69.7), (22.225, 177.8, 94.8), (25.4, 232.4, 123.9)] {
+            let p = Parafuso { d, fub: 825., rosca_no_plano: true, planos: 1 };
+            assert!(perto(tracao(d, 825., None), ft * 1e3, 2e-3), "{d}");
+            assert!(perto(p.cisalhamento(), fv * 1e3, 2e-3), "{d}");
+        }
+    }
+
+    /// Exemplo de solda excêntrica das notas de aula da UFPR, "Ligações em estruturas metálicas",
+    /// parte 1, item 3.2.3 (PDF, p. 13 a 15): cordão em U de 180 + 480 + 180 mm, V = 360 kN, H = 81 kN,
+    /// M = 8294,4 kN·cm no centro do cordão. Publicado: 10,59 kN/cm no ponto mais carregado. O mesmo
+    /// texto dá a resistência 0,6·(0,7·b)·fw/γw2 por comprimento.
+    #[test]
+    fn solda_excentrica_do_exemplo_publicado() {
+        use crate::st_verifica_solda::{dividir, Linha};
+        let linha = |a: [f64; 3], b: [f64; 3]| Linha { a, b, perna: 1. };
+        let u = [linha([180., 240., 0.], [0., 240., 0.]), linha([0., 240., 0.], [0., -240., 0.]), linha([0., -240., 0.], [180., -240., 0.])];
+        let g = dividir(&u, [81e3, -360e3, 0.], [0., 0., -82_944e3]).unwrap();
+        let q = g.em([180., 240., 0.], 1.);
+        assert!(perto(q[0].hypot(q[1]), 1059., 2e-3), "{q:?}");
+        assert!(perto(filete(8., 1., 485., 1e9).0, 0.6 * 0.7 * 8. * 485. / 1.35, 1e-12));
+    }
+
+    /// Base de pilar com compressão e momento de J. L. Soares, "Comparação de métodos de cálculo de
+    /// bases de pilar metálico", UFMG, 2017, item 4.2 (PDF, p. 39 a 42): placa 995 × 1200, chumbadores
+    /// a 500 do centro, concreto de 20 MPa, N = 250 kN e M = 149 kN·m. Publicado: σc,Rd = 10,2 MPa,
+    /// e = 596 mm, e crítica = 587,3 mm, Y = 24,83 mm e tração de 2 kN (números arredondados lá).
+    #[test]
+    fn base_com_momento_do_exemplo_publicado() {
+        let r = chapa_de_base_com_momento(250_000., 149e6, 995., 1200., 300., 600., 500., 20., 350.).unwrap();
+        assert!((r.sigma - 10.2).abs() < 0.01, "{r:?}");
+        assert!((r.e - 596.).abs() < 0.1, "{r:?}");
+        assert!((r.e_critica - 587.3).abs() < 0.5, "{r:?}");
+        assert!((r.y - 24.83).abs() < 0.05, "{r:?}");
+        assert!((r.tracao - 2000.).abs() < 150., "{r:?}");
+    }
+
+    #[test]
+    fn distancia_livre_pela_borda_ou_pelo_furo_seguinte() {
+        assert_eq!(distancia_livre(17.5, 30., None), 21.25);
+        assert_eq!(distancia_livre(17.5, 30., Some(50.)), 21.25);
+        assert_eq!(distancia_livre(17.5, 60., Some(50.)), 32.5);
     }
 
     fn perto(a: f64, b: f64, rel: f64) -> bool {
@@ -283,9 +348,9 @@ mod tests {
         let (r, t) = filete(6., 100., 485., 250.);
         assert!(perto(r, (0.6f64 * 0.7 * 6. * 100. * 485. / 1.35).min(0.6 * 600. * 250. / 1.1), 1e-12));
         assert!(t.contains("a6"));
-        // 300 kN numa chapa 300 × 300 sob um tubo 150: σ = 3,33 MPa, balanço 75 mm
+        // 300 kN numa chapa 300 × 300 sob um tubo 150: σ = 3,33 MPa, balanço (300 − 0,8·150)/2 = 90 mm
         let (t, u, _) = chapa_de_base(300_000., 300., 300., 150., 150., 25., 250.);
-        assert!(perto(t, 75. * (2f64 * 300_000. / 90_000. * 1.1 / 250.).sqrt(), 1e-12));
+        assert!(perto(t, 90. * (2f64 * 300_000. / 90_000. * 1.1 / 250.).sqrt(), 1e-12));
         assert!(perto(u, (300_000. / 90_000.) / (25. / 1.96), 1e-12));
     }
 }
