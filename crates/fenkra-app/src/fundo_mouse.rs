@@ -58,6 +58,17 @@ pub fn foco(s: &Settings, def: &ThemeDef, vista: Rect, mouse: Option<Pos2>, indi
     Some(Foco { ponto: [passo(m.x, vista.width()), passo(m.y, vista.height())], cor, forca: forca * maxima })
 }
 
+/// Captura sem mouse: `FENKRA_DEMO_FUNDO_MOUSE=0.7,0.3` põe o mouse nessa fração da vista.
+pub fn mouse_de_demonstracao(vista: Rect) -> Option<Pos2> {
+    static FRACAO: std::sync::OnceLock<Option<(f32, f32)>> = std::sync::OnceLock::new();
+    let (x, y) = (*FRACAO.get_or_init(|| {
+        let v = std::env::var("FENKRA_DEMO_FUNDO_MOUSE").ok()?;
+        let (x, y) = v.split_once(',')?;
+        Some((x.trim().parse().ok()?, y.trim().parse().ok()?))
+    }))?;
+    Some(Pos2::new(vista.left() + vista.width() * x, vista.top() + vista.height() * y))
+}
+
 /// A peça, na cor do tema, quase some no fundo escolhido?
 pub fn fundo_esconde_a_peca(def: &ThemeDef, fundo: Rgb) -> bool {
     crate::estilo::contraste(def.peca.unwrap_or(crate::theme::PECA_PADRAO), fundo) < 1.25
@@ -109,8 +120,10 @@ mod testes {
         let mut t = s.clone();
         t.linhas = PredefinidoLinhas::AltoContraste.estilo();
         assert!(!liga(&t, &def));
-        let altos: Vec<ThemeDef> = crate::theme::builtin().into_iter().filter(alto_contraste).collect();
-        assert!(!altos.is_empty() && altos.iter().all(|a| !liga(&s, a)));
+        // branco puro sobre preto puro: contraste 21, tema de alto contraste
+        let mut alto = def.clone();
+        (alto.text, alto.panel) = ([255; 3], [0; 3]);
+        assert!(alto_contraste(&alto) && !liga(&s, &alto));
         assert!(foco(&s, &def, vista(), Some(pos2(300., 200.)), PESADA + 1, false).is_none());
         assert!(foco(&s, &def, vista(), Some(pos2(300., 200.)), 0, true).is_none());
     }

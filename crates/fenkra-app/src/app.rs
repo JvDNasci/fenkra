@@ -7819,7 +7819,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
                 corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
                 // B605: o clarão do fundo segue o mouse só enquanto ele se move sobre a vista livre
-                let mouse = resp.hover_pos();
+                let mouse = crate::fundo_mouse::mouse_de_demonstracao(rect).or_else(|| resp.hover_pos());
                 let indices = if vp.inst.tem_lotes() { u32::MAX } else { vp.indices() };
                 let def = crate::theme::current().unwrap_or_else(crate::theme::default_def);
                 style.foco = crate::fundo_mouse::foco(&self.settings, &def, rect, mouse, indices, style.cena.panoramica.is_some());
