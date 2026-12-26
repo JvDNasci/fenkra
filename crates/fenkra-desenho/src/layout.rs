@@ -331,6 +331,28 @@ pub fn dim_value(dm: &Dim, v: &View, p: &Proj) -> Option<(f64, Vec<V2>)> {
     Some((val, pts))
 }
 
+/// Classe de ajuste com os desvios da ISO 286 ao lado (ou no lugar), quando a cota pede.
+fn com_desvios(d: &Drawing, dm: &Dim, val: f64, tol: String) -> String {
+    if dm.opcoes.ajuste == 0 || dm.tol_mode != TolMode::Livre || dm.kind == DimKind::Angle {
+        return tol;
+    }
+    let Some((max, min)) = fenkra_tolerancias::ajustes::ClasseTol::parse(tol.trim()).and_then(|c| c.limites_mm(val)) else { return tol };
+    let casas = dm.opcoes.precisao_tol.or(Some(3));
+    let n = |x: f64| {
+        if x.abs() < 5e-4 {
+            "0".to_string()
+        } else {
+            format!("{}{}", if x > 0. { "+" } else { "-" }, d.num_p(x.abs(), casas))
+        }
+    };
+    let desvios = format!("{}/{}", n(max - val), n(min - val));
+    if dm.opcoes.ajuste == 1 {
+        desvios
+    } else {
+        format!("{tol} ({desvios})")
+    }
+}
+
 /// Texto da cota: valor (ou texto próprio, onde "<>" vira o valor) e tolerância.
 pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
     let n = d.num_p(val, dm.precision);
@@ -343,7 +365,7 @@ pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
     };
     let base = crate::cotas::envolver(&dm.opcoes, dm.kind, base);
     let t = if dm.text.is_empty() { base } else { dm.text.replace("<>", &base) };
-    let tol = dm.tol_text(d);
+    let tol = com_desvios(d, dm, val, dm.tol_text(d));
     if tol.is_empty() {
         t
     } else {

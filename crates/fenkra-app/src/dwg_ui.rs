@@ -1487,6 +1487,7 @@ fn dim_edit_window(ctx: &egui::Context, st: &mut DwgState) {
         match dm.tol_mode {
             TolMode::Livre => {
                 ui.text_edit_singleline(&mut dm.tol);
+                opcoes_do_ajuste(ui, dm);
                 ui.horizontal_wrapped(|ui| {
                     for t in ["±0,1", "+0,1/0", "H7", "h6", "g6"] {
                         if ui.small_button(t).clicked() {
@@ -1810,6 +1811,24 @@ fn style_color_width(ui: &mut egui::Ui, st: &mut fenkra_core::pmi::PmiStyle) {
     let mut w = st.line_width as f64;
     color_width(ui, &mut st.color, &mut w);
     st.line_width = w as f32;
+}
+
+/// Lista das classes de ajuste comuns e, com uma classe escrita, como mostrá-la.
+fn opcoes_do_ajuste(ui: &mut egui::Ui, dm: &mut Dim) {
+    ui.horizontal(|ui| {
+        egui::ComboBox::from_id_salt("classe_ajuste").selected_text(tr("Classe")).show_ui(ui, |ui| {
+            for t in ["H6", "H7", "H8", "H9", "H11", "F7", "G7", "JS7", "K7", "N7", "P7", "f7", "g6", "h6", "h7", "h9", "js6", "k6", "m6", "n6", "p6"] {
+                if ui.selectable_label(dm.tol == t, t).clicked() {
+                    dm.tol = t.into();
+                }
+            }
+        });
+        if fenkra_tolerancias::ajustes::ClasseTol::parse(dm.tol.trim()).is_some() {
+            for (k, nome) in [(0, "classe"), (1, "desvios"), (2, "os dois")] {
+                ui.radio_value(&mut dm.opcoes.ajuste, k, tr(nome));
+            }
+        }
+    });
 }
 
 /// Propriedades da nuvem de revisão: a letra, a descrição na tabela e as nuvens antigas.
@@ -2351,6 +2370,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(tr("Tolerância"));
                 ui.text_edit_singleline(&mut dm.tol);
             });
+            opcoes_do_ajuste(ui, dm);
             ui.horizontal(|ui| {
                 for t in ["±0,1", "+0,1/0", "H7", "h6", "g6"] {
                     if ui.small_button(t).clicked() {
