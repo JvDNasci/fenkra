@@ -223,8 +223,8 @@ nó da árvore sai do mesmo pacote (`fenkra_pacote::miniatura`).
 
 ## Realidade aumentada (B184, ADR 0144), Experimental
 
-Não é um `.fkv`: é uma pasta para publicar, com `index.html`, `modelo.glb` (Android) e `modelo.usdz` (iPhone),
-em metros e Y para cima. A página abre o visualizador do próprio aparelho e traz o código QR do endereço. Precisa
+Não é um `.fkv`: é uma pasta para publicar, com `index.html`, `modelo.glb` e `modelo.usdz` (um para cada sistema de celular),
+em metros e Y para cima. A página reconhece o aparelho, mostra um botão só ("Ver no ambiente") que abre o visualizador dele e traz o código QR do endereço. Precisa
 de HTTPS público; arquivo local não abre. Só sai o que está visível, sem nome de peça.
 
 ## Página para o cliente (B604)

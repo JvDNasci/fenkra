@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! A parte "Realidade aumentada" do painel Exportar visualização (B184, ADR 0144). Experimental.
 //!
-//! Grava uma pasta com a página, o modelo do Android e o do iPhone. O código QR aparece no painel e na
+//! Grava uma pasta com a página e os dois modelos, um para cada sistema de celular e tablet. O código QR aparece no painel e na
 //! página; ele só serve depois que a pasta estiver publicada no endereço informado.
 
 use crate::i18n::tr;
@@ -38,7 +38,7 @@ impl Escolha {
         ui.label(RichText::new(tr("Experimental: ainda não foi conferido em aparelhos de verdade. A medida na câmera é aproximada.")).small());
         egui::Grid::new("visualizacao_ra").num_columns(2).show(ui, |ui| {
             ui.label(tr("Endereço"));
-            mudou |= ui.add(egui::TextEdit::singleline(&mut self.pedido.endereco).hint_text("https://exemplo.org/modelo/").desired_width(190.)).on_hover_text(tr("Onde a pasta vai ficar publicada. Precisa começar com https:// e ser público. Exemplo: https://exemplo.org/modelo/. Em branco, sai sem o código QR e sem o botão do Android.")).changed();
+            mudou |= ui.add(egui::TextEdit::singleline(&mut self.pedido.endereco).hint_text("https://exemplo.org/modelo/").desired_width(190.)).on_hover_text(tr("Onde a pasta vai ficar publicada. Precisa começar com https:// e ser público. Exemplo: https://exemplo.org/modelo/. Em branco, sai sem o código QR e o botão não funciona em parte dos aparelhos.")).changed();
             ui.end_row();
             ui.label(tr("Título"));
             mudou |= ui.add(egui::TextEdit::singleline(&mut self.pedido.titulo).desired_width(190.)).on_hover_text(tr("Título da página. Em branco, usa \"Modelo em tamanho real\"; o nome do projeto não vai.")).changed();
@@ -62,7 +62,7 @@ impl Escolha {
             }
         }
         egui::CollapsingHeader::new(tr("Como publicar")).id_salt("visualizacao_ra_como").default_open(true).show(ui, |ui| {
-            ui.label(RichText::new(tr("Envie os três arquivos da pasta para um site seu com https://. O Android busca o modelo nesse endereço: o arquivo guardado no aparelho não abre. O servidor precisa entregar .usdz como model/vnd.usdz+zip.")).small());
+            ui.label(RichText::new(tr("Envie os três arquivos da pasta para um site seu com https://. O aplicativo de realidade aumentada do aparelho busca o modelo nesse endereço: o arquivo guardado no aparelho não abre. O servidor precisa entregar .usdz como model/vnd.usdz+zip.")).small());
         });
         mudou
     }
@@ -97,8 +97,8 @@ fn texto_do_aviso(a: &Aviso) -> String {
     match a {
         Aviso::Tamanho(mb) => format!("{} ({mb:.1} MB). {}", tr("Modelo pesado para o celular"), tr("Marque Versão simplificada.")),
         Aviso::Triangulos(n) => format!("{} ({n}). {}", tr("Triângulos demais para o celular"), tr("Marque Versão simplificada.")),
-        Aviso::Cores(n) => format!("{} ({n}).", tr("Mais de 10 cores: pode abrir devagar no Android")),
-        Aviso::SemEndereco => tr("Sem endereço: a página saiu sem o código QR e sem o botão do Android.").to_string(),
+        Aviso::Cores(n) => format!("{} ({n}).", tr("Mais de 10 cores: pode abrir devagar em alguns celulares")),
+        Aviso::SemEndereco => tr("Sem endereço: a página saiu sem o código QR e o botão não funciona em parte dos aparelhos.").to_string(),
     }
 }
 
