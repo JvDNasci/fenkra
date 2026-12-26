@@ -215,6 +215,33 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Aplicar força, pressão e o peso da própria peça.", "Apply force, pressure and the weight of the part itself."),
     ("Calcular e ver tensão, deslocamento e segurança no 3D.", "Solve and see stress, displacement and safety in 3D."),
     ("Comparar cargas com reações e refinar até a resposta parar de mudar.", "Compare loads with reactions and refine until the answer stops changing."),
+    // ---- quanto o cálculo erra (B195)
+    ("Quanto este cálculo erra?", "How far off is this solver?"),
+    ("Seis casos com resposta conhecida, resolvidos agora pelo mesmo cálculo da sua peça. O erro é a diferença para a conta à mão.", "Six cases with a known answer, solved now by the same solver as your part. The error is the difference from the hand calculation."),
+    ("Conta à mão", "By hand"),
+    ("Calculado", "Solved"),
+    ("Limite aceito:", "Accepted limit:"),
+    ("não terminou", "did not finish"),
+    ("Um caso saiu do limite: não confie nos resultados deste computador e avise o projeto.", "A case went past the limit: do not trust the results on this computer and report it to the project."),
+    ("Limite aceito: 1 % no deslocamento, 2 % na tensão de viga e 5 % no pico do furo, com elemento de até metade do raio. Na sua peça o erro pode ser maior: diminua o elemento e veja se a resposta muda.", "Accepted limit: 1 % on displacement, 2 % on beam stress and 5 % on the hole peak, with elements up to half the radius. In your part the error can be larger: shrink the element and see if the answer changes."),
+    ("Para a conferência.", "Stops the check."),
+    ("Conferir agora", "Check now"),
+    ("Resolve os seis casos. Você pode continuar trabalhando.", "Solves the six cases. You can keep working."),
+    ("Barra puxada: alongamento", "Pulled bar: elongation"),
+    ("Viga em balanço: flecha", "Cantilever beam: deflection"),
+    ("Viga em balanço: tensão", "Cantilever beam: stress"),
+    ("Viga biapoiada: flecha", "Simply supported beam: deflection"),
+    ("Viga biapoiada: tensão", "Simply supported beam: stress"),
+    ("Placa com furo: pico de tensão", "Plate with hole: peak stress"),
+    ("Barra de 100 × 10 × 10 mm puxada com 10 kN: PL/AE.", "Bar of 100 × 10 × 10 mm pulled with 10 kN: PL/AE."),
+    ("Viga de 200 mm, seção 10 × 20 mm, 1 kN na ponta: PL³/3EI mais o cortante.", "Beam of 200 mm, 10 × 20 mm section, 1 kN at the tip: PL³/3EI plus shear."),
+    ("A mesma viga em balanço, no meio do vão: Mc/I.", "The same cantilever, at mid-length: Mc/I."),
+    ("Vão de 400 mm, seção 10 × 20 mm, 10 N/mm: 5qL⁴/384EI mais o cortante.", "Span of 400 mm, 10 × 20 mm section, 10 N/mm: 5qL⁴/384EI plus shear."),
+    ("A mesma viga biapoiada, embaixo no meio do vão: qL²/8 dividido por I/c.", "The same supported beam, at the bottom of mid-span: qL²/8 divided by I/c."),
+    ("Placa de 200 × 100 × 4 mm com furo de 10 mm puxada a 100 MPa: fórmula de Heywood.", "Plate of 200 × 100 × 4 mm with a 10 mm hole pulled at 100 MPa: Heywood formula."),
+    ("Refinar até estabilizar", "Refine until stable"),
+    ("Repete o refino sozinho, até quatro vezes, e para quando a resposta mudar menos de 5 %. Cada conta demora mais que a anterior.", "Repeats the refinement by itself, up to four times, and stops when the answer changes less than 5 %. Each run takes longer than the last."),
+    ("Caso", "Case"),
 ];
 
 #[cfg(test)]
@@ -233,7 +260,7 @@ mod testes {
     /// Todo texto fixo do painel, da barra e do curso tem inglês.
     #[test]
     fn textos_do_painel_tem_traducao() {
-        let fontes = [include_str!("simulacao_ui.rs"), include_str!("simulacao.rs")];
+        let fontes = [include_str!("simulacao_ui.rs"), include_str!("simulacao.rs"), include_str!("simulacao_confere.rs")];
         let mut faltam = vec![];
         for f in fontes {
             let f = f.split("#[cfg(test)]").next().unwrap();

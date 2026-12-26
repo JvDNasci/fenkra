@@ -197,6 +197,7 @@ mod compositos_ui;
 mod textos_compositos;
 mod textos_escoamento;
 mod simulacao_ui;
+mod simulacao_confere;
 mod textos_simulacao;
 mod verificar_ui;
 mod custos_ui;

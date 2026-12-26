@@ -128,6 +128,9 @@ struct Estado {
     animar: bool,
     contorno: bool,
     calcular_logo: bool,
+    /// contas que o refino automático ainda pode fazer
+    auto: u8,
+    confere: crate::simulacao_confere::Conferencia,
     demo: u8,
     midia: Option<Midia>,
 }
@@ -159,6 +162,8 @@ impl Default for Estado {
             animar: false,
             contorno: true,
             calcular_logo: false,
+            auto: 0,
+            confere: Default::default(),
             demo: 0,
             midia: None,
         }
@@ -320,7 +325,8 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
             r.ctl.cancelar();
         }
         let (aberto, demo, calcular_logo, midia) = (st.aberto, st.demo, st.calcular_logo, st.midia);
-        *st = Estado { aberto, demo, dono, calcular_logo, midia, ..Default::default() };
+        let confere = std::mem::take(&mut st.confere);
+        *st = Estado { aberto, demo, dono, calcular_logo, midia, confere, ..Default::default() };
         app.scene_dirty = true;
     }
     let gen = app.geracao();
@@ -776,12 +782,30 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
         }
     });
     fraco(ui, tr(conselho(&st.passadas)));
-    if ui.add_enabled(em_dia && st.rodando.is_none(), egui::Button::new(tr("Refinar e comparar"))).on_hover_text(tr("Calcula de novo com o elemento 30 % menor e põe a nova linha na tabela.")).clicked() {
-        let fina = st.passadas.last().map_or(r.h, |p| p.h);
-        *refinar = Some((fina * 70.).round() / 100.);
-        crate::curso::anotar(crate::curso::REFINAR_MALHA);
-    }
+    ui.horizontal_wrapped(|ui| {
+        let livre = em_dia && st.rodando.is_none() && st.auto == 0;
+        if ui.add_enabled(livre, egui::Button::new(tr("Refinar e comparar"))).on_hover_text(tr("Calcula de novo com o elemento 30 % menor e põe a nova linha na tabela.")).clicked() {
+            *refinar = Some(mais_fino(&st.passadas, r.h));
+            crate::curso::anotar(crate::curso::REFINAR_MALHA);
+        }
+        if ui.add_enabled(livre && !estavel(&st.passadas), egui::Button::new(tr("Refinar até estabilizar"))).on_hover_text(tr("Repete o refino sozinho, até quatro vezes, e para quando a resposta mudar menos de 5 %. Cada conta demora mais que a anterior.")).clicked() {
+            *refinar = Some(mais_fino(&st.passadas, r.h));
+            st.auto = 3;
+        }
+    });
     fraco(ui, format!("{} {} · {} {} · {} mm · {} s", r.res.elementos, tr("elementos"), r.res.nos, tr("nós"), n3(r.res.lado_max), n3(r.res.segundos)));
+}
+
+/// Contas seguidas em que nem o deslocamento nem a tensão (ou a longe do apoio) mudam mais de 5 %.
+fn estavel(p: &[Passada]) -> bool {
+    let [.., a, b] = p else { return false };
+    let muda = |x: f64, y: f64| (y / x.max(1e-12) - 1.).abs() >= 0.05;
+    !muda(a.desloc, b.desloc) && (!muda(a.vm, b.vm) || a.longe > 0. && !muda(a.longe, b.longe))
+}
+
+/// Elemento 30 % menor que o mais fino já calculado.
+fn mais_fino(p: &[Passada], h: f64) -> f64 {
+    (p.last().map_or(h, |p| p.h) * 70.).round() / 100.
 }
 
 /// O que a tabela de passadas diz.
@@ -842,7 +866,7 @@ fn responsabilidade(ui: &mut egui::Ui) {
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     use crate::paineis::{self, Parte};
     let mut st = ST.with(|s| s.take());
-    demo(app, &mut st);
+    demo(app, ctx, &mut st);
     if !st.aberto || app.sem_peca_em_edicao() {
         ST.with(|s| s.replace(st));
         return;
@@ -872,6 +896,16 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
     let posicao = app.settings.painel("simulacao", paineis::Encaixe::Direita);
     let (mut pedido, mut exemplo, mut refinar, mut calcular, mut fechar) = (None, false, None, std::mem::take(&mut st.calcular_logo), false);
+    // refino automático: um passo por conta terminada, e para no erro, na mudança da peça ou quando estabiliza
+    if st.auto > 0 && st.rodando.is_none() && !calcular {
+        match (&st.rodada, st.em_dia() && st.erro.is_none() && !estavel(&st.passadas)) {
+            (Some(r), true) => {
+                refinar = Some(mais_fino(&st.passadas, r.h));
+                st.auto -= 1;
+            }
+            _ => st.auto = 0,
+        }
+    }
     let saida = paineis::mostrar_bancada(ctx, area, "simulacao", tr("Simulação").to_string(), posicao, |ui, parte| {
         if parte == Parte::Rodape {
             // B601: a ação principal fica fixa embaixo
@@ -880,6 +914,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                     ui.add(egui::ProgressBar::new(r.ctl.fracao()).desired_width(220.).show_percentage());
                     ui.label(format!("{:.0} s", r.inicio.elapsed().as_secs_f32()));
                     if ui.button(tr("Cancelar")).on_hover_text(tr("Para a conta. O resultado anterior continua.")).clicked() {
+                        st.auto = 0;
                         r.ctl.cancelar();
                     }
                 });
@@ -936,6 +971,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(m).small().color(crate::theme::st_warn()));
             }
             painel_resultado(ui, &mut st, &mut refinar);
+            st.confere.painel(ui);
             responsabilidade(ui);
     });
     if let Some(m) = saida.movido {
@@ -988,9 +1024,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
 }
 
-/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho>`: abre a bancada com o
+/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho|validacao>`: abre a bancada com o
 /// exemplo, para a captura sem mouse. O botão "Abrir o exemplo" usa a mesma fila.
-fn demo(app: &mut App, st: &mut Estado) {
+fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     let quer = || std::env::var("FENKRA_DEMO_SIMULACAO").unwrap_or_default();
     match st.demo {
         0 => {
@@ -1001,6 +1037,10 @@ fn demo(app: &mut App, st: &mut Estado) {
             }
             st.aberto = true;
             st.demo = if q == "vazio" { 255 } else { 1 };
+            if q == "validacao" {
+                st.confere.abrir = true;
+                st.confere.iniciar(ctx);
+            }
         }
         // espera a peça calculada e põe o estudo pronto
         1 | 2 if !app.calculando() && app.open.doc.name == sim::EXEMPLO && app.open.doc.estudos.is_empty() => {
@@ -1297,6 +1337,19 @@ mod testes {
         assert_eq!(p(56.78), "56.8");
         assert_eq!(p(12345.6), "12346");
         assert_eq!(p(0.), "0");
+    }
+
+    #[test]
+    fn refino_automatico_para_quando_estabiliza() {
+        let q = |h: f64, vm: f64, longe: f64, desloc: f64| Passada { h, vm, longe, desloc };
+        assert!(!estavel(&[q(5., 10., 5., 1.)]));
+        assert!(estavel(&[q(5., 10., 5., 1.), q(3.5, 10.2, 5., 1.01)]));
+        // pico na fixação sobe sem parar, mas longe dela já parou
+        assert!(estavel(&[q(5., 10., 5., 1.), q(3.5, 14., 5.1, 1.01)]));
+        assert!(!estavel(&[q(5., 10., 5., 1.), q(3.5, 14., 7., 1.01)]));
+        assert!(!estavel(&[q(5., 10., 5., 1.), q(3.5, 10., 5., 1.2)]));
+        assert_eq!(mais_fino(&[q(5., 10., 5., 1.)], 8.), 3.5);
+        assert_eq!(mais_fino(&[], 8.), 5.6);
     }
 
     #[test]

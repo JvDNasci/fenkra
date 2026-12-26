@@ -16,9 +16,10 @@ mod calculo;
 pub mod materiais;
 pub mod medidas;
 pub mod sistema;
+pub mod validacao;
 pub mod verificar;
 
-pub use calculo::Interno;
+pub use calculo::{Apoio, Interno};
 pub use materiais::{mecanica, Mecanica};
 pub use verificar::{verificar, Aviso, Problema};
 

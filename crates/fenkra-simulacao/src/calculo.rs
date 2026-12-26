@@ -42,6 +42,16 @@ const TRI7: [([f64; 3], f64); 7] = {
 /// Motor interno do Fenkra.
 pub struct Interno;
 
+/// Apoio que segura a face só em algumas direções (X, Y, Z da peça): plano de simetria ou apoio simples.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Apoio {
+    pub face: u32,
+    pub eixos: [bool; 3],
+}
+
+const LIVRE: [V3; 3] = [[0.; 3]; 3];
+const PRESA: [V3; 3] = [[1., 0., 0.], [0., 1., 0.], [0., 0., 1.]];
+
 /// Uma célula ativa e como os 20 nós dela dependem dos nós livres.
 struct Elem {
     celula: usize,
@@ -277,11 +287,18 @@ impl Resolvedor for Interno {
     }
 
     fn resolver(&self, m: &Modelo, ctl: &Controle) -> Result<Resultado, ErroSim> {
+        self.com_apoios(m, &[], ctl)
+    }
+}
+
+impl Interno {
+    /// Como [`Resolvedor::resolver`], com apoios que seguram só algumas direções além das faces fixas.
+    pub fn com_apoios(&self, m: &Modelo, apoios: &[Apoio], ctl: &Controle) -> Result<Resultado, ErroSim> {
         let inicio = Instant::now();
         let (Some(e), Some(_)) = (m.material.e.filter(|e| *e > 0.), Some(m.tamanho).filter(|t| *t > 0.)) else {
             return Err(ErroSim::Incompleto("material ou tamanho do elemento".into()));
         };
-        if m.fixas.is_empty() || m.cargas.is_empty() {
+        if m.fixas.is_empty() && apoios.is_empty() || m.cargas.is_empty() {
             return Err(ErroSim::Incompleto("fixação ou carga".into()));
         }
         let mut malha = m.malha.clone();
@@ -310,7 +327,25 @@ impl Resolvedor for Interno {
         // ---- superfície: molas de fixação e cargas
         let ne = mt.elems.len();
         let mut fe: HashMap<u32, [V3; 20]> = HashMap::new();
-        let mut mola: HashMap<u32, Vec<(V3, V3, f64)>> = HashMap::new();
+        // ponto, direções presas (soma de d·dᵀ nos eixos da grade) e peso
+        let mut mola: HashMap<u32, Vec<(V3, [V3; 3], f64)>> = HashMap::new();
+        let presa = |face: u32| -> [V3; 3] {
+            if m.fixas.contains(&face) {
+                return PRESA;
+            }
+            let mut p = LIVRE;
+            for a in apoios.iter().filter(|a| a.face == face) {
+                for (_, eixo) in a.eixos.iter().zip(PRESA).filter(|(sim, _)| **sim) {
+                    let d = g.rot.ida(eixo);
+                    for (i, l) in p.iter_mut().enumerate() {
+                        for (j, v) in l.iter_mut().enumerate() {
+                            *v += d[i] * d[j];
+                        }
+                    }
+                }
+            }
+            p
+        };
         let (lo, hi) = caixa(&g.pos);
         let centro = [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2.);
         let tam = norma(sub(hi, lo));
@@ -333,7 +368,8 @@ impl Resolvedor for Interno {
         let areas: Vec<f64> = m.cargas.iter().map(|c| if let Carga::Forca { faces, .. } = c { malha.area(faces) } else { 0. }).collect();
         for p in &g.pecas {
             let face = malha.face[p.tri as usize];
-            let fixa = m.fixas.contains(&face);
+            let presa = presa(face);
+            let fixa = presa != LIVRE;
             let com: Vec<usize> = (0..m.cargas.len()).filter(|i| matches!(&m.cargas[*i], Carga::Forca { faces, .. } | Carga::Pressao { faces, .. } if faces.contains(&face))).collect();
             if !fixa && com.is_empty() {
                 continue;
@@ -351,7 +387,7 @@ impl Resolvedor for Interno {
                 }
             }
             if fixa {
-                mola.entry(el).or_default().extend(pts);
+                mola.entry(el).or_default().extend(pts.into_iter().map(|(x, _, w)| (x, presa, w)));
             }
         }
         let ro = m.material.densidade * 1e-9; // g/cm³ → t/mm³ (N = t·mm/s²)
@@ -432,13 +468,15 @@ impl Resolvedor for Interno {
                 };
                 if let Some(pts) = mola.get(i) {
                     let beta = rig_mola(el.celula);
-                    for (x, _, w) in pts {
+                    for (x, presa, w) in pts {
                         let n = forma(g.ref_de(el.celula, *x));
                         for p in 0..20 {
                             for q in 0..20 {
                                 let v = beta * w * n[p] * n[q];
-                                for r in 0..3 {
-                                    k[(p * 3 + r) * 60 + q * 3 + r] += v;
+                                for (r, l) in presa.iter().enumerate() {
+                                    for (s, d) in l.iter().enumerate() {
+                                        k[(p * 3 + r) * 60 + q * 3 + s] += v * d;
+                                    }
                                 }
                             }
                         }
@@ -464,9 +502,10 @@ impl Resolvedor for Interno {
             let el = &mt.elems[*i as usize];
             let u = el.local(&s.x);
             let beta = rig_mola(el.celula);
-            for (x, _, w) in pts {
+            for (x, presa, w) in pts {
                 let n = forma(g.ref_de(el.celula, *x));
-                let f = [0, 1, 2].map(|k| -beta * w * (0..20).map(|a| n[a] * u[a][k]).sum::<f64>());
+                let anda = [0, 1, 2].map(|k| (0..20).map(|a| n[a] * u[a][k]).sum::<f64>());
+                let f = presa.map(|l| -beta * w * dot(l, anda));
                 let mo = cruz(sub(*x, centro), f);
                 for k in 0..3 {
                     reacao[k] += f[k];
