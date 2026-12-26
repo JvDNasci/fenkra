@@ -41,6 +41,7 @@ pub mod layout;
 pub mod logo;
 pub mod modelo_folha;
 pub mod novo;
+pub mod nuvem;
 pub mod ocupacao;
 pub mod opcoes;
 pub mod fundo;
@@ -910,6 +911,12 @@ pub struct Drawing {
     pub camada_do_item: Vec<(Id, String)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub estados_camadas: Vec<camadas_desenho::EstadoCamadas>,
+    /// nuvens de revisão
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nuvens: Vec<nuvem::Nuvem>,
+    /// esconde as nuvens de revisões anteriores
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nuvens_so_correntes: bool,
 }
 
 fn is_default_inspecao(o: &inspecao::OpcoesInspecao) -> bool {
@@ -947,6 +954,8 @@ impl Drawing {
             camadas: vec![],
             camada_do_item: vec![],
             estados_camadas: vec![],
+            nuvens: vec![],
+            nuvens_so_correntes: false,
         };
         d.add_sheet(format);
         d
@@ -1112,6 +1121,7 @@ impl Drawing {
         self.dims.retain(|d| !kill.contains(&d.id) && !kill.contains(&d.view));
         self.notes.retain(|n| n.id != id && !n.view.is_some_and(|v| kill.contains(&v)));
         self.tables.retain(|t| t.id != id);
+        self.nuvens.retain(|n| n.id != id && n.sheet != id);
         self.centers.retain(|c| c.id != id && !kill.contains(&c.view));
         // o esboço da vista vai com ela
         self.esbocos.retain(|e| e.id != id && !matches!(e.dono, esboco::DonoEsboco::Vista(v) if kill.contains(&v)));

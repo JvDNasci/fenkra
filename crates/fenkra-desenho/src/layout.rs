@@ -948,6 +948,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
             o.alert = false;
         }
     }
+    nuvens_into(&mut o, d, sheet);
     // B117: balão numerado junto de cada característica do plano de inspeção
     if d.inspecao.baloes {
         let caixas = owner_boxes(&o.items);
@@ -984,6 +985,18 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
     // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
     d.conjunto_linhas.aplicar(&mut o.items);
     o.items
+}
+
+/// Nuvens de revisão com o triângulo da letra no canto de cima à esquerda.
+fn nuvens_into(o: &mut Out, d: &Drawing, folha: Id) {
+    let corrente = crate::nuvem::letra_corrente(d);
+    for n in d.nuvens.iter().filter(|n| n.sheet == folha && (!d.nuvens_so_correntes || corrente.as_ref() == Some(&n.rev))) {
+        o.reset(Some(n.id));
+        o.line(crate::nuvem::contorno(n.de, n.ate), Style::Thin);
+        let c = [n.de[0], n.ate[1]];
+        o.line(vec![[c[0] - 4.5, c[1] - 2.], [c[0] + 4.5, c[1] - 2.], [c[0], c[1] + 6.], [c[0] - 4.5, c[1] - 2.]], Style::Thin);
+        o.text([c[0], c[1] - 0.8], n.rev.clone(), 2.5, 0., Align::Center);
+    }
 }
 
 /// A folha como vai para o papel e para os arquivos: sem as camadas marcadas para não imprimir.

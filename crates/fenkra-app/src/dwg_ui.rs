@@ -1812,6 +1812,29 @@ fn style_color_width(ui: &mut egui::Ui, st: &mut fenkra_core::pmi::PmiStyle) {
     st.line_width = w as f32;
 }
 
+/// Propriedades da nuvem de revisão: a letra, a descrição na tabela e as nuvens antigas.
+fn nuvem_ui(ui: &mut egui::Ui, st: &mut DwgState, id: Id) {
+    ui.heading(tr("Nuvem de revisão"));
+    let Some(letra) = st.d.nuvens.iter().find(|n| n.id == id).map(|n| n.rev.clone()) else { return };
+    ui.label(format!("{} {letra}", tr("Revisão")));
+    if let Some(r) = st.d.revisoes.iter_mut().find(|r| r.rev == letra) {
+        ui.label(tr("Descrição"));
+        ui.text_edit_singleline(&mut r.descricao);
+    }
+    if ui.button(tr("Abrir revisão nova")).on_hover_text(tr("Cria a próxima letra na tabela e passa esta nuvem para ela")).clicked() {
+        let nova = fenkra_desenho::nuvem::nova_revisao(&mut st.d, "");
+        if let Some(n) = st.d.nuvens.iter_mut().find(|n| n.id == id) {
+            n.rev = nova;
+        }
+    }
+    crate::editor::check(ui, &mut st.d.nuvens_so_correntes, "Só as nuvens da revisão corrente");
+    ui.add_space(6.);
+    if ui.button(tr("Apagar")).clicked() {
+        st.d.delete(id);
+        st.sel = None;
+    }
+}
+
 /// Menu do botão direito de um item (na folha e na árvore); `None` = a folha.
 fn ctx_menu(ui: &mut egui::Ui, st: &mut DwgState, id: Option<Id>) {
     let Some(id) = id else {
@@ -1830,6 +1853,14 @@ fn ctx_menu(ui: &mut egui::Ui, st: &mut DwgState, id: Option<Id>) {
         st.sel = Some(id);
         st.focus = Some(id);
         st.props_open = false;
+        ui.close();
+    }
+    if ui.button(tr("Nuvem de revisão")).on_hover_text(tr("Nuvem em volta deste objeto, com a letra da revisão corrente na tabela")).clicked() {
+        if let Some((_, lo, hi)) = st.boxes.iter().find(|b| b.0 == id).copied() {
+            let folha = st.sheet;
+            st.sel = Some(fenkra_desenho::nuvem::criar(&mut st.d, folha, (lo, hi)));
+            st.props_open = false;
+        }
         ui.close();
     }
     let mut tool = None;
@@ -2152,6 +2183,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             return;
         }
         camadas_ui::camada_do_objeto(ui, &mut st.d, id);
+        if st.d.nuvens.iter().any(|n| n.id == id) {
+            nuvem_ui(ui, st, id);
+            return;
+        }
         if st.d.views.iter().any(|v| v.id == id) {
             importar_ui::secao(ui, st, id);
             camadas_ui::destaque(ui, st, id);
