@@ -49,7 +49,7 @@ fn por_padrao_so_este_computador_e_rede_e_recusada_com_explicacao() {
     let erro = Servidor::abrir(config).err().unwrap();
     assert!(erro.contains("túnel"), "{erro}");
     let erro = Cliente::conectar("192.0.2.10:7745").err().unwrap();
-    assert!(erro.contains("não cifra"), "{erro}");
+    assert!(erro.contains("cifrada"), "{erro}");
 }
 
 #[test]
