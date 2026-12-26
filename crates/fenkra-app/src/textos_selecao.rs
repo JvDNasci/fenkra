@@ -12,5 +12,10 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("aguardando: clique numa curva ou aresta", "waiting: click a curve or edge"),
     ("aguardando: clique numa superfície ou face", "waiting: click a surface or face"),
     ("Mostrar opções", "Show options"),
+    ("Caixa: arraste no plano destacado para dar largura e comprimento; a altura é o menor lado. Esc desiste.", "Box: drag on the highlighted plane to set width and length; the height is the shorter side. Esc cancels."),
+    ("Plano: arraste um retângulo no plano destacado para criar uma superfície aberta. Esc desiste.", "Plane: drag a rectangle on the highlighted plane to create an open surface. Esc cancels."),
+    ("Cilindro com tampas: arraste no plano destacado; o menor lado é o diâmetro e a altura. Esc desiste.", "Capped cylinder: drag on the highlighted plane; the shorter side is both diameter and height. Esc cancels."),
+    ("Esfera: arraste no plano destacado; o menor lado é o diâmetro. Esc desiste.", "Sphere: drag on the highlighted plane; the shorter side is the diameter. Esc cancels."),
+    ("Anel: arraste no plano destacado; o menor lado é o diâmetro externo. Esc desiste.", "Ring: drag on the highlighted plane; the shorter side is the outer diameter. Esc cancels."),
     ("Círculo ou curva não serve de eixo: escolha uma linha reta.", "A circle or curve cannot be an axis: pick a straight line."),
 ];
