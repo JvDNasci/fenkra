@@ -7829,7 +7829,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if (resp.double_clicked() && self.sketch.is_none() && !self.corte3d.medir && self.hover_pick.is_none() && forma_clicada.is_none() && !na_seta) || self.fit_pending {
                 if let Some(b) = vp.bounds {
                     let before = vp.camera;
-                    vp.camera.fit(b);
+                    vp.camera.fit_na_area(b, rect.width() / rect.height().max(1.));
                     demo_camera(&mut vp.camera);
                     vp.animate_from(before);
                     self.fit_pending = false;
@@ -7854,7 +7854,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     let tiny = vp.camera.project(rect, lo).zip(vp.camera.project(rect, hi)).is_some_and(|(a, b)| (a - b).length() < rect.width().min(rect.height()) * 0.15);
                     if !inside || tiny {
                         let before = vp.camera;
-                        vp.camera.fit((lo, hi));
+                        vp.camera.fit_na_area((lo, hi), rect.width() / rect.height().max(1.));
                         vp.animate_from(before);
                     }
                 }
@@ -7917,9 +7917,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if self.asm.as_ref().is_some_and(|a| crate::ergonomia_ui::na_montagem(self.settings.bench) && !a.live.offsets.is_empty()) {
                     style.efeitos.sombra = false;
                 }
-                // no esboço, a sombra no chão vira mancha atrás do desenho
+                // no esboço, a sombra no chão vira mancha atrás do desenho: a projetada e a de contato
                 if self.sketch.is_some() {
                     style.efeitos.sombra = false;
+                    style.sem_contato = true;
+                    style.cena.chao = false;
                 }
                 corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
                 if let Some(sem_fundo) = self.copiar_vista.take() {
@@ -10064,6 +10066,12 @@ impl eframe::App for App {
                     filtro.sketches = false;
                     filtro.planos_origem = false;
                 }
+                // análise e segmentação: os planos da origem só atravessam as cores
+                if self.settings.display.e_analise() || self.impressao.is_some() || crate::reversa_ui::aberto() {
+                    filtro.planos_origem = false;
+                    filtro.eixos = false;
+                }
+                crate::origem3d::definir_recuo(self.session.is_some());
                 let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
                 let opts = scene::SceneOpts {
                     editing: self.sketch.as_ref().map(|e| e.feature),

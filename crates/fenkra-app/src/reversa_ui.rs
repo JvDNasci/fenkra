@@ -127,6 +127,11 @@ thread_local! {
 }
 
 /// Abre o painel.
+/// O painel de reconstrução está aberto?
+pub fn aberto() -> bool {
+    ST.with(|s| s.borrow().aberto)
+}
+
 pub fn abrir() {
     ST.with(|s| s.borrow_mut().aberto = true);
 }
@@ -423,7 +428,9 @@ fn painel_regioes(ui: &mut egui::Ui, st: &mut Estado) {
         st.clique = if clicando { Clique::Nada } else { Clique::Regiao };
     }
     let mut novo = None;
-    egui::ScrollArea::vertical().id_salt("reversa_regioes").max_height(150.).show(ui, |ui| {
+    // altura em linhas inteiras, para o último item não aparecer pela metade
+    let linha = ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+    egui::ScrollArea::vertical().id_salt("reversa_regioes").max_height(7. * linha - ui.spacing().item_spacing.y).show(ui, |ui| {
         for i in 0..st.ajustes.len() {
             let t = match &st.ajustes[i] {
                 None => tr("calculando…").to_string(),
@@ -492,7 +499,7 @@ fn painel_ajuste(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>
             if let Some(g) = a.semiangulo() {
                 ui.label(RichText::new(format!("{}: {}°", tr("Semiângulo"), fmt(g))).strong());
             }
-            ui.label(format!("{}: {:.4} mm · RMS {:.4} mm", tr("Desvio máximo"), a.maximo, a.rms));
+            ui.label(crate::ui_ext::dec(format!("{}: {:.4} mm · RMS {:.4} mm", tr("Desvio máximo"), a.maximo, a.rms)));
             if a.descartados > 0 {
                 fraco(ui, format!("{} {} {}", a.descartados, tr("de"), a.pontos) + " " + tr("pontos ficaram fora da conta, mas entram no desvio máximo."));
             }
@@ -527,7 +534,7 @@ fn painel_nurbs(ui: &mut egui::Ui, st: &mut Estado, i: usize, pedido: &mut Optio
         *pedido = Some(Pedido::Nurbs);
     }
     if let Some((_, n)) = st.nurbs.as_ref().filter(|n| n.0 == i) {
-        ui.label(format!("{} × {} {} · {}: {:.4} mm · RMS {:.4} mm", n.face.n[0], n.face.n[1], tr("pontos de controle"), tr("Desvio máximo"), n.maximo, n.rms));
+        ui.label(crate::ui_ext::dec(format!("{} × {} {} · {}: {:.4} mm · RMS {:.4} mm", n.face.n[0], n.face.n[1], tr("pontos de controle"), tr("Desvio máximo"), n.maximo, n.rms)));
         if botao(ui, true, "Criar superfície livre", "Põe a superfície na árvore. Ela não muda mais com a malha.") {
             *pedido = Some(Pedido::CriarNurbs);
         }
@@ -647,7 +654,7 @@ fn atender(app: &mut App, st: &mut Estado, p: Pedido) {
         Pedido::PorPontos => alinhar::por_pontos(&st.de, &st.para).map_err(|e| e.to_string()).and_then(|m| {
             let a = alvo.ok_or_else(|| tr("Importe uma malha ou uma nuvem primeiro.").to_string())?;
             let erro = alinhar::residuo(&m, &st.de, &st.para);
-            let nota = format!("{}: {} {erro:.3} mm", tr("três pontos"), tr("maior erro"));
+            let nota = crate::ui_ext::dec(format!("{}: {} {erro:.3} mm", tr("três pontos"), tr("maior erro")));
             operar(&mut app.open.doc, a, MeshOpKind::Mover { m, nota: nota.clone() });
             st.de.clear();
             st.para.clear();
@@ -672,7 +679,7 @@ fn atender(app: &mut App, st: &mut Estado, p: Pedido) {
                 let d = &mut app.open.doc;
                 let plano = if st.desloca == 0. { st.plano } else { PlaneRef::Datum(d.add_offset_plane(st.plano, &st.desloca.to_string())) };
                 secao_para_esboco(d, m, plano, &q, st.tol_secao).map(|(_, r)| {
-                    let mut t = format!("{}: {} {}, {} {}, {} {}, {} {} · {} {:.4} mm", tr("Esboço"), r.retas, tr("retas"), r.arcos, tr("arcos"), r.circulos, tr("círculos"), r.curvas, tr("curvas"), tr("desvio"), r.maximo);
+                    let mut t = crate::ui_ext::dec(format!("{}: {} {}, {} {}, {} {}, {} {} · {} {:.4} mm", tr("Esboço"), r.retas, tr("retas"), r.arcos, tr("arcos"), r.circulos, tr("círculos"), r.curvas, tr("curvas"), tr("desvio"), r.maximo));
                     if r.abertas > 0 {
                         t += &format!(" · {} {}", r.abertas, tr("contornos abertos: repare a malha para fechar"));
                     }
@@ -697,7 +704,7 @@ fn atender(app: &mut App, st: &mut Estado, p: Pedido) {
         Pedido::CriarNurbs => match &st.nurbs {
             Some((i, n)) => {
                 let nome = format!("NURBS · {} {}", tr("região"), i + 1);
-                reversa_nurbs::criar(&mut app.open.doc, n, &nome).map(|_| format!("{}: {nome} · {} {:.4} mm", tr("Criado"), tr("desvio"), n.maximo))
+                reversa_nurbs::criar(&mut app.open.doc, n, &nome).map(|_| crate::ui_ext::dec(format!("{}: {nome} · {} {:.4} mm", tr("Criado"), tr("desvio"), n.maximo)))
             }
             None => Err(tr("Ajuste a superfície primeiro.").to_string()),
         },
@@ -709,7 +716,7 @@ fn atender(app: &mut App, st: &mut Estado, p: Pedido) {
             match r {
                 Ok((d, inc)) => {
                     st.distancias = d;
-                    st.avisar(Ok(format!("{}: {inc:.4} mm", tr("Incerteza da medida"))));
+                    st.avisar(Ok(crate::ui_ext::dec(format!("{}: {inc:.4} mm", tr("Incerteza da medida")))));
                 }
                 Err(e) => {
                     st.mapa = Mapa::Regioes;
@@ -737,7 +744,7 @@ fn encaixar(d: &mut Document, st: &Estado) -> Result<String, String> {
         None => alinhar::melhor_encaixe(&c.entrada.malha.pos, &malha_dos_solidos(d)?.0, 100),
     }
     .map_err(|e| e.to_string())?;
-    let mut nota = format!("{}: RMS {:.4} mm, {} {}", tr("melhor encaixe"), e.rms, e.voltas, tr("voltas"));
+    let mut nota = crate::ui_ext::dec(format!("{}: RMS {:.4} mm, {} {}", tr("melhor encaixe"), e.rms, e.voltas, tr("voltas")));
     if !e.parou {
         nota += &format!(" · {}", tr("ainda se mexia: repita o encaixe"));
     }

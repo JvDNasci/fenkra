@@ -870,9 +870,13 @@ fn mostrar_todo<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posic
             ui.add_space(2.);
             let mut sa = egui::ScrollArea::vertical().id_salt("corpo").auto_shrink([false, corpo_h.is_none()]);
             let teto = corpo_h.unwrap_or(corpo_max);
+            // sem altura escolhida o corpo acompanha o conteúdo até o teto: a janela guarda a altura do
+            // primeiro quadro (antes de maximizar, ou do painel ainda curto) e cortava o fim
+            let id_conteudo = id.with("conteudo");
+            let alto = ui.ctx().data(|d| d.get_temp::<f32>(id_conteudo)).unwrap_or(64.);
             sa = match corpo_h {
                 Some(h) => sa.min_scrolled_height(h).max_height(h),
-                None => sa.max_height(corpo_max),
+                None => sa.min_scrolled_height(alto.min(corpo_max)).max_height(corpo_max),
             };
             let out = sa.show(ui, |ui| {
                 // os rolamentos de dentro do painel enxergam a altura útil e rolam sozinhos
@@ -885,6 +889,10 @@ fn mostrar_todo<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posic
                 ui.vertical(|ui| conteudo(ui, Parte::Corpo)).inner
             });
             corpo = Some(out.inner_rect.top());
+            if (out.content_size.y - alto).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(id_conteudo, out.content_size.y));
+                ui.ctx().request_repaint();
+            }
             dentro = out.inner;
             if com_rodape {
                 let antes = ui.cursor().top();
