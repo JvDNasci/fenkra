@@ -7829,7 +7829,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if (resp.double_clicked() && self.sketch.is_none() && !self.corte3d.medir && self.hover_pick.is_none() && forma_clicada.is_none() && !na_seta) || self.fit_pending {
                 if let Some(b) = vp.bounds {
                     let before = vp.camera;
-                    vp.camera.fit(b);
+                    vp.camera.fit_na_area(b, rect.width() / rect.height().max(1.));
                     demo_camera(&mut vp.camera);
                     vp.animate_from(before);
                     self.fit_pending = false;
@@ -7854,7 +7854,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     let tiny = vp.camera.project(rect, lo).zip(vp.camera.project(rect, hi)).is_some_and(|(a, b)| (a - b).length() < rect.width().min(rect.height()) * 0.15);
                     if !inside || tiny {
                         let before = vp.camera;
-                        vp.camera.fit((lo, hi));
+                        vp.camera.fit_na_area((lo, hi), rect.width() / rect.height().max(1.));
                         vp.animate_from(before);
                     }
                 }

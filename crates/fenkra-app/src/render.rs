@@ -923,6 +923,41 @@ impl Camera {
         self.target = (b.0 + b.1) / 2.;
         self.dist = ((b.1 - b.0).length() * 1.6).max(20.);
     }
+    /// Enquadrar na área livre da vista (`aspecto` = largura / altura): projeta os oito cantos da
+    /// caixa e acha a menor distância em que todos cabem, com a peça centrada na tela e folga nas
+    /// bordas. O `fit` só olha a diagonal, e a perspectiva cortava o canto mais perto embaixo.
+    pub fn fit_na_area(&mut self, b: (Vec3, Vec3), aspecto: f32) {
+        const MARGEM: f32 = 0.84;
+        let centro = (b.0 + b.1) / 2.;
+        self.target = centro;
+        self.dist = ((b.1 - b.0).length() * 1.6).max(20.);
+        let (r, u) = self.basis();
+        let f = (self.target - self.eye()).normalize_or_zero();
+        let cantos: [Vec3; 8] = std::array::from_fn(|c| {
+            let q = Vec3::new(if c & 1 == 0 { b.0.x } else { b.1.x }, if c & 2 == 0 { b.0.y } else { b.1.y }, if c & 4 == 0 { b.0.z } else { b.1.z }) - centro;
+            Vec3::new(q.dot(r), q.dot(u), q.dot(f))
+        });
+        let ty = (FOV / 2.).tan() * MARGEM;
+        let tx = ty * aspecto.max(0.1);
+        let ortho = self.ortho;
+        // na ortográfica a profundidade não muda o tamanho
+        let z = |p: Vec3| if ortho { 0. } else { p.z };
+        let mut d = 0f32;
+        for p in cantos {
+            for q in cantos {
+                d = d.max(((p.x - q.x) / tx - z(p) - z(q)) / 2.).max(((p.y - q.y) / ty - z(p) - z(q)) / 2.);
+            }
+        }
+        let d = d.max(20.);
+        // deslocamento que deixa a mesma sobra dos dois lados
+        let meio = |t: f32, v: fn(Vec3) -> f32| {
+            let baixo = cantos.iter().map(|&p| v(p) - t * (d + z(p))).fold(f32::MIN, f32::max);
+            let alto = cantos.iter().map(|&p| v(p) + t * (d + z(p))).fold(f32::MAX, f32::min);
+            (baixo + alto) / 2.
+        };
+        self.target = centro + r * meio(tx, |p| p.x) + u * meio(ty, |p| p.y);
+        self.dist = d;
+    }
     pub fn set_view(&mut self, yaw: f32, pitch: f32) {
         self.yaw = yaw;
         self.pitch = pitch;
