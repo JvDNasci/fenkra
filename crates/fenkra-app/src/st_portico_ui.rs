@@ -63,11 +63,13 @@ struct Estado {
     ligacoes: Option<Arc<OnceLock<Vec<LigacaoVerificada>>>>,
     chave_soldas: Option<(u64, CasoPortico, u64, u64)>,
     solda: Option<usize>,
+    /// B636: a envoltória da plataforma (cargas, membros, conta e resultado)
+    env: crate::st_envoltoria_ui::Estado,
 }
 
 impl Default for Estado {
     fn default() -> Self {
-        Estado { aberta: false, diagrama: Diagrama::Momento, no: 0, linha: 0, fy: 250., k: 1., verificar: true, analise: None, verif: None, chave: None, fw: 485., ver_soldas: true, soldas: None, ligacoes: None, chave_soldas: None, solda: None }
+        Estado { aberta: false, diagrama: Diagrama::Momento, no: 0, linha: 0, fy: 250., k: 1., verificar: true, analise: None, verif: None, chave: None, fw: 485., ver_soldas: true, soldas: None, ligacoes: None, chave_soldas: None, solda: None, env: Default::default() }
     }
 }
 
@@ -123,6 +125,12 @@ pub fn demo_se_pedido(app: &mut App) {
     }
     if std::env::var("FENKRA_DEMO_PORTICO").as_deref() == Ok("s") {
         demo_soldas(app);
+        return;
+    }
+    if std::env::var("FENKRA_DEMO_PORTICO").as_deref() == Ok("g") {
+        app.load_doc_pub(crate::st_envoltoria_ui::documento_da_demo(), None);
+        app.settings.bench = crate::settings::Bench::Estrutural;
+        app.started = true;
         return;
     }
     use fenkra_core::*;
@@ -228,7 +236,7 @@ pub(crate) fn demo_soldas(app: &mut App) {
 }
 
 /// Cor de um cordão pelo aproveitamento: as três cores de estado do tema.
-fn cor_da_solda(s: &SoldaVerificada) -> egui::Color32 {
+pub(crate) fn cor_da_solda(s: &SoldaVerificada) -> egui::Color32 {
     match s.estado {
         vs::Estado::Reprovada => crate::theme::st_err(),
         vs::Estado::NaoVerificada(_) => crate::theme::st_warn(),
@@ -364,9 +372,14 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 "s" => Diagrama::Normal,
                 _ => Diagrama::Momento,
             };
+            if v == "g" {
+                let dono = crate::st_envoltoria_ui::dono_de(app);
+                e.env.demonstrar(app.doc(), dono);
+            }
         }
     });
     if !e.aberta {
+        e.env.cancelar();
         ctx.data_mut(|d| d.insert_temp(id(), e));
         return;
     }
@@ -440,7 +453,8 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 });
             });
         });
-        egui::CollapsingHeader::new(tr("Cargas")).id_salt("portico_cargas").default_open(true).show(ui, |ui| {
+        egui::CollapsingHeader::new(tr("Envoltória da plataforma")).id_salt("portico_envoltoria").default_open(e.env.demo).show(ui, |ui| crate::st_envoltoria_ui::painel(app, ui, &mut e.env, e.fy, e.k, e.fw));
+        egui::CollapsingHeader::new(tr("Cargas")).id_salt("portico_cargas").default_open(!e.env.demo).show(ui, |ui| {
             e.no = e.no.min(p.nos.len().saturating_sub(1));
             egui::ComboBox::from_label(tr("Carga no nó")).selected_text(format!("{} {}", tr("Nó"), e.no + 1)).show_ui(ui, |ui| {
                 for k in 0..p.nos.len() {
@@ -557,10 +571,11 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         });
         egui::CollapsingHeader::new(tr("Verificação das soldas")).id_salt("portico_soldas").default_open(true).show(ui, |ui| soldas_ui(ui, &mut e));
         egui::CollapsingHeader::new(tr("Verificação das ligações")).id_salt("portico_ligacoes").default_open(true).show(ui, |ui| ligacoes_ui(ui, &e));
-        ui.label(RichText::new(tr("Cargas de guarda-corpo, degraus e plataforma não são consideradas nesta tela: só as digitadas acima.")).color(crate::theme::st_warn()).small());
+        ui.label(RichText::new(tr("Diagramas, soldas e ligações desta parte usam só as cargas digitadas; piso, guarda-corpo, degraus e plataforma entram na envoltória.")).color(crate::theme::st_warn()).small());
         ui.label(RichText::new(tr("Análise linear de barras (Euler-Bernoulli); não substitui o cálculo de um engenheiro.")).weak().small());
         ui.label(RichText::new(tr("Pré-dimensionamento: quem aprova é o engenheiro.")).weak().small());
     });
+    crate::st_envoltoria_ui::aplicar(app, &mut e.env);
     if novo != caso {
         let antes = app.open.doc.clone();
         novo.gravar(&mut app.open.doc);
@@ -582,6 +597,10 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
     }
     let painter = ui.painter_at(rect);
     let proj = |q: [f64; 3]| cam.project(rect, v3(q));
+    // B636: com a envoltória em dia, o 3D mostra o resultado dela
+    if crate::st_envoltoria_ui::overlay(&painter, &proj, &e.env, ui.visuals()) {
+        return;
+    }
     // B631: por baixo dos diagramas, o cordão na cor do aproveitamento; tracejado, o não verificado
     if e.ver_soldas {
         for (i, s) in e.soldas.as_ref().and_then(|s| s.get()).into_iter().flatten().enumerate() {
