@@ -1,0 +1,8 @@
+{
+  "descricao": "B582, ADR 0151. FENKRA_DEMO_CHAPA=alivios com FENKRA_EDITAR=Alivios: alma que afina com três furos flangeados de 46,5, 40 e 33 mm. Conferir a opção 'Distribuir na alma pela altura' ligada, os furos no meio da altura e o colar para um lado só. Trocar a quantidade para 6 mostra o erro com os números dos furos e o que diminuir. Abrir de novo com FENKRA_DEMO_PLANA=1: mesmos furos na planificada.",
+  "passos": [
+    {"acao": "foto", "nome": "b582_alivios", "esperar": 3},
+    {"acao": "tecla", "tecla": "enter", "nome": "b582_concluido", "esperar": 4},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "b582_desfeito", "esperar": 4}
+  ]
+}

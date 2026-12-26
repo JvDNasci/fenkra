@@ -320,6 +320,7 @@ mod chapa_b35_ui;
 mod chapa_fab_ui;
 mod chapa_anim_ui;
 mod textos_chapa_fab;
+mod chapa_alivio_ui;
 mod textos_b40;
 mod textos_r4;
 mod textos_r3b;

@@ -41,13 +41,16 @@ pub fn texto_do_laco(d: &LacoDesc) -> String {
     format!("{}: {} ({} {}, {:.1} mm)", tr("Laço pego"), onde, d.arestas, tr(if d.arestas == 1 { "aresta" } else { "arestas" }), d.comprimento)
 }
 
-/// Linha do painel que diz qual laço a aresta escolhida pegou. Só com "usar o laço da face inteira" ligado.
+/// Linha do painel que diz qual laço a aresta escolhida pegou. Com "usar o laço da face inteira" desligado
+/// (B582), diz a que contorno a aresta pertence, para a escolha errada aparecer antes de concluir.
 pub fn quem(ui: &mut egui::Ui, me: Id, kind: &FeatureKind) {
     let FeatureKind::SmFlangeLoop(lp) = kind else { return };
+    let Some(d) = LACOS.with(|c| c.borrow().get(&me).cloned()) else { return };
     if !lp.loop_all {
+        let onde = if d.externo { tr("contorno externo").to_string() } else { format!("{} {} {} {}", tr("furo"), d.furo, tr("de"), d.furos) };
+        ui.label(RichText::new(format!("{}: {onde}", tr("A primeira aresta é do"))).small()).on_hover_text(tr("A aba sai só das arestas da lista. Para levar ao contorno todo, ligue o laço da face inteira."));
         return;
     }
-    let Some(d) = LACOS.with(|c| c.borrow().get(&me).cloned()) else { return };
     ui.label(RichText::new(texto_do_laco(&d)).small()).on_hover_text(tr("O laço segue a aresta clicada: clicar numa aresta do contorno externo leva a aba ao contorno todo; clicar na aresta de um furo leva a aba para dentro do furo. Para trocar, clique outra aresta."));
 }
 

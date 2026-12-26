@@ -2794,6 +2794,9 @@ pub struct SmFlangedHole {
     /// linha da tabela de furos flangeados (vazio = medidas à mão)
     #[serde(default)]
     pub standard: String,
+    /// furos de alívio em série na alma clicada (B582): centros e diâmetros saem da altura dela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serie: Option<crate::alivio_serie::SerieAlivio>,
 }
 
 /// Recorte na chapa pelo perfil de um sketch, normal à chapa (dobrado ou planificado).
@@ -3789,7 +3792,12 @@ impl FeatureKind {
             SmFlangedHole(h) => {
                 ids(&mut h.sketch);
                 exprs(&mut h.diameter);
-                exprs(&mut h.height)
+                exprs(&mut h.height);
+                if let Some(s) = &mut h.serie {
+                    for e in s.expressoes() {
+                        exprs(e);
+                    }
+                }
             }
             SmCut(s) => {
                 ids(&mut s.sketch);

@@ -31,6 +31,13 @@ use fenkra_kernel::Shape;
 use fenkra_solidos::biblioteca::{pino_colar_pela_pega, rebite_pela_pega, Biblioteca, Familia, Tamanho, TipoFixador, SOBRA_REBITE};
 use std::path::{Path, PathBuf};
 
+#[path = "fileira_confere.rs"]
+mod confere;
+#[path = "fileira_estacoes.rs"]
+mod estacoes;
+use estacoes::Lugar;
+pub use estacoes::{rotulo, Acesso, AcaoGrupo, AlvoEstacao, AlvoGrupo, Estacao, Estagio, Grupo, GuiaExtra, SegundaBorda, LINHAS_POR_GUIA, PILOTO_SUGERIDO};
+
 /// A partir de quantos componentes a fileira usa a malha mais grossa, no modo automático.
 pub const LIMITE_LEVE: usize = 200;
 /// Passo mínimo na linha, em diâmetros (regra prática, ver `docs/arquitetura/procedencia.md`).
@@ -46,6 +53,15 @@ const MAXIMO: usize = 5000;
 
 fn sim() -> bool {
     true
+}
+fn zero(v: &f64) -> bool {
+    *v == 0.
+}
+fn trecho_zero(v: &u16) -> bool {
+    *v == 0
+}
+fn estagio_final(e: &Estagio) -> bool {
+    *e == Estagio::Final
 }
 fn vao_padrao() -> f64 {
     VAO_PADRAO
@@ -124,6 +140,14 @@ pub struct PontoFileira {
     /// diâmetro nominal do corpo e do furo
     pub corpo: f64,
     pub furo: f64,
+    /// furo piloto; 0 quando nenhuma peça está nesse estágio
+    #[serde(default, skip_serializing_if = "zero")]
+    pub piloto: f64,
+    /// trecho entre estações e, se for o caso, a estação em que está
+    #[serde(default, skip_serializing_if = "trecho_zero")]
+    pub trecho: u16,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estacao: Option<u16>,
     /// diâmetro e ângulo do cone da cabeça embutida
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cone: Option<[f64; 2]>,
@@ -218,6 +242,27 @@ pub struct Fileira {
     /// peças em que a pessoa isolou o furo: a fileira não fura mais
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sem_furo: Vec<Id>,
+    /// estágio dos furos, e as peças que fogem dele
+    #[serde(default, skip_serializing_if = "estagio_final")]
+    pub estagio: Estagio,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estagio_pecas: Vec<(Id, Estagio)>,
+    /// diâmetro do piloto; vazio usa o sugerido
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub piloto: String,
+    /// outras guias da mesma face, cada uma com as suas linhas
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub guias_extras: Vec<GuiaExtra>,
+    /// borda oposta: as linhas da guia se repartem até ela, e `entre_linhas` deixa de valer nelas
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub segunda: Option<SegundaBorda>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub estacoes: Vec<Estacao>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub grupos: Vec<Grupo>,
+    /// conferir colisão e espaço da ferramenta
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acesso: Option<Acesso>,
     // ---- calculado
     #[serde(default)]
     pub pontos: Vec<PontoFileira>,
@@ -273,6 +318,14 @@ impl Fileira {
             min_entre: ENTRE_LINHAS_MINIMO,
             leve: Leve::Auto,
             sem_furo: vec![],
+            estagio: Estagio::Final,
+            estagio_pecas: vec![],
+            piloto: String::new(),
+            guias_extras: vec![],
+            segunda: None,
+            estacoes: vec![],
+            grupos: vec![],
+            acesso: None,
             pontos: vec![],
             vagas: vec![],
             pecas: vec![],
@@ -366,17 +419,18 @@ impl Fileira {
         // arredondar tira o ruído das duas transformações: sem isso, mover o conjunto regravaria as peças
         let redondo = |v: V3, k: f64| v.map(|x| (x * k).round() / k + 0.);
         let mut v: Vec<Hole> = vec![];
+        let piloto = self.estagio_da(comp) == Estagio::Piloto;
         for p in &self.pontos {
             for (i, t) in p.trechos.iter().enumerate().filter(|(_, t)| t.comp == comp) {
                 let boca = [0, 1, 2].map(|k| p.p[k] + p.dir[k] * t.ini);
                 let (q, d) = (redondo(alvo.to_local(base.point(boca)), 1e7), redondo(unit(alvo.dir_to_local(base.dir(p.dir))), 1e10));
                 let kind = match p.cone {
-                    Some([dk, ang]) if i == 0 && dk > p.furo => HoleKind::Escareado { diameter: valor_cota(dk), angle: valor_cota(ang) },
+                    Some([dk, ang]) if i == 0 && dk > p.furo && !piloto => HoleKind::Escareado { diameter: valor_cota(dk), angle: valor_cota(ang) },
                     _ => HoleKind::Simples,
                 };
                 // a peça volta a aparecer adiante (tubo, aba dobrada): o furo para antes da outra parede
                 let depth = if t.livre > 0. { Extent::Blind(valor_cota(((t.fim - t.ini + (t.livre * 0.5).min(1.)) * 1e3).round() / 1e3)) } else { Extent::ThroughAll };
-                let dia = valor_cota(p.furo);
+                let dia = valor_cota(if piloto { p.piloto } else { p.furo });
                 match v.iter_mut().find(|h| h.kind == kind && h.depth == depth && h.diameter == dia) {
                     Some(h) => {
                         h.points.push(PointRef::Fixed(q));
@@ -618,12 +672,17 @@ impl Face {
 /// Anda `dist` mm sobre a face a partir de `q` (normal `n`), na direção tangente `m`. O caminho é o que
 /// segue reto na superfície: a cada passo a direção gira junto com a normal, e o comprimento é o do arco.
 /// `None`: saiu da face.
-fn andar(f: &Face, mut q: V3, mut n: V3, mut m: V3, dist: f64) -> Result<Option<(V3, V3)>, String> {
+fn andar(f: &Face, q: V3, n: V3, m: V3, dist: f64) -> Result<Option<(V3, V3)>, String> {
+    Ok(andar_com_direcao(f, q, n, m, dist)?.map(|x| (x.0, x.1)))
+}
+
+/// Como [`andar`], com a direção em que se chega.
+fn andar_com_direcao(f: &Face, mut q: V3, mut n: V3, mut m: V3, dist: f64) -> Result<Option<(V3, V3, V3)>, String> {
     let mut falta = dist;
     let mut h = dist;
     for _ in 0..400 {
         if falta < 1e-7 {
-            return Ok(Some((q, n)));
+            return Ok(Some((q, n, m)));
         }
         let alvo = soma(q, m, h);
         let (q1, n1) = f.perto(alvo)?;
@@ -662,6 +721,7 @@ fn andar(f: &Face, mut q: V3, mut n: V3, mut m: V3, dist: f64) -> Result<Option<
 /// Peça que a fileira pode atravessar.
 struct Material {
     comp: Id,
+    nome: String,
     arquivo: PathBuf,
     forma: Shape,
     /// da peça da face para esta
@@ -695,6 +755,7 @@ struct Tipo<'a> {
     t: &'a Tamanho,
     d: f64,
     furo: f64,
+    piloto: f64,
     cone: Option<[f64; 2]>,
     sup: Vec<crate::fixadores::ItemMedido>,
     inf: Vec<crate::fixadores::ItemMedido>,
@@ -735,14 +796,44 @@ impl Pior {
     }
 }
 
+fn conta(n: usize) -> String {
+    if n == 1 { "1 prendedor".to_string() } else { format!("{n} prendedores") }
+}
+
+/// Material que a reta do eixo cruza, em ordem.
+fn no_eixo(mats: &[Material], q: V3, u: V3) -> Vec<Trecho> {
+    let mut todos: Vec<Trecho> = vec![];
+    for mt in mats {
+        let (p, d) = (mt.para_ela.point(q), unit(mt.para_ela.dir(u)));
+        if mt.na_caixa(p, d) {
+            if let Ok(c) = mt.forma.ray_hits(p, d) {
+                todos.extend(trechos_da_forma(mt.comp, &c));
+            }
+        }
+    }
+    todos.sort_by(|a, b| a.ini.total_cmp(&b.ini));
+    todos
+}
+
+/// Uma guia pronta para receber linhas.
+struct Faixa {
+    curva: Curva,
+    /// para que lado da guia as linhas vão
+    lado: f64,
+    /// da guia à primeira linha
+    dist: f64,
+    /// borda oposta e a distância dela à última linha
+    ate: Option<(Curva, f64)>,
+}
+
 struct Resultado {
     pontos: Vec<PontoFileira>,
     vagas: Vec<(u16, u16, V3)>,
     avisos: Vec<Aviso>,
 }
 
-fn curva_da_guia(fl: &mut Fileira, lp: &LoadedPart, base: &Shape) -> Result<Curva, String> {
-    let polis = match &mut fl.guia {
+fn curva_da_guia(guia: &mut Guia, lp: &LoadedPart, base: &Shape) -> Result<Curva, String> {
+    let polis = match guia {
         Guia::Arestas(v) => {
             if v.is_empty() {
                 return Err("escolha a guia: uma aresta da face ou uma curva da peça".into());
@@ -769,6 +860,28 @@ fn curva_da_guia(fl: &mut Fileira, lp: &LoadedPart, base: &Shape) -> Result<Curv
     Curva::nova(encadear(polis)?)
 }
 
+/// Para que lado da guia fica a fileira: na aresta, para dentro da face.
+fn lado_da_guia(face: &Face, guia: &Guia, curva: &Curva, outro_lado: bool) -> Result<f64, String> {
+    let escolhido = if outro_lado { -1. } else { 1. };
+    if matches!(guia, Guia::Curva { .. }) {
+        return Ok(escolhido);
+    }
+    let (g, t) = curva.em(curva.total / 2.);
+    let (q0, n0) = face.perto(g)?;
+    if norm(sub(q0, g)) > 0.05 {
+        return Err("a aresta escolhida não é da face de apoio".into());
+    }
+    let m = unit(cross(n0, t));
+    let prova = (curva.total / 100.).clamp(0.01, 0.5);
+    let dentro = [1., -1.].map(|s| andar(face, q0, n0, m.map(|x| x * s), prova).ok().flatten().is_some());
+    match dentro {
+        [true, false] => Ok(1.),
+        [false, true] => Ok(-1.),
+        [true, true] => Ok(escolhido),
+        _ => Err("a face de apoio é estreita demais junto da guia".into()),
+    }
+}
+
 /// Peças que a fileira pode atravessar, com a chave da forma de cada uma. As que ela já atravessa contam
 /// mesmo escondidas ou só para visualização: esconder uma peça para olhar não pode tirar os furos dela.
 fn materiais(a: &Assembly, fl: &Fileira, dir: Option<&Path>, cache: &mut PartCache) -> Vec<(Material, u64)> {
@@ -788,7 +901,7 @@ fn materiais(a: &Assembly, fl: &Fileira, dir: Option<&Path>, cache: &mut PartCac
         }
         let Some((h, forma)) = cache.forma_sem_furos(&full) else { continue };
         // a caixa só é medida se a fileira for refeita: esta lista sai a cada solução
-        v.push((Material { comp: n.id, arquivo: full, forma, para_ela: n.placement.inverse().then(&base), caixa: ([0.; 3], [0.; 3]) }, h));
+        v.push((Material { comp: n.id, nome: n.name.clone(), arquivo: full, forma, para_ela: n.placement.inverse().then(&base), caixa: ([0.; 3], [0.; 3]) }, h));
     }
     v
 }
@@ -808,52 +921,66 @@ fn calcular(fl: &mut Fileira, mats: &[Material], vars: &HashMap<String, f64>, lp
     let (_, nf) = forma.surface_near(q).map_err(|e| e.0)?;
     let face = Face { forma, sinal: if dot(n, nf) < 0. { -1. } else { 1. } };
 
-    // guia e lugares
-    let curva = curva_da_guia(fl, lp, &base.forma)?;
-    let (dist, ini, fim) = (val(&fl.distancia, "distância")?, val(&fl.folga_ini, "folga")?.max(0.), val(&fl.folga_fim, "folga")?.max(0.));
-    if dist < 0. {
+    // guias
+    if val(&fl.distancia, "distância")? < 0. {
         return Err("a distância da guia não pode ser negativa: use o outro lado".into());
     }
+    let (ini, fim) = (val(&fl.folga_ini, "folga")?.max(0.), val(&fl.folga_fim, "folga")?.max(0.));
     let linhas = val(&fl.linhas, "quantidade de linhas")?.round();
-    if !(1. ..=50.).contains(&linhas) {
+    if !(1. ..=LINHAS_POR_GUIA as f64).contains(&linhas) {
         return Err("as linhas precisam ficar entre 1 e 50".into());
     }
     let linhas = linhas as usize;
-    let entre = if linhas > 1 { val(&fl.entre_linhas, "distância entre linhas")? } else { 0. };
-    if linhas > 1 && entre <= 0. {
+    // entre duas bordas o vão sai da largura; a medida só faz falta nas outras guias
+    let usa_entre = linhas > 1 && (fl.segunda.is_none() || !fl.guias_extras.is_empty());
+    let entre = if usa_entre { val(&fl.entre_linhas, "distância entre linhas")? } else { 0. };
+    if usa_entre && entre <= 0. {
         return Err("a distância entre linhas precisa ser maior que zero".into());
     }
-    let (ss, passo) = lugares(&fl.divisao, curva.total, curva.fechada, ini, fim, vars)?;
-    if ss.len() * linhas > MAXIMO {
-        return Err(format!("a fileira passaria de {MAXIMO} prendedores"));
+    let mut faixas: Vec<Faixa> = vec![];
+    {
+        let curva = curva_da_guia(&mut fl.guia, lp, &base.forma)?;
+        let ate = match &mut fl.segunda {
+            Some(b) => {
+                let d = val(&b.distancia, "distância")?;
+                if d < 0. {
+                    return Err("a distância da borda oposta não pode ser negativa".into());
+                }
+                Some((curva_da_guia(&mut b.guia, lp, &base.forma)?, d))
+            }
+            None => None,
+        };
+        let lado = lado_da_guia(&face, &fl.guia, &curva, fl.outro_lado)?;
+        faixas.push(Faixa { curva, lado, dist: val(&fl.distancia, "distância")?, ate });
     }
-
-    // para que lado da guia fica a fileira: na aresta, para dentro da face
-    let lado = match &fl.guia {
-        Guia::Curva { .. } => if fl.outro_lado { -1. } else { 1. },
-        Guia::Arestas(_) => {
-            let (g, t) = curva.em(curva.total / 2.);
-            let (q0, n0) = face.perto(g)?;
-            if norm(sub(q0, g)) > 0.05 {
-                return Err("a aresta escolhida não é da face de apoio".into());
-            }
-            let m = unit(cross(n0, t));
-            let prova = (curva.total / 100.).clamp(0.01, 0.5);
-            let dentro = [1., -1.].map(|s| andar(&face, q0, n0, m.map(|x| x * s), prova).ok().flatten().is_some());
-            match dentro {
-                [true, false] => 1.,
-                [false, true] => -1.,
-                [true, true] => if fl.outro_lado { -1. } else { 1. },
-                _ => return Err("a face de apoio é estreita demais junto da guia".into()),
-            }
+    for (i, g) in fl.guias_extras.iter_mut().enumerate() {
+        let cada = |e: String| format!("guia {}: {e}", i + 2);
+        let dist = val(&g.distancia, "distância").map_err(cada)?;
+        if dist < 0. {
+            return Err(cada("a distância da guia não pode ser negativa: use o outro lado".into()));
         }
-    };
+        let curva = curva_da_guia(&mut g.guia, lp, &base.forma).map_err(cada)?;
+        let lado = lado_da_guia(&face, &g.guia, &curva, g.outro_lado).map_err(cada)?;
+        faixas.push(Faixa { curva, lado, dist, ate: None });
+    }
+    if faixas.len() > u16::MAX as usize / LINHAS_POR_GUIA as usize {
+        return Err("são guias demais numa fileira só".into());
+    }
+    let fl: &Fileira = fl;
 
     // tipos de prendedor: o da fileira e os trocados
     let furo_mao = if fl.furo.trim().is_empty() { None } else { Some(val(&fl.furo, "diâmetro do furo")?) };
     let mut tipos: HashMap<(String, String), Tipo> = HashMap::new();
     let principal = (fl.familia.clone(), fl.tamanho.clone());
-    let pedidos: Vec<(String, String)> = std::iter::once(principal.clone()).chain(fl.excecoes.iter().filter_map(|e| if let Acao::Trocar { familia, tamanho } = &e.acao { Some((familia.clone(), tamanho.clone())) } else { None })).collect();
+    let pedidos: Vec<(String, String)> = std::iter::once(principal.clone()).chain(
+            fl.excecoes
+                .iter()
+                .map(|e| &e.acao)
+                .chain(fl.grupos.iter().filter_map(|g| if let AcaoGrupo::Faz(a) = &g.acao { Some(a) } else { None }))
+                .filter_map(|a| if let Acao::Trocar { familia, tamanho } = a { Some((familia.clone(), tamanho.clone())) } else { None }),
+        )
+        .collect();
+    let piloto_mao = if fl.piloto.trim().is_empty() { None } else { Some(val(&fl.piloto, "diâmetro do piloto")?) };
     for ch in pedidos {
         if tipos.contains_key(&ch) {
             continue;
@@ -883,7 +1010,18 @@ fn calcular(fl: &mut Fileira, mats: &[Material], vars: &HashMap<String, f64>, lp
             (sup, inf) = pilhas_pedidas(lib, &op, &t.designacao, false, &fl.nome, &mut av);
             avisos.extend(av.into_iter().map(|texto| Aviso { erro: false, texto, pontos: vec![] }));
         }
-        tipos.insert(ch, Tipo { fam, t, d, furo, cone: cone(fam, t), sup, inf });
+        // o piloto digitado vale para todos; num prendedor menor, em que ele não cabe, volta o sugerido
+        let piloto = if !fl.tem_piloto() {
+            0.
+        } else {
+            let sugerido = (d * PILOTO_SUGERIDO * 10.).round() / 10.;
+            match piloto_mao {
+                Some(p) if p > 0. && p < furo - 1e-9 => p,
+                Some(_) if ch == principal => return Err(format!("o furo piloto precisa ser maior que zero e menor que o furo final, de {} mm", num(furo))),
+                _ => sugerido,
+            }
+        };
+        tipos.insert(ch, Tipo { fam, t, d, furo, piloto, cone: cone(fam, t), sup, inf });
     }
 
     // cada linha, cada lugar
@@ -893,26 +1031,75 @@ fn calcular(fl: &mut Fileira, mats: &[Material], vars: &HashMap<String, f64>, lp
     let mut sem_material: Vec<(u16, u16)> = vec![];
     let mut curtos: Vec<(u16, u16)> = vec![];
     let mut falta_comprimento = 0f64;
-    let (mut borda, mut chapa) = (Pior::novo(), Pior::novo());
+    let mut longos: Vec<(u16, u16)> = vec![];
+    let mut basta = 0f64;
+    let mut estreitos: Vec<(u16, u16)> = vec![];
+    let mut borda: Vec<(Id, Pior)> = vec![];
+    let mut chapa = Pior::novo();
     let mut bordas: HashMap<(PathBuf, usize), Vec<Vec<V3>>> = HashMap::new();
-    for linha in 0..linhas {
-        let meio = fl.alternada && linha % 2 == 1;
-        let quantos = if meio && !curva.fechada { ss.len().saturating_sub(1) } else { ss.len() };
-        for i in 0..quantos {
-            let ch = (linha as u16, i as u16);
-            let excecao = fl.excecao(ch.0, ch.1);
-            let s = ss[i] + if meio { passo / 2. } else { 0. };
-            let (g, t) = curva.em(if curva.fechada { s % curva.total } else { s });
+    let ferramenta = match &fl.acesso {
+        Some(x) => {
+            let (d, h) = (val(&x.diametro, "diâmetro da ferramenta")?, val(&x.altura, "altura da ferramenta")?);
+            if (x.cabeca || x.ponta) && (d <= 0. || h <= 0.) {
+                return Err("o diâmetro e a altura da ferramenta precisam ser maiores que zero".into());
+            }
+            Some(confere::Ferramenta { d, h, cabeca: x.cabeca, ponta: x.ponta })
+        }
+        None => None,
+    };
+    let mut conferidos: Vec<confere::Conferido> = vec![];
+    let mut fora_da_guia: std::collections::BTreeSet<String> = Default::default();
+    for (faixa, linha) in (0..faixas.len()).flat_map(|g| (0..linhas).map(move |l| (g, l))) {
+        let chave_linha = (faixa * LINHAS_POR_GUIA as usize + linha) as u16;
+        let faixa = &faixas[faixa];
+        let curva = &faixa.curva;
+        // ponto da linha no lugar `s` da guia. `Err(true)`: entre as bordas não cabe
+        let no_lugar = |s: f64| -> Result<Result<(V3, V3), bool>, String> {
+            let (g, t) = curva.em(if curva.fechada { s.rem_euclid(curva.total) } else { s });
             let (q0, n0) = face.perto(g)?;
-            let m = unit(cross(n0, t)).map(|x| x * lado);
-            let achou = andar(&face, q0, n0, m, dist + entre * linha as f64)?;
+            let m = unit(cross(n0, t)).map(|x| x * faixa.lado);
+            let d = match &faixa.ate {
+                None => faixa.dist + entre * linha as f64,
+                Some((oposta, sobra)) => {
+                    let Some(l) = estacoes::ate_a_borda(&face, q0, n0, m, oposta)? else { return Ok(Err(false)) };
+                    let util = l - faixa.dist - sobra;
+                    if util < -1e-6 {
+                        return Ok(Err(true));
+                    }
+                    // uma linha só vai no meio das duas
+                    faixa.dist + util.max(0.) * if linhas == 1 { 0.5 } else { linha as f64 / (linhas - 1) as f64 }
+                }
+            };
+            Ok(andar(&face, q0, n0, m, d)?.ok_or(false))
+        };
+        let (ss, passo) = lugares(&fl.divisao, curva.total, curva.fechada, ini, fim, vars)?;
+        let laco = curva.fechada && ini + fim < 1e-9;
+        let obrigatorios = obrigatorios(fl, mats, curva, laco, ini, fim, vars, &no_lugar, &mut fora_da_guia)?;
+        let posicoes = if obrigatorios.is_empty() {
+            estacoes::corridos(&ss, passo, curva.fechada)
+        } else {
+            let proprio = |t: u16| fl.passo_do_trecho(t).map(|e| val(e, "passo do trecho")).transpose();
+            estacoes::com_estacoes(curva.total, laco, ini, fim, passo, &obrigatorios, &proprio)?
+        };
+        let posicoes: Vec<Lugar> = if fl.alternada && linha % 2 == 1 { posicoes.meios } else { posicoes.pontos };
+        if posicoes.len() * linhas * faixas.len() > MAXIMO {
+            return Err(format!("a fileira passaria de {MAXIMO} prendedores"));
+        }
+        for (i, lugar) in posicoes.iter().enumerate() {
+            let ch = (chave_linha, i as u16);
+            let excecao = fl.acao_de(ch.0, ch.1, lugar);
+            let achou = no_lugar(lugar.s)?;
             if excecao == Some(&Acao::Pular) {
-                vagas.extend(achou.map(|(q, _)| (ch.0, ch.1, q)));
+                vagas.extend(achou.ok().map(|(q, _)| (ch.0, ch.1, q)));
                 continue;
             }
-            let Some((q, n)) = achou else {
-                fora.push(ch);
-                continue;
+            let (q, n) = match achou {
+                Ok(x) => x,
+                Err(estreito) => {
+                    let onde = if estreito { &mut estreitos } else { &mut fora };
+                    onde.push(ch);
+                    continue;
+                }
             };
             let u = n.map(|x| -x);
             let tipo = match excecao {
@@ -921,16 +1108,7 @@ fn calcular(fl: &mut Fileira, mats: &[Material], vars: &HashMap<String, f64>, lp
             };
 
             // material no eixo
-            let mut todos: Vec<Trecho> = vec![];
-            for mt in mats {
-                let (p, d) = (mt.para_ela.point(q), unit(mt.para_ela.dir(u)));
-                if mt.na_caixa(p, d) {
-                    if let Ok(c) = mt.forma.ray_hits(p, d) {
-                        todos.extend(trechos_da_forma(mt.comp, &c));
-                    }
-                }
-            }
-            todos.sort_by(|a, b| a.ini.total_cmp(&b.ini));
+            let todos = no_eixo(mats, q, u);
             let Some((b0, b1)) = bloco_da_pega(&todos, fl.vao).filter(|b| b.0.ini.abs() < 0.05) else {
                 sem_material.push(ch);
                 continue;
@@ -968,24 +1146,49 @@ fn calcular(fl: &mut Fileira, mats: &[Material], vars: &HashMap<String, f64>, lp
             if comprimento < precisa - 1e-6 {
                 curtos.push(ch);
                 falta_comprimento = falta_comprimento.max(precisa);
+            } else if let (Some(f), Some(a)) = (fixo, automatico) {
+                // preso à mão e maior que o necessário: a pega dele não é a desta espessura
+                if f > a + 1e-6 {
+                    longos.push(ch);
+                    basta = basta.max(a);
+                }
             }
 
-            // borda: o centro na face de entrada de cada peça atravessada
+            // borda: o centro na entrada e na saída de cada peça atravessada; vale a pior, com o nome da peça
             let min_borda = fl.min_borda.unwrap_or(BORDA_MINIMA[tipo.cone.is_some() as usize]) * tipo.d;
             for t in &trechos {
                 let Some(mt) = mats.iter().find(|m| m.comp == t.comp) else { continue };
-                let e = mt.para_ela.point(soma(p, dir, t.ini));
-                let Ok(Some(f)) = mt.forma.face_index(e, 0.05) else { continue };
-                let linhas = bordas.entry((mt.arquivo.clone(), f)).or_insert_with(|| mt.forma.face_copy(e).and_then(|c| c.free_edges()).unwrap_or_default());
-                let d = linhas.iter().flat_map(|l| l.windows(2)).map(|w| dist_segmento(e, w[0], w[1])).fold(f64::MAX, f64::min);
-                borda.ver(ch, d, min_borda);
+                for z in [t.ini, t.fim] {
+                    let e = mt.para_ela.point(soma(p, dir, z));
+                    let Ok(Some(f)) = mt.forma.face_index(e, 0.05) else { continue };
+                    let contorno = bordas.entry((mt.arquivo.clone(), f)).or_insert_with(|| mt.forma.face_copy(e).and_then(|c| c.free_edges()).unwrap_or_default());
+                    let d = contorno.iter().flat_map(|l| l.windows(2)).map(|w| dist_segmento(e, w[0], w[1])).fold(f64::MAX, f64::min);
+                    let k = borda.iter().position(|x| x.0 == t.comp).unwrap_or_else(|| {
+                        borda.push((t.comp, Pior::novo()));
+                        borda.len() - 1
+                    });
+                    borda[k].1.ver(ch, d, min_borda);
+                }
             }
             // o cone precisa caber na chapa da cabeça
             if let (Some([dk, ang]), Some(t)) = (tipo.cone, trechos.first()) {
                 let k = (dk - tipo.furo) / 2. / (ang / 2.).to_radians().tan();
                 chapa.ver(ch, t.fim - t.ini, k);
             }
-            pontos.push(PontoFileira { linha: ch.0, pos: ch.1, p, dir, trechos, familia: tipo.fam.id.clone(), tamanho: tipo.t.designacao.clone(), comprimento, corpo: tipo.d, furo: tipo.furo, cone: tipo.cone });
+            if ferramenta.is_some() {
+                let medida = |c: &str| tipo.t.valor(c);
+                let d_cabeca = medida("dk").or_else(|| medida("s").map(|s| s / 30f64.to_radians().cos())).unwrap_or(tipo.d);
+                let maior_item = |v: &[crate::fixadores::ItemMedido]| v.iter().filter_map(|i| i.diametro).fold(0., f64::max);
+                let resto = comprimento - pega - w1;
+                let sobras = confere::Sobras {
+                    // a cabeça embutida não passa da face
+                    cabeca: tipo.cone.is_none().then(|| (d_cabeca.max(maior_item(&tipo.sup)) / 2., w1 + medida("k").unwrap_or(0.))),
+                    ponta: Some((tipo.d.max(maior_item(&tipo.inf)).max(medida("Dc").unwrap_or(0.)) / 2., resto)),
+                };
+                let [sobe, desce] = confere::curvatura(&face, q, n);
+                conferidos.push(confere::Conferido { ch, p, dir, pega, curva: if fl.cabeca_oposta { [desce, sobe] } else { [sobe, desce] }, sobras });
+            }
+            pontos.push(PontoFileira { linha: ch.0, pos: ch.1, p, dir, trechos, familia: tipo.fam.id.clone(), tamanho: tipo.t.designacao.clone(), comprimento, corpo: tipo.d, furo: tipo.furo, piloto: tipo.piloto, trecho: lugar.trecho, estacao: lugar.estacao, cone: tipo.cone });
         }
     }
 
@@ -1005,21 +1208,101 @@ fn calcular(fl: &mut Fileira, mats: &[Material], vars: &HashMap<String, f64>, lp
         }
     }
 
-    let conta = |n: usize| if n == 1 { "1 prendedor".to_string() } else { format!("{n} prendedores") };
     let mut lista = |erro: bool, pontos: Vec<(u16, u16)>, texto: String| {
         if !pontos.is_empty() {
             avisos.push(Aviso { erro, texto: format!("{} {texto}", conta(pontos.len())), pontos });
         }
     };
     lista(false, fora, "sem lugar na face".into());
+    lista(false, estreitos, "sem largura entre as duas bordas".into());
     lista(false, sem_material, "sem material no eixo".into());
     let falta = num((falta_comprimento * 10.).round() / 10.);
     lista(true, curtos, format!("com comprimento curto: a pilha pede L ≥ {falta} mm"));
-    borda.aviso(&mut avisos, |n, v, l| format!("{} a {v} mm da borda; a regra prática pede {l} mm", conta(n)));
+    lista(false, longos, format!("com comprimento longo: para esta espessura basta L {}", num(basta)));
+    for (c, x) in borda {
+        let nome = mats.iter().find(|m| m.comp == c).map_or("", |m| m.nome.as_str());
+        x.aviso(&mut avisos, |n, v, l| format!("{nome}: {} a {v} mm da borda; a regra prática pede {l} mm", conta(n)));
+    }
     perto.aviso(&mut avisos, |n, v, l| format!("{} com passo de {v} mm; a regra prática pede {l} mm", conta(n)));
     cruzado.aviso(&mut avisos, |n, v, l| format!("{} a {v} mm da linha vizinha; a regra prática pede {l} mm", conta(n)));
     chapa.aviso(&mut avisos, |n, v, l| format!("{}: o cone de {l} mm atravessa a chapa da cabeça, de {v} mm", conta(n)));
+    avisos.extend(fora_da_guia.into_iter().map(|texto| Aviso { erro: false, texto, pontos: vec![] }));
+    if let Some(f) = &ferramenta {
+        confere::conferir(&conferidos, mats, f, &mut avisos);
+    }
     Ok(Resultado { pontos, vagas, avisos })
+}
+
+/// Lugares das estações numa linha: (lugar, índice da estação, largura dela). O que não serve sai em
+/// `avisos`, uma vez só por texto.
+#[allow(clippy::too_many_arguments)]
+fn obrigatorios(
+    fl: &Fileira,
+    mats: &[Material],
+    curva: &Curva,
+    laco: bool,
+    ini: f64,
+    fim: f64,
+    vars: &HashMap<String, f64>,
+    no_lugar: &dyn Fn(f64) -> Result<Result<(V3, V3), bool>, String>,
+    avisos: &mut std::collections::BTreeSet<String>,
+) -> Result<Vec<(f64, u16, f64)>, String> {
+    let val = |e: &str, nome: &str| expr::eval_str(e, vars).map_err(|_| format!("{nome} inválida: {e}"));
+    let exato = |s: f64| -> Result<Option<(V3, V3)>, String> { Ok(no_lugar(s)?.ok().map(|(q, n)| (q, n.map(|x| -x)))) };
+    let mut amostras: Option<Vec<(f64, V3, V3)>> = None;
+    let mut v = vec![];
+    for (i, e) in fl.estacoes.iter().enumerate() {
+        let afasta = val(&e.afastamento, "distância da estação")?.max(0.);
+        let (centros, nome) = match &e.alvo {
+            AlvoEstacao::Medida(m) => (vec![val(m, "posição da estação")?], format!("estação {}", i + 1)),
+            AlvoEstacao::Peca(c) => {
+                let Some(mt) = mats.iter().find(|m| m.comp == *c) else {
+                    avisos.insert(format!("Estação {}: a peça está escondida ou sem corpo", i + 1));
+                    continue;
+                };
+                if amostras.is_none() {
+                    let l = curva.total;
+                    let n = (l / (l / 400.).clamp(1., 5.)).ceil().max(2.) as usize;
+                    let mut a = vec![];
+                    for k in 0..=n {
+                        let s = l * k as f64 / n as f64;
+                        a.extend(exato(s)?.map(|(q, u)| (s, q, u)));
+                    }
+                    amostras = Some(a);
+                }
+                let mut toques = estacoes::contatos(mt, mats, fl.vao, amostras.as_deref().unwrap_or_default(), &exato)?;
+                // na guia fechada, o contato que passa pela emenda vem partido em dois
+                if let (true, [a, .., b]) = (curva.fechada, toques.as_slice()) {
+                    if a.0 < 1e-6 && b.1 > curva.total - 1e-6 {
+                        let junto = (b.0 - curva.total, a.1);
+                        toques.pop();
+                        toques[0] = junto;
+                    }
+                }
+                if toques.is_empty() {
+                    avisos.insert(format!("{}: a peça da estação não encosta na chapa ao longo da fileira", mt.nome));
+                    continue;
+                }
+                if toques.iter().map(|t| t.1 - t.0).sum::<f64>() > curva.total / 2. {
+                    avisos.insert(format!("{}: a peça acompanha a fileira e não serve de estação", mt.nome));
+                    continue;
+                }
+                (toques.iter().map(|t| (t.0 + t.1) / 2.).collect(), mt.nome.clone())
+            }
+        };
+        let mut meus: Vec<f64> = centros.iter().flat_map(|c| if afasta < 1e-9 { vec![*c] } else { vec![c - afasta, c + afasta] }).collect();
+        let largura = meus.iter().copied().fold(f64::MIN, f64::max) - meus.iter().copied().fold(f64::MAX, f64::min);
+        if laco {
+            meus.iter_mut().for_each(|s| *s = s.rem_euclid(curva.total));
+        }
+        let antes = meus.len();
+        meus.retain(|s| laco || (*s >= ini - 1e-6 && *s <= curva.total - fim + 1e-6));
+        if meus.len() < antes {
+            avisos.insert(format!("{nome}: fora do trecho entre as folgas das pontas"));
+        }
+        v.extend(meus.into_iter().map(|s| (s, i as u16, largura)));
+    }
+    Ok(v)
 }
 
 /// O que uma passada fez.
@@ -1160,7 +1443,7 @@ fn refazer(a: &mut Assembly, id: Id, cache: &mut PartCache, dir: Option<&Path>, 
     fl.pecas = Vec::with_capacity(quer.len());
     for q in quer {
         let (linha, pos, item) = q.chave;
-        let nome = if item == 0 { format!("{} {}.{:02}", fl.nome, linha + 1, pos + 1) } else { format!("{} {}.{:02}.{item}", fl.nome, linha + 1, pos + 1) };
+        let nome = if item == 0 { format!("{} {}", fl.nome, rotulo(linha, pos)) } else { format!("{} {}.{item}", fl.nome, rotulo(linha, pos)) };
         let nid = match velhas.get(&q.chave) {
             Some(nid) => {
                 let n = &mut a.nodes[onde[nid]];
@@ -1281,6 +1564,11 @@ impl Assembly {
                 f.furar = false;
             }
             return;
+        }
+        // a peça que saiu deixa de ser estação e de ter estágio próprio
+        for f in &mut self.fileiras {
+            f.estacoes.retain(|e| e.alvo != AlvoEstacao::Peca(id));
+            f.estagio_pecas.retain(|x| x.0 != id);
         }
         let saem: Vec<Fileira> = self.fileiras.iter().filter(|f| f.id == id || f.comp == id).cloned().collect();
         for f in saem {

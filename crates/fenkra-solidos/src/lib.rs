@@ -131,6 +131,7 @@ pub mod chapa_linha;
 mod chapa_arvore;
 mod chapa_dobra_curva;
 mod chapa_aba_diag;
+mod chapa_alivio;
 pub mod chapa_fechada;
 pub mod chapa_hidro;
 mod chapa_aba_limites;
@@ -6633,8 +6634,10 @@ impl Ctx<'_> {
             FeatureKind::SmFlangedHole(h) => {
                 let sp = self.sheet()?;
                 // tabela de furos flangeados: diâmetro e altura da linha escolhida
-                let row = fenkra_core::FLANGED_HOLES.iter().find(|r| r.0 == h.standard);
+                let row = fenkra_core::FLANGED_HOLES.iter().find(|r| h.serie.is_none() && r.0 == h.standard);
                 let dia = match row {
+                    // em série o diâmetro sai da altura da alma, furo a furo
+                    _ if h.serie.is_some() => 0.,
                     Some(r) => r.1,
                     None => ev(&h.diameter, &self.vars, "diâmetro")?,
                 };
@@ -6643,15 +6646,18 @@ impl Ctx<'_> {
                     None => ev(&h.height, &self.vars, "altura do colar")?,
                 };
                 // centros: pontos do sketch ou pontos escolhidos na face (como um furo)
-                let mut centers: Vec<(V3, V3)> = vec![];
-                if h.points.is_empty() {
+                let mut centers: Vec<(V3, V3, f64)> = vec![];
+                let mut aviso = None;
+                if let Some(regra) = &h.serie {
+                    (centers, aviso) = self.furos_em_serie(f, h, regra, &sp)?;
+                } else if h.points.is_empty() {
                     let (frame, sk) = &self.sketch(h.sketch)?;
                     if sk.points.is_empty() {
                         return Err("o sketch precisa de pontos (centros dos furos)".into());
                     }
                     let p = if h.flip { frame.normal } else { frame.normal.map(|x| -x) };
                     for q in &sk.points {
-                        centers.push((frame.point(q[0], q[1]), p));
+                        centers.push((frame.point(q[0], q[1]), p, dia));
                     }
                 } else {
                     let b = self.body(f.target).ok_or("o furo flangeado precisa de uma chapa")?.clone();
@@ -6661,11 +6667,11 @@ impl Ctx<'_> {
                         let q = self.map_point(q, f.flat_space, sp.flat);
                         let (on, n) = b.surface_near(q).map_err(k)?;
                         // o colar sai pelo outro lado da face escolhida (ou pelo mesmo, invertido)
-                        centers.push((on, if h.flip { n } else { geo3d::mul(n, -1.) }));
+                        centers.push((on, if h.flip { n } else { geo3d::mul(n, -1.) }, dia));
                     }
                 }
                 let (mut ring, mut cut) = (Shape::empty(), Shape::empty());
-                for (o, p) in centers {
+                for (o, p, dia) in centers {
                     let o2 = geo3d::add(o, geo3d::mul(p, sp.t));
                     let outer = Shape::hole_tool(o2, p, dia + 2. * sp.t, ht, HoleShape::Simple).map_err(k)?;
                     let inner = Shape::hole_tool(o2, p, dia, ht + 1., HoleShape::Simple).map_err(k)?;
@@ -6676,7 +6682,7 @@ impl Ctx<'_> {
                 }
                 self.apply(f.target, ring, BoolOp::Add, f.id)?;
                 self.apply(f.target, cut, BoolOp::Cut, f.id)?;
-                Ok(None)
+                Ok(aviso)
             }
             FeatureKind::SmCut(c) => {
                 let sp = self.sheet()?;
@@ -11358,7 +11364,7 @@ mod tests {
         let p0 = data.add_point(&mut al, 50., 25.);
         data.add_curve(&mut al, fenkra_core::sketch::Curve::Point { p: p0 }, false);
         let sp = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Datum(top), data }));
-        d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: sp, diameter: s("10"), height: s("6"), flip: false, points: vec![], standard: String::new() }));
+        d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: sp, diameter: s("10"), height: s("6"), flip: false, points: vec![], standard: String::new(), serie: None }));
         let r = check(&d);
         assert!(near(r.bodies[0].mass.volume, 10000. + PI * 24. * 6. - PI * 25. * 2., 1e-3), "furo flangeado {}", r.bodies[0].mass.volume);
         // aba recuada 10 mm de cada lado com alívio de 3 mm

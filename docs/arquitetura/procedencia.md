@@ -328,6 +328,10 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf (lido só pelo resumo da busca).
 - Família `pino_colar_ilustrativo`: medidas do Fenkra, **sem fonte**, para mostrar o colar que a HL18 não traz.
 - Método (arco na guia, caminho reto sobre a face, normal por ponto): geometria conhecida, escrita por nós.
+- Estágios, estações, conferência e grupos (ADR 0151, 25/12/2026): nenhuma fonte nova. **Sugestões do programa, sem
+  norma**, todas editáveis: furo piloto de 0,75 do corpo arredondado a 0,1 mm; ferramenta de partida com 4 diâmetros de
+  largura e 10 de altura. Folga de 0,2 mm entre a chapa e o cilindro da ferramenta e 0,05 mm³ de volume comum como
+  encosto são tolerâncias do cálculo.
 
 ## Assistente de ligações (B628, 25/12)
 - Nenhuma fonte nova foi consultada. Resistências pelas funções de `st_ligacoes.rs` (NBR 8800, já registradas no B135).
@@ -453,3 +457,6 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - Avaliação da B-spline (de Boor) e inserção de nó (Boehm): algoritmos de livro-texto, escritos de conhecimento geral;
   nenhum código ou texto copiado. A face usa a classe de superfície B-spline do OpenCASCADE.
 - Pegada de carbono: só massa × fator. O fator e a fonte são digitados pela pessoa; o programa não traz nenhum número.
+## Furos de alívio em série na alma (B582, 26/12)
+- Proporção de 0,5 da altura, margem de 10 mm e menor diâmetro de 10 mm: valores de partida do programa, mostrados como
+  sugestão. Nenhuma tabela ou norma foi consultada; a distribuição é geometria escrita do zero.
