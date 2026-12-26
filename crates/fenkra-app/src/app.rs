@@ -7917,9 +7917,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if self.asm.as_ref().is_some_and(|a| crate::ergonomia_ui::na_montagem(self.settings.bench) && !a.live.offsets.is_empty()) {
                     style.efeitos.sombra = false;
                 }
-                // no esboço, a sombra no chão vira mancha atrás do desenho
+                // no esboço, a sombra no chão vira mancha atrás do desenho: a projetada e a de contato
                 if self.sketch.is_some() {
                     style.efeitos.sombra = false;
+                    style.sem_contato = true;
+                    style.cena.chao = false;
                 }
                 corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
                 if let Some(sem_fundo) = self.copiar_vista.take() {

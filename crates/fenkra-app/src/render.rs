@@ -695,6 +695,8 @@ impl Msaa {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct ViewStyle {
     pub mode: DisplayMode,
+    /// sem a sombra de contato sob a peça (no esboço ela vira uma mancha sob o desenho)
+    pub sem_contato: bool,
     pub bg_top: [u8; 3],
     pub bg_bottom: [u8; 3],
     pub gradient: bool,
@@ -1740,7 +1742,7 @@ impl Viewport {
         bottom[3] = if style.gradient { 1. } else { 0. };
         let acabado = crate::acabamento::ligado(&style);
         // o chão da cena já dá a sombra: a de contato fica de fora
-        let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !cq.chao && style.secao.is_none());
+        let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !style.sem_contato && !cq.chao && style.secao.is_none());
         let [foco, foco_cor] = crate::fundo_mouse::Foco::uniforme(style.foco, size);
         let u = Uniforms {
             view_proj: vp.to_cols_array_2d(),
