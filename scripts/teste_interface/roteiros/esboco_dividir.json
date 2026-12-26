@@ -1,0 +1,30 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). Dividir uma linha no cruzamento, um círculo em dois arcos e desistir com Esc. Esperado: a linha horizontal fica em duas com a ponta comum no cruzamento; o círculo vira dois arcos; o desenho não muda; nada fica aceso. A posição das linhas do menu da seta foi calculada pelo código, não medida: confira a foto menu_* antes do clique seguinte.",
+  "passos": [
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 800, "y": 650, "foto": false},
+    {"acao": "clicar", "x": 1300, "y": 650, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "l", "foto": false},
+    {"acao": "clicar", "x": 950, "y": 560, "foto": false},
+    {"acao": "clicar", "x": 950, "y": 740, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "c", "foto": false},
+    {"acao": "clicar", "x": 1200, "y": 380, "foto": false},
+    {"acao": "clicar", "x": 1290, "y": 380, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "clicar", "x": 1903, "y": 349, "nome": "menu_dividir"},
+    {"acao": "clicar", "x": 1760, "y": 438, "nome": "ferramenta_dividir"},
+    {"acao": "mover", "x": 953, "y": 651, "esperar": 1, "nome": "previa_no_cruzamento"},
+    {"acao": "clicar", "x": 953, "y": 651, "nome": "linha_dividida"},
+    {"acao": "clicar", "x": 1290, "y": 380, "nome": "primeiro_corte_do_circulo"},
+    {"acao": "tecla", "tecla": "escape", "nome": "esc_desiste_do_primeiro"},
+    {"acao": "clicar", "x": 1903, "y": 349, "nome": "menu_dividir_de_novo"},
+    {"acao": "clicar", "x": 1760, "y": 438, "nome": "ferramenta_dividir_de_novo"},
+    {"acao": "clicar", "x": 1290, "y": 380, "foto": false},
+    {"acao": "mover", "x": 1110, "y": 380, "esperar": 1, "nome": "previa_dos_dois_arcos"},
+    {"acao": "clicar", "x": 1110, "y": 380, "nome": "circulo_em_dois_arcos"},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "clicar", "x": 1200, "y": 290, "nome": "so_o_arco_de_cima_escolhido"}
+  ]
+}

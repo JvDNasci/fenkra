@@ -168,3 +168,58 @@ fn imagem_de_referencia_anda_pela_alca_e_travada_fica_parada() {
     b.edit().imagem.calibra = Some(Default::default());
     assert!(b.edit().cancel() && b.edit().imagem.calibra.is_none());
 }
+
+/// Dividir: a linha num clique; o círculo em dois, e o Esc desiste do primeiro.
+#[test]
+fn dividir_pelo_clique() {
+    let (mut sk, mut al) = (SketchData::default(), ids());
+    let l = linha(&mut sk, &mut al, [-50., -20.], [50., -20.]);
+    let c = sk.add_point(&mut al, 25., 25.);
+    let k = sk.add_curve(&mut al, Curve::Circle { c, r: 15. }, false);
+    let mut b = Bancada::nova(sk);
+    b.ferramenta(Tool::Split, true);
+    b.clique([-20., -20.]);
+    assert_eq!(b.formas().len(), 3);
+    let [a, n] = pontas(b.sk(), l);
+    assert!((a[0] + 50.).abs() < 1e-6 && (n[0] + 20.).abs() < 0.5 && (n[1] + 20.).abs() < 1e-6, "{n:?}");
+    b.clique([40., 25.]);
+    assert!(b.edit().divide.is_some() && b.formas().len() == 3, "o círculo espera o segundo corte");
+    assert!(b.edit().cancel() && b.edit().divide.is_none() && b.edit().tool == Tool::Split);
+    b.clique([40., 25.]);
+    b.clique([10., 25.]);
+    assert_eq!(b.formas().len(), 4);
+    assert!(matches!(b.sk().curve(k).unwrap().geom, Curve::Arc { .. }));
+    let r = b.edit().report.clone();
+    assert!(r.converged && r.redundant == 0, "{r:?}");
+    assert!(b.edit().sel.is_empty() && b.edit().divide.is_none(), "nada fica aceso");
+}
+
+/// B102: o valor digitado na cota vai para a configuração "Longa"; o valor base continua 100.
+#[test]
+fn cota_vira_configuracao_pelo_campo() {
+    let (mut sk, mut al) = (SketchData::default(), ids());
+    let l = linha(&mut sk, &mut al, [-50., -20.], [50., -20.]);
+    let cota = sk.add_constraint(&mut al, Kind::Length(l, "100".into()));
+    let mut b = Bancada::nova(sk);
+    let antes = b.app.open.doc.clone();
+    b.edit().dim_edit = Some((cota, "60".into(), false));
+    b.edit().dim_config = Some(crate::cota_config::ConfigDaCota::nova(cota));
+    b.quadro(vec![]);
+    let enter = || egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+    b.quadro(vec![enter()]);
+    assert!(b.edit().dim_edit.is_some() && b.app.open.doc.tabela.vazia(), "sem nome, nada acontece");
+    b.edit().dim_config.as_mut().unwrap().nome = "Longa".into();
+    b.quadro(vec![enter()]);
+    b.quadro(vec![]);
+    let d = b.app.open.doc.clone();
+    assert_eq!((d.tabela.ativa.as_str(), d.tabela.linhas[0].celulas[0].as_str()), ("Longa", "60"));
+    assert!((d.params[0].expr.as_str(), b.edit().dim_edit.is_none()) == ("100", true));
+    let [p, q] = pontas(b.sk(), l);
+    assert!(((q[0] - p[0]).hypot(q[1] - p[1]) - 60.).abs() < 1e-6, "o esboço mostra a configuração ativa");
+    // desfazer e refazer trocam o documento inteiro
+    let mut h = crate::historico::Historico::new(0);
+    h.registrar(antes, &d);
+    let (volta, _) = h.desfazer(d.clone()).unwrap();
+    assert!(volta.tabela.vazia() && volta.params.is_empty());
+    assert_eq!(h.refazer(volta).unwrap().0.tabela, d.tabela);
+}

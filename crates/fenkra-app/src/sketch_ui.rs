@@ -64,6 +64,8 @@ pub enum Tool {
     Spline,
     Trim,
     Extend,
+    /// B573: uma curva vira duas, com o ponto do corte em comum
+    Split,
     /// converter/projetar arestas, vértices e curvas do 3D no plano (associativo)
     Convert,
     /// interseção de faces/superfícies/arestas com o plano do sketch (associativo)
@@ -135,6 +137,7 @@ impl Tool {
             Tool::Spline => ("sk_spline", "Spline", "Spline por pontos", "Cada clique adiciona um ponto por onde a curva passa. Enter, duplo clique ou botão direito termina. Os pontos continuam editáveis e podem receber cotas e restrições."),
             Tool::Trim => ("sk_aparar", "Aparar", "Aparar", "Pare o cursor no trecho: ele fica vermelho tracejado e os cortes aparecem. Clique para remover. Corte rápido: arraste o cursor sobre vários trechos e todos saem ao soltar, num só desfazer. Vale para linha, arco, círculo, elipse e spline. Shift estende; clique no vazio, botão direito ou Esc encerra."),
             Tool::Extend => ("sk_estender", "Estender", "Estender", "Pare o cursor perto da ponta de uma linha, arco, arco de elipse ou spline: a prévia vai até a próxima curva no caminho. Clique para estender. Shift apara; clique no vazio, botão direito ou Esc encerra."),
+            Tool::Split => ("sk_dividir", "Dividir", "Dividir em dois", "Pare o cursor sobre uma linha, arco, círculo, elipse ou spline: o ponto do corte e os dois pedaços aparecem. Clique para dividir; o desenho não muda. O corte procura pontos presos à curva, cruzamentos e o meio. Círculo e elipse inteira pedem dois cliques. Cotas e restrições que ainda valem continuam."),
             Tool::Convert => ("sk_projetar", "Converter", "Converter / projetar 3D", "Clique em faces, arestas, vértices ou curvas do modelo: a face traz todas as bordas dela. Viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha."),
             Tool::Intersect => ("sk_intersecao", "Interseção", "Interseção com o plano", "Clique numa face do corpo, superfície ou aresta: a curva (ou ponto) onde ela corta o plano do sketch entra como geometria fixa e associativa."),
             Tool::Dimension => ("sk_cota", "Cota", "Cotagem inteligente  (D)", "Clique num elemento: a cota fica em prévia seguindo o mouse (acima/abaixo = horizontal, ao lado = vertical, na diagonal = alinhada) e o próximo clique no vazio a posiciona. Clique num segundo elemento para cotar entre os dois (distância, ângulo, centro a centro). Botão direito: todas as cotas e restrições possíveis. O valor aceita expressões e parâmetros (ex.: L/2)."),
@@ -229,11 +232,15 @@ pub struct SketchEdit {
     pub(crate) pincel: Vec<crate::sketch_relimita::Marcado>,
     /// B551: onde o cursor estava no quadro anterior do arraste (o rastro entre os dois é varrido)
     pincel_ultimo: Option<Pos2>,
+    /// B573: primeiro corte de Dividir numa curva fechada, à espera do segundo
+    pub(crate) divide: Option<(Id, fenkra_core::sketch_divide::Corte)>,
     pub sel: Vec<Ent>,
     drag: Option<Drag>,
     /// canto em que começou o arrasto da seleção por janela
     janela: Option<Pos2>,
     pub dim_edit: Option<(Id, String, bool)>,
+    /// B102: o campo da cota pede também o nome da configuração que recebe o valor
+    pub(crate) dim_config: Option<crate::cota_config::ConfigDaCota>,
     /// B552: ferramenta presa por duplo clique no ícone (cadeia de linhas, repetição das outras)
     pub preso: crate::preso::Preso,
     /// B552: a ferramenta de um elemento só fez o elemento e espera a cota ou o passo fechar
@@ -461,6 +468,8 @@ enum MenuAct {
     Dominio,
     Dim(Kind),
     DimRef(Id),
+    /// B102: abre o campo da cota já pedindo a configuração
+    DimConfig(Id),
     Constr(CKind),
     Construction,
     Delete,
@@ -478,6 +487,8 @@ impl SketchEdit {
             forca_hv: None,
             pincel: vec![],
             pincel_ultimo: None,
+            divide: None,
+            dim_config: None,
             sel: vec![],
             drag: None,
             dim_edit: None,
@@ -571,6 +582,7 @@ impl SketchEdit {
         if (t.clicks_needed() > 0 && self.clicks.len() >= t.clicks_needed()) || outro_sentido {
             self.clicks.clear();
         }
+        self.divide = None;
         self.menu = None;
         self.entry = ValueEntry::default();
         self.typed.clear();
@@ -676,6 +688,7 @@ impl SketchEdit {
         self.chain_first = None;
         self.forca_hv = None;
         self.pincel.clear();
+        self.divide = None;
         self.pending = None;
         self.menu = None;
         self.entry = ValueEntry::default();
@@ -703,13 +716,14 @@ impl SketchEdit {
             Tool::Mirror | Tool::Offset | Tool::PatCircular => curvas as usize,
             // a linha não guarda cliques: o passo é a cadeia em andamento
             Tool::Line => self.chain_last.is_some() as usize,
+            Tool::Split => self.divide.is_some() as usize,
             t if crate::sketch_fluxo::cota(t) => self.pending.is_some() as usize,
             _ => self.clicks.len(),
         }
     }
     /// Há um passo em curso que o Esc cancela (o mesmo critério de `cancel`).
     pub fn em_passo(&self) -> bool {
-        self.in_step() || self.pending.is_some() || self.dim_edit.is_some() || self.padrao.aberto.is_some()
+        self.in_step() || self.divide.is_some() || self.pending.is_some() || self.dim_edit.is_some() || self.padrao.aberto.is_some()
     }
     /// Dica do passo atual, com contagem e o que o Esc faz: junto ao cursor e na barra de status.
     pub fn dica_passo(&self) -> String {
@@ -745,12 +759,16 @@ impl SketchEdit {
             self.pincel.clear();
             return true;
         }
+        if self.divide.take().is_some() {
+            return true;
+        }
         if !self.clicks.is_empty() || self.chain_last.is_some() || self.dim_edit.is_some() {
             self.clicks.clear();
             self.chain_last = None;
             self.chain_first = None;
             self.forca_hv = None;
             self.dim_edit = None;
+            self.dim_config = None;
             true
         } else if self.tool != Tool::Select {
             self.tool = Tool::Select;
@@ -3514,6 +3532,79 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
         }
 
+        Tool::Split => {
+            use crate::{sketch_divide as dv, sketch_relimita as rl};
+            // a curva marcada pode ter saído por um desfazer
+            edit.divide = edit.divide.filter(|(c, _)| sk.sem_pontas(*c));
+            let mut over = hover.and_then(|p| pick_curve(p, &sk)).map(|x| x.1);
+            let previa: Vec<Id> = edit.sel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect();
+            let fora = !previa.is_empty() && over.is_some_and(|c| !previa.contains(&c));
+            if fora {
+                over = None;
+            }
+            let marcado = edit.divide.map(|d| d.1);
+            let mut recusa: Option<&'static str> = None;
+            let mut corte = None;
+            if let (Some(c), Some(uv)) = (over, cursor_uv) {
+                match edit.divide {
+                    Some((d, _)) if d != c => recusa = Some(dv::OUTRA),
+                    _ => match dv::corte(&sk, c, uv, 8. / ppm as f64) {
+                        Ok(k) => corte = Some((c, k)),
+                        Err(m) => recusa = Some(m),
+                    },
+                }
+            }
+            let cortes: Vec<_> = marcado.into_iter().chain(corte.map(|c| c.1)).collect();
+            if let Some((c, _)) = corte {
+                // um pedaço cheio e o outro tracejado: a curva não muda, só passa a ser duas
+                for (i, p) in dv::pedacos(&sk, c, &cortes).iter().enumerate() {
+                    draw_ghost_uv(&painter, &v, p, i == 1);
+                }
+            }
+            for k in &cortes {
+                painter.circle_filled(v.to_screen(k.p), 3.5, tinta.livre);
+                if k.preso != fenkra_core::sketch_divide::Preso::Livre {
+                    painter.circle_stroke(v.to_screen(k.p), 6., Stroke::new(1.5, tinta.livre));
+                }
+            }
+            if fora || recusa.is_some() {
+                ui.ctx().set_cursor_icon(egui::CursorIcon::NotAllowed);
+            }
+            match rl::gesto(over.is_some(), fora, primary_click, secondary_click) {
+                rl::Gesto::Encerrar => edit.set_tool(Tool::Select),
+                rl::Gesto::Agir => match corte {
+                    Some((c, k)) if marcado.is_none() && sk.sem_pontas(c) => edit.divide = Some((c, k)),
+                    Some((c, _)) => match sk.dividir(&mut al, c, &cortes) {
+                        Ok(d) => {
+                            edit.divide = None;
+                            // com seleção prévia, o pedaço novo continua valendo para o próximo corte
+                            if !previa.is_empty() {
+                                edit.sel.push(Ent::Cv(d.nova));
+                            }
+                            edit.report = sk.solve(&vars, &[]);
+                            if d.sairam > 0 {
+                                toast = Some((format!("{} {}", d.sairam, tr(dv::SAIRAM)), false));
+                            }
+                        }
+                        Err(m) => toast = Some((m.to_string(), true)),
+                    },
+                    None => toast = recusa.map(|m| (m.to_string(), true)),
+                },
+                rl::Gesto::Nada => {}
+            }
+            if fora && primary_click {
+                toast = Some((crate::sketch_fluxo::FORA_DA_SELECAO.to_string(), true));
+            }
+            if let Some(h) = hover {
+                let (hint, col) = match (fora, recusa) {
+                    (true, _) => (tr(crate::sketch_fluxo::FORA_DA_SELECAO).to_string(), tinta.erro),
+                    (_, Some(m)) => (tr(m).to_string(), tinta.erro),
+                    _ => (edit.dica_passo(), tinta.livre),
+                };
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint, col);
+            }
+        }
+
         Tool::Move | Tool::Copy | Tool::Mirror | Tool::Offset | Tool::Fillet | Tool::Chamfer => {
             let over = hover.and_then(|p| pick(p, &sk, &edit.hits));
             let picked = if primary_click { over } else { None };
@@ -4078,6 +4169,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                             if ui.add(egui::Button::new(tr(txt)).frame(false)).clicked() {
                                 act = Some(MenuAct::DimRef(*c));
                             }
+                            if !k.reference && ui.add(egui::Button::new(tr(crate::cota_config::ABRE)).frame(false)).clicked() {
+                                act = Some(MenuAct::DimConfig(*c));
+                            }
                         }
                     }
                     if has_cv && item(ui, "sk_dominio", tr("Agrupar como domínio")) {
@@ -4110,6 +4204,10 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     toast = Some(("essa cota sobre-restringe o sketch e continua como referência".into(), true));
                 }
                 edit.report = sk.solve(&vars, &[]);
+            }
+            MenuAct::DimConfig(c) => {
+                edit.dim_edit = Some((c, String::new(), false));
+                edit.dim_config = Some(crate::cota_config::ConfigDaCota::nova(c));
             }
             MenuAct::Constr(k) => {
                 match apply_constraint(&mut sk, &mut al, k, &msel) {
@@ -4199,6 +4297,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     // ---------- edição do valor da cota
     let mut close_dim = false;
     let mut cota_editada: Option<Id> = None;
+    // B102: valor que vai para uma configuração (cota, valor, nome), gravado depois do esboço
+    let mut na_config: Option<(Id, String, String)> = None;
+    let nomes_config = if edit.dim_edit.is_some() { app.open.doc.tabela.nomes() } else { vec![] };
     if let Some((cid, text, _new)) = &mut edit.dim_edit {
         let pos = edit.hits.iter().find(|(_, e)| *e == Ent::Cs(*cid)).map(|(r, _)| r.center_bottom()).or(hover).unwrap_or(rect.center());
         egui::Area::new(egui::Id::unique("cota_edit")).fixed_pos(pos + egui::vec2(-60., 4.)).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
@@ -4207,13 +4308,21 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 let current = sk.constraints.iter_mut().find(|x| x.id == *cid).and_then(|x| x.kind.value_mut()).map(|v| v.clone()).unwrap_or_default();
                 ui.label(RichText::new(format!("{}  ({}: {current})", tr("Novo valor (aceita expressão)"), tr("atual"))).small());
                 let r = ui.add(egui::TextEdit::singleline(text).hint_text(current.clone()).desired_width(120.));
-                r.request_focus();
+                let com_config = edit.dim_config.as_ref().is_some_and(|c| c.cota == *cid);
+                if !com_config {
+                    r.request_focus();
+                }
                 let ok = text.trim().is_empty() || fenkra_core::expr::eval_str(text, &vars).is_ok();
                 if !ok {
                     ui.label(RichText::new(tr("expressão inválida")).small().color(tinta.erro));
                 }
                 let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
-                if enter && ok {
+                let comanda = sk.constraints.iter().any(|x| x.id == *cid && !x.reference);
+                if let Some(nome) = comanda.then(|| crate::cota_config::campo(ui, &mut edit.dim_config, *cid, &nomes_config, ok, enter)).flatten() {
+                    na_config = Some((*cid, text.trim().to_string(), nome));
+                    close_dim = true;
+                }
+                if enter && ok && !com_config {
                     // Enter com o campo vazio mantém o valor atual
                     if !text.trim().is_empty() {
                         if let Some(v) = sk.constraints.iter_mut().find(|x| x.id == *cid).and_then(|x| x.kind.value_mut()) {
@@ -4231,6 +4340,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     }
     if close_dim {
         edit.dim_edit = None;
+        edit.dim_config = None;
         edit.report = sk.solve(&vars, &[]);
         // o valor confirmado é o que o próximo canto repete
         if let Some((id, chamfer)) = edit.round_dim.take() {
@@ -4302,6 +4412,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         if let Some(FeatureKind::Sketch(s)) = app.open.doc.feature_mut(app.sketch.as_ref().unwrap().feature).map(|f| &mut f.kind) {
             s.data = sk;
         }
+    }
+    if let (Some((cota, valor, nome)), Some(f)) = (na_config, app.sketch.as_ref().map(|e| e.feature)) {
+        crate::cota_config::aplicar(app, f, cota, &valor, &nome);
     }
     if let Some((m, e)) = toast {
         app.toast(tr(&m).to_string(), e);

@@ -696,13 +696,14 @@ ic("cam_gcode", B="M30 6H12a2 2 0 0 0-2 2V40a2 2 0 0 0 2 2H36a2 2 0 0 0 2-2V14z"
 
 # B613 e B578: elipse com os dois eixos, escalar, padrões do sketch, colinear e domínio (o contorno
 # escolhido entre os do sketch)
-SO_INTERFACE |= {"sk_elipse", "sk_escalar", "sk_padrao_linear", "sk_padrao_circular", "r_colinear", "sk_dominio"}
+SO_INTERFACE |= {"sk_elipse", "sk_escalar", "sk_padrao_linear", "sk_padrao_circular", "r_colinear", "sk_dominio", "sk_dividir"}
 ic("sk_elipse", R=E(24, 24, 18, 11), B=L((24, 24), (42, 24)) + L((24, 24), (24, 13)), pb=[(24, 24), (42, 24), (24, 13)])
 ic("sk_escalar", B=Q(8, 26, 14, 14), R=Q(8, 10, 30, 30) + S(25, 23, 34, 14, 4.5), fr="", pb=[(8, 40)])
 ic("sk_padrao_linear", B=C(10, 32, 5), R=C(24, 32, 5) + C(38, 32, 5) + S(10, 16, 40, 16, 4.5))
 ic("sk_padrao_circular", B=C(24, 9, 4.5), R="".join(C(*pol(24, 24, 15, a), 4.5) for a in (-18, 54, 126, 198)), pb=[(24, 24)])
 ic("r_colinear", b=L((18, 30), (30, 18)), B=L((6, 42), (18, 30)), R=L((30, 18), (42, 6)), pb=[(18, 30)], pr=[(30, 18)])
 ic("sk_dominio", b=Q(6, 8, 36, 32), B=C(33, 24, 5), R=Q(11, 15, 13, 18))
+ic("sk_dividir", b="M24 7v34", B=L((6, 34), (18, 27)), R=L((30, 21), (42, 14)), pb=[(18, 27)], pr=[(30, 21)])
 
 
 # ---------- famílias com o acabamento novo ----------

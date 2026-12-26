@@ -766,7 +766,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(tool(Tool::Mirror)),
             One(tool(Tool::Offset)),
             Family("sk_filete", vec![tool(Tool::Fillet), tool(Tool::Chamfer)]),
-            Family("sk_aparar", vec![tool(Tool::Trim), tool(Tool::Extend)]),
+            Family("sk_aparar", vec![tool(Tool::Trim), tool(Tool::Extend), tool(Tool::Split)]),
             Family("sk_projetar", vec![tool(Tool::Convert), tool(Tool::Intersect)]),
             One(it("sk_converter", "Construção", "Converter seleção ↔ construção", "Transforma as curvas selecionadas em geometria de construção (tracejada) ou de volta em geometria normal.", SkToggleConstruction)),
         ],

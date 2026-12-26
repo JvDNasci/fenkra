@@ -248,6 +248,14 @@ fn onda1(caso: &str, doc: &mut Document) -> Option<Option<Id>> {
             s.add_curve(&mut al, Curve::Line { a, b }, false);
             s.add_curve(&mut al, Curve::Arc { c, s: b, e: a }, false);
         }
+        // linha com um montante preso nela e um círculo ao lado
+        "dividir" | "cota_config" => {
+            let (_, l) = s.add_rect(&mut al, [-50., -30.], [50., 20.], false);
+            s.add_constraint(&mut al, Kind::Length(l[0], "100".into()));
+            let [a, b] = [[10., -30.], [10., 0.]].map(|q| s.add_point(&mut al, q[0], q[1]));
+            s.add_curve(&mut al, Curve::Line { a, b }, false);
+            s.add_constraint(&mut al, Kind::PointOnCurve(a, l[0]));
+        }
         "aparar_elipse" => {
             s.add_elipse(&mut al, [0., 0.], [50., 0.], 25., false);
             let [a, b] = [[25., -45.], [25., 45.]].map(|q| s.add_point(&mut al, q[0], q[1]));
@@ -347,6 +355,16 @@ pub fn aplicar(e: &mut SketchEdit, sk: &SketchData) {
             e.set_tool(Tool::Fillet);
             e.definir_canto(false, Some(8.));
             e.demo_cursor = Some([36., 0.]);
+        }
+        "dividir" => {
+            e.set_tool(Tool::Split);
+            e.demo_cursor = Some([11., -30.]);
+        }
+        "cota_config" => {
+            if let Some(k) = sk.constraints.iter().find(|k| k.kind.is_dimension()) {
+                e.dim_edit = Some((k.id, "120".into(), false));
+                e.dim_config = Some(crate::cota_config::ConfigDaCota { nome: "Longa".into(), ..crate::cota_config::ConfigDaCota::nova(k.id) });
+            }
         }
         "aparar_elipse" => {
             e.set_tool(Tool::Trim);

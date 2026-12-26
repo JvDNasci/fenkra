@@ -33,6 +33,8 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Polígono e rasgo** (Polígono, rasgo) — Tool::Polygon de 3 a 40 lados, inscrito ou circunscrito, e Slot reto com largura total na perpendicular. Sem rasgo em arco no sketch (existe SmArcSlot só na chapa). `BM-SKT-03`
 - **Aparar (trim)** (Aparar) — Tool::Trim em linha, arco, círculo, elipse e spline (`sketch_relimita.rs`), com trecho vermelho tracejado e cortes marcados antes do clique; Shift alterna com Estender. A linha cortada ao meio vira duas na mesma reta, e a spline é medida pela curva desenhada. `DR-50`
 - **Estender / aparar-estender** (Estender) — Tool::Extend em linha, arco, arco de elipse e spline, com prévia até o alvo; a spline segue a tangente da ponta. Shift alterna com Aparar. `DR-51`
+- **Dividir** (Dividir) — Tool::Split em linha, arco, círculo, elipse e spline (`sketch_divide.rs` no núcleo e no app), com o corte em ponto preso, cruzamento, meio ou livre; círculo e elipse inteira pedem dois cliques, e a spline só se divide num ponto interno. A cota de comprimento vira distância entre as pontas; igualdade e ponto médio da linha inteira saem com aviso. `DR-51`
+- **Variar por configuração** (campo da cota) — A cota passa a seguir um parâmetro, com coluna na tabela de projeto e o valor na configuração escolhida (`config_cota.rs`, `cota_config.rs`). `B102`
 - **Mover e copiar** (Mover, copiar) — Tool::Move e Copy, que repete até Esc e leva as restrições internas; sem esticar dedicado. `BM-SKT-05`
 - **Interseção com o 3D** (Interseção) — Tool::Intersect acha todos os pontos, exatos pela fórmula ou pelo kernel; a quantidade de pontos é fixada ao criar. `DR-06`
 - **Seleção por janela e cruzada** (Selecionar) — Arrastar no vazio: para a direita pega o que está dentro, para a esquerda também o que toca. Duplo clique pega a cadeia conectada, usada por Offset, Filete e Chanfro (`sketch_cadeia.rs`). `DR-05`
@@ -42,6 +44,5 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 ## ❌ Ainda não existe
 
 - **Arco de elipse e cônica no sketch** (—) — A elipse tem ferramenta (Tool::Ellipse, eixos cotados) e o arco dela sai do Aparar; desenhar o arco direto e a cônica não. Cônica existe no wireframe 3D (RefKind::Conic). `BM-SKT-02`
-- **Quebrar (break/split)** (—) —  `DR-51`
 - **Fechar arco e complemento** (—) —  `DR-52`
 - **Texto no sketch** (—) —  `BM-SKT-07`
