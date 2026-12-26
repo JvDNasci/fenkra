@@ -53,8 +53,64 @@ fn matriz_ui(ui: &mut egui::Ui) -> bool {
             }
         });
     });
+    conversores_ui(ui);
     ui.add_space(6.);
     ui.button(tr("Fechar")).clicked()
+}
+
+/// Modelo de ficha que a pessoa cola num arquivo.
+const FICHA_DE_EXEMPLO: &str = r#"{
+  "nome": "Meu conversor",
+  "programa": "C:/Programas/conversor.exe",
+  "argumentos": ["{entrada}", "{saida}"],
+  "le": ["abc"],
+  "saida": "step",
+  "origem": "de onde veio o programa",
+  "limitacao": "o que ele perde na conversão"
+}
+"#;
+
+/// Fichas de conversor externo e a situação de cada uma (B212). A pasta é relida a cada dois segundos, e
+/// não a cada quadro.
+fn conversores_ui(ui: &mut egui::Ui) {
+    use fenkra_conversor::externo::{self, Conversor, Estado};
+    let id = egui::Id::new("conversores_externos");
+    let agora = ui.input(|i| i.time);
+    let guardado: Option<(f64, Arc<Vec<Conversor>>)> = ui.ctx().data(|d| d.get_temp(id));
+    let lista = match guardado {
+        Some((t, l)) if (0. ..2.).contains(&(agora - t)) => l,
+        _ => {
+            let l = Arc::new(externo::conversores());
+            ui.ctx().data_mut(|d| d.insert_temp(id, (agora, l.clone())));
+            l
+        }
+    };
+    ui.add_space(8.);
+    ui.strong(tr("Conversores externos"));
+    ui.small(tr("Opcional. Para um formato fechado, instale um conversor e descreva-o numa ficha JSON nesta pasta. O Fenkra chama o programa à parte e importa o arquivo que ele gerar."));
+    if let Some(p) = externo::pasta() {
+        ui.add(egui::Label::new(egui::RichText::new(p.display().to_string()).small().monospace()).selectable(true).wrap());
+    }
+    if lista.is_empty() {
+        ui.small(tr("Nenhuma ficha nesta pasta."));
+    }
+    for c in lista.iter() {
+        ui.horizontal_wrapped(|ui| {
+            marca(ui, matches!(c.estado, Estado::Pronto(_)));
+            match &c.ficha {
+                Some(f) => {
+                    ui.label(format!("{}: {} → {}", f.nome, f.le.join(", "), f.saida)).on_hover_text(format!("{}\n{}", tr("Origem: {0}").replace("{0}", &f.origem), tr("Limitação: {0}").replace("{0}", &f.limitacao)));
+                }
+                None => {
+                    ui.label(&c.arquivo);
+                }
+            }
+            ui.small(tr(c.estado.frase()));
+        });
+    }
+    if ui.button(tr("Copiar ficha de exemplo")).on_hover_text(tr("Copia um modelo da ficha. Cole num arquivo .json nesta pasta e troque os campos.")).clicked() {
+        ui.ctx().copy_text(FICHA_DE_EXEMPLO.into());
+    }
 }
 
 /// O que a linha de execução manda para a tela.
@@ -413,6 +469,10 @@ mod testes {
 
     #[test]
     fn textos_novos_tem_traducao() {
+        for t in fenkra_conversor::externo::FRASES {
+            assert!(crate::i18n::tem_traducao(t), "sem tradução: {t}");
+        }
+        assert!(serde_json::from_str::<fenkra_conversor::externo::Ficha>(FICHA_DE_EXEMPLO).is_ok());
         for t in lote::MOTIVOS {
             assert!(crate::i18n::tem_traducao(t), "sem tradução: {t}");
         }

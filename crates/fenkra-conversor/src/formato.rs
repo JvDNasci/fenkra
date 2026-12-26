@@ -314,7 +314,7 @@ pub fn e_3dm(conteudo: &[u8]) -> bool {
 pub fn detectar(caminho: &Path, conteudo: &[u8]) -> Result<(Formato, bool), ErroConv> {
     let Some(f) = Formato::por_conteudo(conteudo) else {
         return Err(ErroConv::Formato(format!(
-            "'{}' não parece um formato que o Fenkra leia (STEP, IGES, BREP, DXF, árvore paramétrica, placa eletrônica ou malha aberta): exporte STEP AP214 ou AP242 no programa de origem",
+            "'{}' não parece um formato que o Fenkra leia (STEP, IGES, BREP, DXF, árvore paramétrica, placa eletrônica ou malha aberta): exporte STEP AP214 ou AP242 no programa de origem, ou cadastre um conversor instalado (veja a tela Formatos suportados)",
             caminho.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
         )));
     };

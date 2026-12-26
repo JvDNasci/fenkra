@@ -11,6 +11,7 @@ mod conjunto;
 mod documento;
 pub mod dwg;
 mod dxf;
+pub mod externo;
 pub mod folha;
 mod formato;
 mod importar;

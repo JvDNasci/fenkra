@@ -47,7 +47,7 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 |---|---|---|
 | `versao` | | `api`, `programa`, `kernel` |
 | `comandos` | | `comandos` |
-| `formatos` | | `formatos` (nome, extensões, lê, grava, leva, provedor), `exportar` (extensões do comando) |
+| `formatos` | | `formatos` (nome, extensões, lê, grava, leva, provedor), `conversores_externos` (fichas da pessoa e a situação), `exportar` (extensões do comando) |
 | `nova_peca` | `nome` | `nome` |
 | `abrir` | `arquivo` (`.fkx`, `.fkp`) | `arquivo`, `editavel`, `fora` |
 | `salvar` | `arquivo` (`.fkx`, `.fkp`), `sobrescrever` | `arquivo`, `fora` |

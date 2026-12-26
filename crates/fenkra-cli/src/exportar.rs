@@ -28,7 +28,14 @@ pub(crate) fn formatos() -> Value {
             json!({ "formato": l.formato.nome(), "extensoes": l.formato.extensoes(), "le": c.ler, "grava": c.gravar, "leva": c.leva(), "provedor": l.provedor })
         })
         .collect();
-    json!({ "formatos": linhas, "exportar": EXTENSOES.iter().filter(|e| **e != "mtl").collect::<Vec<_>>() })
+    let externos: Vec<Value> = fenkra_conversor::externo::conversores()
+        .into_iter()
+        .map(|c| {
+            let f = c.ficha.as_ref();
+            json!({ "ficha": c.arquivo, "nome": f.map(|f| &f.nome), "le": f.map(|f| &f.le), "saida": f.map(|f| &f.saida), "origem": f.map(|f| &f.origem), "limitacao": f.map(|f| &f.limitacao), "situacao": c.estado.frase() })
+        })
+        .collect();
+    json!({ "formatos": linhas, "conversores_externos": externos, "exportar": EXTENSOES.iter().filter(|e| **e != "mtl").collect::<Vec<_>>() })
 }
 
 /// O que há para exportar: a peça (documento e forma) ou a montagem (uma forma composta).

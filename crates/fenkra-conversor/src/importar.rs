@@ -307,7 +307,11 @@ impl Registro {
     pub fn importar(&self, caminho: &Path, o: &OpcoesImportar) -> Result<Importado, ErroConv> {
         let texto = texto_do_caminho(caminho)?;
         let bytes = ler_arquivo(caminho)?;
-        let (formato, extensao_diverge) = detectar(caminho, &bytes)?;
+        let (formato, extensao_diverge) = match detectar(caminho, &bytes) {
+            Ok(f) => f,
+            // formato que o Fenkra não lê: só com o conversor que a pessoa instalou e descreveu
+            Err(e) => return crate::externo::converter(caminho)?.map_or(Err(e), |c| self.importar_externo(caminho, &bytes, &c, o)),
+        };
         if formato == Formato::Arvore {
             return crate::arvore::importar(caminho, &bytes, extensao_diverge);
         }
@@ -434,6 +438,45 @@ impl Registro {
         Ok(Importado { doc, relatorio: r, previa, conjunto: pecas })
     }
 
+    /// Importa o que o conversor externo gerou. O relatório e o selo falam do arquivo da pessoa, e não do
+    /// provisório, que já não existe quando ela os lê.
+    fn importar_externo(&self, caminho: &Path, bytes: &[u8], c: &crate::externo::Convertido, o: &OpcoesImportar) -> Result<Importado, ErroConv> {
+        let mut i = self.importar(&c.caminho, o)?;
+        let texto = texto_do_caminho(caminho)?;
+        let r = &mut i.relatorio;
+        r.arquivo = caminho.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        r.hash = blake3::hash(bytes).to_hex().to_string();
+        r.tamanho = bytes.len() as u64;
+        r.formato = format!("{} ({})", caminho.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default(), r.formato);
+        r.provedor = format!("{} (externo)", c.ficha.nome);
+        r.avisos.insert(0, Nota::nova(AV_EXTERNO, &[c.ficha.nome.clone(), c.ficha.origem.clone(), c.ficha.limitacao.trim_end_matches('.').to_string()]));
+        r.nao_carrega.insert(0, Nota::nova(FORA_EXTERNO, &[]));
+        let embutido = serde_json::to_string(&*r).ok();
+        let (nome, hash) = (r.arquivo.clone(), r.hash.clone());
+        let provisorio = texto_do_caminho(&c.caminho)?;
+        let pecas = i.conjunto.iter_mut().flat_map(|c| c.pecas.iter_mut().map(|(_, d)| d));
+        for d in std::iter::once(&mut i.doc).chain(pecas) {
+            if let Some(s) = &mut d.origem {
+                s.nome.clone_from(&nome);
+                s.hash.clone_from(&hash);
+                if s.relatorio.is_some() {
+                    s.relatorio.clone_from(&embutido);
+                }
+            }
+            for e in d.external.iter_mut().filter(|e| e.path == provisorio) {
+                e.path = texto.to_string();
+            }
+            for f in &mut d.features {
+                if let fenkra_core::FeatureKind::MeshImport(m) = &mut f.kind {
+                    if m.path == provisorio {
+                        m.path = texto.to_string();
+                    }
+                }
+            }
+        }
+        Ok(i)
+    }
+
     /// Grava um documento. Formatos de receita saem da árvore, e os outros da forma recalculada.
     pub fn gravar_documento(&self, doc: &Document, destino: &Path, saida: &crate::OpcoesExportar) -> Result<(), ErroConv> {
         match Formato::por_extensao(destino) {
@@ -475,7 +518,10 @@ impl Registro {
             }
             _ => {}
         }
-        let (formato, _) = detectar(origem, &bytes)?;
+        let formato = match detectar(origem, &bytes) {
+            Ok((f, _)) => f,
+            Err(e) => return crate::externo::converter(origem)?.map_or(Err(e), |c| self.converter(&c.caminho, destino, o, saida)),
+        };
         if formato == Formato::Arvore || formato.e_2d() {
             let i = self.importar(origem, o)?;
             return self.gravar_documento(&i.doc, destino, saida);

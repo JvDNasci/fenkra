@@ -401,7 +401,14 @@ impl App {
     pub(super) fn importar_arquivo(&mut self) {
         let malhas: Vec<&str> = fenkra_conversor::Formato::MALHA.iter().filter(|f| Registro::default().capacidades(**f).ler).flat_map(|f| f.extensoes().iter().copied()).collect();
         let placas: Vec<&str> = fenkra_conversor::Formato::TODOS.iter().filter(|f| f.e_placa()).flat_map(|f| f.extensoes().iter().copied()).collect();
-        let dialogo = crate::dialogo_dono::novo().add_filter(tr("Todos os formatos"), &Registro::default().extensoes_de_leitura()).add_filter("STEP, IGES, BREP, DXF, DWG", &["step", "stp", "igs", "iges", "brep", "dxf", "dwg"]).add_filter(tr("Malha"), &malhas).add_filter(tr("Placa eletrônica"), &placas).add_filter(tr("Árvore paramétrica"), &["fkx"]).add_filter(tr("Todos os arquivos"), &["*"]);
+        // formato fechado só aparece para quem cadastrou um conversor externo
+        let externas = fenkra_conversor::externo::extensoes();
+        let mut todas = Registro::default().extensoes_de_leitura();
+        todas.extend(externas.iter().map(String::as_str));
+        let mut dialogo = crate::dialogo_dono::novo().add_filter(tr("Todos os formatos"), &todas).add_filter("STEP, IGES, BREP, DXF, DWG", &["step", "stp", "igs", "iges", "brep", "dxf", "dwg"]).add_filter(tr("Malha"), &malhas).add_filter(tr("Placa eletrônica"), &placas).add_filter(tr("Árvore paramétrica"), &["fkx"]).add_filter(tr("Todos os arquivos"), &["*"]);
+        if !externas.is_empty() {
+            dialogo = dialogo.add_filter(tr("Conversor externo"), &externas);
+        }
         let Some(caminho) = dialogo.pick_file() else { return };
         self.abrir_painel_importar(caminho);
     }

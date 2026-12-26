@@ -1,6 +1,6 @@
 # ADR 0138: formatos novos, placa eletrônica e conversor externo opcional
 
-Data: 25/12/2026. Itens: B600, B142 e B212. Continua a [0090](0090-conversao-por-dentro-e-3dm.md) e a [0111](0111-dwg-nativo-e-libredwg.md).
+Data: 25/12/2026. Itens: B600, B142 e B212. Continua a [0090](0090-dwg-por-processo-externo-e-3dm.md) e a [0111](0111-detalhamento-e-exportacao-sem-interface.md).
 
 ## Contexto
 
@@ -28,4 +28,5 @@ formato fechado, que o Fenkra não decifra.
 - Quem abre o arquivo por conversor externo recebe geometria, sem a árvore de comandos do original.
 - A ficha roda um programa com os direitos da pessoa. Por isso só vale a que está na pasta de configuração dela, nunca
   uma que venha junto do projeto.
+- Cancelar a importação encerra o `fenkra-conv`, mas não o programa externo que ele abriu: esse termina sozinho.
 - Ficam de fora: USD binário, nuvem de pontos (XYZ, PTS, E57), leitura de NC1 e gravação de FBX.
