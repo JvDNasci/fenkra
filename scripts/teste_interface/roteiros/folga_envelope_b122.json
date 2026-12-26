@@ -1,0 +1,6 @@
+{
+  "descricao": "B122. Rode com FENKRA_DEMO_ASM=varrido. A primeira foto mostra o gráfico, o ponto crítico (folga de 4,3 mm perto de 61 graus) e a ligação entre os dois pontos no 3D. À mão: clicar em outro ponto do gráfico move a placa; Voltar à posição de antes a devolve; Criar envelope mostra o corpo translúcido; Ctrl+Z o tira; Concluir apaga a ligação e devolve a placa. Repita a foto com FENKRA_DEMO_ASM=varrido_envelope.",
+  "passos": [
+    {"acao": "foto", "nome": "b122_folga", "esperar": 8}
+  ]
+}

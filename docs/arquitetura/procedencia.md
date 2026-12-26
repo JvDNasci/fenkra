@@ -495,3 +495,8 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 ## Máquinas e ferramentas (B171, ADR 0143), 26/12/2026
 - Nenhuma página externa aberta. As medidas de fábrica (dobradeira, punção, matriz, tocha, soquete e chave) são
   **sugestões sem fonte**, em números redondos, sem marca. A tela diz isso em cada item.
+
+## Molde, folga e envelope (B129, B122, ADR 0141), 26/12/2026
+- Nenhuma página externa aberta. Silhueta, fator 1 / (1 - contração), flecha do arco e distância entre triângulos
+  são geometria de conhecimento geral, com código próprio. Uniões e cascos: Manifold (Apache-2.0), já registrada.
+- Nenhum valor de contração vem no programa: a pessoa digita o da ficha do material.

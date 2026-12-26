@@ -95,6 +95,14 @@ pub fn fechar(st: &mut AsmState) {
     st.fantasma_novo = true;
 }
 
+/// Antes de salvar: o arquivo guarda o mecanismo onde a pessoa o deixou, não o ponto do gráfico em vista.
+pub fn antes_de_salvar(st: &mut AsmState) {
+    if let Some(mut est) = st.varrido.take() {
+        repor(st, &mut est);
+        st.varrido = Some(est);
+    }
+}
+
 fn medir(st: &mut AsmState, est: &mut Estado) -> Result<(), String> {
     repor(st, est);
     est.medida = None;
@@ -481,8 +489,8 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     use fenkra_montagem::kin::{JFrame, JRef, JointKind};
     let ids: Vec<Id> = st.asm.nodes.iter().filter(|n| !matches!(n.kind, fenkra_montagem::NodeKind::Group)).map(|n| n.id).collect();
     let [base, braco] = ids[..] else { return };
-    // o canto mais longe do furo está a raiz(108² + 60²) = 123,5 mm e aponta para baixo no meio do giro:
-    // a placa fixa começa em y = -103,5, a 4 mm dele
+    // o canto mais longe tem raio 1 com centro a raiz(107² + 59²) = 122,19 mm do furo e aponta para baixo
+    // no meio do giro: chega a y = 24 - 123,19 = -99,19, e a placa fixa começa em -103,5, a 4,31 mm
     let perto = st.asm.add_component("Placa fixa", fenkra_montagem::NodeKind::Part { path: "placa.fkp".into() }, Placement { origin: [48., -139.5, 12.], ..Default::default() }, None);
     for id in [base, perto] {
         if let Some(n) = st.asm.node_mut(id) {
@@ -539,12 +547,16 @@ mod tests {
         assert_eq!(est.erro, None);
         let m = est.medida.as_ref().expect("medida");
         let c = &m.curva.pontos[m.curva.critico];
-        // canto a 123,548 do furo, no giro de 270° - 209,05° = 60,95°. A posição medida mais perto é 60°
-        // ou 62°: folga entre 4 e 4,03 mm (103,5 - 99,548 = 3,952 no pior ângulo, mais a flecha)
-        assert!(c.comum == 0. && c.folga > 3.94 && c.folga < 4.05, "{}", c.folga);
-        assert!((c.valor - 61.).abs() < 1.1, "{}", c.valor);
+        // a placa tem 120 x 72 e filete de 1 mm em todas as arestas: o centro do canto fica em (-59, -35),
+        // a raiz(107² + 59²) = 122,188 do furo (48, 24), no ângulo 180 + atan(59/107) = 208,87°. Aponta para
+        // baixo com 61,13° de giro, e a folga exata ali é 103,5 + 24 - 122,188 - 1 = 4,312 mm. As posições
+        // medidas (de 2 em 2 graus) somam até 0,02 e a malha do canto até 0,1 (a precisão)
+        assert!(c.comum == 0. && c.folga > 4.31 && c.folga < 4.44, "{}", c.folga);
+        assert!((c.valor - 61.13).abs() < 2.1, "{}", c.valor);
         let braco = est.repouso[0].1;
         assert_ne!(st.asm.node(est.repouso[0].0).unwrap().placement, braco, "o mecanismo está no ponto crítico");
+        antes_de_salvar(&mut st);
+        assert_eq!(lugares(&st)[1], braco, "o arquivo não guarda o ponto em vista");
         fechar(&mut st);
         assert!(st.varrido.is_none());
         assert_eq!(lugares(&st)[1], braco);
