@@ -14,7 +14,6 @@ use fenkra_solidos::RecomputeResult;
 use std::collections::{HashMap, HashSet};
 
 const SKETCH: [f32; 4] = [0.35, 0.75, 1.0, 1.0];
-const CONSTR: [f32; 4] = [0.85, 0.6, 0.3, 0.8];
 /// Cor do que a árvore ou o mouse acende: o papel de seleção do tema (B608), nunca laranja.
 pub(crate) fn hilite() -> [f32; 4] {
     crate::estilo::linear(crate::estilo::atual().selecao.cor, 1.)
@@ -287,6 +286,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
 
     // sketches: mostrados conforme oculto/visível; o sketch do comando selecionado sempre aparece em destaque
     if o.filter.sketches {
+        let [cr, cg, cb, _] = crate::sketch_cores::atuais().construcao.to_array();
+        let construcao = crate::estilo::linear([cr, cg, cb], 0.8);
         for sk in &r.sketches {
             let hidden = feat_hidden.contains(&sk.feature);
             let editing = o.editing == Some(sk.feature);
@@ -316,7 +317,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                     grow(&mut bounds, Vec3::from(*p));
                 }
                 for p in &sk.construction {
-                    dst.push(lv(*p, CONSTR));
+                    dst.push(lv(*p, construcao));
                 }
             } else {
                 for (cid, cons, pts) in &sk.ents {
@@ -329,7 +330,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                         grow(&mut bounds, Vec3::from(*p));
                     }
                     // B547: a cor própria do item vence a do sketch, também na construção
-                    let col = if h { hilite() } else { cor_rgba(doc.cor_sketch(*cid), if *cons { CONSTR } else { cor_sk }) };
+                    let col = if h { hilite() } else { cor_rgba(doc.cor_sketch(*cid), if *cons { construcao } else { cor_sk }) };
                     match doc.line_style(*cid) {
                         Some(st) => crate::render::push_wide(&mut s.wide, pts, col, st.width, st.dash),
                         None => {

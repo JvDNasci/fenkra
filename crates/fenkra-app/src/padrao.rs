@@ -25,7 +25,6 @@ const CORES_FIXAS: &[(&str, usize)] = &[
     ("pmi_ui.rs", 3),
     ("roles.rs", 1),
     ("scene.rs", 4),
-    ("sketch_ui.rs", 18),
     ("st_ui.rs", 1),
     ("toolbar.rs", 18),
 ];

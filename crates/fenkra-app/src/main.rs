@@ -403,6 +403,7 @@ mod sketch_canto;
 mod sketch_espelho;
 mod sketch_restringe;
 mod sketch_cota;
+mod sketch_cores;
 mod sketch_relimita;
 mod sketch_arraste;
 mod sketch_barra;
