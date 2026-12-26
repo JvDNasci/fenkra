@@ -393,8 +393,9 @@ fn nervura_naca_dobrada_aresta() {
 }
 
 /// A nervura dobrada sai da costura das arestas (sem booleana geral): o corpo resultante é um sólido válido e de
-/// um corpo só, aceita um furo que atravessa a borda da chapa e a dobra (as arestas costuradas têm a tolerância da
-/// folga entre a borda e o caminho da dobra).
+/// um corpo só, aceita um furo que atravessa a borda da chapa e a dobra, e um no meio da chapa, longe de tudo. O corte
+/// junta as faces do mesmo plano; com um cotovelo de 0,6° entre dois trechos do caminho da dobra, a aba se sobrepunha
+/// 0,02 mm no topo e qualquer corte, em qualquer lugar, saía inválido.
 #[test]
 fn nervura_dobrada_costurada_aceita_furo_na_borda() {
     if !kernel_disponivel() {
@@ -407,6 +408,12 @@ fn nervura_dobrada_costurada_aceita_furo_na_borda() {
     let forma = final_shape(&d).expect("forma final");
     assert!(forma.is_valid());
     let v0 = volume_da_malha(&forma, 0.05);
+    let longe = Shape::hole_tool([300., 0., -5.], [0., 0., 1.], 8., 30., HoleShape::Simple).expect("ferramenta de furo");
+    let furada = forma.boolean(&longe, Bool::Cut).expect("o furo no meio da chapa");
+    assert!(furada.is_valid(), "o furo longe da borda deixou a forma inválida");
+    // π · 4² · 1 = 50,27 mm³
+    let tirado = v0 - volume_da_malha(&furada, 0.05);
+    assert!((tirado - 50.27).abs() < 2., "o furo no meio tirou {tirado:.2} mm³");
     // o furo de 8 mm no bordo de ataque (x = 4: corta a chapa, a dobra e a parede) até passar da aba
     let furo = Shape::hole_tool([4., 0., -5.], [0., 0., 1.], 8., 30., HoleShape::Simple).expect("ferramenta de furo");
     let t0 = Instant::now();

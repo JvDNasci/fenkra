@@ -147,6 +147,7 @@
 #include <GCPnts_AbscissaPoint.hxx>
 #include <GeomAdaptor_Curve.hxx>
 #include <GC_MakeArcOfCircle.hxx>
+#include <GC_MakeSegment.hxx>
 #include <GC_MakeCircle.hxx>
 #include <GProp_GProps.hxx>
 #include <GProp_PrincipalProps.hxx>
@@ -629,8 +630,7 @@ struct Booleana {
     }
 };
 
-static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op,
-                                                                 double folga = 0.) {
+static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op) {
     std::unique_ptr<BRepAlgoAPI_BooleanOperation> m;
     if (op == 0) m = std::make_unique<BRepAlgoAPI_Fuse>();
     else if (op == 1) m = std::make_unique<BRepAlgoAPI_Cut>();
@@ -640,44 +640,10 @@ static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_S
     m->SetArguments(args);
     m->SetTools(tools);
     if (parallel_boolean()) m->SetRunParallel(Standard_True);
-    if (folga > 0.) {
-        m->SetFuzzyValue(folga);
-        m->SetNonDestructive(Standard_True);
-    }
     m->Build(faixa_cancelavel());
     falhar_se_cancelado();
     if (m->HasErrors() || m->Shape().IsNull()) throw std::runtime_error("a operação booleana falhou");
     return m;
-}
-
-static int quantos_solidos(const TopoDS_Shape& s) {
-    int n = 0;
-    for (TopExp_Explorer e(s, TopAbs_SOLID); e.More(); e.Next()) ++n;
-    return n;
-}
-
-// B579/B589: a chapa costurada tem arestas com tolerância de até uns centésimos de milímetro. Uma ferramenta
-// quase tangente a essa borda deixa uma lasca mais fina que a tolerância e o corte sai inválido. Só nesse caso
-// a operação é refeita com folga crescente; fica a primeira que sai válida e com o mesmo número de sólidos.
-static void refazer_com_folga(Booleana& res, const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op) {
-    if (a.IsNull()) return;
-    const double solta = BRep_Tool::MaxTolerance(a, TopAbs_EDGE);
-    if (solta < 1e-3 || BRepCheck_Analyzer(unify(res.r)).IsValid() || !BRepCheck_Analyzer(a).IsValid()) return;
-    const int n = quantos_solidos(res.r);
-    for (double folga : {1e-3, 1e-2, std::min(solta, 0.05)}) {
-        try {
-            auto outra = uma_booleana(a, tools, op, folga);
-            const TopoDS_Shape r = outra->Shape();
-            if (quantos_solidos(r) != n || !BRepCheck_Analyzer(unify(r)).IsValid()) continue;
-            res.ops.clear();
-            res.ops.push_back(std::move(outra));
-            res.r = r;
-            return;
-        } catch (const Standard_Failure&) {
-        } catch (const std::runtime_error&) {
-            falhar_se_cancelado();
-        }
-    }
 }
 
 // B629: corte e comum de um corpo com vários sólidos rodam um sólido por vez. Num composto entregue
@@ -695,7 +661,6 @@ static Booleana rodar_booleana(const TopoDS_Shape& a, const TopoDS_Shape& b, uin
     if (op == 0 || a.IsNull() || !so_solidos(a, corpos) || corpos.Extent() < 2) {
         res.ops.push_back(uma_booleana(a, tools, op));
         res.r = res.ops.back()->Shape();
-        if (op != 0) refazer_com_folga(res, a, tools, op);
         return res;
     }
     res.por_solido = true;

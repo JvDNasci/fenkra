@@ -151,10 +151,63 @@ std::unique_ptr<Shape> sm_flange(const Shape& body, double px, double py, double
     });
 }
 
+namespace {
+// Trecho do caminho de uma aba em cadeia. Spline: `a` e `b` são o primeiro e o último ponto dela; reta e arco: -1.
+struct TrechoCadeia {
+    Handle(Geom_Curve) c;
+    int a, b;
+};
+
+// Spline pelos pontos `a` a `b`; tangente nula deixa a ponta livre.
+Handle(Geom_Curve) spline_da_cadeia(const std::vector<gp_Pnt>& p, int a, int b, const gp_Vec& ta, const gp_Vec& tb) {
+    const int n = b - a + 1;
+    Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, n);
+    for (int j = a; j <= b; ++j) arr->SetValue(j - a + 1, p[j]);
+    GeomAPI_Interpolate ip(arr, Standard_False, 1e-6);
+    const bool na_a = ta.Magnitude() > 1e-9, na_b = tb.Magnitude() > 1e-9;
+    if (na_a || na_b) {
+        TColgp_Array1OfVec tg(1, n);
+        Handle(TColStd_HArray1OfBoolean) usa = new TColStd_HArray1OfBoolean(1, n, Standard_False);
+        tg.Init(gp_Vec(1, 0, 0));
+        if (na_a) tg.SetValue(1, ta), usa->SetValue(1, Standard_True);
+        if (na_b) tg.SetValue(n, tb), usa->SetValue(n, Standard_True);
+        ip.Load(tg, usa, Standard_True);
+    }
+    ip.Perform();
+    if (!ip.IsDone()) throw std::runtime_error("não foi possível ajustar a curva da aresta");
+    return ip.Curve();
+}
+
+// B579: cada spline do caminho nasce com as pontas livres, e na emenda com o trecho vizinho sobrava um cotovelo (0,6° e
+// 1,7° na nervura de 2000 mm). A varredura vira a seção nele: de um lado abre um leque, do outro as duas metades da aba
+// se sobrepõem (0,02 mm a 2 mm da linha), e o corpo, aprovado face a face, saía inválido ao juntar as faces do
+// mesmo plano. Emenda com menos de 5° é lisa: a spline toma a tangente da reta ou do arco vizinho, ou a média de duas
+// splines. Acima disso é canto da peça e fica.
+void alisar_emendas(const std::vector<gp_Pnt>& p, std::vector<TrechoCadeia>& t, bool fechada) {
+    const size_t n = t.size();
+    auto ponta = [](const TrechoCadeia& x, bool fim) {
+        gp_Pnt q;
+        gp_Vec d;
+        x.c->D1(fim ? x.c->LastParameter() : x.c->FirstParameter(), q, d);
+        return d.Magnitude() > 1e-12 ? d.Normalized() : gp_Vec();
+    };
+    std::vector<gp_Vec> ini(n), fim(n);
+    for (size_t i = 0; i < n; ++i) {
+        const size_t j = (i + 1) % n;
+        if (j == i || (j == 0 && !fechada) || (t[i].a < 0 && t[j].a < 0)) continue;
+        const gp_Vec u = ponta(t[i], true), v = ponta(t[j], false);
+        if (u.Magnitude() < 0.5 || v.Magnitude() < 0.5 || u.Angle(v) > 5.0 * M_PI / 180.0) continue;
+        fim[i] = ini[j] = t[i].a < 0 ? u : t[j].a < 0 ? v : (u + v).Normalized();
+    }
+    for (size_t i = 0; i < n; ++i)
+        if (t[i].a >= 0 && (ini[i].Magnitude() > 0.5 || fim[i].Magnitude() > 0.5)) t[i].c = spline_da_cadeia(p, t[i].a, t[i].b, ini[i], fim[i]);
+}
+}  // namespace
+
 // Varre a seção `face` ao longo de uma cadeia plana de pontos (arestas retas e curvas em sequência,
 // tangentes entre si). A polilinha é segmentada: vértices com desvio de direção menor que ~0,5°
 // são reta; um trecho de vértices com desvio maior é a curva (arco, se os pontos caem num círculo,
-// senão spline com as tangentes das retas vizinhas). O caminho vira um fio de arestas exatas, e a
+// senão spline tangente aos trechos vizinhos). O caminho vira um fio de arestas exatas, e a
 // varredura usa a normal da chapa como binormal fixa, o que mantém a seção em prumo mesmo nas
 // retas (a spline única por todos os pontos oscilava na emenda reta-curva e arruinava o sólido).
 std::unique_ptr<Shape> sm_chain_sweep(const Shape& face, rust::Slice<const double> pts, double nx, double ny, double nz) {
@@ -179,14 +232,8 @@ std::unique_ptr<Shape> sm_chain_sweep(const Shape& face, rust::Slice<const doubl
         std::vector<char> curved(n, 0);
         for (int i = 1; i + 1 < n; ++i) curved[i] = gp_Vec(p[i - 1], p[i]).Angle(gp_Vec(p[i], p[i + 1])) > 0.0087;
         BRepBuilderAPI_MakeWire w;
-        auto interpola = [&](int a, int b) {
-            Handle(TColgp_HArray1OfPnt) arr = new TColgp_HArray1OfPnt(1, b - a + 1);
-            for (int j = a; j <= b; ++j) arr->SetValue(j - a + 1, p[j]);
-            GeomAPI_Interpolate ip(arr, Standard_False, 1e-6);
-            ip.Perform();
-            if (!ip.IsDone()) throw std::runtime_error("não foi possível ajustar a curva da aresta");
-            w.Add(BRepBuilderAPI_MakeEdge(ip.Curve()).Edge());
-        };
+        std::vector<TrechoCadeia> trechos;
+        auto interpola = [&](int a, int b) { trechos.push_back({spline_da_cadeia(p, a, b, gp_Vec(), gp_Vec()), a, b}); };
         // B566: um trecho de vértices "retos" (desvio de direção < 0,5° em cada um) só vira uma reta se
         // todos os pontos dele ficam a 1 µm dela. O desvio por vértice depende do passo da amostragem:
         // uma curva suave de raio grande amostrada fino passa em todos, e a reta da primeira à última
@@ -196,7 +243,7 @@ std::unique_ptr<Shape> sm_chain_sweep(const Shape& face, rust::Slice<const doubl
             const gp_Lin lin(p[a], gp_Dir(gp_Vec(p[a], p[b])));
             double pior = 0;
             for (int j = a + 1; j < b; ++j) pior = std::max(pior, lin.Distance(p[j]));
-            if (pior < 1e-3) w.Add(BRepBuilderAPI_MakeEdge(p[a], p[b]).Edge());
+            if (pior < 1e-3) trechos.push_back({GC_MakeSegment(p[a], p[b]).Value(), -1, -1});
             else interpola(a, b);
         };
         // B579: cadeia fechada lisa (todos os vértices viram, a costura também): o caminho é a curva fechada inteira, não
@@ -282,22 +329,24 @@ std::unique_ptr<Shape> sm_chain_sweep(const Shape& face, rust::Slice<const doubl
                         const int q1 = (c0 + m) / 2, q2 = (m + c1) / 2;
                         GC_MakeArcOfCircle a1(p[c0], p[q1], p[m]), a2(p[m], p[q2], p[c1]);
                         if (a1.IsDone() && a2.IsDone()) {
-                            w.Add(BRepBuilderAPI_MakeEdge(a1.Value()).Edge());
-                            w.Add(BRepBuilderAPI_MakeEdge(a2.Value()).Edge());
+                            trechos.push_back({a1.Value(), -1, -1});
+                            trechos.push_back({a2.Value(), -1, -1});
                         } else {
-                            w.Add(BRepBuilderAPI_MakeEdge(tc).Edge());
+                            trechos.push_back({tc, -1, -1});
                         }
                     } else {
-                        w.Add(BRepBuilderAPI_MakeEdge(tc).Edge());
+                        trechos.push_back({tc, -1, -1});
                     }
                 }
             }
             if (!ok) interpola(c0, c1);
             i = c1;
         }
+        fechada = p.front().Distance(p.back()) < 1e-6;
+        alisar_emendas(p, trechos, fechada);
+        for (const TrechoCadeia& t : trechos) w.Add(BRepBuilderAPI_MakeEdge(t.c).Edge());
         if (!w.IsDone()) throw std::runtime_error("cadeia de arestas inválida");
         caminho = w.Wire();
-        fechada = p.front().Distance(p.back()) < 1e-6;
         }
         BRepOffsetAPI_MakePipeShell ps(caminho);
         ps.SetMode(gp_Dir(nx, ny, nz));
