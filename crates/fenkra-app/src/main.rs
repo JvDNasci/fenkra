@@ -561,6 +561,10 @@ fn tamanho_de_captura() -> Option<[f32; 2]> {
 
 fn main() -> eframe::Result {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // FENKRA_DEMO_CATALOGO: este processo só coordena as fotos, um passo por processo filho
+    if let Some(codigo) = app::catalogo::coordenar() {
+        std::process::exit(codigo);
+    }
     // B393: o desenho projeta cada vista de montagem num processo deste mesmo executável
     if let Some(codigo) = fenkra_desenho::hlr_processos::principal(&args) {
         std::process::exit(codigo);

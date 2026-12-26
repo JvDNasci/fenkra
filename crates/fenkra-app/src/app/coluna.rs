@@ -278,6 +278,7 @@ impl App {
     /// Linha do título do painel, com o X. Devolve se a pessoa pediu para fechar. O botão direito no
     /// título leva o painel para uma janela do sistema (segunda tela).
     fn titulo_do_painel(&mut self, ui: &mut egui::Ui, titulo: &str) -> bool {
+        super::catalogo::titulo_visto(titulo);
         let ctx = ui.ctx().clone();
         let mut fechar = false;
         let mut flutuar = false;

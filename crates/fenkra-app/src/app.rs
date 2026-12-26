@@ -37,6 +37,7 @@ mod gravar;
 mod gerenciador;
 mod roda_app;
 mod demo_janelas;
+pub mod catalogo;
 mod demo_o1_solidos;
 mod menu_principal;
 mod painel_peca;
@@ -362,6 +363,7 @@ pub struct App {
     demo_previa: Option<crate::previa::DemoPrevia>,
     /// desenvolvimento: gravação de roteiro de mídia de ajuda (B257)
     gravador: Option<gravar::Gravador>,
+    catalogo: Option<catalogo::Catalogo>,
     gravar_caso: Option<FeatureKind>,
     /// roda de comandos (B256)
     roda: crate::roda::Roda,
@@ -596,6 +598,7 @@ impl App {
             session: None,
             demo_previa: None,
             gravador: gravar::Gravador::de_ambiente(),
+            catalogo: catalogo::Catalogo::de_ambiente(),
             gravar_caso: None,
             roda: Default::default(),
             view_menu: false,
@@ -1408,6 +1411,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         app.started |= app.demo_previa.is_some() || crate::sketch_demo::sketch_fechado(&app.open.doc);
         app.gravar_preparar();
+        app.catalogo_preparar();
         app.request_recompute();
         app
     }
@@ -9943,6 +9947,7 @@ impl eframe::App for App {
             self.start_session(id, false, None);
         }
         self.gravar_passo(ctx);
+        self.catalogo_passo(ctx);
         crate::desempenho::marca("janelas");
         if self.result.is_some() && !self.calculando() {
             if let Some(k) = self.demo_previa.take() {

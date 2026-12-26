@@ -100,7 +100,7 @@ pub fn alcas_sem_estado() -> Vec<(String, String)> {
     out
 }
 
-fn todos_os_comandos() -> Vec<(Group, Item)> {
+pub(crate) fn todos_os_comandos() -> Vec<(Group, Item)> {
     let mut out: Vec<(Group, Item)> = vec![];
     for g in Group::ALL {
         for e in entries(g) {
