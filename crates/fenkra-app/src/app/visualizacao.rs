@@ -270,6 +270,9 @@ impl App {
 
     /// Abre o painel do comando. `simplificada` já liga a opção (atalho do menu).
     pub(super) fn exportar_visualizacao(&mut self, simplificada: bool) {
+        if !self.pode_copiar() {
+            return;
+        }
         let mut d = Dialogo::novo(simplificada);
         d.montagem = self.in_asm();
         d.capa = self.settings.cliente.clone();
@@ -327,6 +330,9 @@ impl App {
 
     /// Escolhe o arquivo e começa a gerar numa thread; `concluir_visualizacao` grava quando acabar.
     fn gravar_visualizacao(&mut self, d: &mut Dialogo, ctx: &egui::Context) {
+        if !self.pode_copiar() {
+            return;
+        }
         let analise = !d.cliente && d.analise.unwrap_or(!d.simplificada);
         let o = if d.simplificada { Opcoes { decimar: Some(SIMPLIFICADA), capturas: false, analise, ..Default::default() } } else { Opcoes { analise, ..Default::default() } };
         let (nome, gerar) = match self.gerador_do_que_esta_aberto() {

@@ -198,3 +198,33 @@ fn quem_conecta_e_nao_entra_e_desligado_pelo_tempo() {
     assert!(inicio.elapsed() < Duration::from_secs(5));
     let _ = std::fs::remove_dir_all(dados);
 }
+
+/// B217: pela rede, quem assiste começa sem cópia, não consegue se autorizar e só o dono libera.
+#[test]
+fn ao_vivo_copia_so_com_a_permissao_do_dono() {
+    use fenkra_servidor::protocolo::Camera;
+    let (dados, e) = ligar("copia");
+    let (mut ana, mut bia) = (como(e, "ana"), como(e, "bia"));
+    ana.pedir(&Pedido::CriarProjeto { projeto: "Kart".into() }).unwrap();
+    let v = ana.pedir(&Pedido::AoVivoCriar { projeto: "Kart".into() }).unwrap();
+    let sessao = v["sessao"].as_str().unwrap().to_string();
+    bia.pedir(&Pedido::AoVivoPedir { codigo: v["codigo"].as_str().unwrap().into() }).unwrap();
+    ana.pedir(&Pedido::AoVivoResponder { sessao: sessao.clone(), usuario: "bia".into(), aceitar: true }).unwrap();
+    let mut doc = Document::new("Placa");
+    doc.props.custom.push(("Custo".into(), "120".into()));
+    let camera = Camera { alvo: [0.; 3], yaw: 0., pitch: 0., dist: 100., ortho: false };
+    let publicar = |versao| Pedido::AoVivoPublicar { sessao: sessao.clone(), camera, versao, documento: Some(doc.to_json()) };
+    ana.pedir(&publicar(1)).unwrap();
+    let r = bia.pedir(&Pedido::AoVivoVer { sessao: sessao.clone(), tenho: 0 }).unwrap();
+    assert_eq!(r["copia"], false);
+    let recebido = Document::from_json(r["documento"].as_str().unwrap()).expect("o enxuto ainda abre");
+    assert_eq!(recebido.name, "Placa");
+    assert!(recebido.props.custom.is_empty(), "propriedade própria não vai para quem só assiste");
+    assert!(bia.pedir(&Pedido::AoVivoPermitirCopia { sessao: sessao.clone(), permitir: true }).is_err());
+    ana.pedir(&Pedido::AoVivoPermitirCopia { sessao: sessao.clone(), permitir: true }).unwrap();
+    ana.pedir(&publicar(2)).unwrap();
+    let r = bia.pedir(&Pedido::AoVivoVer { sessao: sessao.clone(), tenho: 1 }).unwrap();
+    assert_eq!(r["copia"], true);
+    assert_eq!(Document::from_json(r["documento"].as_str().unwrap()).unwrap().props.custom.len(), 1);
+    let _ = std::fs::remove_dir_all(dados);
+}

@@ -442,6 +442,7 @@ impl App {
         self.gen_sent += 1;
         self.gen_done = self.gen_sent;
         self.doc_trocado = true;
+        self.sincronizar_trava_de_copia();
         self.scene_dirty = true;
         // as vistas de outro documento não servem neste
         self.vistas = Default::default();

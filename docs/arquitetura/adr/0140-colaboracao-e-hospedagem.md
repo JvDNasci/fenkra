@@ -23,6 +23,12 @@ servidor alugado pelo cliente e, depois, numa hospedagem paga nossa.
 6. **Sessão ao vivo** (B217, B218) só na memória do servidor: código de uso único que expira, aceite
    do dono, e tráfego de câmera e documento em vez da tela. O controle passado é só o da câmera; a
    edição é sempre do dono.
+7. **Cópia bloqueada para quem assiste**, salvo se o dono ligar "Permitir cópia" (desligada por padrão, só na
+   memória da sessão). No aplicativo a trava fica no diálogo de arquivo único (`dialogo_dono`), por onde
+   todo exportador passa, e nas ações que não usam diálogo. Ela segue a marca do documento, não a
+   sessão. O servidor tira do documento o que assistir não precisa. Não é proteção contra quem controla
+   o próprio computador: a geometria chega lá e pode ser extraída por fora. Enviar só a malha ou o vídeo
+   reduziria isso, mas o convidado perderia a peça exata; fica para quando houver pedido.
 
 ## Consequências
 

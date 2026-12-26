@@ -243,7 +243,8 @@ fn atender_pedido(estado: &Estado, u: &Usuario, p: Pedido) -> Resposta {
         | Pedido::AoVivoFalar { .. }
         | Pedido::AoVivoPedirControle { .. }
         | Pedido::AoVivoControle { .. }
-        | Pedido::AoVivoMover { .. }) => sessao_ao_vivo(estado, u, p),
+        | Pedido::AoVivoMover { .. }
+        | Pedido::AoVivoPermitirCopia { .. }) => sessao_ao_vivo(estado, u, p),
         p => executar(dados, u, p),
     };
     if !repetido || r.is_err() {
@@ -313,6 +314,10 @@ fn sessao_ao_vivo(estado: &Estado, u: &Usuario, pedido: Pedido) -> Result<Value,
             v.mover(&sessao, &u.nome, camera, agora)?;
             Ok(Value::Null)
         }
+        Pedido::AoVivoPermitirCopia { sessao, permitir } => {
+            v.permitir_copia(&sessao, &u.nome, permitir, agora)?;
+            Ok(Value::Null)
+        }
         _ => Err("pedido inválido".into()),
     }
 }
@@ -380,6 +385,7 @@ fn descrever(p: &Pedido) -> (&'static str, String) {
         AoVivoPedirControle { .. } => ("ao_vivo_pedir_controle", String::new()),
         AoVivoControle { usuario, .. } => ("ao_vivo_controle", usuario.as_deref().unwrap_or("retomado").chars().take(64).collect()),
         AoVivoMover { .. } => ("ao_vivo_mover", String::new()),
+        AoVivoPermitirCopia { permitir, .. } => ("ao_vivo_copia", if *permitir { "permitida" } else { "bloqueada" }.to_string()),
     }
 }
 
@@ -547,6 +553,7 @@ fn executar(dados: &Path, u: &Usuario, pedido: Pedido) -> Result<Value, String> 
         | Pedido::AoVivoFalar { .. }
         | Pedido::AoVivoPedirControle { .. }
         | Pedido::AoVivoControle { .. }
-        | Pedido::AoVivoMover { .. } => Err("pedido inválido".into()),
+        | Pedido::AoVivoMover { .. }
+        | Pedido::AoVivoPermitirCopia { .. } => Err("pedido inválido".into()),
     }
 }

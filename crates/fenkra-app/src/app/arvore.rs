@@ -29,6 +29,9 @@ impl App {
     }
 
     pub(super) fn exportar_arvore(&mut self) {
+        if !self.pode_copiar() {
+            return;
+        }
         let Some(pronto) = self.arquivo_para_exportar() else {
             self.toast(tr("Salve a montagem antes de exportar: as peças são lidas dos arquivos dela.").to_string(), true);
             return;
@@ -55,7 +58,7 @@ impl App {
         // desenvolvimento: FENKRA_DEMO_PASTA=<pasta> grava sem perguntar, para capturar a montagem
         let pasta = std::env::var("FENKRA_DEMO_PASTA").ok().map(std::path::PathBuf::from).or_else(|| {
             self.toast(tr("Este arquivo tem várias peças ou uma montagem: escolha uma pasta para elas.").to_string(), false);
-            crate::dialogo_dono::novo().set_title(tr("Pasta para as peças do arquivo")).pick_folder()
+            crate::dialogo_dono::novo().set_title(tr("Pasta para as peças do arquivo")).pasta_de_leitura()
         });
         let Some(pasta) = pasta else { return };
         match gravar_em_pasta(&conjunto, &pasta) {

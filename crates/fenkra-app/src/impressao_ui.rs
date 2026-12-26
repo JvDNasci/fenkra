@@ -179,6 +179,9 @@ pub fn na_cena(p: Option<&Painel>, s: &mut crate::render::Scene) {
 
 impl App {
     pub fn abrir_impressao(&mut self) {
+        if !self.pode_copiar() {
+            return;
+        }
         let opcoes = self.settings.impressao.clone();
         let plano = planejar(&self.open.doc, &opcoes, &HashMap::new()).map_err(|e| e.to_string());
         self.impressao = Some(Painel { opcoes, assentos: HashMap::new(), plano, sujo: false, mapa: true });

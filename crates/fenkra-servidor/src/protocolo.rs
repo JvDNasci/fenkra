@@ -47,6 +47,8 @@ pub enum Pedido {
     AoVivoControle { sessao: String, usuario: Option<String> },
     /// câmera de quem está com o controle
     AoVivoMover { sessao: String, camera: Camera },
+    /// o dono deixa (ou não) quem assiste salvar e exportar uma cópia; sem este pedido, não deixa
+    AoVivoPermitirCopia { sessao: String, permitir: bool },
 }
 
 #[derive(Serialize, Deserialize)]
