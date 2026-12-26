@@ -86,18 +86,19 @@ impl Queda {
         self.contato(p, r).map(|c| c.0)
     }
 
-    /// Como `centro`, e se ela para no meio de uma face (senão, numa aresta ou num vértice).
-    pub fn contato(&self, p: P2, r: f64) -> Option<(f64, bool)> {
+    /// Como `centro`, e o ponto de contato visto de cima se ela para no meio de uma face (`None` se é numa
+    /// aresta ou num vértice).
+    pub fn contato(&self, p: P2, r: f64) -> Option<(f64, Option<P2>)> {
         if (0..2).any(|k| p[k] < self.origem[k] || p[k] > self.origem[k] + self.cel * self.n[k] as f64) {
             return None;
         }
-        let mut c = (f64::MIN, false);
+        let mut c = (f64::MIN, None);
         for i in &self.grade[self.casa(1, p[1]) * self.n[0] + self.casa(0, p[0])] {
             let (t, n) = &self.tris[*i as usize];
             if t[0][2].max(t[1][2]).max(t[2][2]) + r >= c.0 {
                 let novo = encosta(t, *n, p, r);
                 // empate entre a face e a aresta dela conta como face
-                if novo.0 > c.0 || (novo.0 == c.0 && novo.1) {
+                if novo.0 > c.0 || (novo.0 == c.0 && novo.1.is_some()) {
                     c = novo;
                 }
             }
@@ -106,14 +107,15 @@ impl Queda {
     }
 }
 
-/// Altura do centro da esfera que encosta no triângulo e se é no meio dele; `f64::MIN` se passa ao lado.
-fn encosta(t: &[P3; 3], n: P3, p: P2, r: f64) -> (f64, bool) {
+/// Altura do centro da esfera que encosta no triângulo e o ponto de contato, se é no meio dele; `f64::MIN` se
+/// passa ao lado.
+fn encosta(t: &[P3; 3], n: P3, p: P2, r: f64) -> (f64, Option<P2>) {
     // face: o ponto de contato fica a um raio do centro, contra a normal
     let c = [p[0] - r * n[0], p[1] - r * n[1]];
     let lado = |a: P3, b: P3| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     if lado(t[0], t[1]) >= 0. && lado(t[1], t[2]) >= 0. && lado(t[2], t[0]) >= 0. {
         // dentro da face: arestas e vértices do mesmo plano ficam mais baixos
-        return (t[0][2] - (n[0] * (c[0] - t[0][0]) + n[1] * (c[1] - t[0][1])) / n[2] + r * n[2], true);
+        return (t[0][2] - (n[0] * (c[0] - t[0][0]) + n[1] * (c[1] - t[0][1])) / n[2] + r * n[2], Some(c));
     }
     let mut z = f64::MIN;
     for k in 0..3 {
@@ -142,7 +144,7 @@ fn encosta(t: &[P3; 3], n: P3, p: P2, r: f64) -> (f64, bool) {
             z = z.max(a[2] + h);
         }
     }
-    (z, false)
+    (z, None)
 }
 
 /// O que pede uma operação de superfície, nas coordenadas da máquina.
@@ -152,8 +154,6 @@ pub struct Pedido<'a> {
     pub regiao: &'a Regiao,
     /// a mesma, alargada de um raio: na beira de uma ladeira o centro da esfera fica do lado de fora
     pub larga: &'a Regiao,
-    /// queda só sobre a superfície a acabar
-    pub queda_alvo: &'a Queda,
     /// triângulos da superfície a acabar, para a inclinação
     pub alvo: &'a [[P3; 3]],
     pub raio: f64,
@@ -184,13 +184,14 @@ impl Pedido<'_> {
         self.queda.centro(p, self.raio + self.sobremetal).map(|z| z - self.raio)
     }
 
-    /// Serve para acabar: está sobre a superfície, ou ao lado dela com a esfera ainda encostada na face.
+    /// Serve para acabar: está sobre a superfície, ou ao lado dela com a esfera ainda encostada na face. O
+    /// contato é medido na malha da peça e só o lugar dele é comparado com a superfície: a malha da face
+    /// escolhida pode ser mais grossa, e as alturas das duas não batem.
     fn serve(&self, p: P2) -> bool {
         if geo::dentro(self.regiao, p) {
             return true;
         }
-        let r = self.raio + self.sobremetal;
-        matches!((self.queda_alvo.contato(p, r), self.queda.centro(p, r)), (Some((a, true)), Some(z)) if a > z - 1e-6)
+        matches!(self.queda.contato(p, self.raio + self.sobremetal), Some((_, Some(c))) if geo::dentro(self.regiao, c))
     }
 
     /// Primeira posição que serve, de `a` para `b`, ao milésimo.
@@ -453,7 +454,7 @@ mod testes {
     }
 
     fn pedido<'a>(q: &'a Queda, t: &'a [[P3; 3]], r: &'a (Regiao, Regiao)) -> Pedido<'a> {
-        Pedido { queda: q, queda_alvo: q, regiao: &r.0, larga: &r.1, alvo: t, raio: 3., sobremetal: 0., crista: 0.02, por_y: false, tolerancia: 0.01, camadas: None }
+        Pedido { queda: q, regiao: &r.0, larga: &r.1, alvo: t, raio: 3., sobremetal: 0., crista: 0.02, por_y: false, tolerancia: 0.01, camadas: None }
     }
 
     fn regioes(t: &[[P3; 3]]) -> (Regiao, Regiao) {

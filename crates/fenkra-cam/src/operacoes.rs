@@ -297,11 +297,10 @@ pub fn gerar(op: &Operacao, alvos: &[AlvoGeo], amb: &Ambiente, topo: f64) -> Cam
                 return out;
             }
             let alvo = if a.malha.is_empty() { amb.tris } else { a.malha.as_slice() };
-            let (queda, queda_alvo) = (Queda::nova(amb.tris, r + op.sobremetal), Queda::nova(alvo, r + op.sobremetal));
+            let queda = Queda::nova(amb.tris, r + op.sobremetal);
             let larga = geo::deslocar(&regiao, r + op.sobremetal);
             let pedido = superficie::Pedido {
                 queda: &queda,
-                queda_alvo: &queda_alvo,
                 regiao: &regiao,
                 larga: &larga,
                 alvo,
