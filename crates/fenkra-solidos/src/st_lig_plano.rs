@@ -79,6 +79,8 @@ pub struct Plano {
     pub utilizacao: Option<f64>,
     /// linhas do que foi adotado, para o painel
     pub adotado: Vec<String>,
+    /// esforço que as contas desta ligação não cobrem: ela não pode sair como verificada
+    pub nao_coberto: Option<String>,
     /// placa de base: tração e cortante no chumbador mais carregado (N)
     pub por_chumbador: Option<(f64, f64)>,
 }
@@ -731,7 +733,9 @@ fn topo(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String> 
     if parafusada && (c.v != 0. || c.n != 0. || c.m != 0.) {
         let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 };
         let fv = c.v.abs() * 1e3 / n_par as f64;
-        let fv_rd = pf.cisalhamento().min(calc::contato(m.d, t, 400., calc::distancia_livre(m.d + 1.5, borda_real, Some(pares))));
+        // esmaga a peça mais fina das duas: a placa ou a face do apoio
+        let fina = face.map_or(t, |_| t.min(t_apoio));
+        let fv_rd = pf.cisalhamento().min(calc::contato(m.d, fina, 400., calc::distancia_livre(m.d + 1.5, borda_real, Some(pares))));
         // momento em torno da mesa comprimida; tração axial repartida por igual
         let y0 = -(h - a.tf) / 2.;
         let bracos: Vec<f64> = ys.iter().map(|y| y - y0).filter(|b| *b > 0.).collect();
@@ -805,13 +809,15 @@ fn emenda(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String
             }
         }
         p.adotado.push(format!("Alma: {} chapa(s) {comp:.0} × {alt:.0} × {t} mm; {} parafusos {tam}", lados.len(), ys.len() * zs.len()));
-        if c.v != 0. {
+        if c.v != 0. || (l.sem_mesas && c.n != 0.) {
             // metade do cortante excêntrico: do centro da junta ao centro do grupo de um lado
             let e = vao / 2. + borda + (nc - 1) as f64 * passo / 2.;
             let zg = vao / 2. + borda;
             let pos: Vec<[f64; 2]> = ys.iter().flat_map(|yy| (0..nc).map(move |i| [zg + i as f64 * passo, *yy])).collect();
+            // sem chapas de mesa, a normal também passa pela alma
+            let fx = if l.sem_mesas { c.n.abs() * 1e3 } else { 0. };
             let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: lados.len() as u32 };
-            if let Some(g) = calc::grupo(&pos, pf, 0., -c.v.abs() * 1e3, [pos.iter().map(|q| q[0]).sum::<f64>() / pos.len() as f64 - e, 0.], calc::contato(m.d, tw, 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo)))) {
+            if let Some(g) = calc::grupo(&pos, pf, fx, -c.v.abs() * 1e3, [pos.iter().map(|q| q[0]).sum::<f64>() / pos.len() as f64 - e, 0.], calc::contato(m.d, tw.min(t * lados.len() as f64), 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo)))) {
                 p.contas.push(g.conta.clone());
                 usar(&mut p, g.utilizacao);
             }
@@ -840,10 +846,16 @@ fn emenda(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, String
         if c.m != 0. || c.n != 0. {
             let f = c.m.abs() * 1e6 / (h - tf) + c.n.abs() * 1e3 / 2.;
             let por = f / (2 * nc) as f64;
-            let rd = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 }.cisalhamento().min(calc::contato(m.d, tf, 400., calc::distancia_livre(m.d + 1.5, borda, (nc > 1).then_some(passo))));
+            let rd = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: 1 }.cisalhamento().min(calc::contato(m.d, tf.min(t), 400., calc::distancia_livre(m.d + 1.5, borda, (nc > 1).then_some(passo))));
             p.contas.push(format!("mesa: força {f:.0} N em {} parafusos por lado: {por:.0} N contra {rd:.0} N", 2 * nc));
             usar(&mut p, por / rd);
         }
+    }
+    if l.sem_mesas && c.m.abs() > 1e-3 {
+        p.nao_coberto = Some("emenda só pela alma não leva momento: ligue as chapas de mesa".into());
+    }
+    if l.sem_alma && c.v.abs() > 1e-3 {
+        p.nao_coberto = Some("emenda só pelas mesas não leva cortante: ligue a chapa de alma".into());
     }
     Ok(p)
 }
@@ -935,8 +947,15 @@ fn cantoneira(l: &Ligacao, c: &Campos, a: &Ponta, b: &Ponta) -> Result<Plano, St
         if parafusada {
             let pos: Vec<[f64; 2]> = ys.iter().map(|yy| [gab, *yy]).collect();
             let pf = calc::Parafuso { d: m.d, fub: 800., rosca_no_plano: true, planos: lados.len() as u32 };
-            if let Some(g) = calc::grupo(&pos, pf, 0., -v, [0., 0.], calc::contato(m.d, a.tw, 400., calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo)))) {
+            let lf = calc::distancia_livre(m.d + 1.5, borda, (nl > 1).then_some(passo));
+            if let Some(g) = calc::grupo(&pos, pf, 0., -v, [0., 0.], calc::contato(m.d, a.tw.min(t * lados.len() as f64), 400., lf)) {
                 p.contas.push(g.conta.clone());
+                usar(&mut p, g.utilizacao);
+            }
+            // no apoio cada aba leva a sua parte, em corte simples, com a mesma excentricidade
+            let simples = calc::Parafuso { planos: 1, ..pf };
+            if let Some(g) = calc::grupo(&pos, simples, 0., -v / lados.len() as f64, [0., 0.], calc::contato(m.d, t.min(t_apoio), 400., lf)) {
+                p.contas.push(format!("no apoio, por aba: {}", g.conta));
                 usar(&mut p, g.utilizacao);
             }
         } else {

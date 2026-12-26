@@ -456,7 +456,14 @@ pub(crate) fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fi
 /// Verifica os cordões com o pórtico já analisado. `origem` diz de que (comando, linha) veio cada barra.
 pub fn verificar(doc: &Document, p: &Portico, origem: &[(Id, usize)], r: &Resultado, op: &Opcoes) -> Vec<SoldaVerificada> {
     TEMPOS.with(|t| t.borrow_mut().clear());
-    rodar(doc, Ok((p, origem, r)), op)
+    rodar(doc, Ok((p, origem, r)), op, &[])
+}
+
+/// Como `verificar`, com os comandos que a análise deixou fora (chapas de piso, chapas de apoio): no
+/// cordão, eles valem como chapa. As barras de `p` além de `origem` são as ligações por encosto.
+pub fn verificar_com_chapas(doc: &Document, p: &Portico, origem: &[(Id, usize)], r: &Resultado, op: &Opcoes, chapas: &[Id]) -> Vec<SoldaVerificada> {
+    TEMPOS.with(|t| t.borrow_mut().clear());
+    rodar(doc, Ok((p, origem, r)), op, chapas)
 }
 
 /// Verifica com os apoios e as cargas guardados na peça. Sem pórtico que dê para analisar, todo cordão
@@ -474,11 +481,11 @@ pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> 
         Ok((p, origem, r)) => {
             let sem_carga = p.nos.iter().all(|n| n.carga.iter().all(|x| *x == 0.)) && p.barras.iter().all(|b| b.q == [0.; 3]);
             if sem_carga {
-                return rodar(doc, Err("sem carga: ponha a carga na janela do pórtico".into()), op);
+                return rodar(doc, Err("sem carga: ponha a carga na janela do pórtico".into()), op, &[]);
             }
-            rodar(doc, Ok((&p, &origem, &r)), op)
+            rodar(doc, Ok((&p, &origem, &r)), op, &[])
         }
-        Err(e) => rodar(doc, Err(e), op),
+        Err(e) => rodar(doc, Err(e), op, &[]),
     }
 }
 
@@ -515,7 +522,7 @@ fn so_o_apoiado(p: Portico, origem: Vec<(Id, usize)>) -> (Portico, Vec<(Id, usiz
 
 type Analise<'a> = (&'a Portico, &'a [(Id, usize)], &'a Resultado);
 
-fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<SoldaVerificada> {
+fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes, chapas: &[Id]) -> Vec<SoldaVerificada> {
     let _memoria = crate::lembrar_estrutura();
     let t = Instant::now();
     let avisos_dos_comandos = aquecer_estrutura(doc);
@@ -526,7 +533,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         .filter(|m| matches!(m.kind, StructItem::Member | StructItem::Plate | StructItem::Gusset))
         .filter_map(|m| {
             let (lo, hi) = m.shape.bbox()?;
-            Some(Peca { m, lo, hi, barra: m.kind == StructItem::Member, nome: nome_da_peca(doc, m), malha: OnceCell::new() })
+            Some(Peca { m, lo, hi, barra: m.kind == StructItem::Member && !chapas.contains(&m.feature), nome: nome_da_peca(doc, m), malha: OnceCell::new() })
         })
         .collect();
     let dono = |p: V3| {
@@ -571,7 +578,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         }
     }
     // a ponta mais perto do cordão e quanto a perna corre para dentro da barra
-    let na_ponta = |m: usize, idx: &[usize]| -> Option<(bool, f64)> {
+    let na_ponta = |m: usize, idx: &[usize]| -> Option<(bool, f64, bool)> {
         let q = &pecas[m];
         let zs = idx.iter().flat_map(|i| [trechos[*i].linha.a, trechos[*i].linha.b]).map(|p| q.local(p)[2]);
         let (mut z0, mut z1) = (f64::MAX, f64::MIN);
@@ -586,7 +593,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             s += t.comp() * geo3d::dot(t.lado(m)?, para_dentro);
             l += t.comp();
         }
-        (di.min(df) <= lado + 10.).then_some((fim, s / f64::max(l, 1e-9)))
+        // o último diz se o cordão corre ao longo da barra, em vez de ficar na ponta
+        (di.min(df) <= lado + 10.).then_some((fim, s / f64::max(l, 1e-9), z1 - z0 > 2. * lado))
     };
     let mut pontas: BTreeMap<(usize, bool), PontaSoldada> = BTreeMap::new();
     let mut motivo: BTreeMap<usize, String> = BTreeMap::new();
@@ -611,7 +619,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 let (ta, tb) = (topo(*a), topo(*b));
                 let mut achou = false;
                 for (m, outro, eu, dele) in [(*a, *b, ta, tb), (*b, *a, tb, ta)] {
-                    let Some((fim, forca)) = eu else { continue };
+                    let Some((fim, forca, _)) = eu else { continue };
                     if dele.is_some_and(|d| d.1 > forca + 0.05) {
                         continue;
                     }
@@ -625,8 +633,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                     // uma termina no cordão e a outra passa: a força da ponta toda vai por ele
                     let (na, nb) = (na_ponta(*a, idx), na_ponta(*b, idx));
                     match (na, nb) {
-                        (Some((fim, _)), None) => de_lado.entry((*a, fim)).or_default().push((*b, idx.clone())),
-                        (None, Some((fim, _))) => de_lado.entry((*b, fim)).or_default().push((*a, idx.clone())),
+                        (Some((fim, ..)), None) => de_lado.entry((*a, fim)).or_default().push((*b, idx.clone())),
+                        (None, Some((fim, ..))) => de_lado.entry((*b, fim)).or_default().push((*a, idx.clone())),
                         _ => {}
                     }
                 }
@@ -637,8 +645,10 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             }
             (ea, _) => {
                 let (m, c) = if ea { (*a, *b) } else { (*b, *a) };
+                // peça fora da análise soldada ao longo da barra não é ligação de ponta
+                let fora = chapas.contains(&pecas[c].m.feature);
                 match na_ponta(m, idx) {
-                    Some((fim, forca)) if forca > 0.3 || !de_topo.contains(&c) => {
+                    Some((fim, forca, longo)) if (forca > 0.3 || !de_topo.contains(&c)) && !(fora && longo) => {
                         let e = pontas.entry((m, fim)).or_default();
                         if forca > 0.3 {
                             e.topo.extend(idx);
@@ -759,14 +769,17 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                     .collect();
                 for o in &g.ate {
                     let so = pecas[*o].m;
-                    let liga = (0..origem.len()).any(|k| origem[k] == (so.feature, so.index) && (toco.contains(&p.barras[k].i) || toco.contains(&p.barras[k].j)));
+                    let do_outro = |n: usize| (0..origem.len()).any(|k| origem[k] == (so.feature, so.index) && (p.barras[k].i == n || p.barras[k].j == n));
+                    // o nó é comum às duas, ou uma ligação por encosto vai de uma à outra
+                    let liga = (0..origem.len()).any(|k| origem[k] == (so.feature, so.index) && (toco.contains(&p.barras[k].i) || toco.contains(&p.barras[k].j)))
+                        || p.barras.iter().skip(origem.len()).any(|b| (toco.contains(&b.i) && do_outro(b.j)) || (toco.contains(&b.j) && do_outro(b.i)));
                     if !liga {
                         return Err(format!("no pórtico a linha de {} não chega à de {}: leve a linha até o eixo da outra barra e encurte só o tubo", pecas[*peca].nome, pecas[*o].nome));
                     }
                 }
                 if pontas.get(&(*peca, *fim)).is_some_and(|e| e.so_de_lado) {
                     let no = &p.nos[ponta_no];
-                    let de_outra = |k: usize| origem[k] != (s.feature, s.index) && !g.ate.iter().any(|o| origem[k] == (pecas[*o].m.feature, pecas[*o].m.index));
+                    let de_outra = |k: usize| origem.get(k).is_some_and(|x| *x != (s.feature, s.index) && !g.ate.iter().any(|o| *x == (pecas[*o].m.feature, pecas[*o].m.index)));
                     let dividida = no.apoio.iter().any(|x| *x) || (0..p.barras.len()).any(|k| (p.barras[k].i == ponta_no || p.barras[k].j == ponta_no) && de_outra(k));
                     if dividida {
                         return Err(format!("a ponta de {} é soldada de lado, mas no nó dela há apoio ou outra barra: a força se divide e não é calculada", pecas[*peca].nome));
@@ -889,7 +902,14 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             let ao_longo = pecas[p].espessura(soma(soma(meio, u, 0.1), n, 0.5), u);
             if let Some(e) = pecas[p].espessura(dentro, n) {
                 // cordão na borda da chapa: a perna corre pela espessura, e a normal dá a largura
-                let e = ao_longo.filter(|a| e > 3. * a).map_or(e, |a| a + 0.1);
+                let borda = ao_longo.filter(|a| e > 3. * a);
+                if let Some(a) = borda {
+                    let max = perna_maxima(a + 0.1);
+                    if c.perna > max + 0.05 {
+                        s.avisos.push(format!("perna de {:.1} mm acima da máxima de {max:.1} mm na borda de uma peça de {:.2} mm", c.perna, a + 0.1));
+                    }
+                }
+                let e = borda.map_or(e, |a| a + 0.1);
                 s.espessura = Some(s.espessura.map_or(e, |x: f64| x.min(e)));
             }
         }

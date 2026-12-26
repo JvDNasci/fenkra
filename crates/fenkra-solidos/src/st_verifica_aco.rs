@@ -70,6 +70,43 @@ pub struct SecaoAco {
     pub q: Option<f64>,
     /// FLT na flexão em `mz` (só o I)
     pub flt: Option<Flt>,
+    /// barra retangular maciça (barra chata), que flamba de lado na flexão pelo eixo forte
+    pub chata: Option<Chata>,
+}
+
+/// Barra chata: módulo elástico e inércias do eixo forte e do fraco.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Chata {
+    pub w: f64,
+    pub i_fraco: f64,
+    pub j: f64,
+    /// o eixo forte é o de `mz` (altura `h` maior que a largura `b`)
+    pub forte_em_mz: bool,
+}
+
+impl Chata {
+    /// Momento resistente de cálculo no eixo forte: o menor entre o escoamento da fibra (`W·fy`) e o
+    /// momento crítico elástico da flambagem lateral, `Cb·π²·E·Iy/Lb²·√(0,039·J·Lb²/Iy)` (a fórmula do
+    /// anexo G sem empenamento). Sem reserva plástica: erra para o lado seguro.
+    pub fn m_rd(&self, lb: f64, cb: f64, e: f64, fy: f64) -> f64 {
+        let mcr = cb * PI * PI * e * self.i_fraco / (lb * lb) * (0.039 * self.j * lb * lb / self.i_fraco).sqrt();
+        (self.w * fy).min(mcr) / GAMA_A1
+    }
+}
+
+/// Barra retangular maciça de largura `b` (na flexão de `my`) e altura `h` (na de `mz`). Sem
+/// flambagem local (Q = 1). Na flexão do eixo fraco vale `Z·fy`; o cortante usa 2/3 da área (a tensão
+/// máxima elástica é 1,5 vez a média).
+pub fn barra_chata(b: f64, h: f64) -> SecaoAco {
+    let area = b * h;
+    let (iy, iz) = (h * b.powi(3) / 12., b * h.powi(3) / 12.);
+    let (zy, zz) = (h * b * b / 4., b * h * h / 4.);
+    let (t, a) = (b.min(h), b.max(h));
+    // constante de torção do retângulo estreito, com a correção da largura finita
+    let j = a * t.powi(3) / 3. * (1. - 0.63 * t / a);
+    let forte_em_mz = h >= b;
+    let chata = Chata { w: a * a * t / 6., i_fraco: a * t.powi(3) / 12., j, forte_em_mz };
+    SecaoAco { area, iy, iz, zy, zz, awy: area / 1.5, awz: area / 1.5, esbeltez_local: 0., limite_local: 0., q: Some(1.), flt: None, chata: Some(chata) }
 }
 
 /// Largura efetiva de um elemento apoiado nas duas bordas (anexo F), com σ = fy.
@@ -112,7 +149,7 @@ pub fn tubo_redondo(d: f64, t: f64, e: f64, fy: f64) -> SecaoAco {
     let area = PI / 4. * (d * d - di * di);
     let i = PI / 64. * (d.powi(4) - di.powi(4));
     let z = (d.powi(3) - di.powi(3)) / 6.;
-    SecaoAco { area, iy: i, iz: i, zy: z, zz: z, awy: area / 2., awz: area / 2., esbeltez_local: d / t, limite_local: 0.11 * e / fy, q: q_tubo_redondo(d / t, e, fy), flt: None }
+    SecaoAco { area, iy: i, iz: i, zy: z, zz: z, awy: area / 2., awz: area / 2., esbeltez_local: d / t, limite_local: 0.11 * e / fy, q: q_tubo_redondo(d / t, e, fy), flt: None, chata: None }
 }
 
 /// Tubo retangular b × h × t; `h` é a altura, que trabalha na flexão de `iz`. Limite local das
@@ -135,7 +172,7 @@ pub fn tubo_retangular(b: f64, h: f64, t: f64, e: f64, fy: f64) -> SecaoAco {
             aef -= 2. * (bp - largura_efetiva(bp, t, e, fy, 0.38)) * t;
         }
     }
-    SecaoAco { area, iy, iz, zy, zz, awy: 2. * h * t, awz: 2. * b * t, esbeltez_local: plano, limite_local: lim, q: Some(aef / area), flt: None }
+    SecaoAco { area, iy, iz, zy, zz, awy: 2. * h * t, awz: 2. * b * t, esbeltez_local: plano, limite_local: lim, q: Some(aef / area), flt: None, chata: None }
 }
 
 /// Perfil I duplamente simétrico (h, b, tw, tf). Limite local: alma h/tw ≤ 1,49·√(E/fy) na
@@ -156,7 +193,7 @@ pub fn perfil_i(h: f64, b: f64, tw: f64, tf: f64, e: f64, fy: f64) -> SecaoAco {
     let aef = if hw / tw > lim_alma { area - (hw - largura_efetiva(hw, tw, e, fy, 0.34)) * tw } else { area };
     let q = qs_mesa_soldada(b / (2. * tf), k, e, fy) * aef / area;
     let flt = Flt { ry: (iy / area).sqrt(), j: (2. * b * tf.powi(3) + hw * tw.powi(3)) / 3., cw: iy * (h - tf).powi(2) / 4., w: iz / (h / 2.) };
-    SecaoAco { area, iy, iz, zy, zz, awy: h * tw, awz: 2. * b * tf, esbeltez_local: esb, limite_local: lim, q: Some(q), flt: Some(flt) }
+    SecaoAco { area, iy, iz, zy, zz, awy: h * tw, awz: 2. * b * tf, esbeltez_local: esb, limite_local: lim, q: Some(q), flt: Some(flt), chata: None }
 }
 
 /// Fator de redução da compressão (NBR 8800, 5.3.3).
@@ -288,7 +325,20 @@ pub fn verificar(p: &Portico, r: &Resultado, secoes: &[SecaoAco], fy: f64, k: f6
         let livre = |n: usize| !p.nos[n].apoio.iter().any(|a| *a) && p.barras.iter().filter(|o| o.i == n || o.j == n).count() == 1;
         let c_b = if livre(b.i) || livre(b.j) { 1. } else { cb(rb.maximo(|q| q.mz), mz_em(rb, lb / 4.), mz_em(rb, lb / 2.), mz_em(rb, 3. * lb / 4.)) };
         let flt = s.flt.map(|f| m_rd_flt(&f, s.iy, s.zz, lb, c_b, e, fy));
-        let mz_rd = flt.map(|f| f.m_rd).unwrap_or(s.zz * fy / GAMA_A1);
+        let mut mz_rd = flt.map(|f| f.m_rd).unwrap_or(s.zz * fy / GAMA_A1);
+        let mut my_rd = my_rd;
+        if let Some(c) = s.chata {
+            let cb_de = |m: &dyn Fn(&crate::st_portico::Esforcos) -> f64| {
+                let em = |x: f64| rb.diagrama.iter().min_by(|a, b| (a.x - x).abs().total_cmp(&(b.x - x).abs())).map_or(0., |q| m(q).abs());
+                if livre(b.i) || livre(b.j) { 1. } else { cb(rb.maximo(m), em(lb / 4.), em(lb / 2.), em(3. * lb / 4.)) }
+            };
+            if c.forte_em_mz {
+                mz_rd = c.m_rd(lb, cb_de(&|q| q.mz), e, fy);
+            } else {
+                my_rd = c.m_rd(lb, cb_de(&|q| q.my), e, fy);
+            }
+            avisos.push("barra chata: flexão no eixo forte sem reserva plástica, com flambagem lateral elástica no comprimento entre nós".into());
+        }
         // interação ponto a ponto (o pior ponto da barra)
         let mut inter: f64 = 0.;
         for q in &rb.diagrama {
