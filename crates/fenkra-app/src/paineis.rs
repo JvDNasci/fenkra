@@ -43,6 +43,8 @@ pub const LARGURA_COLUNA: f32 = 320.;
 const LARGO: f32 = 520.;
 /// Fração máxima da área que os painéis encaixados podem reservar em cada sentido.
 const RESERVA_MAX: f32 = 0.6;
+/// Na base o painel deixa a vista com mais da metade da altura: além disso, ele rola.
+const RESERVA_BASE: f32 = 0.45;
 /// Altura reservada ao cubo de vistas no canto direito.
 pub const FAIXA_CUBO: f32 = 128.;
 /// Menor tamanho externo de um painel aberto.
@@ -450,7 +452,7 @@ pub fn reservas(ctx: &egui::Context, area: Rect) -> (f32, f32) {
             _ => {}
         }
     }
-    (direita.clamp(0., area.width() * RESERVA_MAX), base.clamp(0., area.height() * RESERVA_MAX))
+    (direita.clamp(0., area.width() * RESERVA_MAX), base.clamp(0., area.height() * RESERVA_BASE))
 }
 
 fn marcar_encaixado(ctx: &egui::Context, nome: &str, e: Encaixe, r: Rect, nr: u64, ordem: u8) {
@@ -790,7 +792,7 @@ fn mostrar_todo<R>(ctx: &egui::Context, area: Rect, cfg: &Painel, posicao: Posic
     let (lado, canto) = (estilo.interaction.resize_grab_radius_side + 1., estilo.interaction.resize_grab_radius_corner);
     let (ponteiro, apertado, origem, decidido) = ctx.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down(), i.pointer.press_origin(), i.pointer.is_decidedly_dragging()));
     // o painel nunca passa da faixa que pode reservar: na base, a altura tem teto; na direita, a largura
-    let teto = if posicao.encaixe == Encaixe::Base { area.height() * RESERVA_MAX } else { area.height() };
+    let teto = if posicao.encaixe == Encaixe::Base { area.height() * RESERVA_BASE } else { area.height() };
     let max_alto = (teto - 2. * MARGEM).max(ALTURA_MIN);
     let max_largo = (area.width() * RESERVA_MAX - 2. * MARGEM).max(LARGURA_MIN);
 

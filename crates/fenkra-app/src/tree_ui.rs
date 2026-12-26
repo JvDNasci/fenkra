@@ -172,8 +172,41 @@ pub fn achar(r: Rect) {
     });
 }
 
+thread_local! {
+    /// Tema da árvore desenhada direto sobre a vista, quando o do programa não lê no fundo dela.
+    static SOBRE: std::cell::RefCell<Option<(theme::ThemeDef, [u8; 3])>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Tema próprio da árvore, se houver e se esta `Ui` for dela (menu aberto pela árvore segue o do programa).
+fn tema_sobre(ui: &Ui) -> Option<theme::ThemeDef> {
+    SOBRE.with_borrow(|s| s.as_ref().filter(|(d, _)| ui.visuals().panel_fill == theme::cor_de(d.panel)).map(|(d, _)| d.clone()))
+}
+
+fn fonte_do_icone(ui: &Ui, nome: &str) -> egui::ImageSource<'static> {
+    match tema_sobre(ui) {
+        Some(d) => crate::icons::get_nas_cores(nome, theme::cores_dos_icones(&d)),
+        None => crate::icons::get(nome),
+    }
+}
+
+/// Estilo da árvore solta sobre a vista: `fundo` é a cor que está mesmo atrás dela. Se o texto do tema
+/// não lê ali, a árvore troca para letras e ícones que leem, sem painel atrás.
+pub fn estilo_sobre(ui: &mut Ui, zoom: f32, fundo: Option<[u8; 3]>) {
+    let novo = fundo.and_then(|f| theme::para_fundo(f).map(|d| (d, f)));
+    if let Some((d, _)) = &novo {
+        *ui.visuals_mut() = theme::visuais(d);
+    }
+    SOBRE.set(novo);
+    aplicar_estilo(ui, zoom);
+}
+
 /// Estilo da `Ui` da árvore: zoom e fundos transparentes.
 pub fn estilo(ui: &mut Ui, zoom: f32) {
+    estilo_sobre(ui, zoom, None);
+}
+
+fn aplicar_estilo(ui: &mut Ui, zoom: f32) {
+    let sobre = tema_sobre(ui);
     let pintor = ui.painter().clone();
     let st = ui.style_mut();
     for f in st.text_styles.values_mut() {
@@ -189,10 +222,10 @@ pub fn estilo(ui: &mut Ui, zoom: f32) {
     sp.icon_width_inner *= zoom;
     sp.icon_spacing *= zoom;
     let v = &mut st.visuals;
-    let destaque = theme::accent(v);
+    let destaque = sobre.as_ref().map_or_else(|| theme::accent(v), |d| theme::cor_de(d.accent));
     v.indent_has_left_vline = false;
     v.selection.bg_fill = destaque.gamma_multiply(0.45);
-    if let Some((fundo, barra)) = theme::item_ativo() {
+    if let Some((fundo, barra)) = theme::item_ativo().map(|m| sobre.as_ref().map_or(m, theme::marca_do_ativo)) {
         v.selection.bg_fill = fundo;
         quadro(|q| q.marca = Some((pintor, barra, zoom)));
     }
@@ -269,7 +302,7 @@ pub fn caixa(ui: &mut Ui, aberto: bool) -> Response {
 /// Ícone de tipo na linha da árvore, no tamanho do zoom.
 pub fn icone(ui: &mut Ui, nome: &str) {
     let h = (altura_linha(ui) * 0.86).round();
-    ui.add(egui::Image::new(crate::icons::get(nome)).fit_to_exact_size(egui::vec2(h, h)));
+    ui.add(egui::Image::new(fonte_do_icone(ui, nome)).fit_to_exact_size(egui::vec2(h, h)));
 }
 
 /// Nó aberto ou fechado, à espera do corpo.
@@ -414,6 +447,35 @@ impl Contorno {
             i += 1;
         });
         self.pintor.set(self.lugar, Shape::Vec(copias));
+        // aviso e erro têm cor própria do tema: também precisam ler sobre este fundo
+        if let Some((_, fundo)) = SOBRE.with_borrow(|s| s.clone()) {
+            ui.ctx().graphics_mut(|g| {
+                let lista = g.entry(self.pintor.layer_id());
+                for k in self.lugar.0 + 1..i {
+                    lista.mutate_shape(egui::layers::ShapeIdx(k), |s| {
+                        if let Shape::Text(t) = &mut s.shape {
+                            recolorir(t, fundo);
+                        }
+                    });
+                }
+            });
+        }
+    }
+}
+
+/// Cor em que o texto aparece: a imposta, a do primeiro trecho ou a de reserva.
+fn cor_do_texto(t: &TextShape) -> Color32 {
+    let trecho = t.galley.job.sections.first().map(|s| s.format.color).filter(|c| *c != Color32::PLACEHOLDER);
+    t.override_text_color.or(trecho).unwrap_or(t.fallback_color)
+}
+
+fn recolorir(t: &mut TextShape, fundo: [u8; 3]) {
+    let cor = cor_do_texto(t);
+    if cor.a() > 200 {
+        let nova = theme::legivel_sobre(cor, fundo);
+        if nova != cor {
+            t.override_text_color = Some(nova);
+        }
     }
 }
 
@@ -435,7 +497,7 @@ pub fn contraste(texto: Color32) -> Color32 {
 
 /// Botãozinho da fila de controles da árvore.
 pub fn controle(ui: &mut Ui, nome: &str, dica: &str) -> bool {
-    let img = egui::Image::new(crate::icons::get(nome)).fit_to_exact_size(egui::vec2(15., 15.));
+    let img = egui::Image::new(fonte_do_icone(ui, nome)).fit_to_exact_size(egui::vec2(15., 15.));
     ui.add(egui::Button::image(img).frame(false)).on_hover_text(dica).clicked()
 }
 

@@ -134,6 +134,7 @@ mod asm_manip;
 mod asm_posicoes;
 mod asm_estudo;
 mod demo_dica;
+mod confere_textos;
 mod demo_foto;
 mod teclado;
 mod asm_selecao;

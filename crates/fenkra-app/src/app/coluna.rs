@@ -434,7 +434,12 @@ impl App {
         let perto = ponteiro.is_some_and(|p| topo.expand(6.).contains(p) || zona.contains(p));
         barra.set_opacity(if perto { 1. } else { 0.6 });
         let contorno = Contorno::reservar(&barra, topo);
-        tree_ui::estilo(&mut barra, 1.);
+        // na folha 2D a árvore tem o painel do tema atrás; na vista, o que vale é o fundo de verdade
+        let fundo = (self.settings.bench != crate::settings::Bench::Desenho).then(|| {
+            let (alto, baixo) = crate::cena_ui::fundo_da_vista(self);
+            crate::estilo::mistura(alto, baixo, 0.5)
+        });
+        tree_ui::estilo_sobre(&mut barra, 1., fundo);
         // alça: arrastar move a árvore pela vista
         let (r_alca, alca) = barra.allocate_exact_size(egui::vec2(12., LINHA), egui::Sense::drag());
         let cor_alca = if alca.hovered() || alca.dragged() { crate::theme::accent(barra.visuals()) } else { barra.visuals().weak_text_color() };
@@ -497,7 +502,7 @@ impl App {
             let caixa = Rect::from_min_size(regiao.min + self.arvore.pan, egui::vec2(largura * zoom, 1e5));
             let mut ui = root.new_child(egui::UiBuilder::new().id_salt("arvore_sobre").max_rect(caixa));
             ui.set_clip_rect(regiao.intersect(root.clip_rect()));
-            tree_ui::estilo(&mut ui, zoom);
+            tree_ui::estilo_sobre(&mut ui, zoom, fundo);
             // a área das linhas fica mesmo travada: senão o arraste sobre a árvore vaza para o 3D e gira a vista
             if zona.is_positive() {
                 let arrasto = ui.interact(zona, egui::Id::unique("arvore_sobre_mover"), egui::Sense::drag());

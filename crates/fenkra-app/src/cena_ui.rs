@@ -77,6 +77,21 @@ pub fn guardar_camera(doc: &mut Document, c: &Camera) -> String {
 
 // ---------------------------------------------------------------- vista
 
+/// Fundo que a vista mostra de fato (alto, baixo): o do tema, o do estilo de linhas ou o da cena do
+/// documento. Quem escreve sobre a vista escolhe a cor por ele, não pelo tema.
+pub fn fundo_da_vista(app: &App) -> ([u8; 3], [u8; 3]) {
+    use crate::render::DisplayMode as M;
+    let s = app.settings.style();
+    let cena = app.open.doc.cena.as_ref().filter(|_| matches!(s.mode, M::SombreadoArestas | M::Sombreado | M::SemiRenderizado));
+    match (cena.map(|c| &c.ambiente.fundo), app.viewport.as_ref().and_then(|v| v.panoramica.as_ref())) {
+        (Some(Fundo::Cor(k)), _) => (*k, *k),
+        (Some(Fundo::Degrade(baixo, cima)), _) => (*cima, *baixo),
+        (Some(Fundo::Panoramica { .. }), Some((_, media))) => (*media, *media),
+        _ if s.gradient => (s.bg_top, s.bg_bottom),
+        _ => (s.bg_bottom, s.bg_bottom),
+    }
+}
+
 /// Põe a cena do documento no estilo da vista e sobe a imagem panorâmica quando ela muda. O fundo de
 /// cor ou degradê só vale nos modos sombreados: análise, arame e linhas ocultas ficam com o do tema.
 /// Com imagem panorâmica, o fundo do estilo vira a cor média dela, e a regra de contraste da peça

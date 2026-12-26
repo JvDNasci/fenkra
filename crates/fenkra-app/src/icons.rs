@@ -84,6 +84,19 @@ pub fn get(name: &str) -> ImageSource<'static> {
     }).unwrap_or_else(|| antigo(name))
 }
 
+/// Ícone em outro par de cores: o da árvore sobre um fundo em que as cores do tema não leem.
+pub fn get_nas_cores(name: &str, cores: ([u8; 3], [u8; 3])) -> ImageSource<'static> {
+    thread_local! {
+        static OUTRAS: RefCell<Pintados> = RefCell::new(Pintados::novo(0, ([0; 3], [0; 3])));
+    }
+    OUTRAS.with_borrow_mut(|p| {
+        if (p.base, p.res) != cores {
+            *p = Pintados::novo(0, cores);
+        }
+        p.fonte(name)
+    }).unwrap_or_else(|| antigo(name))
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Camada {
     Base,

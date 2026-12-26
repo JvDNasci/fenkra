@@ -351,11 +351,11 @@ fn cargas_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado) {
     egui::Grid::new("env_cargas").num_columns(3).show(ui, |ui| {
         for (i, (nome, unidade, dica)) in CARGAS.iter().enumerate() {
             ui.label(tr(nome)).on_hover_text(tr(dica));
-            editando |= ui.add(egui::TextEdit::singleline(&mut st.campos.cargas[i]).desired_width(64.).hint_text(tr("vazio"))).on_hover_text(tr(dica)).has_focus();
+            editando |= ui.add_sized([76., ui.spacing().interact_size.y], egui::TextEdit::singleline(&mut st.campos.cargas[i]).hint_text(tr("vazio"))).on_hover_text(tr(dica)).has_focus();
             match valor(doc, &st.campos.cargas[i]) {
                 Ok(None) => ui.label(RichText::new(tr("não considerada")).color(crate::theme::st_warn()).small()),
                 Ok(Some(v)) if v == 0. => ui.label(RichText::new(tr("zero: não aplicada")).color(crate::theme::st_warn()).small()),
-                Ok(Some(v)) => ui.label(RichText::new(format!("{v} {unidade}")).small()),
+                Ok(Some(v)) => ui.label(RichText::new(format!("{} {unidade}", crate::simulacao_ui::n3(v))).small()),
                 Err(e) => ui.label(RichText::new(e).color(crate::theme::st_err()).small()),
             };
             ui.end_row();
@@ -365,7 +365,7 @@ fn cargas_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado) {
         egui::Grid::new("env_coef").num_columns(2).show(ui, |ui| {
             for (i, (nome, padrao, dica)) in COEFICIENTES.iter().enumerate() {
                 ui.label(tr(nome)).on_hover_text(tr(dica));
-                editando |= ui.add(egui::TextEdit::singleline(&mut st.campos.coeficientes[i]).desired_width(64.).hint_text(*padrao)).on_hover_text(tr(dica)).has_focus();
+                editando |= ui.add_sized([76., ui.spacing().interact_size.y], egui::TextEdit::singleline(&mut st.campos.coeficientes[i]).hint_text(*padrao)).on_hover_text(tr(dica)).has_focus();
                 ui.end_row();
             }
         });
@@ -401,7 +401,7 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
         _ => 2,
     };
     ordem.sort_by(|a, b| peso(a).cmp(&peso(b)).then(b.pior.total_cmp(&a.pior)));
-    egui::ScrollArea::both().id_salt("env_barras_rol").max_height(220.).show(ui, |ui| {
+    egui::ScrollArea::both().id_salt("env_barras_rol").max_height(320.).show(ui, |ui| {
         egui::Grid::new("env_barras").num_columns(4).striped(true).show(ui, |ui| {
             for h in ["Barra", "Aproveitamento", "Situação", "Combinação que manda"] {
                 ui.label(RichText::new(tr(h)).strong());
@@ -462,7 +462,7 @@ fn juntas_ui(ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
         return;
     }
     ui.label(format!("{ok} {} · {ruins} {} · {sem} {}", tr("verificadas"), tr("reprovadas"), tr("NÃO VERIFICADAS")));
-    egui::ScrollArea::vertical().id_salt("env_juntas_rol").max_height(180.).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("env_juntas_rol").max_height(320.).show(ui, |ui| {
         for (i, s) in p.soldas.iter().enumerate() {
             let (t, cor) = texto_da_junta(&s.estado, s.aproveitamento);
             let esta = Linha::Solda(i);

@@ -3617,7 +3617,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// Fundo claro? (para escolher cores legíveis)
     pub fn light_background(&self) -> bool {
         let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
-        lum(self.settings.bg_bottom) > 140.
+        lum(crate::cena_ui::fundo_da_vista(self).1) > 140.
     }
 
     /// Entra na edição interativa de um sketch: alinha a vista ao plano e liga a projeção ortogonal.
@@ -7718,7 +7718,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Some(a) if a.color != crate::theme::PECA_PADRAO => a.color,
             _ => crate::theme::piece_colors().0.unwrap_or(crate::theme::PECA_PADRAO),
         };
-        crate::estilo::definir_cena(self.settings.bg_top, self.settings.bg_bottom, peca, self.settings.intensidade_selecao);
+        let (fundo_alto, fundo_baixo) = crate::cena_ui::fundo_da_vista(self);
+        crate::estilo::definir_cena(fundo_alto, fundo_baixo, peca, self.settings.intensidade_selecao);
         self.arvore_com_roda = ctx.input(|i| i.pointer.latest_pos()).is_some_and(|p| self.arvore.conteudo.contains(p)) && self.arvore.transborda();
         egui::CentralPanel::no_frame().show(root, |ui| {
             let rect = ui.max_rect();
@@ -7997,7 +7998,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
 
             // texto legível sobre o fundo (claro ou escuro)
             let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
-            let light_bg = lum(self.settings.bg_bottom) > 140.;
+            let light_bg = lum(crate::cena_ui::fundo_da_vista(self).1) > 140.;
             let ink = if light_bg { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(150) };
 
             // rótulos dos planos
@@ -10102,6 +10103,7 @@ impl eframe::App for App {
                 Some((d, v)) => (d, Some(v)),
                 None => (&self.open.doc, self.result.as_ref()),
             };
+            let fundo_claro = self.light_background();
             if let (Some(vp), Some(r), Some(rs)) = (self.viewport.as_mut(), scene_res, frame.wgpu_render_state()) {
                 // B601: na usinagem, simulação e render a cena é só a peça; a escolha gravada não muda
                 let mut filtro = self.settings.filter.clone();
@@ -10119,13 +10121,12 @@ impl eframe::App for App {
                     filtro.eixos = false;
                 }
                 crate::origem3d::definir_recuo(self.session.is_some());
-                let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
                 let opts = scene::SceneOpts {
                     editing: self.sketch.as_ref().map(|e| e.feature),
                     sel: &self.sel,
                     filter: &filtro,
                     hidden_env: self.hidden_env,
-                    dark_edges: !matches!(self.settings.display, crate::render::DisplayMode::Arame) || lum(self.settings.bg_bottom) > 140.,
+                    dark_edges: !matches!(self.settings.display, crate::render::DisplayMode::Arame) || fundo_claro,
                     tangent_edges: self.settings.tangent_edges || self.settings.linhas.tangentes != fenkra_core::linhas_cfg::ModoTangente::Oculta || matches!(self.settings.display, crate::render::DisplayMode::Arame),
                     hilite: self.hover_item.or(self.session.as_ref().map(|s| s.id)),
                     hilite_extra: &self.asm.as_ref().filter(|_| asm_view.is_some()).map_or(&self.st_cut_hi, |s| &s.multi).iter().chain(if asm_view.is_some() { &[][..] } else { &self.selecao_extra.visto[..] }).copied().collect::<Vec<Id>>(),

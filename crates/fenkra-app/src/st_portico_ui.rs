@@ -285,7 +285,7 @@ fn soldas_ui(ui: &mut egui::Ui, e: &mut Estado) {
         vs::Estado::Verificada => 2,
     };
     ordem.sort_by(|a, b| peso(&v[*a]).cmp(&peso(&v[*b])).then(v[*b].aproveitamento.unwrap_or(0.).total_cmp(&v[*a].aproveitamento.unwrap_or(0.))));
-    egui::ScrollArea::vertical().id_salt("portico_soldas_rol").max_height(180.).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("portico_soldas_rol").max_height(320.).show(ui, |ui| {
         egui::Grid::new("portico_soldas_lista").num_columns(4).striped(true).show(ui, |ui| {
             for h in ["Solda", "Perna", "Precisa de", "Aproveitamento"] {
                 ui.label(RichText::new(tr(h)).strong());
@@ -342,7 +342,7 @@ fn ligacoes_ui(ui: &mut egui::Ui, e: &Estado) {
         ui.label(RichText::new(tr("A peça não tem ligação.")).weak());
         return;
     }
-    egui::ScrollArea::vertical().id_salt("portico_ligacoes_rol").max_height(160.).show(ui, |ui| {
+    egui::ScrollArea::vertical().id_salt("portico_ligacoes_rol").max_height(320.).show(ui, |ui| {
         for l in v {
             let (texto, cor) = match (&l.estado, l.aproveitamento) {
                 (vs::Estado::NaoVerificada(m), _) => (format!("{}: {} — {}", l.nome, tr("NÃO VERIFICADA"), mensagem(m)), crate::theme::st_warn()),
@@ -435,7 +435,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     }
                 }
             }
-            egui::ScrollArea::vertical().id_salt("portico_apoios_rol").max_height(130.).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("portico_apoios_rol").max_height(320.).show(ui, |ui| {
                 egui::Grid::new("portico_apoios_grade").num_columns(2).striped(true).show(ui, |ui| {
                     for (k, n) in p.nos.iter().enumerate() {
                         ui.label(format!("{} {}", tr("Nó"), k + 1)).on_hover_text(format!("{}: {}", tr("Ponto de referência"), crate::app::p3(n.p, 0)));
@@ -500,7 +500,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         egui::CollapsingHeader::new(tr("Pontas articuladas")).id_salt("portico_pontas").default_open(!novo.articuladas.is_empty()).show(ui, |ui| {
             let mut linhas: Vec<(Id, usize)> = origem.clone();
             linhas.dedup();
-            egui::ScrollArea::vertical().id_salt("portico_pontas_rol").max_height(130.).show(ui, |ui| {
+            egui::ScrollArea::vertical().id_salt("portico_pontas_rol").max_height(320.).show(ui, |ui| {
                 egui::Grid::new("portico_pontas_grade").num_columns(3).striped(true).show(ui, |ui| {
                     for l in linhas {
                         ui.label(format!("{} · {} {}", app.doc().name_of(l.0), tr("linha"), l.1 + 1));
@@ -533,8 +533,8 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                         ui.label(format!("{}", k + 1));
                         ui.label(format!("{:.0}", b.maximo(|q| q.n)));
                         ui.label(format!("{:.0}", b.maximo(|q| q.vy.hypot(q.vz))));
-                        ui.label(format!("{:.1}", b.maximo(|q| q.my.hypot(q.mz)) / 1000.));
-                        ui.label(format!("{:.2}", b.maximo(|q| q.v.hypot(q.w))));
+                        ui.label(crate::simulacao_ui::n3(b.maximo(|q| q.my.hypot(q.mz)) / 1000.));
+                        ui.label(crate::simulacao_ui::n3(b.maximo(|q| q.v.hypot(q.w))));
                         ui.end_row();
                     }
                 });
@@ -561,7 +561,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             ui.checkbox(&mut e.verificar, tr("Cor da utilização no 3D")).on_hover_text(tr("Pinta cada barra pela utilização: verde até 0,9, laranja até 1, vermelho acima."));
             match e.verif.as_deref() {
                 Some(v) => {
-                    egui::ScrollArea::vertical().id_salt("portico_verif_rol").max_height(160.).show(ui, |ui| {
+                    egui::ScrollArea::vertical().id_salt("portico_verif_rol").max_height(320.).show(ui, |ui| {
                         ui.label(RichText::new(relatorio(v, e.fy)).small().monospace());
                     });
                 }
@@ -598,6 +598,7 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
     }
     let painter = ui.painter_at(rect);
     let proj = |q: [f64; 3]| cam.project(rect, v3(q));
+    let mut ocupados: Vec<egui::Rect> = vec![];
     // B636: com a envoltória em dia, o 3D mostra o resultado dela
     if crate::st_envoltoria_ui::overlay(&painter, &proj, &e.env, ui.visuals()) {
         return;
@@ -618,7 +619,7 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
             }
             if let (Some(u), Some(c)) = (s.aproveitamento, proj(s.pior_ponto)) {
                 let t = format!("{:.0} %", (100. * u).ceil());
-                painter.text(c + egui::vec2(8., 8.), egui::Align2::LEFT_TOP, t, egui::FontId::proportional(12.), cor_da_solda(s));
+                crate::corte3d_ui::etiqueta_livre(&painter, c + egui::vec2(8., 8.), &t, Some(cor_da_solda(s)), &mut ocupados);
             }
         }
     }
@@ -688,10 +689,10 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
         if let Some(s) = onde.and_then(proj) {
             let txt = match e.diagrama {
                 Diagrama::Normal | Diagrama::Cortante => format!("{:.0} N", melhor),
-                Diagrama::Momento => format!("{:.1} N·m", melhor / 1000.),
-                Diagrama::Deformada => format!("{:.2} mm", melhor),
+                Diagrama::Momento => format!("{} N·m", crate::simulacao_ui::n3(melhor / 1000.)),
+                Diagrama::Deformada => format!("{} mm", crate::simulacao_ui::n3(melhor)),
             };
-            painter.text(s + egui::vec2(4., -4.), egui::Align2::LEFT_BOTTOM, txt, egui::FontId::proportional(12.), ui.visuals().text_color());
+            crate::corte3d_ui::etiqueta_livre(&painter, s + egui::vec2(6., -22.), &txt, None, &mut ocupados);
         }
     }
     // ponta articulada: bolinha vazada perto da ponta da barra

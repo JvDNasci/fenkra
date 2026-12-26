@@ -10,6 +10,8 @@ const ESPERA: f64 = 9.;
 
 pub fn quadro(ctx: &egui::Context, estado: impl FnOnce() -> serde_json::Value) {
     crate::demo_dica::quadro(ctx);
+    static LIGADA: std::sync::Once = std::sync::Once::new();
+    LIGADA.call_once(|| crate::confere_textos::ligar(ctx));
     let Ok(arquivo) = std::env::var("FENKRA_DEMO_FOTO") else { return };
     static FEITA: AtomicBool = AtomicBool::new(false);
     ctx.request_repaint();
@@ -19,6 +21,7 @@ pub fn quadro(ctx: &egui::Context, estado: impl FnOnce() -> serde_json::Value) {
         // o que a tela mostra, em texto, para a validação conferir que o painel abriu (B431)
         let _ = std::fs::write(format!("{arquivo}.estado.json"), estado().to_string());
         ctx.request_screenshot(move |img| {
+            crate::confere_textos::gravar(&arquivo);
             let [w, h] = img.size;
             let mut bytes: Vec<u8> = img.pixels.iter().flat_map(|c| c.to_srgba_unmultiplied()).collect();
             // FENKRA_DEMO_SIMULAR=protanopia|deuteranopia|tritanopia: grava a captura como essa visão a veria (B321)

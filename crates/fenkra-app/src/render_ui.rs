@@ -495,8 +495,13 @@ fn luz_secao(ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Estado) {
             ui.ctx().request_repaint_after(std::time::Duration::from_millis(150));
         }
     }
-    ui.horizontal_wrapped(|ui| {
+    // em colunas: o nome de cada estúdio fica na mesma linha dos vizinhos
+    let colunas = ((ui.available_width() / 108.) as usize).clamp(1, Estudio::TODOS.len());
+    egui::Grid::new("render_estudios").num_columns(colunas).spacing(Vec2::new(6., 6.)).show(ui, |ui| {
         for (i, e) in Estudio::TODOS.iter().enumerate() {
+            if i > 0 && i % colunas == 0 {
+                ui.end_row();
+            }
             ui.allocate_ui(Vec2::new(98., 86.), |ui| {
                 ui.vertical_centered(|ui| {
                     let escolhido = c.estudio == *e;
@@ -1063,8 +1068,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut st.filme, false, RichText::new(tr("5. Imagem")).strong());
-                    ui.selectable_value(&mut st.filme, true, RichText::new(tr("5. Filme")).strong());
+                    ui.label(RichText::new(tr("5. Saída")).strong());
+                    ui.selectable_value(&mut st.filme, false, tr("Imagem"));
+                    ui.selectable_value(&mut st.filme, true, tr("Filmagem"));
                 });
                 if st.filme {
                     filme_secao(app, ui, &mut c, &mut st);

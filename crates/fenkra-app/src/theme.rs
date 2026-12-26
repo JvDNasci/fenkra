@@ -411,12 +411,8 @@ fn mix(a: [u8; 3], b: [u8; 3], k: f32) -> Color32 {
     Color32::from_rgb(m(0), m(1), m(2))
 }
 
-/// Aplica o tema na interface: cores, cantos, contornos, densidade, sombra e fontes.
-/// As fontes só são trocadas quando o conjunto muda (nunca por quadro).
-pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
-    // o egui guarda um estilo para o tema claro e outro para o escuro e escolhe pelo do sistema:
-    // sem fixar a preferência, o tema escolhido podia cair no estilo que a tela não usa (B335)
-    ctx.set_theme(if def.dark { egui::ThemePreference::Dark } else { egui::ThemePreference::Light });
+/// Cores e traços da interface para um tema.
+pub fn visuais(def: &ThemeDef) -> egui::Visuals {
     let mut v = if def.dark { egui::Visuals::dark() } else { egui::Visuals::light() };
     let linha = def.linha.unwrap_or_else(|| mixa(def.panel, def.text, 0.16));
     let linha_fraca = if def.linha.is_some() { linha } else { mixa(def.panel, def.text, 0.12) };
@@ -464,7 +460,16 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     for x in [&mut w.noninteractive, &mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
         x.corner_radius = egui::CornerRadius::same(r_widget);
     }
-    ctx.set_visuals(v);
+    v
+}
+
+/// Aplica o tema na interface: cores, cantos, contornos, densidade, sombra e fontes.
+/// As fontes só são trocadas quando o conjunto muda (nunca por quadro).
+pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
+    // o egui guarda um estilo para o tema claro e outro para o escuro e escolhe pelo do sistema:
+    // sem fixar a preferência, o tema escolhido podia cair no estilo que a tela não usa (B335)
+    ctx.set_theme(if def.dark { egui::ThemePreference::Dark } else { egui::ThemePreference::Light });
+    ctx.set_visuals(visuais(def));
     // densidade: escala os espaçamentos a partir dos padrões do egui (não acumula entre trocas)
     let k = def.densidade.clamp(0.7, 1.4);
     // o fator de fonte da acessibilidade, já aplicado, não se perde na troca de tema
@@ -543,6 +548,46 @@ pub fn readable(col: Color32, v: &egui::Visuals) -> Color32 {
 /// Cor do botão principal cheio: a do tema ou, sem ela, o destaque.
 pub fn cor_principal(v: &egui::Visuals) -> Color32 {
     current().and_then(|d| d.principal).map(c).unwrap_or_else(|| accent(v))
+}
+
+/// Tema para escrever direto sobre a vista quando o texto do tema em uso não lê no fundo dela (tema
+/// escuro com fundo branco, por exemplo). `None` quando já lê: nada muda.
+pub fn para_fundo(fundo: [u8; 3]) -> Option<ThemeDef> {
+    adaptado(&current()?, fundo)
+}
+
+fn adaptado(d: &ThemeDef, fundo: [u8; 3]) -> Option<ThemeDef> {
+    use crate::acessibilidade::contraste;
+    if contraste(d.text, fundo) >= 4.5 {
+        return None;
+    }
+    let (claro, escuro) = ([238, 236, 232], [16, 17, 20]);
+    let dark = contraste(claro, fundo) >= contraste(escuro, fundo);
+    let destaque = legivel(d.accent, [fundo; 2]);
+    Some(ThemeDef {
+        dark,
+        panel: fundo,
+        window: fundo,
+        field: fundo,
+        text: if dark { claro } else { escuro },
+        accent: destaque,
+        principal: d.principal.map(|p| legivel(p, [fundo; 2])),
+        linha: None,
+        texto_destaque: None,
+        icone_base: None,
+        icone_resultado: Some(destaque),
+        ..d.clone()
+    })
+}
+
+/// A cor pedida, puxada só o necessário para ler sobre `fundo` (3:1).
+pub fn legivel_sobre(cor: Color32, fundo: [u8; 3]) -> Color32 {
+    c(legivel([cor.r(), cor.g(), cor.b()], [fundo; 2]))
+}
+
+/// (fundo, barra) do item ativo com um tema dado.
+pub fn marca_do_ativo(d: &ThemeDef) -> (Color32, Color32) {
+    (c(fundo_marcado(d)), c(cor_da_barra(d)))
 }
 
 /// Fundo do item ativo da árvore nos temas que o marcam: cheio, para o nome ler sobre a peça.
@@ -738,6 +783,22 @@ pub fn cor_do_dado(c: [u8; 3]) -> Color32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Tema escuro com fundo branco (ou o contrário): o que se escreve sobre a vista lê em todo tema.
+    #[test]
+    fn texto_sobre_a_vista_le_em_qualquer_fundo() {
+        use crate::acessibilidade::contraste as k;
+        for d in all() {
+            for fundo in [[255; 3], [0; 3], [128; 3], [35, 32, 30], [230, 236, 240], d.bg_top, d.bg_bottom] {
+                let t = adaptado(&d, fundo).unwrap_or_else(|| d.clone());
+                assert!(k(t.text, fundo) >= 4.5, "{}: texto sobre {fundo:?}", d.name);
+                if t != d {
+                    let (base, res) = cores_dos_icones(&t);
+                    assert!(k(base, fundo) >= 3. && k(res, fundo) >= 3., "{}: ícone sobre {fundo:?}", d.name);
+                }
+            }
+        }
+    }
 
     fn lum(c: [u8; 3]) -> f64 {
         let f = |v: u8| {

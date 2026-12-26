@@ -619,6 +619,7 @@ impl App {
     fn catalogo_gravar(&self, g: &Catalogo, img: &egui::ColorImage, depois: &Estado) {
         let [w, h] = img.size;
         let bytes: Vec<u8> = img.pixels.iter().flat_map(|p| p.to_array()).collect();
+        crate::confere_textos::gravar(&g.pasta.join(&g.passo.arquivo).to_string_lossy());
         if let Some(b) = image::RgbaImage::from_raw(w as u32, h as u32, bytes) {
             if let Err(e) = b.save(g.pasta.join(format!("{}.png", g.passo.arquivo))) {
                 eprintln!("catalogo: {e}");
