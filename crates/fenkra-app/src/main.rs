@@ -41,6 +41,7 @@ mod linhas_ui;
 mod render_cena;
 mod render_ui;
 mod render_glb;
+mod render_blender;
 mod textos_cena;
 mod demo_polimento;
 mod scene;
