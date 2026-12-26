@@ -612,7 +612,9 @@ Leituras da imagem que foram corrigidas ou deixadas de fora: fator simples de 1/
 (tomado 0,964/0,984/0,996); a linha 2017-T31 tem células que não fecham com Fsu·área e ficou fora; no fator duplo de
 5/16 a 0,160" está impresso 0,835, mantido (a favor da segurança). Os valores de chapa são **nominais**, não mínimos.
 
-Fator 1,5 entre a carga dada e a última: prática aeronáutica (14 CFR 25.303), citada de memória, **a conferir**.
+Fator 1,5 entre a carga dada e a última: 14 CFR 25.303 (*Factor of safety*), texto público conferido em 26/12/2026
+em law.cornell.edu/cfr/text/14/25.303: 1,5 sobre a carga limite, salvo indicação em contrário. Só o número; o
+regulamento vale para aviões de transporte, e aqui é apenas o padrão de pré-dimensionamento.
 NASA RP-1228, *Fastener Design Manual* (ntrs.nasa.gov, 19900009424), p. 26 e 34: ligas de rebite maciço, rebite não
 é para tração, borda nominal 2·D e passo 4·D.
 

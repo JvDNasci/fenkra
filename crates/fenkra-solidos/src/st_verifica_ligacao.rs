@@ -121,7 +121,10 @@ fn verificar_com(doc: &Document, analise: Result<&(Portico, Vec<(Id, usize)>, Re
                 s.por_chumbador = plano.por_chumbador;
                 s.contas = plano.contas;
                 s.avisos.extend(plano.avisos);
-                match plano.nao_coberto.or(fora_do_plano) {
+                // a cantoneira é conta de cortante: momento ou normal que o pórtico põe na ponta ficam sem conta
+                let so_cortante = (l.tipo == TipoLigacao::Cantoneira && (s.m > 1e4 || s.n.abs() > 100f64.max(0.05 * s.n.hypot(s.v))))
+                    .then(|| format!("momento de {:.0} N·mm e normal de {:.0} N na ponta: a cantoneira só é calculada ao cortante (articule a ponta no pórtico ou use a placa de topo)", s.m, s.n));
+                match plano.nao_coberto.or(fora_do_plano).or(so_cortante) {
                     // já reprovada pela parte calculada continua reprovada
                     Some(t) if s.aproveitamento.is_none_or(|u| u <= 1.) => Err(t),
                     Some(t) => {
@@ -131,9 +134,6 @@ fn verificar_com(doc: &Document, analise: Result<&(Portico, Vec<(Id, usize)>, Re
                     None => Ok(()),
                 }
             })();
-            if l.tipo == TipoLigacao::Cantoneira && (s.n.abs() > 1. || s.m.abs() > 1.) {
-                s.avisos.push("a conta da cantoneira usa só o cortante: a normal e o momento da ponta não foram verificados".into());
-            }
             if base {
                 s.avisos.push(NAO_CALCULADO_NA_BASE.into());
             } else {

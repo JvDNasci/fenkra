@@ -9,3 +9,5 @@
 - Ligação com momento no eixo fraco ou torção acima de 5 % não sai "verificada" (a conta é num plano só).
 - Rebite só com número publicado (T.O. 1-1A-9, valores nominais); sem tabela, "não verificada".
 - Barra chata: sem reserva plástica no eixo forte.
+- Cantoneira parafusada com momento ou normal do pórtico na ponta não sai "verificada" (a conta é só de cortante).
+- Na placa de topo o contato no furo é conferido à parte: não entra na interação de tração com corte do parafuso.
