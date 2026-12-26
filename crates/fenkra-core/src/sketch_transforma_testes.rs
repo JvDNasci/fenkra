@@ -171,3 +171,80 @@ fn colineares_seguem_juntas() {
     let r = s.solve(&vars(), &[]);
     assert!(r.converged && r.redundant == 0, "{r:?}");
 }
+
+/// Elipse parada de semieixos 20 e 10 na origem, e um círculo de raio `r` com o centro no eixo x.
+fn circulo_e_elipse(x: f64, r: f64) -> f64 {
+    let mut a = al();
+    let mut s = SketchData::default();
+    let e = s.add_elipse(&mut a, [0., 0.], [20., 0.], 10., false);
+    let presos: Vec<Id> = s.points.iter().map(|p| p.id).collect();
+    for p in &presos {
+        s.add_constraint(&mut a, Kind::Fixed(*p));
+    }
+    let c = s.add_point(&mut a, x, 0.);
+    let k = s.add_curve(&mut a, Curve::Circle { c, r }, false);
+    s.add_constraint(&mut a, Kind::HorizontalPts(presos[0], c));
+    s.add_constraint(&mut a, Kind::Radius(k, r.to_string()));
+    s.add_constraint(&mut a, Kind::Tangent(k, e.curva));
+    let q = s.solve(&vars(), &[]);
+    assert!(q.converged && q.dof == 0, "{q:?}");
+    s.pos(c)[0]
+}
+
+#[test]
+fn circulo_tangente_a_elipse_por_fora_por_dentro_e_em_volta() {
+    // por fora, encosta em (20, 0): 20 + 5
+    assert!((circulo_e_elipse(27., 5.) - 25.).abs() < 1e-6);
+    // por dentro, com o centro perto do meio: a distância à elipse é 10 raiz(1 - x²/300) e vale 8 em
+    // x = raiz(300) . 0,6
+    assert!((circulo_e_elipse(9., 8.) - 300f64.sqrt() * 0.6).abs() < 1e-6);
+    // em volta, encosta em (-20, 0): 30 - 20
+    assert!((circulo_e_elipse(11., 30.) - 10.).abs() < 1e-6);
+}
+
+#[test]
+fn tangencia_na_ponta_da_elipse_aparada_usa_a_direcao() {
+    let mut a = al();
+    let mut s = SketchData::default();
+    let e = s.add_elipse(&mut a, [0., 0.], [20., 0.], 10., false);
+    let presos: Vec<Id> = s.points.iter().map(|p| p.id).collect();
+    for p in &presos {
+        s.add_constraint(&mut a, Kind::Fixed(*p));
+    }
+    // aparada de (0, 10) a (-20, 0), com uma reta que sai do topo
+    let topo = s.add_point(&mut a, 0., 10.);
+    let lado = s.add_point(&mut a, -20., 0.);
+    let Some(Curve::Ellipse { s: ini, e: fim, .. }) = s.curves.iter_mut().find(|c| c.id == e.curva).map(|c| &mut c.geom) else { unreachable!() };
+    (*ini, *fim) = (topo, lado);
+    s.escreve_elipses();
+    s.add_constraint(&mut a, Kind::Fixed(topo));
+    s.add_constraint(&mut a, Kind::Fixed(lado));
+    let q = s.add_point(&mut a, 15., 13.);
+    let l = s.add_curve(&mut a, Curve::Line { a: topo, b: q }, false);
+    s.add_constraint(&mut a, Kind::Length(l, "15".into()));
+    s.add_constraint(&mut a, Kind::Tangent(l, e.curva));
+    let r = s.solve(&vars(), &[]);
+    assert!(r.converged && r.dof == 0, "{r:?}");
+    // no topo a elipse é horizontal
+    assert!((s.pos(q)[0] - 15.).abs() < 1e-6 && (s.pos(q)[1] - 10.).abs() < 1e-6, "{:?}", s.pos(q));
+}
+
+#[test]
+fn elipse_aparada_vai_e_volta_do_arquivo_e_se_reconhece() {
+    let mut a = al();
+    let mut s = SketchData::default();
+    let e = s.add_elipse(&mut a, [5., 5.], [25., 5.], 10., false);
+    let (p, q) = (s.add_point(&mut a, 5., 15.), s.add_point(&mut a, 5., -5.));
+    let Some(Curve::Ellipse { s: ini, e: fim, .. }) = s.curves.iter_mut().find(|c| c.id == e.curva).map(|c| &mut c.geom) else { unreachable!() };
+    (*ini, *fim) = (p, q);
+    let r = s.solve(&vars(), &[]);
+    // cinco da elipse e um de cada ponta sobre ela
+    assert_eq!((r.dof, r.redundant), (7, 0), "{r:?}");
+    let volta: SketchData = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(volta.elipses, s.elipses);
+    assert_eq!(volta.curves.len(), s.curves.len());
+    let mut lido = s.clone();
+    lido.elipses.clear();
+    lido.reconhecer_elipses();
+    assert_eq!(lido.elipses, s.elipses);
+}

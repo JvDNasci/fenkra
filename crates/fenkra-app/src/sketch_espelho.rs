@@ -59,6 +59,8 @@ fn mesma_forma(a: &Curve, b: &Curve) -> bool {
         (Curve::Circle { c, r }, Curve::Circle { c: d, r: s }) => c == d && (r - s).abs() < 1e-6 * (1. + r),
         (Curve::Arc { c, s, e }, Curve::Arc { c: d, s: t, e: f }) => (c, s, e) == (d, t, f),
         (Curve::Point { p }, Curve::Point { p: q }) => p == q,
+        // a inteira se decide pelos eixos: concêntricas têm os mesmos pontos
+        (Curve::Ellipse { c, s, e, .. }, Curve::Ellipse { c: d, s: t, e: f, .. }) => s != c && (c, s, e) == (d, t, f),
         (Curve::Spline { pts: p }, Curve::Spline { pts: q }) => p == q || p.iter().eq(q.iter().rev()),
         _ => false,
     }
@@ -138,8 +140,11 @@ pub fn espelhar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curvas: &[Id],
     // a elipse própria sai dos eixos: se os dois se repetem, ela também
     for e in sk.elipses.iter().filter(|e| curvas.contains(&e.curva)) {
         let eixos = [e.maior, e.menor].iter().filter(|x| repetidas.contains(x)).count();
-        if eixos == 2 {
-            repetidas.push(e.curva);
+        let aparada = matches!(sk.curve(e.curva).map(|x| &x.geom), Some(Curve::Ellipse { c, s, .. }) if s != c);
+        if eixos == 2 && (!aparada || repetidas.contains(&e.curva)) {
+            if !aparada {
+                repetidas.push(e.curva);
+            }
         } else {
             repetidas.retain(|x| *x != e.maior && *x != e.menor);
         }
@@ -163,6 +168,7 @@ pub fn espelhar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curvas: &[Id],
         novas.push(n);
     }
     sk.copiar_elipses(&copias);
+    sk.escreve_elipses();
     copia_alcas(sk, &mapa, &copias, |v| reta.vetor(v));
 
     let Some(vars) = vars else { return Ok(Feito { novas, sem_copia }) };
@@ -219,7 +225,7 @@ fn imagem(g: &Curve, mapa: &HashMap<Id, Id>) -> Curve {
         Curve::Point { p } => Curve::Point { p: m(*p) },
         Curve::Spline { pts } => Curve::Spline { pts: pts.iter().map(|x| m(*x)).collect() },
         // a forma da elipse própria sai dos eixos dela, que também foram espelhados
-        Curve::Ellipse { c, s, e, major, minor, t0, t1 } => Curve::Ellipse { c: m(*c), s: m(*s), e: m(*e), major: *major, minor: *minor, t0: *t0, t1: *t1 },
+        Curve::Ellipse { c, s, e, major, minor, t0, t1 } => Curve::Ellipse { c: m(*c), s: m(*e), e: m(*s), major: *major, minor: *minor, t0: *t0, t1: *t1 },
     }
 }
 

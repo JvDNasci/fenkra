@@ -74,7 +74,7 @@ fn longe(a: Pos2, b: Pos2) -> f32 {
 fn perto_da_curva(t: &Traco, uv: P, tela: &dyn Fn(P) -> Pos2, cursor: Pos2) -> Option<(f32, P)> {
     let u = t.param(uv);
     // arco: fora do trecho o parâmetro passa de 1, e ali não há curva
-    if matches!(t, Traco::Arco { .. }) && u > 1. {
+    if matches!(t, Traco::Arco { .. } | Traco::Elipse { .. }) && u > 1. {
         return None;
     }
     let q = t.em(u.clamp(0., 1.));
@@ -145,7 +145,7 @@ pub fn achar(sk: &SketchData, cursor: Pos2, uv: P, tela: &dyn Fn(P) -> Pos2, sem
                     }
                 }
             }
-            Traco::Poli { .. } => {}
+            Traco::Elipse { .. } | Traco::Poli { .. } => {}
         }
     }
     if let Some((_, q, tipo, c)) = nota {

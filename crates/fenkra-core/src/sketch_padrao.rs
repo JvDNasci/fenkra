@@ -502,7 +502,9 @@ impl SketchData {
         while k < fora.len() {
             let c = fora[k];
             k += 1;
-            let mut mais: Vec<Id> = self.elipses.iter().filter(|e| [e.curva, e.maior, e.menor].contains(&c)).flat_map(|e| [e.curva, e.maior, e.menor]).collect();
+            // um pedaço de elipse aparada sai sozinho enquanto outro usar os mesmos eixos
+            let outro = |e: &crate::sketch_elipse::EixosElipse| e.curva == c && self.pedacos_da_elipse(e).iter().any(|p| !fora.contains(p));
+            let mut mais: Vec<Id> = self.elipses.iter().filter(|e| [e.curva, e.maior, e.menor].contains(&c) && !outro(e)).flat_map(|e| [e.curva, e.maior, e.menor]).collect();
             for p in &mut self.padroes {
                 if let Some(i) = p.copias.iter().position(|x| x.curvas.contains(&c)) {
                     let x = p.copias.remove(i);

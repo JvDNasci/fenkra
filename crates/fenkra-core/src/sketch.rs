@@ -382,7 +382,7 @@ fn hermite_at(p: &[[f64; 2]], m: &[[f64; 2]], u: f64) -> [f64; 2] {
 
 /// Máximo de `f` em `[a, b]` por seção áurea. Refinar assim mantém o resíduo suave para o Jacobiano
 /// numérico: a amostra mais próxima daria saltos do tamanho do passo da amostragem.
-fn golden_max(f: impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
+pub(crate) fn golden_max(f: impl Fn(f64) -> f64, mut a: f64, mut b: f64) -> f64 {
     const R: f64 = 0.618_033_988_749_895;
     let (mut c, mut d) = (b - R * (b - a), a + R * (b - a));
     let (mut fc, mut fd) = (f(c), f(d));
@@ -1248,6 +1248,8 @@ pub(crate) struct Sys<'a> {
 pub(crate) enum Eq {
     K(Kind, f64),
     ArcRadius(Id, Id, Id),
+    /// ponta da elipse aparada, que anda sobre a própria elipse: curva e ponto
+    PontaDaElipse(Id, Id),
 }
 
 fn len2(v: [f64; 2]) -> f64 {
@@ -1317,6 +1319,36 @@ impl Sys<'_> {
         }
     }
 
+    /// Tangência em que uma das curvas é elipse, com linha, círculo ou arco. `None` se nenhuma é, ou se
+    /// a outra não serve. Ponta comum: vale a direção das duas ali, porque a folga entre elas é sempre
+    /// zero nesse ponto e não diria nada ao solver.
+    fn tangente_a_elipse(&self, x: &[f64], c1: Id, c2: Id) -> Option<f64> {
+        use crate::sketch_elipse as el;
+        let (e, outra) = if self.elipse(x, c1).is_some() { (c1, c2) } else { (c2, c1) };
+        let (c, u, v) = self.elipse(x, e)?;
+        let pontas = |k: Id| match self.sk.curve(k).map(|k| &k.geom) {
+            Some(Curve::Line { a, b }) => vec![*a, *b],
+            Some(Curve::Arc { s, e, .. }) => vec![*s, *e],
+            Some(Curve::Ellipse { c, s, e, .. }) if s != c => vec![*s, *e],
+            _ => vec![],
+        };
+        let da_outra = pontas(outra);
+        let comum = pontas(e).into_iter().find(|p| da_outra.contains(p)).map(|p| self.p(x, p));
+        // direção da normal da elipse na ponta comum
+        let normal = comum.map(|p| (p, el::normal_da_elipse(p, c, u, v)));
+        if let Some((a, b)) = self.line(x, outra) {
+            return Some(match normal {
+                Some((_, n)) => dot(sub(b, a), n) / (len2(sub(b, a)) * len2(n)).max(1e-12),
+                None => el::folga_da_tangente(a, b, c, u, v),
+            });
+        }
+        let ctr = self.center(x, outra)?;
+        Some(match normal {
+            Some((p, n)) => cross(sub(p, ctr), n) / (len2(sub(p, ctr)) * len2(n)).max(1e-12),
+            None => el::folga_do_circulo(ctr, self.radius(x, outra), c, u, v),
+        })
+    }
+
     /// Folga entre a spline e a curva `other` no extremo local da distância. Tangência sem ponto
     /// comum é isso: a distância com sinal tem um extremo que vale zero. Sem extremo interno, só pode
     /// tocar numa ponta, e aí a inclinação entra na conta para encostar sem estar tangente não contar.
@@ -1356,6 +1388,11 @@ impl Sys<'_> {
             Eq::ArcRadius(c, s, en) => {
                 let (c, s, en) = (self.p(x, *c), self.p(x, *s), self.p(x, *en));
                 out.push(len2(sub(s, c)) - len2(sub(en, c)));
+            }
+            Eq::PontaDaElipse(curva, ponta) => {
+                if let Some((c, u, v)) = self.elipse(x, *curva) {
+                    out.push(crate::sketch_elipse::fora_da_elipse(self.p(x, *ponta), c, u, v));
+                }
             }
             Eq::K(k, v) => match k {
                 Kind::Coincident(a, b) | Kind::Concentric(a, b) => {
@@ -1405,9 +1442,8 @@ impl Sys<'_> {
                     _ => {}
                 },
                 Kind::Tangent(c1, c2) => {
-                    let (l, el) = if ln(*c1).is_some() { (*c1, *c2) } else { (*c2, *c1) };
-                    if let (Some((a, b)), Some((c, u, v))) = (ln(l), self.elipse(x, el)) {
-                        out.push(crate::sketch_elipse::folga_da_tangente(a, b, c, u, v));
+                    if let Some(r) = self.tangente_a_elipse(x, *c1, *c2) {
+                        out.push(r);
                         return;
                     }
                     let spline = |c: Id| matches!(self.sk.curve(c).map(|k| &k.geom), Some(Curve::Spline { .. }));
@@ -1897,11 +1933,31 @@ impl SketchData {
             eqs.push((c.id, Eq::K(c.kind.clone(), if c.kind.has_side() { v.abs() } else { v })));
         }
         let espelhados = self.arcos_espelhados();
+        // pontos que já estão à mesma distância de um centro, e pontas que já estão na elipse: os pedaços
+        // de uma curva dividida (`sketch_divide`) dividem as pontas, e repetir a equação sobraria
+        let mut raios: HashMap<Id, HashMap<Id, Id>> = HashMap::new();
+        let mut na_elipse: HashSet<(Id, Id)> = HashSet::new();
         for c in &self.curves {
             // a cópia de um arco (de padrão ou de espelho) já nasce com os dois raios iguais, porque o
             // original os tem
             if let (Curve::Arc { c: ctr, s, e }, false) = (&c.geom, der.curvas.contains_key(&c.id) || espelhados.contains(&c.id)) {
-                eqs.push((c.id, Eq::ArcRadius(*ctr, *s, *e)));
+                let iguais = raios.entry(*ctr).or_default();
+                let (rs, re) = (crate::sketch_sobre::raiz(iguais, *s), crate::sketch_sobre::raiz(iguais, *e));
+                if rs != re {
+                    iguais.insert(rs, re);
+                    eqs.push((c.id, Eq::ArcRadius(*ctr, *s, *e)));
+                }
+            }
+            // as pontas da elipse aparada andam sobre ela. A trazida de fora e a cópia já nascem certas
+            if let Curve::Ellipse { c: ctr, s, e, .. } = &c.geom {
+                if s != ctr && self.e_elipse_propria(c.id) && !der.curvas.contains_key(&c.id) && !espelhados.contains(&c.id) {
+                    let eixos = self.elipse_de(c.id).map_or(c.id, |x| x.maior);
+                    for p in [*s, *e] {
+                        if na_elipse.insert((eixos, p)) {
+                            eqs.push((c.id, Eq::PontaDaElipse(c.id, p)));
+                        }
+                    }
+                }
             }
         }
         (Sys { sk: self, pvar, rvar, eqs, der }, x0)

@@ -3480,11 +3480,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let Some(e) = self.sketch.as_ref() else { return };
                 let (id, sel) = (e.feature, e.sel.clone());
                 if let Some(FeatureKind::Sketch(sk)) = self.open.doc.feature_mut(id).map(|f| &mut f.kind) {
-                    for c in &mut sk.data.curves {
-                        if sel.contains(&crate::sketch_ui::Ent::Cv(c.id)) {
-                            c.construction = !c.construction;
-                        }
-                    }
+                    sk.data.alterna_construcao(&crate::sketch_ui::curvas_de(&sel));
                 }
             }
         }

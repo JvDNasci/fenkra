@@ -133,22 +133,26 @@ impl External {
     }
 }
 
+/// Aresta de corpo a projetar, com a fórmula que o kernel dá: a polilinha da malha é só uma aproximação
+/// dela.
+pub fn aresta(r: &RecomputeResult, body: usize, edge: usize, mid: [f32; 3]) -> External {
+    let curva = match r.bodies.get(body).and_then(|b| b.mesh.edge_formula(edge)) {
+        Some(fenkra_kernel::EdgeFormula::Line { a, b }) => Curva3::Reta { a, b },
+        Some(fenkra_kernel::EdgeFormula::Conic { c, u, v, t0, t1 }) => Curva3::Conica { c, u, v, t0, t1 },
+        None => Curva3::Outra,
+    };
+    External { src: LinkSrc::Edge { mid: mid.map(|v| v as f64) }, pts: crate::picking::edge_polyline(r, body, edge), isolated: false, curva }
+}
+
 /// Origem e geometria 3D do item clicado (converter = projetar; interseção = corte pelo plano).
 pub fn world(doc: &Document, r: &RecomputeResult, p: &Pick, intersect: bool, f: &Frame, corpo: bool) -> Option<External> {
     match *p {
         Pick::Edge { body, edge, mid } => {
-            let pts = crate::picking::edge_polyline(r, body, edge);
-            let src = LinkSrc::Edge { mid: mid.map(|v| v as f64) };
-            // o kernel diz o tipo da aresta: a polilinha da malha é só uma aproximação dela
-            let curva = match r.bodies.get(body).and_then(|b| b.mesh.edge_formula(edge)) {
-                Some(fenkra_kernel::EdgeFormula::Line { a, b }) => Curva3::Reta { a, b },
-                Some(fenkra_kernel::EdgeFormula::Conic { c, u, v, t0, t1 }) => Curva3::Conica { c, u, v, t0, t1 },
-                None => Curva3::Outra,
-            };
+            let x = aresta(r, body, edge, mid);
             if intersect {
-                External::cut(src, f, curva, &pts)
+                External::cut(x.src, f, x.curva, &x.pts)
             } else {
-                Some(External { src, pts, isolated: false, curva })
+                Some(x)
             }
         }
         Pick::Vertex { pos, .. } | Pick::SkPoint { pos, .. } | Pick::CurveVtx { pos, .. } => {

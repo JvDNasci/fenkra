@@ -1,0 +1,9 @@
+{
+  "descricao": "B573 Imagem de referência. Abra o programa com FENKRA_DEMO_SKETCH=imagem_medida: a chapa de exemplo já está atrás do desenho, com os dois furos marcados e 240 no campo. Esperado: Enter dobra o tamanho, o furo da esquerda não sai do lugar, a imagem fica travada e sem alças.",
+  "passos": [
+    {"acao": "mover", "x": 300, "y": 900, "esperar": 1, "nome": "campo_da_medida"},
+    {"acao": "tecla", "tecla": "enter", "nome": "escala_ajustada"},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "desfeito"},
+    {"acao": "tecla", "tecla": "ctrl+y", "nome": "refeito"}
+  ]
+}

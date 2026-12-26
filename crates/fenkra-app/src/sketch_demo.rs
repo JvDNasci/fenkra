@@ -8,6 +8,8 @@
 //! `vinculo_pontos`, `vinculo_quebrado`. Origem e eixos (B437): `origem`, `origem_escolha`, `origem_mouse`.
 //! Padrões, elipse, cota de sobra e domínios (B613, B617, B578): `padrao6`, `padrao8`, `padrao_linear`,
 //! `elipse`, `cota_sobra` e `dominios` (sketch fechado, com a subárvore aberta).
+//! Converter com a face inteira: `converter_face`.
+//! Imagem de referência (ADR 0154): `imagem` (alças à mostra) e `imagem_medida` (campo da distância).
 //! `FENKRA_DEMO_SKETCH_CURSOR=x,y` troca o lugar do cursor.
 
 use crate::sketch_ui::{CKind, Ent, SketchEdit, Tool};
@@ -96,6 +98,10 @@ pub fn preparar(doc: &mut Document) -> Option<Id> {
     }
     if let Some(id) = onda1(&caso, doc) {
         return id;
+    }
+    if caso == "converter_face" {
+        corpo_com_furo(doc);
+        return Some(doc.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data: s })));
     }
     if caso.starts_with("vinculo") {
         corpo_com_furo(doc);
@@ -236,6 +242,25 @@ fn onda1(caso: &str, doc: &mut Document) -> Option<Option<Id>> {
             s.add_constraint(&mut al, Kind::Length(e.menor, "40".into()));
             s.add_constraint(&mut al, Kind::LineAngle(e.maior, "20".into()));
         }
+        // meio disco com o canto entre a reta e o arco sob o cursor
+        "filete_arco" => {
+            let [c, a, b] = [[0., 0.], [-40., 0.], [40., 0.]].map(|q| s.add_point(&mut al, q[0], q[1]));
+            s.add_curve(&mut al, Curve::Line { a, b }, false);
+            s.add_curve(&mut al, Curve::Arc { c, s: b, e: a }, false);
+        }
+        "aparar_elipse" => {
+            s.add_elipse(&mut al, [0., 0.], [50., 0.], 25., false);
+            let [a, b] = [[25., -45.], [25., 45.]].map(|q| s.add_point(&mut al, q[0], q[1]));
+            s.add_curve(&mut al, Curve::Line { a, b }, false);
+        }
+        "imagem" | "imagem_medida" => {
+            s.add_rect(&mut al, [-90., -65.], [90., 65.], false);
+            let c = s.add_point(&mut al, 60., 45.);
+            s.add_curve(&mut al, Curve::Circle { c, r: 9. }, false);
+            let sk = novo(doc, s);
+            crate::sketch_imagem_ui::demo(doc, sk);
+            return Some(Some(sk));
+        }
         "cota_sobra" => {
             let (_, l) = s.add_rect(&mut al, [-40., -20.], [40., 20.], false);
             s.add_constraint(&mut al, Kind::Length(l[0], "80".into()));
@@ -318,6 +343,20 @@ pub fn aplicar(e: &mut SketchEdit, sk: &SketchData) {
             e.set_tool(Tool::Trim);
             e.demo_cursor = Some([-25., 10.]);
         }
+        "filete_arco" => {
+            e.set_tool(Tool::Fillet);
+            e.definir_canto(false, Some(8.));
+            e.demo_cursor = Some([36., 0.]);
+        }
+        "aparar_elipse" => {
+            e.set_tool(Tool::Trim);
+            e.demo_cursor = Some([50., 0.]);
+        }
+        "converter_face" => {
+            e.set_tool(Tool::Convert);
+            e.demo_cursor = Some([28., 14.]);
+        }
+        "imagem_medida" => e.imagem.calibra = Some(crate::sketch_imagem_ui::Calibra { pontos: vec![[-60., -45.], [60., -45.]], texto: "240".into() }),
         "estender" => {
             e.set_tool(Tool::Extend);
             e.demo_cursor = Some([17., -10.]);

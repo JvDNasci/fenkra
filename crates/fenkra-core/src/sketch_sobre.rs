@@ -123,6 +123,30 @@ impl SketchData {
         let arcos: Vec<(Id, [Id; 3])> = self.curves.iter().filter_map(|c| if let Curve::Arc { c: o, s, e } = c.geom { Some((c.id, [o, s, e])) } else { None }).collect();
         // o mesmo ponto nos dois arcos só é espelho dele mesmo se estiver preso à linha
         let par = |a: Id, b: Id, l: Id| if a == b { self.ponta_na_linha(a, l) } else { simetrias.contains(&(a, b, l)) };
+        // B613: a elipse aparada também: as pontas da cópia já caem sobre a elipse espelhada. Só vale se
+        // os eixos dela são mesmo a imagem dos eixos da outra
+        let elipses: Vec<(Id, [Id; 3], [f64; 2], f64)> = self
+            .curves
+            .iter()
+            .filter_map(|k| match k.geom {
+                Curve::Ellipse { c, s, e, major, minor, .. } if s != c && self.e_elipse_propria(k.id) => Some((k.id, [c, s, e], major, minor)),
+                _ => None,
+            })
+            .collect();
+        let imagem = |a: [f64; 2], b: [f64; 2], l: Id| {
+            let Some(Curve::Line { a: p, b: q }) = self.curve(l).map(|k| &k.geom) else { return false };
+            let (p, q) = (self.pos(*p), self.pos(*q));
+            let d = [q[0] - p[0], q[1] - p[1]];
+            let k = 2. * (a[0] * d[0] + a[1] * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-18);
+            let r = [k * d[0] - a[0], k * d[1] - a[1]];
+            // o sentido do semieixo não importa
+            (r[0] - b[0]).hypot(r[1] - b[1]).min((r[0] + b[0]).hypot(r[1] + b[1])) < 1e-6 * (1. + a[0].hypot(a[1]))
+        };
+        let espelhadas = elipses.iter().enumerate().filter(|(i, (_, q, mb, nb))| {
+            elipses[..*i].iter().any(|(_, p, ma, na)| {
+                (na - nb).abs() < 1e-6 * (1. + na) && linhas.iter().any(|l| par(p[0], q[0], *l) && par(p[1], q[2], *l) && par(p[2], q[1], *l) && imagem(*ma, *mb, *l))
+            })
+        });
         arcos
             .iter()
             .enumerate()
@@ -132,6 +156,7 @@ impl SketchData {
                 })
             })
             .map(|(_, (id, _))| *id)
+            .chain(espelhadas.map(|(_, (id, ..))| *id))
             .collect()
     }
 

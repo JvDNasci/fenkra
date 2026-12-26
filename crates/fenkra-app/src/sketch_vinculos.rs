@@ -93,6 +93,7 @@ fn nome_da_origem(s: &LinkSrc) -> &'static str {
 enum Acao {
     Politica(Id, LinkPolicy),
     Soltar(Id),
+    Construcao(Id, bool),
 }
 
 /// Política e lista de vínculos.
@@ -116,13 +117,19 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
         });
         for l in &d.links {
             let (glifo, texto) = estado(l.policy, quebrados.contains(&l.id));
-            ui.horizontal(|ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(glifo).strong()).on_hover_text(tr(texto));
                 ui.label(tr(nome_da_origem(&l.source)));
                 let isolado = l.policy == LinkPolicy::Isolado;
                 let (rotulo, nova) = if isolado { ("Associar", LinkPolicy::Associativo) } else { ("Isolar", LinkPolicy::Isolado) };
                 if ui.small_button(tr(rotulo)).clicked() {
                     acao = Some(Acao::Politica(l.id, nova));
+                }
+                if let Some(c) = d.link_construcao(l.id) {
+                    let mut marcado = c;
+                    if ui.checkbox(&mut marcado, tr("Construção")).on_hover_text(tr("Marcada, a geometria só serve de apoio; desmarcada, faz parte do perfil. O vínculo continua.")).changed() {
+                        acao = Some(Acao::Construcao(l.id, marcado));
+                    }
                 }
                 if ui.small_button(tr("Soltar")).on_hover_text(tr("Tira o vínculo: a geometria fica comum e livre")).clicked() {
                     acao = Some(Acao::Soltar(l.id));
@@ -138,6 +145,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
             }
         }
         Some(Acao::Soltar(l)) => d.release_link(l),
+        Some(Acao::Construcao(l, c)) => d.set_link_construcao(l, c),
         None => {}
     }
 }

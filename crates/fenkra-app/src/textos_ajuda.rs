@@ -42,7 +42,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Enter / duplo clique / botão direito termina", "Enter / double-click / right-click finishes"),
     ("clique no trecho da linha a remover", "click the line segment to remove"),
     ("clique perto da ponta a estender", "click near the end to extend"),
-    ("clique numa aresta, vértice ou curva do modelo", "click an edge, vertex or curve of the model"),
+    ("clique numa face, aresta, vértice ou curva do modelo", "click a face, edge, vertex or curve of the model"),
     ("clique numa face, superfície ou aresta que corta o plano", "click a face, surface or edge that crosses the plane"),
     ("clique num elemento", "click an element"),
     ("clique no vazio para posicionar a cota", "click empty space to place the dimension"),

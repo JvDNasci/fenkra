@@ -130,12 +130,12 @@ impl Tool {
             Tool::PatCircular => ("sk_padrao_circular", "Padrão circular", "Padrão circular no sketch", "Selecione curvas e clique no centro do giro. A quantidade fica numa etiqueta no centro: clique nela e troque o número. Apagar uma cópia pula só essa posição."),
             Tool::Mirror => ("sk_espelhar", "Espelhar", "Espelhar seleção", "Selecione curvas e clique na linha de simetria: cria a cópia espelhada com restrições de simetria."),
             Tool::Offset => ("sk_offset", "Offset", "Offset (curva paralela)", "Clique numa linha, círculo ou arco e depois onde a nova curva deve passar. A distância vira cota."),
-            Tool::Fillet => ("sk_filete", "Filete", "Filete de canto", "Passe sobre um canto entre duas linhas, ou numa linha perto dele, e veja o arco em prévia. O clique insere o arco tangente e abre a cota do raio; os filetes seguintes de mesmo raio ficam iguais ao primeiro, sem cota nova. Manter canto, em Avançado, deixa um ponto com as cotas do canto antigo."),
-            Tool::Chamfer => ("sk_chanfro", "Chanfro", "Chanfro de canto", "Passe sobre um canto entre duas linhas, ou numa linha perto dele, e veja o corte em prévia. O clique corta o canto com uma linha reta e abre a cota da distância. No painel: distâncias iguais, duas distâncias ou distância e ângulo; a primeira medida vai na linha sob o cursor."),
+            Tool::Fillet => ("sk_filete", "Filete", "Filete de canto", "Passe sobre um canto entre linhas ou arcos, ou numa curva perto dele, e veja o arco em prévia. O clique insere o arco tangente e abre a cota do raio; os filetes seguintes de mesmo raio ficam iguais ao primeiro, sem cota nova. Manter canto, em Avançado, deixa um ponto com as cotas do canto antigo."),
+            Tool::Chamfer => ("sk_chanfro", "Chanfro", "Chanfro de canto", "Passe sobre um canto entre linhas ou arcos, ou numa curva perto dele, e veja o corte em prévia. O clique corta o canto com uma linha reta e abre a cota da distância. No painel: distâncias iguais, duas distâncias ou distância e ângulo; a primeira medida vai no lado sob o cursor."),
             Tool::Spline => ("sk_spline", "Spline", "Spline por pontos", "Cada clique adiciona um ponto por onde a curva passa. Enter, duplo clique ou botão direito termina. Os pontos continuam editáveis e podem receber cotas e restrições."),
-            Tool::Trim => ("sk_aparar", "Aparar", "Aparar", "Pare o cursor no trecho: ele fica vermelho tracejado e os cortes aparecem. Clique para remover. Corte rápido: arraste o cursor sobre vários trechos e todos saem ao soltar, num só desfazer. Vale para linha, arco, círculo e spline. Shift estende; clique no vazio, botão direito ou Esc encerra."),
-            Tool::Extend => ("sk_estender", "Estender", "Estender", "Pare o cursor perto da ponta de uma linha, arco ou spline: a prévia vai até a próxima curva no caminho. Clique para estender. Shift apara; clique no vazio, botão direito ou Esc encerra."),
-            Tool::Convert => ("sk_projetar", "Converter", "Converter / projetar 3D", "Clique em arestas, vértices, linhas ou curvas do modelo: viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha."),
+            Tool::Trim => ("sk_aparar", "Aparar", "Aparar", "Pare o cursor no trecho: ele fica vermelho tracejado e os cortes aparecem. Clique para remover. Corte rápido: arraste o cursor sobre vários trechos e todos saem ao soltar, num só desfazer. Vale para linha, arco, círculo, elipse e spline. Shift estende; clique no vazio, botão direito ou Esc encerra."),
+            Tool::Extend => ("sk_estender", "Estender", "Estender", "Pare o cursor perto da ponta de uma linha, arco, arco de elipse ou spline: a prévia vai até a próxima curva no caminho. Clique para estender. Shift apara; clique no vazio, botão direito ou Esc encerra."),
+            Tool::Convert => ("sk_projetar", "Converter", "Converter / projetar 3D", "Clique em faces, arestas, vértices ou curvas do modelo: a face traz todas as bordas dela. Viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha."),
             Tool::Intersect => ("sk_intersecao", "Interseção", "Interseção com o plano", "Clique numa face do corpo, superfície ou aresta: a curva (ou ponto) onde ela corta o plano do sketch entra como geometria fixa e associativa."),
             Tool::Dimension => ("sk_cota", "Cota", "Cotagem inteligente  (D)", "Clique num elemento: a cota fica em prévia seguindo o mouse (acima/abaixo = horizontal, ao lado = vertical, na diagonal = alinhada) e o próximo clique no vazio a posiciona. Clique num segundo elemento para cotar entre os dois (distância, ângulo, centro a centro). Botão direito: todas as cotas e restrições possíveis. O valor aceita expressões e parâmetros (ex.: L/2)."),
             Tool::Constr(k) => match k {
@@ -313,6 +313,8 @@ pub struct SketchEdit {
     pub(crate) gesto: Option<crate::sketch_gesto::Gesto>,
     /// B437: escolha da origem e dos eixos no 3D
     pub(crate) posicao: crate::sketch_posicao_ui::Escolha,
+    /// imagem de referência: medida em andamento, alça em arraste e textura (ADR 0154)
+    pub(crate) imagem: crate::sketch_imagem_ui::Estado,
     /// B613: valores do próximo padrão e a quantidade aberta sobre o desenho
     pub(crate) padrao: crate::sketch_padrao_ui::Estado,
     /// B617: a restrição nova que não coube, com as que podem sair no lugar dela
@@ -526,6 +528,7 @@ impl SketchEdit {
             demo_janela: None,
             gesto: None,
             posicao: Default::default(),
+            imagem: Default::default(),
             padrao: Default::default(),
             conflito: None,
             ver_conflito: false,
@@ -717,6 +720,9 @@ impl SketchEdit {
         // B552: Esc solta a ferramenta presa
         self.preso.soltar();
         self.fim_pendente = false;
+        if self.imagem.cancela() {
+            return true;
+        }
         // a escolha da origem no 3D sai antes de tudo
         if self.posicao.pedido.take().is_some() {
             self.posicao.primeira = None;
@@ -789,18 +795,18 @@ pub fn frame(app: &App) -> Option<Frame> {
     Some(fenkra_solidos::profile::posiciona(base, &data(app)?.pos))
 }
 
-struct View {
+pub(crate) struct View {
     cam: Camera,
     rect: Rect,
     f: Frame,
 }
 
 impl View {
-    fn to_screen(&self, uv: [f64; 2]) -> Pos2 {
+    pub(crate) fn to_screen(&self, uv: [f64; 2]) -> Pos2 {
         let p = self.f.point(uv[0], uv[1]);
         self.cam.project(self.rect, Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)).unwrap_or(Pos2::new(-1e4, -1e4))
     }
-    fn to_uv(&self, pos: Pos2) -> Option<[f64; 2]> {
+    pub(crate) fn to_uv(&self, pos: Pos2) -> Option<[f64; 2]> {
         let (o, d) = self.cam.ray(self.rect, pos);
         let n = Vec3::from(self.f.normal.map(|x| x as f32));
         let po = Vec3::from(self.f.origin.map(|x| x as f32));
@@ -2396,6 +2402,11 @@ fn janela_em_curso(edit: &mut SketchEdit, painter: &egui::Painter, resp: &egui::
     }
 }
 
+/// As curvas da seleção.
+pub(crate) fn curvas_de(sel: &[Ent]) -> Vec<Id> {
+    sel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect()
+}
+
 /// Clique que não pegou curva nem ponto. `uv` só vem quando há sombra visível para clicar: a curva que
 /// a tela esconde continua fora da seleção, mesmo fazendo parte do contorno.
 fn clique_fora_das_curvas(edit: &mut SketchEdit, sk: &SketchData, uv: Option<[f64; 2]>, ocultas: &HashSet<Id>, shift: bool, ctrl: bool) {
@@ -2425,6 +2436,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     let original = sk.clone();
     let settings = app.settings.clone();
     let mut toast: Option<(String, bool)> = None;
+
+    // imagem de referência, atrás da grade e das curvas (ADR 0154)
+    let escolheu = crate::sketch_imagem_ui::overlay(app, ui, &painter, &v, resp) || escolheu;
 
     // ---------- grade e eixos
     if settings.grid {
@@ -3060,8 +3074,8 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
     match tool {
         Tool::Select => {
-            // arrastar
-            if resp.drag_started_by(egui::PointerButton::Primary) {
+            // arrastar (as alças da imagem de referência têm o seu)
+            if resp.drag_started_by(egui::PointerButton::Primary) && !escolheu {
                 let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or_default();
                 let start = v.to_uv(origin).unwrap_or([0., 0.]);
                 match pick(origin, &sk, &edit.hits) {
@@ -3346,16 +3360,23 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
         Tool::Convert | Tool::Intersect => {
             let intersect = tool == Tool::Intersect;
-            if let (Some(r), Some(h)) = (app.result.as_ref(), resp.hover_pos()) {
-                let filt = crate::picking::Filter { faces: intersect, edges: true, vertices: !intersect, planes: true, hidden_env: false, exclude_sketch: Some(edit.feature), fantasma: None, planos_origem: app.settings.filter.planos_origem, planos_ref: app.settings.filter.planos_ref };
+            if let (Some(r), Some(h)) = (app.result.as_ref(), hover) {
+                let filt = crate::picking::Filter { faces: true, edges: true, vertices: !intersect, planes: true, hidden_env: false, exclude_sketch: Some(edit.feature), fantasma: None, planos_origem: app.settings.filter.planos_origem, planos_ref: app.settings.filter.planos_ref };
                 if let Some(p) = crate::picking::pick(r, &app.open.doc, &v.cam, rect, h, &filt) {
                     crate::picking::draw(&painter, r, &v.cam, rect, &p, false);
-                    let made = crate::sketch_ext::world(&app.open.doc, r, &p, intersect, &v.f, edit.secao_corpo);
-                    // a dica diz a forma exata que vai nascer
-                    let forma = made.as_ref().and_then(|x| x.forma(&v.f)).map_or(String::new(), |n| format!(" → {}", tr(n)));
+                    let made = match p {
+                        crate::picking::Pick::Face { body, face, .. } if !intersect => crate::sketch_face::bordas(r, &sk, body, face, &v.f),
+                        _ => crate::sketch_ext::world(&app.open.doc, r, &p, intersect, &v.f, edit.secao_corpo).map(|x| vec![x]).ok_or(if intersect { "Isso não corta o plano do sketch" } else { "Nada para converter aqui" }),
+                    };
+                    // a dica diz a forma exata que vai nascer; na face, quantas bordas
+                    let forma = match made.as_deref() {
+                        Ok([x]) => x.forma(&v.f).map_or(String::new(), |n| format!(" → {}", tr(n))),
+                        Ok(v) => format!(" → {} {}", v.len(), tr("bordas")),
+                        Err(_) => String::new(),
+                    };
                     painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, format!("{}{forma}", p.label(&app.open.doc)), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), tinta.livre);
                     // fantasma do que vai nascer no plano, não só da origem
-                    if let Some(x) = &made {
+                    for x in made.iter().flatten() {
                         let uv = crate::sketch_ext::to_uv(&v.f, &x.pts);
                         if x.isolated {
                             uv.iter().for_each(|q| draw_ghost_uv(&painter, &v, &[*q], false));
@@ -3365,12 +3386,13 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                     if primary_click {
                         match made {
-                            Some(x) => {
-                                if x.add_to(&mut sk, &mut al, &v.f, intersect, edit.construction).is_some() {
-                                    edit.report = sk.solve(&vars, &[]);
+                            Ok(xs) => {
+                                for x in xs {
+                                    x.add_to(&mut sk, &mut al, &v.f, intersect, edit.construction);
                                 }
+                                edit.report = sk.solve(&vars, &[]);
                             }
-                            None => toast = Some((if intersect { "Isso não corta o plano do sketch" } else { "Nada para converter aqui" }.to_string(), true)),
+                            Err(m) => toast = Some((m.to_string(), true)),
                         }
                     }
                 }
@@ -3663,7 +3685,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                     let mestre = edit.mestre_canto(&sk, chamfer);
                     match over.zip(cursor_uv).and_then(|(e, uv)| Some((e, uv, ca::corner_of(&sk, e, uv)?))) {
-                        Some((_, _, Ok(p))) if ca::linhas_do_canto(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
+                        Some((_, _, Ok(p))) if ca::lados_do_canto(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
                         Some((e, uv, Ok(p))) => {
                             let pedido = ca::Pedido { primeira: ca::primeira_linha(&sk, e, p, uv), ..pedido };
                             let mut g = sk.clone();
@@ -4098,11 +4120,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 edit.sel.clear();
             }
             MenuAct::Construction => {
-                // os eixos (B437) são sempre construção
-                let eixos = sk.eixos;
-                for c in sk.curves.iter_mut().filter(|c| msel.contains(&Ent::Cv(c.id)) && !eixos.is_some_and(|e| e.h == c.id || e.v == c.id)) {
-                    c.construction = !c.construction;
-                }
+                sk.alterna_construcao(&curvas_de(&msel));
             }
             MenuAct::Delete => {
                 delete_selection(&mut sk, &msel);
@@ -4382,6 +4400,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     project_ui(app, ui);
     crate::sketch_vinculos::painel(app, ui);
     crate::sketch_posicao_ui::painel(app, ui);
+    crate::sketch_imagem_ui::painel(app, ui);
     let Some(edit) = app.sketch.as_mut() else { return };
     ui.separator();
     let sel = edit.sel.clone();
@@ -5398,7 +5417,7 @@ mod tests {
             }
         }
         t.extend(["comprimento", "ângulo", "distância", "largura", "altura", "raio", "digite o valor · Tab trava e avança · Enter confirma"]);
-        t.extend(["filete e chanfro funcionam entre duas linhas", "esse ponto não é um canto entre duas linhas", "as linhas são colineares", "offset funciona em linha, círculo e arco"]);
+        t.extend(["filete e chanfro funcionam entre linhas e arcos", crate::sketch_canto::NAO_E_CANTO, crate::sketch_canto_arco::JA_TANGENTES, "não há canto entre linhas ou arcos na seleção", "as linhas são colineares", "offset funciona em linha, círculo e arco"]);
         let faltam: Vec<&&str> = t.iter().filter(|x| !x.is_empty() && !tem_traducao(x)).collect();
         assert!(faltam.is_empty(), "{faltam:?}");
     }

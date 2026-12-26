@@ -105,3 +105,66 @@ fn arco_de_tres_pontos_na_mesma_reta_nao_deixa_resto() {
     assert!(b.formas().is_empty());
     assert_eq!(b.sk().points.len(), antes, "nenhum ponto solto");
 }
+
+/// ADR 0154: a imagem de exemplo entra com 200 × 150 mm e o meio na origem; os furos de baixo ficam em
+/// (−60, −45) e (60, −45), a 120 mm um do outro.
+#[test]
+fn imagem_de_referencia_se_calibra_por_dois_cliques() {
+    let mut b = Bancada::nova(SketchData::default());
+    let id = b.edit().feature;
+    crate::sketch_imagem_ui::demo(&mut b.app.open.doc, id);
+    b.edit().imagem.calibra = Some(Default::default());
+    b.quadro(vec![]);
+    b.clique([-140., 0.]);
+    let pontos = |b: &mut Bancada| b.edit().imagem.calibra.as_ref().map(|c| c.pontos.len());
+    assert_eq!(pontos(&mut b), Some(0), "fora da imagem não conta");
+    b.clique([-60., -45.]);
+    b.clique([60., -45.]);
+    assert_eq!(pontos(&mut b), Some(2));
+    b.edit().imagem.calibra.as_mut().unwrap().texto = "240".into();
+    b.quadro(vec![]);
+    let enter = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+    b.quadro(vec![enter]);
+    // 120 mm viram 240: escala 2, largura de 200 para 400, com o primeiro furo parado
+    let i = b.app.open.doc.imagem_sketch(id).unwrap().clone();
+    assert!((i.largura - 400.).abs() < 0.5 && i.calibrada && i.travada, "{i:?}");
+    // o furo está em u = 80/400 e v = 1 − 240/300
+    let furo = i.ponto(0.2, 0.2);
+    assert!((furo[0] + 60.).abs() < 0.1 && (furo[1] + 45.).abs() < 0.1, "{furo:?}");
+    assert!(b.edit().imagem.calibra.is_none() && b.formas().is_empty() && b.edit().sel.is_empty(), "nada fica aceso nem vira desenho");
+}
+
+#[test]
+fn imagem_de_referencia_anda_pela_alca_e_travada_fica_parada() {
+    let mut b = Bancada::nova(SketchData::default());
+    let id = b.edit().feature;
+    crate::sketch_imagem_ui::demo(&mut b.app.open.doc, id);
+    let antes = b.app.open.doc.clone();
+    let arrasta = |b: &mut Bancada, de: [f64; 2], ate: [f64; 2]| {
+        let (p, q) = (b.tela_de(de), b.tela_de(ate));
+        let ev = |pos, pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        b.quadro(vec![egui::Event::PointerMoved(p)]);
+        b.quadro(vec![ev(p, true)]);
+        b.quadro(vec![egui::Event::PointerMoved(p.lerp(q, 0.5))]);
+        b.quadro(vec![egui::Event::PointerMoved(q)]);
+        b.quadro(vec![ev(q, false)]);
+        b.quadro(vec![]);
+    };
+    // o meio vai de (0, 0) para (20, 10): o canto sai de (−100, −75) para (−80, −65)
+    arrasta(&mut b, [0., 0.], [20., 10.]);
+    let i = b.app.open.doc.imagem_sketch(id).unwrap().clone();
+    assert!((i.pos[0] + 80.).abs() < 0.1 && (i.pos[1] + 65.).abs() < 0.1 && i.largura == 200., "{i:?}");
+    // desfazer e refazer trocam o documento inteiro: a imagem vai junto
+    let mut h = crate::historico::Historico::new(0);
+    let depois = b.app.open.doc.clone();
+    h.registrar(antes.clone(), &depois);
+    let (volta, _) = h.desfazer(depois.clone()).unwrap();
+    assert_eq!(volta.imagem_sketch(id), antes.imagem_sketch(id));
+    assert_eq!(h.refazer(volta).unwrap().0.imagem_sketch(id), depois.imagem_sketch(id));
+    b.app.open.doc.imagem_sketch_mut(id).unwrap().travada = true;
+    arrasta(&mut b, [20., 10.], [-30., 40.]);
+    assert_eq!(b.app.open.doc.imagem_sketch(id).unwrap().pos, i.pos);
+    // Esc desiste da medida sem sair do sketch
+    b.edit().imagem.calibra = Some(Default::default());
+    assert!(b.edit().cancel() && b.edit().imagem.calibra.is_none());
+}

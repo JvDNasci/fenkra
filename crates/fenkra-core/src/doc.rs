@@ -4924,6 +4924,9 @@ pub struct Document {
     /// cor não recalcular a peça
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub cores_sketch: Vec<(Id, [u8; 3])>,
+    /// imagem de referência de cada sketch (ADR 0154): só exibição
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub imagens_sketch: Vec<crate::sketch_imagem::ImagemSketch>,
     /// regras de dobra de tubo cadastradas pelo usuário (B330)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tube_rules: Vec<TubeRule>,
@@ -5036,6 +5039,7 @@ impl Document {
             line_styles: vec![],
             transparencias: vec![],
             cores_sketch: vec![],
+            imagens_sketch: vec![],
             tube_rules: vec![],
             plastico: None,
             features: vec![],
@@ -5988,6 +5992,7 @@ impl Document {
         self.features.retain(|f| !kill.contains(&f.id));
         self.references.retain(|r| !kill.contains(&r.id));
         self.campos.retain(|c| !kill.contains(&c.dono));
+        self.imagens_sketch.retain(|i| !kill.contains(&i.sketch));
         for f in &mut self.features {
             if let FeatureKind::Sketch(s) = &mut f.kind {
                 s.data.dominios.retain(|d| !kill.contains(&d.id));

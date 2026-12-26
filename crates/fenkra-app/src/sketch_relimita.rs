@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Relimitação do sketch (B18): aparar e estender em linha, arco, círculo e spline.
+//! Relimitação do sketch (B18): aparar e estender em linha, arco, círculo, elipse e spline.
 //!
 //! Toda curva vira um `Traco`, um caminho parametrizado de 0 a 1. Cruzar dois traços dá os pontos de
 //! corte; o trecho sob o cursor é o que fica entre os cortes vizinhos. A prévia e o clique usam o
@@ -7,6 +7,7 @@
 //! A ponta nova guarda o vínculo com a curva que a cortou (`PointOnCurve`), então ela acompanha o
 //! limite quando o sketch muda.
 
+use crate::sketch_elipse_corta::Elipse;
 use crate::sketch_ui::Tool;
 use fenkra_core::sketch::{Curve, Kind, SkCurve};
 use fenkra_core::{Id, SketchData};
@@ -29,12 +30,24 @@ fn gira(x: f64) -> f64 {
     x.rem_euclid(TAU)
 }
 
+/// Fração do giro que vai de `a0` até o ângulo `ang`. Depois do fim, passa de 1.
+fn no_giro(ang: f64, a0: f64, varre: f64) -> f64 {
+    let mut d = if varre >= 0. { gira(ang - a0) } else { gira(a0 - ang) };
+    // um fio antes do início é o próprio início
+    if TAU - d < 1e-9 {
+        d = 0.;
+    }
+    d / varre.abs().max(1e-12)
+}
+
 /// Caminho parametrizado de 0 a 1 de uma curva do sketch.
 #[derive(Clone, Debug)]
 pub enum Traco {
     Reta { a: P, b: P },
     /// `varre` com sinal: positivo é anti-horário. Círculo: `varre` = uma volta.
     Arco { c: P, r: f64, a0: f64, varre: f64 },
+    /// Elipse ou trecho dela; `t0` e `varre` no parâmetro dela, com o sinal do arco
+    Elipse { e: Elipse, t0: f64, varre: f64 },
     /// Polilinha densa (spline); `acum` é o comprimento acumulado em cada ponto.
     Poli { pts: Vec<P>, acum: Vec<f64> },
 }
@@ -49,13 +62,14 @@ impl Traco {
     }
 
     pub fn fechado(&self) -> bool {
-        matches!(self, Traco::Arco { varre, .. } if varre.abs() >= TAU - 1e-12)
+        matches!(self, Traco::Arco { varre, .. } | Traco::Elipse { varre, .. } if varre.abs() >= TAU - 1e-12)
     }
 
     pub fn comprimento(&self) -> f64 {
         match self {
             Traco::Reta { a, b } => dist(*a, *b),
             Traco::Arco { r, varre, .. } => r * varre.abs(),
+            Traco::Elipse { e, varre, .. } => e.perimetro() * varre.abs() / TAU,
             Traco::Poli { acum, .. } => *acum.last().unwrap_or(&0.),
         }
     }
@@ -72,6 +86,7 @@ impl Traco {
                 let t = a0 + varre * u;
                 [c[0] + r * t.cos(), c[1] + r * t.sin()]
             }
+            Traco::Elipse { e, t0, varre } => e.em(t0 + varre * u),
             Traco::Poli { pts, acum } => {
                 let (total, n) = (*acum.last().unwrap_or(&0.), pts.len());
                 if n < 2 || total <= 0. {
@@ -93,15 +108,8 @@ impl Traco {
                 let d = [b[0] - a[0], b[1] - a[1]];
                 ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / (d[0] * d[0] + d[1] * d[1]).max(1e-18)
             }
-            Traco::Arco { c, a0, varre, .. } => {
-                let ang = (p[1] - c[1]).atan2(p[0] - c[0]);
-                let mut d = if *varre >= 0. { gira(ang - a0) } else { gira(a0 - ang) };
-                // um fio antes do início é o próprio início
-                if TAU - d < 1e-9 {
-                    d = 0.;
-                }
-                d / varre.abs().max(1e-12)
-            }
+            Traco::Arco { c, a0, varre, .. } => no_giro((p[1] - c[1]).atan2(p[0] - c[0]), *a0, *varre),
+            Traco::Elipse { e, t0, varre } => no_giro(e.param(p), *t0, *varre),
             Traco::Poli { pts, acum } => {
                 let (mut melhor, mut u) = (f64::MAX, 0.);
                 for (k, w) in pts.windows(2).enumerate() {
@@ -122,9 +130,9 @@ impl Traco {
     fn contem(&self, p: P) -> bool {
         let (u, f) = (self.param(p), self.folga_u());
         match self {
-            Traco::Arco { .. } if self.fechado() => true,
+            Traco::Arco { .. } | Traco::Elipse { .. } if self.fechado() => true,
             // pelo fim do arco, o parâmetro de um ponto logo antes do início passa de 1
-            Traco::Arco { varre, .. } => u <= 1. + f || (TAU / varre.abs() - u) <= f,
+            Traco::Arco { varre, .. } | Traco::Elipse { varre, .. } => u <= 1. + f || (TAU / varre.abs() - u) <= f,
             _ => (-f..=1. + f).contains(&u),
         }
     }
@@ -134,7 +142,7 @@ impl Traco {
         let hi = if hi < lo { hi + 1. } else { hi };
         match self {
             Traco::Reta { .. } => vec![self.em(lo), self.em(hi)],
-            Traco::Arco { varre, .. } => {
+            Traco::Arco { varre, .. } | Traco::Elipse { varre, .. } => {
                 let n = ((varre.abs() * (hi - lo)) / 0.08).ceil().clamp(2., 256.) as usize;
                 (0..=n).map(|i| self.em(lo + (hi - lo) * i as f64 / n as f64)).collect()
             }
@@ -164,7 +172,7 @@ pub fn traco(sk: &SketchData, id: Id) -> Option<Traco> {
         // a mesma curva que a tela desenha e o kernel recebe, com `POR_TRECHO` amostras por vão (B573:
         // medir por outra curva punha o corte até 1 mm fora do que se via)
         Curve::Spline { .. } => Traco::poli(sk.spline_pelos_nos(id, POR_TRECHO)),
-        Curve::Ellipse { c, major, minor, t0, t1, .. } => Traco::poli(fenkra_core::projecao::elipse_amostras(sk.pos(*c), *major, *minor, *t0, *t1)),
+        Curve::Ellipse { c, major, minor, t0, t1, .. } => Traco::Elipse { e: Elipse { c: sk.pos(*c), maior: *major, menor: *minor }, t0: *t0, varre: t1 - t0 },
         Curve::Point { .. } => return None,
     })
 }
@@ -179,7 +187,7 @@ fn reta_reta(a: P, b: P, c: P, d: P) -> Option<P> {
     Some([a[0] + r[0] * t, a[1] + r[1] * t])
 }
 
-fn reta_circulo(a: P, b: P, c: P, r: f64) -> Vec<P> {
+pub(crate) fn reta_circulo(a: P, b: P, c: P, r: f64) -> Vec<P> {
     let d = [b[0] - a[0], b[1] - a[1]];
     let l = d[0].hypot(d[1]);
     if l < 1e-15 {
@@ -200,7 +208,7 @@ fn reta_circulo(a: P, b: P, c: P, r: f64) -> Vec<P> {
     vec![[pe[0] - u[0] * m, pe[1] - u[1] * m], [pe[0] + u[0] * m, pe[1] + u[1] * m]]
 }
 
-fn circulo_circulo(c1: P, r1: f64, c2: P, r2: f64) -> Vec<P> {
+pub(crate) fn circulo_circulo(c1: P, r1: f64, c2: P, r2: f64) -> Vec<P> {
     let d = dist(c1, c2);
     if d < 1e-12 || d > r1 + r2 + FOLGA || d < (r1 - r2).abs() - FOLGA {
         return vec![];
@@ -248,6 +256,15 @@ pub fn cruzamentos(x: &Traco, y: &Traco) -> Vec<P> {
             }
             v
         }
+        (Traco::Elipse { e, .. }, o) | (o, Traco::Elipse { e, .. }) => {
+            let v = match o {
+                Traco::Reta { a, b } => e.com_reta(*a, *b, FOLGA),
+                Traco::Arco { c, r, .. } => e.onde_zera(|p| dist(p, *c) - r, FOLGA),
+                Traco::Elipse { e: outra, .. } => e.onde_zera(|p| outra.fora(p), FOLGA),
+                Traco::Poli { .. } => vec![],
+            };
+            v.into_iter().filter(|p| x.contem(*p) && y.contem(*p)).collect()
+        }
         (Traco::Reta { a, b }, Traco::Reta { a: c, b: d }) => reta_reta(*a, *b, *c, *d).into_iter().filter(|p| x.contem(*p) && y.contem(*p)).collect(),
         (Traco::Reta { a, b }, Traco::Arco { c, r, .. }) | (Traco::Arco { c, r, .. }, Traco::Reta { a, b }) => reta_circulo(*a, *b, *c, *r).into_iter().filter(|p| x.contem(*p) && y.contem(*p)).collect(),
         (Traco::Arco { c: c1, r: r1, .. }, Traco::Arco { c: c2, r: r2, .. }) => circulo_circulo(*c1, *r1, *c2, *r2).into_iter().filter(|p| x.contem(*p) && y.contem(*p)).collect(),
@@ -266,7 +283,10 @@ pub struct Corte {
 /// Cortes de um traço pelas outras curvas do sketch, em ordem de parâmetro, sem repetição.
 fn cortes_em(sk: &SketchData, t: &Traco, ignora: Id) -> Vec<Corte> {
     let mut v: Vec<Corte> = vec![];
-    for c in sk.curves.iter().filter(|c| c.id != ignora) {
+    // os eixos da elipse tocam nela por construção, e os pedaços dela são a mesma curva: não são limite
+    let da_mesma = sk.elipse_de(ignora).filter(|e| e.curva == ignora).map(|e| (sk.pedacos_da_elipse(&e), e));
+    let ignora = |c: Id| c == ignora || da_mesma.as_ref().is_some_and(|(p, e)| c == e.maior || c == e.menor || p.contains(&c));
+    for c in sk.curves.iter().filter(|c| !ignora(c.id)) {
         let Some(o) = traco(sk, c.id) else { continue };
         v.extend(cruzamentos(t, &o).into_iter().map(|p| Corte { u: t.param(p), p, por: c.id }));
     }
@@ -303,8 +323,9 @@ pub struct PlanoAparar {
 
 /// O trecho entre os cortes vizinhos do cursor.
 pub fn plano_aparar(sk: &SketchData, curva: Id, cursor: P) -> Option<PlanoAparar> {
-    // a elipse vem de fora com a forma da origem: não há trecho para tirar dela
-    if matches!(sk.curve(curva).map(|c| &c.geom), Some(Curve::Ellipse { .. })) {
+    // a elipse de fora tem a forma da origem, e o eixo é a medida da elipse: não há trecho para tirar
+    let elipse = matches!(sk.curve(curva).map(|c| &c.geom), Some(Curve::Ellipse { .. }));
+    if elipse && !sk.e_elipse_propria(curva) || !elipse && sk.elipse_de(curva).is_some() {
         return None;
     }
     let t = traco(sk, curva)?;
@@ -364,7 +385,7 @@ pub fn aparar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, curso
     let antes = plano.limites.iter().find(|c| c.u == plano.lo).copied();
     let depois = plano.limites.iter().find(|c| c.u == plano.hi).copied();
     match (geom, antes, depois) {
-        (Curve::Line { .. } | Curve::Arc { .. } | Curve::Circle { .. } | Curve::Spline { .. }, None, None) => sk.remove_curve(curva),
+        (Curve::Line { .. } | Curve::Arc { .. } | Curve::Circle { .. } | Curve::Ellipse { .. } | Curve::Spline { .. }, None, None) => sk.remove_curve(curva),
         (Curve::Line { a, .. }, Some(c), None) => {
             let n = ponto_no_corte(sk, al, c);
             troca_linha(sk, curva, a, n);
@@ -402,10 +423,33 @@ pub fn aparar(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, curso
             let (n1, n2) = (ponto_no_corte(sk, al, k1), ponto_no_corte(sk, al, k2));
             troca_geom(sk, curva, Curve::Arc { c, s: n2, e: n1 });
         }
+        // a elipse inteira também; com pontas próprias, ela segue os mesmos eixos
+        (Curve::Ellipse { c, s, major, minor, t0, t1, .. }, Some(k1), Some(k2)) if s == c => {
+            let (n1, n2) = (ponto_no_corte(sk, al, k1), ponto_no_corte(sk, al, k2));
+            troca_geom(sk, curva, Curve::Ellipse { c, s: n2, e: n1, major, minor, t0, t1 });
+        }
+        (Curve::Ellipse { c, s, e, major, minor, t0, t1 }, antes, depois) => {
+            let n1 = antes.map(|k| ponto_no_corte(sk, al, k));
+            let n2 = depois.map(|k| ponto_no_corte(sk, al, k));
+            let de = |s: Id, e: Id| Curve::Ellipse { c, s, e, major, minor, t0, t1 };
+            match (n1, n2) {
+                (Some(n1), Some(n2)) => {
+                    troca_geom(sk, curva, de(s, n1));
+                    let nova = sk.add_curve(al, de(n2, e), construction);
+                    sk.herda_eixos(curva, nova);
+                    sk.herda_dominio(curva, &[nova]);
+                }
+                (Some(n), None) => troca_geom(sk, curva, de(s, n)),
+                (None, Some(n)) => troca_geom(sk, curva, de(n, e)),
+                (None, None) => {}
+            }
+        }
         (Curve::Spline { pts }, antes, depois) => aparar_spline(sk, al, curva, &pts, construction, antes, depois),
-        (Curve::Circle { .. } | Curve::Point { .. } | Curve::Ellipse { .. }, ..) => return Err("esse elemento não tem trecho para aparar"),
+        (Curve::Circle { .. } | Curve::Point { .. }, ..) => return Err("esse elemento não tem trecho para aparar"),
     }
     limpa_soltos(sk);
+    // os parâmetros do trecho saem das pontas novas
+    sk.escreve_elipses();
     Ok(())
 }
 
@@ -508,6 +552,9 @@ pub struct PlanoEstender {
     pub novo: Vec<P>,
 }
 
+const SO_ESTENDE: &str = "estender funciona em linha, arco, arco de elipse e spline";
+const ELIPSE_DE_FORA: &str = "a elipse trazida do 3D segue a origem e não se estende";
+
 /// Distância que basta para sair de qualquer curva do sketch, olhando de `de`.
 fn alcance(sk: &SketchData, de: P) -> f64 {
     let longe = sk.points.iter().map(|p| dist(de, [p.x, p.y])).fold(0., f64::max);
@@ -527,7 +574,7 @@ pub fn plano_estender(sk: &SketchData, curva: Id, cursor: P) -> Result<PlanoEste
             (ponta, Traco::Reta { a: para, b: [para[0] + (para[0] - de[0]) * k, para[1] + (para[1] - de[1]) * k] })
         }
         Some(Curve::Arc { s, e, .. }) => {
-            let Some(Traco::Arco { c, r, a0, varre }) = traco(sk, curva) else { return Err("estender funciona em linha, arco e spline") };
+            let Some(Traco::Arco { c, r, a0, varre }) = traco(sk, curva) else { return Err(SO_ESTENDE) };
             let (ps, pe) = (sk.pos(*s), sk.pos(*e));
             // o que falta para fechar a volta, no sentido da ponta
             let falta = TAU - varre;
@@ -537,8 +584,23 @@ pub fn plano_estender(sk: &SketchData, curva: Id, cursor: P) -> Result<PlanoEste
                 (*s, Traco::Arco { c, r, a0, varre: -falta })
             }
         }
+        Some(Curve::Ellipse { c, s, e, .. }) => {
+            if !sk.e_elipse_propria(curva) {
+                return Err(ELIPSE_DE_FORA);
+            }
+            if s == c {
+                return Err("a elipse inteira não tem ponta para estender");
+            }
+            let Some(Traco::Elipse { e: el, t0, varre }) = traco(sk, curva) else { return Err(SO_ESTENDE) };
+            let falta = TAU - varre;
+            if dist(cursor, sk.pos(*e)) < dist(cursor, sk.pos(*s)) {
+                (*e, Traco::Elipse { e: el, t0: t0 + varre, varre: falta })
+            } else {
+                (*s, Traco::Elipse { e: el, t0, varre: -falta })
+            }
+        }
         Some(Curve::Spline { pts }) => {
-            let (Some(&ini), Some(&fim)) = (pts.first(), pts.last()) else { return Err("estender funciona em linha, arco e spline") };
+            let (Some(&ini), Some(&fim)) = (pts.first(), pts.last()) else { return Err(SO_ESTENDE) };
             if ini == fim {
                 return Err("spline fechada não tem ponta para estender");
             }
@@ -550,7 +612,7 @@ pub fn plano_estender(sk: &SketchData, curva: Id, cursor: P) -> Result<PlanoEste
             let k = alcance(sk, de) / d[0].hypot(d[1]).max(1e-12);
             (ponta, Traco::Reta { a: de, b: [de[0] + d[0] * k, de[1] + d[1] * k] })
         }
-        _ => return Err("estender funciona em linha, arco e spline"),
+        _ => return Err(SO_ESTENDE),
     };
     let f = caminho.folga_u();
     let Some(alvo) = cortes_em(sk, &caminho, curva).into_iter().find(|c| c.u > f) else {
@@ -572,10 +634,15 @@ pub fn estender(sk: &mut SketchData, al: &mut impl FnMut() -> Id, curva: Id, cur
             let (ns, ne) = if e == plano.ponta { (s, n) } else { (n, e) };
             troca_geom(sk, curva, Curve::Arc { c, s: ns, e: ne });
         }
+        Some(Curve::Ellipse { c, s, e, major, minor, t0, t1 }) => {
+            let (s, e) = if e == plano.ponta { (s, n) } else { (n, e) };
+            troca_geom(sk, curva, Curve::Ellipse { c, s, e, major, minor, t0, t1 });
+        }
         Some(Curve::Spline { pts }) => estender_spline(sk, curva, &pts, plano.ponta, n),
         _ => {}
     }
     limpa_soltos(sk);
+    sk.escreve_elipses();
     Ok(())
 }
 
@@ -1096,6 +1163,126 @@ mod testes {
         assert!(plano_aparar(&sk, e, [0., 5.]).is_none());
         assert!(aparar(&mut sk, &mut al, e, [0., 5.]).is_err());
         assert!(sk.curve(e).is_some());
+    }
+
+    /// Elipse de semieixos 20 e 10 na origem, com os eixos parados.
+    fn elipse(sk: &mut SketchData, al: &mut impl FnMut() -> Id) -> fenkra_core::sketch_elipse::EixosElipse {
+        let e = sk.add_elipse(al, [0., 0.], [20., 0.], 10., false);
+        for l in [e.maior, e.menor] {
+            let Some(Curve::Line { a, b }) = sk.curve(l).map(|c| c.geom.clone()) else { unreachable!() };
+            sk.add_constraint(al, Kind::Fixed(a));
+            sk.add_constraint(al, Kind::Fixed(b));
+        }
+        e
+    }
+
+    fn arco_de_elipse(sk: &SketchData, c: Id) -> (P, P, f64, f64) {
+        let Some(Curve::Ellipse { s, e, t0, t1, .. }) = sk.curve(c).map(|x| x.geom.clone()) else { panic!("não é elipse") };
+        (sk.pos(s), sk.pos(e), t0, t1)
+    }
+
+    #[test]
+    fn elipse_aparada_por_uma_reta_guarda_os_eixos() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let e = elipse(&mut sk, &mut al);
+        // sem outra curva, os eixos dela não são limite: ela sai inteira
+        assert!(plano_aparar(&sk, e.curva, [20., 0.]).unwrap().limites.is_empty());
+        assert!(plano_aparar(&sk, e.maior, [1., 0.]).is_none(), "o eixo é medida, não se apara");
+        let v = linha(&mut sk, &mut al, [10., -30.], [10., 30.]);
+        // em x = 10, cos t = 1/2: y = 10 sen 60 = 8,660254
+        let y = 75f64.sqrt();
+        assert_eq!(cortes(&sk, e.curva).len(), 2);
+        aparar(&mut sk, &mut al, e.curva, [20., 0.]).unwrap();
+        let (s, f, t0, t1) = arco_de_elipse(&sk, e.curva);
+        assert!(perto(s, [10., y]) && perto(f, [10., -y]), "{s:?} {f:?}");
+        assert!((t0 - TAU / 6.).abs() < 1e-6 && (t1 - TAU * 5. / 6.).abs() < 1e-6, "{t0} {t1}");
+        // as pontas andam na elipse e na reta: levar a reta para x = 0 as leva ao topo e ao fundo
+        for p in &SketchData::curve_points(&sk.curve(v).unwrap().geom.clone()) {
+            sk.point_mut(*p).unwrap().x = 0.;
+            sk.add_constraint(&mut al, Kind::Fixed(*p));
+        }
+        let r = sk.solve(&HashMap::new(), &[]);
+        assert!(r.converged && r.dof == 0, "{r:?}");
+        let (s, f, t0, t1) = arco_de_elipse(&sk, e.curva);
+        assert!(perto(s, [0., 10.]) && perto(f, [0., -10.]));
+        assert!((t0 - TAU / 4.).abs() < 1e-6 && (t1 - TAU * 3. / 4.).abs() < 1e-6);
+    }
+
+    #[test]
+    fn aparar_a_elipse_no_meio_deixa_dois_pedacos_com_os_mesmos_eixos() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let e = elipse(&mut sk, &mut al);
+        for x in [-10., 0., 10.] {
+            linha(&mut sk, &mut al, [x, -30.], [x, 30.]);
+        }
+        aparar(&mut sk, &mut al, e.curva, [20., 0.]).unwrap();
+        // sobrou o trecho da esquerda, de 60 a 300 graus: tirar o topo entre x = -10 e x = 0 o parte
+        aparar(&mut sk, &mut al, e.curva, [-5., 9.7]).unwrap();
+        let pedacos = sk.pedacos_da_elipse(&e);
+        assert_eq!(pedacos.len(), 2);
+        let y = 75f64.sqrt();
+        let (s, f, ..) = arco_de_elipse(&sk, pedacos[0]);
+        assert!(perto(s, [10., y]) && perto(f, [0., 10.]));
+        let (s, f, ..) = arco_de_elipse(&sk, pedacos[1]);
+        assert!(perto(s, [-10., y]) && perto(f, [10., -y]));
+        assert!(sk.solve(&HashMap::new(), &[]).converged);
+        // apagar um pedaço não leva os eixos do outro; apagar o último, sim
+        sk.remove_curve(pedacos[1]);
+        assert!(sk.curve(pedacos[0]).is_some() && sk.curve(e.maior).is_some());
+        sk.remove_curve(pedacos[0]);
+        assert!(sk.curve(e.maior).is_none() && sk.elipses.is_empty());
+    }
+
+    #[test]
+    fn arco_de_elipse_se_estende_ate_a_proxima_curva() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let e = elipse(&mut sk, &mut al);
+        assert!(plano_estender(&sk, e.curva, [20., 0.]).is_err(), "inteira, não tem ponta");
+        let v = linha(&mut sk, &mut al, [10., -30.], [10., 30.]);
+        aparar(&mut sk, &mut al, e.curva, [20., 0.]).unwrap();
+        sk.remove_curve(v);
+        linha(&mut sk, &mut al, [15., 0.], [15., 30.]);
+        estender(&mut sk, &mut al, e.curva, [10., 8.6]).unwrap();
+        // em x = 15, cos t = 3/4: y = 10 raiz(7) / 4
+        let (s, f, ..) = arco_de_elipse(&sk, e.curva);
+        assert!(perto(s, [15., 2.5 * 7f64.sqrt()]) && perto(f, [10., -(75f64.sqrt())]), "{s:?} {f:?}");
+        assert!(sk.solve(&HashMap::new(), &[]).converged);
+    }
+
+    #[test]
+    fn circulo_e_elipse_se_cortam_no_lugar_certo() {
+        // círculo de raio 10 em (20, 0): x²/400 + y²/100 = 1 e (x - 20)² + y² = 100 dão
+        // 3x²/4 - 40x + 400 = 0, x = (40 - raiz(400)) / 1,5 = 13,333333
+        let el = Traco::Elipse { e: Elipse { c: [0., 0.], maior: [20., 0.], menor: 10. }, t0: 0., varre: TAU };
+        let ci = Traco::Arco { c: [20., 0.], r: 10., a0: 0., varre: TAU };
+        let mut v = cruzamentos(&el, &ci);
+        v.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        let x = 40. / 3.;
+        let y = (100f64 - (x - 20f64).powi(2)).sqrt();
+        assert!(v.len() == 2 && perto(v[0], [x, -y]) && perto(v[1], [x, y]), "{v:?}");
+        // de raio 5 em (25, 0) só encosta, em (20, 0)
+        let v = cruzamentos(&Traco::Arco { c: [25., 0.], r: 5., a0: 0., varre: TAU }, &el);
+        assert!(!v.is_empty() && v.iter().all(|p| dist(*p, [20., 0.]) < 1e-3), "{v:?}");
+        // ponto mais perto fora dela: de (0, 30), o topo
+        assert!(perto(el.em(el.param([0., 30.])), [0., 10.]));
+    }
+
+    #[test]
+    fn meia_elipse_vira_solido() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let e = elipse(&mut sk, &mut al);
+        let v = linha(&mut sk, &mut al, [10., -30.], [10., 30.]);
+        aparar(&mut sk, &mut al, e.curva, [20., 0.]).unwrap();
+        aparar(&mut sk, &mut al, v, [10., 25.]).unwrap();
+        aparar(&mut sk, &mut al, v, [10., -25.]).unwrap();
+        assert!(sk.solve(&HashMap::new(), &[]).converged);
+        // área da elipse menos a tampa: 200 pi - 200 (pi/3 - raiz(3)/4) = 505,481561; largura -20 a 10
+        let (ok, volume, caixa) = crate::sketch_canto::tests::extruda(sk, 2.);
+        assert!(ok && (volume - 505.481_560_86 * 2.).abs() < 1e-2, "{volume}");
+        assert!((caixa[0] - 30.).abs() < 0.1 && (caixa[1] - 20.).abs() < 0.1 && (caixa[2] - 2.).abs() < 1e-3, "{caixa:?}");
     }
 
     #[test]
