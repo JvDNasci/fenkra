@@ -1,103 +1,54 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Hash de senha com custo de memória: construção "Balloon" (Boneh, Corrigan-Gibbs e Schechter,
-//! 2016) sobre BLAKE3, com sal aleatório. Cada tentativa de adivinhação custa a mesma memória e o
-//! mesmo tempo que o servidor paga; a senha nunca é gravada.
+//! Hash de senha com Argon2id. O sal vem do sistema e fica gravado, com o custo, no próprio texto
+//! (formato PHC), então dá para aumentar o custo sem perder as senhas antigas.
 
-/// Custo do hash. Fica gravado no próprio hash, então dá para aumentar sem perder as senhas antigas.
+use argon2::{Algorithm, Argon2, Params, PasswordHash, PasswordHasher, PasswordVerifier, Version};
+
+/// Custo do hash.
 #[derive(Clone, Copy, Debug)]
 pub struct Custo {
-    /// blocos de 32 bytes mantidos na memória
-    pub blocos: usize,
+    pub memoria_kib: u32,
     pub voltas: u32,
 }
 
 impl Default for Custo {
-    /// 8 MiB e 3 voltas
+    /// 19 MiB e 2 voltas, os valores padrão da biblioteca
     fn default() -> Self {
-        Custo { blocos: 1 << 18, voltas: 3 }
+        Custo { memoria_kib: Params::DEFAULT_M_COST, voltas: Params::DEFAULT_T_COST }
     }
 }
 
-const ROTULO: &str = "balloon-blake3";
-const VIZINHOS: u64 = 3;
 pub const SENHA_MINIMA: usize = 10;
 const SENHA_MAXIMA: usize = 1024;
+/// teto ao conferir: um arquivo adulterado não pode pedir memória ou tempo sem limite
+const MEMORIA_MAXIMA_KIB: u32 = 256 * 1024;
+const VOLTAS_MAXIMAS: u32 = 10;
 
-fn h(partes: &[&[u8]]) -> [u8; 32] {
-    let mut x = blake3::Hasher::new();
-    for p in partes {
-        x.update(&(p.len() as u64).to_le_bytes());
-        x.update(p);
-    }
-    *x.finalize().as_bytes()
-}
-
-fn balloon(senha: &[u8], sal: &[u8], custo: Custo) -> [u8; 32] {
-    let n = custo.blocos.max(2);
-    let mut contador = 0u64;
-    let mut proximo = || {
-        contador += 1;
-        contador.to_le_bytes()
-    };
-    let mut b: Vec<[u8; 32]> = Vec::with_capacity(n);
-    b.push(h(&[&proximo(), senha, sal]));
-    for m in 1..n {
-        let anterior = b[m - 1];
-        b.push(h(&[&proximo(), &anterior]));
-    }
-    for t in 0..custo.voltas {
-        for m in 0..n {
-            let anterior = b[(m + n - 1) % n];
-            b[m] = h(&[&proximo(), &anterior, &b[m]]);
-            for i in 0..VIZINHOS {
-                let indice = h(&[&t.to_le_bytes(), &(m as u64).to_le_bytes(), &i.to_le_bytes()]);
-                let sorteio = h(&[&proximo(), sal, &indice]);
-                let mut oito = [0u8; 8];
-                oito.copy_from_slice(&sorteio[..8]);
-                let outro = (u64::from_le_bytes(oito) % n as u64) as usize;
-                b[m] = h(&[&proximo(), &b[m], &b[outro]]);
-            }
-        }
-    }
-    b[n - 1]
-}
-
-fn hex(b: &[u8]) -> String {
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
-fn de_hex(s: &str) -> Option<Vec<u8>> {
-    if s.len() % 2 != 0 || !s.is_ascii() {
-        return None;
-    }
-    (0..s.len()).step_by(2).map(|i| u8::from_str_radix(&s[i..i + 2], 16).ok()).collect()
-}
-
-/// Texto a guardar: `balloon-blake3$blocos$voltas$sal$hash`.
+/// Texto a guardar: `$argon2id$v=19$m=…,t=…,p=1$sal$hash`.
 pub fn gerar(senha: &str, custo: Custo) -> Result<String, String> {
     if senha.chars().count() < SENHA_MINIMA || senha.len() > SENHA_MAXIMA {
         return Err(format!("a senha precisa ter pelo menos {SENHA_MINIMA} caracteres"));
     }
-    let mut sal = [0u8; 16];
-    getrandom::fill(&mut sal).map_err(|e| format!("o sistema não forneceu número aleatório: {e}"))?;
-    let resumo = balloon(senha.as_bytes(), &sal, custo);
-    Ok(format!("{ROTULO}${}${}${}${}", custo.blocos, custo.voltas, hex(&sal), hex(&resumo)))
+    let params = Params::new(custo.memoria_kib, custo.voltas, 1, None).map_err(|e| format!("custo inválido: {e}"))?;
+    let hash = Argon2::new(Algorithm::Argon2id, Version::V0x13, params)
+        .hash_password(senha.as_bytes())
+        .map_err(|e| format!("não consegui gerar o hash da senha: {e}"))?;
+    Ok(hash.to_string())
 }
 
 pub fn conferir(senha: &str, guardado: &str) -> bool {
-    let p: Vec<&str> = guardado.split('$').collect();
-    let [rotulo, blocos, voltas, sal, resumo] = p[..] else { return false };
-    let (Ok(blocos), Ok(voltas), Some(sal), Ok(resumo)) =
-        (blocos.parse::<usize>(), voltas.parse::<u32>(), de_hex(sal), blake3::Hash::from_hex(resumo))
-    else {
-        return false;
-    };
-    // um arquivo adulterado não pode pedir memória ou tempo sem limite
-    if rotulo != ROTULO || blocos > 1 << 20 || voltas > 10 || senha.len() > SENHA_MAXIMA {
+    let Ok(hash) = PasswordHash::new(guardado) else { return false };
+    let Ok(p) = Params::try_from(&hash) else { return false };
+    if hash.algorithm.as_str() != "argon2id"
+        || p.m_cost() > MEMORIA_MAXIMA_KIB
+        || p.t_cost() > VOLTAS_MAXIMAS
+        || p.p_cost() > 4
+        || senha.len() > SENHA_MAXIMA
+    {
         return false;
     }
-    // a comparação de `blake3::Hash` leva o mesmo tempo acerte ou erre
-    blake3::Hash::from_bytes(balloon(senha.as_bytes(), &sal, Custo { blocos, voltas })) == resumo
+    // custo e sal vêm do texto guardado; a biblioteca compara em tempo constante
+    Argon2::default().verify_password(senha.as_bytes(), &hash).is_ok()
 }
 
 #[cfg(test)]
@@ -106,14 +57,16 @@ mod testes {
 
     #[test]
     fn hash_tem_sal_confere_e_nao_contem_a_senha() {
-        let c = Custo { blocos: 64, voltas: 1 };
+        let c = Custo { memoria_kib: 64, voltas: 1 };
         let a = gerar("cavalo-bateria-grampo", c).unwrap();
         let b = gerar("cavalo-bateria-grampo", c).unwrap();
         assert_ne!(a, b, "sal diferente a cada vez");
+        assert!(a.starts_with("$argon2id$v=19$m=64,t=1,p=1$"), "{a}");
         assert!(conferir("cavalo-bateria-grampo", &a));
         assert!(!conferir("cavalo-bateria-grampa", &a));
         assert!(!a.contains("cavalo"));
         assert!(gerar("curta", c).is_err());
-        assert!(!conferir("x", "balloon-blake3$999999999$1$00$00"));
+        assert!(!conferir("cavalo-bateria-grampo", &a.replace("m=64", "m=999999999")));
+        assert!(!conferir("x", "lixo"));
     }
 }

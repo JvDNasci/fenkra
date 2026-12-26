@@ -224,6 +224,7 @@ impl App {
         self.visualizador_quadro(ctx);
         self.janela_arvore_produto(ctx);
         self.janela_liberacao(ctx);
+        self.janela_equipe(ctx);
     }
 
     fn janela_salvar_como(&mut self, ctx: &egui::Context) {

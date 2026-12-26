@@ -5,6 +5,16 @@ use serde::{Deserialize, Serialize};
 use std::io::{Error, ErrorKind, Read, Write};
 use std::time::{Duration, Instant};
 
+/// Ponto de vista no 3D.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Camera {
+    pub alvo: [f32; 3],
+    pub yaw: f32,
+    pub pitch: f32,
+    pub dist: f32,
+    pub ortho: bool,
+}
+
 /// Pedidos do cliente. Sem `Debug` de propósito: `Entrar` carrega a senha.
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
@@ -23,6 +33,20 @@ pub enum Pedido {
     /// sem `id`, só lista quem está no projeto; com `id`, entra ou renova no documento
     Presenca { projeto: String, id: Option<u64>, estacao: String, ramo: String },
     SairPresenca { projeto: String, estacao: String },
+    AoVivoCriar { projeto: String },
+    AoVivoConvidar { sessao: String },
+    AoVivoPedir { codigo: String },
+    AoVivoResponder { sessao: String, usuario: String, aceitar: bool },
+    AoVivoPublicar { sessao: String, camera: Camera, versao: u64, documento: Option<String> },
+    /// `tenho` é a versão do documento que o convidado já recebeu
+    AoVivoVer { sessao: String, tenho: u64 },
+    AoVivoSair { sessao: String },
+    AoVivoFalar { sessao: String, texto: String },
+    AoVivoPedirControle { sessao: String },
+    /// `usuario` ausente: o dono retoma
+    AoVivoControle { sessao: String, usuario: Option<String> },
+    /// câmera de quem está com o controle
+    AoVivoMover { sessao: String, camera: Camera },
 }
 
 #[derive(Serialize, Deserialize)]

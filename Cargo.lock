@@ -1455,6 +1455,7 @@ dependencies = [
  "fenkra-pacote",
  "fenkra-project",
  "fenkra-render",
+ "fenkra-servidor",
  "fenkra-simulacao",
  "fenkra-solidos",
  "fenkra-tolerancias",

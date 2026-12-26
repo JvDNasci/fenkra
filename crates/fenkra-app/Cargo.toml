@@ -35,6 +35,7 @@ fenkra-simulacao = { path = "../fenkra-simulacao" }
 fenkra-laminado = { path = "../fenkra-laminado" }
 fenkra-escoamento = { path = "../fenkra-escoamento" }
 fenkra-project = { path = "../fenkra-project" }
+fenkra-servidor = { path = "../fenkra-servidor" }
 fenkra-montagem = { path = "../fenkra-montagem" }
 fenkra-desenho = { path = "../fenkra-desenho" }
 fenkra-pacote = { path = "../fenkra-pacote" }

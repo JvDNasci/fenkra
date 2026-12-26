@@ -341,6 +341,7 @@ mod textos_torno;
 mod textos_chaveta;
 mod asm_encaixe;
 mod textos_plm;
+mod textos_colaboracao;
 mod textos_arvore_produto;
 mod textos_fabrica;
 mod textos_liberacao;
