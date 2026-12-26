@@ -46,7 +46,8 @@ fn corte_em_tubos_tangentes_fica_valido_e_tira_o_volume_certo() {
     let mut al = || d.alloc();
     data.add_rect(&mut al, [400., -200.], [600., 200.], false);
     let sk = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
-    let corte = d.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind("700".into()), reverse: false, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+    // o recorte entra contra a normal do plano; invertido, tira a metade de cima da longarina
+    let corte = d.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind("700".into()), reverse: true, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
     let r = recompute(&d);
     assert_eq!(r.status[&corte], Status::Ok, "{:?}", r.status[&corte]);
     // seção da longarina: 100*150 - 90,5*140,5 = 2284,75 mm²; o corte tira a metade de cima em 200 mm.

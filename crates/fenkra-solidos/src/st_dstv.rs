@@ -181,6 +181,32 @@ fn normais_das_pontas(sh: &Shape) -> [Option<V3>; 2] {
     })
 }
 
+/// Normal da ponta `k` do tubo ou da barra redonda, medida só na ponta.
+///
+/// `normais_das_pontas` junta todas as faces de cada metade da peça, e a parede de um rasgo no meio do tubo
+/// fazia a ponta reta parecer não plana. Aqui retas paralelas ao eixo correm por um anel no meio da parede: o
+/// primeiro e o último Z em que elas furam o sólido são sempre das pontas. A ponta é plana quando esses pontos
+/// cabem num plano `z = a + b·x + c·y`; com ângulos igualmente espaçados, `a`, `b` e `c` são médias.
+fn normal_da_ponta_redonda(mesh: &fenkra_kernel::Mesh, meio: [f64; 2], anel: f64, k: usize) -> Option<V3> {
+    const N: usize = 72;
+    let mut v = vec![];
+    for i in 0..N {
+        // fora dos ângulos redondos, onde ficam os vértices da malha
+        let (s, c) = (std::f64::consts::TAU * (i as f64 + 0.37) / N as f64).sin_cos();
+        let (x, y) = (anel * c, anel * s);
+        let (z0, z1) = raio_z(mesh, meio[0] + x, meio[1] + y)?;
+        v.push([x, y, if k == 0 { z0 } else { z1 }]);
+    }
+    let n = N as f64;
+    let a = v.iter().map(|q| q[2]).sum::<f64>() / n;
+    let b = v.iter().map(|q| q[2] * q[0]).sum::<f64>() * 2. / (n * anel * anel);
+    let c = v.iter().map(|q| q[2] * q[1]).sum::<f64>() * 2. / (n * anel * anel);
+    let (d0, d1) = v.iter().map(|q| q[2] - a - b * q[0] - c * q[1]).fold((f64::MAX, f64::MIN), |(p, q), d| (p.min(d), q.max(d)));
+    let l = (1. + b * b + c * c).sqrt();
+    let s = if k == 0 { -1. } else { 1. };
+    ((d1 - d0) / l < 0.05).then_some([-s * b / l, -s * c / l, s / l])
+}
+
 /// Ângulo do corte visto num plano: desvio da normal da ponta em relação ao eixo, só pela componente
 /// `c` (0 = x, vista da aba; 1 = y, vista da alma). Positivo no sentido anti-horário.
 fn angulo_no_plano(n: V3, c: usize) -> f64 {
@@ -727,7 +753,17 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             }
             Err(_) => (0., 0.),
         };
-        let pontas = normais_das_pontas(&g.shape);
+        let mut pontas = normais_das_pontas(&g.shape);
+        if matches!(m.kind, SectionKind::TuboRedondo | SectionKind::BarraRedonda) && pontas.iter().any(Option::is_none) {
+            let r = dims.first().copied().unwrap_or(0.) / 2.;
+            let anel = if m.kind == SectionKind::TuboRedondo { r - dims.get(1).copied().unwrap_or(0.) / 2. } else { r * 0.9 };
+            if let (true, Some((lo, hi)), Ok(malha)) = (anel > 0., caixa_justa(&g.shape), g.shape.mesh_angle(0.02, 0.05)) {
+                let meio = [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.];
+                for (k, ponta) in pontas.iter_mut().enumerate() {
+                    *ponta = ponta.or_else(|| normal_da_ponta_redonda(&malha, meio, anel, k));
+                }
+            }
+        }
         let mut faltas = vec![];
         let contornos = match m.kind {
             _ if pontas.iter().all(Option::is_some) => vec![],

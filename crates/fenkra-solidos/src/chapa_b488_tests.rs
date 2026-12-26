@@ -94,7 +94,8 @@ fn furo_na_segunda_aba_vai_junto_para_a_planificada() {
     let c = data.add_point(&mut al, 92.5, 25.);
     data.add_curve(&mut al, fenkra_core::sketch::Curve::Circle { c, r: 3. }, false);
     let sk = d.add_feature(FeatureKind::Sketch(Sketch { plane: plano, data }));
-    d.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind(s("5")), reverse: true, taper: s("0"), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+    // o plano está em z = 30, acima da aba (26 a 28), e o recorte entra contra a normal dele: para baixo
+    d.add_feature(FeatureKind::Extrude(Extrude { sketch: sk, op: BoolOp::Cut, extent: Extent::Blind(s("5")), reverse: false, taper: s("0"), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
     let furo = PI * 9. * 2.;
     confere(&d, 10_000. + vol_aba(20., 50.) + vol_aba(15., 50.) - furo, [0., 0., 0.], [104., 50., 28.]);
     let ba = chapa::compensacao(2., 2., 90., 0.44).ba;

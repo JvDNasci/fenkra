@@ -208,6 +208,7 @@ void set_mesh_algo(int32_t a);
 int32_t mesh_algo();
 int32_t mesh_pool_threads();
 rust::Vec<double> bounding_box(const Shape& s);
+rust::Vec<double> bounding_box_justa(const Shape& s);
 std::unique_ptr<Shape> sem_malha(const Shape& s);
 rust::Vec<double> mass_props(const Shape& s);
 rust::Vec<double> inertia_props(const Shape& s);

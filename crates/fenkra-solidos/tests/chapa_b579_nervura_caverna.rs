@@ -23,9 +23,19 @@ use fenkra_core::sketch::Curve;
 use fenkra_core::*;
 use fenkra_kernel::Shape;
 use fenkra_solidos::{final_shape, recompute, Status};
+use std::sync::{RwLock, RwLockReadGuard};
 use std::time::Instant;
 
 const K: f64 = 0.44;
+
+/// Quem confere tempo roda sozinho (escrita); os outros testes deste arquivo dividem a vez (leitura). Os doze
+/// juntos ocupam todos os núcleos, e o tempo medido era o da disputa, não o do comando. Quem já tem a vez não
+/// chama `roda` nem `confere`, que pedem a deles.
+static VEZ: RwLock<()> = RwLock::new(());
+
+fn divide_a_vez() -> RwLockReadGuard<'static, ()> {
+    VEZ.read().unwrap_or_else(|e| e.into_inner())
+}
 
 fn f(x: f64) -> String {
     format!("{x}")
@@ -278,6 +288,20 @@ pub struct Medida {
 /// Monta, recalcula e confere o que vale para todo caso: status sem erro (aviso só de conformação), um corpo
 /// só, forma válida e não vazia. Devolve a medição.
 pub fn roda(k: &Caso) -> Medida {
+    let _vez = divide_a_vez();
+    mede(k)
+}
+
+/// Como `confere`, sem nenhum outro teste do arquivo ao mesmo tempo.
+fn confere_sozinho(k: &Caso, cont: &[[f64; 2]], tol: f64) -> Medida {
+    let m = {
+        let _vez = VEZ.write().unwrap_or_else(|e| e.into_inner());
+        mede(k)
+    };
+    confere_medida(k, cont, tol, m)
+}
+
+fn mede(k: &Caso) -> Medida {
     let (d, aba) = monta(k);
     let t0 = Instant::now();
     let r = recompute(&d);
@@ -301,7 +325,10 @@ pub fn roda(k: &Caso) -> Medida {
 
 /// Confere a medição contra a teoria e escreve a linha da tabela.
 fn confere(k: &Caso, cont: &[[f64; 2]], tol: f64) -> Medida {
-    let m = roda(k);
+    confere_medida(k, cont, tol, roda(k))
+}
+
+fn confere_medida(k: &Caso, cont: &[[f64; 2]], tol: f64, m: Medida) -> Medida {
     let (web, dobrada, plana) = teoria_no_angulo(cont, k.t, k.r, k.len, m.ang);
     let teorico = if k.flat { plana } else { dobrada };
     let erro = (m.volume - teorico) / (teorico - web);
@@ -374,6 +401,7 @@ fn nervura_dobrada_costurada_aceita_furo_na_borda() {
         return;
     }
     use fenkra_kernel::{Bool, HoleShape};
+    let _vez = divide_a_vez();
     let k = caso("NACA 2412, corda 2000, t 1, aba 8", naca2412_rombo(2000., 60), 1., 8., Via::Aresta, false, false);
     let (d, _) = monta(&k);
     let forma = final_shape(&d).expect("forma final");
@@ -443,7 +471,7 @@ fn nervura_na_asa_enflechada_dobrada_suporte_loft() {
     let mut k = caso("asa enflechada 2000 -> 1500, estação 1500", estacao, 1.5, 15., Via::Superficie, false, false);
     k.z0 = 1500.;
     k.suporte = Suporte::Loft { a, b: b.iter().map(|p| [p[0] + 600., p[1]]).collect(), z1: 4000. };
-    let m = confere(&k, &cont, 0.01);
+    let m = confere_sozinho(&k, &cont, 0.01);
     assert!(m.segundos < 20., "a dobra levou {:.1} s", m.segundos);
 }
 
@@ -462,7 +490,7 @@ fn caverna_na_fuselagem_loft_aba_para_baixo() {
     let mut k = caso("fuselagem 1200x900 -> 800x600, estação 1500", estacao, 1.2, 12., Via::Superficie, true, false);
     k.z0 = 1500.;
     k.suporte = Suporte::Loft { a, b, z1: 3000. };
-    let m = confere(&k, &cont, 0.01);
+    let m = confere_sozinho(&k, &cont, 0.01);
     assert!((m.ang - 86.6).abs() < 0.7, "a aba segue o suporte: entre 90° − atan(200/3000) e 90° − atan(150/3000), veio {:.2}°", m.ang);
     assert!(m.segundos < 30., "a dobra levou {:.1} s", m.segundos);
 }
@@ -509,6 +537,7 @@ fn recalculo_entrega_a_deformacao_ponto_a_ponto() {
         return;
     }
     use fenkra_solidos::chapa_hidro::{Regime, Risco};
+    let _vez = divide_a_vez();
     let (d, aba) = monta(&caso("nariz", naca2412_rombo(1500., 60), 1.5, 15., Via::Aresta, false, true));
     let r = recompute(&d);
     let (_, a) = r.conformacoes.iter().find(|(id, _)| *id == aba).expect("a aba entrega a análise");
@@ -550,6 +579,7 @@ fn bordo_de_fuga_agudo_sai_valido_ou_explica_o_trecho() {
     if !kernel_disponivel() {
         return;
     }
+    let _vez = divide_a_vez();
     for flat in [false, true] {
         let k = caso("NACA 2412 agudo, corda 1500", naca2412(1500., 60), 1.5, 15., Via::Aresta, false, flat);
         let (d, aba) = monta(&k);

@@ -110,7 +110,8 @@ bool filete_sem_o_meio(const TopoDS_Shape& s, const TopoDS_Face& fa, const TopoD
             if (n == 0) continue;
             mk.Build();
             if (!mk.IsDone() || !BRepCheck_Analyzer(mk.Shape()).IsValid()) {
-                motivo = "o raio não cabe entre as duas faces: diminua o raio";
+                // outro grupo de faces pode já ter dado um motivo de geometria, que diz mais que este
+                if (motivo.empty()) motivo = "o raio não cabe entre as duas faces: diminua o raio";
                 continue;
             }
             const bool soma = volume_de(mk.Shape()) > volume_de(limpa);
@@ -480,7 +481,8 @@ bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face&
                 }
             }
             rust::Vec<int32_t> nova, da_ferramenta;
-            std::unique_ptr<Shape> feito = boolean_t(s, Shape{canto}, e.lado > 0 ? 0 : 1, tags, nova, da_ferramenta);
+            // só o arco é face nova: as tampas da peça crescem com as do canto e continuam as mesmas
+            std::unique_ptr<Shape> feito = booleana_com_etiquetas(s, Shape{canto}, e.lado > 0 ? 0 : 1, tags, nova, da_ferramenta, true);
             const double v = volume_de(feito->s);
             const bool mudou = e.lado > 0 ? v > v0 + 1e-9 * std::abs(v0) : v < v0 - 1e-9 * std::abs(v0);
             if (!mudou || v <= 0 || dominios(feito->s) != dominios(s.s) || !BRepCheck_Analyzer(feito->s).IsValid()) {

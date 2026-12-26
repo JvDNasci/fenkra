@@ -185,7 +185,10 @@ pub fn encaixes_da_estrutura(doc: &Document, opc: &Opcoes) -> Vec<MembroComEncai
         }
         // B574: o corte normal à parede do canto manda nas opções da curva (a mesma do sólido)
         let base = Opcoes { folga, ..*opc };
-        let opc_ponta = if fit.e_padrao() { base } else { crate::st_boca_lobo::opcoes_do_fit(&fit, base) };
+        // o rasgo no tubo que recebe e a ordem de montagem não mudam a curva da ponta: só eles diferentes
+        // do padrão, valem as opções pedidas por quem chamou
+        let curva_padrao = FitOptions { slot: Default::default(), ordem: 0, ..fit }.e_padrao();
+        let opc_ponta = if curva_padrao { base } else { crate::st_boca_lobo::opcoes_do_fit(&fit, base) };
         let Ok(c) = calcular(&m, &hs, opc_ponta) else { continue };
         let validacao = crate::st_boca_lobo::validar(&c, crate::st_boca_lobo::tolerancia_de_vao(m.secao, opc_ponta.orcamento));
         let ponta = PontaEncaixe { corte: c, no: p, dir, hospedeiros: origem, fit, validacao };

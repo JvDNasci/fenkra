@@ -58,6 +58,39 @@ pub fn por_perfil(tool: &Shape, inicio: &Shape, fim: Fim) -> Option<Vec<i32>> {
     papeis_topo(&t, &p, ultimo.as_ref(), modo)
 }
 
+/// Papéis das faces de uma primitiva, pela normal no referencial dela: 0 é a tampa de baixo (−Z) e 1 a de
+/// cima (+Z), como na extrusão. Na caixa e na cunha os lados são 2 (−X), 3 (+X, que na cunha pode ser
+/// inclinado), 4 (−Y) e 5 (+Y); no prisma, `2 + i` é o lado que sai do vértice `i`; a face curva é a 2.
+///
+/// A ordem das faces no kernel não serve de papel: o cone com ponta tem uma face a menos. `None` se duas
+/// faces caírem no mesmo papel (a peça fica como antes, sem papéis).
+pub fn da_primitiva(tool: &Shape, fr: &fenkra_kernel::Frame, kind: fenkra_core::PrimKind, medidas: &[f64]) -> Option<Vec<i32>> {
+    use fenkra_core::PrimKind;
+    let (y, lados) = (fr.y(), medidas.first().copied().unwrap_or(0.).trunc());
+    let papel = |f: &fenkra_kernel::FaceInfo| {
+        if f.kind != 0 {
+            return 2;
+        }
+        let n = [dot(f.dir, fr.x), dot(f.dir, y), dot(f.dir, fr.normal)];
+        if n[2].abs() > 0.9999 {
+            return i32::from(n[2] > 0.);
+        }
+        match kind {
+            // a normal do lado i aponta para o meio dele: (i + 1/2) · 360° / lados
+            PrimKind::Prisma => 2 + (n[1].atan2(n[0]).rem_euclid(std::f64::consts::TAU) / std::f64::consts::TAU * lados - 0.5).round() as i32,
+            _ if n[0] < -0.9999 => 2,
+            _ if n[1] < -0.9999 => 4,
+            _ if n[1] > 0.9999 => 5,
+            _ => 3,
+        }
+    };
+    let papeis: Vec<i32> = tool.topology().ok()?.faces.iter().map(papel).collect();
+    let mut unicos = papeis.clone();
+    unicos.sort_unstable();
+    unicos.dedup();
+    (unicos.len() == papeis.len()).then_some(papeis)
+}
+
 fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

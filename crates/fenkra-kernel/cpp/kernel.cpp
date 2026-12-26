@@ -629,7 +629,8 @@ struct Booleana {
     }
 };
 
-static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op) {
+static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op,
+                                                                 double folga = 0.) {
     std::unique_ptr<BRepAlgoAPI_BooleanOperation> m;
     if (op == 0) m = std::make_unique<BRepAlgoAPI_Fuse>();
     else if (op == 1) m = std::make_unique<BRepAlgoAPI_Cut>();
@@ -639,10 +640,44 @@ static std::unique_ptr<BRepAlgoAPI_BooleanOperation> uma_booleana(const TopoDS_S
     m->SetArguments(args);
     m->SetTools(tools);
     if (parallel_boolean()) m->SetRunParallel(Standard_True);
+    if (folga > 0.) {
+        m->SetFuzzyValue(folga);
+        m->SetNonDestructive(Standard_True);
+    }
     m->Build(faixa_cancelavel());
     falhar_se_cancelado();
     if (m->HasErrors() || m->Shape().IsNull()) throw std::runtime_error("a operação booleana falhou");
     return m;
+}
+
+static int quantos_solidos(const TopoDS_Shape& s) {
+    int n = 0;
+    for (TopExp_Explorer e(s, TopAbs_SOLID); e.More(); e.Next()) ++n;
+    return n;
+}
+
+// B579/B589: a chapa costurada tem arestas com tolerância de até uns centésimos de milímetro. Uma ferramenta
+// quase tangente a essa borda deixa uma lasca mais fina que a tolerância e o corte sai inválido. Só nesse caso
+// a operação é refeita com folga crescente; fica a primeira que sai válida e com o mesmo número de sólidos.
+static void refazer_com_folga(Booleana& res, const TopoDS_Shape& a, const TopTools_ListOfShape& tools, uint8_t op) {
+    if (a.IsNull()) return;
+    const double solta = BRep_Tool::MaxTolerance(a, TopAbs_EDGE);
+    if (solta < 1e-3 || BRepCheck_Analyzer(unify(res.r)).IsValid() || !BRepCheck_Analyzer(a).IsValid()) return;
+    const int n = quantos_solidos(res.r);
+    for (double folga : {1e-3, 1e-2, std::min(solta, 0.05)}) {
+        try {
+            auto outra = uma_booleana(a, tools, op, folga);
+            const TopoDS_Shape r = outra->Shape();
+            if (quantos_solidos(r) != n || !BRepCheck_Analyzer(unify(r)).IsValid()) continue;
+            res.ops.clear();
+            res.ops.push_back(std::move(outra));
+            res.r = r;
+            return;
+        } catch (const Standard_Failure&) {
+        } catch (const std::runtime_error&) {
+            falhar_se_cancelado();
+        }
+    }
 }
 
 // B629: corte e comum de um corpo com vários sólidos rodam um sólido por vez. Num composto entregue
@@ -660,6 +695,7 @@ static Booleana rodar_booleana(const TopoDS_Shape& a, const TopoDS_Shape& b, uin
     if (op == 0 || a.IsNull() || !so_solidos(a, corpos) || corpos.Extent() < 2) {
         res.ops.push_back(uma_booleana(a, tools, op));
         res.r = res.ops.back()->Shape();
+        if (op != 0) refazer_com_folga(res, a, tools, op);
         return res;
     }
     res.por_solido = true;
@@ -839,9 +875,10 @@ std::unique_ptr<Shape> compound(const Shape& a, const Shape& b) {
 namespace {
 
 // Propaga etiquetas (dono de cada face) de `src` para `res` usando o histórico da operação.
-// Faces sem origem em `src` recebem `fresh` (criadas pela operação).
+// Faces sem origem em `src` recebem `fresh` (criadas pela operação). Face que junta uma parte com dono e
+// outra sem dono fica com a última lida; com `mantem`, fica com o dono.
 template <class Mod>
-std::vector<int> carry(const TopoDS_Shape& src, const std::vector<int>& tags, const TopoDS_Shape& res, Mod&& modified, int fresh) {
+std::vector<int> carry(const TopoDS_Shape& src, const std::vector<int>& tags, const TopoDS_Shape& res, Mod&& modified, int fresh, bool mantem = false) {
     TopTools_IndexedMapOfShape sm, rm;
     TopExp::MapShapes(src, TopAbs_FACE, sm);
     TopExp::MapShapes(res, TopAbs_FACE, rm);
@@ -849,12 +886,11 @@ std::vector<int> carry(const TopoDS_Shape& src, const std::vector<int>& tags, co
     for (int i = 1; i <= sm.Extent(); ++i) {
         const int tag = i - 1 < static_cast<int>(tags.size()) ? tags[i - 1] : fresh;
         const TopoDS_Shape& f = sm(i);
-        const int k = rm.FindIndex(f);
-        if (k > 0) out[k - 1] = tag;
-        for (const TopoDS_Shape& img : modified(f)) {
-            const int j = rm.FindIndex(img);
-            if (j > 0) out[j - 1] = tag;
-        }
+        auto poe = [&](int k) {
+            if (k > 0 && !(mantem && tag == fresh)) out[k - 1] = tag;
+        };
+        poe(rm.FindIndex(f));
+        for (const TopoDS_Shape& img : modified(f)) poe(rm.FindIndex(img));
     }
     return out;
 }
@@ -922,10 +958,9 @@ std::unique_ptr<Shape> edge_op_t(const char* what, const Shape& s, double v, rus
     });
 }
 
-}  // namespace
-
-std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
-                                 rust::Vec<int32_t>& out_b) {
+// `boolean_t`; com `mantem`, a face do corpo que cresce com um pedaço da ferramenta continua a mesma face.
+std::unique_ptr<Shape> booleana_com_etiquetas(const Shape& a, const Shape& b, uint8_t op, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
+                                              rust::Vec<int32_t>& out_b, bool mantem) {
     return guard("booleana", [&] {
         Booleana m = rodar_booleana(a.s, b.s, op);
         const TopoDS_Shape r = m.Shape();
@@ -941,13 +976,20 @@ std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rus
         u.Build();
         Handle(BRepTools_History) h = u.History();
         auto hist = [&](const TopoDS_Shape& f) -> const TopTools_ListOfShape& { return h->Modified(f); };
-        auto t2 = carry(r, t1, u.Shape(), hist, -1);
+        auto t2 = carry(r, t1, u.Shape(), hist, -1, mantem);
         auto tb2 = carry(r, tb1, u.Shape(), hist, -1);
         fill(out, t2);
         fill(out_b, tb2);
         recusar_invalido(m, a.s, u.Shape());
         return wrap(u.Shape());
     });
+}
+
+}  // namespace
+
+std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
+                                 rust::Vec<int32_t>& out_b) {
+    return booleana_com_etiquetas(a, b, op, tags, out, out_b, false);
 }
 
 // Filete/chanfro só nas arestas cujo ponto médio é o mais próximo de cada referência (xyz).
@@ -1764,16 +1806,31 @@ std::unique_ptr<Shape> sem_malha(const Shape& s) {
     return wrap(BRepBuilderAPI_Copy(s.s, true, false).Shape());
 }
 
-rust::Vec<double> bounding_box(const Shape& s) {
+static rust::Vec<double> limites(const Bnd_Box& b) {
     rust::Vec<double> v;
-    if (s.s.IsNull()) return v;
-    Bnd_Box b;
-    BRepBndLib::Add(s.s, b);
     if (b.IsVoid()) return v;
     double x0, y0, z0, x1, y1, z1;
     b.Get(x0, y0, z0, x1, y1, z1);
     for (double x : {x0, y0, z0, x1, y1, z1}) v.push_back(x);
     return v;
+}
+
+rust::Vec<double> bounding_box(const Shape& s) {
+    Bnd_Box b;
+    if (!s.s.IsNull()) BRepBndLib::Add(s.s, b);
+    return limites(b);
+}
+
+// B129: com malha na forma, `Add` usa os triângulos e alarga a caixa pela flecha deles; aqui a conta é na
+// geometria, sem malha e sem as tolerâncias.
+rust::Vec<double> bounding_box_justa(const Shape& s) {
+    Bnd_Box b;
+    try {
+        if (!s.s.IsNull()) BRepBndLib::AddOptimal(s.s, b, Standard_False, Standard_False);
+    } catch (const Standard_Failure&) {
+        return bounding_box(s);
+    }
+    return limites(b);
 }
 
 // B393: volume, área e centro de uma montagem de peças repetidas. Cada sólido distinto (mesma TShape)

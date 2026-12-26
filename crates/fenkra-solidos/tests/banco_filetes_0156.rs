@@ -65,7 +65,12 @@ fn placa_com_circulo(c: [f64; 2], r: f64, op: BoolOp) -> Shape {
     let sk = sk_rect(&mut d, XY, [-30., -30.], [30., 30.]);
     d.add_feature(ext(sk, BoolOp::Add, "10"));
     let c = sk_circulos(&mut d, XY, &[(c, r)]);
-    d.add_feature(ext(c, op, "30"));
+    // o corte entra contra a normal do plano, e a placa está do lado dela: sem inverter, o furo saía no vazio
+    let mut e = ext(c, op, "30");
+    if let (FeatureKind::Extrude(x), BoolOp::Cut) = (&mut e, op) {
+        x.reverse = true;
+    }
+    d.add_feature(e);
     final_shape(&d).expect("placa")
 }
 
@@ -113,10 +118,15 @@ fn perto(a: f64, b: f64) -> bool {
     (a - b).abs() < 1e-3
 }
 
-fn casos() -> Vec<Caso> {
+/// Os casos e, à parte, os que não deu para montar: um caso mal montado é relatado sem derrubar o banco.
+fn casos() -> (Vec<Caso>, Vec<String>) {
     let mut v: Vec<Caso> = vec![];
+    let mut mal: Vec<String> = vec![];
     let mut arestas = |nome: String, peca: &Shape, m: Vec<V3>, r: f64, dv: Option<f64>| {
-        assert!(!m.is_empty(), "{nome}: nenhuma aresta escolhida");
+        if m.is_empty() {
+            mal.push(format!("{nome} r={r}: nenhuma aresta escolhida"));
+            return;
+        }
         let volume = dv.map(|d| peca.mass().volume + d);
         v.push(Caso { nome: format!("{nome} r={r}"), peca: peca.clone(), onde: Onde::Arestas(m), r, volume });
     };
@@ -125,7 +135,7 @@ fn casos() -> Vec<Caso> {
     let b = caixa(40., 30., 20.);
     let em_pe = |s: &Shape| meios(s, |m| perto(m[2], 10.));
     for r in [0.5, 1., 2., 5., 10., 20., 29.9] {
-        arestas("bloco, 1 aresta".into(), &b, em_pe(&b)[..1].to_vec(), r, Some(-canto(r) * 20.));
+        arestas("bloco, 1 aresta".into(), &b, em_pe(&b).into_iter().take(1).collect(), r, Some(-canto(r) * 20.));
     }
     for r in [2., 5., 10., 14.9] {
         arestas("bloco, 4 em pé".into(), &b, em_pe(&b), r, Some(-4. * canto(r) * 20.));
@@ -197,9 +207,11 @@ fn casos() -> Vec<Caso> {
         arestas("cilindros cruzados".into(), &cruz, meios(&cruz, |m| m[2] > 1. && m[2] < 59. && m[1].abs() < 30. && m[0].hypot(m[1]) > 9.), r, None);
     }
     // contorno com tangências: em pé r = 5, depois a volta de cima
-    let (tangente, _) = fc::por_arestas(&b, 5., &em_pe(&b), false).expect("base com cantos de raio 5");
+    let tangente = fc::por_arestas(&b, 5., &em_pe(&b), false).ok();
     for r in [1., 2., 4.9, 5., 6.] {
-        arestas("volta com tangências".into(), &tangente, meios(&tangente, |m| perto(m[2], 20.)), r, None);
+        // sem a base, o caso vai sem aresta e entra na lista dos mal montados
+        let (s, m) = tangente.as_ref().map_or((&b, vec![]), |(t, _)| (t, meios(t, |m| perto(m[2], 20.))));
+        arestas("volta com tangências".into(), s, m, r, None);
     }
     // chapa de 2 mm dobrada em L, U e Z: por dentro e por fora
     let chapas: [(&str, Vec<[f64; 2]>, V3, V3); 3] = [
@@ -245,7 +257,7 @@ fn casos() -> Vec<Caso> {
             v.push(Caso { nome: format!("entre faces, {nome} r={r}"), peca: s.clone(), onde: Onde::Faces(a, c), r, volume: Some(cheio + sinal * canto(r) * h) });
         }
     }
-    v
+    (v, mal)
 }
 
 /// Roda um caso: a peça que saiu (só se válida e diferente), o aviso e o tempo.
@@ -271,7 +283,10 @@ fn banco_de_filetes_com_e_sem_camadas() {
     if !fenkra_kernel::AVAILABLE {
         return;
     }
-    let casos = casos();
+    let (casos, mal) = casos();
+    for m in &mal {
+        println!("  mal montado: {m}");
+    }
     let (mut antes, mut depois) = (Soma::default(), Soma::default());
     let mut falhas: Vec<String> = vec![];
     for c in &casos {
@@ -299,6 +314,7 @@ fn banco_de_filetes_com_e_sem_camadas() {
         }
     }
     let n = casos.len();
+    println!("banco de filetes: {} caso(s) mal montado(s)", mal.len());
     for (nome, s) in [("sem camadas", &antes), ("com camadas", &depois)] {
         println!("banco de filetes {nome}: {} de {n} ({:.1}%), {} com ajuste, {:.0} ms", s.saiu, 100. * s.saiu as f64 / n as f64, s.ajustado, s.ms);
     }

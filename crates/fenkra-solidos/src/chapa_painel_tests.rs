@@ -79,8 +79,10 @@ fn nervura_com_cinco_furos_e_tres_passagens_segue_o_perfil_e_planifica() {
     }
     // furos em x = 30, 90, 150, 210 e 270, com metade da altura da alma ali
     // alma de 100: d = 48, 44, 40, 36, 32; Σd² = 8160, Σ(d + 1) = 205; 8160 − 8·205 = 6520
-    // alma de 120: d = 57, 51, 45, 39, 33; Σd² = 10485, Σ(d + 1) = 230; 10485 − 8·230 = 8645
-    for (alta, soma) in [(100., 6520.), (120., 8645.)] {
+    // alma de 120: a metade da altura em x = 30 é 57, mas o centro está a 30 da borda x = 0: com 3 de margem e 1
+    // de colar cabem 2·(30 − 3 − 1) = 52
+    // d = 52, 51, 45, 39, 33; Σd² = 9940, Σ(d + 1) = 225; 9940 − 8·225 = 8140
+    for (alta, soma) in [(100., 6520.), (120., 8140.)] {
         let mut d = nervura(alta);
         let (v, lo, hi) = mede(&d);
         let e = volume(alta, soma, false);

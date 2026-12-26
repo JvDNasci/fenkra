@@ -302,13 +302,17 @@ fn direita(d: V3) -> V3 {
 }
 
 /// Desloca a polilinha `k` mm para fora (direita ou esquerda) e `dz` para cima, com meia-esquadria
-/// nos vértices.
+/// nos vértices. Contorno fechado (a última ponta repete a primeira) também faz o canto da emenda.
 fn deslocar(pts: &[V3], fora_direita: bool, k: f64, dz: f64) -> Vec<V3> {
     let s = if fora_direita { 1. } else { -1. };
-    (0..pts.len())
+    let n = pts.len();
+    let fechado = n > 3 && sub(pts[0], pts[n - 1]).iter().all(|c| c.abs() < 1e-6);
+    (0..n)
         .map(|i| {
-            let a = if i > 0 { Some(direita(sub(pts[i], pts[i - 1]))) } else { None };
-            let b = if i + 1 < pts.len() { Some(direita(sub(pts[i + 1], pts[i]))) } else { None };
+            let antes = if i > 0 { Some(i - 1) } else { fechado.then(|| n - 2) };
+            let depois = if i + 1 < n { Some(i + 1) } else { fechado.then_some(1) };
+            let a = antes.map(|j| direita(sub(pts[i], pts[j])));
+            let b = depois.map(|j| direita(sub(pts[j], pts[i])));
             let n = match (a, b) {
                 (Some(a), Some(b)) => {
                     let m = [a[0] + b[0], a[1] + b[1], 0.];

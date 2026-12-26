@@ -16,7 +16,6 @@
 //! O que esta versão não faz: partição em degraus ou curva, gavetas e fechamento de furos.
 
 use super::*;
-use crate::dfm_geo::Malha;
 use fenkra_core::molde::Molde;
 use std::collections::HashSet;
 
@@ -263,6 +262,34 @@ fn alturas_exatas(m: &Mesh, d: V3) -> Vec<f64> {
     out
 }
 
+/// Altura do equador, quando o contorno de fora está sobre uma esfera: é a altura do centro dela.
+///
+/// A troca de sinal é achada por interpolação dentro de triângulos planos, e em face curva a altura sai com
+/// um erro pequeno, da ordem da malha. Na esfera cada vértice dá `centro = p - r·n`, com `n` a normal exata.
+fn altura_do_equador(m: &Mesh, laco: &Laco, d: V3, folga: f64) -> Option<f64> {
+    let normal = |i: usize| -> V3 { [m.normals[3 * i] as f64, m.normals[3 * i + 1] as f64, m.normals[3 * i + 2] as f64] };
+    for (f, _) in m.face_info.iter().enumerate().filter(|(_, x)| x.kind == 3) {
+        let ini = *m.face_ranges.get(f)? as usize;
+        let fim = m.face_ranges.get(f + 1).map_or(m.indices.len(), |x| *x as usize);
+        let ids: Vec<usize> = m.indices.get(ini..fim)?.iter().map(|i| *i as usize).collect();
+        let Some(&a) = ids.first() else { continue };
+        // o vértice de normal mais diferente dá o raio com menos erro (negativo em esfera côncava)
+        let dn = |i: usize| menos(normal(i), normal(a));
+        let Some(&b) = ids.iter().max_by(|x, y| norma(dn(**x)).total_cmp(&norma(dn(**y)))) else { continue };
+        let q = esc(dn(b), dn(b));
+        if q < 1e-6 {
+            continue;
+        }
+        let r = esc(menos(pos(m, b), pos(m, a)), dn(b)) / q;
+        let centros: Vec<V3> = ids.iter().map(|i| soma(pos(m, *i), normal(*i), -r)).collect();
+        let c: V3 = std::array::from_fn(|k| centros.iter().map(|q| q[k]).sum::<f64>() / centros.len() as f64);
+        if laco.pontos.iter().all(|p| (norma(menos(*p, c)) - r.abs()).abs() <= folga) {
+            return Some(esc(c, d));
+        }
+    }
+    None
+}
+
 /// Linha de partição da malha `m` para a abertura `d` (unitária). `None` quando a malha não tem
 /// contorno fechado (superfície aberta, por exemplo).
 pub fn particao(m: &Mesh, d: V3) -> Option<Particao> {
@@ -290,6 +317,8 @@ pub fn particao(m: &Mesh, d: V3) -> Option<Particao> {
         // a malha guarda números simples: a altura exata vem da geometria, para o corte cair na aresta
         let perto = tol.max(1e-4);
         let exata = alturas_exatas(m, d).into_iter().min_by(|a, b| (a - h).abs().total_cmp(&(b - h).abs())).filter(|x| (x - h).abs() <= perto);
+        let folga = (diag * 5e-4).max(1e-3);
+        let h = if exata.is_some() { h } else { altura_do_equador(m, &p.lacos[p.externo], d, folga).filter(|x| (x - h).abs() <= folga).unwrap_or(h) };
         let redonda = (h * 1e4).round() / 1e4;
         p.altura = Some(exata.unwrap_or(if (redonda - h).abs() <= tol { redonda } else { h }));
     }
@@ -440,20 +469,52 @@ fn malha_de_medida(s: &Shape) -> Result<Mesh, String> {
     s.mesh_angle((norma(menos(hi, lo)) * 2e-4).max(1e-4), 0.2).map_err(|e| e.0)
 }
 
-/// Extensão da peça ao longo de `e`: pela caixa exata quando `e` é um eixo do mundo, senão pela malha.
+/// Extensão da peça ao longo de `e`, sem a folga da malha (ela entraria na margem do bloco): pela caixa exata quando `e` é um eixo do mundo, senão pela malha.
 fn extensao_da_peca(s: &Shape, m: &Mesh, e: V3) -> (f64, f64) {
-    match ((0..3).find(|k| e[*k].abs() > 1. - 1e-12), s.bbox()) {
+    match ((0..3).find(|k| e[*k].abs() > 1. - 1e-12), s.bbox_justa()) {
         (Some(k), Some((lo, hi))) if e[k] > 0. => (lo[k], hi[k]),
         (Some(k), Some((lo, hi))) => (-hi[k], -lo[k]),
         _ => extensao(m, e),
     }
 }
 
+/// Parte do triângulo em que `n · abre`, interpolado entre os vértices, passa de `lim` (de 0 a 1).
+fn parte_acima(w: [f64; 3], lim: f64) -> f64 {
+    let w = w.map(|x| x - lim);
+    // vértice sozinho de um lado: o pedaço dele é a fração cortada em cada uma das duas arestas
+    let ponta = |i: usize| {
+        let (j, k) = ((i + 1) % 3, (i + 2) % 3);
+        w[i] / (w[i] - w[j]) * (w[i] / (w[i] - w[k]))
+    };
+    match w.iter().filter(|x| **x > 0.).count() {
+        0 => 0.,
+        1 => (0..3).find(|i| w[*i] > 0.).map_or(0., ponta),
+        2 => 1. - (0..3).find(|i| w[*i] <= 0.).map_or(0., ponta),
+        _ => 1.,
+    }
+}
+
 /// Área das faces que olham para `abre` e não são a face de fora do bloco: a peça está no caminho.
 fn area_presa(s: &Shape, abre: V3, fora: f64, tol: f64) -> Result<f64, String> {
     let m = malha_de_medida(s)?;
-    let Some(g) = Malha::de(&m) else { return Ok(0.) };
-    let a: f64 = g.tris.iter().filter(|t| esc(t.n, abre) > 1e-3 && esc(t.centro(), abre) < fora - tol).map(|t| t.area).sum();
+    if m.normals.len() != m.positions.len() {
+        return Ok(0.);
+    }
+    // pela normal exata dos vértices, e não pela do triângulo: numa face curva a tira do meio olha metade para
+    // cada lado, e contar a tira inteira ou nada errava 1,6% num furo de 8 mm
+    let w = |i: usize| esc([m.normals[3 * i] as f64, m.normals[3 * i + 1] as f64, m.normals[3 * i + 2] as f64], abre);
+    let a: f64 = m
+        .indices
+        .chunks_exact(3)
+        .map(|t| {
+            let i = [t[0] as usize, t[1] as usize, t[2] as usize];
+            let p = i.map(|k| pos(&m, k));
+            if p.iter().map(|q| esc(*q, abre)).sum::<f64>() / 3. >= fora - tol {
+                return 0.;
+            }
+            norma(fenkra_kernel::cross(menos(p[1], p[0]), menos(p[2], p[0]))) / 2. * parte_acima(i.map(w), 1e-3)
+        })
+        .sum();
     Ok(if a < 0.01 { 0. } else { a })
 }
 
