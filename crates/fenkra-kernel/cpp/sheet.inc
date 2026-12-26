@@ -10,6 +10,7 @@
 #include <BRepCheck_Result.hxx>
 #include <BRepCheck_ListOfStatus.hxx>
 #include <ShapeAnalysis_ShapeTolerance.hxx>
+#include <ShapeFix_Shell.hxx>
 
 namespace fenkra {
 
@@ -724,6 +725,125 @@ bool encosta(const TopoDS_Face& f, const TopoDS_Shape& alvo, double tol) {
     return true;
 }
 
+// B589: une sem costurar. A borda da chapa e o caminho da dobra são duas aproximações da mesma curva; quando a
+// chapa é a seção de um loft elas se afastam mais que a malha fina aceita, e a aresta costurada com essa folga
+// tessela errado. Aqui as faces planas da chapa são refeitas com as próprias arestas da aba no lugar da borda
+// antiga: as duas peças passam a dividir a mesma aresta e não sobra folga. `a_sai` e `b_liga` são as faces que
+// somem. `img_a` recebe a face que ficou no lugar de cada face da chapa. Devolve nulo quando não se aplica (borda
+// trocada só em parte, face que não é plana, laço da aba aberto ou fora do plano, mais de `tol` entre as bordas).
+TopoDS_Shape refaz_borda(const TopTools_IndexedMapOfShape& am, const std::vector<bool>& a_sai, const TopTools_IndexedMapOfShape& bm, const std::vector<bool>& b_liga, double tol, std::vector<TopoDS_Shape>& img_a) {
+    // arestas livres da aba: uma vez só nas faces que ficam (a emenda de uma face periódica aparece duas)
+    TopTools_IndexedMapOfShape arestas;
+    std::vector<int> vezes(1, 0);
+    for (int i = 1; i <= bm.Extent(); ++i) {
+        if (b_liga[i]) continue;
+        for (TopExp_Explorer e(bm(i), TopAbs_EDGE); e.More(); e.Next()) {
+            if (BRep_Tool::Degenerated(TopoDS::Edge(e.Current()))) continue;
+            const int k = arestas.Add(e.Current());
+            if (k >= static_cast<int>(vezes.size())) vezes.resize(k + 1, 0);
+            ++vezes[k];
+        }
+    }
+    Handle(TopTools_HSequenceOfShape) livres = new TopTools_HSequenceOfShape, lacos;
+    for (int k = 1; k <= arestas.Extent(); ++k)
+        if (vezes[k] == 1) livres->Append(arestas(k));
+    if (livres->IsEmpty()) return TopoDS_Shape();
+    ShapeAnalysis_FreeBounds::ConnectEdgesToWires(livres, 1e-6, Standard_True, lacos);
+    if (lacos.IsNull()) return TopoDS_Shape();
+    // maior distância do laço ao plano, em 33 pontos por aresta
+    auto fora_do_plano = [](const TopoDS_Shape& laco, const gp_Pln& pl) {
+        double pior = 0;
+        for (TopExp_Explorer e(laco, TopAbs_EDGE); e.More(); e.Next()) {
+            BRepAdaptor_Curve c(TopoDS::Edge(e.Current()));
+            for (int j = 0; j <= 32; ++j) pior = std::max(pior, pl.Distance(c.Value(c.FirstParameter() + (c.LastParameter() - c.FirstParameter()) * j / 32)));
+        }
+        return pior;
+    };
+    TopTools_IndexedMapOfShape da_lateral;
+    for (int i = 1; i <= am.Extent(); ++i)
+        if (a_sai[i]) TopExp::MapShapes(am(i), TopAbs_EDGE, da_lateral);
+    BRep_Builder bb;
+    TopoDS_Shell casco;
+    bb.MakeShell(casco);
+    int trocados = 0;
+    for (int i = 1; i <= am.Extent(); ++i) {
+        if (a_sai[i]) continue;
+        const TopoDS_Face f = TopoDS::Face(am(i));
+        TopoDS_Wire antigo;
+        std::vector<TopoDS_Wire> ficam;
+        for (TopExp_Explorer w(f, TopAbs_WIRE); w.More(); w.Next()) {
+            int dentro = 0, total = 0;
+            for (TopExp_Explorer e(w.Current(), TopAbs_EDGE); e.More(); e.Next(), ++total)
+                if (da_lateral.Contains(e.Current())) ++dentro;
+            if (dentro == 0) {
+                ficam.push_back(TopoDS::Wire(w.Current()));
+            } else if (dentro == total && antigo.IsNull()) {
+                antigo = TopoDS::Wire(w.Current());
+            } else {
+                return TopoDS_Shape();
+            }
+        }
+        if (antigo.IsNull()) {
+            img_a[i] = f;
+            bb.Add(casco, f);
+            continue;
+        }
+        BRepAdaptor_Surface su(f);
+        if (su.GetType() != GeomAbs_Plane) return TopoDS_Shape();
+        const gp_Pln pl = su.Plane();
+        TopoDS_Wire novo;
+        double folga = 0;
+        for (int k = 1; k <= lacos->Length(); ++k) {
+            const TopoDS_Wire w = TopoDS::Wire(lacos->Value(k));
+            const double d = fora_do_plano(w, pl);
+            if (d > std::min(tol, 0.02) || !BRep_Tool::IsClosed(w)) continue;
+            if (!novo.IsNull()) return TopoDS_Shape();
+            novo = w;
+            folga = d;
+        }
+        if (novo.IsNull()) return TopoDS_Shape();
+        for (TopExp_Explorer e(novo, TopAbs_EDGE); e.More(); e.Next()) {
+            const TopoDS_Edge ed = TopoDS::Edge(e.Current());
+            BRepAdaptor_Curve c(ed);
+            for (int j = 0; j < 8; ++j) {
+                BRepExtrema_DistShapeShape d(BRepBuilderAPI_MakeVertex(c.Value(c.FirstParameter() + (c.LastParameter() - c.FirstParameter()) * (j + 0.5) / 8)).Vertex(), antigo);
+                if (!d.IsDone() || d.Value() > tol) return TopoDS_Shape();
+            }
+            // a varredura deixa a aresta a menos de 1 µm do plano; a tolerância dela cobre o que sobrar
+            const double te = std::max(BRep_Tool::Tolerance(ed), folga * 1.5 + 1e-7);
+            bb.UpdateEdge(ed, te);
+            for (TopExp_Explorer v(ed, TopAbs_VERTEX); v.More(); v.Next())
+                bb.UpdateVertex(TopoDS::Vertex(v.Current()), std::max(BRep_Tool::Tolerance(TopoDS::Vertex(v.Current())), te));
+        }
+        const bool por_fora = antigo.IsSame(BRepTools::OuterWire(f));
+        BRepBuilderAPI_MakeFace mf(pl, por_fora ? novo : BRepTools::OuterWire(f), Standard_True);
+        if (!mf.IsDone()) return TopoDS_Shape();
+        if (!por_fora) mf.Add(novo);
+        for (const TopoDS_Wire& w : ficam)
+            if (!w.IsSame(BRepTools::OuterWire(f))) mf.Add(w);
+        ShapeFix_Face sf(mf.Face());
+        sf.FixOrientation();
+        img_a[i] = sf.Face();
+        bb.Add(casco, sf.Face());
+        ++trocados;
+    }
+    // as duas faces da chapa (a de cima e a de baixo) trocam a borda
+    if (trocados != 2) return TopoDS_Shape();
+    for (int i = 1; i <= bm.Extent(); ++i)
+        if (!b_liga[i]) bb.Add(casco, bm(i));
+    ShapeFix_Shell fs;
+    fs.FixFaceOrientation(casco);
+    TopoDS_Shell sh = fs.Shell();
+    if (sh.IsNull()) sh = casco;
+    if (!BRep_Tool::IsClosed(sh)) return TopoDS_Shape();
+    sh.Closed(Standard_True);
+    BRepBuilderAPI_MakeSolid ms(sh);
+    if (!ms.IsDone()) return TopoDS_Shape();
+    TopoDS_Solid s = ms.Solid();
+    if (!BRepLib::OrientClosedSolid(s) || !BRepCheck_Analyzer(s).IsValid()) return TopoDS_Shape();
+    return s;
+}
+
 }  // namespace
 
 // B579: uniao por costura de uma aba que contorna a chapa inteira (perfil fechado). `a` e a chapa, `b` a aba
@@ -733,12 +853,15 @@ bool encosta(const TopoDS_Face& f, const TopoDS_Shape& alvo, double tol) {
 // dobra). Nao ha intersecao de superficie com superficie: a booleana geral gasta minutos quando a lateral da
 // chapa e uma B-spline longa (nervura de aerofolio) e a dobra encosta nela quase tangente. As arestas costuradas
 // ficam com a tolerancia da folga entre a borda da chapa e o caminho da varredura (ate `tol`).
+// Com `refaz` (B589) a chapa é refeita com as arestas da aba (`refaz_borda`), sem costura nenhuma.
 // `tags`/`out`/`out_b` seguem o contrato de `boolean_t`.
-std::unique_ptr<Shape> costura_t(const Shape& a, const Shape& b, double tol, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out, rust::Vec<int32_t>& out_b) {
+std::unique_ptr<Shape> costura_t(const Shape& a, const Shape& b, double tol, bool refaz, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out, rust::Vec<int32_t>& out_b) {
     return guard("costura da aba", [&] {
         TopTools_IndexedMapOfShape am, bm;
         TopExp::MapShapes(a.s, TopAbs_FACE, am);
-        TopExp::MapShapes(b.s, TopAbs_FACE, bm);
+        // `refaz_borda` ajusta a tolerância das arestas da aba: trabalha numa cópia (mesma ordem de faces)
+        const TopoDS_Shape aba = refaz ? BRepBuilderAPI_Copy(b.s).Shape() : b.s;
+        TopExp::MapShapes(aba, TopAbs_FACE, bm);
         // faces de `b` que encostam na chapa
         std::vector<bool> b_liga(bm.Extent() + 1, false);
         TopoDS_Compound ligacao;
@@ -755,8 +878,29 @@ std::unique_ptr<Shape> costura_t(const Shape& a, const Shape& b, double tol, rus
         if (n_liga == 0) throw std::runtime_error("a aba não encosta na chapa");
         BRepBuilderAPI_Sewing sw(tol, Standard_True, Standard_True, Standard_True, Standard_False);
         std::vector<int> a_usadas, b_usadas;
+        std::vector<bool> a_sai(am.Extent() + 1, false);
+        for (int i = 1; i <= am.Extent(); ++i) a_sai[i] = encosta(TopoDS::Face(am(i)), ligacao, tol);
+        if (refaz) {
+            std::vector<TopoDS_Shape> img_a(am.Extent() + 1);
+            const TopoDS_Shape r = refaz_borda(am, a_sai, bm, b_liga, tol, img_a);
+            if (r.IsNull()) throw std::runtime_error("a borda da chapa não pôde ser refeita com as arestas da aba");
+            TopTools_IndexedMapOfShape rm;
+            TopExp::MapShapes(r, TopAbs_FACE, rm);
+            std::vector<int> t1(rm.Extent(), -1), t2(rm.Extent(), -1);
+            for (int i = 1; i <= am.Extent(); ++i) {
+                const int k = img_a[i].IsNull() ? 0 : rm.FindIndex(img_a[i]);
+                if (k > 0) t1[k - 1] = i - 1 < static_cast<int>(tags.size()) ? tags[i - 1] : -1;
+            }
+            for (int i = 1; i <= bm.Extent(); ++i) {
+                const int k = b_liga[i] ? 0 : rm.FindIndex(bm(i));
+                if (k > 0) t2[k - 1] = i - 1;
+            }
+            fill(out, t1);
+            fill(out_b, t2);
+            return wrap(r);
+        }
         for (int i = 1; i <= am.Extent(); ++i) {
-            if (encosta(TopoDS::Face(am(i)), ligacao, tol)) continue;
+            if (a_sai[i]) continue;
             sw.Add(am(i));
             a_usadas.push_back(i);
         }

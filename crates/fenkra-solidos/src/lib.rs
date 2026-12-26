@@ -5051,10 +5051,17 @@ impl Ctx<'_> {
                         }
                         chapa_fechada::volume_estavel(s).is_some_and(|v| v > base_vol + 0.8 * tv && v < base_vol + 1.2 * tv)
                     };
-                    match self.apply_aceita_x(f.target, t, BoolOp::Add, f.id, None, Some(&aceita), Some(tol)) {
-                        Ok(None) => feito = true,
-                        Ok(Some(s)) => ultimo = format!("a costura da aba com a chapa saiu inválida ou incompleta (volume {:.1}, chapa {:.1}, aba {:.1})", vol(&s), base_vol, tv),
-                        Err(e) => ultimo = e,
+                    // B589: primeiro com a chapa refeita sobre as arestas da aba (a mesma aresta nas duas, sem folga); a
+                    // costura com folga fica para quando isso não se aplica (borda trocada só em parte)
+                    for refaz in [true, false] {
+                        match self.apply_aceita_x(f.target, t.clone(), BoolOp::Add, f.id, None, Some(&aceita), Some((tol, refaz))) {
+                            Ok(None) => {
+                                feito = true;
+                                break;
+                            }
+                            Ok(Some(s)) => ultimo = format!("a costura da aba com a chapa saiu inválida ou incompleta (volume {:.1}, chapa {:.1}, aba {:.1})", vol(&s), base_vol, tv),
+                            Err(e) => ultimo = e,
+                        }
                     }
                 }
                 Err(e) => ultimo = e.0,
@@ -5346,9 +5353,10 @@ impl Ctx<'_> {
     }
 
     /// `apply_aceita` com a união por costura (B579): `costura = Some(tol)` une a ferramenta (só soma) à chapa
-    /// pela costura das arestas livres, sem booleana geral; `tol` é a folga máxima entre as bordas.
+    /// pela costura das arestas livres, sem booleana geral; `tol` é a folga máxima entre as bordas. O segundo valor
+    /// (B589) refaz a borda da chapa com as arestas da aba, em vez de costurar as duas com folga.
     #[allow(clippy::too_many_arguments)]
-    fn apply_aceita_x(&mut self, target: Id, tool: Shape, op: BoolOp, fid: Id, tool_roles: Option<Vec<i32>>, aceita: Option<&dyn Fn(&Shape) -> bool>, costura: Option<f64>) -> Result<Option<Shape>, String> {
+    fn apply_aceita_x(&mut self, target: Id, tool: Shape, op: BoolOp, fid: Id, tool_roles: Option<Vec<i32>>, aceita: Option<&dyn Fn(&Shape) -> bool>, costura: Option<(f64, bool)>) -> Result<Option<Shape>, String> {
         // a ferramenta levada entre o dobrado e o planificado perde a correspondência com os papéis
         let mismatch = self.sheet_mismatch(fid);
         let (tool, tool_roles) = match mismatch {
@@ -5377,7 +5385,7 @@ impl Ctx<'_> {
                     BoolOp::Intersect => Bool::Common,
                 };
                 let junta = match costura.filter(|_| op == BoolOp::Add) {
-                    Some(tol) => b.costura_tagged_src(&tool, tol, &tags_for(owners)),
+                    Some((tol, refaz)) => b.costura_tagged_src(&tool, tol, refaz, &tags_for(owners)),
                     None => b.boolean_tagged_src(&tool, kop, &tags_for(owners)),
                 };
                 let (s, out, src) = match junta {
