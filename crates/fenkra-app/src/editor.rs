@@ -1120,7 +1120,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
             let mut kind = doc.features[idx].kind.clone();
             // o quadro de entradas só aparece enquanto pede algo: campo por preencher ou corpo por escolher
             if session.map(|s| s.0) == Some(id) && crate::entradas::pede_atencao(&kind) {
-                crate::entradas::faixa(ui, id, &kind);
+                crate::entradas::faixa(ui, id, &kind, false);
             }
             tabs_begin_comando(ui, kind.type_name());
             crate::campo_unico::publicar(ui.ctx(), &seed);
@@ -1258,7 +1258,10 @@ pub fn barra_fixa(app: &mut App, ui: &mut egui::Ui) {
         _ => return,
     };
     let mut acao = None;
-    command_bar(ui, editando, crate::continuar::pode(app), &mut acao);
+    let caixas = aberto.map(|id| crate::campos::caixas(ui.ctx(), id.0)).unwrap_or_default();
+    let (motivo, agora) = app.andamento_do_comando(&caixas);
+    command_bar(ui, editando, crate::continuar::pode(app), motivo.as_deref(), &mut acao);
+    crate::fluxo_cmd::linha(ui, &agora);
     aplicar_acao(app, acao, sel);
 }
 
@@ -1283,9 +1286,9 @@ fn aplicar_acao(app: &mut App, sess_act: Option<u8>, sel: Sel) {
 }
 
 /// Barra do comando aberto: Concluir (Enter), Cancelar (Esc, só em edição) e Excluir.
-fn command_bar(ui: &mut egui::Ui, editing: bool, continuar: bool, act: &mut Option<u8>) {
+fn command_bar(ui: &mut egui::Ui, editing: bool, continuar: bool, motivo: Option<&str>, act: &mut Option<u8>) {
     use crate::barra_comando::Acao;
-    *act = crate::barra_comando::desenhar(ui, editing, continuar).map(|a| match a {
+    *act = crate::barra_comando::desenhar(ui, editing, continuar, motivo).map(|a| match a {
         Acao::Concluir => 0,
         Acao::Cancelar => 1,
         Acao::Excluir => 3,

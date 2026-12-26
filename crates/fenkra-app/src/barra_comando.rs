@@ -42,7 +42,14 @@ pub(crate) fn discreto(ui: &mut egui::Ui, texto: String, largura: f32) -> egui::
     ui.add(egui::Button::new(texto).fill(Color32::TRANSPARENT).stroke(s).min_size(egui::vec2(largura, 28.)))
 }
 
-pub fn desenhar(ui: &mut egui::Ui, cancela: bool, continua: bool) -> Option<Acao> {
+/// O Concluir de todo comando: desligado enquanto há `motivo`, que aparece na dica (ADR 0158).
+pub fn concluir(ui: &mut egui::Ui, motivo: Option<&str>, dica: &str) -> bool {
+    let r = ui.add_enabled_ui(motivo.is_none(), |ui| botao_principal(ui, tr("✔ Concluir").to_string(), 100.)).inner;
+    r.on_hover_text(dica).on_disabled_hover_text(motivo.unwrap_or_default()).clicked()
+}
+
+/// `motivo` = por que ainda não dá para concluir.
+pub fn desenhar(ui: &mut egui::Ui, cancela: bool, continua: bool, motivo: Option<&str>) -> Option<Acao> {
     let mut acao = None;
     egui::Frame::NONE.fill(ui.visuals().faint_bg_color).inner_margin(6.).corner_radius(ui.visuals().widgets.noninteractive.corner_radius).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -56,7 +63,7 @@ pub fn desenhar(ui: &mut egui::Ui, cancela: bool, continua: bool) -> Option<Acao
             });
         };
         ui.horizontal(|ui| {
-            if botao_principal(ui, tr("✔ Concluir").to_string(), 100.).on_hover_text(tr("Enter")).clicked() {
+            if concluir(ui, motivo, tr("Enter")) {
                 acao = Some(Acao::Concluir);
             }
             if cancela && discreto(ui, tr("✖ Cancelar").to_string(), 88.).on_hover_text(tr("Esc")).clicked() {
@@ -70,8 +77,12 @@ pub fn desenhar(ui: &mut egui::Ui, cancela: bool, continua: bool) -> Option<Acao
             ui.horizontal(|ui| excluir(ui, &mut acao));
         }
         // B20: repete o comando com os mesmos valores para a próxima escolha
-        if continua && discreto(ui, tr("↻ Aplicar e continuar").to_string(), 90.).on_hover_text(tr("Conclui este comando e abre outro igual, com os mesmos valores, para a próxima escolha.  Ctrl+Enter")).clicked() {
-            acao = Some(Acao::Continuar);
+        if continua {
+            let r = ui.add_enabled_ui(motivo.is_none(), |ui| discreto(ui, tr("↻ Aplicar e continuar").to_string(), 90.)).inner;
+            let r = r.on_hover_text(tr("Conclui este comando e abre outro igual, com os mesmos valores, para a próxima escolha.  Ctrl+Enter"));
+            if r.on_disabled_hover_text(motivo.unwrap_or_default()).clicked() {
+                acao = Some(Acao::Continuar);
+            }
         }
     });
     acao

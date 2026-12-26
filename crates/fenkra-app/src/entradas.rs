@@ -64,6 +64,14 @@ impl Espera {
             _ => crate::theme::st_ok(),
         }
     }
+
+    /// Cor da caixa ativa no painel (ADR 0158): a do papel, menos a de aviso, que é só para aviso.
+    pub fn cor_da_caixa(self, v: &egui::Visuals) -> Color32 {
+        match self {
+            Espera::Face | Espera::Aresta => crate::theme::accent(v),
+            e => e.cor(),
+        }
+    }
 }
 
 /// O campo que o próximo clique no 3D preenche, ou `None` quando o comando tem tudo o que precisa.
@@ -201,13 +209,19 @@ pub fn pede_atencao(k: &FeatureKind) -> bool {
 }
 
 /// Faixa no topo do painel do comando aberto: campo ativo destacado, contador e legenda de cores.
-pub fn faixa(ui: &mut egui::Ui, id: Id, k: &FeatureKind) {
+/// Sem `cabeca` (no painel do comando) sai só o que a linha do `fluxo_cmd` não diz: cores e papéis.
+pub fn faixa(ui: &mut egui::Ui, id: Id, k: &FeatureKind, cabeca: bool) {
     let ativo = campo_ativo(k);
     let acc = crate::theme::accent(ui.visuals());
-    let cor = ativo.map(|e| e.cor()).unwrap_or_else(crate::theme::st_ok);
+    if !cabeca && legenda(k, acc).is_empty() && !escolhe_corpos(k) && !espera_plano_neutro(k) {
+        ui.ctx().data_mut(|d| d.remove_temp::<bool>(chave_plano(id)));
+        return;
+    }
+    let cor = ativo.map(|e| e.cor_da_caixa(ui.visuals())).unwrap_or_else(crate::theme::st_ok);
     egui::Frame::NONE.fill(cor.gamma_multiply(0.14)).stroke(egui::Stroke::new(1.5, cor)).corner_radius(6.).inner_margin(8.).show(ui, |ui| {
         ui.set_width(ui.available_width());
         match ativo {
+            _ if !cabeca => {}
             Some(e) => {
                 ui.horizontal_wrapped(|ui| {
                     ui.label(RichText::new(format!("⊙ {}: {}", crate::i18n::tr("Campo ativo"), crate::i18n::tr(e.rotulo()))).strong().color(cor));
@@ -221,7 +235,7 @@ pub fn faixa(ui: &mut egui::Ui, id: Id, k: &FeatureKind) {
                 }
             }
         }
-        if let Some((e, n)) = contagem(k) {
+        if let Some((e, n)) = contagem(k).filter(|_| cabeca) {
             ui.label(RichText::new(format!("{}: {n}", crate::i18n::tr(if e == Espera::Aresta { "Arestas escolhidas" } else { "Faces escolhidas" }))).small());
         }
         let leg = legenda(k, acc);

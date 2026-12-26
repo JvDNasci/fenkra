@@ -34,15 +34,13 @@ impl App {
     }
 
     fn confirmar(&mut self, depois: Depois) {
-        let Some((id, novo)) = self.session.as_ref().filter(|s| s.confirmando.is_none()).map(|s| (s.id, s.is_new)) else { return };
-        // membro sem nenhuma linha é descartado sem calcular (B79)
-        if novo && crate::st_ui::membro_sem_linhas(&self.open.doc, id) {
-            self.fechar_confirmado(depois);
-            return;
-        }
+        let Some(id) = self.session.as_ref().filter(|s| s.confirmando.is_none()).map(|s| s.id) else { return };
         let em_dia = !self.calculando() && !self.needs_recompute();
         if em_dia && self.falha_do_comando(id).is_some() {
             self.avisar_falha();
+            return;
+        }
+        if em_dia && self.avisar_falta() {
             return;
         }
         if em_dia && (!self.tem_previa_leve(id) || self.leve_da_sessao().is_none()) {
@@ -78,7 +76,7 @@ impl App {
             }
             self.scene_dirty = true;
             self.avisar_falha();
-        } else {
+        } else if !self.avisar_falta() {
             self.fechar_confirmado(depois);
         }
     }
@@ -93,6 +91,30 @@ impl App {
 
     fn avisar_falha(&mut self) {
         self.toast(tr("O comando não fechou. Veja a mensagem no painel."), true);
+    }
+
+    /// ADR 0158: com uma entrada por escolher o comando não fecha; a mensagem diz qual é.
+    fn avisar_falta(&mut self) -> bool {
+        let (Some(m), _) = self.andamento_do_comando(&[]) else { return false };
+        self.toast(m, true);
+        true
+    }
+
+    /// O motivo que mantém o Concluir desligado e a linha do que fazer agora. `caixas` são as do painel.
+    pub fn andamento_do_comando(&self, caixas: &[crate::fluxo_cmd::CaixaVista]) -> (Option<String>, String) {
+        let Some(id) = self.session.as_ref().map(|s| s.id) else { return (None, String::new()) };
+        let em_dia = !self.calculando() && !self.needs_recompute();
+        let spec = crate::contrato::spec_do(&self.open.doc, id);
+        let falha = self.falha_do_comando(id).filter(|_| em_dia);
+        let valeu = em_dia && matches!(self.status_of(id), Some(Status::Ok | Status::Warning(_)));
+        let s = crate::fluxo_cmd::Situacao { spec: spec.as_ref(), caixas, valeu, falha: falha.as_deref() };
+        (crate::fluxo_cmd::impedimento(&s), crate::fluxo_cmd::agora(&s))
+    }
+
+    /// A mesma linha na faixa da vista, para quem olha a peça e não o painel.
+    pub(super) fn linha_do_comando(&self, ctx: &egui::Context) -> String {
+        let caixas = self.session.as_ref().map(|s| crate::campos::caixas(ctx, s.id.0)).unwrap_or_default();
+        self.andamento_do_comando(&caixas).1
     }
 
     /// Desiste de esperar e volta à edição, com o painel e os valores como estavam.

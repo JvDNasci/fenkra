@@ -303,10 +303,15 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let cfg = Painel { nome: PAINEL.into(), titulo: tr("Espelhar componente").to_string(), padrao: paineis::ao_lado_da_arvore(area), largura: 300., redimensiona: false };
     let posicao = app.settings.painel(PAINEL, Encaixe::Esquerda);
     let (mut ok, mut nao, mut mudou) = (false, false, false);
-    let pronto = e.pronto();
+    let motivo = match (e.fonte.is_some(), e.plano.is_some()) {
+        _ if e.pronto() => None,
+        (false, _) => Some("Falta escolher a peça."),
+        (_, false) => Some("Falta escolher o plano."),
+        _ => Some("Faltam escolhas, ou a prévia não coube. Veja as caixas abaixo."),
+    };
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
         ui.horizontal(|ui| {
-            ok = ui.add_enabled_ui(pronto, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Concluir").to_string(), 100.)).inner.clicked();
+            ok = crate::barra_comando::concluir(ui, motivo.map(tr), tr("Enter"));
             nao = crate::barra_comando::discreto(ui, tr("✖ Cancelar").to_string(), 88.).clicked();
         });
         ui.separator();

@@ -3034,7 +3034,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let mut bar: Option<u8> = None;
     if let (Some(s), Some((icon, kind, name, chip))) = (sel, item_info(st, sel)) {
         // barra do comando, como nos outros módulos
-        bar = crate::barra_comando::desenhar(ui, true, false).map(|a| match a {
+        bar = crate::barra_comando::desenhar(ui, true, false, None).map(|a| match a {
             crate::barra_comando::Acao::Cancelar => 1,
             crate::barra_comando::Acao::Excluir => 2,
             _ => 0,

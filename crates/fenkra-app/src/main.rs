@@ -81,6 +81,7 @@ mod ajuste_ui;
 mod textos_ajustes;
 mod faixa_instrucao;
 mod barra_comando;
+mod fluxo_cmd;
 mod confirmar_perto;
 mod analise_janela;
 mod textos_analise;

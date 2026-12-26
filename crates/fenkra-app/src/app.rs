@@ -4486,7 +4486,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                             let nomes: Vec<String> = d.params.iter().map(|p| p.name.clone()).chain(d.references.iter().map(|r| r.name.clone())).collect();
                             editor::bloco_comum(ui, &mut d.features[i], &nomes, status.as_ref(), doc_ro);
                             if *em_sessao {
-                                crate::entradas::faixa(ui, id, &d.features[i].kind);
+                                crate::entradas::faixa(ui, id, &d.features[i].kind, true);
                             }
                             editor::section(ui, "Propriedades gráficas");
                         }
@@ -7655,15 +7655,19 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// arestas, a casca e afins de faces.
     fn propor_instrucao(&self, ui: &egui::Ui) {
         let Some(id) = self.session.as_ref().map(|x| x.id) else { return };
-        let Some(k) = self.open.doc.feature(id).map(|f| &f.kind) else { return };
         let ctx = ui.ctx();
+        let Some(k) = self.open.doc.feature(id).map(|f| &f.kind) else {
+            // ponto, linha, plano e superfície: a mesma linha do painel
+            crate::faixa_instrucao::propor(ctx, crate::faixa_instrucao::Prioridade::Instrucao, self.linha_do_comando(ctx), Some(crate::theme::accent(ui.visuals())));
+            return;
+        };
         let texto = match k {
             FeatureKind::Fillet(o) | FeatureKind::Chamfer(o) => match &o.edges {
                 EdgeSel::Edges(lista) => crate::faixa_instrucao::arestas(lista.len()),
-                _ => return,
+                _ => self.linha_do_comando(ctx),
             },
             k if crate::feat_ui::wants_faces(k) && !crate::entradas::clique_vai_para_plano(ctx, id, k) => crate::faixa_instrucao::faces(crate::feat_ui::face_marks(k).len()),
-            _ => return,
+            _ => self.linha_do_comando(ctx),
         };
         let cor = crate::theme::accent(ui.visuals());
         crate::faixa_instrucao::propor(ctx, crate::faixa_instrucao::Prioridade::Instrucao, texto, Some(cor));

@@ -421,10 +421,15 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let posicao = app.settings.painel(PAINEL, Encaixe::Esquerda);
     let vars: crate::editor::Vars = st.asm.vars().into_iter().map(|(k, v)| (k, v)).collect();
     let (mut ok, mut nao, mut mudou) = (false, false, false);
-    let pronto = e.pronto();
+    let motivo = match &e.r.kind {
+        _ if e.pronto() => None,
+        _ if e.r.source == NENHUM => Some("Falta escolher a peça."),
+        PatternKind::Furos { .. } => Some("Falta escolher ao menos um furo."),
+        _ => Some("Falta escolher a direção ou o eixo."),
+    };
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
         ui.horizontal(|ui| {
-            ok = ui.add_enabled_ui(pronto, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Concluir").to_string(), 100.)).inner.clicked();
+            ok = crate::barra_comando::concluir(ui, motivo.map(tr), tr("Enter"));
             nao = crate::barra_comando::discreto(ui, tr("✖ Cancelar").to_string(), 88.).clicked();
         });
         ui.separator();
