@@ -9,6 +9,7 @@
 
 pub mod alcas;
 pub mod arranjo;
+pub mod arrumar;
 pub mod automatico;
 pub mod baloes;
 pub mod camadas;

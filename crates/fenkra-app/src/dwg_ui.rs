@@ -2278,11 +2278,24 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.label(RichText::new(format!("{} {}", p.lines.len(), tr("arestas projetadas"))).weak().small());
             ui.add_space(6.);
+            ui.horizontal(|ui| {
+                let chave = egui::Id::new("passo_das_cotas");
+                let mut passo: f64 = ui.data(|x| x.get_temp(chave)).unwrap_or(8.);
+                if ui.button(tr("Empilhar cotas")).on_hover_text(tr("Linhas de cota a passo fixo, a menor mais perto da peça")).clicked() {
+                    fenkra_desenho::arrumar::empilhar(&mut st.d, &mut st.models, id, passo);
+                }
+                ui.add(crate::ui_ext::dv(&mut passo).range(3.0..=40.0).suffix(" mm"));
+                ui.data_mut(|x| x.insert_temp(chave, passo));
+            });
             if ui.button(tr("🗑 Apagar vista (com as filhas e cotas)")).clicked() {
                 st.d.delete(id);
                 st.sel = None;
             }
             return;
+        }
+        let reta = st.d.dims.iter().any(|d| d.id == id && matches!(d.kind, fenkra_desenho::DimKind::Horizontal | fenkra_desenho::DimKind::Vertical));
+        if reta && ui.button(tr("Alinhar as outras com esta")).on_hover_text(tr("Leva as cotas do mesmo tipo desta vista para a mesma linha")).clicked() {
+            fenkra_desenho::arrumar::alinhar(&mut st.d, &mut st.models, id);
         }
         if let Some(dm) = st.d.dims.iter_mut().find(|d| d.id == id) {
             ui.heading(format!("{} — {}", tr("Cota"), tr(dm.kind.label())));
