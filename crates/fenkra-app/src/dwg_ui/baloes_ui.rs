@@ -72,7 +72,8 @@ pub fn candidatos(st: &mut DwgState) -> Result<CandidatosVista, &'static str> {
 fn ler_candidatos(st: &mut DwgState) -> Result<CandidatosVista, &'static str> {
     if let Some(v) = st.d.views.iter().find(|v| v.sheet == st.sheet && v.source.path.to_lowercase().ends_with(".fka")).cloned() {
         let full = st.models.full(&v.source.path);
-        let a = std::fs::read_to_string(&full).map_err(|e| e.to_string()).and_then(|t| fenkra_montagem::Assembly::from_json(&t)).map_err(|_| "Não consegui ler a montagem")?;
+        // nas posições em que a vista a mostra: na explosão a ponta vai para onde a peça está (B498)
+        let a = st.models.montagem_da_vista(&v.source).map_err(|_| "Não consegui ler a montagem")?;
         let p = st.models.proj(&st.d, v.id);
         let ax = p.axes.ok_or("A vista ainda não tem projeção")?;
         let dir = full.parent().map(|p| p.to_path_buf());

@@ -13,3 +13,8 @@ fenkra-kernel = { path = "../fenkra-kernel" }
 fenkra-solidos = { path = "../fenkra-solidos" }
 serde.workspace = true
 serde_json.workspace = true
+
+# prova do kart, segunda rodada: transmissão, juntas esféricas e movimento (validacao/kart2)
+[[example]]
+name = "kart2"
+path = "../../validacao/kart2/kart2.rs"

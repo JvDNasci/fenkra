@@ -64,7 +64,7 @@ ALGORITMO = re.compile(r"\b((?:BRepAlgoAPI|BRepOffsetAPI|BRepFilletAPI|BRepPrimA
 # método -> comando equivalente na linha de comando, quando a ligação não sai do formato aberto.
 # A associação é escrita à mão; o nome é conferido contra a lista COMANDOS do código.
 NA_CLI = {
-    "restringir": ["rest_coincidencia", "rest_contato", "rest_distancia", "rest_angulo", "rest_paralelo", "rest_perpendicular"],
+    "restringir": ["rest_coincidencia", "rest_contato", "rest_tangente", "rest_largura", "rest_distancia", "rest_angulo", "rest_paralelo", "rest_perpendicular"],
     "inserir_componente": ["asm_inserir"], "nova_montagem": ["asm_nova"], "bom": ["asm_lista"], "salvar_montagem": ["salvar"], "lista_de_corte": ["st_corte"],
     "inserir_da_biblioteca": ["asm_catalogo", "asm_fixadores"], "definir_chapa": ["sm_parametros"], "definir_parametro": ["parametro"], "criar_plano": ["plano_deslocado"],
     "verificar": ["verificar"], "medir": ["medir"], "exportar": ["salvar_exportar"],

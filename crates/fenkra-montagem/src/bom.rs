@@ -85,10 +85,32 @@ pub(crate) fn load_sub(p: &Path) -> Option<Assembly> {
     std::fs::read_to_string(p).ok().and_then(|t| Assembly::from_json(&t).ok())
 }
 
+/// Os nós na ordem que numera: a de criação ou, com `itens_pela_arvore`, a que se lê na árvore, em que
+/// os componentes de um grupo vêm logo abaixo dele.
+fn na_ordem(a: &Assembly) -> Vec<&crate::Node> {
+    if !a.itens_pela_arvore {
+        return a.nodes.iter().collect();
+    }
+    fn descer<'a>(a: &'a Assembly, pai: Option<fenkra_core::Id>, nivel: usize, out: &mut Vec<&'a crate::Node>) {
+        for n in a.nodes.iter().filter(|n| n.parent == pai) {
+            out.push(n);
+            if nivel < 32 {
+                descer(a, Some(n.id), nivel + 1, out);
+            }
+        }
+    }
+    let mut out = vec![];
+    descer(a, None, 0, &mut out);
+    // pai que sumiu: o componente continua na lista, no fim
+    let vistos: std::collections::HashSet<fenkra_core::Id> = out.iter().map(|n| n.id).collect();
+    out.extend(a.nodes.iter().filter(|n| !vistos.contains(&n.id)));
+    out
+}
+
 /// Componentes diretos: (arquivo, é subconjunto, quantidade, nome, configuração), na ordem da árvore.
 fn direct(a: &Assembly, dir: Option<&Path>) -> Vec<(PathBuf, bool, u32, String, String)> {
     let mut out: Vec<(PathBuf, bool, u32, String, String)> = vec![];
-    for n in a.nodes.iter().filter(|n| a.esqueleto != Some(n.id)) {
+    for n in na_ordem(a).into_iter().filter(|n| a.esqueleto != Some(n.id)) {
         let (p, sub) = match &n.kind {
             NodeKind::Part { path } => (path, false),
             NodeKind::SubAssembly { path } => (path, true),
@@ -124,6 +146,16 @@ pub(crate) fn flat(a: &Assembly, dir: Option<&Path>, mult: u32, depth: usize, ou
 }
 
 impl Assembly {
+    /// Chaves de todos os itens, na ordem em que recebem número: componentes diretos, depois as peças
+    /// dos subconjuntos.
+    fn chaves(&self, dir: Option<&Path>) -> Vec<String> {
+        let mut keys: Vec<String> = direct(self, dir).into_iter().map(|r| key_of(dir, &r.0, &r.4)).collect();
+        let mut f = vec![];
+        flat(self, dir, 1, 0, &mut f);
+        keys.extend(f.into_iter().map(|r| key_of(dir, &r.0, &r.3)));
+        keys
+    }
+
     /// Número fixo do item, se já tiver.
     pub fn item_of(&self, key: &str) -> Option<u32> {
         self.items.iter().find(|i| i.key == key).map(|i| i.no)
@@ -131,13 +163,12 @@ impl Assembly {
 
     /// Numera os componentes que ainda não têm número (diretos primeiro, depois as peças dos
     /// subconjuntos). Os já numerados mantêm o número; números de itens que saíram não voltam
-    /// a ser usados.
+    /// a ser usados. Pela ordem da árvore não há o que guardar: os números saem dela.
     pub fn assign_items(&mut self, dir: Option<&Path>) {
-        let mut keys: Vec<String> = direct(self, dir).into_iter().map(|r| key_of(dir, &r.0, &r.4)).collect();
-        let mut f = vec![];
-        flat(self, dir, 1, 0, &mut f);
-        keys.extend(f.into_iter().map(|r| key_of(dir, &r.0, &r.3)));
-        for k in keys {
+        if self.itens_pela_arvore {
+            return;
+        }
+        for k in self.chaves(dir) {
             if self.item_of(&k).is_none() {
                 let no = self.items.iter().map(|i| i.no).max().unwrap_or(0) + 1;
                 self.items.push(ItemNo { key: k, no });
@@ -146,8 +177,18 @@ impl Assembly {
     }
 }
 
-/// Número de cada chave: o guardado, ou (para quem ainda não tem) o próximo livre, na ordem.
-pub(crate) fn numbering(a: &Assembly, keys: &[String]) -> Vec<u32> {
+/// Número de cada chave: o guardado, ou (para quem ainda não tem) o próximo livre, na ordem. Pela
+/// árvore, a posição entre todos os itens: o mesmo número na lista de cima e na só de peças.
+pub(crate) fn numbering(a: &Assembly, dir: Option<&Path>, keys: &[String]) -> Vec<u32> {
+    if a.itens_pela_arvore {
+        let mut todas: Vec<String> = vec![];
+        for k in a.chaves(dir) {
+            if !todas.contains(&k) {
+                todas.push(k);
+            }
+        }
+        return keys.iter().map(|k| todas.iter().position(|t| t == k).map_or(0, |i| i as u32 + 1)).collect();
+    }
     let mut next = a.items.iter().map(|i| i.no).max().unwrap_or(0);
     let mut extra: Vec<(String, u32)> = vec![];
     keys.iter()
@@ -175,7 +216,7 @@ pub fn bom(a: &Assembly, dir: Option<&Path>, level: BomLevel) -> Vec<BomRow> {
         BomLevel::Topo => {
             let d = direct(a, dir);
             let keys: Vec<String> = d.iter().map(|r| key_of(dir, &r.0, &r.4)).collect();
-            let nos = numbering(a, &keys);
+            let nos = numbering(a, dir, &keys);
             let mut rows: Vec<BomRow> = d
                 .into_iter()
                 .zip(keys)
@@ -189,7 +230,7 @@ pub fn bom(a: &Assembly, dir: Option<&Path>, level: BomLevel) -> Vec<BomRow> {
             let mut f = vec![];
             flat(a, dir, 1, 0, &mut f);
             let keys: Vec<String> = f.iter().map(|r| key_of(dir, &r.0, &r.3)).collect();
-            let nos = numbering(a, &keys);
+            let nos = numbering(a, dir, &keys);
             let mut rows: Vec<BomRow> = f
                 .into_iter()
                 .zip(keys)
@@ -303,5 +344,35 @@ mod tests {
         a.assign_items(None);
         let r = bom(&a, None, BomLevel::Topo);
         assert_eq!(r.first().map(|x| (x.key.as_str(), x.item.as_str())), Some(("a.fkp", "1")));
+    }
+
+    /// B498: pela árvore, subir a peça "c" para o topo muda os números; voltar aos fixos os recupera.
+    #[test]
+    fn pela_ordem_da_arvore_reordenar_muda_os_numeros() {
+        let mut a = Assembly::new("m");
+        for p in ["a.fkp", "b.fkp", "c.fkp"] {
+            part(&mut a, p);
+        }
+        a.assign_items(None);
+        let lista = |a: &Assembly, l| bom(a, None, l).into_iter().map(|x| (x.key, x.item)).collect::<Vec<_>>();
+        let par = |v: [(&str, &str); 3]| v.map(|(k, i)| (k.to_string(), i.to_string())).to_vec();
+        let (id_a, id_c) = (a.nodes[0].id, a.nodes[2].id);
+        a.reorder(id_c, Some(id_a));
+        assert_eq!(lista(&a, BomLevel::Topo), par([("a.fkp", "1"), ("b.fkp", "2"), ("c.fkp", "3")]), "números fixos não mudam");
+        a.itens_pela_arvore = true;
+        let novo = par([("c.fkp", "1"), ("a.fkp", "2"), ("b.fkp", "3")]);
+        assert_eq!(lista(&a, BomLevel::Topo), novo);
+        assert_eq!(lista(&a, BomLevel::Pecas), novo, "o mesmo número nas duas listas");
+        // um grupo no alto leva a peça "b" para cima, embora ela seja a última da lista de nós
+        let g = a.add_component("g", NodeKind::Group, Default::default(), None);
+        a.reorder(g, Some(id_c));
+        if let Some(n) = a.nodes.iter_mut().find(|n| n.name == "b.fkp") {
+            n.parent = Some(g);
+        }
+        assert_eq!(lista(&a, BomLevel::Topo), par([("b.fkp", "1"), ("c.fkp", "2"), ("a.fkp", "3")]));
+        let b = Assembly::from_json(&a.to_json()).unwrap();
+        assert!(b.itens_pela_arvore);
+        a.itens_pela_arvore = false;
+        assert_eq!(lista(&a, BomLevel::Topo), par([("a.fkp", "1"), ("b.fkp", "2"), ("c.fkp", "3")]));
     }
 }

@@ -167,6 +167,26 @@ pub fn reancorar(a: &mut Assembly, mate: Id, lado_a: bool, nova: MateRef) -> Res
     Ok(())
 }
 
+/// Como [`reancorar`], para a segunda face de um lado da largura (B615).
+pub fn reancorar_segunda(a: &mut Assembly, mate: Id, lado_a: bool, nova: MateRef) -> Result<(), String> {
+    let m = a.mates.iter_mut().find(|m| m.id == mate).ok_or("restrição não encontrada")?;
+    let dono = if lado_a { m.a.comp } else { m.b.comp };
+    if nova.comp != dono {
+        return Err("escolha o elemento novo na mesma peça".into());
+    }
+    let mut k = m.kind.clone();
+    match &mut k {
+        MateKind::Width { a2, .. } if lado_a => *a2 = Segunda::de(&nova),
+        MateKind::Width { b2: Some(b2), .. } => *b2 = Segunda::de(&nova),
+        _ => return Err("esta restrição não tem segunda face".into()),
+    }
+    if !par_valido(&k, &m.a.geom, &m.b.geom) {
+        return Err("Largura: as duas faces de cada lado precisam ser paralelas".into());
+    }
+    m.kind = k;
+    Ok(())
+}
+
 /// Topologia de um corpo, lida da malha (mesma ordem de faces e arestas).
 fn topologia(m: &Mesh) -> Topology {
     Topology { faces: m.face_info.clone(), edge_mids: m.edge_mids.chunks_exact(3).map(|v| [v[0] as f64, v[1] as f64, v[2] as f64]).collect(), edge_faces: m.edge_faces.clone() }
@@ -587,9 +607,15 @@ impl<'a> Leitor<'a> {
                 _ => None,
             })
             .collect();
-        let usa_geometria = a.mates.iter().flat_map(|m| [&m.a, &m.b]).chain(a.joints.iter().flat_map(|j| j.fontes.iter().flatten())).any(|r| matches!(r.viva, Some(Viva::Geometria { .. })));
+        let usa_geometria = a.mates.iter().flat_map(|m| m.elementos()).chain(a.joints.iter().flat_map(|j| j.fontes.iter().flatten().copied())).chain(a.espelhados.iter().map(|e| e.plano)).any(|r| matches!(r.viva, Some(Viva::Geometria { .. })));
         let geometria = a.geometria.as_ref().filter(|_| usa_geometria).map(fenkra_solidos::recompute);
         Leitor { pecas, cache, geometria, encaixes: HashMap::new() }
+    }
+
+    /// Raio de hoje do elemento da tangente. `None`: não dá para ler, e vale o guardado.
+    fn raio_de(&mut self, r: &MateRef) -> Option<f64> {
+        let arq = self.pecas.get(&r.comp)?;
+        crate::tangencia::raio_na_peca(self.cache.get(arq, true).ok()?, r).map(|x| x.0)
     }
 
     /// Atualiza a referência. Devolve se a geometria mudou.
@@ -642,6 +668,24 @@ pub fn reler_montagem(a: &mut Assembly, cache: &mut PartCache, dir: Option<&Path
     for m in &mut a.mates {
         l.reler(&mut m.a);
         l.reler(&mut m.b);
+        let (a, b) = (m.a, m.b);
+        match &mut m.kind {
+            MateKind::Tangent { raios } => {
+                for (raio, r) in raios.iter_mut().zip([&a, &b]) {
+                    if *raio > 0. && !perdida(r) {
+                        *raio = l.raio_de(r).filter(|x| *x > 0.).unwrap_or(*raio);
+                    }
+                }
+            }
+            MateKind::Width { a2, b2 } => {
+                for (s, comp) in std::iter::once((a2, a.comp)).chain(b2.as_mut().map(|s| (s, b.comp))) {
+                    let mut r = s.em(comp);
+                    l.reler(&mut r);
+                    *s = Segunda::de(&r);
+                }
+            }
+            _ => {}
+        }
     }
     for j in &mut a.joints {
         let [fa, fb] = &mut j.fontes;

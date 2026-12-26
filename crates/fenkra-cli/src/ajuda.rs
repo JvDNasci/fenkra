@@ -44,7 +44,7 @@ pub const AJUDAS: &[Linha] = &[
     ("inserir_da_biblioteca", "Gera o fixador, grava o .fkp e, com montagem aberta, insere.", "familia, tamanho, comprimento, arquivo, id, origem, rotacao", r#"{"familia":"iso4762","tamanho":"M8","comprimento":30}"#, "restringir"),
     ("nova_montagem", "Começa uma montagem.", "nome", r#"{"nome":"conjunto"}"#, "inserir_componente"),
     ("inserir_componente", "Insere uma peça .fkp da pasta.", "arquivo, id, nome, origem, rotacao, fixo", r#"{"arquivo":"base.fkp"}"#, "restringir"),
-    ("restringir", "Restrição entre dois componentes.", "tipo, a, b, valor, invertida", r#"{"tipo":"coincidente","a":{"componente":"c1","plano":"XY"},"b":{"componente":"c2","plano":"XY"}}"#, "montagem"),
+    ("restringir", "Restrição entre dois componentes.", "tipo, a, b, a2, b2, valor, invertida", r#"{"tipo":"coincidente","a":{"componente":"c1","plano":"XY"},"b":{"componente":"c2","plano":"XY"}}"#, "montagem"),
     ("mover_componente", "Muda origem e rotação de um componente.", "componente, origem, rotacao", r#"{"componente":"c2","origem":[0,0,10]}"#, "montagem"),
     ("montagem", "Componentes, restrições e graus de liberdade.", "", "{}", "bom"),
     ("bom", "Lista de materiais da montagem.", "nivel", "{}", "detalhar"),

@@ -21,6 +21,8 @@ use std::path::PathBuf;
 /// Tipo de restrição pedido na barra (espera duas seleções).
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum MateCmd {
+    /// dois cliques e pronto: o tipo sai da geometria e a restrição entra sem confirmar (B497)
+    Rapida,
     Auto,
     Coincident,
     Contact,
@@ -30,6 +32,10 @@ pub enum MateCmd {
     Perpendicular,
     /// alinhamento instantâneo: posiciona e não guarda a restrição
     AlignOnce,
+    /// cilindro encostado num plano ou noutro cilindro (B615)
+    Tangent,
+    /// peça no meio de duas faces de outra (B615)
+    Width,
     Gear,
     Pulley,
     RackPinion,
@@ -38,6 +44,7 @@ pub enum MateCmd {
 impl MateCmd {
     pub fn label(self) -> &'static str {
         match self {
+            MateCmd::Rapida => "Restrição rápida",
             MateCmd::Auto => "Automática",
             MateCmd::Coincident => "Coincidência",
             MateCmd::Contact => "Contato",
@@ -46,6 +53,8 @@ impl MateCmd {
             MateCmd::Parallel => "Paralelismo",
             MateCmd::Perpendicular => "Perpendicularidade",
             MateCmd::AlignOnce => "Alinhar",
+            MateCmd::Tangent => "Tangente",
+            MateCmd::Width => "Largura",
             MateCmd::Gear => "Engrenagem",
             MateCmd::Pulley => "Polia (correia)",
             MateCmd::RackPinion => "Pinhão e cremalheira",
@@ -53,6 +62,7 @@ impl MateCmd {
     }
     pub fn icon(self) -> &'static str {
         match self {
+            MateCmd::Rapida => "⚡",
             MateCmd::Auto => "✨",
             MateCmd::Coincident => "◎",
             MateCmd::Contact => "⫴",
@@ -61,6 +71,8 @@ impl MateCmd {
             MateCmd::Parallel => "∥",
             MateCmd::Perpendicular => "⟂",
             MateCmd::AlignOnce => "⇥",
+            MateCmd::Tangent => "⌒",
+            MateCmd::Width => "⇹",
             MateCmd::Gear => "⚙",
             MateCmd::Pulley => "◎",
             MateCmd::RackPinion => "⛭",
@@ -71,13 +83,15 @@ impl MateCmd {
             MateCmd::Gear => MateKind::Gear { ratio: "-1".into(), belt: false, refs: [[0.; 3]; 4] },
             MateCmd::Pulley => MateKind::Gear { ratio: "1".into(), belt: true, refs: [[0.; 3]; 4] },
             MateCmd::RackPinion => MateKind::RackPinion { mm_per_rev: "31.4159".into(), refs: [[0.; 3]; 4] },
+            MateCmd::Tangent => MateKind::Tangent { raios: [0.; 2] },
+            MateCmd::Width => MateKind::largura(),
             MateCmd::Coincident => MateKind::Coincident { flip: false },
             MateCmd::Contact => MateKind::Contact,
             MateCmd::Distance => MateKind::Distance("0".into()),
             MateCmd::Angle => MateKind::Angle("90".into()),
             MateCmd::Parallel => MateKind::Parallel,
             MateCmd::Perpendicular => MateKind::Perpendicular,
-            MateCmd::Auto | MateCmd::AlignOnce => return None,
+            MateCmd::Auto | MateCmd::Rapida | MateCmd::AlignOnce => return None,
         })
     }
 }
@@ -93,6 +107,8 @@ pub enum AsmCtx {
     Select(Id),
     Delete(Id),
     SubFromSel,
+    /// restrição que tira um grau livre do componente (B498)
+    Grau(Id, u8),
 }
 
 /// Restrições que fazem sentido entre as duas geometrias.
@@ -100,8 +116,8 @@ fn quick_options(a: &Geom, b: &Geom) -> Vec<MateCmd> {
     use MateCmd::*;
     match (a, b) {
         (Geom::Plane { .. }, Geom::Plane { .. }) => vec![Contact, Coincident, Distance, Angle, Parallel, Perpendicular, AlignOnce],
-        (Geom::Axis { .. }, Geom::Axis { .. }) => vec![Coincident, Distance, Angle, Parallel, Perpendicular, Gear, Pulley, RackPinion, AlignOnce],
-        (Geom::Axis { .. }, Geom::Plane { .. }) | (Geom::Plane { .. }, Geom::Axis { .. }) => vec![Coincident, Distance, Parallel, Perpendicular, Angle],
+        (Geom::Axis { .. }, Geom::Axis { .. }) => vec![Coincident, Tangent, Distance, Angle, Parallel, Perpendicular, Gear, Pulley, RackPinion, AlignOnce],
+        (Geom::Axis { .. }, Geom::Plane { .. }) | (Geom::Plane { .. }, Geom::Axis { .. }) => vec![Coincident, Tangent, Distance, Parallel, Perpendicular, Angle],
         _ => vec![Coincident, Distance],
     }
 }
@@ -343,6 +359,12 @@ pub struct AsmState {
     pub pilhas_diag: fenkra_montagem::pilhas::Recalculo,
     /// comando Repetição aberto (B263)
     pub repeticao: Option<crate::asm_repeticao::Estado>,
+    /// comando Espelhar componente aberto (B615)
+    pub espelho: Option<crate::asm_espelho::Estado>,
+    /// comando Reusar padrão aberto (B497)
+    pub reuso: Option<crate::asm_reuso::Estado>,
+    /// restrições que esperam o Atualizar, com a atualização sob pedido ligada
+    pub pendentes: Vec<Id>,
     /// comando Inserir aberto, com a peça na mão (B262)
     pub inserir: Option<crate::asm_inserir::Estado>,
     /// janela do gerador de engrenagens (B28)
@@ -455,6 +477,9 @@ impl AsmState {
             catalogo: None,
             inserir: None,
             repeticao: None,
+            espelho: None,
+            reuso: None,
+            pendentes: vec![],
             fixadores: None,
             conjunto: None,
             fileira: None,
@@ -526,7 +551,7 @@ impl AsmState {
         }
         if !rel.pecas.is_empty() {
             fenkra_montagem::load::refresh_refs(&mut self.asm, &mut self.cache, dir.as_deref());
-            self.report = fenkra_montagem::solve::solve(&mut self.asm);
+            self.resolver();
         }
         let problemas: Vec<&String> = rel.erros.iter().chain(&rel.faltas).collect();
         if let Some(p) = problemas.first() {
@@ -674,11 +699,37 @@ impl AsmState {
         mudou
     }
 
+    /// Leva as peças ao lugar que as restrições pedem. Sob pedido (B497), só confere: nada anda e o
+    /// que falta cumprir vai para `pendentes`.
+    pub(crate) fn resolver(&mut self) {
+        if self.asm.sob_pedido {
+            (self.report, self.pendentes) = fenkra_montagem::solve::conferir(&mut self.asm);
+        } else {
+            self.report = fenkra_montagem::solve::solve(&mut self.asm);
+            self.pendentes.clear();
+        }
+    }
+
+    /// O botão Atualizar: resolve agora, mesmo com a atualização sob pedido ligada.
+    pub fn atualizar_agora(&mut self) -> links::RelatorioLinks {
+        let sob_pedido = std::mem::take(&mut self.asm.sob_pedido);
+        self.solve();
+        // também traz o que mudou no mestre, em qualquer nível
+        let rel = self.atualizar_links(Gatilho::Manual);
+        self.asm.sob_pedido = sob_pedido;
+        rel
+    }
+
+    /// Mover uma peça leva junto o que está preso a ela? Sob pedido, não: ela vai sozinha.
+    pub(crate) fn respeita(&self) -> bool {
+        self.respect && !self.asm.sob_pedido
+    }
+
     /// Resolve as restrições e marca a vista para recompor.
     pub fn solve(&mut self) {
         let dir = self.dir();
         fenkra_montagem::load::refresh_refs(&mut self.asm, &mut self.cache, dir.as_deref());
-        self.report = fenkra_montagem::solve::solve(&mut self.asm);
+        self.resolver();
         self.atualizar_links(Gatilho::Posicao);
         self.comp_dof = fenkra_montagem::solve::dof_per_comp(&self.asm);
         self.sub_rows.clear();
@@ -713,7 +764,7 @@ impl AsmState {
     fn resolver_de_novo(&mut self) {
         let dir = self.dir();
         fenkra_montagem::load::refresh_refs(&mut self.asm, &mut self.cache, dir.as_deref());
-        self.report = fenkra_montagem::solve::solve(&mut self.asm);
+        self.resolver();
         self.sub_rows.clear();
         self.dirty = true;
     }
@@ -871,7 +922,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
         _ => {
             let is_asm = matches!(
                 c,
-                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern
+                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
                     | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
             );
             let Some(st) = app.asm.as_mut() else {
@@ -914,6 +965,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                         Err(e) => app.toast(e, true),
                     }
                 }
+                Cmd::AsmMate(MateCmd::Rapida) => crate::asm_cmd::abrir_rapida(app),
                 Cmd::AsmMate(m) => crate::asm_cmd::abrir(app, crate::asm_cmd::tipo_da_restricao(m)),
                 Cmd::AsmFix => {
                     let Some(id) = st.sel else {
@@ -940,11 +992,18 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                     app.picks.clear();
                     st.solve();
                 }
+                Cmd::AsmDeferred => {
+                    st.push_undo();
+                    st.asm.sob_pedido = !st.asm.sob_pedido;
+                    // desligar resolve o que ficou esperando
+                    st.solve();
+                    let t = if st.asm.sob_pedido { "Atualização sob pedido ligada: as peças só andam no Atualizar" } else { "Atualização sob pedido desligada: as restrições valem na hora" };
+                    st.aviso = Some((tr(t).to_string(), false));
+                }
+                Cmd::AsmReuse => crate::asm_reuso::abrir(st),
                 Cmd::AsmSolve => {
                     st.push_undo();
-                    st.solve();
-                    // o botão Atualizar também traz o que mudou no mestre, em qualquer nível
-                    let rel = st.atualizar_links(Gatilho::Manual);
+                    let rel = st.atualizar_agora();
                     if let Some(aviso) = resumo_links(&rel) {
                         st.aviso = Some(aviso);
                     }
@@ -955,6 +1014,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                     st.dirty = true;
                 }
                 Cmd::AsmPattern => crate::asm_repeticao::abrir(st),
+                Cmd::AsmMirror => crate::asm_espelho::abrir(st),
                 Cmd::AsmJoint(k) => crate::asm_cmd::abrir(app, crate::asm_cmd::tipo_da_junta(k)),
                 Cmd::AsmAutoJoints => {
                     st.push_undo();
@@ -1130,7 +1190,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
 /// clique numa peça a seleciona na árvore.
 pub fn after_viewport(app: &mut App, ctx: &egui::Context) {
     after_view_quick(app);
-    if !crate::asm_inserir::apos_viewport(app) && !crate::biblioteca_ui::apos_viewport(app) && !crate::asm_fixadores::apos_viewport(app) && !crate::asm_conjunto::apos_viewport(app) && !crate::asm_fileira::apos_viewport(app) && !crate::asm_chaveta::apos_viewport(app) && !crate::asm_repeticao::apos_viewport(app) && !crate::transmissao_ui::apos_viewport(app) && !crate::asm_cmd::apos_viewport(app) && !crate::asm_manip::apos_viewport(app) {
+    if !crate::asm_inserir::apos_viewport(app) && !crate::biblioteca_ui::apos_viewport(app) && !crate::asm_fixadores::apos_viewport(app) && !crate::asm_conjunto::apos_viewport(app) && !crate::asm_fileira::apos_viewport(app) && !crate::asm_chaveta::apos_viewport(app) && !crate::asm_repeticao::apos_viewport(app) && !crate::asm_espelho::apos_viewport(app) && !crate::asm_reuso::apos_viewport(app) && !crate::transmissao_ui::apos_viewport(app) && !crate::asm_cmd::apos_viewport(app) && !crate::asm_manip::apos_viewport(app) {
         selecao_do_clique(app, ctx.input(|i| i.modifiers.alt));
     }
     // duplo clique numa peça: abre para editar
@@ -1896,6 +1956,10 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                         *act = Some((n.id, 5));
                         ui.close();
                     }
+                    if let Some(k) = crate::asm_graus::menu(ui, &st.asm, n.id) {
+                        *act = Some((n.id, k));
+                        ui.close();
+                    }
                     if ui.button(tr("⇄ Substituir…")).clicked() {
                         *act = Some((n.id, 6));
                         ui.close();
@@ -2093,11 +2157,14 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
     crate::asm_instrucoes::na_arvore(ui, st);
     // restrições
     ui.add_space(6.);
-    let _ = crate::tree_ui::grupo(ui, "arvore_restricoes", Some("rest_contato"), format!("{} ({})", tr("Restrições e juntas"), st.asm.mates.len() + st.asm.rigid.len() + st.asm.joints.len() + st.asm.couplings.len() + st.asm.patterns.len()), true).corpo(ui, |ui| {
+    let _ = crate::tree_ui::grupo(ui, "arvore_restricoes", Some("rest_contato"), format!("{} ({})", tr("Restrições e juntas"), st.asm.mates.len() + st.asm.rigid.len() + st.asm.joints.len() + st.asm.couplings.len() + st.asm.patterns.len() + st.asm.espelhados.len()), true).corpo(ui, |ui| {
+        if st.asm.sob_pedido {
+            crate::asm_reuso::aviso_sob_pedido(ui, st.pendentes.len(), &mut act);
+        }
         for m in &st.asm.mates {
             let failed = st.report.failed.contains(&m.id) || st.em_conflito(m.id);
-            let perdida = fenkra_montagem::releitura::perdida(&m.a) || fenkra_montagem::releitura::perdida(&m.b);
-            let txt = format!("{} {}  ({} ↔ {}){}{}", m.kind.icon(), m.name, st.asm.name_of(m.a.comp), st.asm.name_of(m.b.comp), if perdida { " ⚠" } else { "" }, if failed { " ✖" } else { "" });
+            let perdida = m.perdida();
+            let txt = format!("{} {}  ({} ↔ {}){}{}", m.kind.icon(), m.name, st.asm.name_of(m.a.comp), st.asm.name_of(m.b.comp), if perdida { " ⚠" } else { "" }, marca_de_estado(st, m.id, failed));
             let mut t = RichText::new(txt).small();
             if failed {
                 t = t.color(crate::theme::st_err());
@@ -2147,7 +2214,7 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
             };
             let limite = crate::asm_limites::tem_limite(j);
             let no_limite = st.report.no_limite.contains(&j.id);
-            let mut t = RichText::new(format!("⚙ {}  ({} ↔ {}){drive}{}{}", j.name, st.asm.name_of(j.a.comp), st.asm.name_of(j.b.comp), if limite { "  ⊢⊣" } else { "" }, if failed { " ✖" } else { "" })).small();
+            let mut t = RichText::new(format!("⚙ {}  ({} ↔ {}){drive}{}{}", j.name, st.asm.name_of(j.a.comp), st.asm.name_of(j.b.comp), if limite { "  ⊢⊣" } else { "" }, marca_de_estado(st, j.id, failed))).small();
             if failed {
                 t = t.color(crate::theme::st_err());
             } else if no_limite {
@@ -2209,6 +2276,11 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                     ui.close();
                 }
             });
+        }
+        for e in &st.asm.espelhados {
+            if crate::asm_espelho::linha_na_arvore(ui, st, e, &mut act, &mut new_sel) {
+                hover = Some(e.fonte);
+            }
         }
         for f in &st.asm.features {
             let names: Vec<String> = f.targets.iter().map(|c| st.asm.name_of(*c)).collect();
@@ -2305,6 +2377,17 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
+/// Fim da linha da restrição ou junta na árvore: conflito, ou à espera do Atualizar (B497).
+fn marca_de_estado(st: &AsmState, id: Id, falhou: bool) -> String {
+    if falhou {
+        " ✖".into()
+    } else if st.pendentes.contains(&id) {
+        format!("  · {}", tr("pendente"))
+    } else {
+        String::new()
+    }
+}
+
 /// Ações da árvore: 0 apagar, 1 ocultar, 2 editar peça, 3 editável, 4 visualização, 5 fixar,
 /// 6 substituir, 7 subir, 8 descer, 9 renomear, 10 isolar, 11 suprimir restrição.
 pub fn node_action(app: &mut App, id: Id, k: u8) {
@@ -2362,6 +2445,20 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
         }
         return;
     }
+    if let Some(m) = crate::asm_graus::restricao_da_acao(k) {
+        // o que estava escolhido no 3D não é desta peça: a restrição começa vazia
+        app.picks.clear();
+        crate::asm_cmd::abrir(app, crate::asm_cmd::tipo_da_restricao(m));
+        return;
+    }
+    if k == crate::asm_reuso::ACAO_ATUALIZAR {
+        command(app, Cmd::AsmSolve);
+        return;
+    }
+    if k == crate::asm_espelho::ACAO_EDITAR {
+        crate::asm_espelho::editar(st, id);
+        return;
+    }
     if k == 40 {
         // abrir não muda nada: o passo de desfazer é de quem edita
         let p = fenkra_montagem::pilhas::da_peca(&st.asm, id);
@@ -2378,7 +2475,7 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
         st.solve();
         return;
     }
-    if k == crate::asm_fileira::ACAO_APAGAR {
+    if k == crate::asm_fileira::ACAO_APAGAR || k == crate::asm_espelho::ACAO_APAGAR {
         st.asm.delete(id);
         st.solve();
         return;
@@ -2988,6 +3085,8 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let ultimo_pick = app.picks.last().copied();
     // elemento perdido a reancorar: (restrição, lado A)
     let mut reancorar: Option<(Id, bool)> = None;
+    // o mesmo, para a segunda face de um lado da largura
+    let mut reancorar_segunda: Option<(Id, bool)> = None;
     match sel.and_then(|s| st.asm.nodes.iter().position(|n| n.id == s)) {
         Some(i) => {
             let n = &mut st.asm.nodes[i];
@@ -3227,8 +3326,13 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                     if failed {
                         ui.label(RichText::new(tr("✖ não satisfeita: conflita com outras restrições ou é impossível")).color(crate::theme::st_err()));
                     }
-                    for (lado_a, r, nome) in [(true, &m.a, na.clone()), (false, &m.b, nb.clone())] {
-                        if !fenkra_montagem::releitura::perdida(r) {
+                    let mut lados = vec![(true, false, m.a, na.clone()), (false, false, m.b, nb.clone())];
+                    if let MateKind::Width { a2, b2 } = &m.kind {
+                        lados.push((true, true, a2.em(m.a.comp), na.clone()));
+                        lados.extend(b2.map(|s| (false, true, s.em(m.b.comp), nb.clone())));
+                    }
+                    for (lado_a, segunda, r, nome) in lados {
+                        if !fenkra_montagem::releitura::perdida(&r) {
                             continue;
                         }
                         ui.label(RichText::new(format!("⚠ {}: {nome}", tr("Referência perdida"))).color(crate::theme::st_warn())).on_hover_text(tr(DICA_PERDIDA));
@@ -3236,7 +3340,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                         let b = ui.add_enabled(pode, egui::Button::new(format!("⊙ {} {nome}", tr("Reancorar na seleção atual:"))));
                         let b = b.on_hover_text(tr("Clique no 3D a face ou aresta certa da mesma peça e use este botão: a restrição passa a usar ela."));
                         if b.clicked() {
-                            reancorar = Some((m.id, lado_a));
+                            *(if segunda { &mut reancorar_segunda } else { &mut reancorar }) = Some((m.id, lado_a));
                         }
                     }
                     // converter o tipo sem apagar o vínculo
@@ -3279,6 +3383,13 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                         MateKind::RackPinion { mm_per_rev, .. } => {
                             crate::editor::expr(ui, "mm por volta", mm_per_rev, &Default::default(), "mm");
                             ui.label(RichText::new(tr("π × diâmetro primitivo do pinhão")).weak().small());
+                        }
+                        MateKind::Tangent { raios } => {
+                            let r: Vec<String> = raios.iter().filter(|r| **r > 0.).map(|r| format!("{} mm", fmt(*r))).collect();
+                            ui.label(RichText::new(format!("{} {}", tr("Raio lido da peça:"), r.join(" · "))).weak().small()).on_hover_text(tr("Muda sozinho quando o cilindro muda na peça."));
+                        }
+                        MateKind::Width { .. } => {
+                            ui.label(RichText::new(tr("Fica no centro das duas faces, mesmo quando a largura muda.")).weak().small());
                         }
                         _ => {}
                     }
@@ -3366,9 +3477,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         }
     }
     }
-    if let (Some((id, lado_a)), Some(p)) = (reancorar, ultimo_pick) {
+    let pedido = reancorar.map(|(id, l)| (id, l, false)).or(reancorar_segunda.map(|(id, l)| (id, l, true)));
+    if let (Some((id, lado_a, segunda)), Some(p)) = (pedido, ultimo_pick) {
         // o passo de desfazer sai da comparação com `before`, no fim do painel
-        let feito = crate::asm_reancorar::aplicar(st, id, lado_a, p);
+        let feito = if segunda { crate::asm_reancorar::aplicar_segunda(st, id, lado_a, p) } else { crate::asm_reancorar::aplicar(st, id, lado_a, p) };
         match feito {
             Ok(()) => {
                 aviso_links = Some((tr("Restrição reancorada").to_string(), false));
@@ -3634,6 +3746,10 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
             out = Some(AsmCtx::Fix(c));
             ui.close();
         }
+        if let Some(k) = crate::asm_graus::menu(ui, &st.asm, c) {
+            out = Some(AsmCtx::Grau(c, k));
+            ui.close();
+        }
         if ui.button(tr("Ocultar   H")).clicked() {
             out = Some(AsmCtx::Hide(c));
             ui.close();
@@ -3667,6 +3783,7 @@ fn apply_ctx(app: &mut App, act: AsmCtx) {
         }
         AsmCtx::Fix(id) => node_action(app, id, 5),
         AsmCtx::Hide(id) => node_action(app, id, 1),
+        AsmCtx::Grau(id, k) => node_action(app, id, k),
         AsmCtx::Isolate(id) => node_action(app, id, 10),
         AsmCtx::Edit(id) => edit_part(app, id),
         AsmCtx::Delete(id) => node_action(app, id, 0),
@@ -4252,7 +4369,7 @@ fn after_view_quick(app: &mut App) {
 pub fn gizmo(app: &mut App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::render::Camera) {
     let Some(st) = app.asm.as_mut() else { return };
     // com a peça na mão o clique é da colocação; com o item da biblioteca armado também (B462)
-    if st.inserir.is_some() || st.repeticao.is_some() || st.catalogo.as_ref().is_some_and(|c| c.inserindo.is_some()) {
+    if st.inserir.is_some() || st.repeticao.is_some() || st.espelho.is_some() || st.reuso.is_some() || st.catalogo.as_ref().is_some_and(|c| c.inserindo.is_some()) {
         return;
     }
     eixos_da_serie(st, ui, rect, cam);
@@ -4312,6 +4429,7 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
     let rows = bom(&st.asm, dir.as_deref(), level);
     let mut open = true;
     let (mut fix, mut export) = (false, false);
+    let mut pela_arvore = st.asm.itens_pela_arvore;
     let mut custo = None;
     crate::paineis::encaixado_com(ctx, "lista_pecas", tr("▦ Lista de peças"), &mut open, 460., crate::paineis::Opcoes { coluna: true, ..Default::default() }, |ui| {
         if crate::app::done_bar(ui) {
@@ -4332,9 +4450,9 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
                 }
                 ui.end_row();
                 for (i, r) in rows.iter().enumerate() {
-                    let fixed = st.asm.item_of(&r.key).is_some() || r.depth > 0;
+                    let fixed = pela_arvore || st.asm.item_of(&r.key).is_some() || r.depth > 0;
                     let item = RichText::new(&r.item);
-                    ui.label(if fixed { item } else { item.italics().weak() }).on_hover_text(if fixed { tr("número fixo") } else { tr("número provisório: fica fixo ao salvar a montagem") });
+                    ui.label(if fixed { item } else { item.italics().weak() }).on_hover_text(if pela_arvore { tr("número pela posição na árvore") } else if fixed { tr("número fixo") } else { tr("número provisório: fica fixo ao salvar a montagem") });
                     // B102: a configuração do componente aparece no nome; o PN é o da linha dela
                     let cfg = if r.config.is_empty() { String::new() } else { format!(" [{}]", r.config) };
                     ui.label(format!("{}{}{}{}", "    ".repeat(r.depth), if r.sub { "▣ " } else { "" }, r.name, cfg));
@@ -4358,16 +4476,23 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
             c.total(ui);
         }
         ui.horizontal(|ui| {
-            fix = ui.button(tr("📌 Fixar números")).on_hover_text(tr("Grava os números dos itens novos na montagem (também acontece ao salvar).")).clicked();
+            fix = ui.add_enabled(!pela_arvore, egui::Button::new(tr("📌 Fixar números"))).on_hover_text(tr("Grava os números dos itens novos na montagem (também acontece ao salvar).")).clicked();
             export = ui.button(tr("💾 Exportar CSV…")).clicked();
         });
-        ui.label(RichText::new(tr("Um item mantém o número entre revisões, mesmo que saia e volte; os novos recebem o próximo número livre.")).weak().small());
+        ui.checkbox(&mut pela_arvore, tr("Numerar pela ordem da árvore")).on_hover_text(tr("Subir ou descer um componente na árvore muda o número dele aqui e nos balões do desenho. Desligado, voltam os números fixos."));
+        let regra = if pela_arvore { tr("O primeiro componente da árvore é o item 1. No desenho, use Atualizar números nos balões depois de reordenar.") } else { tr("Um item mantém o número entre revisões, mesmo que saia e volte; os novos recebem o próximo número livre.") };
+        ui.label(RichText::new(regra).weak().small());
     });
     if let Some(l) = st.bom_open.as_mut() {
         *l = level;
     }
     if !open {
         st.bom_open = None;
+    }
+    if pela_arvore != st.asm.itens_pela_arvore {
+        st.push_undo();
+        st.asm.itens_pela_arvore = pela_arvore;
+        st.modified = true;
     }
     if fix {
         st.asm.assign_items(dir.as_deref());

@@ -86,7 +86,7 @@ fn liberdade(st: &mut AsmState, id: Id, e: [[f64; 3]; 3], centro: [f64; 3], p: P
     if st.asm.node(id).is_some_and(|n| n.fixed) {
         return None;
     }
-    if !st.respect || !restrita {
+    if !st.respeita() || !restrita {
         return Some(tudo_livre());
     }
     let chave: Chave = (id, e, p);
@@ -222,7 +222,7 @@ pub fn apos_viewport(app: &mut App) -> bool {
 /// A peça vai para `alvo` de uma vez: é o valor digitado no rótulo.
 pub(crate) fn aplicar(st: &mut AsmState, id: Id, alvo: Placement, escopo: &[Id]) {
     let mut copia = st.asm.clone();
-    if st.respect {
+    if st.respeita() {
         levar(&mut copia, id, alvo);
     } else if let Some(n) = copia.node_mut(id) {
         n.placement = alvo;
@@ -431,7 +431,7 @@ pub fn desenhar(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
             st.snapshot = Some(st.asm.clone());
         }
         let mut copia = st.asm.clone();
-        if st.respect {
+        if st.respeita() {
             levar(&mut copia, id, q);
         } else if let Some(n) = copia.node_mut(id) {
             n.placement = q;

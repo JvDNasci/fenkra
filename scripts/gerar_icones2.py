@@ -425,6 +425,8 @@ def desenhos():
     # restrições de montagem: duas peças e o vínculo em destaque
     ic("rest_atualizar", B=Q(16, 16, 16, 16), R=SA(24, 24, 18, -160, -20, 5) + SA(24, 24, 18, 20, 160, 5))
     ic("rest_auto", B=Q(6, 8, 14, 14) + Q(20, 22, 14, 14), R=FAISCA(36, 13, 8))
+    ic("rest_rapida", B=Q(5, 20, 14, 20) + Q(29, 20, 14, 20), R=Z((27, 4), (18, 24), (24, 24), (21, 44), (31, 20), (25, 20)))
+    ic("rest_sob_pedido", B=Q(4, 8, 16, 16), R=C(32, 32, 11) + "M32 26v6l5 3")
     ic("rest_cremalheira", B="M4 42h40M4 36h4l2-4h4l2 4h4l2-4h4l2 4h4l2-4h4l2 4h4", R=ENGRENAGEM(24, 17, 12, 9, 8) + C(24, 17, 3))
 
     # juntas: o eixo é base, o movimento permitido é resultado
@@ -568,6 +570,8 @@ SO_INTERFACE |= {"pl_boss", "pl_snap", "pl_grelha", "pl_lip", "pl_ranhura"}
 SO_INTERFACE |= {"custos", "asm_instrucoes", "asm_chaveta", "asm_calculo", "pmi_captura", "pmi_captura_modelo"}
 SO_INTERFACE |= {"asm_conjunto", "asm_fileira", "asm_regras_cor"}
 SO_INTERFACE |= {"verificar", "pacote_fabrica"}
+SO_INTERFACE |= {"rest_tangente", "rest_largura", "asm_espelhar"}  # B615
+SO_INTERFACE |= {"rest_rapida", "rest_sob_pedido", "asm_reusar"}  # B497
 SO_INTERFACE |= {"origem"}  # B526
 SO_INTERFACE |= {"render"}  # B157
 

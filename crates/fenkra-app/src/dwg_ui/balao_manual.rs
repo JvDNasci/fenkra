@@ -53,7 +53,7 @@ fn procurar(st: &mut DwgState, vista: Id, p: V2) -> Option<(String, String)> {
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, item)| (item.to_string(), format!("item {item}")));
     }
-    let a = std::fs::read_to_string(&full).ok().and_then(|t| fenkra_montagem::Assembly::from_json(&t).ok())?;
+    let a = st.models.montagem_da_vista(&v.source).ok()?;
     let dir = full.parent().map(|d| d.to_path_buf());
     let itens = fenkra_montagem::bom::bom(&a, dir.as_deref(), fenkra_montagem::bom::BomLevel::Topo);
     let mut cache = fenkra_montagem::load::PartCache::default();

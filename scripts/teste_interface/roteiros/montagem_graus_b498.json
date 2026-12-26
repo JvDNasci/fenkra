@@ -1,0 +1,6 @@
+{
+  "descricao": "B498. (1) FENKRA_DEMO_ASM=reusar_pronto: clicar com o direito num parafuso, na árvore e no 3D, e abrir Graus livres: só o giro em Z, com o eixo do furo na dica; na placa, 'Peça fixa'. Clicar no giro abre o Ângulo vazio. (2) FENKRA_DEMO_DWG=explosao: mudar a distância do passo no painel da vista; só a vista da direita abre, a da esquerda não muda; Voltar a montada e Ctrl+Z. (3) Lista de peças com Numerar pela ordem da árvore: descer um componente e conferir o número. Os passos abaixo são do caso 2, sem clique; os outros dependem da posição na captura.",
+  "passos": [
+    {"acao": "foto", "nome": "b498_explosao", "esperar": 6}
+  ]
+}

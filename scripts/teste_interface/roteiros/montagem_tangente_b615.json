@@ -1,0 +1,10 @@
+{
+  "descricao": "B615, tangente. Abra com FENKRA_DEMO_ASM=tangente. O fantasma do rolo encosta no topo da placa; Tab passa para baixo dela e volta; Enter grava; Ctrl+Z tira a restrição e o rolo volta para cima. Repita com FENKRA_DEMO_ASM=largura: o fantasma da lingueta fica no meio do rasgo (folga de 5 mm de cada lado). Só teclado, não depende de coordenada.",
+  "passos": [
+    {"acao": "foto", "nome": "b615_fantasma", "esperar": 2},
+    {"acao": "tecla", "tecla": "tab", "nome": "b615_outro_lado"},
+    {"acao": "tecla", "tecla": "tab", "nome": "b615_volta"},
+    {"acao": "tecla", "tecla": "enter", "nome": "b615_gravada"},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "b615_desfeita"}
+  ]
+}

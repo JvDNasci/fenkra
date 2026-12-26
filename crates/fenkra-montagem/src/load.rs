@@ -431,6 +431,7 @@ pub fn refresh_refs(a: &mut Assembly, cache: &mut PartCache, asm_dir: Option<&Pa
     if !a.fileiras.is_empty() {
         crate::fileiras::sincronizar(a, cache, asm_dir, fenkra_solidos::biblioteca::publica());
     }
+    crate::espelho::sincronizar(a, cache, asm_dir);
 }
 
 #[cfg(test)]

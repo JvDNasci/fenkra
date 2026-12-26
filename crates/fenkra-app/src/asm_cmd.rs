@@ -32,14 +32,16 @@ pub struct Pendente {
     formulas: [String; 3],
     /// restrição do conflito apontada no painel: ela acende no 3D
     conflito_sob_mouse: Option<fenkra_core::Id>,
+    /// restrição rápida (B497): o par completo já grava, com o tipo que a geometria pedir
+    pub rapida: bool,
 }
 
 /// Quadros por segundo do Animar.
 const QUADROS_POR_SEGUNDO: f64 = 24.;
 
 impl Pendente {
-    fn novo(tipo: Tipo) -> Self {
-        Pendente { c: Comando::novo(tipo), picks: Default::default(), textos: Default::default(), resultado: None, resolvida: None, aviso: None, animacao: None, opcoes_animar: Default::default(), encaixe: Default::default(), formulas: ["0".into(), "0".into(), "0".into()], conflito_sob_mouse: None }
+    pub(crate) fn novo(tipo: Tipo) -> Self {
+        Pendente { c: Comando::novo(tipo), picks: Default::default(), textos: Default::default(), resultado: None, resolvida: None, aviso: None, animacao: None, opcoes_animar: Default::default(), encaixe: Default::default(), formulas: ["0".into(), "0".into(), "0".into()], conflito_sob_mouse: None, rapida: false }
     }
 
     /// Peças fora do lugar agora: as da prévia ou as do quadro do Animar.
@@ -71,7 +73,7 @@ const AUTOMATICA: u8 = 255;
 /// Modo do comando pedido pela barra.
 pub fn tipo_da_restricao(m: MateCmd) -> Tipo {
     match m {
-        MateCmd::Auto => Tipo::Automatica,
+        MateCmd::Auto | MateCmd::Rapida => Tipo::Automatica,
         MateCmd::AlignOnce => Tipo::Alinhar,
         m => m.kind().map(Tipo::Restricao).unwrap_or(Tipo::Automatica),
     }
@@ -108,6 +110,32 @@ pub fn abrir(app: &mut App, tipo: Tipo) {
         receber(st, p);
     }
     atualizar(st);
+}
+
+/// Restrição rápida: cada dois cliques viram uma restrição, sem confirmar. Esc termina.
+pub fn abrir_rapida(app: &mut App) {
+    abrir(app, Tipo::Automatica);
+    if let Some(pen) = app.asm.as_mut().and_then(|s| s.cmd.as_mut()) {
+        pen.rapida = true;
+    }
+    gravar_rapida(app);
+}
+
+/// Na restrição rápida, o par completo escolhe o tipo e grava. Se a proposta conflita, o comando fica
+/// aberto com o motivo, para trocar o tipo ou cancelar.
+fn gravar_rapida(app: &mut App) {
+    let Some(st) = app.asm.as_mut() else { return };
+    let Some(pen) = st.cmd.as_mut().filter(|p| p.rapida && p.c.completo()) else { return };
+    if pen.c.tipo == Tipo::Automatica {
+        if let [Some(a), Some(b)] = &pen.c.caixas {
+            let t = Tipo::Restricao(fenkra_montagem::proposta::tipo_rapido(&a.r.geom, &b.r.geom));
+            pen.c.trocar_tipo(t);
+        }
+        atualizar(st);
+    }
+    if st.cmd.as_ref().and_then(|p| p.previa()).is_some_and(|p| !p.falhou()) {
+        aceitar(app, true);
+    }
 }
 
 /// Item da origem da montagem como elemento do comando (clique na árvore).
@@ -157,6 +185,13 @@ fn elemento_de(st: &mut AsmState, p: Pick) -> Result<Elemento, String> {
         };
         if e.curva.len() >= 3 {
             e.perfil = Some(perfil_do_came(st, r.comp, &e.curva, pl.to_local(mid.map(|v| v as f64))));
+        }
+    }
+    // face cilíndrica: a tangente precisa do raio, e de saber se é furo ou pino
+    if let (Classe::Face, Geom::Axis { .. }, Some(NodeKind::Part { path })) = (e.classe, r.geom, st.asm.node(r.comp).map(|n| n.kind.clone())) {
+        let full = load::full_path(st.dir().as_deref(), &path);
+        if let Some((raio, interno)) = st.cache.get(&full, true).ok().and_then(|lp| tangencia::raio_na_peca(lp, &r)) {
+            (e.raio, e.interno) = (Some(raio), interno);
         }
     }
     Ok(e)
@@ -248,6 +283,7 @@ pub fn apos_viewport(app: &mut App) -> bool {
         }
         atualizar(st);
     }
+    gravar_rapida(app);
     true
 }
 
@@ -262,7 +298,16 @@ pub fn aceitar(app: &mut App, continuar: bool) {
         Err(e) => return app.toast(tr(&e).to_string(), true),
     };
     st.push_undo();
-    st.asm = previa.copia;
+    let antes = std::mem::replace(&mut st.asm, previa.copia);
+    if st.asm.sob_pedido && previa.id.is_some() {
+        // sob pedido: a restrição entra e as peças esperam o Atualizar. O alinhamento instantâneo não
+        // guarda nada, então mover é o próprio pedido
+        for n in &mut st.asm.nodes {
+            if let Some(o) = antes.node(n.id) {
+                n.placement = o.placement;
+            }
+        }
+    }
     st.solve();
     let msg = match previa.id {
         None => tr("Alinhado (sem restrição guardada)").to_string(),
@@ -270,12 +315,14 @@ pub fn aceitar(app: &mut App, continuar: bool) {
             let (sem, com) = kin::analyze(&st.asm);
             format!("{} {} · {sem} {} ({com} {})", st.asm.name_of(id), tr("criada"), tr("GDL no mecanismo"), tr("com os comandos"))
         }
+        Some(id) if st.asm.sob_pedido => format!("{} {} · {}", st.asm.name_of(id), tr("criada"), tr("espera o Atualizar para mover")),
         Some(id) => format!("{} {} · {} {}", st.asm.name_of(id), tr("criada"), st.report.dof, tr("GDL livres")),
     };
     if continuar {
         if let Some(pen) = st.cmd.as_mut() {
-            let tipo = pen.c.tipo.clone();
-            *pen = Pendente::novo(tipo);
+            let rapida = pen.rapida;
+            let tipo = if rapida { Tipo::Automatica } else { pen.c.tipo.clone() };
+            *pen = Pendente { rapida, ..Pendente::novo(tipo) };
         }
     } else {
         st.cmd = None;
@@ -336,6 +383,11 @@ fn etapa_texto(c: &Comando) -> &'static str {
     let trajetoria = c.rotulos()[0] == "Trajetória";
     match c.etapa() {
         2 => "Etapa 3 de 3: confira o fantasma; Enter aceita, Tab inverte, Esc cancela",
+        _ if matches!(c.tipo, Tipo::Restricao(MateKind::Width { .. })) => match (c.ativa, c.pede_segundo(c.ativa)) {
+            (_, true) => "Clique na outra face da mesma peça, paralela à primeira",
+            (0, _) => "Clique nas duas faces que formam a largura",
+            _ => "Clique no que vai ficar no centro",
+        },
         _ if c.pede_segundo(c.ativa) => "Falta a segunda referência da origem nesta caixa",
         _ if trajetoria => "Clique na trajetória e no seguidor, em qualquer ordem",
         _ if c.ativa == 0 => "Etapa 1 de 3: clique no primeiro elemento",
@@ -343,7 +395,7 @@ fn etapa_texto(c: &Comando) -> &'static str {
     }
 }
 
-const RESTRICOES: [(MateCmd, &str, &str); 11] = [
+const RESTRICOES: [(MateCmd, &str, &str); 13] = [
     (MateCmd::Auto, "rest_auto", "Escolhe o tipo mais lógico para o par."),
     (MateCmd::Contact, "rest_contato", "Faces encostadas, de frente uma para a outra, sem folga."),
     (MateCmd::Coincident, "rest_coincidencia", "Alinha eixos, junta pontos ou deixa faces coplanares (direta ou invertida)."),
@@ -351,6 +403,8 @@ const RESTRICOES: [(MateCmd, &str, &str); 11] = [
     (MateCmd::Angle, "rest_angulo", "Inclinação entre faces ou linhas."),
     (MateCmd::Parallel, "rest_paralelo", "Faces ou eixos paralelos (rígido)."),
     (MateCmd::Perpendicular, "rest_perpendicular", "Faces ou eixos a 90° (rígido)."),
+    (MateCmd::Tangent, "rest_tangente", "Encosta um cilindro num plano ou noutro cilindro. O raio vem da peça e acompanha quando ela muda."),
+    (MateCmd::Width, "rest_largura", "Centraliza uma peça entre duas faces paralelas de outra: continua no meio quando a largura muda."),
     (MateCmd::Gear, "rest_engrenagem", "Dois eixos: o giro de um vira o giro do outro pela razão (externas: −z1/z2)."),
     (MateCmd::Pulley, "rest_polia", "Dois eixos girando no mesmo sentido pela razão dos diâmetros."),
     (MateCmd::RackPinion, "rest_cremalheira", "Eixo do pinhão e aresta da cremalheira: avanço = mm por volta × voltas."),
@@ -399,8 +453,12 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(4.);
     egui::Frame::NONE.fill(acc.gamma_multiply(0.15)).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
         ui.set_width(ui.available_width());
-        ui.label(RichText::new(tr(pen.c.tipo.label())).strong());
-        ui.label(tr(etapa_texto(&pen.c)));
+        ui.label(RichText::new(tr(if pen.rapida { "Restrição rápida" } else { pen.c.tipo.label() })).strong());
+        ui.label(tr(match (pen.rapida, completo) {
+            (true, true) => "Este par não fecha: troque o modo ou cancele",
+            (true, false) => "Dois cliques e a restrição entra: faces encostam, eixos coincidem. Esc termina",
+            _ => etapa_texto(&pen.c),
+        }));
     });
     // ---- resultado da prévia: no topo, porque é a primeira coisa a ler quando não fecha
     match &pen.resultado {
@@ -467,6 +525,21 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
                 }
             });
         }
+        // largura: o item do centro é medido entre duas faces dele ou por um eixo, ponto ou plano só
+        if k == 1 && matches!(pen.c.tipo, Tipo::Restricao(MateKind::Width { .. })) {
+            ui.horizontal_wrapped(|ui| {
+                for (m, nome, dica) in [
+                    (ModoOrigem::EntreFaces, "Entre duas faces dele", "Clique nas duas faces da peça que vai ficar no centro."),
+                    (ModoOrigem::EmPonto, "Um elemento", "Clique num eixo, vértice ou plano: é ele que fica no centro."),
+                ] {
+                    if ui.selectable_label(pen.c.modos[k] == m, RichText::new(tr(nome)).small()).on_hover_text(tr(dica)).clicked() {
+                        pen.c.trocar_modo_origem(k, m);
+                        pen.textos[k].truncate(1);
+                        pen.picks[k].truncate(1);
+                    }
+                }
+            });
+        }
         ui.add_space(2.);
     }
     if pen.c.rotulos()[0] == "Trajetória" && completo && ui.small_button(tr("⇄ Trocar trajetória e seguidor")).on_hover_text(tr("Para um came redondo clicado na ordem contrária")).clicked() {
@@ -503,6 +576,11 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     });
     if let Some(t) = novo {
         pen.c.trocar_tipo(t);
+        // o modo novo pode não usar a segunda face: o que aparece escrito é o que ficou
+        for k in (0..2).filter(|k| pen.c.segundos[*k].is_none()) {
+            pen.textos[k].truncate(1);
+            pen.picks[k].truncate(1);
+        }
     }
     // ---- parâmetros
     crate::editor::section(ui, "Parâmetros");
@@ -584,7 +662,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
         });
     }
     // restrição: o que ela não prende vale pela posição de saída
-    let posiciona = matches!(pen.c.tipo, Tipo::Automatica | Tipo::Alinhar | Tipo::Restricao(MateKind::Coincident { .. } | MateKind::Contact | MateKind::Distance(_) | MateKind::Angle(_) | MateKind::Parallel | MateKind::Perpendicular));
+    let posiciona = matches!(pen.c.tipo, Tipo::Automatica | Tipo::Alinhar | Tipo::Restricao(MateKind::Coincident { .. } | MateKind::Contact | MateKind::Distance(_) | MateKind::Angle(_) | MateKind::Parallel | MateKind::Perpendicular | MateKind::Tangent { .. } | MateKind::Width { .. }));
     if posiciona {
         let al = &mut pen.c.alinhamento;
         ui.horizontal(|ui| {
@@ -954,6 +1032,7 @@ pub fn demo(st: &mut AsmState, nome: &str) {
             st.cmd = Some(pen);
             atualizar(st);
         }
+        "tangente" | "largura" | "espelho" | "espelho_pronto" | "reusar" | "reusar_pronto" | "sob_pedido" | "rapida" => crate::asm_demo_pecas::demo(st, nome),
         "junta" => {
             let mut pen = Pendente::novo(Tipo::JuntaAutomatica);
             pen.c.receber(eixo(base));
@@ -1101,6 +1180,10 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::
         let Some(pl) = st.asm.lugar(e.r.comp) else { continue };
         let c = cor(&v, k);
         alvo = seta(&painter, rect, cam, e, &pl, c, false).or(alvo);
+        // largura: a segunda face faz parte da medida, com a mesma cor da primeira
+        if let (Some(e2), Tipo::Restricao(MateKind::Width { .. })) = (&pen.c.segundos[k], &pen.c.tipo) {
+            seta(&painter, rect, cam, e2, &pl, c, false);
+        }
         if let Some(mv) = previa.and_then(|p| p.movidos.iter().find(|m| m.comp == e.r.comp)) {
             seta(&painter, rect, cam, e, &mv.depois, c, true);
         }

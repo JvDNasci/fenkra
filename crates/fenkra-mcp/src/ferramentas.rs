@@ -627,8 +627,9 @@ fn e_restringir() -> Value {
     objeto(
         json!({
             "id": { "type": "string" },
-            "tipo": { "enum": ["coincidente", "contato", "distancia", "angulo", "paralela", "perpendicular"], "description": "contato: faces de frente uma para a outra; coincidente: mesmo plano, eixo ou ponto" },
+            "tipo": { "enum": ["coincidente", "contato", "tangente", "largura", "distancia", "angulo", "paralela", "perpendicular"], "description": "contato: faces de frente uma para a outra; coincidente: mesmo plano, eixo ou ponto; tangente: face cilíndrica com plano ou com outra cilíndrica; largura: b no meio das faces a e a2" },
             "a": componente_ref("elemento do primeiro componente"), "b": componente_ref("elemento do segundo componente"),
+            "a2": componente_ref("largura: a outra face, paralela a `a`, do mesmo componente"), "b2": componente_ref("largura: a outra face do item, se ele também é medido entre duas faces"),
             "valor": valor("distância em mm ou ângulo em graus"),
             "invertida": { "type": "boolean", "description": "coincidente com as normais opostas" },
             "alinhamento": { "enum": ["mesmo", "oposto", "livre"], "description": "sentido das normais em distância, ângulo e paralela" },
@@ -729,7 +730,7 @@ pub const FERRAMENTAS: [Ferramenta; 54] = [
     edicao("definir_chapa", "Definir chapa", "Liga a chapa metálica na peça ou muda espessura, raio de dobra, fator K e compensação. Só os campos informados mudam; a primeira vez parte de 2 mm, raio 2 e K 0,44. Com `planificada` verdadeiro a peça é medida e mostrada desdobrada. Depois use criar_parede_chapa, criar_aba, criar_bainha e dobrar_chapa.", "definir_chapa", e_chapa, t_chapa),
     edicao("nova_montagem", "Nova montagem", "Começa uma montagem vazia, ao lado da peça em edição. Peças entram por inserir_componente a partir de arquivos .fkp da pasta.", "nova_montagem", e_nova, igual),
     edicao("inserir_componente", "Inserir componente", "Põe uma peça .fkp da pasta na montagem, na posição dada. A primeira entra fixa. Devolve o id do componente.", "inserir_componente", e_inserir, igual),
-    edicao("restringir", "Restringir componentes", "Restrição entre dois componentes: coincidente, contato, distância, ângulo, paralela ou perpendicular. Cada elemento é uma face (ponto sobre ela no mundo), um plano ou eixo da origem da peça, ou um ponto. Resolve na hora e devolve os graus de liberdade que sobram e o que falhou.", "restringir", e_restringir, igual),
+    edicao("restringir", "Restringir componentes", "Restrição entre dois componentes: coincidente, contato, tangente, largura, distância, ângulo, paralela ou perpendicular. A largura põe `b` no meio das faces `a` e `a2`. Cada elemento é uma face (ponto sobre ela no mundo), um plano ou eixo da origem da peça, ou um ponto. Resolve na hora e devolve os graus de liberdade que sobram e o que falhou.", "restringir", e_restringir, igual),
     edicao("mover_componente", "Mover componente", "Muda a posição de um componente (absoluta, deslocamento ou giro) e resolve as restrições de novo: o que está preso volta ao lugar.", "mover_componente", e_mover, igual),
     leitura("ver_montagem", "Estado da montagem", "Componentes com posição, graus de liberdade, volume e caixa de cada um; restrições com o que falhou; volume e caixa do conjunto.", "montagem", sem_args, igual),
     leitura("lista_de_pecas", "Lista de peças", "Lista de peças (BOM) da montagem: item, nome, quantidade, arquivo, PN e volume unitário, no nível topo, pecas (todos os níveis somados) ou estruturada.", "bom", e_bom, igual),

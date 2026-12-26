@@ -124,6 +124,23 @@ def desenhar(p, g):
     c.seta((2, 14, 0), (30, 14, 0), "R")
     peca("asm_repeticao", c)
 
+    # espelhar componente (B615): o L e a imagem dele, com o plano do espelho no meio
+    c = Cena()
+    c.caixa(0, 0, 0, 12, 12, 5, "B")
+    c.caixa(0, 0, 5, 5, 12, 16, "B")
+    c.linha([(16, -3, 0), (16, 15, 0), (16, 15, 20), (16, -3, 20), (16, -3, 0)], "R")
+    c.caixa(20, 0, 0, 32, 12, 5, "R")
+    c.caixa(27, 0, 5, 32, 12, 16, "R")
+    peca("asm_espelhar", c)
+
+    # reusar padrão (B497): um parafuso já montado e os outros três que o comando põe
+    c = Cena()
+    c.caixa(0, 0, 0, 30, 30, 4, "B")
+    c.cilindro(7, 7, 3.5, 4, 11, "B")
+    for x, y in ((23, 7), (7, 23), (23, 23)):
+        c.cilindro(x, y, 3.5, 4, 11, "R")
+    peca("asm_reusar", c)
+
     c = Cena()
     c.caixa(0, 14, 0, 11, 25, 11, "B")
     c.cilindro(21, 5.5, 6, 0, 12, "R")
@@ -174,6 +191,22 @@ def desenhar(p, g):
     c.revolucao([(9 * math.cos(math.radians(a)), 14 + 9 * math.sin(math.radians(a))) for a in range(-90, 91, 10)], 12, 12, "R")
     c.no((12, 12, 5), "R")
     peca("rest_contato", c)
+
+    # tangente (B615): rolo deitado encostado na chapa, com a linha do contato em destaque
+    c = Cena()
+    c.caixa(0, 0, 0, 26, 22, 4, "B")
+    c.cilindro(11, 12, 8, 2, 24, "R", eixo="x")
+    c.linha([(0, 11, 4), (26, 11, 4)], "R")
+    peca("rest_tangente", c)
+
+    # largura (B615): a lingueta no meio do rasgo, com o eixo do centro
+    c = Cena()
+    c.caixa(0, 0, 0, 30, 14, 4, "B")
+    c.caixa(0, 0, 4, 5, 14, 16, "B")
+    c.caixa(25, 0, 4, 30, 14, 16, "B")
+    c.caixa(11, 0, 6, 19, 14, 24, "R")
+    c.linha([(15, 7, 24), (15, 7, 33)], "R")
+    peca("rest_largura", c)
 
     c = Cena()
     c.caixa(0, 0, 0, 6, 16, 18, "B")

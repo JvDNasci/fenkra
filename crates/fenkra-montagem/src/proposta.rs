@@ -27,13 +27,15 @@ pub struct Elemento {
     pub curva: Vec<V3>,
     /// contorno da seção da peça pelo plano da aresta, no sistema da peça (perfil do came)
     pub perfil: Option<Vec<V3>>,
-    /// raio da aresta circular (rolete do seguidor)
+    /// raio da aresta circular (rolete do seguidor) ou da face cilíndrica (tangente)
     pub raio: Option<f64>,
+    /// a face cilíndrica é a parede de um furo
+    pub interno: bool,
 }
 
 impl Elemento {
     pub fn novo(r: MateRef, classe: Classe) -> Self {
-        Elemento { r, classe, curva: vec![], perfil: None, raio: None }
+        Elemento { r, classe, curva: vec![], perfil: None, raio: None, interno: false }
     }
 }
 
@@ -170,7 +172,8 @@ pub struct Comando {
 
 impl Comando {
     pub fn novo(tipo: Tipo) -> Self {
-        Comando { tipo, caixas: [None, None], segundos: [None, None], modos: Default::default(), alinhamento: Default::default(), limites: Default::default(), ativa: 0, valor: None, inv_alinhamento: false, inv_lado: false, nome: String::new(), suprimida: false, formulas: Default::default() }
+        let modos = modos_de(&tipo);
+        Comando { tipo, caixas: [None, None], segundos: [None, None], modos, alinhamento: Default::default(), limites: Default::default(), ativa: 0, valor: None, inv_alinhamento: false, inv_lado: false, nome: String::new(), suprimida: false, formulas: Default::default() }
     }
 
     /// A trajetória e o seguidor se reconhecem pelo tipo: o clique vale em qualquer ordem.
@@ -189,6 +192,7 @@ impl Comando {
     pub fn rotulos(&self) -> [&'static str; 2] {
         match self.tipo {
             Tipo::Junta(JointKind::PointCurve { .. } | JointKind::Cam { .. }) => ["Trajetória", "Seguidor"],
+            Tipo::Restricao(MateKind::Width { .. }) => ["Faces da largura", "Item no centro"],
             _ => ["Elemento 1", "Elemento 2"],
         }
     }
@@ -256,6 +260,13 @@ impl Comando {
     /// Muda o modo sem repetir a seleção. O valor digitado era do modo anterior e não vale mais.
     pub fn trocar_tipo(&mut self, tipo: Tipo) {
         if tipo != self.tipo {
+            // a segunda face é da largura: noutro modo ela não teria uso, e volta a ser pedida nele
+            let largura = |t: &Tipo| matches!(t, Tipo::Restricao(MateKind::Width { .. }));
+            if largura(&tipo) != largura(&self.tipo) {
+                self.modos = modos_de(&tipo);
+                self.segundos = [None, None];
+                self.ativa = (0..2).find(|k| !self.cheia(*k)).unwrap_or(self.ativa);
+            }
             self.tipo = tipo;
             self.valor = None;
             self.inv_alinhamento = false;
@@ -337,10 +348,25 @@ impl Comando {
             Tipo::Restricao(k) => k.clone(),
             _ => tipo_automatico(&a.r.geom, &b.r.geom, &lugar(a.r.comp), &lugar(b.r.comp)),
         };
+        let kind = match kind {
+            MateKind::Tangent { .. } => {
+                let k = MateKind::Tangent { raios: [a.raio.unwrap_or(0.), b.raio.unwrap_or(0.)] };
+                if !par_valido(&k, &a.r.geom, &b.r.geom) {
+                    return Err("Tangente: escolha uma face cilíndrica e uma face plana, ou duas faces cilíndricas".into());
+                }
+                k
+            }
+            MateKind::Width { .. } => self.montar_largura(a, b)?,
+            k => k,
+        };
         if !par_valido(&kind, &a.r.geom, &b.r.geom) {
             return Err("este par de elementos não define a restrição (escolha planos ou eixos)".into());
         }
         let id = c.add_mate(kind, a.r, b.r);
+        // um furo e um pino encostam por dentro; dois eixos, por fora
+        if let Some(m) = c.mates.iter_mut().find(|m| m.id == id && matches!(m.kind, MateKind::Tangent { .. })) {
+            m.lado_invertido = matches!((a.r.geom, b.r.geom), (Geom::Axis { .. }, Geom::Axis { .. })) && a.interno != b.interno;
+        }
         self.posicionar_restricao(c, id);
         // engrenagem e cremalheira: o giro de agora é o zero
         c.init_motion(id);
@@ -411,6 +437,24 @@ impl Comando {
             n.placement = n.placement.moved([0.; 3], eixo.map(|v| v * al.angulo.to_radians() * sinal), em);
         }
         n.placement = n.placement.moved(andou.map(|v| v * sinal), [0.; 3], em);
+    }
+
+    /// Restrição de largura com as faces das caixas.
+    fn montar_largura(&self, a: &Elemento, b: &Elemento) -> Result<MateKind, String> {
+        let a2 = self.segundos[0].as_ref().ok_or("faltam elementos")?;
+        let b2 = self.segundos[1].as_ref();
+        if a2.r.comp != a.r.comp || b2.is_some_and(|e| e.r.comp != b.r.comp) {
+            return Err("Largura: as duas faces de cada lado são da mesma peça".into());
+        }
+        let plano = |e: &Elemento| matches!(e.r.geom, Geom::Plane { .. });
+        if !plano(a) || !plano(a2) || b2.is_some_and(|e| !plano(e) || !plano(b)) {
+            return Err("Largura: escolha faces planas; para centralizar um eixo ou um ponto, use Um elemento no item".into());
+        }
+        let k = MateKind::Width { a2: Segunda::de(&a2.r), b2: b2.map(|e| Segunda::de(&e.r)) };
+        if !par_valido(&k, &a.r.geom, &b.r.geom) {
+            return Err("Largura: as duas faces de cada lado precisam ser paralelas".into());
+        }
+        Ok(k)
     }
 
     /// Geometria da origem da caixa `k`, no sistema da peça dela.
@@ -504,6 +548,24 @@ impl Comando {
             j.fontes = [fonte(ia, a), fonte(ib, b)];
         }
         Ok(id)
+    }
+}
+
+/// Restrição rápida (B497): o tipo sai do par, sem perguntar. Duas faces planas encostam, mesmo que
+/// estejam viradas para o mesmo lado agora; eixo com eixo, e o que sobra, coincide.
+pub fn tipo_rapido(a: &Geom, b: &Geom) -> MateKind {
+    match (a, b) {
+        (Geom::Plane { .. }, Geom::Plane { .. }) => MateKind::Contact,
+        _ => MateKind::Coincident { flip: false },
+    }
+}
+
+/// Quantos elementos cada caixa pede ao abrir o modo: a largura mede entre duas faces nas duas peças.
+fn modos_de(t: &Tipo) -> [ModoOrigem; 2] {
+    if matches!(t, Tipo::Restricao(MateKind::Width { .. })) {
+        [ModoOrigem::EntreFaces; 2]
+    } else {
+        Default::default()
     }
 }
 
