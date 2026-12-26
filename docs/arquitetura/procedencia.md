@@ -390,3 +390,8 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha: documentação das crates `argon2` e `password-hash`.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Forma livre por polos e pegada de carbono (B154, B147, 26/12)
+- Avaliação da B-spline (de Boor) e inserção de nó (Boehm): algoritmos de livro-texto, escritos de conhecimento geral;
+  nenhum código ou texto copiado. A face usa a classe de superfície B-spline do OpenCASCADE.
+- Pegada de carbono: só massa × fator. O fator e a fonte são digitados pela pessoa; o programa não traz nenhum número.
