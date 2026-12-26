@@ -12,6 +12,7 @@
 
 pub mod elemento;
 pub mod grade;
+pub mod leitura;
 mod calculo;
 pub mod materiais;
 pub mod medidas;

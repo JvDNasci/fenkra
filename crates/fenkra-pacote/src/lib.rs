@@ -19,6 +19,7 @@ mod glb;
 pub mod instrucoes;
 pub mod meshopt;
 mod pagina;
+pub use pagina::base64;
 mod passos;
 mod pontos;
 mod tipos;

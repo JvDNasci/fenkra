@@ -150,8 +150,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Desatualizado: a peça, o material ou as cargas mudaram. Os números abaixo são do modelo anterior; calcule de novo.", "Out of date: the part, the material or the loads changed. The numbers below are from the previous model; solve again."),
     ("Fator de segurança", "Safety factor"),
     ("O material escoa no ponto mais carregado: a peça entorta de vez ali.", "The material yields at the most loaded point: the part bends for good there."),
-    ("Aguenta, com pouca folga.", "It holds, with little margin."),
-    ("Fica abaixo do escoamento.", "It stays below yield."),
     ("O mínimo aceito vem da norma do seu produto.", "The accepted minimum comes from your product standard."),
     ("Maior tensão", "Highest stress"),
     ("Maior deslocamento", "Largest displacement"),
@@ -242,6 +240,50 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Refinar até estabilizar", "Refine until stable"),
     ("Repete o refino sozinho, até quatro vezes, e para quando a resposta mudar menos de 5 %. Cada conta demora mais que a anterior.", "Repeats the refinement by itself, up to four times, and stops when the answer changes less than 5 %. Each run takes longer than the last."),
     ("Caso", "Case"),
+    // ---- alvos, faixa da legenda, pontos de leitura e relatório (B193)
+    ("Insuficiente: abaixo do mínimo pedido.", "Insufficient: below the requested minimum."),
+    ("Atende: entre o mínimo e o máximo pedidos.", "Meets it: between the requested minimum and maximum."),
+    ("Muito forte: acima do máximo pedido. Dá para tirar material.", "Too strong: above the requested maximum. Material can be removed."),
+    ("Fator mínimo", "Minimum factor"),
+    ("máximo", "maximum"),
+    ("Menor fator que você aceita. Vem da norma do produto; 1,5 é só uma sugestão. Exemplo: 2 para carga bem conhecida.", "Lowest factor you accept. It comes from the product standard; 1.5 is only a suggestion. Example: 2 for a well-known load."),
+    ("Acima deste fator a peça tem material sobrando. Exemplo: 3.", "Above this factor the part has spare material. Example: 3."),
+    ("As pontas da escala são o fator máximo e o mínimo pedidos.", "The ends of the scale are the requested maximum and minimum factors."),
+    ("Faixa da legenda", "Legend range"),
+    ("Escolha onde as cores começam e acabam. Serve para comparar duas peças na mesma escala.", "Choose where the colors start and end. Useful to compare two parts on the same scale."),
+    ("Daqui para baixo, a primeira cor.", "From here down, the first color."),
+    ("Daqui para cima, a última cor. Exemplo: o escoamento do material.", "From here up, the last color. Example: the material yield."),
+    ("Ler valores no 3D", "Read values in 3D"),
+    ("Clique na peça para ler a tensão, o deslocamento e o fator naquele ponto. A deformada para enquanto você escolhe, para o clique cair no lugar certo.", "Click the part to read stress, displacement and factor at that point. The deformed shape rests while you pick, so the click lands in the right place."),
+    ("Já são 12 pontos: tire um para marcar outro.", "There are already 12 points: remove one to mark another."),
+    ("Clique num ponto da peça.", "Click a point on the part."),
+    ("Clique em outro ponto para ver o gráfico entre os dois últimos.", "Click another point to see the chart between the last two."),
+    ("Tensão (MPa)", "Stress (MPa)"),
+    ("Deslocamento (mm)", "Displacement (mm)"),
+    ("Tira este ponto.", "Removes this point."),
+    ("Do ponto", "From point"),
+    ("Onde a linha falha, a reta entre os pontos sai da superfície da peça.", "Where the line breaks, the straight path between the points leaves the part surface."),
+    ("Copiar valores", "Copy values"),
+    ("Copia os pontos e a reta para colar numa planilha.", "Copies the points and the line to paste in a spreadsheet."),
+    ("Tirar os pontos", "Remove the points"),
+    ("Apaga todos os pontos de leitura.", "Deletes all reading points."),
+    ("Gravar relatório", "Save report"),
+    ("Grava uma página com as figuras, o material, as cargas, a malha, os pontos de leitura e os avisos. Abre no navegador e imprime.", "Saves a page with the pictures, material, loads, mesh, reading points and warnings. Opens in the browser and prints."),
+    ("O relatório não foi gravado", "The report was not saved"),
+    ("O resultado é de uma peça anterior: calcule de novo antes de gravar o relatório.", "The result belongs to an earlier part: solve again before saving the report."),
+    ("O pico de tensão no furo ou no canto pode ser maior que o mostrado, e o fator real, menor.", "The peak stress at the hole or corner may be higher than shown, and the real factor lower."),
+    ("Relatório da simulação", "Simulation report"),
+    ("identidade do modelo", "model identity"),
+    ("Fixações e cargas", "Fixtures and loads"),
+    ("Pontos de leitura", "Reading points"),
+    ("Posição (mm)", "Position (mm)"),
+    ("Coeficiente de Poisson", "Poisson ratio"),
+    ("Densidade (g/cm³)", "Density (g/cm³)"),
+    ("Tipo de elemento", "Element type"),
+    ("bloco de 20 nós, cortado pela superfície da peça", "20-node brick, cut by the part surface"),
+    ("Lado máximo pedido (mm)", "Requested maximum side (mm)"),
+    ("Diferença de volume (%)", "Volume difference (%)"),
+    ("simulação", "simulation"),
 ];
 
 #[cfg(test)]
@@ -260,7 +302,7 @@ mod testes {
     /// Todo texto fixo do painel, da barra e do curso tem inglês.
     #[test]
     fn textos_do_painel_tem_traducao() {
-        let fontes = [include_str!("simulacao_ui.rs"), include_str!("simulacao.rs"), include_str!("simulacao_confere.rs")];
+        let fontes = [include_str!("simulacao_ui.rs"), include_str!("simulacao.rs"), include_str!("simulacao_confere.rs"), include_str!("simulacao_sondas.rs"), include_str!("simulacao_relatorio.rs")];
         let mut faltam = vec![];
         for f in fontes {
             let f = f.split("#[cfg(test)]").next().unwrap();
