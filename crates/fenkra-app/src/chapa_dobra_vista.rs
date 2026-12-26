@@ -333,13 +333,29 @@ pub fn na_cena(vis: &Visuals, s: &mut Scene) {
             let bate = choques.iter().any(|c| c.painel == i && c.angulo <= ang + 1e-9);
             malha_na_cena(m, s, if bate { erro } else { chapa }, linha, 1.);
         }
+        // a máquina pode ter metros: aparece só o trecho perto da chapa, para a dobra encher a vista
+        let chapa_caixa = q.paineis.iter().filter_map(|m| m.caixa()).reduce(|x, y| ([0, 1, 2].map(|k| x.0[k].min(y.0[k])), [0, 1, 2].map(|k| x.1[k].max(y.1[k]))));
+        let mut perto = chapa_caixa;
         for (c, m) in &q.maquina {
             let bate = choques.iter().any(|x| x.corpo == *c && x.angulo <= ang + 1e-9);
-            let tom = if bate { erro } else { cor(crate::theme::papel_ferramenta()) };
-            malha_na_cena(m, s, tom, linha, if matches!(c, Corpo::Avental | Corpo::Mesa) { 0.18 } else { 1. });
+            let estrutura = matches!(c, Corpo::Avental | Corpo::Mesa);
+            let mut m = m.clone();
+            if let Some((lo, hi)) = chapa_caixa {
+                let folga = 0.25 * (0..3).map(|k| (hi[k] - lo[k]).powi(2)).sum::<f64>().sqrt();
+                for p in &mut m.pos {
+                    *p = [0, 1, 2].map(|k| p[k].clamp(lo[k] - folga, hi[k] + folga));
+                }
+            }
+            // ferramentas em cinza do tema; avental e mesa quase só no contorno
+            let cinza = |k: f32| cor(vis.panel_fill.lerp_to_gamma(vis.text_color(), k));
+            let tom = if bate { erro } else { cinza(if *c == Corpo::Puncao { 0.42 } else { 0.32 }) };
+            let (traco, alfa) = if estrutura { (cinza(0.3), if bate { 0.2 } else { 0.05 }) } else { (linha, 1.) };
+            malha_na_cena(&m, s, tom, traco, alfa);
+            if !estrutura {
+                perto = perto.zip(m.caixa()).map(|(x, y)| ([0, 1, 2].map(|k| x.0[k].min(y.0[k])), [0, 1, 2].map(|k| x.1[k].max(y.1[k]))));
+            }
         }
-        // enquadra a chapa e as ferramentas; a dobradeira pode ter metros e encolheria tudo
-        let caixas = q.paineis.iter().chain(q.maquina.iter().filter(|x| matches!(x.0, Corpo::Puncao | Corpo::Matriz)).map(|x| &x.1)).filter_map(|m| m.caixa());
-        s.bounds = caixas.map(|(a, b)| (glam::Vec3::from(f3(a)), glam::Vec3::from(f3(b)))).reduce(|x, y| (x.0.min(y.0), x.1.max(y.1)));
+        // enquadra a dobra: a chapa e o trecho das ferramentas junto dela
+        s.bounds = perto.map(|(a, b)| (glam::Vec3::from(f3(a)), glam::Vec3::from(f3(b))));
     });
 }
