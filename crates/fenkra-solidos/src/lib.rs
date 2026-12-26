@@ -183,6 +183,7 @@ pub mod rota_tubo;
 pub mod conexoes;
 mod folha_rotulos;
 pub mod isometrico;
+pub mod chicote;
 pub mod st_molde;
 pub use st_solda::{weld_beads, CaminhoCordao, CordaoCalculado, TrechoCordao};
 
