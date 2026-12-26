@@ -16,6 +16,7 @@ pub mod folha;
 mod formato;
 mod importar;
 pub mod impressao;
+pub mod impressao_corpo;
 pub mod lote;
 pub mod saidas;
 pub mod malha;

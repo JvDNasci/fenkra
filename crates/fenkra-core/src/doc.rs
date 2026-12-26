@@ -4985,6 +4985,9 @@ pub struct Document {
     /// B147: fatores de carbono por material, digitados pela pessoa
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub carbono: Vec<crate::carbono::FatorCarbono>,
+    /// B172: receita do corpo para impressão; ausente = a peça imprime como foi modelada
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impressao: Option<crate::preparo_impressao::PreparoImpressao>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -5060,6 +5063,7 @@ impl Document {
             laminado: None,
             camadas3d: Default::default(),
             carbono: vec![],
+            impressao: None,
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);

@@ -2,15 +2,17 @@
 //! Preparo de impressão (B119): os corpos do documento na mesa, conferidos, e a saída em 3MF ou STL.
 //!
 //! O plano não mexe no documento: cada corpo ganha uma matriz com o lugar na mesa, e essa matriz vai no
-//! item de construção do 3MF. A peça continua no lugar em que foi modelada. A bancada completa de
-//! orientação e suportes é o B164; aqui ficam assentar numa face e o mapa de balanço mínimo.
+//! item de construção do 3MF. A peça continua no lugar em que foi modelada. A análise (B164) sai junto, e
+//! a peça compensada, dividida ou leve vem de `impressao_corpo` (ADR 0142).
 
+use crate::impressao_corpo::Derivado;
 use crate::malha::{Cena, Malha, No};
 use crate::ErroConv;
 use fenkra_core::{Document, Id};
-use fenkra_malha::impressao::{arrumar, assentar, balanco, conferir, deslocar, medida_depois, Balanco, Conferencia};
+use fenkra_malha::analise::{analisar, Analise, Limites};
+use fenkra_malha::impressao::{arrumar, assentar, balanco, conferir, deslocar, inversa_rigida, medida_depois, Balanco, Conferencia};
 use fenkra_malha::tmf::{self, OpcoesTmf};
-use fenkra_malha::{miniatura, stl};
+use fenkra_malha::{miniatura, stl, Andamento};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -60,6 +62,10 @@ pub struct CorpoNaMesa {
     pub coube: bool,
     pub conferencia: Conferencia,
     pub balanco: Balanco,
+    /// os lugares ficam nas coordenadas do modelo
+    pub analise: Analise,
+    /// o que mudou em relação ao projeto; `None` quando a peça imprime como foi modelada
+    pub derivado: Option<Derivado>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -73,18 +79,32 @@ impl PlanoImpressao {
     }
 }
 
-/// Monta o plano. `assentos` traz, por coletor, a normal da face que vai para a mesa.
+/// Monta o plano com a receita gravada no documento. `assentos` traz, por coletor, a normal da face que
+/// vai para a mesa.
 pub fn planejar(doc: &Document, o: &OpcoesImpressao, assentos: &HashMap<Id, [f64; 3]>) -> Result<PlanoImpressao, ErroConv> {
+    planejar_com(doc, o, assentos, &Andamento::default())
+}
+
+/// Como [`planejar`], avisando o progresso e parando quando pedem.
+pub fn planejar_com(doc: &Document, o: &OpcoesImpressao, assentos: &HashMap<Id, [f64; 3]>, andamento: &Andamento) -> Result<PlanoImpressao, ErroConv> {
+    andamento.etapa("Calculando a peça");
+    let preparo = doc.impressao.clone().unwrap_or_default();
     let corpos = fenkra_solidos::corpo_malha::corpos_coloridos(doc, o.desvio.max(1e-4), o.angulo.clamp(1., 60.).to_radians()).map_err(ErroConv::Gravacao)?;
     if corpos.is_empty() {
         return Err(ErroConv::Gravacao("o documento não tem corpo para imprimir".into()));
     }
     let mut plano = PlanoImpressao::default();
     for c in corpos {
-        let unida = fenkra_malha::juntar(c.partes.iter().map(|(m, _)| m)).soldada();
+        andamento.conferir()?;
         // sem face escolhida a peça fica de pé como foi modelada, com o fundo na mesa
-        let posicao = assentar(&unida, assentos.get(&c.coletor).copied().unwrap_or([0., 0., -1.]));
-        plano.corpos.push(CorpoNaMesa { coletor: c.coletor, nome: c.nome, partes: c.partes, unida, posicao, coube: false, conferencia: Conferencia::default(), balanco: Balanco::default() });
+        let base = assentos.get(&c.coletor).copied().unwrap_or([0., 0., -1.]);
+        if preparo.muda_a_peca() {
+            plano.corpos.extend(crate::impressao_corpo::derivar(c, base, o, &preparo, andamento)?);
+            continue;
+        }
+        let unida = fenkra_malha::juntar(c.partes.iter().map(|(m, _)| m)).soldada();
+        let posicao = assentar(&unida, base);
+        plano.corpos.push(CorpoNaMesa { coletor: c.coletor, nome: c.nome, partes: c.partes, unida, posicao, coube: false, conferencia: Conferencia::default(), balanco: Balanco::default(), analise: Analise::default(), derivado: None });
     }
     let medidas: Vec<[f64; 3]> = plano.corpos.iter().map(|c| medida_depois(&c.posicao, &c.unida)).collect();
     let caixas: Vec<[f64; 2]> = medidas.iter().map(|m| [m[0], m[1]]).collect();
@@ -92,13 +112,23 @@ pub fn planejar(doc: &Document, o: &OpcoesImpressao, assentos: &HashMap<Id, [f64
     // o grupo fica no meio da mesa, que é onde os fatiadores esperam a peça
     let fim = lugares.iter().zip(&caixas).filter_map(|(l, c)| l.map(|l| [l[0] + c[0], l[1] + c[1]])).fold([0f64; 2], |a, b| [a[0].max(b[0]), a[1].max(b[1])]);
     let sobra = [(o.mesa[0] - fim[0]) / 2., (o.mesa[1] - fim[1]) / 2.];
+    let l = preparo.limites;
+    let limites = Limites { parede: l.parede, furo: l.furo, pino: l.pino, folga: l.folga, balanco: o.balanco, prende: preparo.processo.prende() };
     for ((c, l), medida) in plano.corpos.iter_mut().zip(&lugares).zip(&medidas) {
+        andamento.etapa("Conferindo a malha");
+        andamento.conferir()?;
         c.coube = l.is_some() && medida[2] <= o.mesa[2] + 1e-9;
         let lugar = l.map(|l| [l[0] + sobra[0], l[1] + sobra[1]]).unwrap_or([0., 0.]);
         c.posicao = deslocar(&c.posicao, &c.unida, lugar);
         let posta = c.unida.transformada(&c.posicao);
         c.conferencia = conferir(&posta, Some(o.mesa));
         c.balanco = balanco(&posta, o.balanco);
+        c.analise = analisar(&posta, &limites, &c.conferencia, andamento)?;
+        // os lugares voltam para onde a peça foi modelada, que é onde a vista a mostra
+        let volta = inversa_rigida(&c.posicao);
+        for i in c.analise.itens.iter_mut().flat_map(|i| i.lugares.iter_mut()) {
+            i.ponto = fenkra_malha::cena::aplicar(&volta, i.ponto);
+        }
     }
     Ok(plano)
 }
@@ -138,6 +168,8 @@ pub fn gravar_3mf(plano: &PlanoImpressao, o: &OpcoesImpressao, nome: &str, camin
     }
     if !o.descricao.trim().is_empty() {
         metadados.push(("Description".into(), o.descricao.clone()));
+    } else if plano.corpos.iter().any(|c| c.derivado.is_some()) {
+        metadados.push(("Description".into(), "Corpo para impressão: as medidas foram compensadas e não são as do projeto.".into()));
     }
     let imagem = o.miniatura.then(|| miniatura::png(&miniatura::desenhar(&c, LADO_MINIATURA), LADO_MINIATURA));
     let bytes = tmf::gravar_com(&c, 1., "millimeter", &OpcoesTmf { metadados, miniatura: imagem })?;

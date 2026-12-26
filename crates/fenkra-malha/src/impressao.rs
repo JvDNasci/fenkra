@@ -115,6 +115,14 @@ pub fn giro_para_baixo(normal: V3) -> [f64; 12] {
     ]
 }
 
+/// Matriz que desfaz um giro com deslocamento.
+pub fn inversa_rigida(m: &[f64; 12]) -> [f64; 12] {
+    let t = [m[3], m[7], m[11]];
+    let r = |i: usize, j: usize| m[j * 4 + i];
+    let d = |i: usize| -(r(i, 0) * t[0] + r(i, 1) * t[1] + r(i, 2) * t[2]);
+    [r(0, 0), r(0, 1), r(0, 2), d(0), r(1, 0), r(1, 1), r(1, 2), d(1), r(2, 0), r(2, 1), r(2, 2), d(2)]
+}
+
 /// Matriz que deita a peça na face de normal `normal` e encosta o ponto mais baixo em z = 0.
 pub fn assentar(m: &Malha, normal: V3) -> [f64; 12] {
     let mut r = giro_para_baixo(normal);
