@@ -2525,7 +2525,10 @@ impl Ctx<'_> {
             }
             Helix { origin, axis, radius, pitch, height, taper, left } => {
                 let (_, ax) = self.axis_d(axis, d)?;
-                Geo::Curve(helix(self.point(origin, d)?, ax, e(radius, "raio")?, e(pitch, "passo")?, e(height, "altura")?, e(taper, "conicidade")?, *left)?)
+                // B562: altura negativa sobe para o outro lado do eixo; a mão da hélice não muda
+                let h = e(height, "altura")?;
+                let ax = if h < 0. { mul(ax, -1.) } else { ax };
+                Geo::Curve(helix(self.point(origin, d)?, ax, e(radius, "raio")?, e(pitch, "passo")?, h.abs(), e(taper, "conicidade")?, *left)?)
             }
             Spiral { center, plane, r0, r1, turns } => {
                 let c = self.point(center, d)?;

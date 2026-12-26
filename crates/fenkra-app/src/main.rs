@@ -46,6 +46,7 @@ mod scene;
 mod entradas;
 mod aba_arestas;
 mod inverter;
+mod inverter_resto;
 mod previa;
 mod previa_leve_ui;
 mod rosca_ui;
@@ -312,6 +313,7 @@ mod st_placas_ui;
 mod st_solda_ui;
 mod st_ligacao_ui;
 mod textos_ligacoes;
+mod textos_restos;
 mod biblioteca_ui;
 mod reparo_ui;
 #[cfg(test)]

@@ -141,7 +141,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, _seed: &Seed) 
         campo(ui, "Largura aberta", &mut l.largura, "mm", "Soma das duas folhas. Ex.: 80.");
         campo(ui, "Espessura", &mut l.espessura, "mm", "Espessura da folha. Ex.: 3.");
         campo(ui, "Furos por folha", &mut l.linhas, "", "Quantos parafusos em cada folha. Ex.: 3.");
-        crate::editor::check(ui, &mut l.inverter, "Inverter o lado");
+        crate::inverter::botao(ui, &mut l.inverter);
     } else {
         campo(ui, "Espessura", &mut l.espessura, "mm", "Espessura da chapa. Ex.: 12.5.");
         if matches!(l.tipo, TipoLigacao::PlacaDeBase | TipoLigacao::PlacaDeTopo) {

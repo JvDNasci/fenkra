@@ -165,6 +165,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_fileira::MOTOR,
             crate::textos_l2_montagem::TEXTOS,
             crate::textos_ligacoes::TEXTOS,
+            crate::textos_restos::TEXTOS,
             crate::textos_compositos::TEXTOS,
         ];
         tabelas

@@ -1,0 +1,29 @@
+{
+  "descricao": "B562: abrir uma peca com casca, dobra de chapa e mover corpo. Em cada comando: abrir, apertar o botao Inverter direcao do painel, clicar na seta do 3D (volta ao estado de antes) e confirmar. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 700,
+      "y": 500,
+      "esperar": 2,
+      "nome": "comando_aberto_com_seta"
+    },
+    {
+      "acao": "clicar",
+      "x": 180,
+      "y": 420,
+      "nome": "botao_do_painel_destacado"
+    },
+    {
+      "acao": "clicar",
+      "x": 760,
+      "y": 470,
+      "nome": "seta_do_3d_volta"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "confirmado_sem_nada_aceso"
+    }
+  ]
+}
