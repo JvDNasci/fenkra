@@ -16,17 +16,20 @@ mod importar;
 mod ler;
 mod montagem;
 mod reancorar;
+mod recurso;
 
 pub use esquema::{numeros_em_texto, validar, ErroEsquema};
 pub use exportar::{exportar_peca, nome_da_secao, Exportado, Fora};
 pub use ler::{ler_peca, ler_peca_com, ler_texto, Remontada};
 pub(crate) use montagem::nome_de_arquivo;
 pub use montagem::{exportar_montagem, gravar_em_pasta, remontar, Conjunto};
+pub use recurso::{DefinicaoRecurso, Entrada, PedidoEntrada, PublicadoRecurso, TipoEntrada, FORMATO_RECURSO, VERSAO_RECURSO};
 pub use reancorar::{atualizar_pontos, reancorar, reancorar_com, Reancoragem};
 
 pub(crate) use importar::importar;
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Valor de `formato` no topo do arquivo.
 pub const NOME_FORMATO: &str = "fenkra-arvore";
@@ -79,6 +82,34 @@ pub struct Peca {
     /// parâmetros de chapa metálica: ausente, a peça não é de chapa (B420)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapa: Option<Chapa>,
+    /// recursos de usuário postos na peça (B496): o que cada um criou, para atualizar depois
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recursos: Vec<InstanciaRecurso>,
+}
+
+/// Uma inserção de um recurso de usuário. Os itens que ela criou são itens comuns da árvore; isto só
+/// guarda de onde vieram e com que entradas.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InstanciaRecurso {
+    pub id: String,
+    /// arquivo da definição, relativo à pasta do projeto
+    pub recurso: String,
+    /// impressão da definição usada: diferente da de agora, a inserção está desatualizada
+    pub definicao: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub entradas: BTreeMap<String, serde_json::Value>,
+    /// valores escolhidos; o que falta segue o padrão da definição
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub valores: BTreeMap<String, String>,
+    /// expressão gravada em cada parâmetro publicado: quem a mudou na peça não perde a mudança
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub escritos: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub itens: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub referencias: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parametros: Vec<String>,
 }
 
 /// Compensação da dobra na planificação.
@@ -320,6 +351,9 @@ pub struct Parametro {
     pub grandeza: Grandeza,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub comentario: String,
+    /// outras peças e a montagem podem seguir este valor
+    #[serde(default, skip_serializing_if = "falso")]
+    pub publicado: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -535,6 +569,35 @@ pub enum FormaPadrao {
     },
 }
 
+/// Condição de uma ponta da transição. Ausente, a ponta é livre.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PontaTransicao {
+    pub condicao: CondicaoTransicao,
+    /// de 0 a 3, fração da distância até a seção vizinha; ausente = 1
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub intensidade: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CondicaoTransicao {
+    Livre,
+    /// sai perpendicular ao plano da seção
+    Normal,
+}
+
+/// Como o perfil gira ao longo do caminho.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModoVarredura {
+    /// acompanha a curva sem torcer
+    #[default]
+    Corrigido,
+    /// mantém a orientação do início
+    Fixo,
+    Frenet,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "tipo", rename_all = "snake_case")]
 pub enum Comando {
@@ -634,6 +697,35 @@ pub enum Comando {
         plano: Plano,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         fontes: Vec<String>,
+    },
+    /// sólido que passa pelas seções, na ordem da lista
+    Transicao {
+        secoes: Vec<String>,
+        operacao: Operacao,
+        /// superfícies retas entre uma seção e a seguinte
+        #[serde(default, skip_serializing_if = "falso")]
+        regrada: bool,
+        /// a última seção volta à primeira
+        #[serde(default, skip_serializing_if = "falso")]
+        fechada: bool,
+        /// por seção, quantos vértices o ponto de partida avança
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        torcao: Vec<i32>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inicio: Option<PontaTransicao>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fim: Option<PontaTransicao>,
+    },
+    /// perfil fechado levado ao longo de uma curva
+    Varredura {
+        esboco: String,
+        caminho: Curva,
+        operacao: Operacao,
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        modo: ModoVarredura,
+        /// espessura da parede, quando a varredura é oca
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fina: Option<String>,
     },
     /// chapa: parede base a partir de um perfil fechado
     ParedeChapa {

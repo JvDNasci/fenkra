@@ -40,9 +40,10 @@ migração do programa, a mesma dos outros arquivos do Fenkra.
 
 ## Peça
 
-`id`, `nome`, `arvore` (obrigatórios), `parametros`, `corpos`, `referencias`, `ativos` e `chapa`.
+`id`, `nome`, `arvore` (obrigatórios), `parametros`, `corpos`, `referencias`, `ativos`, `chapa` e `recursos`.
 
-- **`parametros`:** `nome`, `expressao`, `grandeza` (`comprimento`, `angulo`, `numero`) e `comentario`. O nome
+- **`parametros`:** `nome`, `expressao`, `grandeza` (`comprimento`, `angulo`, `numero`), `comentario` e
+  `publicado` (outras peças e a montagem podem seguir o valor). O nome
   começa com letra ou `_` e só tem letras ASCII, números e `_`.
 - **`corpos`:** `id`, `nome`, `cor` (`[r, g, b]`, de 0 a 255). Sem corpos, tudo vai para um corpo só.
 - **`ativos`:** quantos itens da árvore estão ativos, contando do início. Ausente, todos.
@@ -51,6 +52,22 @@ migração do programa, a mesma dos outros arquivos do Fenkra.
   `tolerancia`, as duas últimas a 90° com o valor em `compensacao`), `alivio` e `alivio_forma` (`retangular`,
   `redondo`, `rasgo`) padrão das abas, e `canto`, o alívio de canto padrão. Quem grava leva os valores já
   resolvidos: estilo de chapa não vai para o arquivo.
+- **`recursos`:** os recursos de usuário postos na peça. Cada um tem `id`, `recurso` (arquivo `.fku`),
+  `definicao` (impressão da definição usada), `entradas`, `valores`, `escritos` e os nomes do que criou em
+  `itens`, `referencias` e `parametros`. Os itens são itens comuns da árvore; esta lista só serve para refazê-los.
+
+## Recurso de usuário (`.fku`)
+
+JSON com `formato` (`"fenkra-recurso"`), `format_version` (`1`), `nome`, `descricao` e:
+
+| Campo | O que é |
+|---|---|
+| `peca` | Uma peça deste mesmo formato, só com os itens, as referências e os parâmetros do recurso |
+| `entradas` | O que cada uso informa: `nome`, `tipo` (`plano`, `eixo`, `esboco`, `caminho`, `arestas`, `aresta`, `faces`, `posicao`), `descricao` e `onde`, os ponteiros JSON dentro de `peca` que ela preenche |
+| `publicados` | Os parâmetros que quem insere pode mudar: `nome`, `descricao`, `minimo`, `maximo` |
+
+Ao inserir com o id `r1`, o item `furo` vira `r1_furo` e o parâmetro `d` vira `r1_d`: um recurso posto várias
+vezes não se mistura, nem com a peça que o recebe.
 
 ## Planos, eixos e pontos
 
@@ -93,6 +110,8 @@ A ordem da lista é a ordem do histórico. Cada item tem `id`, `nome`, `comando`
 | `primitiva` | `forma`, `plano`, `a`, `b`, `c`, `d`, `operacao` |
 | `padrao` | `forma`; `fontes` (ids; vazio repete o corpo), `pular` (pares `[i, j]`) |
 | `espelho` | `plano`; `fontes` |
+| `transicao` | `secoes` (ids de dois ou mais esboços fechados, na ordem), `operacao`; `regrada` (faces retas entre seções), `fechada`, `torcao` (por seção, quantos vértices o ponto de partida avança), `inicio` e `fim` (`condicao` `livre` ou `normal`, e `intensidade` de 0 a 3) |
+| `varredura` | `esboco` (perfil fechado), `caminho` (curva), `operacao`; `modo` (`corrigido`, `fixo`, `frenet`), `fina` (espessura da parede) |
 | `parede_chapa` | `esboco` (perfil fechado); `inverter`, `deslocamento`, `meio`. Pede `chapa` na peça |
 | `aba` | `aresta` (ponto sobre uma aresta reta da chapa), `comprimento`, `angulo`; `raio`, `recuo1`, `recuo2`, `inverter`, `alivio`, `alivio_forma`, `lado` (`dobra_fora`, `material_fora`, `material_dentro`), `meia_esquadria` |
 | `bainha` | `aresta`, `comprimento`; `folga` (0 esmaga), `inverter`, `forma` (`fechada`, `gota`, `enrolada`) |
@@ -199,7 +218,7 @@ e `cor`. Posições valem no sistema da montagem. Restrições entre peças não
 
 ## O que a versão 1 não leva
 
-Varredura, multi-seções, superfícies e outros comandos fora da tabela; na chapa, aba por perfil, curva ou
+Superfícies e outros comandos fora da tabela; na chapa, aba por perfil, curva ou
 superfície, recorte, estampo, veneziana, furo flangeado, cantos, desdobrar parcial, parede a partir de
 superfície e ordem de dobra escolhida à mão; no estrutural, solda que termina num plano, dobra de tubo no nó, regra própria por canto
 e reforço de contorno livre; término até superfície;

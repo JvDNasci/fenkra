@@ -48,7 +48,7 @@ const RECURSOS: [(&str, &str, &str); 3] = [
     ),
 ];
 
-const INSTRUCOES: &str = "Reconstrói peças do Fenkra por comandos. Fluxo: consultar_step no alvo, nova_peca, criar_esboco com cotas, extrudar, furar, filetar, recalcular, comparar_alvo; corrija pelo relatório e repita. Medidas em mm, ângulos em graus. Os caminhos são relativos à pasta do projeto.";
+const INSTRUCOES: &str = "Reconstrói peças do Fenkra por comandos. Fluxo: consultar_step no alvo, nova_peca, criar_esboco com cotas, extrudar, furar, filetar, recalcular, comparar_alvo; corrija pelo relatório e repita. Num projeto com várias peças: salvar_peca em .fkp, nova_montagem, inserir_componente, restringir ou criar_junta, mover_junta, conferir_interferencia, salvar_montagem. listar_comandos acha o resto. Medidas em mm, ângulos em graus. Os caminhos são relativos à pasta do projeto.";
 
 fn erro_rpc(id: Value, codigo: i64, mensagem: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": codigo, "message": mensagem } })

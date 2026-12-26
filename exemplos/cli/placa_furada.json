@@ -1,0 +1,54 @@
+{
+  "formato": "fenkra-roteiro",
+  "format_version": 1,
+  "nome": "Placa furada",
+  "descricao": "Placa com uma grade de furos passantes. Com cantos = 0, os quatro furos dos cantos ficam de fora.",
+  "parametros": { "colunas": 4, "linhas": 3, "passo": 20, "furo": 6, "espessura": 5, "cantos": 1 },
+  "passos": [
+    { "definir": { "largura": "colunas * passo", "altura": "linhas * passo" } },
+    { "comando": "nova_peca", "args": { "nome": "Placa ${colunas} x ${linhas}" } },
+    { "comando": "definir_parametro", "args": { "nome": "furo", "expressao": "${furo}" } },
+    {
+      "comando": "criar_esboco",
+      "args": {
+        "id": "contorno", "plano": "XY",
+        "pontos": [
+          { "id": "a", "x": 0, "y": 0 }, { "id": "b", "x": "${largura}", "y": 0 },
+          { "id": "c", "x": "${largura}", "y": "${altura}" }, { "id": "d", "x": 0, "y": "${altura}" }
+        ],
+        "curvas": [
+          { "id": "l1", "geometria": { "tipo": "reta", "a": "a", "b": "b" } }, { "id": "l2", "geometria": { "tipo": "reta", "a": "b", "b": "c" } },
+          { "id": "l3", "geometria": { "tipo": "reta", "a": "c", "b": "d" } }, { "id": "l4", "geometria": { "tipo": "reta", "a": "d", "b": "a" } }
+        ]
+      }
+    },
+    { "comando": "extrudar", "args": { "id": "placa", "esboco": "contorno", "operacao": "unir", "termino": { "tipo": "cego", "distancia": "${espessura}" } } },
+    {
+      "repetir": "linhas", "indice": "j",
+      "passos": [
+        {
+          "repetir": "colunas", "indice": "i",
+          "passos": [
+            { "definir": { "do_canto": "min(i, colunas - 1 - i) + min(j, linhas - 1 - j)" } },
+            {
+              "nota": "do_canto é zero só nos quatro cantos",
+              "se": { "a": "cantos + do_canto", "op": ">", "b": 0 },
+              "entao": [
+                {
+                  "comando": "criar_esboco",
+                  "args": {
+                    "id": "centro_${j}_${i}", "plano": "XY",
+                    "pontos": [{ "id": "o", "x": "${(i + 0.5) * passo}", "y": "${(j + 0.5) * passo}", "fixo": true }],
+                    "curvas": [{ "id": "c", "geometria": { "tipo": "circulo", "centro": "o", "raio": "${furo / 2}" } }],
+                    "restricoes": [{ "tipo": "diametro", "entidades": ["c"], "valor": "furo" }]
+                  }
+                },
+                { "comando": "extrudar", "args": { "id": "furo_${j}_${i}", "esboco": "centro_${j}_${i}", "operacao": "cortar", "termino": { "tipo": "cego", "distancia": "${espessura}" } } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

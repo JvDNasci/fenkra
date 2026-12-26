@@ -6,7 +6,7 @@ use super::*;
 use crate::ErroConv;
 use fenkra_core::formato::{aviso_futuro, preparar, Tipo};
 use fenkra_core::sketch::{Constraint, Curve, Kind, SkCurve, SkPoint, SketchPos, SplineTan};
-use fenkra_core::{Fixacao, Ligacao, PontaRef, TipoLigacao, Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
+use fenkra_core::{CondicaoPonta, Fixacao, Ligacao, Loft, PontaLoft, PontaRef, Sweep, SweepMode, TipoLigacao, Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
 use std::collections::HashMap;
 
 /// Documento remontado e o que a reancoragem achou.
@@ -319,6 +319,23 @@ impl<'a> Tabela<'a> {
                 FeatureKind::Pattern(Pattern { kind, sources: self.fontes(&p.fontes)?, skip: p.pular.iter().map(|q| (q[0], q[1])).collect() })
             }
             Comando::Espelho { plano, fontes } => FeatureKind::Mirror(Mirror { plane: self.plano(plano)?, sources: self.fontes(fontes)? }),
+            Comando::Transicao { secoes, operacao: op, regrada, fechada, torcao, inicio, fim } => {
+                if torcao.len() > secoes.len() {
+                    return Err(erro(self.peca, format!("a transição '{id}' tem {} seções e {} valores de torção; use no máximo um por seção", secoes.len(), torcao.len())));
+                }
+                FeatureKind::Loft(Loft { sections: self.fontes(secoes)?, ruled: *regrada, closed: *fechada, op: operacao(*op), torcao: torcao.clone(), inicio: ponta(inicio.as_ref()), fim: ponta(fim.as_ref()) })
+            }
+            Comando::Varredura { esboco, caminho, operacao: op, modo, fina } => FeatureKind::Sweep(Sweep {
+                sketch: self.achar(esboco)?,
+                spine: self.curva(caminho)?,
+                mode: match modo {
+                    ModoVarredura::Corrigido => SweepMode::Corrigido,
+                    ModoVarredura::Fixo => SweepMode::Fixo,
+                    ModoVarredura::Frenet => SweepMode::Frenet,
+                },
+                op: operacao(*op),
+                thin: fina.clone(),
+            }),
             Comando::ParedeChapa { esboco, inverter, deslocamento, meio } => {
                 FeatureKind::SmWall(SmWall { sketch: self.achar(esboco)?, reverse: *inverter, offset: sem_zero(deslocamento), mid: *meio, surface: None })
             }
@@ -476,6 +493,16 @@ impl<'a> Tabela<'a> {
     }
 }
 
+fn ponta(p: Option<&PontaTransicao>) -> PontaLoft {
+    p.map_or_else(Default::default, |p| PontaLoft {
+        condicao: match p.condicao {
+            CondicaoTransicao::Livre => CondicaoPonta::Livre,
+            CondicaoTransicao::Normal => CondicaoPonta::Normal,
+        },
+        intensidade: p.intensidade.clone(),
+    })
+}
+
 fn operacao(o: Operacao) -> BoolOp {
     match o {
         Operacao::Unir => BoolOp::Add,
@@ -573,6 +600,7 @@ fn parametros(d: &mut Document, peca: &Peca) -> Result<(), ErroConv> {
         let id = d.add_param(&p.nome, &p.expressao, unidade).map_err(|e| erro(peca, format!("parâmetro '{}': {e}", p.nome)))?;
         if let Some(q) = d.params.iter_mut().find(|q| q.id == id) {
             q.comment = p.comentario.clone();
+            q.published = p.publicado;
         }
     }
     Ok(())

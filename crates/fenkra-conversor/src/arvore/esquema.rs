@@ -201,6 +201,74 @@ pub fn numeros_em_texto(def: &str, v: &mut Value) {
     }
 }
 
+/// O que um texto do arquivo é, para quem precisa trocar nomes sem tocar no resto.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Texto {
+    Id,
+    Expressao,
+}
+
+/// Campos que o esquema guarda como texto simples e que a leitura avalia.
+const EXPRESSAO_OPCIONAL: [&str; 6] = ["suprimir_se", "quantidade", "quantidade2", "espacamento", "espacamento2", "aba2"];
+
+fn andar(raiz: &Value, esquema: &Value, v: &mut Value, caminho: &str, f: &mut dyn FnMut(Texto, &str, &mut String)) {
+    if let Some(r) = esquema.get("$ref").and_then(Value::as_str) {
+        match (r, &mut *v) {
+            ("#/$defs/id", Value::String(s)) => f(Texto::Id, caminho, s),
+            ("#/$defs/expressao", Value::String(s)) => f(Texto::Expressao, caminho, s),
+            _ => {
+                if let Ok(a) = alvo(raiz, r) {
+                    andar(raiz, a, v, caminho, f);
+                }
+            }
+        }
+        return;
+    }
+    if let Some(ramos) = esquema.get("oneOf").and_then(Value::as_array) {
+        let ramo = ramo_do_tipo(raiz, ramos, v).or_else(|| ramos.iter().find(|r| conferir(raiz, r, v, "").is_ok()));
+        if let Some(r) = ramo {
+            andar(raiz, r, v, caminho, f);
+        }
+        return;
+    }
+    match v {
+        Value::Object(o) => {
+            for (k, x) in o.iter_mut() {
+                let Some(s) = esquema.get("properties").and_then(|p| p.get(k)) else { continue };
+                let aqui = format!("{caminho}/{k}");
+                match x {
+                    Value::String(t) if s.get("type").is_some() && EXPRESSAO_OPCIONAL.contains(&k.as_str()) => f(Texto::Expressao, &aqui, t),
+                    _ => andar(raiz, s, x, &aqui, f),
+                }
+            }
+        }
+        Value::Array(l) => {
+            if let Some(s) = esquema.get("items") {
+                for (i, x) in l.iter_mut().enumerate() {
+                    andar(raiz, s, x, &format!("{caminho}/{i}"), f);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Passa por cada id e cada expressão de `v`, que segue a definição `def`, com o ponteiro JSON dele.
+pub(super) fn cada_texto(def: &str, v: &mut Value, f: &mut dyn FnMut(Texto, &str, &mut String)) {
+    if let Ok(raiz) = serde_json::from_str::<Value>(super::ESQUEMA) {
+        if let Some(e) = raiz["$defs"].get(def) {
+            andar(&raiz, e, v, "", f);
+        }
+    }
+}
+
+/// Confere um pedaço contra uma definição do esquema (`plano`, `eixo`, `arestas`...).
+pub(super) fn conferir_parte(def: &str, v: &Value) -> Resultado {
+    let raiz: Value = serde_json::from_str(super::ESQUEMA).map_err(|e| erro("", format!("esquema: {e}")))?;
+    let e = raiz["$defs"].get(def).ok_or_else(|| erro("", format!("esquema: '{def}' não existe")))?;
+    conferir(&raiz, e, v, "")
+}
+
 /// Confere `v` contra o esquema publicado.
 pub fn validar(v: &Value) -> Resultado {
     let raiz: Value = serde_json::from_str(super::ESQUEMA).map_err(|e| erro("", format!("esquema: {e}")))?;

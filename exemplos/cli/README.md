@@ -19,6 +19,13 @@ Get-Content quadro_soldado.jsonl | fenkra-cli --pasta saida servir
 | `suporte_chapa.jsonl` | Suporte em U de chapa de 2 mm com quatro furos e duas abas | `suporte.fkp`, `.step`, `suporte_corte_laser.dxf` (planificada), `.pdf`, `.svg`, `.dxf` |
 | `montagem_parafusos.jsonl` | Duas chapas de 8 mm unidas por dois M8x25, furo de 9 mm (0,5 mm de folga por lado) | `uniao.fka`, `.step`, `.pdf`, `.svg`, `.dxf` |
 
+`placa_furada.json` é um [roteiro](../../docs/formatos/roteiro.md), com parâmetros, repetição e condição. Copie
+para a pasta do projeto e rode com outras medidas:
+
+```bash
+fenkra-cli --pasta saida roteiro placa_furada.json colunas=5 cantos=0 --saida placa.fkx
+```
+
 `fenkra-cli ajuda COMANDO` explica cada comando. Nada é sobrescrito: para rodar de novo, use
 outra pasta.
 

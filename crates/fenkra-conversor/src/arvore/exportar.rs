@@ -5,7 +5,7 @@
 
 use super::*;
 use fenkra_core::sketch::{Constraint, Curve, Kind};
-use fenkra_core::{Fixacao, Ligacao, TipoLigacao, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, SketchData, Unit};
+use fenkra_core::{CondicaoPonta, Fixacao, Ligacao, PontaLoft, SweepMode, TipoLigacao, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeProp, EdgeSel, Extent, ExtrudeEnds, Feature, FeatureKind, GussetPos, GussetProfile, GussetRepeat, GussetSide, HoleKind, Id, MarginMode, OriginAxis, OriginPlane, Parameter, PatternKind, PlaneRef, PlateSide, PointRef, PrimKind, RefKind, SectionKind, Sketch, SketchData, Unit};
 use std::collections::HashSet;
 
 /// Vazio no documento é "0" no arquivo, onde as expressões não podem ser vazias.
@@ -285,6 +285,26 @@ impl Tradutor {
                 };
                 Comando::Padrao(Padrao { forma, fontes: self.fontes(&p.sources)?, pular: p.skip.iter().map(|(i, j)| [*i, *j]).collect() })
             }
+            FeatureKind::Loft(l) => Comando::Transicao {
+                secoes: self.fontes(&l.sections)?,
+                operacao: operacao(l.op),
+                regrada: l.ruled,
+                fechada: l.closed,
+                torcao: l.torcao.clone(),
+                inicio: ponta(&l.inicio),
+                fim: ponta(&l.fim),
+            },
+            FeatureKind::Sweep(w) => Comando::Varredura {
+                esboco: self.exige(w.sketch)?,
+                caminho: self.curva(&w.spine)?,
+                operacao: operacao(w.op),
+                modo: match w.mode {
+                    SweepMode::Corrigido => ModoVarredura::Corrigido,
+                    SweepMode::Fixo => ModoVarredura::Fixo,
+                    SweepMode::Frenet => ModoVarredura::Frenet,
+                },
+                fina: preenchido(&w.thin),
+            },
             FeatureKind::Mirror(m) => Comando::Espelho { plano: self.plano(&m.plane)?, fontes: self.fontes(&m.sources)? },
             FeatureKind::SmWall(w) => {
                 if w.surface.is_some() {
@@ -477,6 +497,11 @@ impl Tradutor {
     }
 }
 
+/// Ponta livre é o padrão e fica fora do arquivo.
+fn ponta(p: &PontaLoft) -> Option<PontaTransicao> {
+    (p.condicao == CondicaoPonta::Normal).then(|| PontaTransicao { condicao: CondicaoTransicao::Normal, intensidade: p.intensidade.clone() })
+}
+
 fn operacao(o: BoolOp) -> Operacao {
     match o {
         BoolOp::Add => Operacao::Unir,
@@ -582,7 +607,7 @@ fn parametro(p: &Parameter) -> Option<Parametro> {
         Unit::Angulo => Grandeza::Angulo,
         Unit::Numero => Grandeza::Numero,
     };
-    p.tipo.numerico().then(|| Parametro { nome: p.name.clone(), expressao: p.expr.clone(), grandeza, comentario: p.comment.clone() })
+    p.tipo.numerico().then(|| Parametro { nome: p.name.clone(), expressao: p.expr.clone(), grandeza, comentario: p.comment.clone(), publicado: p.published })
 }
 
 fn item(t: &Tradutor, f: &Feature) -> Traducao<Item> {
@@ -631,13 +656,15 @@ pub fn exportar_peca(doc: &Document) -> Exportado {
     let mut fora: Vec<Fora> = refs_pendentes.iter().map(|r| Fora { nome: r.name.clone(), motivo: t.definicao(&r.kind).err().unwrap_or_default() }).collect();
     fora.extend(itens_pendentes.iter().map(|(_, f)| Fora { nome: f.name.clone(), motivo: item(&t, f).err().unwrap_or_default() }));
     fora.extend(doc.params.iter().filter(|p| !p.tipo.numerico()).map(|p| Fora { nome: p.name.clone(), motivo: "parâmetro que não é número não existe na versão 1".into() }));
+    // sem o vínculo, o valor ficaria parado enquanto a peça de origem muda
+    fora.extend(doc.external.iter().map(|x| Fora { nome: x.name.clone(), motivo: format!("vínculo com '{}' não existe na versão 1", x.path) }));
     arvore.sort_by_key(|(i, _)| *i);
     let ativos = (doc.rollback < doc.features.len()).then(|| arvore.iter().filter(|(i, _)| *i < doc.rollback).count());
     let corpos = doc.collectors.iter().map(|c| Corpo { id: id(c.id), nome: c.name.clone(), cor: Some(c.color) }).collect();
     if doc.sheet.as_ref().is_some_and(|s| !s.ordem_dobras.is_empty()) {
         fora.push(Fora { nome: "Chapa".into(), motivo: "ordem de dobra escolhida à mão não existe na versão 1; vale a ordem do mapa".into() });
     }
-    let peca = Peca { id: doc_id(doc), nome: doc.name.clone(), parametros: doc.params.iter().filter_map(parametro).collect(), corpos, referencias, arvore: arvore.into_iter().map(|(_, it)| it).collect(), ativos, chapa: chapa(doc) };
+    let peca = Peca { id: doc_id(doc), nome: doc.name.clone(), parametros: doc.params.iter().filter_map(parametro).collect(), corpos, referencias, arvore: arvore.into_iter().map(|(_, it)| it).collect(), ativos, chapa: chapa(doc), recursos: vec![] };
     Exportado { peca, fora }
 }
 
