@@ -2,6 +2,7 @@
 
 - **Situação:** proposta (escrita sem compilar; os testes rodam na build do lote)
 - **Data:** 2026-12-26
+- **Mudou em:** ADR 0165 (o primeiro caminho também é conferido; a união local é a primeira camada)
 - **Itens:** seção do motor em `docs/produto/plano-indicadores.md`, etapas A, B e C
 
 ## Contexto
