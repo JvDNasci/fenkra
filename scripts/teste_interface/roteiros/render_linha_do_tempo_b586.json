@@ -1,5 +1,5 @@
 {
-  "descricao": "B586: abrir com FENKRA_DEMO_RENDER=1 e FENKRA_DEMO_RENDER_TIPO=4 numa peça de dois corpos. Escolhe a faixa de explosão, marca um instante na régua, pede 'Ver o instante' e depois a prévia do filme. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "descricao": "B586: abrir com FENKRA_DEMO_RENDER=filme e FENKRA_DEMO_RENDER_TIPO=4 numa peça de dois corpos. Escolhe a faixa de explosão, marca um instante na régua, pede 'Ver o instante' e depois a prévia do filme. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
   "passos": [
     {
       "acao": "clicar",
