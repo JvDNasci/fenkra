@@ -87,6 +87,10 @@ pub fn solda_panel(ui: &mut egui::Ui, doc: &Document, me: Id, w: &mut StructWeld
             w.picking_b = true;
         }
     });
+    if n1 == 0 || n2 == 0 {
+        let falta = if n1 == 0 { "O cordão pede dois conjuntos: comece pelo 1, com as faces do perfil." } else { "Falta o conjunto 2: marque-o e clique na face onde o perfil encosta." };
+        ui.label(RichText::new(tr(falta)).color(crate::theme::st_warn()).small());
+    }
     ui.label(RichText::new(if w.picking_b { tr("Conjunto 2") } else { tr("Conjunto 1") }).strong().small());
     lista_de_faces(ui, doc, w, w.picking_b);
     ui.horizontal(|ui| {

@@ -46,7 +46,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("aba b", "leg b"),
     ("espessura", "thickness"),
     // B255: placa e reforço
-    ("Selecione a face da ponta (placa) ou a aresta de encontro dos membros (reforço)", "Select the end face (plate) or the meeting edge of the members (gusset)"),
     ("face da ponta perto de", "end face near"),
     ("Clique a face da ponta do membro no 3D: a placa vai para a ponta que tem essa face.", "Click the member's end face in 3D: the plate goes to the end that has that face."),
     ("Sentido", "Direction"),
