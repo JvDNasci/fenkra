@@ -15,6 +15,7 @@ use crate::{Carga, Controle, ErroSim, MalhaFechada, Modelo, Resolvedor, Resultad
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
+pub mod externo;
 pub mod topologia;
 
 /// Nós que o motor aceita: cerca de 5 KB por nó na matriz.
