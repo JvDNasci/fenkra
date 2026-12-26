@@ -291,6 +291,12 @@ fn dobra_na_intersecao_do_plano_com_a_face_segue_o_modelo() {
     confere_dobra("chapa de 60", &d, 30., 60.);
 }
 
+/// A dobra não declarava a linha entre as entradas: editar o esboço dela não refazia a dobra.
+#[test]
+fn a_dobra_declara_a_linha_que_usa() {
+    assert!(Document::refs_of(&dobra(Id(42))).contains(&Id(42)));
+}
+
 // ------------------------------------------------------------------ recorte
 
 fn recorte(perfil: Id, folga: &str) -> FeatureKind {

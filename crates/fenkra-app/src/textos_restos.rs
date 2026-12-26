@@ -32,4 +32,16 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Altura na alma", "Height into the web"),
     ("Alívio dos cantos", "Corner relief"),
     ("Um ponto do esboço para cada reforçador, perto da borda da alma. O rebaixo atravessa a dobra e a aba e vale na dobrada e na planificada.", "One sketch point per stiffener, near the web edge. The cutout goes through the bend and the flange, folded and flat."),
+    // ADR 0157: entrada de qualquer origem
+    ("Criar aqui", "Create here"),
+    ("Cria a linha ou o contorno a partir da peça, sem sair do comando: interseção, projeção ou borda de face. O elemento segue o modelo.", "Creates the line or outline from the part without leaving the command: intersection, projection or face boundary. The element follows the model."),
+    ("Plano com face", "Plane with face"),
+    ("Plano com corpo", "Plane with body"),
+    ("Projetar curva no plano", "Project curve onto plane"),
+    ("Contorno da face", "Face outline"),
+    ("A linha em que o plano corta a face. Serve de linha de dobra, aba e parede fina.", "The line where the plane cuts the face. Works as a bend line, flange and thin wall."),
+    ("O contorno em que o plano corta o corpo inteiro. Clique em qualquer face do corpo.", "The outline where the plane cuts the whole body. Click any face of the body."),
+    ("A curva ou aresta levada ao plano, na direção normal a ele.", "The curve or edge taken to the plane, along its normal."),
+    ("A borda de uma face plana, com os furos dela.", "The boundary of a planar face, with its holes."),
+    ("Escolha no 3D o que falta nos campos acima.", "Pick in the 3D view what is missing in the fields above."),
 ];

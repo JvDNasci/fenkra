@@ -561,7 +561,7 @@ pub fn profile_text(doc: &Document, s: Id) -> RichText {
 }
 
 /// Opções de perfil: sketches antes do comando e os livres (pastas de geometria), mais as curvas
-/// do wireframe (fechadas e planas viram perfil; o plano sai da própria curva).
+/// do wireframe (fechadas viram perfil; abertas, linha ou parede fina).
 pub fn profile_options(ui: &mut egui::Ui, doc: &Document, before: usize, s: &mut Id) {
     for (i, f) in doc.features.iter().enumerate().filter(|(_, f)| matches!(f.kind, FeatureKind::Sketch(_))) {
         if i < before || doc.is_free(f) {
@@ -1125,6 +1125,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
             tabs_begin_comando(ui, kind.type_name());
             crate::campo_unico::publicar(ui.ctx(), &seed);
             feature_ui(ui, &doc_ro, idx, id, &mut kind, &mut target, &vars, doc, &picked, &picked_faces, &seed);
+            let criou = crate::entrada_ui::resolver(ui.ctx(), doc, id, &mut kind);
             if let FeatureKind::SmCut(c) = &kind {
                 sm_cut_projecao(ui, doc, id, c.sketch);
             }
@@ -1133,6 +1134,10 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
                 f.kind = kind;
             }
             f.target = target;
+            if criou {
+                doc.hide_consumed(id);
+            }
+            let f = &mut doc.features[idx];
             // B90: o nome automático do furo acompanha os valores ("Furo M8 roscado x 20"); nome escolhido à mão fica
             if let FeatureKind::Hole(h) = &f.kind {
                 if fenkra_solidos::furo_norma::nome_e_automatico(&f.name) {

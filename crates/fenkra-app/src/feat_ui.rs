@@ -652,12 +652,12 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::SmBend(b) => {
             section(ui, "Dobra por linha");
             let mut from_sketch = b.sketch.is_some();
-            if crate::editor::check(ui, &mut from_sketch, "linhas de um sketch (várias retas ou uma curva)").changed() {
-                b.sketch = from_sketch.then_some(Id(0));
+            if crate::editor::check(ui, &mut from_sketch, "linha de esboço, aresta, curva ou interseção").changed() {
+                b.sketch = from_sketch.then_some(crate::slots::UNSET_SKETCH);
             }
             match &mut b.sketch {
                 Some(sid) => {
-                    sketch_pick(ui, "smb_sk", "Sketch", doc, idx, sid);
+                    sketch_pick(ui, "smb_sk", "Linha", doc, idx, sid);
                     ui.label(RichText::new(tr("Cada reta do sketch vira uma dobra; as linhas precisam ser paralelas. Uma curva sozinha levanta uma parede ao longo dela.")).weak().small());
                 }
                 None => {

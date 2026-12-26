@@ -18,6 +18,8 @@ use fenkra_core::*;
 pub struct Cliques {
     pub planos: Vec<PlaneRef>,
     pub curvas: Vec<CurveRef>,
+    pub pontos: Vec<PointRef>,
+    pub faces: Vec<SurfRef>,
 }
 
 fn chave_cliques() -> egui::Id {
@@ -26,7 +28,7 @@ fn chave_cliques() -> egui::Id {
 
 /// O editor chama uma vez por quadro, antes de desenhar o painel.
 pub fn publicar(ctx: &egui::Context, seed: &Seed) {
-    let c = Cliques { planos: seed.planes.clone(), curvas: seed.curves.clone() };
+    let c = Cliques { planos: seed.planes.clone(), curvas: seed.curves.clone(), pontos: seed.points.clone(), faces: seed.surface.iter().cloned().collect() };
     ctx.data_mut(|d| d.insert_temp(chave_cliques(), c));
 }
 
@@ -214,22 +216,9 @@ pub fn do_modelo<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui
     um(ui, c, valor, picked, &mut |_, _| {});
 }
 
-/// Perfil por sketch (ou curva do wireframe): clique numa curva do sketch troca; ✎ abre a lista.
+/// Perfil, linha ou ponto de qualquer origem (ADR 0157): a caixa comum está em `entrada_ui`.
 pub fn sketch(ui: &mut egui::Ui, salt: &str, rotulo: &str, doc: &Document, before: usize, s: &mut Id) {
-    let picked: Vec<Id> = cliques(ui.ctx())
-        .curvas
-        .iter()
-        .filter_map(|c| match c {
-            CurveRef::SketchCurve { sketch, .. } | CurveRef::SketchLine { sketch, .. } => Some(*sketch),
-            _ => None,
-        })
-        .filter(|id| doc.features.iter().enumerate().any(|(i, f)| f.id == *id && (i < before || doc.is_free(f))))
-        .collect();
-    let nome = |x: &Id| if crate::slots::is_unset(*x) { String::new() } else { crate::editor::profile_text(doc, *x).text().to_string() };
-    let c = Unico { salt, label: rotulo, espera: Espera::Perfil, vazio: Some(crate::slots::UNSET_SKETCH), nome: &nome, menu: None, so_3d: false, doc: None };
-    um(ui, c, s, &picked, &mut |ui, v| {
-        egui::ComboBox::from_id_salt(salt).selected_text(crate::editor::profile_text(doc, *v)).width(crate::ui_ext::largura_lista(ui, 170.)).truncate().show_ui(ui, |ui| crate::editor::profile_options(ui, doc, before, v));
-    });
+    crate::entrada_ui::caixa(ui, salt, rotulo, doc, before, s);
 }
 
 /// Plano (origem ou de referência): clique num plano do 3D ou da árvore troca; ✎ abre a lista.
