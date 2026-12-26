@@ -24,6 +24,5 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Falta um passo antes deste comando. Clique para ver qual.", "A step is missing before this command. Click to see which."),
     // B441: próximos do fluxo
     ("Próximo:", "Next:"),
-    ("Próximos comandos mais prováveis no fluxo da bancada", "Most likely next commands in the workbench flow"),
     ("Esconder a sugestão", "Hide the suggestion"),
 ];

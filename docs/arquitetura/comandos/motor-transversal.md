@@ -475,7 +475,7 @@ flowchart LR
 | Tooltip em camadas | `icons::hover_help_cmd` -> `conteudo_dica` (camada 1 nome, 2 texto+animação, 3 F1 com passo a passo) | icons.rs:586,591,619; ajuda_f1.rs |
 | "GIF" do tooltip | **não é GIF**: animação própria desenhada pelo programa, por família, tempo 0 a 1 (`dica_anim`), com opção "dica simples" | dica_anim.rs:81-277; ADR 0034 (esteira de mídia) |
 | Dica por campo | `editor::dica_do_campo(rotulo_pt, unit)` + `textos_campos.rs` | editor.rs:149 |
-| Próximo passo | `ajuda_cmd::proximo_passo` na barra de status | ajuda_cmd.rs:360 |
+| Próximo passo | `proximo::na_barra` e `proximo::comeco` na barra de baixo (ADR 0158) | proximo.rs |
 | Painel e árvore | coluna esquerda reserva espaço; painel do comando flutua ou encaixa; árvore transparente quando flutua | app/coluna.rs; paineis.rs |
 | Árvore | `App::tree` (app.rs:4965), `feature_row` (5877), `ref_row` (5777); nível de exibição: gerador contém o gerado (B557, `arvore_nivel.rs`, só apresentação, a ordem de cálculo não muda) | core/arvore_nivel.rs:1-15 |
 | Checklist B319 medido por código | `checklist_comandos.rs` (ícone, tooltip, GIF, alça, aplicar-e-continuar, Enter/Esc) | checklist_comandos.rs:1-30 |

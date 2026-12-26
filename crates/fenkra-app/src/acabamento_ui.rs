@@ -17,6 +17,8 @@ pub struct Acabamento {
     pub dicas: bool,
     pub atalhos: bool,
     pub realce: bool,
+    /// "Próximo" na barra de baixo depois de cada comando (ADR 0158)
+    pub proximo: bool,
     /// brilho que acompanha o mouse: 0 desligado, 1 cheio
     pub brilho: f32,
     /// força da luz principal do 3D (1 = de fábrica)
@@ -32,7 +34,7 @@ pub struct Acabamento {
 
 impl Default for Acabamento {
     fn default() -> Self {
-        Acabamento { dicas: true, atalhos: true, realce: true, brilho: 1., luz_forca: 1., luz_giro: -45., luz_altura: 37.5, luz_ambiente: 1., fundo_mouse: 0.6 }
+        Acabamento { dicas: true, atalhos: true, realce: true, proximo: true, brilho: 1., luz_forca: 1., luz_giro: -45., luz_altura: 37.5, luz_ambiente: 1., fundo_mouse: 0.6 }
     }
 }
 

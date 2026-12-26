@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Ajuda de comandos (B60): busca de comandos com Ctrl+K e sinônimos PT/EN, mini fluxo do
-//! tooltip em dois estágios e a linha de próximo passo da barra de status.
+//! Ajuda de comandos (B60): busca de comandos com Ctrl+K e sinônimos PT/EN e mini fluxo do
+//! tooltip em dois estágios. O próximo passo da barra de baixo mora em `proximo.rs` (ADR 0158).
 //!
 //! Tudo aqui é texto e lógica pura (sem estado do documento), para ser testável sem janela: a
 //! aplicação só fornece o contexto e recebe de volta a ação escolhida.
@@ -368,57 +368,6 @@ pub fn mini_fluxo(ui: &mut egui::Ui, advanced: &str) {
     }
 }
 
-/// Tela em que a pessoa está: a dica do próximo passo fala do fluxo dela (B430).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub enum Tela {
-    #[default]
-    Peca,
-    Chapa,
-    Estrutural,
-    Superficies,
-    FormaLivre,
-    Montagem,
-    Desenho,
-}
-
-/// O que a barra de status precisa saber para sugerir o próximo passo.
-pub struct Contexto<'a> {
-    pub tela: Tela,
-    /// texto do passo atual da ferramenta de sketch em edição
-    pub sketch: Option<&'a str>,
-    pub n_comandos: usize,
-    pub ultimo_e_sketch: bool,
-    pub n_selecionados: usize,
-}
-
-/// Linha de próximo passo da barra de status (já traduzida).
-pub fn proximo_passo(c: &Contexto) -> Option<String> {
-    let t = if let Some(passo) = c.sketch {
-        passo.to_owned()
-    } else if c.tela == Tela::Montagem {
-        // montagem e desenho têm fluxo próprio: a dica de peça ("selecione uma face") não serve
-        tr(if c.n_selecionados > 0 { "escolha uma restrição para a seleção: coincidência, distância ou fixar" } else { "insira uma peça e restrinja: clique em duas faces ou arestas" }).to_owned()
-    } else if c.tela == Tela::Desenho {
-        tr(if c.n_selecionados > 0 { "ajuste a vista selecionada no painel ou arraste-a na folha" } else { "adicione uma vista da peça, depois cotas, tabelas e o carimbo" }).to_owned()
-    } else if c.n_comandos == 0 {
-        match c.tela {
-            Tela::Chapa => tr("defina a espessura nos parâmetros e crie a Parede base"),
-            Tela::Estrutural => tr("desenhe o esqueleto em linhas 3D e aplique um Membro"),
-            Tela::Superficies => tr("crie as curvas de referência e gere a superfície"),
-            Tela::FormaLivre => tr("escolha uma primitiva e arraste no plano"),
-            _ => tr("crie um Sketch num plano da Origem"),
-        }
-        .to_owned()
-    } else if c.ultimo_e_sketch {
-        tr("transforme o sketch em sólido: Extrusão ou Revolução").to_owned()
-    } else if c.n_selecionados > 0 {
-        tr("escolha um comando para a seleção (Ctrl+K busca)").to_owned()
-    } else {
-        tr("selecione uma face ou aresta, ou use Ctrl+K para buscar um comando").to_owned()
-    };
-    Some(format!("{}: {t}", tr("Próximo passo")))
-}
-
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -510,15 +459,5 @@ mod testes {
         assert_eq!(p.len(), 3, "{p:?}");
         assert!(p[1].contains("ex.: L/2"));
         assert_eq!(passos_do_texto("Uma frase só.").len(), 1);
-    }
-
-    #[test]
-    fn proximo_passo_segue_o_estado() {
-        let base = Contexto { tela: Tela::Peca, sketch: None, n_comandos: 0, ultimo_e_sketch: false, n_selecionados: 0 };
-        assert!(proximo_passo(&base).unwrap().contains("Sketch"));
-        let c = Contexto { n_comandos: 1, ultimo_e_sketch: true, ..base };
-        assert!(proximo_passo(&c).unwrap().contains("Extrusão"));
-        let c = Contexto { sketch: Some("clique no 2º ponto"), ..c };
-        assert!(proximo_passo(&c).unwrap().ends_with("clique no 2º ponto"));
     }
 }

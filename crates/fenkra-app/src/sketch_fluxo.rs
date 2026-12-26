@@ -10,7 +10,8 @@
 use crate::i18n::tr;
 use crate::sketch_ui::{edit_hint, shape_hint, CKind, Tool};
 
-/// Todas as ferramentas, incluindo cada restrição.
+/// Todas as ferramentas, incluindo cada restrição: a lista que os testes percorrem.
+#[cfg(test)]
 pub fn todas() -> Vec<Tool> {
     use CKind::*;
     let mut v = vec![
@@ -103,11 +104,6 @@ pub fn usa_selecao(t: Tool) -> bool {
     )
 }
 
-/// Depois de concluir um objeto a ferramenta continua ativa até Esc (só Selecionar é o repouso).
-pub fn repete(t: Tool) -> bool {
-    t != Tool::Select
-}
-
 /// Quantos cliques tem a ferramenta quando a contagem "1 de 3" faz sentido (passos finitos).
 pub fn total(t: Tool) -> Option<usize> {
     let n = passos(t).len();
@@ -153,7 +149,8 @@ pub fn recusa_vazio(t: Tool) -> &'static str {
 /// Recusa quando a seleção prévia limita a ferramenta e o clique caiu fora dela.
 pub const FORA_DA_SELECAO: &str = "fora da seleção prévia: Esc limpa a seleção para agir em qualquer curva";
 
-/// Todos os textos novos do fluxo, para a tabela de traduções e o teste.
+/// Todos os textos do fluxo, para o teste das traduções.
+#[cfg(test)]
 pub fn textos() -> Vec<&'static str> {
     let mut v: Vec<&'static str> = todas().into_iter().flat_map(passos).collect();
     v.extend(["Esc cancela o passo", "Esc volta à seleção", "Esc limpa a seleção", "Esc sai do sketch", "de", FORA_DA_SELECAO]);

@@ -60,6 +60,7 @@ pub enum Op {
     AtrasoDica,
     Dicas,
     DicaAtalho,
+    ProximoPasso,
     RealceMouse,
     BrilhoMouse,
     Predefinicao3d,
@@ -178,6 +179,7 @@ pub const OPCOES: &[Info] = &[
     o(Op::DicaSimples, P::Aparencia, "Dicas", "Dicas simples", "Só o nome e a frase, sem animação nem passo a passo.", &["dica_simples"]),
     o(Op::AtrasoDica, P::Aparencia, "Dicas", "Espera até a dica aparecer", "Tempo com o mouse parado sobre o botão.", &["atraso_dica_ms"]),
     o(Op::DicaAtalho, P::Aparencia, "Dicas", "Tecla de atalho nas dicas e menus", "Mostra o atalho ao lado do nome do comando.", &["acabamento.atalhos"]),
+    o(Op::ProximoPasso, P::Aparencia, "Dicas", "Sugerir o próximo passo", "Na barra de baixo, depois de cada comando e em arquivo vazio.", &["acabamento.proximo"]),
     o(Op::PaletaSegura, P::Aparencia, "Acessibilidade", "Cores seguras para daltonismo", "Troca verde e vermelho por azul e laranja; todo estado também tem símbolo.", &["acessibilidade.paleta_segura"]),
     o(Op::ReduzirMovimento, P::Aparencia, "Acessibilidade", "Reduzir movimento", "A câmera salta em vez de deslizar e a interface não anima.", &["acessibilidade.reduzir_movimento"]),
     o(Op::Teclado, P::Aparencia, "Acessibilidade", "Uso por teclado", "Teclas que funcionam sem o mouse.", &[]),
@@ -497,6 +499,7 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
         }
         Op::Dicas => chave(ui, i, &mut s.acabamento.dicas),
         Op::DicaAtalho => chave(ui, i, &mut s.acabamento.atalhos),
+        Op::ProximoPasso => chave(ui, i, &mut s.acabamento.proximo),
         Op::RealceMouse => chave(ui, i, &mut s.acabamento.realce),
         Op::BrilhoMouse => desliza(ui, i, &mut s.acabamento.brilho, 0.0..=1.0, "", 2),
         Op::Predefinicao3d => ui_a::bloco(ui, nome, ajuda, |ui| {

@@ -75,4 +75,9 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Falta escolher a direção ou o eixo.", "Choose the direction or axis."),
     ("Falta escolher ao menos um furo.", "Choose at least one hole."),
     ("Faltam escolhas, ou a prévia não coube. Veja as caixas abaixo.", "Something is still to choose, or the preview did not fit. See the boxes below."),
+    // ADR 0158: próximo passo
+    ("Fazer a aula", "Take the lesson"),
+    ("Sugerir o próximo passo", "Suggest the next step"),
+    ("Na barra de baixo, depois de cada comando e em arquivo vazio.", "In the bottom bar, after each command and in an empty file."),
+    ("Próximos comandos mais prováveis no fluxo da bancada. Desligue em Configurações, Aparência, Dicas.", "Most likely next commands in the workbench flow. Turn off in Settings, Appearance, Tips."),
 ];
