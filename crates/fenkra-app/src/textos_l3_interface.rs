@@ -20,4 +20,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Zoom por janela", "Zoom window"),
     ("Zoom por janela   Alt+Z", "Zoom window   Alt+Z"),
     ("Zoom por janela: arraste um retângulo", "Zoom window: drag a rectangle"),
+    // medida rápida
+    ("Distância: use o Medir", "Distance: use Measure"),
+    ("Medida do que está selecionado. Clique para copiar.", "Measure of the selection. Click to copy."),
 ];

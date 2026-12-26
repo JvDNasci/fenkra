@@ -1,0 +1,10 @@
+{
+  "descricao": "Medida rápida na barra de baixo. FENKRA_DEMO_MEDIDA=1 (área da face) e =2 (distância entre duas faces). Conferir o texto ao lado do indicador de recálculo; Esc limpa a seleção e o texto some; abrir Extrusão também o esconde.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "medida_rapida",
+      "esperar": 6
+    }
+  ]
+}

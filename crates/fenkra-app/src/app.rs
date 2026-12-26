@@ -335,6 +335,8 @@ pub struct App {
     pub medir: Option<crate::medir_ui::Medir>,
     /// B611: corte 3D da vista
     pub corte3d: crate::corte3d::Corte3d,
+    /// medida do que está selecionado, na barra de baixo
+    pub(crate) medida_rapida: crate::medida_rapida::MedidaRapida,
     /// vista anterior e próxima, e zoom por janela
     pub(crate) vistas: vistas3d::Vistas,
     /// B617: último comando, para o Enter repetir
@@ -585,6 +587,7 @@ impl App {
             compasso: crate::compasso::Compasso::novo(),
             medir: None,
             corte3d: Default::default(),
+            medida_rapida: Default::default(),
             vistas: Default::default(),
             repetir: Default::default(),
             hover_item: None,
@@ -1382,6 +1385,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// Montagem ou desenho na frente: não há linha do tempo de peça para a barra de estado mostrar (B430).
     pub fn sem_peca_em_edicao(&self) -> bool {
         self.in_asm() || (self.settings.bench == crate::settings::Bench::Desenho && self.dwg.is_some())
+    }
+
+    /// Geração do último cálculo que chegou: muda quando o resultado muda.
+    pub(crate) fn geracao_calculada(&self) -> u64 {
+        self.gen_done
     }
 
     pub fn in_asm(&self) -> bool {
