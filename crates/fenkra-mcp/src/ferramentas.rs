@@ -215,6 +215,19 @@ fn e_vista() -> Value {
 }
 
 fn e_verificar_soldas() -> Value {
+    let mut e = e_soldas_proprios();
+    let analise = e_analise();
+    if let (Some(a), Some(p)) = (analise["properties"].as_object(), e["properties"].as_object_mut()) {
+        for (k, v) in a {
+            if k != "relatorio" && k != "sobrescrever" {
+                p.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
+    }
+    e
+}
+
+fn e_soldas_proprios() -> Value {
     let v3 = |d: &str| json!({ "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": d });
     let barra = json!({ "type": "string", "description": "nome do comando da barra na árvore" });
     let linha = json!({ "type": "integer", "minimum": 1, "description": "número da linha do comando; ausente, todas" });
@@ -229,6 +242,28 @@ fn e_verificar_soldas() -> Value {
             "peso_proprio": { "type": "boolean" }
         }),
         &[],
+    )
+}
+
+fn e_rebites() -> Value {
+    let n = |d: &str| json!({ "type": "number", "description": d });
+    let t = |d: &str| json!({ "type": "string", "description": d });
+    objeto(
+        json!({
+            "familia": { "enum": ["an470", "an426"], "description": "an470 cabeça universal (padrão); an426 escareada" },
+            "tamanho": t("designação na biblioteca, por exemplo AN470-4"),
+            "rebite": t("liga: 2117 (padrão), 5056, 2017-T3 ou 2024-T31"),
+            "chapa": t("liga e têmpera: 2024-T3, 2024-T3 Alclad, 5052-H32, 5052-H34, 6061-T4, 6061-T6, 7075-T6"),
+            "espessura": n("mm, a chapa mais fina"),
+            "planos": n("1 = duas chapas (padrão); 2 = três"),
+            "quantidade": n("rebites que dividem a carga"),
+            "borda": n("mm do centro do furo à borda, no sentido da carga"),
+            "passo": n("mm entre centros, atravessado à carga"),
+            "na_fila": n("rebites na primeira fila; 0 = todos"),
+            "carga": n("cisalhamento na junta, N, sem majorar"),
+            "tracao": n("N puxando os rebites")
+        }),
+        &["tamanho", "chapa", "espessura", "quantidade", "borda", "passo", "carga"],
     )
 }
 
@@ -836,7 +871,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 69] = [
+pub const FERRAMENTAS: [Ferramenta; 70] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -870,6 +905,7 @@ pub const FERRAMENTAS: [Ferramenta; 69] = [
     leitura("interferencias", "Interferências da estrutura", "Sólidos estruturais que ocupam o mesmo espaço, par a par, com o volume em comum e o lugar.", "interferencias", e_interferencias, igual),
     leitura("lista_de_solda", "Lista de solda", "Cordões com perna, padrão, número de caminhos, comprimento total e comprimento de fato soldado.", "lista_de_solda", sem_args, igual),
     leitura("verificar_soldas", "Verificar soldas", "Aproveitamento de cada cordão de filete com os esforços do pórtico: verificada, reprovada ou não verificada com o motivo, mais perna necessária, pior ponto, a conta e o texto para o memorial. Nada fica gravado na peça. Pré-dimensionamento: quem aprova é o engenheiro.", "verificar_soldas", e_verificar_soldas, igual),
+    leitura("verificar_rebites", "Verificar rebites", "Junta rebitada em cisalhamento com a carga dada: corte do rebite, esmagamento, rasgamento na borda e seção líquida, ou não verificada com o motivo. Pré-dimensionamento: quem aprova é o engenheiro.", "verificar_rebites", e_rebites, igual),
     edicao("detalhar", "Detalhar", "Faz o desenho 2D inteiro de uma vez: folha e legenda, vistas em 1º diedro e isométrica, cotas, balões, símbolos de solda, tabelas (peças, corte, solda, dobras) e grava em `saida`. Devolve a escala, as cotas, as tabelas e a conferência de sobreposição.", "detalhar", e_detalhar, igual),
     edicao("criar_desenho", "Criar desenho", "Folha vazia para montar em passos: depois adicionar_vista, cotar, anotar_solda, balonar, adicionar_tabela e exportar_desenho.", "criar_desenho", e_criar_desenho, igual),
     edicao("adicionar_vista", "Adicionar vista", "Acrescenta uma vista à folha; a escala e a posição se ajustam.", "adicionar_vista", e_vista, igual),

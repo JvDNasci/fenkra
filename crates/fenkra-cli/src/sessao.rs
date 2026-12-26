@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 76] = [
+pub const COMANDOS: [&str; 77] = [
     "versao",
     "comandos",
     "formatos",
@@ -68,6 +68,7 @@ pub const COMANDOS: [&str; 76] = [
     "analisar_estrutura",
     "interferencias",
     "verificar_soldas",
+    "verificar_rebites",
     "detalhar",
     "criar_desenho",
     "adicionar_vista",
@@ -310,6 +311,7 @@ impl Sessao {
             "analisar_estrutura" => self.analisar_estrutura(args),
             "interferencias" => self.interferencias(args),
             "verificar_soldas" => self.verificar_soldas(args),
+            "verificar_rebites" => verificar_rebites(args),
             "detalhar" => self.detalhar(args),
             "criar_desenho" => self.criar_desenho(args),
             "adicionar_vista" | "cotar" | "anotar_solda" | "balonar" | "adicionar_tabela" => self.mudar_folha(comando, args),
@@ -1767,4 +1769,54 @@ fn pior(novo: &fenkra_solidos::st_verifica_solda::Estado, a: Option<f64>, velho:
         Estado::Reprovada => 2,
     };
     (grau(novo), a.unwrap_or(0.)) > (grau(velho), b.unwrap_or(0.))
+}
+
+/// Junta rebitada em cisalhamento com a carga dada pela pessoa (`fenkra_solidos::st_rebites`).
+fn verificar_rebites(args: &Value) -> Result<Value, ErroApi> {
+    use fenkra_solidos::{biblioteca, st_rebites as rb, st_verifica_solda::Estado};
+    campos(args, &["familia", "tamanho", "rebite", "chapa", "espessura", "planos", "quantidade", "borda", "passo", "na_fila", "carga", "tracao"])?;
+    let texto = |k: &str, p: &str| -> Result<String, ErroApi> {
+        match &args[k] {
+            Value::Null if !p.is_empty() => Ok(p.to_string()),
+            v => v.as_str().map(str::to_string).ok_or_else(|| ErroApi::argumento(format!("`{k}` é obrigatório (texto)"))),
+        }
+    };
+    let num = |k: &str, p: Option<f64>| -> Result<f64, ErroApi> {
+        match &args[k] {
+            Value::Null => p.ok_or_else(|| ErroApi::argumento(format!("`{k}` é obrigatório (número)"))),
+            v => v.as_f64().ok_or_else(|| ErroApi::argumento(format!("`{k}` precisa ser um número"))),
+        }
+    };
+    let (familia, tamanho) = (texto("familia", "an470")?, texto("tamanho", "")?);
+    if !["an470", "an426"].contains(&familia.as_str()) {
+        return Err(ErroApi::argumento("`familia` é an470 (cabeça universal) ou an426 (escareada)"));
+    }
+    let t = biblioteca::familia(&familia).and_then(|f| f.tamanhos.iter().find(|t| t.designacao.eq_ignore_ascii_case(&tamanho))).ok_or_else(|| ErroApi::argumento(format!("`{tamanho}` não é um tamanho da família {familia}")))?;
+    let d = t.diametro_nominal().ok_or_else(|| ErroApi::argumento("rebite sem diâmetro"))?;
+    let j = rb::Junta {
+        d,
+        rebite: texto("rebite", "2117")?,
+        chapa: texto("chapa", "")?,
+        t: num("espessura", None)?,
+        planos: num("planos", Some(1.))? as u8,
+        n: num("quantidade", None)? as usize,
+        borda: num("borda", None)?,
+        passo: num("passo", None)?,
+        na_fila: num("na_fila", Some(0.))? as usize,
+        cabeca_escareada: if familia == "an426" { t.valor("dk") } else { None },
+        carga: num("carga", None)?,
+        tracao: num("tracao", Some(0.))?,
+    };
+    let v = rb::verificar(&j);
+    let (estado, motivo) = match &v.estado {
+        Estado::Verificada => ("verificada", None),
+        Estado::Reprovada => ("reprovada", None),
+        Estado::NaoVerificada(m) => ("nao_verificada", Some(m.clone())),
+    };
+    Ok(json!({
+        "estado": estado, "motivo": motivo, "aproveitamento": v.aproveitamento.map(r6), "manda": v.manda, "contas": v.contas,
+        "liga_rebite": j.rebite, "carga_ultima_fator": rb::FATOR_ULTIMO,
+        "fonte": "T.O. 1-1A-9 (valores nominais de chapa); carga repartida por igual, sem excentricidade",
+        "aviso": "pré-dimensionamento: quem aprova é o engenheiro",
+    }))
 }

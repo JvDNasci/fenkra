@@ -593,3 +593,28 @@ foi aberto: o que há são fontes que o reproduzem.
 de 0,815); redução do cisalhamento com pega acima de 5·d; efeito de alavanca; √(A2/A1) do concreto (tomado 1).
 Furo do chumbador de d + 6 mm, concreto C25 e largura tributária da tração igual à da chapa são escolhas do programa;
 pela última há fonte que usa largura menor (Fakury, citado em Soares).
+
+## B623/B63/B631 — Junta rebitada e barra chata (consulta em 26/12/2026)
+
+Fonte dos números de rebite (`st_rebites.rs`): U.S. Air Force, **T.O. 1-1A-9**, *Aerospace Metals — General Data and
+Usage Factors*, espelho público em `aviationandaccessories.tpub.com/TM-43-0106/` (imagens das páginas em `.../img/`):
+
+| Dado | Página do espelho |
+|---|---|
+| Tabela 3-19, corte simples por liga e diâmetro (lbf) | `TM-43-0106_188` |
+| Fator de chapa fina, corte simples (com o exemplo AD 1/8 em 0,040": 386,448 lbf) | `TM-43-0106_188` |
+| Fator de chapa fina, corte duplo | `TM-43-0106_189` |
+| Tabela 3-20, esmagamento da chapa a 1,5·D e 2·D (escoamento e ruptura, psi) | `TM-43-0106_190` |
+| Propriedades nominais da chapa: tração, escoamento e cisalhamento | `TM-43-0106_157` e `_158` |
+
+Leituras da imagem que foram corrigidas ou deixadas de fora: fator simples de 1/16 impresso como 0,0964/0,0984/0,0996
+(tomado 0,964/0,984/0,996); a linha 2017-T31 tem células que não fecham com Fsu·área e ficou fora; no fator duplo de
+5/16 a 0,160" está impresso 0,835, mantido (a favor da segurança). Os valores de chapa são **nominais**, não mínimos.
+
+Fator 1,5 entre a carga dada e a última: prática aeronáutica (14 CFR 25.303), citada de memória, **a conferir**.
+NASA RP-1228, *Fastener Design Manual* (ntrs.nasa.gov, 19900009424), p. 26 e 34: ligas de rebite maciço, rebite não
+é para tração, borda nominal 2·D e passo 4·D.
+
+**Barra chata** (`st_verifica_aco::barra_chata`): UFPR, *Estruturas de aço*, cap. 5 (estruturas.ufpr.br), seção sólida
+retangular na lista do anexo G da NBR 8800. O momento usado é o menor entre `W·fy` e o momento crítico elástico sem
+empenamento; os limites λp/λr da barra maciça não foram confirmados em fonte e por isso não há reserva plástica.
