@@ -71,7 +71,7 @@ fn uma_a_uma(b: &Shape, r: f64, mids: &[[f64; 3]], tol: f64, tags: &[i32]) -> Op
 
 /// Outros caminhos para um filete de raio constante que falhou. Devolve a peça, as etiquetas e o aviso.
 pub(crate) fn insistir(b: &Shape, r: f64, mids: &[[f64; 3]], tol: f64, tags: &[i32]) -> Option<(Shape, Vec<i32>, String)> {
-    if !(r > 0.) || mids.is_empty() {
+    if r <= 0. || mids.is_empty() {
         return None;
     }
     let v0 = b.mass().volume;
@@ -95,15 +95,16 @@ pub(crate) fn insistir(b: &Shape, r: f64, mids: &[[f64; 3]], tol: f64, tags: &[i
 }
 
 /// Filete entre duas faces. Com aresta comum, o do kernel primeiro; sem ela, a esfera que rola entre as
-/// duas. `lado`: 0 automático, 1 só o que soma material, 2 só o que tira.
-pub(crate) fn entre_faces(b: &Shape, a: [f64; 3], c: [f64; 3], r: f64, lado: u8, tags: &[i32]) -> Result<(Shape, Vec<i32>, Option<String>), String> {
+/// duas. `lado`: 0 automático, 1 só o que soma material, 2 só o que tira. No erro, `true` diz que o filete
+/// da aresta comum falhou, e então vale procurar o maior raio que cabe.
+pub(crate) fn entre_faces(b: &Shape, a: [f64; 3], c: [f64; 3], r: f64, lado: u8, tags: &[i32]) -> Result<(Shape, Vec<i32>, Option<String>), (String, bool)> {
     let v0 = b.mass().volume;
     let comum = b.face_face_fillet_tagged(a, c, r, tags);
     match comum {
         Ok((s, out)) => {
             let soma = s.mass().volume > v0;
             if (lado == 1 && !soma) || (lado == 2 && soma) {
-                return Err("entre estas faces a esfera só cabe do outro lado: volte para o lado automático".into());
+                return Err(("entre estas faces a esfera só cabe do outro lado: volte para o lado automático".into(), false));
             }
             Ok((s, out, None))
         }
@@ -120,10 +121,9 @@ pub(crate) fn entre_faces(b: &Shape, a: [f64; 3], c: [f64; 3], r: f64, lado: u8,
                     };
                     Ok((s, out, Some(aviso.into())))
                 }
-                // o motivo do kernel leva à busca do maior raio, que já existia
-                _ if vizinhas => Err(e.0),
-                Ok(_) => Err("o filete entre as faces não deixou um sólido válido: mude o raio".into()),
-                Err(e) => Err(e.0),
+                _ if vizinhas => Err((e.0, true)),
+                Ok(_) => Err(("o filete entre as faces não deixou um sólido válido: mude o raio".into(), false)),
+                Err(e) => Err((e.0, false)),
             }
         }
     }
@@ -144,7 +144,7 @@ pub fn por_arestas(b: &Shape, r: f64, mids: &[[f64; 3]], camadas: bool) -> Resul
 pub fn por_faces(b: &Shape, a: [f64; 3], c: [f64; 3], r: f64, camadas: bool) -> Result<(Shape, Option<String>), String> {
     let tags = vec![0; b.face_count() as usize];
     if camadas {
-        entre_faces(b, a, c, r, 0, &tags).map(|(s, _, a)| (s, a))
+        entre_faces(b, a, c, r, 0, &tags).map(|(s, _, a)| (s, a)).map_err(|e| e.0)
     } else {
         b.face_face_fillet_tagged(a, c, r, &tags).map(|(s, _)| (s, None)).map_err(|e| e.0)
     }

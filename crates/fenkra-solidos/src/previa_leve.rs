@@ -394,7 +394,7 @@ impl Ctx<'_> {
             return Ok(None);
         }
         let tags: Vec<i32> = (0..b.face_count() as i32).collect();
-        let (s, out, aviso) = crate::filete_camadas::entre_faces(b, p[0], p[1], r, o.extra.lado, &tags)?;
+        let (s, out, aviso) = crate::filete_camadas::entre_faces(b, p[0], p[1], r, o.extra.lado, &tags).map_err(|e| e.0)?;
         let mut tris = vec![];
         for (i, _) in out.iter().enumerate().filter(|(_, t)| **t < 0) {
             let m = s.nth_face(i as u32).and_then(|x| x.mesh(0.2)).map_err(k)?;

@@ -7850,11 +7850,11 @@ impl Ctx<'_> {
                         let (s, out, aviso) = match filete_camadas::entre_faces(b, *a, *c, v, o.extra.lado, &tags) {
                             Ok(x) => x,
                             // B500: o maior raio que o kernel aceita entre estas faces
-                            Err(e) if e.contains("raio grande demais entre as faces") => {
+                            Err((e, true)) => {
                                 let fits = arestas::max_that_fits(v, |x| b.face_face_fillet_tagged(*a, *c, x, &tags).is_ok());
                                 return Err(self.explain_edge_failure(b, None, false, v, fits, &e));
                             }
-                            Err(e) => return Err(e),
+                            Err((e, false)) => return Err(e),
                         };
                         let body = remap_body(s, owners, roles, &out, f.id);
                         self.bodies.insert(f.target, body);
