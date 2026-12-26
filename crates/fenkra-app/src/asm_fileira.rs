@@ -19,6 +19,9 @@ use fenkra_montagem::{releitura, Assembly, NodeKind, V3};
 use fenkra_solidos::biblioteca::{self, Familia, TipoFixador};
 use glam::Vec3;
 
+#[path = "asm_fileira_extra.rs"]
+mod extra;
+
 pub const PAINEL: &str = "fileira_prendedores";
 /// Altura inicial: cabem o suporte, o prendedor e a distribuição sem rolar.
 const ALTURA: f32 = 720.;
@@ -32,6 +35,12 @@ const PARTIDA: (&str, &str) = ("an426", "AN426-4");
 pub enum Alvo {
     Face,
     Guia,
+    /// a borda oposta
+    Oposta,
+    /// outra guia, pela ordem; o número seguinte ao último cria mais uma
+    Extra(usize),
+    /// peças que a fileira respeita
+    Estacao,
 }
 
 pub struct Estado {
@@ -50,6 +59,10 @@ pub struct Estado {
     /// contornos do que foi escolhido, no sistema da peça
     contorno_face: Vec<Vec<V3>>,
     contorno_guia: Vec<Vec<V3>>,
+    /// contornos da borda oposta e das outras guias
+    contorno_extras: Vec<Vec<V3>>,
+    /// parte da fileira escolhida para editar em grupo
+    grupo: fileiras::AlvoGrupo,
     /// curvas e sketches da peça que servem de guia
     curvas: Vec<(Id, String)>,
     /// o que houve de errado no último clique
@@ -111,6 +124,8 @@ pub fn abrir(st: &mut AsmState, id: Option<Id>) -> Result<(), String> {
         foco: None,
         contorno_face: vec![],
         contorno_guia: vec![],
+        contorno_extras: vec![],
+        grupo: fileiras::AlvoGrupo::Linha(0),
         curvas: vec![],
         recusa: None,
         mostrar_fim: false,
@@ -129,7 +144,7 @@ pub fn abrir(st: &mut AsmState, id: Option<Id>) -> Result<(), String> {
 
 /// Lê de novo o contorno da face, o traço da guia e as curvas da peça.
 fn reler(st: &mut AsmState, e: &mut Estado) {
-    (e.contorno_face, e.contorno_guia, e.curvas) = Default::default();
+    (e.contorno_face, e.contorno_guia, e.contorno_extras, e.curvas) = Default::default();
     if !e.face {
         return;
     }
@@ -138,10 +153,14 @@ fn reler(st: &mut AsmState, e: &mut Estado) {
     e.curvas = lp.result.curves.iter().map(|c| c.id).chain(lp.result.sketches.iter().map(|s| s.feature)).map(|id| (id, lp.doc.name_of(id))).collect();
     let Some(forma) = lp.shape.as_ref() else { return };
     e.contorno_face = forma.face_copy(e.regra.apoio).and_then(|f| f.free_edges()).unwrap_or_default();
-    e.contorno_guia = match &e.regra.guia {
-        Guia::Arestas(v) => v.iter().filter_map(|(p, _)| forma.edge_at(*p).ok()).collect(),
-        Guia::Curva { feature } => lp.result.curves.iter().filter(|c| c.id == *feature).map(|c| c.pts.clone()).collect(),
+    let traco = |g: &Guia| -> Vec<Vec<V3>> {
+        match g {
+            Guia::Arestas(v) => v.iter().filter_map(|(p, _)| forma.edge_at(*p).ok()).collect(),
+            Guia::Curva { feature } => lp.result.curves.iter().filter(|c| c.id == *feature).map(|c| c.pts.clone()).collect(),
+        }
     };
+    e.contorno_guia = traco(&e.regra.guia);
+    e.contorno_extras = e.regra.segunda.iter().map(|b| &b.guia).chain(e.regra.guias_extras.iter().map(|g| &g.guia)).flat_map(traco).collect();
 }
 
 fn arquivo(st: &AsmState, comp: Id) -> Option<std::path::PathBuf> {
@@ -251,15 +270,21 @@ pub fn receber(st: &mut AsmState, e: &mut Estado, p: Pick, linha: &[V3]) -> Resu
     }
     let full = arquivo(st, comp).ok_or("a face precisa ser de uma peça desta montagem: abra o subconjunto")?;
     let pl = st.asm.node(comp).map(|n| n.placement).unwrap_or_default();
+    if e.alvo == Alvo::Estacao {
+        return extra::alternar_estacao(&mut e.regra, comp);
+    }
     let lp = st.cache.get(&full, true)?;
     if let Some(q) = face {
-        if e.alvo == Alvo::Guia && e.tem_guia() {
+        if e.alvo != Alvo::Face && e.tem_guia() {
             return Err("o campo ativo é a guia: clique numa aresta, ou ative a face de apoio".into());
         }
         let q = pl.to_local(q);
         let viva = releitura::viva_da_face(lp, q).ok_or("esta face não serve de apoio")?;
         if e.face && e.regra.comp != comp {
             e.regra.guia = Guia::Arestas(vec![]);
+            // as outras guias eram da peça de antes
+            e.regra.segunda = None;
+            e.regra.guias_extras.clear();
         }
         (e.regra.comp, e.regra.apoio, e.regra.viva_apoio, e.face) = (comp, q, viva, true);
         e.alvo = Alvo::Guia;
@@ -276,9 +301,11 @@ pub fn receber(st: &mut AsmState, e: &mut Estado, p: Pick, linha: &[V3]) -> Resu
         let (f, v) = releitura::face_maior_da_aresta(lp, q).ok_or("esta aresta não tem face de apoio")?;
         (e.regra.comp, e.regra.apoio, e.regra.viva_apoio, e.face) = (comp, f, v, true);
     }
-    e.alvo = Alvo::Guia;
-    let mut v = match &e.regra.guia {
-        Guia::Arestas(v) => v.clone(),
+    if e.alvo == Alvo::Face {
+        e.alvo = Alvo::Guia;
+    }
+    let mut v = match extra::guia_do_alvo(&e.regra, e.alvo) {
+        Guia::Arestas(v) => v,
         Guia::Curva { .. } => vec![],
     };
     // clicar de novo tira
@@ -289,7 +316,7 @@ pub fn receber(st: &mut AsmState, e: &mut Estado, p: Pick, linha: &[V3]) -> Resu
         }
         None => v.push((q, viva)),
     }
-    e.regra.guia = Guia::Arestas(v);
+    extra::guardar_guia(&mut e.regra, e.alvo, v);
     Ok(())
 }
 
@@ -475,7 +502,10 @@ fn distribuicao(ui: &mut egui::Ui, f: &mut Fileira, vars: &crate::editor::Vars) 
     expr(ui, "Folga no fim", &mut f.folga_fim, vars, "mm");
     expr(ui, "Número de linhas", &mut f.linhas, vars, "");
     if f.linhas.trim() != "1" {
-        expr(ui, "Distância entre linhas", &mut f.entre_linhas, vars, "mm");
+        // entre duas bordas o vão sai da largura: a medida só serve às outras guias
+        if f.segunda.is_none() || !f.guias_extras.is_empty() {
+            expr(ui, "Distância entre linhas", &mut f.entre_linhas, vars, "mm");
+        }
         ui.checkbox(&mut f.alternada, tr("Alternar as linhas")).on_hover_text(tr("Desloca meio passo uma linha sim, outra não."));
     }
 }
@@ -512,7 +542,7 @@ fn furos(ui: &mut egui::Ui, f: &mut Fileira, vars: &crate::editor::Vars) {
 
 /// O prendedor escolhido na vista e a lista dos que fogem da regra.
 fn excecoes(ui: &mut egui::Ui, e: &mut Estado) {
-    let nome = |l: u16, p: u16| format!("{}.{:02}", l + 1, p + 1);
+    let nome = fileiras::rotulo;
     match e.foco {
         None => {
             ui.label(RichText::new(tr("Clique na marca de um prendedor para pular só ele. O tipo de cada um se troca no assistente.")).small().weak());
@@ -614,12 +644,20 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         egui::ScrollArea::vertical().id_salt("fileira_corpo").auto_shrink([false, true]).show(ui, |ui| {
             crate::editor::section(ui, "Suporte");
             releu = suporte(ui, st, &mut e);
+            releu |= extra::guias(ui, &mut e, &vars);
             crate::editor::section(ui, "Prendedor");
             assistente = prendedor(ui, &e);
             crate::editor::section(ui, "Distribuição");
             distribuicao(ui, &mut e.regra, &vars);
+            crate::editor::section(ui, "Estações");
+            extra::estacoes(ui, st, &mut e, &vars);
             crate::editor::section(ui, "Furos");
             furos(ui, &mut e.regra, &vars);
+            extra::estagios(ui, st, &mut e.regra, &vars);
+            crate::editor::section(ui, "Conferência");
+            extra::conferencia(ui, &mut e.regra, &vars);
+            crate::editor::section(ui, "Editar em grupo");
+            extra::grupos(ui, &mut e, &vars);
             crate::editor::section(ui, "Um prendedor só");
             excecoes(ui, &mut e);
             egui::CollapsingHeader::new(tr("Avançado")).id_salt("fileira_avancado").open(e.mostrar_fim.then_some(true)).show(ui, |ui| {
@@ -729,10 +767,12 @@ fn quadro(st: &AsmState, e: &mut Estado, ui: &mut egui::Ui, rect: Rect, cam: &Ca
     let est = crate::estilo::atual();
     let p = ui.painter_at(rect);
     contorno(&p, cam, rect, &pl, &e.contorno_face, est.largura(Papel::Referencia, crate::estilo::Entidade::Face), Papel::Referencia);
+    contorno(&p, cam, rect, &pl, &e.contorno_extras, est.largura(Papel::Referencia, crate::estilo::Entidade::Aresta), Papel::Referencia);
     contorno(&p, cam, rect, &pl, &e.contorno_guia, est.largura(Papel::Selecionado, crate::estilo::Entidade::Aresta), Papel::Selecionado);
     let Some(f) = e.id.and_then(|i| st.asm.fileira(i)) else { return false };
     let (cor, fraca) = (est.cor(Papel::Selecionado), ui.visuals().weak_text_color());
-    let com_aviso: std::collections::HashSet<(u16, u16)> = f.avisos.iter().flat_map(|a| a.pontos.iter().copied()).collect();
+    let marcados = |erro: bool| -> std::collections::HashSet<(u16, u16)> { f.avisos.iter().filter(|a| a.erro == erro).flat_map(|a| a.pontos.iter().copied()).collect() };
+    let (com_erro, com_aviso) = (marcados(true), marcados(false));
     let marcas = f.pontos.iter().map(|q| ((q.linha, q.pos), q.p, false)).chain(f.vagas.iter().map(|v| ((v.0, v.1), v.2, true)));
     for (k, q, pulado) in marcas {
         let Some(s) = projetar(cam, rect, pl.point(q)).filter(|s| rect.contains(*s)) else { continue };
@@ -741,6 +781,9 @@ fn quadro(st: &AsmState, e: &mut Estado, ui: &mut egui::Ui, rect: Rect, cam: &Ca
             let d = RAIO * 0.7;
             p.line_segment([s + egui::vec2(-d, -d), s + egui::vec2(d, d)], Stroke::new(1.5, fraca));
             p.line_segment([s + egui::vec2(-d, d), s + egui::vec2(d, -d)], Stroke::new(1.5, fraca));
+        } else if com_erro.contains(&k) {
+            // problema de verdade: marca cheia, para não depender só da cor
+            p.circle_filled(s, RAIO - 1., crate::theme::st_err());
         } else if f.excecao(k.0, k.1).is_some() {
             // trocado: quadrado, para não depender só da cor
             p.rect_stroke(Rect::from_center_size(s, egui::Vec2::splat(RAIO * 2.)), 0., Stroke::new(1.5, cor), egui::StrokeKind::Middle);
@@ -854,7 +897,7 @@ fn painel_demo(r: f64, esp: f64, h: f64) -> fenkra_core::Document {
 }
 
 /// Pele e reforço curvos, com a face e a borda y = −200 (de frente para a vista inicial) já escolhidas.
-fn preparar_demo(st: &mut AsmState, h: f64) -> Option<Estado> {
+fn preparar_demo(st: &mut AsmState, h: f64, nervuras: bool) -> Option<Estado> {
     let dir = st.dir()?;
     let mut a = Assembly::new("Painel curvo");
     let mut ids = vec![];
@@ -866,6 +909,18 @@ fn preparar_demo(st: &mut AsmState, h: f64) -> Option<Estado> {
             n.fixed = true;
         }
         ids.push(id);
+    }
+    if nervuras {
+        // duas nervuras de 16 mm de mesa, com o meio em z = 100 e 200
+        let _ = std::fs::write(dir.join("demo_nervura.fkp"), painel_demo(RAIO_DEMO - 3.6, 2., 16.).to_json());
+        st.cache.forget(&dir.join("demo_nervura.fkp"));
+        for (nome, z) in [("Nervura 1", 92.), ("Nervura 2", 192.)] {
+            let id = a.add_component(nome, NodeKind::Part { path: "demo_nervura.fkp".into() }, fenkra_montagem::Placement { origin: [0., 0., z], ..Default::default() }, None);
+            if let Some(n) = a.node_mut(id) {
+                n.fixed = true;
+            }
+            ids.push(id);
+        }
     }
     st.asm = a;
     abrir(st, None).ok()?;
@@ -881,17 +936,27 @@ fn preparar_demo(st: &mut AsmState, h: f64) -> Option<Estado> {
     Some(e)
 }
 
+/// `FENKRA_DEMO_ASM=fileira_estacoes`: duas nervuras como estações e a conferência ligada.
 /// `FENKRA_DEMO_ASM=fileira|fileira_pino|fileira_parafuso|fileira_500|fileira_pronta|fileira_fim`: painel curvo com
 /// duas linhas alternadas. `_pino` troca por pino com colar, `_500` põe 500 rebites, `_pronta` conclui e `_fim` rola o painel até o fim.
 pub fn demo(st: &mut AsmState, nome: &str) {
     let muitos = nome == "fileira_500";
-    let Some(mut e) = preparar_demo(st, if muitos { 2600. } else { 300. }) else { return };
+    let com_estacoes = nome == "fileira_estacoes";
+    let Some(mut e) = preparar_demo(st, if muitos { 2600. } else { 300. }, com_estacoes) else { return };
     let f = &mut e.regra;
     (f.distancia, f.folga_ini, f.folga_fim) = ("12".into(), "20".into(), "20".into());
     (f.linhas, f.entre_linhas, f.alternada) = ("2".into(), "16".into(), !muitos);
     // 500 furos por peça levam mais de um minuto: a demonstração mostra só os prendedores
     f.furar = !muitos;
     f.divisao = if muitos { Divisao::Quantidade { n: "250".into() } } else { Divisao::Passo { passo: "20".into(), centrar: true } };
+    if com_estacoes {
+        // as nervuras são as duas últimas peças da montagem
+        let n = st.asm.nodes.len();
+        for c in st.asm.nodes[n - 2..].iter().map(|n| n.id).collect::<Vec<_>>() {
+            let _ = extra::alternar_estacao(&mut e.regra, c);
+        }
+        e.regra.acesso = Some(fileiras::Acesso { diametro: "13".into(), altura: "32".into(), cabeca: true, ponta: true });
+    }
     match nome {
         "fileira_pino" => {
             let id = servem().into_iter().filter(|x| x.tipo == TipoFixador::PinoComColar).max_by_key(|x| x.ilustrativo).map(|x| x.id.clone());

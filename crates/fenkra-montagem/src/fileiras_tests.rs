@@ -5,6 +5,9 @@ use fenkra_solidos::biblioteca::publica;
 use fenkra_solidos::{hole_table, FormaFuro};
 use std::f64::consts::PI;
 
+#[path = "fileiras_extras_tests.rs"]
+mod extras;
+
 fn pasta(nome: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("fenkra_fileira_{nome}_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);

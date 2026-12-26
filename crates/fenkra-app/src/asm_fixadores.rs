@@ -321,7 +321,7 @@ fn fileira_aberta(ui: &mut egui::Ui, st: &AsmState, f: &Fileira, e: &mut Estado,
 }
 
 fn ponto_da_fileira(ui: &mut egui::Ui, f: &Fileira, k: (u16, u16), e: &mut Estado, acao: &mut Option<Acao>) {
-    if ui.selectable_label(e.ponto == Some(k), format!("{}.{:02}", k.0 + 1, k.1 + 1)).clicked() {
+    if ui.selectable_label(e.ponto == Some(k), fenkra_montagem::fileiras::rotulo(k.0, k.1)).clicked() {
         e.ponto = Some(k);
     }
     let volta = |ui: &mut egui::Ui, acao: &mut Option<Acao>| {

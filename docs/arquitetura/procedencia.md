@@ -328,6 +328,10 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf (lido só pelo resumo da busca).
 - Família `pino_colar_ilustrativo`: medidas do Fenkra, **sem fonte**, para mostrar o colar que a HL18 não traz.
 - Método (arco na guia, caminho reto sobre a face, normal por ponto): geometria conhecida, escrita por nós.
+- Estágios, estações, conferência e grupos (ADR 0151, 25/12/2026): nenhuma fonte nova. **Sugestões do programa, sem
+  norma**, todas editáveis: furo piloto de 0,75 do corpo arredondado a 0,1 mm; ferramenta de partida com 4 diâmetros de
+  largura e 10 de altura. Folga de 0,2 mm entre a chapa e o cilindro da ferramenta e 0,05 mm³ de volume comum como
+  encosto são tolerâncias do cálculo.
 
 ## Assistente de ligações (B628, 25/12)
 - Nenhuma fonte nova foi consultada. Resistências pelas funções de `st_ligacoes.rs` (NBR 8800, já registradas no B135).

@@ -1,0 +1,8 @@
+{
+  "descricao": "B621, ADR 0151. (1) FENKRA_DEMO_ASM=fileira_estacoes: painel curvo com duas nervuras como estações; conferir um prendedor no meio de cada mesa e quatro marcas cheias vermelhas na linha 2 (falta espaço para a ferramenta), com o nome da nervura no aviso. Enter conclui, Ctrl+Z tira prendedores e furos. (2) FENKRA_DEMO_ASM=fileira: ativar 'Até a borda' e clicar na borda oposta do painel: as linhas se repartem. (3) Na mesma cena, em Estágio, escolher 'Só o piloto' no Reforço e concluir: o furo do reforço fica menor. (4) Em 'Editar em grupo', escolher Linha 2 e Pular. Os passos abaixo são do caso 1, só teclado; os cliques dos outros dependem da captura.",
+  "passos": [
+    {"acao": "foto", "nome": "b621_estacoes", "esperar": 3},
+    {"acao": "tecla", "tecla": "enter", "nome": "b621_concluida", "esperar": 6},
+    {"acao": "tecla", "tecla": "ctrl+z", "nome": "b621_desfeita", "esperar": 4}
+  ]
+}

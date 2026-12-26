@@ -138,3 +138,31 @@ fn ponto_de_referencia_fica_na_aresta() {
     assert_eq!(ponto_da_aresta(&[[0.; 3]]), None);
     assert_eq!(perto_do_segmento([5., 3., 0.], [0.; 3], [10., 0., 0.]), [5., 0., 0.]);
 }
+
+#[test]
+fn estacoes_e_conferencia_no_painel_com_um_desfazer() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let (mut st, d) = com_demo("fileira_estacoes");
+    let f = st.asm.fileiras[0].clone();
+    // linha 1: 20 a 100 em 4 vãos, 100 a 200 em 5, 200 a 280 em 4: 14, dois deles nas nervuras; linha 2: 13
+    assert_eq!((f.pontos.len(), f.pontos.iter().filter(|p| p.estacao.is_some()).count()), (27, 2), "{:?}", f.avisos);
+    // mesa de z = 92 a 108: os da linha 2 em z = 90 e 110 têm 2 mm até ela, e a ferramenta pede 6,5
+    for n in ["Nervura 1", "Nervura 2"] {
+        assert!(f.avisos.iter().any(|a| a.erro && a.texto.starts_with(n) && a.texto.contains("ferramenta") && a.pontos.len() == 2), "{:?}", f.avisos);
+    }
+    let e = st.fileira.take().unwrap();
+    assert!(e.pode_concluir(&st.asm), "aviso de prendedor não trava");
+    concluir(&mut st, e);
+    assert_eq!((furos_da_pele(&mut st, &d), st.undo.len()), (27, 1));
+    let feita = st.asm.clone();
+    st.asm = st.undo.pop().unwrap();
+    st.solve();
+    assert_eq!(furos_da_pele(&mut st, &d), 0);
+    // refazer
+    st.asm = feita;
+    st.solve();
+    assert_eq!(furos_da_pele(&mut st, &d), 27);
+    let _ = std::fs::remove_dir_all(d);
+}
