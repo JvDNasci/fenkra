@@ -149,6 +149,7 @@ preferências do usuário.
 | `FENKRA_DEMO_ACESSO=1` ou `gerada` | (B136) comando Escada e guarda-corpo aberto ao lado de uma plataforma, com a prévia das linhas no 3D; `gerada` já põe a escada de dois lances (4,4 m) na peça, sem o painel |
 | `FENKRA_DEMO_TUBULACAO=<rota\|conexoes\|isometrico\|chicote\|molde>` | (B127, B128, B138, B574) peça com rota de tubo, rasgo e chicote, e o comando Tubulação e chicote aberto na aba pedida |
 | `FENKRA_DEMO_FOTO=<arquivo.png>` | grava a janela depois de 9 s e fecha o programa |
+| `FENKRA_DEMO_CATALOGO=<pasta>` | fotografa todos os comandos do registro e os menus de família, um processo por comando, em `<pasta>/<bancada>/<icone>.png` e `menu_<familia>.png`, com `indice.json` (nome, explicações, painel, avisos, e por que nada abriu). Rodar de novo retoma o que falta. Não abre diálogo de arquivo. `FENKRA_DEMO_CATALOGO_GRUPO=<bancada>[,<bancada>]` limita às pastas citadas. Rode com APPDATA, LOCALAPPDATA e USERPROFILE numa pasta temporária |
 | `FENKRA_DEMO_PROXIMO=1` | (B441) com uma peça aberta, mostra na barra de baixo os próximos comandos sugeridos, como se o último item tivesse acabado de sair do comando Sketch |
 | `FENKRA_DEMO_ARVORE=solta` | (B447) árvore solta e deslocada para a direita e para baixo: ela é cortada pela borda da coluna, sem desenhar sobre a área 3D |
 | `FENKRA_DEMO_PROPRIEDADES=1` | (B435) abre o painel Propriedades do comando aberto (nome, estado, suprimido, suprimir quando, aparência e o quadro de entradas) ou, sem comando, as propriedades da peça com as informações do modelo |

@@ -262,7 +262,7 @@ pub(super) fn painel(ui: &mut egui::Ui, st: &mut DwgState) -> bool {
             ui.checkbox(&mut m.zonas, tr("Zoneamento")).on_hover_text(tr("Números e letras na margem para localizar detalhes"));
         });
         ui.end_row();
-        ui.label(tr("Margens"));
+        ui.add(egui::Label::new(tr("Margens")).extend());
         ui.horizontal(|ui| {
             for (rot, v, dica) in [
                 ("E", &mut m.margens.esquerda, "Margem esquerda (mm): a de arquivamento, costuma ser maior"),

@@ -78,6 +78,9 @@ fn ingles() -> bool {
 
 /// Caixa de mensagem nativa; sem ela o erro só estaria no arquivo.
 fn caixa(titulo: &str, corpo: &str) {
+    if crate::app::catalogo::em_catalogo() {
+        return;
+    }
     let _ = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(titulo).set_description(corpo).set_buttons(rfd::MessageButtons::Ok).show();
 }
 

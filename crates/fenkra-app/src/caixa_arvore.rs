@@ -108,6 +108,8 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
     campo: egui::Id,
     edit: &mut dyn FnMut(&mut egui::Ui, usize, &mut T),
     prefixo: Option<&str>,
+    nomes: &[String],
+    convite: &str,
 ) {
     // B555: o item marcado ganha o fundo de seleção do tema
     let fundo = if marcas.esta(i) { ui.visuals().selection.bg_fill } else { egui::Color32::TRANSPARENT };
@@ -115,7 +117,7 @@ fn linha_item<T: Clone + PartialEq + Send + Sync + 'static>(
     egui::Frame::NONE.fill(fundo).corner_radius(3.).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.label(RichText::new(format!("{}.", i + 1)).weak());
-            let mut n = if c.unico && c.vazio.as_ref() == Some(&items[i]) { tr("nenhum elemento: clique no 3D ou na árvore").to_string() } else { (c.nome)(&items[i]) };
+            let mut n = if c.unico && c.vazio.as_ref() == Some(&items[i]) { tr(convite).to_string() } else { nomes.get(i).cloned().unwrap_or_else(|| (c.nome)(&items[i])) };
             if let Some(p) = prefixo.and_then(|p| n.strip_prefix(&format!("{p} · ")).map(|r| r.to_string())) {
                 n = p;
             }
@@ -230,6 +232,7 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
     let cor = if est.ativo { tipo_cor.cor_da_caixa(ui.visuals()) } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
     // pendências das ondas 1 e 2 (ADR 0107): o rótulo e a dica do campo declarado saem do descritor
     let rotulo = c.entrada.map_or(c.label, |e| e.rotulo);
+    let convite = cs::convite(tipo_cor);
     let dica = c.entrada.map(|e| e.dica).filter(|d| !d.is_empty()).map(|d| format!("{}
 
 ", tr(d))).unwrap_or_default();
@@ -267,8 +270,11 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             if items.is_empty() {
-                ui.label(RichText::new(tr(if c.so_tirar { "nenhum elemento" } else { "nenhum elemento: clique no 3D ou na árvore" })).weak().small());
+                let texto = RichText::new(tr(if c.so_tirar { "nenhum elemento" } else { convite })).small();
+                ui.label(if est.ativo { texto.color(cor) } else { texto.weak() });
             }
+            let mut nomes: Vec<String> = items.iter().map(|x| (c.nome)(x)).collect();
+            cs::desambiguar(&mut nomes);
             // nós por origem: os itens consecutivos da mesma origem ficam sob o mesmo nó (a ordem dos
             // dados não muda); em campo ordenado a lista é plana e numerada
             let rows = linhas(items.len(), &dados, com_juncao);
@@ -295,14 +301,14 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
                 let mut desenha = |ui: &mut egui::Ui| {
                     for l in ls {
                         match *l {
-                            Linha::Item(i) => linha_item(ui, &ctx, &c, items, i, &mut marcas, &mut dados, &mut acoes, ordenado, com_juncao, id, edit, origem.as_deref()),
+                            Linha::Item(i) => linha_item(ui, &ctx, &c, items, i, &mut marcas, &mut dados, &mut acoes, ordenado, com_juncao, id, edit, origem.as_deref(), &nomes, convite),
                             Linha::Juncao(g) => {
                                 let membros = dados.juncoes[g].clone();
                                 let n_itens = items.len();
                                 let validos: Vec<usize> = membros.iter().copied().filter(|k| *k < n_itens).collect();
                                 let h = egui::CollapsingHeader::new(RichText::new(format!("⛓ {} ({})", tr("Junção"), membros.len())).strong()).id_salt((c.salt, "juncao", g)).default_open(true).show(ui, |ui| {
                                     for k in validos.iter().copied() {
-                                        linha_item(ui, &ctx, &c, items, k, &mut marcas, &mut dados, &mut acoes, ordenado, com_juncao, id, edit, origem.as_deref());
+                                        linha_item(ui, &ctx, &c, items, k, &mut marcas, &mut dados, &mut acoes, ordenado, com_juncao, id, edit, origem.as_deref(), &nomes, convite);
                                     }
                                 });
                                 h.header_response.context_menu(|ui| {
@@ -331,7 +337,8 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
                     crate::caixa_sub::navegador(ui, &ctx, doc, c.salt);
                 }
             }
-            if est.ativo {
+            // vazio, o convite acima já diz o que clicar
+            if est.ativo && reais > 0 {
                 ui.label(RichText::new(tr("Clique no 3D ou na árvore para somar; clique de novo num escolhido para tirar.")).weak().small());
             }
             ui.horizontal_wrapped(|ui| {

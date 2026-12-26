@@ -551,6 +551,18 @@ pub fn axis_of(c: &CurveRef) -> AxisRef {
     }
 }
 
+/// O eixo só pode ser uma linha: círculo, arco e spline do sketch não servem (B608).
+pub fn eixo_de(doc: &Document, c: &CurveRef) -> Option<AxisRef> {
+    let a = axis_of(c);
+    if let AxisRef::SketchLine { sketch, entity } = a {
+        let linha = doc.dados_do_sketch(sketch).is_some_and(|s| s.curves.iter().any(|e| e.id == entity && matches!(e.geom, fenkra_core::sketch::Curve::Line { .. })));
+        if !linha {
+            return None;
+        }
+    }
+    Some(a)
+}
+
 /// Entradas atuais de um elemento (para preservá-las ao trocar o tipo).
 pub fn inputs_of(k: &RefKind) -> Seed {
     let mut s = Seed::default();
@@ -1424,8 +1436,8 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
     });
     crate::sup3d::legenda(ui, &crate::sup3d::de_referencia(&r.kind));
     if let Some(e) = error {
-        egui::Frame::NONE.fill(Color32::from_rgb(80, 30, 28)).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
-            ui.label(RichText::new(format!("✖ {e}")).color(Color32::from_rgb(255, 150, 140)));
+        egui::Frame::NONE.stroke(egui::Stroke::new(1., crate::theme::st_err())).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
+            ui.label(RichText::new(format!("✖ {e}")).color(crate::theme::st_err()));
         });
     }
     if let Some(k) = cur {
@@ -2507,5 +2519,30 @@ pub fn link_state_label(s: LinkState) -> (&'static str, Color32) {
         LinkState::Congelado => ("❄ congelado", Color32::from_rgb(140, 190, 255)),
         LinkState::Quebrado => ("⚠ quebrado: a origem não publica mais", Color32::from_rgb(255, 150, 120)),
         LinkState::Desativado => ("⏸ desativado provisoriamente", Color32::GRAY),
+    }
+}
+
+#[cfg(test)]
+mod testes_eixo {
+    use super::*;
+
+    /// O círculo pré-selecionado não vira eixo ("a linha do eixo não existe mais"); a linha vira.
+    #[test]
+    fn so_linha_serve_de_eixo() {
+        let mut n = 0u64;
+        let mut ids = move || {
+            n += 1;
+            Id(9_000 + n)
+        };
+        let mut s = fenkra_core::SketchData::default();
+        s.add_rect(&mut ids, [0., 0.], [10., 5.], false);
+        let linha = s.curves[0].id;
+        let centro = s.add_point(&mut ids, 20., 0.);
+        s.add_curve(&mut ids, fenkra_core::sketch::Curve::Circle { c: centro, r: 3. }, false);
+        let circulo = s.curves.last().unwrap().id;
+        let mut d = Document::new("eixo");
+        let sketch = d.add_feature(FeatureKind::Sketch(fenkra_core::Sketch { plane: PlaneRef::Origin(fenkra_core::OriginPlane::XY), data: s }));
+        assert!(eixo_de(&d, &CurveRef::SketchCurve { sketch, curve: circulo }).is_none());
+        assert_eq!(eixo_de(&d, &CurveRef::SketchCurve { sketch, curve: linha }), Some(AxisRef::SketchLine { sketch, entity: linha }));
     }
 }

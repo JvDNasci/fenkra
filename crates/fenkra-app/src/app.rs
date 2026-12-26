@@ -37,6 +37,7 @@ mod gravar;
 mod gerenciador;
 mod roda_app;
 mod demo_janelas;
+pub mod catalogo;
 mod demo_o1_solidos;
 mod menu_principal;
 mod painel_peca;
@@ -362,6 +363,7 @@ pub struct App {
     demo_previa: Option<crate::previa::DemoPrevia>,
     /// desenvolvimento: gravação de roteiro de mídia de ajuda (B257)
     gravador: Option<gravar::Gravador>,
+    catalogo: Option<catalogo::Catalogo>,
     gravar_caso: Option<FeatureKind>,
     /// roda de comandos (B256)
     roda: crate::roda::Roda,
@@ -482,6 +484,8 @@ pub struct Session {
     pub id: Id,
     pub snapshot: Document,
     pub is_new: bool,
+    /// B608: o botão que abriu o comando
+    pub cmd: Option<Cmd>,
     /// corpos como estavam ao abrir o comando: ficam por baixo da prévia que refaz o corpo inteiro
     pub corpos_antes: Vec<crate::previa::CorpoBase>,
     /// última prévia que o cálculo aceitou: fica na tela enquanto o valor atual falha (B246)
@@ -596,6 +600,7 @@ impl App {
             session: None,
             demo_previa: None,
             gravador: gravar::Gravador::de_ambiente(),
+            catalogo: catalogo::Catalogo::de_ambiente(),
             gravar_caso: None,
             roda: Default::default(),
             view_menu: false,
@@ -1408,6 +1413,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         app.started |= app.demo_previa.is_some() || crate::sketch_demo::sketch_fechado(&app.open.doc);
         app.gravar_preparar();
+        app.catalogo_preparar();
         app.request_recompute();
         app
     }
@@ -2773,7 +2779,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             Cmd::Revolve | Cmd::Groove => {
                 let sk = sk_or_unset;
-                let axis = self.seed(true).curves.first().map(crate::geo_ui::axis_of).unwrap_or_else(crate::slots::axis);
+                let curvas = self.seed(true).curves;
+                let axis = curvas.iter().find_map(|c| crate::geo_ui::eixo_de(&self.open.doc, c)).unwrap_or_else(crate::slots::axis);
                 let d = &mut self.open.doc;
                 Sel::Feature(d.add_feature(FeatureKind::Revolve(Revolve { end: None, thin_side: 0,
                     sketch: sk,
@@ -3381,7 +3388,12 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     fn act(&mut self, a: Act) {
         self.roda_registrar(a);
         match a {
-            Act::Cmd(c) => self.command(c),
+            Act::Cmd(c) => {
+                self.command(c);
+                if let Some(s) = self.session.as_mut().filter(|s| s.is_new && s.cmd.is_none()) {
+                    s.cmd = Some(c);
+                }
+            }
             Act::Preso(a) => self.prender(a),
             Act::Fit => self.fit_pending = true,
             Act::Corte3d => self.corte3d_alternar(),
@@ -3502,7 +3514,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         let snapshot = snapshot.unwrap_or_else(|| self.open.doc.clone());
         let corpos_antes = crate::previa::corpos_base(self.result.as_ref());
-        self.session = Some(Session { id, snapshot, is_new, corpos_antes, ultima_valida: vec![], confirmando: None, inteiro: None });
+        self.session = Some(Session { id, snapshot, is_new, cmd: None, corpos_antes, ultima_valida: vec![], confirmando: None, inteiro: None });
         // B537: forma convertida abre na gaiola (o retrato de antes fica no snapshot, para o Cancelar)
         crate::forma_ui::ao_abrir(self, id);
         // rosca modelada aberta para edição: refaz já na versão leve (só linhas), sem esperar a primeira alteração
@@ -3682,6 +3694,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         toolbar::ToolState {
             hidden_env: self.hidden_env,
             origem_oculta: !self.open.doc.origin_visible,
+            comando: self.forma.criando.as_ref().map(|c| Cmd::Forma(c.tipo)).or_else(|| self.session.as_ref().and_then(|s| s.cmd)),
             sketch_tool: self.sketch.as_ref().map(|e| e.tool),
             construction: self.sketch.as_ref().is_some_and(|e| e.construction),
             check: self.sketch.as_ref().is_some_and(|e| e.check),
@@ -6778,7 +6791,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     return;
                 }
                 if self.sketch_wait_plane || self.pmi_pending.is_some() {
-                    ui.label(RichText::new(tr(if self.sketch_wait_plane { "Escolha o plano ou a face do sketch…" } else { "Escolha os elementos da anotação no 3D…" })).color(Color32::from_rgb(255, 190, 80)));
+                    ui.label(RichText::new(tr(if self.sketch_wait_plane { "Escolha o plano ou a face do sketch…" } else { "Escolha os elementos da anotação no 3D…" })).color(crate::theme::st_warn()));
                     if big(ui, "✖ Cancelar").clicked() {
                         self.sketch_wait_plane = false;
                         self.pmi_pending = None;
@@ -7673,6 +7686,21 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         crate::faixa_instrucao::propor(ctx, crate::faixa_instrucao::Prioridade::Instrucao, texto, Some(cor));
     }
 
+    /// B608: anotação 3D, e comando que só escolhe peça e geometria, escondem os planos e eixos da
+    /// origem; ao sair eles voltam sozinhos (a escolha gravada não muda).
+    fn origem_sobra_no_comando(&self) -> bool {
+        if self.pmi_pending.is_some() {
+            return true;
+        }
+        let Some(s) = &self.session else { return false };
+        let alvo = match (self.open.doc.feature(s.id), self.open.doc.reference(s.id)) {
+            (Some(f), _) => crate::contrato::Alvo::Feature(&f.kind),
+            (_, Some(r)) => crate::contrato::Alvo::Ref(&r.kind),
+            _ => return false,
+        };
+        crate::contrato::so_topologia(alvo)
+    }
+
     /// Status em uma linha sobre o modelo, sem painel.
     fn viewport(&mut self, root: &mut egui::Ui, frame: &eframe::Frame) {
         let ctx = root.ctx().clone();
@@ -7687,6 +7715,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             let resp = ui.allocate_rect(rect, egui::Sense::click_and_drag());
             let arvore_com_roda = self.arvore_com_roda;
             self.propor_instrucao(ui);
+            let sem_origem = self.origem_sobra_no_comando();
             let Some(vp) = self.viewport.as_mut() else {
                 ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "Viewport requer wgpu", egui::FontId::proportional(16.), Color32::WHITE);
                 crate::faixa_instrucao::mostrar(ui, rect);
@@ -7999,7 +8028,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
 
             // B571: os eixos da origem levam X, Y e Z nas pontas
-            if let Some(r) = self.result.as_ref().filter(|_| self.settings.filter.eixos && self.open.doc.origin_visible && !limpa) {
+            if let Some(r) = self.result.as_ref().filter(|_| self.settings.filter.eixos && self.open.doc.origin_visible && !limpa && !sem_origem) {
                 let h = crate::origem3d::meia_atual(crate::picking::plane_size(r) * 0.5) * 0.55;
                 let cor = crate::estilo::cor32(crate::estilo::atual().referencia.cor);
                 for (eixo, nome) in [(Vec3::X, "X"), (Vec3::Y, "Y"), (Vec3::Z, "Z")] {
@@ -8105,7 +8134,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     hidden_env: self.hidden_env,
                     exclude_sketch: None,
                     fantasma: aberto.filter(|_| !escolhe_faces),
-                    planos_origem: self.settings.filter.planos_origem,
+                    planos_origem: self.settings.filter.planos_origem && !sem_origem,
                     planos_ref: self.settings.filter.planos_ref,
                 };
                 // sem mouse na medição: a seleção no meio da vista dá o custo de passar o mouse
@@ -9943,6 +9972,7 @@ impl eframe::App for App {
             self.start_session(id, false, None);
         }
         self.gravar_passo(ctx);
+        self.catalogo_passo(ctx);
         crate::desempenho::marca("janelas");
         if self.result.is_some() && !self.calculando() {
             if let Some(k) = self.demo_previa.take() {
@@ -10052,6 +10082,7 @@ impl eframe::App for App {
             }
         }
         if self.scene_dirty && !esperando_vista {
+            let sem_origem = self.origem_sobra_no_comando();
             self.ultimos_realces = self.realces_3d();
             let forma_oculta = crate::forma_ui::oculta(self);
             let asm_view = if self.in_asm() { self.asm.as_ref().and_then(|s| s.view.as_ref().map(|v| (&s.view_doc, v))) } else { None };
@@ -10062,6 +10093,10 @@ impl eframe::App for App {
             if let (Some(vp), Some(r), Some(rs)) = (self.viewport.as_mut(), scene_res, frame.wgpu_render_state()) {
                 // B601: na usinagem, simulação e render a cena é só a peça; a escolha gravada não muda
                 let mut filtro = self.settings.filter.clone();
+                if sem_origem {
+                    filtro.planos_origem = false;
+                    filtro.eixos = false;
+                }
                 if matches!(self.settings.bench, crate::settings::Bench::Cam | crate::settings::Bench::Simulacao) || crate::render_ui::aberto() || crate::simulacao_ui::aberto() || crate::escoamento_ui::aberto() || crate::compositos_ui::aberto() {
                     filtro.sketches = false;
                     filtro.planos_origem = false;

@@ -1229,7 +1229,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 None => vec![],
             };
             let pronto = faltas.is_empty() && med.is_some();
-            passo(ui, 5, "Calcular", Some(pronto));
+            // o visto é de calculado; pronto para calcular ainda não marca nada
+            let marca = if st.em_dia() { Some(true) } else if pronto { None } else { Some(false) };
+            passo(ui, 5, "Calcular", marca);
             for f in &faltas {
                 ui.label(RichText::new(format!("✖ {}", sim::texto_da_falta(f))).small().color(crate::theme::st_err()));
             }

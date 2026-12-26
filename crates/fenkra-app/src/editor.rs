@@ -179,7 +179,7 @@ pub(crate) fn expr_lim(ui: &mut egui::Ui, label: &str, s: &mut String, vars: &Va
         let icon = param_icon(label);
         // B601: o nome do campo usa o que sobra do painel; só corta se o painel for estreitado
         let largura = (crate::ui_ext::sobra(ui) - 180.).clamp(118., 190.);
-        let lr = ui.add_sized([largura, 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).truncate().sense(egui::Sense::click_and_drag()));
+        let lr = ui.add_sized([largura, 18.], egui::Label::new(RichText::new(format!("{icon} {label}"))).wrap().sense(egui::Sense::click_and_drag()));
         // valor ao abrir o campo: o duplo clique no rótulo e o menu do campo voltam a ele
         let ini_id = lr.id.with("valor_inicial");
         let inicial: String = ui.ctx().data_mut(|d| d.get_temp_mut_or_insert_with(ini_id, || s.clone()).clone());
@@ -348,15 +348,20 @@ pub(crate) fn tabs_begin(ui: &mut egui::Ui, key: impl std::hash::Hash) {
     TABS.with(|t| *t.borrow_mut() = Some(TabRun { key, ui_id: ui.scope_id(), prev, titles: vec![], active, tabs: false, hidden: None, card: None, altura: 0., sempre_fluxo: false }));
 }
 
+/// O painel aberto por `tabs_begin` fica num fluxo só, por mais longo que seja.
+fn sem_abas() {
+    TABS.with(|t| {
+        if let Some(r) = t.borrow_mut().as_mut() {
+            r.sempre_fluxo = true;
+        }
+    });
+}
+
 /// `tabs_begin` de um comando da árvore pelo nome do tipo: os de `SEMPRE_FLUXO` nunca ganham abas.
 pub(crate) fn tabs_begin_comando(ui: &mut egui::Ui, tipo: &'static str) {
     tabs_begin(ui, ("comando", tipo));
     if SEMPRE_FLUXO.contains(&tipo) {
-        TABS.with(|t| {
-            if let Some(r) = t.borrow_mut().as_mut() {
-                r.sempre_fluxo = true;
-            }
-        });
+        sem_abas();
     }
 }
 
@@ -399,8 +404,13 @@ fn tab_bar(ui: &mut egui::Ui, run: &mut TabRun) {
     let accent = crate::theme::accent(ui.visuals());
     let n = run.prev.len();
     let w = ui.available_width();
-    let cols = if n <= 3 { n.max(1) } else if w < 250. { 2 } else { 3 };
+    let mut cols = if n <= 3 { n.max(1) } else if w < 250. { 2 } else { 3 };
     let gap = 4.;
+    // B608: se o nome mais comprido não cabe, entram menos abas por linha
+    let maior = run.prev.iter().map(|t| ui.painter().layout_no_wrap(format!("{} {t}", section_icon(t)), egui::FontId::proportional(12.), Color32::PLACEHOLDER).size().x).fold(0., f32::max);
+    while cols > 1 && maior + 10. > ((w - gap * (cols as f32 - 1.)) / cols as f32).floor() {
+        cols -= 1;
+    }
     let cell_w = ((w - gap * (cols as f32 - 1.)) / cols as f32).floor();
     let agora = ui.input(|i| i.time);
     // B222: o brilho só corre por 1,4 s depois que a aba ativa muda; parado, a barra não pede quadros
@@ -453,6 +463,13 @@ fn tab_bar(ui: &mut egui::Ui, run: &mut TabRun) {
     ui.add_space(8.);
 }
 
+/// A dica do diagnóstico genérico só repete o erro já dito com a causa: fica de fora (B608).
+fn sugestao_do_erro(ui: &mut egui::Ui, codigo: &str, sugestao: &str) {
+    if codigo != "E-GER-001" {
+        ui.label(RichText::new(format!("{codigo}  💡 {}", tr(sugestao))).small().weak());
+    }
+}
+
 pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
     let title = tr(title);
     let handled = TABS.with(|t| {
@@ -483,7 +500,7 @@ pub(crate) fn section(ui: &mut egui::Ui, title: &str) {
             let slot = ui.painter().add(egui::Shape::Noop);
             run.card = Some((slot, top));
             ui.add_space(6.);
-            ui.label(RichText::new(format!("{}  {}", section_icon(title), title.to_uppercase())).size(11.).strong().color(ui.visuals().weak_text_color()));
+            ui.label(RichText::new(format!("{}  {}", section_icon(title), title.to_uppercase())).size(12.).strong().color(ui.visuals().weak_text_color()));
             ui.add_space(2.);
         } else {
             run.hidden = Some((ui.cursor().top(), ui.clip_rect()));
@@ -981,9 +998,10 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(tr("Referência não existe mais."));
                 return;
             };
+            // B608: ponto, linha, plano e superfície num fluxo só; em abas o painel abria em "Elemento",
+            // só com o título, e as entradas ficavam escondidas na aba "Definição"
             tabs_begin(ui, ("elemento", format!("{:?}", crate::geo_ui::GeoKind::of(&r.kind))));
-            // "Definição" já é uma seção do geo_ui::panel: com o mesmo nome aqui o painel mostrava duas abas iguais
-            section(ui, "Elemento");
+            sem_abas();
             crate::geo_ui::panel(ui, &doc_ro, r, &vars, &seed, ref_err.as_deref(), ref_note.as_ref());
             section(ui, "Nome e exibição");
             ui.horizontal(|ui| {
@@ -1072,7 +1090,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
                 Some(Status::Error(m)) => {
                     ui.label(RichText::new(format!("✖ {}", tr(m))).color(crate::theme::st_err()));
                     let d = crate::erro_acao::diagnosticar(tipo_erro, &f.name, m);
-                    ui.label(RichText::new(format!("{}  💡 {}", d.codigo, tr(d.sugestao))).small().weak());
+                    sugestao_do_erro(ui, d.codigo, d.sugestao);
                 }
                 Some(Status::Warning(m)) => {
                     ui.label(RichText::new(format!("⚠ {}", tr(m))).color(crate::theme::st_warn()));
@@ -1107,7 +1125,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
                 Some(Status::Error(m)) => {
                     ui.label(RichText::new(format!("✖ {}", tr(m))).color(crate::theme::st_err()).small());
                     let d = crate::erro_acao::diagnosticar(tipo_erro, &doc.features[idx].name, m);
-                    ui.label(RichText::new(format!("{}  💡 {}", d.codigo, tr(d.sugestao))).small().weak());
+                    sugestao_do_erro(ui, d.codigo, d.sugestao);
                 }
                 Some(Status::Warning(m)) => {
                     ui.label(RichText::new(format!("⚠ {}", tr(m))).color(crate::theme::st_warn()).small());
@@ -1671,7 +1689,10 @@ fn feature_ui(
             };
             let eixo_vazio = crate::slots::axis();
             let nome = |a: &AxisRef| if *a == eixo_vazio { String::new() } else { axis_name(a) };
-            let clicados: Vec<AxisRef> = seed.curves.iter().map(crate::geo_ui::axis_of).collect();
+            let clicados: Vec<AxisRef> = seed.curves.iter().filter_map(|c| crate::geo_ui::eixo_de(doc, c)).collect();
+            if !seed.curves.is_empty() && clicados.is_empty() {
+                crate::caixa_selecao::guardar_recusa(ui.ctx(), "eixo", Some(tr("Círculo ou curva não serve de eixo: escolha uma linha reta.").to_string()));
+            }
             let campo = crate::campo_unico::Unico { salt: "eixo", label: "Eixo", espera: crate::entradas::Espera::Eixo, vazio: Some(crate::slots::axis()), nome: &nome, menu: None, so_3d: false, doc: None };
             crate::campo_unico::um(ui, campo, &mut r.axis, &clicados, &mut |ui, v| {
                 egui::ComboBox::from_id_salt("eixo").selected_text(axis_name(v)).width(crate::ui_ext::largura_lista(ui, 200.)).truncate().show_ui(ui, |ui| {

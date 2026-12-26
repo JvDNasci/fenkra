@@ -405,6 +405,13 @@ pub fn contagem(alvo: Alvo) -> Option<(Espera, usize)> {
     FeatureSpec::de(alvo).entradas.iter().find(|e| e.contar).map(|e| (e.tipo.espera(), e.n))
 }
 
+/// B608: o comando só escolhe peça e geometria (faces, arestas, curvas, pontos): a origem não é dele.
+pub fn so_topologia(alvo: Alvo) -> bool {
+    use TipoEntrada as T;
+    let s = FeatureSpec::de(alvo);
+    !s.entradas.is_empty() && s.entradas.iter().all(|e| matches!(e.tipo, T::Face | T::Aresta | T::Curva | T::Ponto) && !e.aceita(T::Plano) && !e.aceita(T::Eixo))
+}
+
 /// O filtro temporário do 3D: o que o campo ativo aceita.
 pub fn filtro(alvo: Alvo) -> Option<crate::selecao::TiposTemporarios> {
     let s = FeatureSpec::de(alvo);
@@ -870,6 +877,16 @@ mod tests {
         let k = fillet(EdgeMode::Constant, EdgeSel::AllOfBody);
         assert!(FeatureSpec::de(Alvo::Feature(&k)).entradas.is_empty());
         assert_eq!(filtro(Alvo::Feature(&k)), None);
+    }
+
+    #[test]
+    fn a_origem_so_some_quando_o_comando_nao_escolhe_plano_nem_eixo() {
+        let linha = RefKind::LinePoints { a: slots::point(), b: slots::point(), start: "0".into(), end: "0".into() };
+        assert!(so_topologia(Alvo::Ref(&linha)));
+        let plano = RefKind::OffsetPlane { base: PlaneRef::Origin(OriginPlane::XY), offset: "5".into() };
+        assert!(!so_topologia(Alvo::Ref(&plano)));
+        let extrusao = FeatureKind::Extrude(Extrude { thin_side: 0, sketch: slots::UNSET_SKETCH, op: BoolOp::Add, extent: Extent::Blind("10".into()), reverse: false, taper: "0".into(), thin: None, dir: None, ends: Default::default() });
+        assert!(!so_topologia(Alvo::Feature(&extrusao)));
     }
 
     #[test]

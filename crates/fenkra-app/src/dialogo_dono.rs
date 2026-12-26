@@ -28,6 +28,9 @@ pub fn recusou_gravacao() -> bool {
 }
 
 fn recusar() -> bool {
+    if crate::app::catalogo::dialogo_bloqueado() {
+        return true;
+    }
     let travada = TRAVADA.with(Cell::get);
     if travada {
         RECUSOU.with(|r| r.set(true));
@@ -58,10 +61,16 @@ impl Dialogo {
     }
 
     pub fn pick_file(self) -> Option<PathBuf> {
+        if crate::app::catalogo::dialogo_bloqueado() {
+            return None;
+        }
         self.0.pick_file()
     }
 
     pub fn pick_files(self) -> Option<Vec<PathBuf>> {
+        if crate::app::catalogo::dialogo_bloqueado() {
+            return None;
+        }
         self.0.pick_files()
     }
 
@@ -75,6 +84,9 @@ impl Dialogo {
 
     /// Pasta de onde se lê, ou que não recebe nada da peça aberta: nunca é recusada.
     pub fn pasta_de_leitura(self) -> Option<PathBuf> {
+        if crate::app::catalogo::dialogo_bloqueado() {
+            return None;
+        }
         self.0.pick_folder()
     }
 

@@ -3,11 +3,6 @@
 //! de subelementos da caixa de seleção, à parte de `i18n.rs`.
 
 pub static TEXTOS: &[(&str, &str)] = &[
-    // nomes que esperam o cálculo (a coordenada fica só na dica)
-    ("Face sem nome (espera o cálculo)", "Unnamed face (waiting for the calculation)"),
-    ("Aresta sem nome (espera o cálculo)", "Unnamed edge (waiting for the calculation)"),
-    ("Vértice sem nome (espera o cálculo)", "Unnamed vertex (waiting for the calculation)"),
-    ("Ponto sem nome (espera o cálculo)", "Unnamed point (waiting for the calculation)"),
     ("Célula", "Cell"),
     // árvore de subelementos
     ("Elementos do modelo", "Model elements"),

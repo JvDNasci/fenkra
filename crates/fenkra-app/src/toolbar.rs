@@ -817,6 +817,16 @@ pub struct ToolState {
     pub pincel: crate::pincel_aparencia::Modo,
     /// B554: o comando ou a ferramenta de sketch preso por duplo clique
     pub preso: Option<crate::preso::Alvo>,
+    /// B608: o comando aberto agora (o botão dele fica aceso)
+    pub comando: Option<Cmd>,
+}
+
+/// Nome por extenso da ferramenta de desenho `i` (título do painel e instrução na folha).
+pub fn nome_do_desenho(i: u8) -> Option<&'static str> {
+    Group::ALL.into_iter().flat_map(entries).flat_map(|e| match e {
+        Entry::One(x) => vec![x],
+        Entry::Family(_, v) => v,
+    }).find(|x| x.act == Act::Cmd(Cmd::Dwg(i))).map(|x| x.brief)
 }
 
 fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
@@ -847,6 +857,7 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),
         Act::Cmd(Cmd::SmUnfold) => st.chapa_plana,
+        Act::Cmd(c) => st.comando == Some(c),
         _ => false,
     }
 }
@@ -988,7 +999,11 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
             match e {
                 Entry::One(i) if i.act == Act::EstiloMenu => {
                     let r = tool_button(ui, i.icon, i.name, size, labels, false, i.brief, i.advanced);
-                    egui::Popup::menu(&r).show(|ui| {
+                    let mut menu = egui::Popup::menu(&r);
+                    if crate::app::catalogo::abrir_menu(i.icon) {
+                        menu = menu.open(true);
+                    }
+                    menu.show(|ui| {
                         for m in DisplayMode::ALL.into_iter().filter(|m| !m.e_analise()) {
                             ui.radio_value(&mut s.display, m, m.label());
                         }
@@ -1009,7 +1024,11 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                 Entry::One(i) if i.act == Act::MaterialMenu => {
                     let pode = st.grafico.material.aplica();
                     let r = tool_button(ui, i.icon, i.name, size, labels, false, i.brief, i.advanced);
-                    egui::Popup::menu(&r).show(|ui| {
+                    let mut menu = egui::Popup::menu(&r);
+                    if crate::app::catalogo::abrir_menu(i.icon) {
+                        menu = menu.open(true);
+                    }
+                    menu.show(|ui| {
                         if !pode {
                             ui.label(RichText::new(tr("Selecione faces, comandos, corpos ou superfícies para aplicar o material.")).weak().small());
                         }
@@ -1065,7 +1084,11 @@ fn show_block(ui: &mut egui::Ui, g: Option<Group>, barra: Option<Barra>, title: 
                     crate::proximo::clique(ui, &r, i.act, &st.ctx, &mut acts);
                     // setinha: abre as variações da família
                     let arrow = seta_da_familia(ui, size).on_hover_text(tr("variações"));
-                    egui::Popup::menu(&arrow).show(|ui| {
+                    let mut menu = egui::Popup::menu(&arrow);
+                    if crate::app::catalogo::abrir_menu(key) {
+                        menu = menu.open(true);
+                    }
+                    menu.show(|ui| {
                         for (k, v) in items.iter().enumerate() {
                             let r = ui.horizontal(|ui| {
                                 ui.add(egui::Image::new(crate::icons::get(v.icon)).fit_to_exact_size(egui::vec2(22., 22.)));

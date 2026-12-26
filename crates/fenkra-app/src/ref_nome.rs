@@ -70,28 +70,28 @@ pub fn aresta(doc: &Document, k: &EdgeKey) -> String {
     tabela().and_then(|tb| tb.nome_aresta_chave(doc, k, &t)).unwrap_or_else(|| refs::nome_aresta(doc, k, &t))
 }
 
-/// Texto de um campo de face: o nome, ou "Face sem nome" (a coordenada fica na dica, ver [`dica_face_em`]).
+/// Texto de um campo de face: o nome, ou "Face do modelo" (a coordenada fica na dica, ver [`dica_face_em`]).
 pub fn campo_face(doc: &Document, k: Option<&FaceKey>, _p: [f64; 3]) -> String {
     match k {
         Some(k) => face(doc, k),
-        None => tr("Face sem nome (espera o cálculo)").to_string(),
+        None => tr("Face do modelo").to_string(),
     }
 }
 
-/// Texto de um campo de aresta: o nome, ou "Aresta sem nome" (a coordenada fica na dica).
+/// Texto de um campo de aresta: o nome, ou "Aresta do modelo" (a coordenada fica na dica).
 pub fn campo_aresta(doc: &Document, k: Option<&EdgeKey>, _p: [f64; 3]) -> String {
     match k {
         Some(k) => aresta(doc, k),
-        None => tr("Aresta sem nome (espera o cálculo)").to_string(),
+        None => tr("Aresta do modelo").to_string(),
     }
 }
 
 /// Texto de um campo de vértice guardado como ponto (canto de chapa, nó): o nome do vértice que está ali
-/// ("Dono · Face n · Aresta m · Vértice k"), senão "Vértice sem nome". O ponto vai só na dica.
+/// ("Dono · Face n · Aresta m · Vértice k"), senão "Vértice do modelo". O ponto vai só na dica.
 pub fn campo_vertice(doc: &Document, p: [f64; 3]) -> String {
     match tabela().and_then(|tb| tb.vertice_perto(p, 0.5).map(|(a, k)| tb.nome_do_vertice(doc, a, k, &t))) {
         Some(n) => n,
-        None => tr("Vértice sem nome (espera o cálculo)").to_string(),
+        None => tr("Vértice do modelo").to_string(),
     }
 }
 
@@ -100,7 +100,7 @@ pub fn campo_vertice(doc: &Document, p: [f64; 3]) -> String {
 pub fn campo_aresta_no_ponto(doc: &Document, p: [f64; 3]) -> String {
     match tabela().and_then(|tb| tb.aresta_perto(p, 1.0).map(|a| tb.nome_da_aresta(doc, a, &t))) {
         Some(n) => n,
-        None => tr("Aresta sem nome (espera o cálculo)").to_string(),
+        None => tr("Aresta do modelo").to_string(),
     }
 }
 
@@ -108,7 +108,7 @@ pub fn campo_aresta_no_ponto(doc: &Document, p: [f64; 3]) -> String {
 pub fn campo_face_no_ponto(doc: &Document, p: [f64; 3]) -> String {
     match tabela().and_then(|tb| tb.face_plana_em(p, 0.5).map(|f| tb.nome_da_face(doc, f, &t))) {
         Some(n) => n,
-        None => tr("Face sem nome (espera o cálculo)").to_string(),
+        None => tr("Face do modelo").to_string(),
     }
 }
 
@@ -122,12 +122,12 @@ pub fn nome_da_ancora(doc: &Document, a: &ChaveAncora) -> String {
 }
 
 /// Texto de um campo de ponto guardado no comando (`Feature::ancoras`): o nome da âncora quando ela
-/// ainda vale para o ponto, senão "Ponto sem nome" (o ponto vai na dica).
+/// ainda vale para o ponto, senão "Ponto do modelo" (o ponto vai na dica).
 pub fn campo_ancora(doc: &Document, f: &Feature, campo: &str, p: [f64; 3]) -> String {
     let _ = p;
     match f.ancora(campo, p) {
         Some(a) => nome_da_ancora(doc, a),
-        None => tr("Ponto sem nome (espera o cálculo)").to_string(),
+        None => tr("Ponto do modelo").to_string(),
     }
 }
 
@@ -196,7 +196,7 @@ mod tests {
         let k = EdgeKey { a: chave(sk, 1), b: chave(sk, 4), edge: None };
         assert_eq!(campo_aresta(&d, Some(&k), [0.; 3]), format!("{nome} · aresta 3 · tampa final"));
         let sem = campo_face(&d, None, [1., 2., 3.]);
-        assert!(sem.contains("sem nome") && !sem.contains('1'), "sem coordenada no nome: {sem}");
+        assert!(sem.contains("do modelo") && !sem.contains('1'), "sem coordenada no nome: {sem}");
         crate::i18n::set_english(true);
         assert_eq!(campo_face(&d, Some(&chave(sk, 0)), [0.; 3]), format!("{nome} · start cap"));
         crate::i18n::set_english(false);

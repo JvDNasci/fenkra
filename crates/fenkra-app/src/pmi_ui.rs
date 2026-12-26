@@ -398,6 +398,12 @@ pub fn command(app: &mut App, i: u8) {
     match anchors(app, &kind, &picks) {
         Some((a, t)) => create(app, kind, a, t, &picks),
         None => {
+            // B608: o que não serve (face plana no raio ou no diâmetro) não conta como escolhido
+            if matches!(kind, PmiKind::Radius | PmiKind::Diameter | PmiKind::Gap { .. }) && !app.in_asm() {
+                if let Some(r) = app.result.as_ref() {
+                    app.picks.retain(|p| pick_target(r, p).is_some_and(|t| target_fits(&kind, &t)));
+                }
+            }
             app.pmi_pending = Some(i);
             let need = match &kind {
                 PmiKind::Radius | PmiKind::Diameter => tr("uma aresta circular ou face cilíndrica").to_string(),
@@ -1321,12 +1327,12 @@ fn pending_preview(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, r: &R
         }
         tip(&painter, q + egui::vec2(16., 18.), &lines, ui.visuals().window_fill().gamma_multiply(0.92));
     }
-    painter.text(
-        rect.center_bottom() + egui::vec2(0., -52.),
-        egui::Align2::CENTER_BOTTOM,
-        format!("{}: {}{}  ·  {}", tr("Plano"), name, if pf.align { format!(" ({})", tr("texto alinhado")) } else { String::new() }, tr(if has_var { "Espaço troca o plano · F troca a face base · Tab troca a medida · T alinha o texto · Backspace volta · Esc cancela" } else { "Espaço troca o plano · F troca a face base · Tab alinha o texto · Backspace volta · Esc cancela" })),
-        egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)),
-        crate::theme::st_warn(),
+    // B608: uma faixa só, no mesmo lugar dos outros comandos
+    crate::faixa_instrucao::propor(
+        ui.ctx(),
+        crate::faixa_instrucao::Prioridade::Instrucao,
+        format!("{} · {}: {}{}  ·  {}", tr(kind.label()), tr("Plano"), name, if pf.align { format!(" ({})", tr("texto alinhado")) } else { String::new() }, tr(if has_var { "Espaço troca o plano · F troca a face base · Tab troca a medida · T alinha o texto · Backspace volta · Esc cancela" } else { "Espaço troca o plano · F troca a face base · Tab alinha o texto · Backspace volta · Esc cancela" })),
+        Some(crate::theme::accent(ui.visuals())),
     );
     (ghost, cancel, pop, finish)
 }
