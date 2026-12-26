@@ -17,6 +17,7 @@ pub mod compensar;
 pub mod decimar;
 pub mod desvio;
 pub mod diagnostico;
+pub mod dividir;
 pub mod embutir;
 pub mod impressao;
 pub mod miniatura;
