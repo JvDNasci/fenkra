@@ -58,6 +58,7 @@ pub const AJUDAS: &[Linha] = &[
     ("atualizar_vinculos", "Leva os valores publicados às peças e à montagem.", "sobrescrever", r#"{"sobrescrever":true}"#, "montagem"),
     ("salvar_recurso", "Guarda comandos da peça num recurso de usuário .fku, com entradas e parâmetros publicados.", "arquivo, itens, nome, descricao, entradas ({nome, onde: [item.campo]}), publicados (nome ou {nome, minimo, maximo}), sobrescrever", r#"{"arquivo":"rebaixo.fku","itens":["esboco2","extrusao2"],"entradas":[{"nome":"centro","onde":["esboco2.posicao"]}],"publicados":["d"]}"#, "inserir_recurso"),
     ("recursos", "O que um recurso .fku pede ou, sem arquivo, os recursos postos na peça e se estão desatualizados.", "arquivo", r#"{"arquivo":"rebaixo.fku"}"#, "inserir_recurso"),
+    ("roteiro", "Roda uma sequência de comandos em JSON, com parâmetros, repetição e condição. É tudo ou nada, e um desfazer tira tudo.", "arquivo (.json) ou roteiro, valores, simular", r#"{"arquivo":"placa_furada.json","valores":{"colunas":5},"simular":true}"#, "recalcular"),
     ("inserir_recurso", "Põe um recurso de usuário na peça, com as entradas e os valores dados.", "arquivo, id, entradas, valores", r#"{"arquivo":"rebaixo.fku","entradas":{"centro":[20,15]},"valores":{"d":12}}"#, "recalcular"),
     ("atualizar_recurso", "Refaz os recursos postos na peça com a definição atual, guardando entradas e valores.", "id (ausente: todos), entradas, valores", r#"{"id":"r1","valores":{"d":14}}"#, "recalcular"),
     ("montagem", "Componentes, restrições e graus de liberdade.", "", "{}", "bom"),

@@ -731,6 +731,26 @@ fn e_atualizar_recurso() -> Value {
     objeto(juntar(entradas_e_valores(), json!({ "id": { "type": "string", "description": "ausente, todos os recursos da peça" } })), &[])
 }
 
+fn e_roteiro() -> Value {
+    objeto(
+        json!({
+            "arquivo": { "type": "string", "description": "roteiro .json da pasta" },
+            "roteiro": {
+                "type": "object", "description": "o roteiro escrito aqui, no lugar de `arquivo`",
+                "properties": {
+                    "formato": { "const": "fenkra-roteiro" }, "format_version": { "const": 1 }, "nome": { "type": "string" }, "descricao": { "type": "string" },
+                    "parametros": { "type": "object", "description": "nome e valor padrão" },
+                    "passos": { "type": "array", "items": { "type": "object" }, "description": "{comando, args}, {repetir, indice, passos}, {se: {a, op, b}, entao, senao} ou {definir: {nome: conta}}" },
+                },
+                "required": ["formato", "format_version", "passos"],
+            },
+            "valores": { "type": "object", "description": "valores para os parâmetros do roteiro" },
+            "simular": { "type": "boolean", "description": "só devolve a lista de comandos" },
+        }),
+        &[],
+    )
+}
+
 fn matriz() -> Value {
     json!({ "type": "array", "description": "rotação 3 × 3, linha a linha: as linhas são os eixos X, Y e Z da peça no mundo" })
 }
@@ -809,7 +829,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 68] = [
+pub const FERRAMENTAS: [Ferramenta; 69] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -878,4 +898,5 @@ pub const FERRAMENTAS: [Ferramenta; 68] = [
     leitura("ver_recursos", "Ver recursos de usuário", "Com `arquivo`, as entradas e os parâmetros que um .fku pede. Sem ele, os recursos já postos na peça e quais estão desatualizados.", "recursos", e_ver_recursos, igual),
     edicao("inserir_recurso", "Inserir recurso de usuário", "Põe um .fku na peça em edição. Pode ser inserido várias vezes, com entradas e valores diferentes. Veja antes com ver_recursos o que ele pede.", "inserir_recurso", e_inserir_recurso, igual),
     edicao("atualizar_recurso", "Atualizar recurso de usuário", "Refaz na peça os recursos cuja definição mudou, guardando entradas e valores; ou troca entradas e valores de um deles (`id`).", "atualizar_recurso", e_atualizar_recurso, igual),
+    edicao("roteiro", "Roteiro", "Sequência de comandos do Fenkra em JSON, com parâmetros, `repetir`, `se`, `definir` e contas em ${...}. Serve para padrões e famílias de peças que pediriam dezenas de chamadas. Não roda código. É tudo ou nada: se um passo falha, a sessão volta ao que era. Use `simular` para ver os comandos antes. Os nomes em `comando` são os da linha de comando (ajuda), não os das ferramentas.", "roteiro", e_roteiro, igual),
 ];

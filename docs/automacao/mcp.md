@@ -83,6 +83,7 @@ do cliente.
 | `colorir` | Cor da peça, de um item ou de um componente |
 | `ver_publicacoes`, `vincular`, `atualizar_vinculos` | Valor publicado por uma peça e seguido por outra ou pela montagem. Gravar numa peça pede `sobrescrever` |
 | `salvar_recurso`, `ver_recursos`, `inserir_recurso`, `atualizar_recurso` | Recurso de usuário: comandos guardados num `.fku` com entradas e parâmetros publicados, postos em outras peças e refeitos quando a definição muda |
+| `roteiro` | Sequência de comandos com parâmetros, repetição e condição ([formato](../formatos/roteiro.md)); `simular` mostra antes o que sairia |
 | `criar_transicao`, `varrer` | Geradas do esquema: sólido por seções e perfil ao longo de uma curva |
 | `listar_comandos` | Descoberta: filtra as ferramentas por palavra e diz o que ainda não passa pelo servidor (came, trajetória e subconjuntos, comandos avançados de chapa, solda e regras de canto do estrutural) |
 

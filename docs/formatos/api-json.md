@@ -101,6 +101,7 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `recursos` | `arquivo` | do arquivo: `entradas`, `parametros`; da peça: `recursos` (`id`, `recurso`, `desatualizado`, `itens`) |
 | `inserir_recurso` | `arquivo`, `id`, `entradas`, `valores` | `id`, `itens`, `parametros`, `status`, `volume` |
 | `atualizar_recurso` | `id`, `entradas`, `valores` | `atualizados`, `status`, `volume` |
+| `roteiro` | `arquivo` (`.json`) ou `roteiro` ([formato](roteiro.md)), `valores`, `simular` | `comandos`, `parametros`, `gravados`, `ultimo`; com `simular`, a lista de comandos |
 | `atualizar_vinculos` | `sobrescrever` | `vinculos_atualizados`, `sem_origem`, `pecas_regravadas`, `parametros_da_montagem` |
 
 ## Topologia

@@ -30,6 +30,9 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   features ARQ                  features inferidas (furos, filetes, chanfros)
   comparar ALVO ARQ             checador de similaridade
   reproduzir REGISTRO.jsonl --saida ARQ.fkx [--sobrescrever]
+  roteiro ARQ.json [NOME=VALOR ...] [--simular] [--saida PECA.fkx] [--sobrescrever]
+                                comandos em JSON com parâmetros, repetição e condição; --simular só
+                                mostra o que sairia
   ver PECA [--vista V] [--corte EIXO=POS[:maior]] [--zoom Z] [--tamanho LxA] --saida X.png
                                 imagem da peça sem abrir o aplicativo; V: frente, tras, topo, base,
                                 esquerda, direita, iso ou todas (quatro vistas); corte z=10 tira o
@@ -61,6 +64,7 @@ struct Linha {
     /// todas as `--saida`, para o `detalhar`
     saidas: Vec<String>,
     ajuda: bool,
+    simular: bool,
     gerar_com_faltas: bool,
     todas: bool,
     regra: Option<String>,
@@ -83,6 +87,7 @@ fn ler_argumentos() -> Result<Linha, String> {
         resto: vec![],
         saidas: vec![],
         ajuda: false,
+        simular: false,
         gerar_com_faltas: false,
         todas: false,
         regra: None,
@@ -100,6 +105,7 @@ fn ler_argumentos() -> Result<Linha, String> {
             "--help" | "-h" => l.ajuda = true,
             "--gerar-com-faltas" => l.gerar_com_faltas = true,
             "--todas" => l.todas = true,
+            "--simular" => l.simular = true,
             "--regra" => l.regra = Some(a.next().ok_or("--regra pede o modelo do nome")?),
             "--formato" | "--escala" | "--vistas" | "--tabelas" | "--norma" | "--nome" | "--versao-dwg" | "--modelo" | "--quantidade" => {
                 let v = a.next().ok_or_else(|| format!("{x} pede um valor"))?;
@@ -237,6 +243,18 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
         ["caixa", a] => topologia(a, &["caixa"]),
         ["features", a] => vec![("features", json!({ "arquivo": a }))],
         ["comparar", alvo, a] => vec![("comparar", json!({ "alvo": alvo, "arquivo": a }))],
+        ["roteiro", a, valores @ ..] => {
+            let mut v = serde_json::Map::new();
+            for x in valores {
+                let (n, e) = x.split_once('=').ok_or_else(|| format!("'{x}': os valores do roteiro são NOME=VALOR"))?;
+                v.insert(n.trim().to_string(), json!(e.trim()));
+            }
+            let mut passos = vec![("roteiro", json!({ "arquivo": a, "valores": v, "simular": l.simular }))];
+            if let (Some(s), false) = (&l.saida, l.simular) {
+                passos.push(("salvar", json!({ "arquivo": s, "sobrescrever": l.sobrescrever })));
+            }
+            passos
+        }
         ["reproduzir", a] => vec![
             ("reproduzir", json!({ "arquivo": a })),
             (

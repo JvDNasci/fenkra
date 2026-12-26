@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 74] = [
+pub const COMANDOS: [&str; 75] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -91,6 +91,7 @@ pub const COMANDOS: [&str; 74] = [
     "publicacoes",
     "salvar_recurso",
     "recursos",
+    "roteiro",
     "inserir_recurso",
     "atualizar_recurso",
 ];
@@ -145,6 +146,7 @@ pub enum Isolamento {
 mod estrutural;
 mod projeto;
 mod recurso;
+pub(crate) mod roteiro;
 
 /// A peça é uma árvore enquanto couber no formato aberto. Um `.fkp` com comando fora dele continua
 /// medindo e exportando, mas não recebe item novo: gravar pela árvore perderia o que ficou de fora.
@@ -381,6 +383,7 @@ impl Sessao {
             "publicacoes" => self.publicacoes(args),
             "salvar_recurso" => self.salvar_recurso(args),
             "recursos" => self.recursos(args),
+            "roteiro" => self.roteiro(args),
             "inserir_recurso" => self.inserir_recurso(args),
             "atualizar_recurso" => self.atualizar_recurso(args),
             "lista_de_corte" => self.lista_de_corte(),
@@ -415,15 +418,24 @@ impl Sessao {
                 format!("comando '{comando}' não existe; {}", crate::ajuda::parecidos(comando)),
             )),
         }?;
-        if self.registrar && COMANDOS_DE_MODELO.contains(&comando) {
-            if self.registro.is_none() {
-                self.registro = Some(Registro::novo(&self.pasta)?);
-            }
-            if let Some(r) = &mut self.registro {
-                r.anotar(comando, args)?;
-            }
+        if COMANDOS_DE_MODELO.contains(&comando) {
+            self.anotar(comando, args)?;
         }
         Ok(resultado)
+    }
+
+    /// Põe um comando de modelo no registro, se ele estiver ligado.
+    fn anotar(&mut self, comando: &str, args: &Value) -> Result<(), ErroApi> {
+        if !self.registrar {
+            return Ok(());
+        }
+        if self.registro.is_none() {
+            self.registro = Some(Registro::novo(&self.pasta)?);
+        }
+        if let Some(r) = &mut self.registro {
+            r.anotar(comando, args)?;
+        }
+        Ok(())
     }
 
     /// Texto do que foi registrado até agora, para o recurso do servidor.
