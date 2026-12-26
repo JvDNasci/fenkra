@@ -162,13 +162,14 @@ fn quais(sk: &SketchData, k: CKind, sel: &[Ent]) -> Result<Vec<Kind>, &'static s
             let splines: Vec<Id> = cvs.iter().copied().filter(|c| matches!(sk.curve(*c).map(|x| &x.geom), Some(Curve::Spline { .. }))).collect();
             Ok(vec![match (lines.len(), rounds.len(), splines.len(), elipses.len()) {
                 (1, 0, 0, 1) => Kind::Tangent(lines[0], elipses[0]),
+                (0, 1, 0, 1) => Kind::Tangent(rounds[0], elipses[0]),
                 (1, 1, 0, 0) => Kind::Tangent(lines[0], rounds[0]),
                 (0, 2, 0, 0) => Kind::Tangent(rounds[0], rounds[1]),
                 (1, 0, 1, 0) => Kind::Tangent(splines[0], lines[0]),
                 (0, 1, 1, 0) => Kind::Tangent(splines[0], rounds[0]),
                 (0, 0, 2, 0) if sk.spline_contact(splines[1], splines[0]).is_some() => Kind::Tangent(splines[0], splines[1]),
                 (0, 0, 2, 0) => return Err("duas splines só ficam tangentes num ponto comum"),
-                (0, .., 1..) => return Err("a elipse só fica tangente a uma linha"),
+                (0, .., 1..) => return Err("a elipse só fica tangente a uma linha, círculo ou arco"),
                 _ => return Err("selecione linha + círculo/arco, dois círculos, ou spline + outra curva"),
             }])
         }
@@ -312,6 +313,20 @@ mod testes {
     }
 
     #[test]
+    fn circulo_fica_tangente_a_elipse() {
+        let (mut sk, mut al) = (SketchData::default(), ids());
+        let e = sk.add_elipse(&mut al, [0., 0.], [20., 0.], 10., false);
+        let c = sk.add_point(&mut al, 27., 0.);
+        let k = sk.add_curve(&mut al, Curve::Circle { c, r: 5. }, false);
+        aplicar(&mut sk, &mut al, CKind::Tangent, &[Ent::Cv(e.curva), Ent::Cv(k)]).unwrap();
+        assert!(sk.constraints.iter().any(|x| x.kind == Kind::Tangent(k, e.curva)));
+        assert!(sk.solve(&HashMap::new(), &[]).converged);
+        // duas elipses continuam sem conta
+        let f = sk.add_elipse(&mut al, [60., 0.], [70., 0.], 5., false);
+        assert!(aplicar(&mut sk, &mut al, CKind::Tangent, &[Ent::Cv(e.curva), Ent::Cv(f.curva)]).is_err());
+    }
+
+    #[test]
     fn mensagens_tem_traducao() {
         use crate::i18n::tem_traducao;
         for t in [
@@ -320,7 +335,7 @@ mod testes {
             "são as duas pontas da mesma linha: juntar apagaria a linha",
             "esse ponto já é da própria curva",
             "a ponta da linha não pode ser o meio dela",
-            "a elipse só fica tangente a uma linha",
+            "a elipse só fica tangente a uma linha, círculo ou arco",
             "selecione pontos ou curvas para fixar",
         ] {
             assert!(tem_traducao(t), "sem tradução: {t}");

@@ -130,11 +130,11 @@ impl Tool {
             Tool::PatCircular => ("sk_padrao_circular", "Padrão circular", "Padrão circular no sketch", "Selecione curvas e clique no centro do giro. A quantidade fica numa etiqueta no centro: clique nela e troque o número. Apagar uma cópia pula só essa posição."),
             Tool::Mirror => ("sk_espelhar", "Espelhar", "Espelhar seleção", "Selecione curvas e clique na linha de simetria: cria a cópia espelhada com restrições de simetria."),
             Tool::Offset => ("sk_offset", "Offset", "Offset (curva paralela)", "Clique numa linha, círculo ou arco e depois onde a nova curva deve passar. A distância vira cota."),
-            Tool::Fillet => ("sk_filete", "Filete", "Filete de canto", "Passe sobre um canto entre duas linhas, ou numa linha perto dele, e veja o arco em prévia. O clique insere o arco tangente e abre a cota do raio; os filetes seguintes de mesmo raio ficam iguais ao primeiro, sem cota nova. Manter canto, em Avançado, deixa um ponto com as cotas do canto antigo."),
-            Tool::Chamfer => ("sk_chanfro", "Chanfro", "Chanfro de canto", "Passe sobre um canto entre duas linhas, ou numa linha perto dele, e veja o corte em prévia. O clique corta o canto com uma linha reta e abre a cota da distância. No painel: distâncias iguais, duas distâncias ou distância e ângulo; a primeira medida vai na linha sob o cursor."),
+            Tool::Fillet => ("sk_filete", "Filete", "Filete de canto", "Passe sobre um canto entre linhas ou arcos, ou numa curva perto dele, e veja o arco em prévia. O clique insere o arco tangente e abre a cota do raio; os filetes seguintes de mesmo raio ficam iguais ao primeiro, sem cota nova. Manter canto, em Avançado, deixa um ponto com as cotas do canto antigo."),
+            Tool::Chamfer => ("sk_chanfro", "Chanfro", "Chanfro de canto", "Passe sobre um canto entre linhas ou arcos, ou numa curva perto dele, e veja o corte em prévia. O clique corta o canto com uma linha reta e abre a cota da distância. No painel: distâncias iguais, duas distâncias ou distância e ângulo; a primeira medida vai no lado sob o cursor."),
             Tool::Spline => ("sk_spline", "Spline", "Spline por pontos", "Cada clique adiciona um ponto por onde a curva passa. Enter, duplo clique ou botão direito termina. Os pontos continuam editáveis e podem receber cotas e restrições."),
-            Tool::Trim => ("sk_aparar", "Aparar", "Aparar", "Pare o cursor no trecho: ele fica vermelho tracejado e os cortes aparecem. Clique para remover. Corte rápido: arraste o cursor sobre vários trechos e todos saem ao soltar, num só desfazer. Vale para linha, arco, círculo e spline. Shift estende; clique no vazio, botão direito ou Esc encerra."),
-            Tool::Extend => ("sk_estender", "Estender", "Estender", "Pare o cursor perto da ponta de uma linha, arco ou spline: a prévia vai até a próxima curva no caminho. Clique para estender. Shift apara; clique no vazio, botão direito ou Esc encerra."),
+            Tool::Trim => ("sk_aparar", "Aparar", "Aparar", "Pare o cursor no trecho: ele fica vermelho tracejado e os cortes aparecem. Clique para remover. Corte rápido: arraste o cursor sobre vários trechos e todos saem ao soltar, num só desfazer. Vale para linha, arco, círculo, elipse e spline. Shift estende; clique no vazio, botão direito ou Esc encerra."),
+            Tool::Extend => ("sk_estender", "Estender", "Estender", "Pare o cursor perto da ponta de uma linha, arco, arco de elipse ou spline: a prévia vai até a próxima curva no caminho. Clique para estender. Shift apara; clique no vazio, botão direito ou Esc encerra."),
             Tool::Convert => ("sk_projetar", "Converter", "Converter / projetar 3D", "Clique em arestas, vértices, linhas ou curvas do modelo: viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha."),
             Tool::Intersect => ("sk_intersecao", "Interseção", "Interseção com o plano", "Clique numa face do corpo, superfície ou aresta: a curva (ou ponto) onde ela corta o plano do sketch entra como geometria fixa e associativa."),
             Tool::Dimension => ("sk_cota", "Cota", "Cotagem inteligente  (D)", "Clique num elemento: a cota fica em prévia seguindo o mouse (acima/abaixo = horizontal, ao lado = vertical, na diagonal = alinhada) e o próximo clique no vazio a posiciona. Clique num segundo elemento para cotar entre os dois (distância, ângulo, centro a centro). Botão direito: todas as cotas e restrições possíveis. O valor aceita expressões e parâmetros (ex.: L/2)."),
@@ -3664,7 +3664,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                     let mestre = edit.mestre_canto(&sk, chamfer);
                     match over.zip(cursor_uv).and_then(|(e, uv)| Some((e, uv, ca::corner_of(&sk, e, uv)?))) {
-                        Some((_, _, Ok(p))) if ca::linhas_do_canto(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
+                        Some((_, _, Ok(p))) if ca::lados_do_canto(&sk, p).iter().any(|l| sk.e_copia(l.0)) => refusal = Some(fenkra_core::sketch_transforma::COPIA),
                         Some((e, uv, Ok(p))) => {
                             let pedido = ca::Pedido { primeira: ca::primeira_linha(&sk, e, p, uv), ..pedido };
                             let mut g = sk.clone();
@@ -5399,7 +5399,7 @@ mod tests {
             }
         }
         t.extend(["comprimento", "ângulo", "distância", "largura", "altura", "raio", "digite o valor · Tab trava e avança · Enter confirma"]);
-        t.extend(["filete e chanfro funcionam entre duas linhas", "esse ponto não é um canto entre duas linhas", "as linhas são colineares", "offset funciona em linha, círculo e arco"]);
+        t.extend(["filete e chanfro funcionam entre linhas e arcos", crate::sketch_canto::NAO_E_CANTO, crate::sketch_canto_arco::JA_TANGENTES, "não há canto entre linhas ou arcos na seleção", "as linhas são colineares", "offset funciona em linha, círculo e arco"]);
         let faltam: Vec<&&str> = t.iter().filter(|x| !x.is_empty() && !tem_traducao(x)).collect();
         assert!(faltam.is_empty(), "{faltam:?}");
     }

@@ -279,16 +279,17 @@ pub fn offset_caminho(sk: &mut SketchData, al: &mut impl FnMut() -> Id, cam: &Ca
     Ok(novas)
 }
 
-/// Cantos entre duas linhas das curvas dadas: os pontos em que Filete e Chanfro agem.
+/// Cantos entre linhas ou arcos das curvas dadas: os pontos em que Filete e Chanfro agem.
 pub fn cantos(sk: &SketchData, curvas: &[Id]) -> Vec<Id> {
     // a cópia de um padrão segue o original: o canto se faz nele
     let serve = |p: Id| {
-        let l = crate::sketch_canto::linhas_do_canto(sk, p);
-        l.len() == 2 && l.iter().all(|x| curvas.contains(&x.0) && !sk.e_copia(x.0))
+        let l = crate::sketch_canto::lados_do_canto(sk, p);
+        // emenda lisa, como a de um filete já feito, não é canto
+        l.len() == 2 && !crate::sketch_canto_arco::tangentes(sk, p, [l[0].0, l[1].0]) && l.iter().all(|x| curvas.contains(&x.0) && !sk.e_copia(x.0))
     };
     let mut v: Vec<Id> = vec![];
     for c in curvas {
-        if let Some(Curve::Line { a, b }) = sk.curve(*c).map(|x| &x.geom) {
+        if let Some(Curve::Line { a, b } | Curve::Arc { s: a, e: b, .. }) = sk.curve(*c).map(|x| &x.geom) {
             for p in [*a, *b] {
                 if !v.contains(&p) && serve(p) {
                     v.push(p);

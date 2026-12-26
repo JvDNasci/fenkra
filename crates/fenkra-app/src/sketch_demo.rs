@@ -236,6 +236,17 @@ fn onda1(caso: &str, doc: &mut Document) -> Option<Option<Id>> {
             s.add_constraint(&mut al, Kind::Length(e.menor, "40".into()));
             s.add_constraint(&mut al, Kind::LineAngle(e.maior, "20".into()));
         }
+        // meio disco com o canto entre a reta e o arco sob o cursor
+        "filete_arco" => {
+            let [c, a, b] = [[0., 0.], [-40., 0.], [40., 0.]].map(|q| s.add_point(&mut al, q[0], q[1]));
+            s.add_curve(&mut al, Curve::Line { a, b }, false);
+            s.add_curve(&mut al, Curve::Arc { c, s: b, e: a }, false);
+        }
+        "aparar_elipse" => {
+            s.add_elipse(&mut al, [0., 0.], [50., 0.], 25., false);
+            let [a, b] = [[25., -45.], [25., 45.]].map(|q| s.add_point(&mut al, q[0], q[1]));
+            s.add_curve(&mut al, Curve::Line { a, b }, false);
+        }
         "cota_sobra" => {
             let (_, l) = s.add_rect(&mut al, [-40., -20.], [40., 20.], false);
             s.add_constraint(&mut al, Kind::Length(l[0], "80".into()));
@@ -317,6 +328,15 @@ pub fn aplicar(e: &mut SketchEdit, sk: &SketchData) {
         "aparar" => {
             e.set_tool(Tool::Trim);
             e.demo_cursor = Some([-25., 10.]);
+        }
+        "filete_arco" => {
+            e.set_tool(Tool::Fillet);
+            e.definir_canto(false, Some(8.));
+            e.demo_cursor = Some([36., 0.]);
+        }
+        "aparar_elipse" => {
+            e.set_tool(Tool::Trim);
+            e.demo_cursor = Some([50., 0.]);
         }
         "estender" => {
             e.set_tool(Tool::Extend);

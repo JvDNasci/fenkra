@@ -404,6 +404,8 @@ mod sketch_espelho;
 mod sketch_restringe;
 mod sketch_cota;
 mod sketch_relimita;
+mod sketch_elipse_corta;
+mod sketch_canto_arco;
 mod sketch_arraste;
 mod sketch_barra;
 mod sketch_demo;

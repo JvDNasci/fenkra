@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Filete e chanfro de sketch (B32): canto entre duas linhas, em um ou vários lugares.
+//! Filete e chanfro de sketch (B32): canto entre linhas ou arcos, em um ou vários lugares. As contas do
+//! canto com arco ficam em `sketch_canto_arco`.
 //!
 //! O canto antigo some junto com as restrições presas nele, a menos que se peça para mantê-lo: aí ele
 //! fica como ponto de construção sobre as duas linhas, e as cotas continuam medindo até lá. Cantos
@@ -10,9 +11,13 @@
 //! passava a ter 45 de largura.
 
 use crate::app::fmt;
+use crate::sketch_canto_arco as arco;
 use crate::sketch_ui::{d2, line_ends, lines_at, Ent};
 use fenkra_core::sketch::{Curve, Kind, SketchData};
 use fenkra_core::Id;
+
+pub(crate) const NAO_E_CANTO: &str = "esse ponto não é um canto entre linhas ou arcos";
+const SO_LINHA_E_ARCO: &str = "filete e chanfro funcionam entre linhas e arcos";
 
 /// Como o chanfro mede o corte.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -68,6 +73,35 @@ pub(crate) fn linhas_do_canto(sk: &SketchData, p: Id) -> Vec<(Id, Id)> {
     l
 }
 
+/// Pontas de uma curva que pode ser lado de um canto.
+fn pontas(sk: &SketchData, c: Id) -> Option<(Id, Id)> {
+    match sk.curve(c)?.geom {
+        Curve::Line { a, b } => Some((a, b)),
+        Curve::Arc { s, e, .. } => Some((s, e)),
+        _ => None,
+    }
+}
+
+/// Os dois lados do canto `p`, linha ou arco: (curva, ponta oposta). Vazio se `p` não é um canto. Com
+/// mais de duas curvas ali, valem as do perfil; duas linhas do perfil valem mesmo com um arco junto.
+pub(crate) fn lados_do_canto(sk: &SketchData, p: Id) -> Vec<(Id, Id)> {
+    let todos: Vec<(Id, Id)> = sk
+        .curves
+        .iter()
+        .filter_map(|c| match pontas(sk, c.id)? {
+            (a, b) if a == p => Some((c.id, b)),
+            (a, b) if b == p => Some((c.id, a)),
+            _ => None,
+        })
+        .collect();
+    let perfil: Vec<(Id, Id)> = todos.iter().copied().filter(|x| sk.curve(x.0).is_some_and(|c| !c.construction)).collect();
+    match (todos.len(), perfil.len()) {
+        (2, _) => todos,
+        (_, 2) => perfil,
+        _ => linhas_do_canto(sk, p),
+    }
+}
+
 /// O canto precisa continuar existindo depois do corte: ele está preso no lugar, outra curva termina
 /// nele, ou uma cota de tamanho vai até ele.
 fn fica_o_canto(sk: &SketchData, p: Id, linhas: &[(Id, Id)]) -> bool {
@@ -87,23 +121,31 @@ fn fica_o_canto(sk: &SketchData, p: Id, linhas: &[(Id, Id)]) -> bool {
         })
 }
 
-/// Canto formado por duas linhas selecionadas antes de escolher Filete ou Chanfro.
+/// Um arco que já sai tangente do outro lado: ali não há canto para arredondar.
+fn ja_liso(sk: &SketchData, p: Id, lados: &[(Id, Id)]) -> bool {
+    match lados {
+        [a, b] if [a, b].iter().any(|x| line_ends(sk, x.0).is_none()) => arco::tangentes(sk, p, [a.0, b.0]),
+        _ => false,
+    }
+}
+
+/// Canto formado por duas linhas ou arcos selecionados antes de escolher Filete ou Chanfro.
 pub(crate) fn corner_da_selecao(sk: &SketchData, sel: &[Ent]) -> Option<Id> {
     let [Ent::Cv(c1), Ent::Cv(c2)] = sel else { return None };
-    let (a1, b1) = line_ends(sk, *c1)?;
-    let (a2, b2) = line_ends(sk, *c2)?;
+    let (a1, b1) = pontas(sk, *c1)?;
+    let (a2, b2) = pontas(sk, *c2)?;
     [a1, b1].into_iter().find(|p| (*p == a2 || *p == b2) && {
-        let l = linhas_do_canto(sk, *p);
-        l.len() == 2 && l.iter().all(|x| x.0 == *c1 || x.0 == *c2)
+        let l = lados_do_canto(sk, *p);
+        l.len() == 2 && l.iter().all(|x| x.0 == *c1 || x.0 == *c2) && !ja_liso(sk, *p, &l)
     })
 }
 
-/// Canto indicado pelo que está sob o cursor: o próprio ponto ou, numa linha, a ponta mais próxima.
+/// Canto indicado pelo que está sob o cursor: o próprio ponto ou, numa curva, a ponta mais próxima.
 /// `None` se o que está ali não é geometria; `Err` diz por que aquele elemento não serve.
 pub(crate) fn corner_of(sk: &SketchData, e: Ent, cursor: [f64; 2]) -> Option<Result<Id, &'static str>> {
     let p = match e {
         Ent::Pt(p) => p,
-        Ent::Cv(c) => match line_ends(sk, c) {
+        Ent::Cv(c) => match pontas(sk, c) {
             Some((a, b)) => {
                 if d2(sk.pos(a), cursor) <= d2(sk.pos(b), cursor) {
                     a
@@ -111,28 +153,38 @@ pub(crate) fn corner_of(sk: &SketchData, e: Ent, cursor: [f64; 2]) -> Option<Res
                     b
                 }
             }
-            None => return Some(Err("filete e chanfro funcionam entre duas linhas")),
+            None => return Some(Err(SO_LINHA_E_ARCO)),
         },
         Ent::Cs(_) => return None,
     };
-    Some(if linhas_do_canto(sk, p).len() == 2 { Ok(p) } else { Err("esse ponto não é um canto entre duas linhas") })
+    let lados = lados_do_canto(sk, p);
+    Some(if lados.len() != 2 {
+        Err(NAO_E_CANTO)
+    } else if ja_liso(sk, p, &lados) {
+        Err(arco::JA_TANGENTES)
+    } else {
+        Ok(p)
+    })
 }
 
 /// Linha do canto `p` que recebe a primeira distância: a que está sob o cursor ou, sobre o ponto, a
 /// mais perto dele. Passar o mouse para a outra linha troca o lado do chanfro.
 pub(crate) fn primeira_linha(sk: &SketchData, e: Ent, p: Id, cursor: [f64; 2]) -> Option<Id> {
-    let linhas = linhas_do_canto(sk, p);
+    let linhas = lados_do_canto(sk, p);
     if let Ent::Cv(c) = e {
         if linhas.iter().any(|l| l.0 == c) {
             return Some(c);
         }
     }
     let pc = sk.pos(p);
-    let afastado = |q: Id| {
+    let afastado = |(c, q): (Id, Id)| {
+        if let Some(Curve::Arc { c: k, .. }) = sk.curve(c).map(|x| &x.geom) {
+            return (d2(sk.pos(*k), cursor) - d2(sk.pos(*k), pc)).abs();
+        }
         let (o, l) = (sk.pos(q), d2(sk.pos(q), pc).max(1e-12));
         (((cursor[0] - pc[0]) * (o[1] - pc[1]) - (cursor[1] - pc[1]) * (o[0] - pc[0])) / l).abs()
     };
-    linhas.iter().min_by(|a, b| afastado(a.1).total_cmp(&afastado(b.1))).map(|l| l.0)
+    linhas.iter().min_by(|a, b| afastado(**a).total_cmp(&afastado(**b))).map(|l| l.0)
 }
 
 /// Recuo do canto nas duas linhas. Limitado para sobrar linha: um valor repetido de um canto maior
@@ -142,10 +194,10 @@ pub(crate) fn corner_setback(want: Option<f64>, l1: f64, l2: f64) -> f64 {
     want.filter(|t| *t > 0.).map_or(0.3 * room, |t| t.min(0.9 * room))
 }
 
-/// As linhas passam a terminar nos pontos novos.
+/// Os lados passam a terminar nos pontos novos.
 fn retarget_corner(sk: &mut SketchData, p: Id, ends: [(Id, Id); 2]) {
     for (lid, tp) in ends {
-        if let Some(fenkra_core::sketch::SkCurve { geom: Curve::Line { a, b }, .. }) = sk.curves.iter_mut().find(|c| c.id == lid) {
+        if let Some(Curve::Line { a, b } | Curve::Arc { s: a, e: b, .. }) = sk.curves.iter_mut().find(|c| c.id == lid).map(|c| &mut c.geom) {
             if *a == p {
                 *a = tp
             } else {
@@ -170,7 +222,7 @@ fn cota_ate_o_canto(sk: &mut SketchData, p: Id, linhas: [(Id, Id); 2]) {
 /// Filete no canto `p`.
 fn fillet_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido: &Pedido) -> Result<Canto, &'static str> {
     let lines = linhas_do_canto(sk, p);
-    let [(l1id, e1), (l2id, e2)] = lines[..] else { return Err("esse ponto não é um canto entre duas linhas") };
+    let [(l1id, e1), (l2id, e2)] = lines[..] else { return Err(NAO_E_CANTO) };
     let manter = pedido.manter || fica_o_canto(sk, p, &lines);
     let pc = sk.pos(p);
     let (q1, q2) = (sk.pos(e1), sk.pos(e2));
@@ -250,7 +302,7 @@ fn recuos(pedido: &Pedido, l1: f64, l2: f64, u1: [f64; 2], u2: [f64; 2]) -> Resu
 fn chamfer_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido: &Pedido) -> Result<Canto, &'static str> {
     let mut lines = linhas_do_canto(sk, p);
     if lines.len() != 2 {
-        return Err("esse ponto não é um canto entre duas linhas");
+        return Err(NAO_E_CANTO);
     }
     let manter = pedido.manter || fica_o_canto(sk, p, &lines);
     if pedido.primeira == Some(lines[1].0) {
@@ -299,8 +351,75 @@ fn chamfer_corner(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedid
     Ok(Canto { cota, segunda })
 }
 
+/// Filete ou chanfro num canto com arco. As restrições são as mesmas do canto entre linhas; no chanfro,
+/// o canto antigo fica preso às duas curvas, e a cota é a distância reta dele até o corte.
+fn canto_com_arco(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido: &Pedido, mut lados: [(Id, Id); 2]) -> Result<Canto, &'static str> {
+    let manter = pedido.manter || fica_o_canto(sk, p, &lados);
+    if pedido.chanfro && pedido.primeira == Some(lados[1].0) {
+        lados.swap(0, 1);
+    }
+    let curvas = [lados[0].0, lados[1].0];
+    let pc = sk.pos(p);
+    let r = if pedido.chanfro { arco::chanfro(sk, p, curvas, pedido)? } else { arco::filete(sk, p, curvas, pedido)? };
+    let t1 = sk.add_point(al, r.pontas[0][0], r.pontas[0][1]);
+    let t2 = sk.add_point(al, r.pontas[1][0], r.pontas[1][1]);
+    retarget_corner(sk, p, [(curvas[0], t1), (curvas[1], t2)]);
+    if manter {
+        cota_ate_o_canto(sk, p, lados);
+    }
+    let feito = if pedido.chanfro {
+        let corte = sk.add_curve(al, Curve::Line { a: t1, b: t2 }, false);
+        sk.entra_no_dominio(&curvas, corte);
+        let cpt = if manter { p } else { sk.add_point(al, pc[0], pc[1]) };
+        let c1 = sk.add_curve(al, Curve::Line { a: t1, b: cpt }, true);
+        let c2 = sk.add_curve(al, Curve::Line { a: cpt, b: t2 }, true);
+        for c in curvas {
+            sk.add_constraint(al, Kind::PointOnCurve(cpt, c));
+        }
+        let recuo = arco::recuos(&r, pc);
+        let segunda = match pedido.modo {
+            ModoChanfro::Iguais => {
+                sk.add_constraint(al, Kind::Equal(c1, c2));
+                None
+            }
+            ModoChanfro::DuasDistancias => Some(sk.add_constraint(al, Kind::Length(c2, fmt(recuo[1])))),
+            ModoChanfro::DistanciaAngulo => Some(sk.add_constraint(al, Kind::Angle(c1, corte, fmt(pedido.angulo)))),
+        };
+        Canto { cota: sk.add_constraint(al, Kind::Length(c1, fmt(r.medida))), segunda }
+    } else {
+        let cc = sk.add_point(al, r.centro[0], r.centro[1]);
+        let (s, e) = if r.anti_horario { (t1, t2) } else { (t2, t1) };
+        let novo = sk.add_curve(al, Curve::Arc { c: cc, s, e }, false);
+        sk.entra_no_dominio(&curvas, novo);
+        for c in curvas {
+            sk.add_constraint(al, Kind::Tangent(c, novo));
+        }
+        let cota = sk.add_constraint(al, Kind::Radius(novo, fmt(r.medida)));
+        if manter {
+            if !sk.curves.iter().any(|c| SketchData::curve_points(&c.geom).contains(&p)) {
+                sk.add_curve(al, Curve::Point { p }, true);
+            }
+            for c in curvas {
+                sk.add_constraint(al, Kind::PointOnCurve(p, c));
+            }
+        }
+        Canto { cota, segunda: None }
+    };
+    if !manter && !sk.curves.iter().any(|c| SketchData::curve_points(&c.geom).contains(&p)) {
+        sk.points.retain(|x| x.id != p || x.fixed);
+        sk.prune_constraints();
+    }
+    Ok(feito)
+}
+
 /// Um canto com a própria cota.
 pub(crate) fn um_canto(sk: &mut SketchData, al: &mut impl FnMut() -> Id, p: Id, pedido: &Pedido) -> Result<Canto, &'static str> {
+    let lados = lados_do_canto(sk, p);
+    if let [a, b] = lados[..] {
+        if [a, b].iter().any(|x| line_ends(sk, x.0).is_none()) {
+            return canto_com_arco(sk, al, p, pedido, [a, b]);
+        }
+    }
     if pedido.chanfro {
         chamfer_corner(sk, al, p, pedido)
     } else {
@@ -334,7 +453,7 @@ pub(crate) fn em_lote(sk: &mut SketchData, al: &mut impl FnMut() -> Id, cantos: 
     let (mestre, resto) = match base {
         Some(m) => (m, cantos),
         None => {
-            let (p, r) = cantos.split_first().ok_or("não há canto entre duas linhas na seleção")?;
+            let (p, r) = cantos.split_first().ok_or("não há canto entre linhas ou arcos na seleção")?;
             (um_canto(sk, al, *p, pedido)?, r)
         }
     };
