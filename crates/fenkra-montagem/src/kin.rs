@@ -1238,6 +1238,34 @@ mod tests {
         assert!((y - 25.).abs() < 0.05, "seguidor no topo do came: {y}");
     }
 
+    /// Junta livre levada a exatos 180° da posição atual: a medida do ângulo salta de volta ali. A peça
+    /// tem a origem a 250 mm do eixo; meia volta em torno de (100, 0, 0) leva (350, 0, 0) a (-150, 0, 0).
+    #[test]
+    fn junta_livre_chega_a_meia_volta_exata() {
+        for alvo in [180., -180., 179.999, 90.] {
+            let mut a = Assembly::new("meia volta");
+            let base = a.add_component("Base", NodeKind::Part { path: "b".into() }, Placement::default(), None);
+            a.node_mut(base).unwrap().fixed = true;
+            let leme = a.add_component("Leme", NodeKind::Part { path: "l".into() }, Placement { origin: [350., 0., 0.], ..Default::default() }, None);
+            let eixo = JFrame::from_axis([100., 0., 0.], [0., 0., 1.]);
+            let no_leme = JFrame::from_axis([-250., 0., 0.], [0., 0., 1.]);
+            let j = a.add_joint(JointKind::Revolute, JRef { comp: base, frame: eixo }, JRef { comp: leme, frame: no_leme });
+            let rep = levar_a(&mut a, j, Grau::Giro, alvo);
+            assert!(rep.converged, "{alvo}: {rep:?}");
+            let o = a.node(leme).unwrap().placement.origin;
+            let r = f64::to_radians(alvo);
+            let esperado = [100. + 250. * r.cos(), 250. * r.sin(), 0.];
+            assert!(norm(sub(o, esperado)) < 1e-4, "{alvo}: {o:?} != {esperado:?}");
+            assert!(junta(&mut a, j).drive_angle.is_none(), "a junta segue livre");
+        }
+        // de 180° de volta a 0°: a mesma distância, no outro sentido
+        let (mut g, j1, _) = par("-1");
+        assert!(levar_a(&mut g, j1, Grau::Giro, 180.).converged);
+        assert!(levar_a(&mut g, j1, Grau::Giro, 0.).converged);
+        let pl: HashMap<Id, Placement> = g.nodes.iter().map(|n| (n.id, n.placement)).collect();
+        assert!(measure(junta(&mut g, j1), &pl).unwrap().0.abs() < 1e-4);
+    }
+
     #[test]
     fn mecanismo_a_partir_das_restricoes() {
         let mut a = Assembly::new("auto");
