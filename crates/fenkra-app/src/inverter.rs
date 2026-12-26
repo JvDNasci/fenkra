@@ -164,7 +164,7 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
                 _ => false,
             },
             FeatureKind::MoveBody(m) => crate::inverter_resto::mover_invertido(m),
-            FeatureKind::Molde(m) => m.direcao.iter().any(|e| fenkra_core::expr::sinal_negativo(e)),
+            FeatureKind::Molde(m) => m.invertida(),
             FeatureKind::SplitBody(x) => x.flip,
             FeatureKind::SewSurface(x) => x.flip,
             // o engrossar inverte trocando as duas espessuras: está invertido quando toda a espessura
@@ -238,7 +238,7 @@ pub fn alternar_feature(k: &mut FeatureKind, campo: u8) {
             _ => {}
         },
         FeatureKind::MoveBody(m) => crate::inverter_resto::alternar_mover(m),
-        FeatureKind::Molde(m) => m.direcao.iter_mut().for_each(|e| *e = fenkra_core::expr::negar(e)),
+        FeatureKind::Molde(m) => m.inverter(),
         FeatureKind::SplitBody(x) => x.flip = !x.flip,
         FeatureKind::SewSurface(x) => x.flip = !x.flip,
         FeatureKind::ThickSurface(t) if !t.simetrico => alternar_engrossar(t),

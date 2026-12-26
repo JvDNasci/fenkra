@@ -1583,6 +1583,7 @@ pub fn contexto_na_cena(st: Option<&AsmState>, cena: &mut crate::render::Scene) 
 
 pub fn save(app: &mut App) {
     let Some(st) = app.asm.as_mut() else { return };
+    crate::asm_varrido::antes_de_salvar(st);
     let path = match &st.file {
         Some(f) => Some(f.clone()),
         None => crate::dialogo_dono::novo().add_filter("Montagem Fenkra", &["fka"]).set_file_name(format!("{}.fka", st.asm.name)).save_file(),

@@ -39,9 +39,10 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, m: &mut Molde, vars: &Vars) {
     for (e, t) in m.direcao.iter_mut().zip(["Direção X", "Direção Y", "Direção Z"]) {
         expr(ui, t, e, vars, "");
     }
-    let mut invertida = m.direcao.iter().any(|e| fenkra_core::expr::sinal_negativo(e));
+    // a mesma função de `inverter::alternar_feature`
+    let mut invertida = m.invertida();
     if crate::inverter::botao(ui, &mut invertida) {
-        m.direcao.iter_mut().for_each(|e| *e = fenkra_core::expr::negar(e));
+        m.inverter();
     }
     nota(ui, "A cavidade fica do lado para onde a direção aponta. O mapa de inclinação mostra as contra-saídas de cada direção.");
     let mut manual = !m.altura.trim().is_empty();
