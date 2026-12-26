@@ -1032,6 +1032,7 @@ impl Settings {
             simplificar: self.graficos.simplificar_ao_girar,
             navegando: false,
             leve: self.modo_leve,
+            sem_fundo: false,
             realista: self.graficos.iluminacao_realista,
             secao: None,
             mapa: None,

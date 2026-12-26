@@ -79,6 +79,8 @@ pub enum Act {
     InverterSelecao,
     /// abre a janela de selecionar por tamanho
     SelTamanho,
+    /// imagem da vista na área de transferência; `true` = fundo transparente
+    CopiarVista(bool),
     /// o próximo arrasto marca a janela a aproximar
     ZoomJanela,
     /// B506: isométrica; clique repetido gira entre as oito direções

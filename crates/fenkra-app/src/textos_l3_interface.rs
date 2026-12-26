@@ -42,4 +42,13 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Usados há pouco", "Recently used"),
     ("Mostra o botão na barra, por alguns segundos.", "Shows the button in the toolbar for a few seconds."),
     ("Conclua o que está aberto para trocar de bancada.", "Finish what is open to change workbench."),
+    // copiar a imagem da vista
+    ("Copiar a imagem da vista", "Copy view image"),
+    ("Copiar a imagem da vista   Alt+I", "Copy view image   Alt+I"),
+    ("Copiar a imagem com fundo transparente", "Copy image with transparent background"),
+    ("Imagem da vista copiada. Cole com Ctrl+V.", "View image copied. Paste with Ctrl+V."),
+    ("Não foi possível copiar a imagem da vista:", "Could not copy the view image:"),
+    ("Abra uma peça ou montagem: a folha de desenho sai por Exportar.", "Open a part or assembly: the drawing sheet goes out through Export."),
+    ("Põe a imagem na área de transferência, com o fundo do tema.", "Puts the image on the clipboard, with the theme background."),
+    ("Só o modelo, para colar sobre qualquer fundo.", "Only the model, to paste over any background."),
 ];

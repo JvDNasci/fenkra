@@ -339,6 +339,8 @@ pub struct App {
     pub medir: Option<crate::medir_ui::Medir>,
     /// B611: corte 3D da vista
     pub corte3d: crate::corte3d::Corte3d,
+    /// copiar a imagem da vista no próximo quadro (`true` = fundo transparente)
+    copiar_vista: Option<bool>,
     /// medida do que está selecionado, na barra de baixo
     pub(crate) medida_rapida: crate::medida_rapida::MedidaRapida,
     /// vista anterior e próxima, e zoom por janela
@@ -593,6 +595,7 @@ impl App {
             compasso: crate::compasso::Compasso::novo(),
             medir: None,
             corte3d: Default::default(),
+            copiar_vista: None,
             medida_rapida: Default::default(),
             vistas: Default::default(),
             repetir: Default::default(),
@@ -3325,6 +3328,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Corte3d => self.corte3d_alternar(),
             Act::Historico(proxima) => self.vista_do_historico(proxima),
             Act::ZoomJanela => self.zoom_janela_alternar(),
+            Act::CopiarVista(_) if self.settings.bench == crate::settings::Bench::Desenho => self.toast(tr("Abra uma peça ou montagem: a folha de desenho sai por Exportar."), true),
+            Act::CopiarVista(transparente) => self.copiar_vista = Some(transparente),
             Act::InverterSelecao => self.inverter_selecao(),
             Act::SelTamanho => self.abrir_sel_tamanho(),
             Act::SelMode(m) => {
@@ -6648,6 +6653,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 item(ui, "Próxima vista   Alt+Right", TreeAction::Act(Act::Historico(true)), acts);
                 item(ui, "⟂ Normal à seleção   N", TreeAction::Act(Act::Normal), acts);
                 item(ui, if self.corte3d.ligado { "Desligar o corte 3D   Shift+X" } else { "Corte 3D   Shift+X" }, TreeAction::Act(Act::Corte3d), acts);
+                item(ui, "Copiar a imagem da vista   Alt+I", TreeAction::Act(Act::CopiarVista(false)), acts);
                 item(ui, if self.settings.ortho { "Perspectiva" } else { "Ortogonal" }, TreeAction::Act(Act::Ortho), acts);
                 item(ui, if self.hidden_env { "Sair do ambiente de ocultos" } else { "Ambiente de ocultos" }, TreeAction::Act(Act::HiddenEnv), acts);
                 ui.separator();
@@ -7848,6 +7854,17 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     style.efeitos.sombra = false;
                 }
                 corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
+                if let Some(sem_fundo) = self.copiar_vista.take() {
+                    // o quadro copiado sai na qualidade de repouso; o da tela é refeito logo abaixo
+                    vp.render(rs, size, crate::render::ViewStyle { sem_fundo, navegando: false, ..style });
+                    match crate::copiar_vista::ler(vp, rs) {
+                        Ok(img) => {
+                            ctx.copy_image(img);
+                            self.toasts.push((tr("Imagem da vista copiada. Cole com Ctrl+V.").into(), 0., false));
+                        }
+                        Err(e) => self.toasts.push((format!("{} {e}", tr("Não foi possível copiar a imagem da vista:")), 0., true)),
+                    }
+                }
                 let tex = vp.render(rs, size, style);
                 crate::desempenho::marca("vp_render_cpu");
                 if let Some(m) = vp.aviso_efeitos.take() {
@@ -9448,7 +9465,7 @@ impl eframe::App for App {
             }
             // B514: no painel de um comando aberto o Tab anda entre os campos (perfil com Tab = ocultar)
             let tab_do_painel = self.session.is_some() && crate::campos::tab_do_painel(ctx) && ctx.input(|i| i.key_pressed(egui::Key::Tab));
-            for (k, a) in [(K::Fit, Act::Fit), (K::Normal, Act::Normal), (K::Ortho, Act::Ortho), (K::HiddenEnv, Act::HiddenEnv), (K::Origem, Act::Origem), (K::Corte3d, Act::Corte3d), (K::VistaAnterior, Act::Historico(false)), (K::VistaProxima, Act::Historico(true)), (K::ZoomJanela, Act::ZoomJanela)] {
+            for (k, a) in [(K::Fit, Act::Fit), (K::Normal, Act::Normal), (K::Ortho, Act::Ortho), (K::HiddenEnv, Act::HiddenEnv), (K::Origem, Act::Origem), (K::Corte3d, Act::Corte3d), (K::VistaAnterior, Act::Historico(false)), (K::VistaProxima, Act::Historico(true)), (K::ZoomJanela, Act::ZoomJanela), (K::CopiarVista, Act::CopiarVista(false))] {
                 if km.pressed(ctx, k) && !(tab_do_painel && k == K::HiddenEnv) {
                     self.act(a);
                 }

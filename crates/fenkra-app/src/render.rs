@@ -689,6 +689,8 @@ pub struct ViewStyle {
     pub navegando: bool,
     /// modo leve (B236): a montagem aceita um erro maior antes de pedir a malha fina
     pub leve: bool,
+    /// sem pintar o fundo: o que não é modelo fica transparente (copiar a imagem da vista)
+    pub sem_fundo: bool,
     /// iluminação realista no sombreado (três pontos, ambiente hemisférico, gama)
     pub realista: bool,
     /// plano de corte da prévia: normal (unitária) e distância; o lado positivo some
@@ -1314,6 +1316,11 @@ impl Viewport {
         self.ultimo_giro.is_some_and(|t| t.elapsed() < PAUSA_NAVEGACAO)
     }
 
+    /// Textura e tamanho do último quadro desenhado.
+    pub fn quadro(&self) -> Option<(&wgpu::Texture, [u32; 2])> {
+        self.targets.as_ref().map(|t| (&t.resolve, t.size))
+    }
+
     /// Altura do último quadro, em pixels da tela.
     pub fn altura_px(&self) -> Option<u32> {
         self.targets.as_ref().map(|t| t.size[1])
@@ -1614,7 +1621,7 @@ impl Viewport {
             return;
         }
         let ms = usar.iter().map(|n| make_ms(*n)).collect();
-        let resolve = tex(FMT, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING);
+        let resolve = tex(FMT, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC);
         let view = resolve.create_view(&Default::default());
         let mut r = rs.renderer.write();
         let tex_id = match &self.targets {
@@ -1723,7 +1730,7 @@ impl Viewport {
                     view: alvo,
                     resolve_target: resolve,
                     depth_slice: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(if style.sem_fundo { wgpu::Color::TRANSPARENT } else { wgpu::Color::BLACK }), store },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &ms.depth,
@@ -1733,8 +1740,10 @@ impl Viewport {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.bind, &[]);
-            pass.set_pipeline(&p.bg);
-            pass.draw(0..3, 0..1);
+            if !style.sem_fundo {
+                pass.set_pipeline(&p.bg);
+                pass.draw(0..3, 0..1);
+            }
 
             let m = style.mode;
             let tampa = style.secao.is_some() && !matches!(m, DisplayMode::Arame | DisplayMode::RaioX);

@@ -18,6 +18,8 @@ pub static EXTRAS: &[(Item, Option<KeyAction>)] = &[
     (it("vista_iso", "Vista anterior", "Volta a câmera para onde estava.", Act::Historico(false)), Some(KeyAction::VistaAnterior)),
     (it("vista_iso", "Próxima vista", "Avança no histórico da câmera.", Act::Historico(true)), Some(KeyAction::VistaProxima)),
     (it("zoom_selecao", "Zoom por janela", "Arraste um retângulo e ele enche a vista.", Act::ZoomJanela), Some(KeyAction::ZoomJanela)),
+    (it("vista_iso", "Copiar a imagem da vista", "Põe a imagem na área de transferência, com o fundo do tema.", Act::CopiarVista(false)), Some(KeyAction::CopiarVista)),
+    (it("vista_iso", "Copiar a imagem com fundo transparente", "Só o modelo, para colar sobre qualquer fundo.", Act::CopiarVista(true)), None),
     (it("sk_selecionar", "Selecionar por tamanho", "Escolhe os corpos ou peças até um tamanho, ou a partir dele.", Act::SelTamanho), None),
     (it("sk_selecionar", "Inverter a seleção", "Troca o que está escolhido pelo que não está.", Act::InverterSelecao), None),
 ];

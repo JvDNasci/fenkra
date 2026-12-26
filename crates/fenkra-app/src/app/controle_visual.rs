@@ -83,6 +83,8 @@ impl App {
             ("Vista anterior   Alt+Left", self.vistas.historico.tem(false), false, Act::Historico(false)),
             ("Próxima vista   Alt+Right", self.vistas.historico.tem(true), false, Act::Historico(true)),
             ("Zoom por janela   Alt+Z", true, self.vistas.janela, Act::ZoomJanela),
+            ("Copiar a imagem da vista   Alt+I", true, false, Act::CopiarVista(false)),
+            ("Copiar a imagem com fundo transparente", true, false, Act::CopiarVista(true)),
         ] {
             if acao(ui, tr(rotulo), ligada, marcada).clicked() {
                 acts.push(a);

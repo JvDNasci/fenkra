@@ -1,0 +1,10 @@
+{
+  "descricao": "Copiar a imagem da vista. Alt+I e colar num editor de imagem: mesmo enquadramento e mesmas cores da tela. Menu Exibir, fundo transparente: só o modelo, com arestas sem halo escuro. A tela volta com o fundo normal no mesmo quadro. Repetir em claro, escuro e alto contraste.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "copiar_vista",
+      "esperar": 6
+    }
+  ]
+}
