@@ -466,6 +466,8 @@ impl Sessao {
 
     fn calcular(&mut self) -> Result<&Calculado, ErroApi> {
         if self.calculado.is_none() {
+            // listas e conferências reaproveitam os membros e cordões que o cálculo guardar
+            self.cache.registrar_estrutura = true;
             let doc = match &self.modelo {
                 Some(Modelo::Arvore(p)) => {
                     arvore::ler_peca_com(p, &mut self.cache)
@@ -785,8 +787,11 @@ impl Sessao {
             caso.peso_proprio = p;
         }
         caso.gravar(&mut doc);
+        let memoria = self.cache.semear_estrutura(&doc);
         let v = vs::verificar_documento(&doc, &op);
-        if v.is_empty() {
+        drop(memoria);
+        let ligacoes = fenkra_solidos::st_verifica_ligacao::verificar_ligacoes(&doc);
+        if v.is_empty() && ligacoes.is_empty() {
             return Err(ErroApi::novo("sem_solda", "a peça não tem cordão de solda: use soldar com um ponto em cada face (selecionar alvo=faces dá os pontos)"));
         }
         let (ok, ruins, sem) = vs::contagem(&v);
@@ -801,6 +806,9 @@ impl Sessao {
                 });
                 if let vs::Estado::NaoVerificada(m) = &s.estado {
                     l["motivo"] = json!(m);
+                }
+                if let Some(p) = &s.parede {
+                    l["parede_do_tubo"] = json!({ "aproveitamento": p.aproveitamento.map(r6), "manda": p.manda, "conta": p.conta, "nao_verificado": p.falta });
                 }
                 if let Some(e) = s.espessura {
                     l["espessura"] = json!(r6(e));
@@ -819,7 +827,10 @@ impl Sessao {
             .collect();
         Ok(json!({
             "verificadas": ok, "reprovadas": ruins, "nao_verificadas": sem, "linhas": linhas,
-            "fw": op.fw, "fy": op.fy, "aviso": vs::AVISO, "memorial": vs::memorial(&v, &op),
+            "fw": op.fw, "fy": op.fy, "aviso": vs::AVISO,
+            "memorial": vs::memorial(&v, &op) + &fenkra_solidos::st_verifica_ligacao::memorial(&ligacoes),
+            "ligacoes": ligacoes.iter().map(fenkra_solidos::st_verifica_ligacao::LigacaoVerificada::json).collect::<Vec<_>>(),
+            "tempos_s": vs::tempos().into_iter().map(|(e, s)| (e.to_string(), json!(r6(s)))).collect::<serde_json::Map<_, _>>(),
         }))
     }
 
@@ -1340,8 +1351,17 @@ impl Sessao {
     /// Lista de corte dos membros estruturais (B420): um item por perfil, comprimento e cortes de
     /// ponta iguais, com quantidade, barras de matéria-prima e o ângulo de cada ponta.
     fn lista_de_corte(&mut self) -> Result<Value, ErroApi> {
+        let mut t = std::time::Instant::now();
+        let mut tempos = serde_json::Map::new();
+        let mut marcar = |etapa: &str, t: &mut std::time::Instant| {
+            tempos.insert(etapa.into(), json!(r6(t.elapsed().as_secs_f64())));
+            *t = std::time::Instant::now();
+        };
         let doc = self.calcular()?.doc.clone();
+        marcar("calculo_da_peca", &mut t);
+        let _memoria = self.cache.semear_estrutura(&doc);
         let linhas = fenkra_solidos::linhas_de_corte(&doc);
+        marcar("linhas_de_corte", &mut t);
         if linhas.is_empty() {
             return Err(ErroApi::novo("sem_membros", "a peça não tem membro estrutural; crie com criar_membro"));
         }
@@ -1357,7 +1377,8 @@ impl Sessao {
             })
             .collect();
         // o que o sólido de cada item mede ao longo da barra, na numeração do NC1: serve para conferir
-        let trechos = estrutural::caixas_dos_membros(&doc);
+        let trechos = estrutural::caixas_dos_membros(&doc, &self.cache);
+        marcar("caixas_dos_trechos", &mut t);
         let solidos: Vec<Value> = fenkra_solidos::structural_groups(&doc)
             .iter()
             .filter_map(|g| {
@@ -1367,7 +1388,8 @@ impl Sessao {
                 Some(json!({ "item": g.item, "membro": membro, "nome": nome, "perfil": g.name.trim(), "comprimento": r6(hi[2] - lo[2]), "quantidade": g.members.len(), "volume": r6(g.shape.mass().volume) }))
             })
             .collect();
-        Ok(json!({ "linhas": lista, "pecas": linhas.iter().map(|l| l.count).sum::<usize>(), "comprimento_total": r6(total), "solidos": solidos, "trechos": trechos }))
+        marcar("grupos", &mut t);
+        Ok(json!({ "linhas": lista, "pecas": linhas.iter().map(|l| l.count).sum::<usize>(), "comprimento_total": r6(total), "solidos": solidos, "trechos": trechos, "tempos_s": tempos }))
     }
 
     // ------------------------------------------------------------------ cálculo e medidas

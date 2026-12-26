@@ -20,11 +20,31 @@
 //! pré-dimensionamento: quem aprova é o engenheiro. Unidades: N, mm, MPa.
 
 use crate::geo3d::{self, V3};
+use crate::st_no_solido::Malha;
+use crate::st_parede_tubo::{self as parede, Banzo, Esforco, Parede, Pe};
 use crate::st_portico::{Portico, Resultado};
+use crate::st_memoria::aquecer_estrutura;
 use crate::{structural_members, weld_beads, MemberSolid, StructItem};
 use fenkra_core::{BeadShape, Document, FeatureKind, Id, SectionKind};
 use fenkra_kernel::cross;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
+use std::time::Instant;
+
+thread_local! {
+    static TEMPOS: RefCell<Vec<(&'static str, f64)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Segundos gastos em cada etapa da última verificação desta thread.
+pub fn tempos() -> Vec<(&'static str, f64)> {
+    TEMPOS.with(|t| t.borrow().clone())
+}
+
+/// Soma à etapa o tempo desde `t` e devolve o novo início.
+fn marcar(etapa: &'static str, t: Instant) -> Instant {
+    TEMPOS.with(|v| v.borrow_mut().push((etapa, t.elapsed().as_secs_f64())));
+    Instant::now()
+}
 
 /// Frase que acompanha todo resultado.
 pub const AVISO: &str = "pré-dimensionamento: quem aprova é o engenheiro responsável";
@@ -100,6 +120,8 @@ pub struct SoldaVerificada {
     pub avisos: Vec<String>,
     /// linhas do cordão, para a cor no 3D
     pub linhas: Vec<[V3; 2]>,
+    /// a parede do tubo onde este cordão pega, quando ele solda numa face de tubo
+    pub parede: Option<Parede>,
 }
 
 /// Perna mínima do filete de um passe pela espessura da peça mais fina (mm).
@@ -250,6 +272,8 @@ struct Peca<'a> {
     hi: V3,
     barra: bool,
     nome: String,
+    /// feita na primeira pergunta
+    malha: OnceCell<Option<Malha>>,
 }
 
 impl Peca<'_> {
@@ -260,31 +284,31 @@ impl Peca<'_> {
     fn perto(&self, l: V3) -> bool {
         (0..3).all(|k| l[k] > self.lo[k] - 1e-6 && l[k] < self.hi[k] + 1e-6)
     }
-    /// distância com sinal (negativa dentro) de cada ponto do mundo
+    fn malha(&self) -> Option<&Malha> {
+        self.malha.get_or_init(|| Malha::de(&self.m.shape)).as_ref()
+    }
+    /// distância com sinal (negativa dentro) de um ponto do mundo
     fn dentro(&self, p: V3) -> Option<f64> {
         let l = self.local(p);
         if !self.perto(l) {
             return None;
         }
-        self.m.shape.signed_distances(&[l]).ok()?.first().copied().filter(|d| *d < -1e-3)
+        self.malha()?.profundidade(l)
     }
     /// quanto de material há de `p` no sentido `dir` (até 80 mm)
     fn espessura(&self, p: V3, dir: V3) -> Option<f64> {
-        const PASSO: f64 = 0.5;
-        let em = |x: f64| self.local(soma(p, dir, x));
-        let pts: Vec<V3> = (1..160).map(|i| em(i as f64 * PASSO - 0.25)).take_while(|l| self.perto(*l)).collect();
-        if pts.is_empty() {
+        const INICIO: f64 = 0.25;
+        let l = self.local(soma(p, dir, INICIO));
+        if !self.perto(l) {
             return None;
         }
-        let d = self.m.shape.signed_distances(&pts).ok()?;
-        let n = d.iter().take_while(|x| **x < 0.).count();
-        if n == 0 {
+        let malha = self.malha()?;
+        if !malha.contem(l) {
             return None;
         }
-        // no último ponto de dentro, a distância até a face de saída fecha a medida
-        let ult = n as f64 * PASSO - 0.25;
-        let resto = self.m.shape.signed_distances(&[em(ult)]).ok()?.first()?.abs();
-        Some(ult + if ult > 2. * PASSO || resto < ult { resto.min(PASSO) } else { 0. })
+        // a direção no referencial da peça
+        let d = geo3d::sub(self.local(soma(p, dir, 1.)), self.local(p));
+        Some((INICIO + malha.ate_sair(l, d)?).min(80.))
     }
 }
 
@@ -323,6 +347,8 @@ struct PontaSoldada {
     chapas: BTreeSet<usize>,
     /// barras em que esta ponta encosta
     barras: BTreeSet<usize>,
+    /// ponta soldada pelo lado numa única barra: só vale se o equilíbrio do nó permitir
+    so_de_lado: bool,
 }
 
 fn nome_da_peca(doc: &Document, m: &MemberSolid) -> String {
@@ -334,13 +360,76 @@ fn nome_da_peca(doc: &Document, m: &MemberSolid) -> String {
     }
 }
 
-fn tubo(doc: &Document, id: Id) -> bool {
-    matches!(doc.feature(id).map(|f| &f.kind), Some(FeatureKind::StructMember(m)) if matches!(m.kind, SectionKind::TuboQuadrado | SectionKind::TuboRetangular | SectionKind::TuboRedondo))
+fn secao_de_tubo(doc: &Document, id: Id) -> Option<SectionKind> {
+    match doc.feature(id).map(|f| &f.kind) {
+        Some(FeatureKind::StructMember(m)) if matches!(m.kind, SectionKind::TuboQuadrado | SectionKind::TuboRetangular | SectionKind::TuboRedondo) => Some(m.kind),
+        _ => None,
+    }
+}
+
+/// O tubo `o` que recebe o grupo de cordões, visto da solda.
+struct NaFace {
+    banzo: Banzo,
+    /// para fora da face soldada
+    normal: V3,
+    /// largura e comprimento, no tubo que recebe, do contorno soldado
+    largura: f64,
+    ao_longo: f64,
+}
+
+fn na_face(o: &Peca, redondo: bool, linhas: &[Linha], c: V3) -> Option<NaFace> {
+    let l = o.local(c);
+    let meio = [(o.lo[0] + o.hi[0]) / 2., (o.lo[1] + o.hi[1]) / 2.];
+    let lado = [o.hi[0] - o.lo[0], o.hi[1] - o.lo[1]];
+    let d = [l[0] - meio[0], l[1] - meio[1]];
+    let f = &o.m.frame;
+    let (normal, b, h) = if redondo {
+        (geo3d::unit(geo3d::add(geo3d::mul(f.x, d[0]), geo3d::mul(f.y(), d[1])))?, lado[0], lado[0])
+    } else if d[0].abs() * lado[1] >= d[1].abs() * lado[0] {
+        (geo3d::mul(f.x, d[0].signum()), lado[1], lado[0])
+    } else {
+        (geo3d::mul(f.y(), d[1].signum()), lado[0], lado[1])
+    };
+    // o ponto da face no meio dela, na altura da solda, e a parede medida para dentro
+    let eixo = soma(soma(soma(f.origin, f.x, meio[0]), f.y(), meio[1]), f.normal, l[2]);
+    let t = o.espessura(soma(eixo, normal, h / 2.), geo3d::mul(normal, -1.))?;
+    let atravessado = cross(f.normal, normal);
+    let extensao = |dir: V3| {
+        let v = linhas.iter().flat_map(|x| [x.a, x.b]).map(|p| geo3d::dot(p, dir));
+        let (a, z) = v.fold((f64::MAX, f64::MIN), |(a, z), x| (a.min(x), z.max(x)));
+        z - a
+    };
+    let banzo = if redondo { Banzo::Redondo { d: b, t } } else { Banzo::Retangular { b, h, t } };
+    Some(NaFace { banzo, normal, largura: extensao(atravessado), ao_longo: extensao(f.normal) })
+}
+
+/// Tensão do tubo que recebe como fração do escoamento: os maiores N e M dele no pórtico.
+fn tensao_do_banzo(origem: &[(Id, usize)], r: &Resultado, o: &MemberSolid, banzo: Banzo, fy: f64) -> f64 {
+    let (mut n, mut m) = (0f64, 0f64);
+    for (k, rb) in r.barras.iter().enumerate() {
+        if origem[k] == (o.feature, o.index) {
+            for i in [0, 6] {
+                n = n.max(rb.pontas[i].abs());
+                m = m.max(rb.pontas[i + 4].hypot(rb.pontas[i + 5]));
+            }
+        }
+    }
+    let (area, w) = match banzo {
+        Banzo::Retangular { b, h, t } => {
+            let w = |b: f64, h: f64| (b * h.powi(3) - (b - 2. * t) * (h - 2. * t).powi(3)) / 12. / (h / 2.);
+            (b * h - (b - 2. * t) * (h - 2. * t), w(b, h).min(w(h, b)))
+        }
+        Banzo::Redondo { d, t } => {
+            let di = d - 2. * t;
+            (std::f64::consts::PI / 4. * (d * d - di * di), std::f64::consts::PI * (d.powi(4) - di.powi(4)) / (32. * d))
+        }
+    };
+    n / (fy * area) + m / (fy * w)
 }
 
 /// Força e momento (no ponto `c`) que o resto da estrutura faz na barra pela ponta indicada, com o
 /// corte na altura de `c`.
-fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fim: bool, c: V3) -> (V3, V3) {
+pub(crate) fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fim: bool, c: V3) -> (V3, V3) {
     // o trecho do pórtico que contém o corte; os que ficam entre ele e a ponta já descarregaram nele
     let pos = |k: usize| {
         let b = &p.barras[k];
@@ -366,20 +455,21 @@ fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fim: bool, c:
 
 /// Verifica os cordões com o pórtico já analisado. `origem` diz de que (comando, linha) veio cada barra.
 pub fn verificar(doc: &Document, p: &Portico, origem: &[(Id, usize)], r: &Resultado, op: &Opcoes) -> Vec<SoldaVerificada> {
+    TEMPOS.with(|t| t.borrow_mut().clear());
     rodar(doc, Ok((p, origem, r)), op)
 }
 
 /// Verifica com os apoios e as cargas guardados na peça. Sem pórtico que dê para analisar, todo cordão
 /// volta como não verificado, com o motivo.
 pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> {
-    let analise = crate::st_portico_doc::portico_do_documento(doc).and_then(|(p, o)| {
-        if p.nos.iter().all(|n| n.apoio.iter().all(|x| !x)) {
-            return Err("sem apoio: marque os apoios na janela do pórtico".into());
-        }
-        let (p, o) = so_o_apoiado(p, o);
-        let r = crate::st_portico::analisar(&p)?;
-        Ok((p, o, r))
-    });
+    let _memoria = crate::lembrar_estrutura();
+    TEMPOS.with(|t| t.borrow_mut().clear());
+    let t = Instant::now();
+    // membros, cordões e avisos de uma vez só (nada a calcular se a memória veio semeada)
+    aquecer_estrutura(doc);
+    let t = marcar("calculo_da_peca", t);
+    let analise = analisar_caso(doc);
+    marcar("portico", t);
     match analise {
         Ok((p, origem, r)) => {
             let sem_carga = p.nos.iter().all(|n| n.carga.iter().all(|x| *x == 0.)) && p.barras.iter().all(|b| b.q == [0.; 3]);
@@ -390,6 +480,18 @@ pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> 
         }
         Err(e) => rodar(doc, Err(e), op),
     }
+}
+
+/// O pórtico da peça analisado, com os apoios e as cargas guardados nela.
+pub(crate) fn analisar_caso(doc: &Document) -> Result<(Portico, Vec<(Id, usize)>, Resultado), String> {
+    crate::st_portico_doc::portico_do_documento(doc).and_then(|(p, o)| {
+        if p.nos.iter().all(|n| n.apoio.iter().all(|x| !x)) {
+            return Err("sem apoio: marque os apoios na janela do pórtico".into());
+        }
+        let (p, o) = so_o_apoiado(p, o);
+        let r = crate::st_portico::analisar(&p)?;
+        Ok((p, o, r))
+    })
 }
 
 /// Tira as barras que não têm caminho até um apoio: sozinhas elas seriam um mecanismo e derrubariam a
@@ -415,6 +517,8 @@ type Analise<'a> = (&'a Portico, &'a [(Id, usize)], &'a Resultado);
 
 fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<SoldaVerificada> {
     let _memoria = crate::lembrar_estrutura();
+    let t = Instant::now();
+    let avisos_dos_comandos = aquecer_estrutura(doc);
     let cordoes = weld_beads(doc);
     let solidos = structural_members(doc);
     let pecas: Vec<Peca> = solidos
@@ -422,7 +526,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         .filter(|m| matches!(m.kind, StructItem::Member | StructItem::Plate | StructItem::Gusset))
         .filter_map(|m| {
             let (lo, hi) = m.shape.bbox()?;
-            Some(Peca { m, lo, hi, barra: m.kind == StructItem::Member, nome: nome_da_peca(doc, m) })
+            Some(Peca { m, lo, hi, barra: m.kind == StructItem::Member, nome: nome_da_peca(doc, m), malha: OnceCell::new() })
         })
         .collect();
     let dono = |p: V3| {
@@ -454,6 +558,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             }
         }
     }
+
+    let t = marcar("quem_cada_cordao_une", t);
 
     // 2. pares de peças e as pontas de barra
     let mut pares: BTreeMap<(usize, usize), Vec<usize>> = BTreeMap::new();
@@ -487,6 +593,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
     // chapas e quem mais elas seguram: barras contínuas
     let mut apoios: BTreeMap<usize, Vec<(usize, Vec<usize>)>> = BTreeMap::new();
     let mut entre_chapas: Vec<(usize, usize)> = vec![];
+    // barra com a ponta soldada de lado em outra: (barra, é o fim) → parceiras e trechos
+    let mut de_lado: BTreeMap<(usize, bool), Vec<(usize, Vec<usize>)>> = BTreeMap::new();
     // pares barra e chapa com a barra de topo na chapa
     let mut de_topo: BTreeSet<usize> = BTreeSet::new();
     for ((a, b), idx) in &pares {
@@ -514,6 +622,13 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 }
                 if !achou {
                     idx.iter().for_each(|i| drop(motivo.insert(*i, "as duas barras estão soldadas de lado, sem ponta no cordão: o pórtico não diz que força passa".into())));
+                    // uma termina no cordão e a outra passa: a força da ponta toda vai por ele
+                    let (na, nb) = (na_ponta(*a, idx), na_ponta(*b, idx));
+                    match (na, nb) {
+                        (Some((fim, _)), None) => de_lado.entry((*a, fim)).or_default().push((*b, idx.clone())),
+                        (None, Some((fim, _))) => de_lado.entry((*b, fim)).or_default().push((*a, idx.clone())),
+                        _ => {}
+                    }
                 }
             }
             (false, false) => {
@@ -536,6 +651,19 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 }
             }
         }
+    }
+
+    for (k, v) in de_lado {
+        // duas parceiras, ou outro cordão na mesma ponta, dividem a força: fica o motivo
+        let [(outra, idx)] = v.as_slice() else { continue };
+        if pontas.contains_key(&k) {
+            continue;
+        }
+        idx.iter().for_each(|i| drop(motivo.remove(i)));
+        let e = pontas.entry(k).or_default();
+        e.lado.extend(idx);
+        e.barras.insert(*outra);
+        e.so_de_lado = true;
     }
 
     // 3. grupos: a ponta de cada barra e, depois das chapas, o cordão que as prende na barra que segue
@@ -599,6 +727,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         ponta: (Id, usize, bool),
         avisos: Vec<String>,
         total: f64,
+        parede: Option<Parede>,
     }
     let mut contas: BTreeMap<usize, Vec<Conta>> = BTreeMap::new();
     let mut por_que: BTreeMap<usize, String> = BTreeMap::new();
@@ -635,6 +764,14 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                         return Err(format!("no pórtico a linha de {} não chega à de {}: leve a linha até o eixo da outra barra e encurte só o tubo", pecas[*peca].nome, pecas[*o].nome));
                     }
                 }
+                if pontas.get(&(*peca, *fim)).is_some_and(|e| e.so_de_lado) {
+                    let no = &p.nos[ponta_no];
+                    let de_outra = |k: usize| origem[k] != (s.feature, s.index) && !g.ate.iter().any(|o| origem[k] == (pecas[*o].m.feature, pecas[*o].m.index));
+                    let dividida = no.apoio.iter().any(|x| *x) || (0..p.barras.len()).any(|k| (p.barras[k].i == ponta_no || p.barras[k].j == ponta_no) && de_outra(k));
+                    if dividida {
+                        return Err(format!("a ponta de {} é soldada de lado, mas no nó dela há apoio ou outra barra: a força se divide e não é calculada", pecas[*peca].nome));
+                    }
+                }
                 let grau = p.barras.iter().filter(|b| b.i == ponta_no || b.j == ponta_no).count();
                 let no = &p.nos[ponta_no];
                 if g.ate.is_empty() && grau == 1 && no.apoio.iter().all(|x| !x) && no.carga.iter().all(|x| *x == 0.) {
@@ -646,18 +783,59 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             }
             let (peca, fim) = g.de[0];
             let s = pecas[peca].m;
-            let mut avisos = vec![];
-            if let Some(o) = g.ate.iter().find(|o| tubo(doc, pecas[**o].m.feature)).filter(|_| pontas.get(&g.de[0]).is_some_and(|e| !e.barras.is_empty())) {
-                avisos.push(format!("solda na parede do tubo de {}: a parede não foi verificada, e o pórtico de nó rígido pode dar deslocamento menor que o real", pecas[*o].nome));
+            let avisos = vec![];
+            let mut face = None;
+            if let Some((o, secao)) = g.ate.iter().find_map(|o| secao_de_tubo(doc, pecas[*o].m.feature).map(|k| (*o, k))) {
+                let de = pontas.get(&g.de[0]);
+                // a barra chega de topo na face, ou o que encosta nela é uma chapa
+                let de_topo = de.is_some_and(|e| e.barras.contains(&o) && !e.topo.is_empty());
+                let de_lado = de.is_some_and(|e| e.barras.contains(&o) && e.topo.is_empty());
+                let chapa = !de.is_some_and(|e| e.barras.contains(&o));
+                face = Some(match na_face(&pecas[o], secao == SectionKind::TuboRedondo, &linhas, c) {
+                    None => Parede::nao_verificada("a parede do tubo não pôde ser medida"),
+                    Some(_) if de_lado => Parede::nao_verificada("barra soldada de lado na face do tubo: sem fórmula aqui"),
+                    Some(nf) => {
+                        let sen = geo3d::norm(cross(s.frame.normal, pecas[o].m.frame.normal));
+                        let ramo = secao_de_tubo(doc, s.feature);
+                        let pe = if de_topo {
+                            let q = &pecas[peca];
+                            let z = q.local(c)[2].clamp(q.lo[2] + 5., (q.hi[2] - 5.).max(q.lo[2] + 5.));
+                            let ponto = soma(soma(soma(q.m.frame.origin, q.m.frame.x, q.hi[0]), q.m.frame.y(), (q.lo[1] + q.hi[1]) / 2.), q.m.frame.normal, z);
+                            match (ramo, q.espessura(ponto, geo3d::mul(q.m.frame.x, -1.))) {
+                                (Some(k), Some(tb)) => Ok(Pe::Tubo { bb: nf.largura, hb: nf.ao_longo * sen, tb, sen, redondo: k == SectionKind::TuboRedondo }),
+                                _ => Err("o que chega na face não é um tubo: sem fórmula aqui"),
+                            }
+                        } else if chapa && nf.ao_longo <= nf.largura / 4. {
+                            Ok(Pe::Chapa { bp: nf.largura, tp: nf.ao_longo })
+                        } else {
+                            Err("chapa ao longo do tubo ou de área na face: sem fórmula aqui")
+                        };
+                        match pe {
+                            Err(e) => Parede::nao_verificada(e),
+                            Ok(pe) => {
+                                // `f` e `m` são o que o tubo faz no que chega: empurrar para fora é compressão
+                                let esforco = Esforco {
+                                    p: geo3d::dot(f, nf.normal),
+                                    m_no_plano: geo3d::dot(m, cross(pecas[o].m.frame.normal, nf.normal)).abs(),
+                                    m_fora: geo3d::dot(m, pecas[o].m.frame.normal).abs(),
+                                    u: tensao_do_banzo(origem, r, pecas[o].m, nf.banzo, op.fy),
+                                };
+                                parede::verificar(nf.banzo, pe, esforco, op.fy)
+                            }
+                        }
+                    }
+                });
             }
             let g = dividir(&linhas, f, m)?;
-            Ok(Conta { g, f, m, eixo: geo3d::mul(s.frame.normal, if fim { 1. } else { -1. }), ponta: (s.feature, s.index, fim), avisos, total: linhas.iter().map(|l| geo3d::dist(l.a, l.b)).sum() })
+            Ok(Conta { g, f, m, eixo: geo3d::mul(s.frame.normal, if fim { 1. } else { -1. }), ponta: (s.feature, s.index, fim), avisos, total: linhas.iter().map(|l| geo3d::dist(l.a, l.b)).sum(), parede: face })
         })();
         match feito {
             Ok(c) => contas.entry(gi).or_default().push(c),
             Err(e) => drop(por_que.insert(gi, e)),
         }
     }
+
+    let t = marcar("esforcos_por_grupo", t);
 
     // 5. uma linha por (cordão, par de peças)
     let mut saida = vec![];
@@ -693,6 +871,7 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
             conta: String::new(),
             avisos: vec![],
             linhas: idx.iter().map(|i| [trechos[*i].linha.a, trechos[*i].linha.b]).collect(),
+            parede: None,
         };
         // ângulo entre as pernas e a garganta que ele deixa
         let abertura = idx.iter().map(|i| geo3d::dot(trechos[*i].ua, trechos[*i].ub).clamp(-1., 1.).acos().to_degrees());
@@ -728,11 +907,21 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         }
         let gs: BTreeSet<usize> = idx.iter().filter_map(|i| do_grupo.get(i)).flatten().copied().collect();
         let sem = if a.is_none() || b.is_none() {
-            Some("um lado do cordão cai fora das peças: a chapa ou a cantoneira passa da borda da outra peça, ou a folga é grande".to_string())
+            // peça atrás das duas pernas: as faces estão rentes e a aresta não tem canto para filete
+            let rente = dono(soma(soma(meio, t.ua, -0.5), t.ub, -0.5)).is_some_and(|x| Some(x) != a && Some(x) != b);
+            Some(if rente {
+                "as faces das peças estão rentes nesta aresta: não há canto para filete, é solda de topo ou em chanfro, não verificada".to_string()
+            } else {
+                format!("um lado do cordão cai fora das peças em ({:.0}; {:.0}; {:.0}): a chapa ou a cantoneira passa da borda da outra peça, as faces são rentes ou a folga é grande", meio[0], meio[1], meio[2])
+            })
         } else if a == b {
             Some("o cordão une uma peça a ela mesma".to_string())
         } else if amin < 59.5 || amax > 135.5 {
-            Some(format!("ângulo de {:.0}° entre as peças, fora da faixa de 60° a 135° do filete", if amin < 59.5 { amin } else { amax }))
+            Some(if amin < 59.5 {
+                format!("ângulo de {amin:.0}° entre as peças, abaixo dos 60° do filete comum: a garganta em ângulo agudo pede a redução da raiz da norma de soldagem, que o programa não tem")
+            } else {
+                format!("ângulo de {amax:.0}° entre as peças, acima dos 135° em que o cordão ainda é filete")
+            })
         } else if let (Err(e), true) = (&analise, true) {
             Some(e.clone())
         } else {
@@ -754,6 +943,12 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 erros.push(e.clone());
             }
             for ct in contas.get(gi).into_iter().flatten() {
+                // a parede que mais trabalha, ou a que ficou por verificar
+                if let Some(p) = &ct.parede {
+                    if s.parede.as_ref().is_none_or(|x| p.aproveitamento.unwrap_or(0.) > x.aproveitamento.unwrap_or(0.)) {
+                        s.parede = Some(p.clone());
+                    }
+                }
                 let (mut q, mut onde, mut perna) = (-1., [0.; 3], c.perna);
                 for i in &idx {
                     let l = trechos[*i].linha;
@@ -798,6 +993,12 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 s.estado = Estado::Reprovada;
             }
         }
+        if s.aproveitamento.is_some() && s.parede.as_ref().is_some_and(Parede::reprovada) {
+            s.estado = Estado::Reprovada;
+        }
+        if let Some(f) = s.parede.as_ref().and_then(|p| p.falta.clone()) {
+            s.avisos.push(format!("parede do tubo NÃO VERIFICADA: {f}"));
+        }
         if s.aproveitamento.is_none() {
             s.estado = Estado::NaoVerificada(erros.first().cloned().unwrap_or_else(|| "sem caminho de carga claro até uma ponta de barra".into()));
         } else {
@@ -815,14 +1016,12 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         .filter(|id| !cordoes.iter().any(|c| c.feature == *id))
         .collect();
     if !faltam.is_empty() {
-        let st = crate::recompute(doc).status;
         for id in faltam {
             let ligacao = matches!(doc.feature(id).map(|f| &f.kind), Some(FeatureKind::StructLigacao(_)));
-            let msg = match st.get(&id) {
-                Some(crate::Status::Error(m)) => m.clone(),
+            let msg = match avisos_dos_comandos.iter().find(|x| x.0 == id) {
+                Some(x) => x.1.clone(),
                 // ligação só parafusada não tem cordão para verificar
-                _ if ligacao => continue,
-                Some(x) => x.message().unwrap_or("o comando não gerou cordão").to_string(),
+                None if ligacao => continue,
                 None => "o comando não gerou cordão".into(),
             };
             saida.push(SoldaVerificada {
@@ -849,11 +1048,13 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 conta: String::new(),
                 avisos: vec![],
                 linhas: vec![],
+                parede: None,
             });
         }
     }
     let ordem: BTreeMap<Id, usize> = doc.features.iter().enumerate().map(|(i, f)| (f.id, i)).collect();
     saida.sort_by_key(|s| ordem.get(&s.feature).copied().unwrap_or(usize::MAX));
+    marcar("conta_por_cordao", t);
     saida
 }
 
@@ -903,6 +1104,11 @@ pub fn memorial(v: &[SoldaVerificada], op: &Opcoes) -> String {
         match &s.estado {
             Estado::NaoVerificada(m) => t += &format!("  motivo: {m}\n"),
             _ => t += &format!("  {}\n  perna necessária: {:.1} mm\n", s.conta, s.perna_necessaria.unwrap_or(0.)),
+        }
+        if let Some(p) = &s.parede {
+            if let Some(u) = p.aproveitamento {
+                t += &format!("  parede do tubo: {:.1} % ({}){}\n  {}\n", 100. * u, p.manda, if p.reprovada() { " REPROVADA" } else { "" }, p.conta);
+            }
         }
         s.avisos.iter().for_each(|x| t += &format!("  aviso: {x}\n"));
     }

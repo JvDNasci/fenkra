@@ -193,6 +193,11 @@ fn posto(s: &Shape, p: V3, n: V3) -> Result<(Shape, Frame), String> {
     Ok((girado.transformed(Xform::Translate(p)).map_err(k)?, Frame { origin: p, x, normal: n }))
 }
 
+/// O plano de uma ligação, para quem confere com os esforços do pórtico (B631).
+pub(crate) fn plano_de(doc: &Document, l: &Ligacao) -> Result<Plano, String> {
+    contexto(doc)?.plano_da_ligacao(l)
+}
+
 impl Ctx<'_> {
     pub(super) fn ponta_da_ligacao(&self, r: PontaRef) -> Result<Ponta, String> {
         let f = self.doc.feature(r.membro).ok_or("o membro da ligação não existe mais: escolha outro")?;

@@ -589,7 +589,7 @@ impl Sessao {
     pub(super) fn interferencias(&mut self, args: &Value) -> Result<Value, ErroApi> {
         let doc = self.calcular()?.doc.clone();
         let tolerancia = args["tolerancia"].as_f64().unwrap_or(5.);
-        let solidos = solidos_aparados(&doc);
+        let solidos = solidos_aparados(&doc, &self.cache);
         let previstos = contatos_previstos(&doc, &solidos);
         let mut pares = vec![];
         for (i, a) in solidos.iter().enumerate() {
@@ -1327,8 +1327,18 @@ struct Aparado {
     max: V3,
 }
 
+/// Algum corte ou furo posterior ao comando `id` chega na caixa? Sem a ferramenta guardada, responde
+/// que sim.
+fn corte_alcanca(doc: &Document, cache: &fenkra_solidos::Cache, id: Id, min: V3, max: V3) -> bool {
+    let Some(k) = doc.features.iter().position(|f| f.id == id) else { return false };
+    doc.features[k + 1..]
+        .iter()
+        .filter(|f| !f.suppressed && (matches!(&f.kind, FeatureKind::Extrude(e) if e.op == fenkra_core::BoolOp::Cut) || matches!(f.kind, FeatureKind::Hole(_))))
+        .any(|f| cache.caixa_da_ferramenta(f.id).is_none_or(|(a, b)| (0..3).all(|i| a[i] <= max[i] + 0.1 && b[i] >= min[i] - 0.1)))
+}
+
 /// Um sólido por trecho, placa, cordão e fixador, no mundo, com a caixa envolvente.
-fn solidos_aparados(doc: &Document) -> Vec<Aparado> {
+fn solidos_aparados(doc: &Document, cache: &fenkra_solidos::Cache) -> Vec<Aparado> {
     // os sólidos por trecho vêm sem os cortes feitos depois: cada comando cortado é refeito sozinho
     // (só ele e os cortes) e o trecho fica com a parte que sobra nele
     let mut cortados: HashMap<Id, Option<fenkra_kernel::Shape>> = HashMap::new();
@@ -1336,8 +1346,12 @@ fn solidos_aparados(doc: &Document) -> Vec<Aparado> {
         .iter()
         .filter_map(|m| {
             let mut forma = no_mundo(&m.shape, &m.frame)?;
-            if let Some(c) = cortados.entry(m.feature).or_insert_with(|| so_com_os_cortes(doc, m.feature)) {
-                forma = forma.boolean(c, fenkra_kernel::Bool::Common).ok()?;
+            let (a, b) = forma.bbox()?;
+            // refazer o comando com os cortes é caro: só para o trecho que um corte alcança
+            if corte_alcanca(doc, cache, m.feature, a, b) {
+                if let Some(c) = cortados.entry(m.feature).or_insert_with(|| so_com_os_cortes(doc, m.feature)) {
+                    forma = forma.boolean(c, fenkra_kernel::Bool::Common).ok()?;
+                }
             }
             let (min, max) = forma.bbox()?;
             Some(Aparado { feature: m.feature, trecho: m.index, kind: m.kind, forma, min, max })
@@ -1386,7 +1400,7 @@ fn contato_previsto(solidos: &[Aparado], previstos: &[std::collections::HashSet<
 }
 
 /// Onde está cada trecho: serve para conferir que toda barra prevista existe e toca o que deve.
-pub(super) fn caixas_dos_membros(doc: &Document) -> Vec<Value> {
+pub(super) fn caixas_dos_membros(doc: &Document, cache: &fenkra_solidos::Cache) -> Vec<Value> {
     let barras: std::collections::HashSet<Id> = doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::StructMember(_))).map(|f| f.id).collect();
-    solidos_aparados(doc).into_iter().filter(|s| barras.contains(&s.feature)).map(|s| json!({ "nome": doc.name_of(s.feature), "min": s.min.map(r6), "max": s.max.map(r6) })).collect()
+    solidos_aparados(doc, cache).into_iter().filter(|s| barras.contains(&s.feature)).map(|s| json!({ "nome": doc.name_of(s.feature), "min": s.min.map(r6), "max": s.max.map(r6) })).collect()
 }
