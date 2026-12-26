@@ -43,6 +43,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Clique um arco, uma aresta ou dois vértices", "Click an arc, an edge or two vertices"),
     ("Tab troca o tipo da cota", "Tab switches the dimension type"),
     ("Chamada do furo", "Hole callout"),
+    ("Representar roscas", "Show threads"),
     ("Passe o cursor sobre uma vista", "Move the cursor over a view"),
     ("Sem aresta ou vértice aqui", "No edge or vertex here"),
     ("A vista não tem projeção válida", "The view has no valid projection"),

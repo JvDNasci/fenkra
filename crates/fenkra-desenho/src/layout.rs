@@ -383,6 +383,16 @@ fn rotulo_de_linha(o: &mut Out, v: &View, p: &Proj, q: V2, texto: &str, s: f64) 
     o.text(v2add(pe, v2mul(n, afasta)), texto.to_string(), s, u[1].atan2(u[0]).to_degrees(), Align::Center);
 }
 
+/// Rosca dos furos por cima das arestas da vista.
+fn roscas_into(o: &mut Out, v: &View, p: &Proj, m: &mut Models) {
+    o.reset(Some(v.id));
+    o.color = v.color;
+    for (pl, tracejada) in crate::roscas::linhas(m, v, p) {
+        o.line(pl, if tracejada { Style::Hidden } else { Style::Thin });
+    }
+    o.color = None;
+}
+
 /// Primitivas de uma vista (linhas, sombreado, hachura, rótulo e marcas de corte/detalhe).
 fn view_into(o: &mut Out, d: &Drawing, v: &View, p: &Proj, th: f64, ap: Option<&[crate::camadas::Aparencia]>) {
     o.reset(Some(v.id));
@@ -617,6 +627,7 @@ pub fn view_items(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
     let mut o = Out::default();
     let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
     view_into(&mut o, d, v, &p, d.text_height, ap.as_deref());
+    roscas_into(&mut o, v, &p, m);
     crate::camadas_desenho::aplicar(d, &mut o.items);
     // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
     d.conjunto_linhas.aplicar(&mut o.items);
@@ -865,6 +876,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
         let p = m.proj(d, v.id);
         let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
         view_into(&mut o, d, v, &p, th, ap.as_deref());
+        roscas_into(&mut o, v, &p, m);
     }
     // cotas
     for dm in &d.dims {

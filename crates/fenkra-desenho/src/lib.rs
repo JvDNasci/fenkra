@@ -21,6 +21,7 @@ pub mod corte;
 pub mod cotas;
 pub mod detalhar;
 pub mod pontos;
+pub mod roscas;
 pub mod geometria;
 mod visivel;
 
@@ -429,6 +430,9 @@ pub struct View {
     /// vista auxiliar: de que aresta veio (B614)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aux: Option<vistas::Auxiliar>,
+    /// representa a rosca dos furos; vista já gravada continua sem
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roscas: bool,
 }
 
 /// Padrão da hachura da face cortada.
@@ -1066,7 +1070,7 @@ impl Drawing {
             ViewKind::Schematic(_) => "Esquema cinemático".into(),
             ViewKind::Camera { .. } => "Vista da câmera".into(),
         };
-        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default(), quebras: vec![], locais: vec![], aux: None });
+        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default(), quebras: vec![], locais: vec![], aux: None, roscas: true });
         id
     }
 

@@ -1834,6 +1834,7 @@ fn ctx_menu(ui: &mut egui::Ui, st: &mut DwgState, id: Option<Id>) {
         }
         ui.separator();
         crate::editor::check(ui, &mut v.hidden_lines, "Linhas ocultas (tracejadas)");
+        crate::editor::check(ui, &mut v.roscas, "Representar roscas");
         crate::editor::check(ui, &mut v.tangent_edges, "Arestas tangentes");
         crate::editor::check(ui, &mut v.label, "Mostrar rótulo e escala");
         ui.menu_button(tr("Estilo de renderização"), |ui| {
@@ -2168,6 +2169,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             });
             scale_combo(ui, &mut v.scale, ("escala_vista", id.0));
             crate::editor::check(ui, &mut v.hidden_lines, "Linhas ocultas (tracejadas)");
+            crate::editor::check(ui, &mut v.roscas, "Representar roscas");
             crate::editor::check(ui, &mut v.tangent_edges, "Arestas tangentes");
             crate::editor::check(ui, &mut v.label, "Mostrar rótulo e escala");
             centros_ui::visibilidade_da_vista(ui, &mut st.d.centros_ocultos, &st.d.centers, id);

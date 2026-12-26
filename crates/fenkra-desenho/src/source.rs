@@ -36,6 +36,8 @@ pub struct Loaded {
     pub error: Option<String>,
     /// pontos por objeto das cotas (B614), calculados no primeiro uso
     pub(crate) pontos: std::sync::OnceLock<std::sync::Arc<crate::pontos::Indice>>,
+    /// furos roscados da peça, calculados no primeiro uso
+    pub(crate) roscas: std::sync::OnceLock<std::sync::Arc<Vec<crate::roscas::Rosca>>>,
 }
 
 /// Eixos de uma vista: direção para o observador e eixos x/y da folha (no mundo).
@@ -272,8 +274,8 @@ impl Models {
         }
         let nomes = self.fundo.as_ref().and_then(|f| f.extras.get(fonte)).map(|e| e.1.clone()).unwrap_or_default();
         match std::fs::read_to_string(full).map_err(|e| e.to_string()).and_then(|t| Assembly::from_json(&t)) {
-            Ok(a) => Loaded { model: Model::Asm(Box::new(a)), shape: None, pieces: vec![], piece_names: nomes, linhas: vec![], pontos: Default::default(), files, error: None },
-            Err(e) => Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), files, error: Some(format!("{}: {e}", full.display())) },
+            Ok(a) => Loaded { model: Model::Asm(Box::new(a)), shape: None, pieces: vec![], piece_names: nomes, linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error: None },
+            Err(e) => Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error: Some(format!("{}: {e}", full.display())) },
         }
     }
 
@@ -289,7 +291,7 @@ impl Models {
 
     fn read(&mut self, full: &Path, state: &str, hidden: &[u64]) -> Loaded {
         let mut files = vec![(full.to_path_buf(), stamp(full))];
-        let fail = |files, e: String| Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), files, error: Some(e) };
+        let fail = |files, e: String| Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error: Some(e) };
         let txt = match std::fs::read_to_string(full) {
             Ok(t) => t,
             Err(e) => return fail(files, format!("{}: {e}", full.display())),
@@ -310,7 +312,7 @@ impl Models {
                         fenkra_solidos::final_shape(&so)
                     };
                     let error = shape.is_none().then(|| "a peça não tem corpo visível".to_string());
-                    Loaded { model: Model::Part(Box::new(doc)), shape, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), files, error }
+                    Loaded { model: Model::Part(Box::new(doc)), shape, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error }
                 }
                 Err(e) => fail(files, e.to_string()),
             };
@@ -375,7 +377,7 @@ impl Models {
         }
         let shape = (!all.is_null()).then_some(all);
         let error = shape.is_none().then(|| "a montagem não tem peças visíveis".to_string());
-        Loaded { model: Model::Asm(Box::new(a)), shape, pieces, piece_names, linhas, pontos: Default::default(), files, error }
+        Loaded { model: Model::Asm(Box::new(a)), shape, pieces, piece_names, linhas, pontos: Default::default(), roscas: Default::default(), files, error }
     }
 
     /// Projeção da vista (calcula só quando a vista, a mãe ou o arquivo mudam).
