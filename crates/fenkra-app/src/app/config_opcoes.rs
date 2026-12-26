@@ -502,7 +502,17 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
             ui.horizontal_wrapped(|ui| {
                 for p in Pre::TODAS {
                     if ui.selectable_label(Pre::de(s) == Some(p), tr(p.nome())).clicked() {
+                        crate::predefinicao3d::lembrar(s);
                         p.aplicar(s);
+                    }
+                }
+                if ui.button(tr("Automático")).on_hover_text(tr("Escolhe pelo tipo da placa de vídeo: dedicada, integrada ou por software.")).clicked() {
+                    crate::predefinicao3d::lembrar(s);
+                    Pre::pela_placa(s, crate::perfil::placa());
+                }
+                if let Some(antes) = crate::predefinicao3d::comparando(s) {
+                    if ui.selectable_label(antes, tr(if antes { "Ver depois" } else { "Ver antes" })).on_hover_text(tr("Troca entre o 3D de antes da última escolha e o de agora, para comparar.")).clicked() {
+                        crate::predefinicao3d::trocar(s);
                     }
                 }
             });

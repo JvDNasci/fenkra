@@ -1666,6 +1666,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// não viu a sugestão, guarda os motivos para o diálogo. Nunca liga nada sozinho.
     pub fn avaliar_perfil(&mut self, h: &crate::perfil::Hardware) {
         self.settings.efeitos_do_adaptador(h);
+        self.settings.nivel_da_placa(crate::perfil::placa());
         if self.settings.sugestao_leve_vista || self.settings.modo_leve {
             return;
         }

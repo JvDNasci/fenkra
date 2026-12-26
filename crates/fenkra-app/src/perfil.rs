@@ -70,6 +70,12 @@ pub fn motivos(h: &Hardware) -> Vec<Motivo> {
 }
 
 static MEDIDO: OnceLock<Hardware> = OnceLock::new();
+static PLACA: OnceLock<wgpu::DeviceType> = OnceLock::new();
+
+/// Tipo da placa de vídeo em uso, depois da partida.
+pub fn placa() -> Option<wgpu::DeviceType> {
+    PLACA.get().copied()
+}
 
 pub fn medido() -> Option<Hardware> {
     MEDIDO.get().copied()
@@ -82,6 +88,7 @@ pub fn detectar(rs: &egui_wgpu::RenderState) -> Hardware {
     let h = Hardware { software: i.device_type == wgpu::DeviceType::Cpu, opengl: i.backend == wgpu::Backend::Gl, ram_gb: memoria_fisica_gb(), logicos: std::thread::available_parallelism().map_or(0, |n| n.get()) };
     crate::partida::registrar("perfil", &format!("software {} | opengl {} | memória {:?} GB | lógicos {}", h.software, h.opengl, h.ram_gb, h.logicos));
     let _ = MEDIDO.set(h);
+    let _ = PLACA.set(i.device_type);
     h
 }
 
@@ -163,6 +170,20 @@ impl Settings {
         }
     }
 
+    /// B609: enquanto a pessoa não mexe nos efeitos, o nível segue a placa: Alto na dedicada e
+    /// Equilibrado nas outras. O adaptador de software fica com [`Self::efeitos_do_adaptador`].
+    pub fn nivel_da_placa(&mut self, placa: Option<wgpu::DeviceType>) {
+        use crate::render_efeitos::Nivel;
+        if self.modo_leve || self.graficos.efeitos.escolhidos {
+            return;
+        }
+        match placa {
+            Some(wgpu::DeviceType::DiscreteGpu) => self.graficos.efeitos.nivel = Nivel::Alto,
+            Some(wgpu::DeviceType::Cpu) | None => {}
+            Some(_) => self.graficos.efeitos.nivel = Nivel::Equilibrado,
+        }
+    }
+
     /// Teto de fios do malhador pedido pelas configurações (`None`: padrão do kernel).
     pub fn fios_malhador(&self) -> Option<usize> {
         self.modo_leve.then_some(FIOS_LEVE)
@@ -199,6 +220,25 @@ mod testes {
         u.graficos.efeitos.escolhidos = true;
         u.efeitos_do_adaptador(&Hardware { software: true, ..forte() });
         assert!(u.graficos.efeitos.sombra);
+    }
+
+    #[test]
+    fn nivel_segue_a_placa_ate_a_pessoa_escolher() {
+        use crate::render_efeitos::{Efeitos, Nivel};
+        use wgpu::DeviceType::*;
+        let mut s = Settings::default();
+        s.nivel_da_placa(Some(DiscreteGpu));
+        assert_eq!(s.graficos.efeitos.nivel, Nivel::Alto);
+        // a mesma configuração numa máquina mais fraca volta ao equilibrado
+        s.nivel_da_placa(Some(IntegratedGpu));
+        assert_eq!(s.graficos.efeitos.nivel, Nivel::Equilibrado);
+        s.graficos.efeitos.escolhidos = true;
+        s.nivel_da_placa(Some(DiscreteGpu));
+        assert_eq!(s.graficos.efeitos.nivel, Nivel::Equilibrado);
+        let mut t = Settings::default();
+        t.efeitos_do_adaptador(&Hardware { software: true, ..forte() });
+        t.nivel_da_placa(Some(Cpu));
+        assert_eq!(t.graficos.efeitos, Efeitos::DESLIGADOS);
     }
 
     #[test]
