@@ -296,21 +296,6 @@ fn botao_de(ui: &mut egui::Ui, ligado: bool, rotulo: Option<&str>) -> bool {
     clicou
 }
 
-/// Os botões de inverter de um comando de `features`, pelo mesmo caminho da seta do 3D (`alternar_feature`):
-/// para comandos com mais de um lado ou com o sentido no sinal de um valor.
-pub fn botoes_feature(ui: &mut egui::Ui, k: &mut FeatureKind) -> bool {
-    let cs = controles(Alvo::Feature(k));
-    let mut mudou = false;
-    for c in &cs {
-        let ligado = estado(Alvo::Feature(k), c.campo);
-        if botao_de(ui, ligado, (cs.len() > 1).then_some(c.rotulo)) {
-            alternar_feature(k, c.campo);
-            mudou = true;
-        }
-    }
-    mudou
-}
-
 /// O botão padrão com o nome do lado na frente, para comando com mais de um inversor.
 pub fn botao_com_rotulo(ui: &mut egui::Ui, rotulo: &str, flip: &mut bool) -> bool {
     let clicou = botao_de(ui, *flip, Some(rotulo));
