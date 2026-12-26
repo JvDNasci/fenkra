@@ -810,7 +810,6 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
         app.toast(m, e);
     }
     let cur_src = current_source(app);
-    let dark = root.ctx().global_style().visuals.dark_mode;
     egui::CentralPanel::no_frame().show(root, |ui| {
         let rect = ui.max_rect();
         let resp = ui.allocate_rect(rect, egui::Sense::click_and_drag());
@@ -1117,7 +1116,11 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
             }
         } else if let Some(tool) = st.tool {
             let blocked = block_reason(st);
-            painter.text(rect.center_top() + Vec2::new(0., 10.), egui::Align2::CENTER_TOP, format!("{}   (Esc {})", tr(blocked.unwrap_or_else(|| corte_ui::dica(st).or_else(|| vistas_ui::dica(st)).unwrap_or_else(|| if tool == c::CENTER { centros_ui::dica(st) } else { hint(tool, st.clicks.len()) }))), tr("cancela")), egui::FontId::proportional(14.), if dark { Color32::from_rgb(255, 210, 120) } else { Color32::from_rgb(120, 60, 0) });
+            let passo = tr(blocked.unwrap_or_else(|| corte_ui::dica(st).or_else(|| vistas_ui::dica(st)).unwrap_or_else(|| if tool == c::CENTER { centros_ui::dica(st) } else { hint(tool, st.clicks.len()) })));
+            let nome = crate::toolbar::nome_do_desenho(tool).map(|n| format!("{}: ", tr(n))).unwrap_or_default();
+            let cor = if blocked.is_some() { crate::theme::st_warn() } else { crate::theme::accent(ui.visuals()) };
+            crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, format!("{nome}{passo} · Esc {}", tr("cancela")), Some(cor));
+            crate::faixa_instrucao::mostrar(ui, rect);
             let dim_tool = (c::DIM_H..=c::DIM_ANG).contains(&tool);
             // marcador do snap sob o mouse
             if let Some(m) = mouse_mm {
@@ -2669,8 +2672,9 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             ("Revisão", &mut t.revision),
             ("Observações", &mut t.notes),
         ] {
-            ui.label(tr(l));
-            ui.text_edit_singleline(v);
+            ui.add(egui::Label::new(tr(l)).extend());
+            let largura = (crate::ui_ext::sobra(ui) - 4.).max(80.);
+            ui.add(egui::TextEdit::singleline(v).desired_width(largura));
             ui.end_row();
         }
         ui.label(tr("Massa específica"));

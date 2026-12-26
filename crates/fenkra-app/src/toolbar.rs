@@ -817,6 +817,16 @@ pub struct ToolState {
     pub pincel: crate::pincel_aparencia::Modo,
     /// B554: o comando ou a ferramenta de sketch preso por duplo clique
     pub preso: Option<crate::preso::Alvo>,
+    /// B608: o comando aberto agora (o botão dele fica aceso)
+    pub comando: Option<Cmd>,
+}
+
+/// Nome por extenso da ferramenta de desenho `i` (título do painel e instrução na folha).
+pub fn nome_do_desenho(i: u8) -> Option<&'static str> {
+    Group::ALL.into_iter().flat_map(entries).flat_map(|e| match e {
+        Entry::One(x) => vec![x],
+        Entry::Family(_, v) => v,
+    }).find(|x| x.act == Act::Cmd(Cmd::Dwg(i))).map(|x| x.brief)
 }
 
 fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
@@ -847,6 +857,7 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),
         Act::Cmd(Cmd::SmUnfold) => st.chapa_plana,
+        Act::Cmd(c) => st.comando == Some(c),
         _ => false,
     }
 }

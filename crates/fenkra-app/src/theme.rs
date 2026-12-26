@@ -502,10 +502,10 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     }
 }
 
-/// Cor do texto auxiliar: o texto puxado para o fundo do painel até onde ainda lê com 4,5:1 sobre
+/// Cor do texto auxiliar: o texto puxado para o fundo do painel até onde ainda lê com 5,5:1 sobre
 /// painel, janela e campo.
 pub fn texto_fraco(d: &ThemeDef) -> [u8; 3] {
-    let le = |c: [u8; 3]| [d.panel, d.window, d.field].iter().all(|&f| crate::acessibilidade::contraste(c, f) >= 4.5);
+    let le = |c: [u8; 3]| [d.panel, d.window, d.field].iter().all(|&f| crate::acessibilidade::contraste(c, f) >= 5.5);
     (0..=6).rev().map(|i| mixa(d.text, d.panel, i as f32 / 20.0)).find(|&c| le(c)).unwrap_or(d.text)
 }
 

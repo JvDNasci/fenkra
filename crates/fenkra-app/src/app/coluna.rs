@@ -144,7 +144,10 @@ impl App {
             let nome = self.open.doc.name_of(s.id);
             match self.open.doc.feature(s.id) {
                 Some(f) => format!("{} · {nome}", tr(crate::arvore_nomes::tipo_legivel(f.kind.type_name()))),
-                None => nome,
+                None => match self.open.doc.reference(s.id).and_then(|r| crate::geo_ui::GeoKind::of(&r.kind)) {
+                    Some(k) => format!("{} · {nome}", tr(k.info().1)),
+                    None => nome,
+                },
             }
         } else if let Some(p) = self.asm.as_ref().and_then(|s| s.cmd.as_ref()).filter(|_| self.in_asm()) {
             tr(p.c.tipo.label()).to_string()
@@ -155,6 +158,8 @@ impl App {
         } else if let Some(i) = self.pmi_pending.filter(|_| !self.in_asm()) {
             // B448: anotação pendente: o painel é do comando, não da seleção anterior
             tr(crate::pmi_ui::kind_of(i).label()).to_string()
+        } else if let Some(n) = self.dwg.as_ref().filter(|_| self.settings.bench == crate::settings::Bench::Desenho).and_then(|d| d.tool).and_then(crate::toolbar::nome_do_desenho) {
+            tr(n).to_string()
         } else if self.sel == Sel::Part {
             tr("Propriedades da peça").to_string()
         } else {

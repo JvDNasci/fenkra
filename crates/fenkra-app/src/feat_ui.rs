@@ -1610,7 +1610,7 @@ fn loft_secoes(ui: &mut egui::Ui, doc: &Document, idx: usize, secoes: &mut Vec<I
 fn ancora(doc: &Document, me: Id, campo: &str, p: [f64; 3]) -> String {
     match doc.feature(me) {
         Some(f) => crate::ref_nome::campo_ancora(doc, f, campo, p),
-        None => tr("Ponto sem nome (espera o cálculo)").to_string(),
+        None => tr("Ponto do modelo").to_string(),
     }
 }
 

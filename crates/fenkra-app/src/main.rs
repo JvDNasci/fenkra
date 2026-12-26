@@ -415,6 +415,7 @@ mod textos_paineis;
 mod textos_layout;
 mod textos_barras;
 mod textos_subelementos;
+mod textos_selecao;
 mod caixa_sub;
 #[cfg(test)]
 mod subelementos_testes;

@@ -107,6 +107,34 @@ pub struct Soma {
     pub tirados: usize,
 }
 
+/// B608: o campo vazio diz com o que clicar, pelo tipo que ele espera.
+pub fn convite(e: crate::entradas::Espera) -> &'static str {
+    use crate::entradas::Espera as E;
+    match e {
+        E::Perfil => "aguardando: clique num esboço ou numa curva",
+        E::Eixo => "aguardando: clique numa linha, aresta reta ou eixo",
+        E::Face => "aguardando: clique numa face",
+        E::Aresta => "aguardando: clique numa aresta",
+        E::Corpo => "aguardando: clique num corpo",
+        E::Plano => "aguardando: clique num plano ou face plana",
+        E::Ponto => "aguardando: clique num ponto ou vértice",
+        E::Curva => "aguardando: clique numa curva ou aresta",
+        E::Superficie => "aguardando: clique numa superfície ou face",
+    }
+}
+
+/// B608: itens com o mesmo nome ganham número, para a pessoa saber qual é qual.
+pub fn desambiguar(nomes: &mut [String]) {
+    let originais = nomes.to_vec();
+    for (i, n) in nomes.iter_mut().enumerate() {
+        let iguais = originais.iter().filter(|x| **x == originais[i]).count();
+        if iguais > 1 && !n.is_empty() {
+            let ordem = originais[..=i].iter().filter(|x| **x == originais[i]).count();
+            *n = format!("{n} ({ordem})");
+        }
+    }
+}
+
 /// O clique entra no campo. Item que já está sai (como sempre); item novo passa pelo descritor: o
 /// tipo, a quantidade que ainda cabe e o validador. Recusado não entra, e o motivo volta em
 /// `Soma::recusa`. `cand` descreve cada item para o validador (sem ele, só o máximo é conferido).
@@ -433,5 +461,26 @@ mod tests {
         m.ajustar(3);
         assert_eq!(m.marcados, vec![1]);
         assert_eq!(m.ancora, Some(1));
+    }
+}
+
+#[cfg(test)]
+mod testes_do_campo {
+    use super::*;
+    use crate::entradas::Espera;
+
+    #[test]
+    fn o_campo_vazio_diz_com_o_que_clicar() {
+        for e in [Espera::Perfil, Espera::Eixo, Espera::Face, Espera::Aresta, Espera::Corpo, Espera::Plano, Espera::Ponto, Espera::Curva, Espera::Superficie] {
+            assert!(convite(e).starts_with("aguardando: clique"), "{}", convite(e));
+        }
+        assert!(convite(Espera::Eixo).contains("linha"));
+    }
+
+    #[test]
+    fn nomes_repetidos_ganham_numero() {
+        let mut n: Vec<String> = ["Aresta 1", "Face 2", "Aresta 1"].iter().map(|x| x.to_string()).collect();
+        desambiguar(&mut n);
+        assert_eq!(n, ["Aresta 1 (1)", "Face 2", "Aresta 1 (2)"]);
     }
 }
