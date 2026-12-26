@@ -12,6 +12,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Teto da miniatura: ela é reordenada e desenhada na CPU a cada quadro em que gira.
 pub(crate) const TRIANGULOS_DA_PREVIA: usize = 60_000;
+/// Teto do arquivo de entrada. O arquivo inteiro vai para a memória, e a malha dele ocupa algumas vezes
+/// o tamanho em disco: acima disto o computador para antes de a leitura acabar.
+const MAIOR_ARQUIVO: u64 = 2 << 30;
 /// Limites do aviso de unidade: maior medida da peça, em mm.
 const MAIOR_PLAUSIVEL: f64 = 10_000.;
 const MENOR_PLAUSIVEL: f64 = 0.1;
@@ -27,6 +30,19 @@ pub struct Previa {
     pub arestas: Vec<[[f32; 3]; 2]>,
     /// faltou espaço: algumas peças ficaram fora da miniatura
     pub incompleta: bool,
+}
+
+/// Conteúdo do arquivo, com o tamanho conferido antes de reservar memória.
+pub(crate) fn ler_arquivo(caminho: &Path) -> Result<Vec<u8>, ErroConv> {
+    let ruim = |e: std::io::Error| ErroConv::Leitura(format!("não foi possível ler '{}': {e}", caminho.display()));
+    let dados = std::fs::metadata(caminho).map_err(ruim)?;
+    if dados.is_file() && dados.len() == 0 {
+        return Err(ErroConv::Leitura(format!("o arquivo '{}' está vazio", caminho.display())));
+    }
+    if dados.len() > MAIOR_ARQUIVO {
+        return Err(ErroConv::Leitura(format!("o arquivo '{}' tem {} MB e o limite é {} MB: divida o conteúdo ou exporte com menos detalhe", caminho.display(), dados.len() >> 20, MAIOR_ARQUIVO >> 20)));
+    }
+    std::fs::read(caminho).map_err(ruim)
 }
 
 /// Resultado de ler um arquivo, pronto para a pessoa confirmar.
@@ -285,7 +301,7 @@ impl Registro {
     /// Lê um arquivo e devolve o documento com selo, relatório e miniatura.
     pub fn importar(&self, caminho: &Path, o: &OpcoesImportar) -> Result<Importado, ErroConv> {
         let texto = texto_do_caminho(caminho)?;
-        let bytes = std::fs::read(caminho).map_err(|e| ErroConv::Leitura(format!("não foi possível ler '{texto}': {e}")))?;
+        let bytes = ler_arquivo(caminho)?;
         let (formato, extensao_diverge) = detectar(caminho, &bytes)?;
         if formato == Formato::Arvore {
             return crate::arvore::importar(caminho, &bytes, extensao_diverge);
@@ -301,6 +317,10 @@ impl Registro {
         if formato == Formato::Svg {
             let d = crate::plano::ler_svg(&bytes)?;
             return crate::dxf::importar_desenho(caminho, &bytes, d, Formato::Svg, o, extensao_diverge);
+        }
+        if formato == Formato::Plt {
+            let d = crate::plano::ler_plt(&bytes)?;
+            return crate::dxf::importar_desenho(caminho, &bytes, d, Formato::Plt, o, extensao_diverge);
         }
         if crate::malha::corpo::vai_como_corpo(formato, caminho, o)? {
             return crate::malha::corpo::importar(formato, caminho, &bytes, texto, o, extensao_diverge);
@@ -408,7 +428,7 @@ impl Registro {
     /// Lê e grava noutro formato. Só passa por documento quem precisa dele: a peça do Fenkra, a árvore e
     /// o desenho. Malha para malha nem sobe ao B-rep.
     pub fn converter(&self, origem: &Path, destino: &Path, o: &OpcoesImportar, saida: &crate::OpcoesExportar) -> Result<(), ErroConv> {
-        let bytes = std::fs::read(origem).map_err(|e| ErroConv::Leitura(format!("não foi possível ler '{}': {e}", origem.display())))?;
+        let bytes = ler_arquivo(origem)?;
         let extensao = origem.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let texto = || String::from_utf8_lossy(&bytes).to_string();
         match extensao.as_str() {

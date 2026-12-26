@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 const VERMELHO: [f32; 4] = [0.8, 0.2, 0.2, 1.];
 const AZUL: [f32; 4] = [0.2, 0.2, 0.8, 1.];
 /// Formatos que leem e gravam.
-const IDA_E_VOLTA: [Formato; 10] = [Formato::Stl, Formato::Obj, Formato::Ply, Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada];
+const IDA_E_VOLTA: [Formato; 14] = [Formato::Stl, Formato::Obj, Formato::Ply, Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada, Formato::Usda, Formato::Usdz, Formato::Off, Formato::Tresds];
 /// Formatos com árvore e instâncias.
-const COM_ARVORE: [Formato; 7] = [Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada];
+const COM_ARVORE: [Formato; 9] = [Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada, Formato::Usda, Formato::Usdz];
 
 fn pasta(teste: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!("Fenkra malha açaí {} {teste}", std::process::id()));
@@ -164,7 +164,7 @@ fn unidade_declarada_mantem_a_medida_e_a_nao_declarada_avisa() {
     }
     let dir = pasta("unidade");
     let polegada = OpcoesExportar { unidade: UnidadeSaida::Polegada, ..Default::default() };
-    for f in [Formato::Tmf, Formato::Amf, Formato::Collada] {
+    for f in [Formato::Tmf, Formato::Amf, Formato::Collada, Formato::Usda, Formato::Usdz] {
         let i = gravar_e_ler(&montagem(), f, &dir, polegada, uma_peca());
         medida_igual(&i, [100., 60., 50.], 1e-3, f.nome());
     }
@@ -306,8 +306,23 @@ fn usd_e_usdz_gravam_e_o_pacote_tem_a_cena_alinhada() {
     let p = z.windows(5).position(|w| w == b"#usda").unwrap();
     assert_eq!(p % 64, 0);
     assert_eq!(fenkra_conversor::detectar(&usdz, &z).unwrap().0, Formato::Usdz);
+    // a versão binária é reconhecida e a mensagem diz como gravar
+    std::fs::write(&usda, b"PXR-USDC\0\x08\0\0\0\0\0\0").unwrap();
     let e = r.importar(&usda, &OpcoesImportar::default()).err().unwrap();
-    assert!(e.to_string().contains("não lê"), "{e}");
+    assert!(e.to_string().contains("usda"), "{e}");
+}
+
+/// B600: contagem que não cabe no arquivo é recusada antes de reservar memória, e a mensagem explica.
+#[test]
+fn contagem_mentirosa_e_arquivo_vazio_dao_mensagem() {
+    let dir = pasta("contagem");
+    let a = dir.join("a.off");
+    std::fs::write(&a, "OFF\n4000000000 4000000000 0\n0 0 0\n").unwrap();
+    let e = Registro::default().importar(&a, &uma_peca()).err().unwrap();
+    assert!(e.to_string().contains("não cabem no arquivo"), "{e}");
+    std::fs::write(&a, "").unwrap();
+    let e = Registro::default().importar(&a, &uma_peca()).err().unwrap();
+    assert!(e.to_string().contains("vazio"), "{e}");
 }
 
 #[test]

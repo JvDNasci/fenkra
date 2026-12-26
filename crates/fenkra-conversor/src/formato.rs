@@ -26,9 +26,9 @@ pub enum Formato {
     Vrml,
     X3d,
     Collada,
-    /// USD em texto; só gravação
+    /// USD em texto
     Usda,
-    /// pacote USDZ; só gravação
+    /// pacote USDZ com o USD em texto
     Usdz,
     /// IFC4 facetado: STEP físico, mas de outro esquema
     Ifc,
@@ -40,14 +40,20 @@ pub enum Formato {
     Dwg,
     /// 3DM pelo openNURBS (ADR 0090): B-rep NURBS exata, camadas e cores
     Tresdm,
+    /// lista de vértices e faces em texto, sem unidade
+    Off,
+    /// 3DS: blocos binários com índices de 16 bits, sem unidade
+    Tresds,
+    /// desenho 2D na linguagem de pena das plotters: vira sketches, como o DXF
+    Plt,
 }
 
 impl Formato {
     /// Formatos de malha e visualização, que passam pela cena de [`crate::malha`].
-    pub const MALHA: [Formato; 14] = [Formato::Stl, Formato::Obj, Formato::Ply, Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada, Formato::Usda, Formato::Usdz, Formato::Ifc, Formato::Fbx];
+    pub const MALHA: [Formato; 16] = [Formato::Stl, Formato::Obj, Formato::Ply, Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada, Formato::Usda, Formato::Usdz, Formato::Ifc, Formato::Fbx, Formato::Off, Formato::Tresds];
 
     /// Todos os formatos que o conversor conhece, na ordem da tela.
-    pub const TODOS: [Formato; 22] = [
+    pub const TODOS: [Formato; 25] = [
         Formato::Step,
         Formato::Iges,
         Formato::Brep,
@@ -55,6 +61,7 @@ impl Formato {
         Formato::Dxf,
         Formato::Svg,
         Formato::Dwg,
+        Formato::Plt,
         Formato::Ifc,
         Formato::Arvore,
         Formato::Stl,
@@ -70,6 +77,8 @@ impl Formato {
         Formato::Usda,
         Formato::Usdz,
         Formato::Fbx,
+        Formato::Off,
+        Formato::Tresds,
     ];
 
     pub fn e_malha(self) -> bool {
@@ -78,7 +87,7 @@ impl Formato {
 
     /// Formato de desenho plano, que vive de esboços e não de sólidos.
     pub fn e_2d(self) -> bool {
-        matches!(self, Formato::Dxf | Formato::Svg | Formato::Dwg)
+        matches!(self, Formato::Dxf | Formato::Svg | Formato::Dwg | Formato::Plt)
     }
 
     pub fn nome(self) -> &'static str {
@@ -105,6 +114,9 @@ impl Formato {
             Formato::Fbx => "FBX",
             Formato::Dwg => "DWG",
             Formato::Tresdm => "3DM",
+            Formato::Off => "OFF",
+            Formato::Tresds => "3DS",
+            Formato::Plt => "PLT",
         }
     }
 
@@ -132,6 +144,9 @@ impl Formato {
             Formato::Fbx => &["fbx"],
             Formato::Dwg => &["dwg"],
             Formato::Tresdm => &["3dm"],
+            Formato::Off => &["off"],
+            Formato::Tresds => &["3ds"],
+            Formato::Plt => &["plt", "hpgl"],
         }
     }
 
@@ -158,7 +173,7 @@ impl Formato {
         } else if e_dxf(conteudo) {
             Some(Formato::Dxf)
         } else {
-            por_conteudo_de_malha(conteudo)
+            por_conteudo_de_malha(conteudo).or_else(|| crate::plano::parece_plt(conteudo).then_some(Formato::Plt))
         }
     }
 }
@@ -209,7 +224,7 @@ fn por_conteudo_de_malha(conteudo: &[u8]) -> Option<Formato> {
     if conteudo.starts_with(b"#VRML") {
         return Some(Formato::Vrml);
     }
-    if conteudo.starts_with(b"#usda") {
+    if conteudo.starts_with(b"#usda") || crate::malha::e_usd_binario(conteudo) {
         return Some(Formato::Usda);
     }
     if conteudo.starts_with(b"ply\n") || conteudo.starts_with(b"ply\r") {
@@ -231,6 +246,12 @@ fn por_conteudo_de_malha(conteudo: &[u8]) -> Option<Formato> {
     }
     if stl::e_texto(conteudo) || stl::e_binario(conteudo) {
         return Some(Formato::Stl);
+    }
+    if crate::malha::e_3ds(conteudo) {
+        return Some(Formato::Tresds);
+    }
+    if crate::malha::e_off(conteudo) {
+        return Some(Formato::Off);
     }
     obj::parece(conteudo).then_some(Formato::Obj)
 }
@@ -303,7 +324,7 @@ mod testes {
 
     #[test]
     fn malhas_sao_reconhecidas_pelo_conteudo() {
-        let casos: [(&[u8], Formato); 10] = [
+        let casos: [(&[u8], Formato); 14] = [
             (b"ply\nformat ascii 1.0\n", Formato::Ply),
             (b"#VRML V2.0 utf8\n", Formato::Vrml),
             (b"#usda 1.0\n", Formato::Usda),
@@ -314,6 +335,10 @@ mod testes {
             (b"glTF\x02\0\0\0", Formato::Glb),
             (b"solid peca\n facet normal 0 0 1\n", Formato::Stl),
             (b"# comentario\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", Formato::Obj),
+            (b"COFF\n3 1 0\n", Formato::Off),
+            (b"MM\x10\0\0\0\x02\0\x0a\0\0\0\x03\0\0\0", Formato::Tresds),
+            (b"PXR-USDC\0\x08", Formato::Usda),
+            (b"IN;SP1;PU0,0;PD400,0;", Formato::Plt),
         ];
         for (conteudo, f) in casos {
             assert_eq!(detectar(Path::new("a.dat"), conteudo).unwrap(), (f, true), "{}", f.nome());

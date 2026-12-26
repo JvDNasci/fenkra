@@ -47,10 +47,11 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 |---|---|---|
 | `versao` | | `api`, `programa`, `kernel` |
 | `comandos` | | `comandos` |
+| `formatos` | | `formatos` (nome, extensões, lê, grava, leva, provedor), `exportar` (extensões do comando) |
 | `nova_peca` | `nome` | `nome` |
 | `abrir` | `arquivo` (`.fkx`, `.fkp`) | `arquivo`, `editavel`, `fora` |
 | `salvar` | `arquivo` (`.fkx`, `.fkp`), `sobrescrever` | `arquivo`, `fora` |
-| `exportar` | `arquivo` (`.step`, `.iges`, `.stl`, `.3mf`, `.obj`, `.ifc`, `.nc1`, `.dxf` da chapa planificada), `sobrescrever`, `montagem` | `arquivo`; `arquivos` quando sai mais de um (`.obj` com `.mtl`, um `.nc1` por item) |
+| `exportar` | `arquivo` (`.step`, `.iges`, `.stl`, `.3mf`, `.obj`, `.ifc`, `.brep`, `.3dm`, `.ply`, `.amf`, `.off`, `.3ds`, `.gltf`, `.glb`, `.wrl`, `.x3d`, `.dae`, `.usda`, `.usdz`, `.nc1`, `.dxf` da chapa planificada), `sobrescrever`, `montagem` | `arquivo`; `arquivos` quando sai mais de um (`.obj` com `.mtl`, um `.nc1` por item) |
 | `soldar` | campos do tipo `solda` do [formato da árvore](arvore.md) | status, volume e caixa |
 | `lista_de_solda` | | `linhas` (perna, caminhos, trechos, comprimento, soldado, volume, folga), `comprimento_soldado_total` |
 | `editar_membros` | `membros`, `designacao`, `familia`, `angulo`, `espelhar`, `ancoragem`, `canto`, `folga`, `corte`, `parede`, `face`, `rasgo`, `ordem` | `mudados`, `com_problema`, `observacao` |

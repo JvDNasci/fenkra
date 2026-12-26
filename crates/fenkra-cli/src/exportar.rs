@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `exportar` pela extensão, com os escritores que o programa já tem: STEP e IGES pelo kernel,
-//! STL, 3MF, OBJ e IFC pelo conversor, IFC da estrutura e NC1 pelos do estrutural, e o DXF da chapa
+//! as malhas abertas, BREP e 3DM pelo conversor, IFC da estrutura e NC1 pelos do estrutural, e o DXF da chapa
 //! planificada. Tudo é gerado numa pasta temporária, com o nome final, e só então copiado para a
 //! pasta do projeto: alguns escritores gravam um arquivo ao lado (o `.mtl` do OBJ) ou põem o nome
 //! dentro do arquivo.
@@ -15,7 +15,21 @@ use fenkra_kernel::Shape;
 use serde_json::{json, Value};
 use std::path::Path;
 
-pub(crate) const EXTENSOES: [&str; 12] = ["step", "stp", "iges", "igs", "stl", "3mf", "obj", "ifc", "nc1", "dxf", "dwg", "mtl"];
+#[rustfmt::skip]
+pub(crate) const EXTENSOES: [&str; 26] = ["step", "stp", "iges", "igs", "stl", "3mf", "obj", "ifc", "nc1", "dxf", "dwg", "mtl", "brep", "3dm", "ply", "amf", "gltf", "glb", "wrl", "vrml", "x3d", "dae", "usda", "usdz", "off", "3ds"];
+
+/// O que cada formato lê, grava e carrega, da mesma matriz que a tela usa.
+pub(crate) fn formatos() -> Value {
+    let linhas: Vec<Value> = Registro::default()
+        .matriz()
+        .into_iter()
+        .map(|l| {
+            let c = &l.capacidades;
+            json!({ "formato": l.formato.nome(), "extensoes": l.formato.extensoes(), "le": c.ler, "grava": c.gravar, "leva": c.leva(), "provedor": l.provedor })
+        })
+        .collect();
+    json!({ "formatos": linhas, "exportar": EXTENSOES.iter().filter(|e| **e != "mtl").collect::<Vec<_>>() })
+}
 
 /// O que há para exportar: a peça (documento e forma) ou a montagem (uma forma composta).
 pub(crate) enum Conteudo<'a> {
@@ -77,11 +91,11 @@ fn gravar_em(temp: &Path, arquivo: &str, c: &Conteudo, ext: &str, versao: Versao
             let ifc = fenkra_solidos::st_ifc::ifc_da_estrutura(doc).map_err(|e| ErroApi::novo("gravacao", e))?;
             escreve(ifc.texto)?;
         }
-        ("iges" | "igs" | "stl" | "3mf" | "obj" | "ifc", _) => {
+        (e, _) if e != "svg" && e != "mtl" && EXTENSOES.contains(&e) => {
             Registro::default().gravar(&modelo(c)?, &destino, &OpcoesExportar::default())?;
         }
         ("pdf" | "svg", _) => return Err(ErroApi::novo("formato", format!("'.{ext}' é desenho 2D: use detalhar com saida .{ext} (ou exportar_desenho)"))),
-        _ => return Err(ErroApi::novo("formato", format!("extensão '.{ext}' não é exportada; use step, iges, stl, 3mf, obj, ifc, nc1, dxf ou dwg (chapa)"))),
+        _ => return Err(ErroApi::novo("formato", format!("extensão '.{ext}' não é exportada; use step, iges, brep, 3dm, stl, 3mf, obj, ply, amf, off, 3ds, gltf, glb, wrl, x3d, dae, usda, usdz, ifc, nc1, dxf ou dwg (chapa). O comando `formatos` mostra o que cada um leva"))),
     }
     let mut feitos = vec![arquivo.replace('\\', "/")];
     if ext == "obj" && destino.with_extension("mtl").is_file() {

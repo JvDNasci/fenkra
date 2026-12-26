@@ -390,3 +390,9 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Formatos abertos de troca: OFF, 3DS, USD em texto e PLT (B600, 25/12)
+- Estrutura do OFF (cabeçalho, contagens, vértices, faces, cor), dos blocos do 3DS (códigos, tamanhos, índices de 16
+  bits), das palavras do USD em texto e dos comandos da linguagem de pena (duas letras, 0,025 mm por passo): escritas
+  de memória, a partir do conhecimento geral desses formatos. Nenhuma especificação foi aberta nesta leva e nenhum
+  código foi copiado. Os testes gravam e leem com o próprio Fenkra; falta conferir com arquivos de outros programas.

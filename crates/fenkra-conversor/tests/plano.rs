@@ -87,6 +87,44 @@ fn esboco_volta_e_gera_o_mesmo_solido_no_mesmo_lugar() {
     }
 }
 
+/// B600: na linguagem de pena a grade é de 0,025 mm e a camada é o número da pena. As cotas da placa são
+/// múltiplas da grade, então o volume e o lugar voltam os mesmos.
+#[test]
+fn plt_volta_com_o_mesmo_solido_e_converte_para_dxf() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let dir = pasta("pena");
+    let i = ida_e_volta(&dir, Formato::Plt);
+    assert_eq!(i.relatorio.formato, "PLT");
+    assert!(i.relatorio.avisos.is_empty(), "{:?}", i.relatorio.avisos);
+    let r = Registro::default();
+    let (plt, dxf) = (dir.join("placa ç.plt"), dir.join("volta.dxf"));
+    r.converter(&plt, &dxf, &OpcoesImportar::default(), &OpcoesExportar::default()).unwrap();
+    for doc in [i.doc, r.importar(&dxf, &OpcoesImportar::default()).unwrap().doc] {
+        let (v, lo, hi) = extrudar(&doc);
+        assert!((v - area() * 10.).abs() < 1e-3, "{v}");
+        assert!((lo[0] + 20.).abs() < 1e-3 && (lo[1] + 30.).abs() < 1e-3, "{lo:?}");
+        assert!((hi[0] - 80.).abs() < 1e-3 && (hi[1] - 20.).abs() < 1e-3, "{hi:?}");
+    }
+}
+
+#[test]
+fn plt_cortado_da_mensagem_e_nao_derruba() {
+    let dir = pasta("pena cortada");
+    let a = dir.join("placa.plt");
+    let r = Registro::default();
+    r.gravar_documento(&documento(), &a, &OpcoesExportar::default()).unwrap();
+    let inteiro = std::fs::read(&a).unwrap();
+    for n in 0..inteiro.len() {
+        std::fs::write(&a, &inteiro[..n]).unwrap();
+        let _ = r.importar(&a, &OpcoesImportar::default());
+    }
+    std::fs::write(&a, "IN;SP1;PU0,0;PD400,0,400").unwrap();
+    let e = r.importar(&a, &OpcoesImportar::default()).err().unwrap();
+    assert!(e.to_string().contains("cortado"), "{e}");
+}
+
 #[test]
 fn circulo_e_arco_voltam_exatos_e_nao_em_pedacos() {
     let dir = pasta("exato");
