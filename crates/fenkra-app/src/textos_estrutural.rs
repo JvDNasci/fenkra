@@ -307,6 +307,9 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Pinta cada barra pela utilização: verde até 0,9, laranja até 1, vermelho acima.", "Colors each member by utilization: green up to 0.9, orange up to 1, red above."),
     ("Sem verificação: a análise não rodou ou a seção não entra (U, T, cantoneira).", "No check: the analysis did not run or the section is not supported (U, T, angle)."),
     ("Análise linear de barras (Euler-Bernoulli); não substitui o cálculo de um engenheiro.", "Linear beam analysis (Euler-Bernoulli); it does not replace an engineer's design."),
+    ("Apoiar os pés", "Support the feet"),
+    ("Põe uma rótula em cada pé de pilar, pé de escada e placa de base. Os apoios que você já marcou ficam.", "Puts a pin on every column foot, stair foot and base plate. Supports you already set are kept."),
+    ("Pré-dimensionamento: quem aprova é o engenheiro.", "Preliminary sizing: an engineer must approve it."),
     // B176: medidas reais do tubo
     ("Tubo real (medidas do lote)", "Real tube (batch measurements)"),
     ("Diâmetro real", "Real diameter"),

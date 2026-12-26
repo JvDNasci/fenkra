@@ -291,7 +291,7 @@ impl CordaoCalculado {
 
 thread_local! {
     /// coleta dos cordões durante `weld_beads` (fora dela fica `None`)
-    static WELD_LOG: RefCell<Option<Vec<CordaoCalculado>>> = const { RefCell::new(None) };
+    pub(crate) static WELD_LOG: RefCell<Option<Vec<CordaoCalculado>>> = const { RefCell::new(None) };
 }
 
 /// Cordões de solda do documento, com caminhos, trechos, comprimentos e volume. Recalcula o

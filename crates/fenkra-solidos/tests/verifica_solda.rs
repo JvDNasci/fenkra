@@ -194,8 +194,10 @@ fn l_soldado_nos_oito_sentidos() {
         let mao = quadrado_normal_a_x(50., f, cruz([270., 0., 0.], f));
         perto(b.q, mao, 1e-3, &format!("{nome} braço"));
         perto(b.comprimento, 200., 1e-4, "cordão do braço");
-        assert!(b.avisos.iter().any(|x| x.contains("parede não foi verificada")), "{:?}", b.avisos);
-        assert!(!a.avisos.iter().any(|x| x.contains("parede do tubo")), "{:?}", a.avisos);
+        // a face de 60 × 4 que recebe o braço de 50 é conferida; a solda na chapa de base não tem parede
+        let parede = b.parede.as_ref().expect("parede do pilar");
+        assert!(parede.aproveitamento.is_some() && parede.falta.is_none(), "{parede:?}");
+        assert!(a.parede.is_none(), "{:?}", a.parede);
         println!("{nome} | {:.1} | {:.1} | {:.1} | {mao:.1} | {:.1}", a.q, 100. * a.aproveitamento.unwrap(), b.q, 100. * b.aproveitamento.unwrap());
         // a perna necessária leva o aproveitamento a 100 %
         perto(a.perna_necessaria.unwrap(), 5. * a.aproveitamento.unwrap(), 1e-9, "perna");

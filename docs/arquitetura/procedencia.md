@@ -183,7 +183,7 @@ páginas citadas; ela depende de rede e deve ser rodada antes de uma versão pú
 | 2026-11-08 | Rolamentos: série 63 e capacidade de carga das séries 60 e 62 (B44) | **Só fatos numéricos**: d, D e B de 6300 a 6320 na tabela pública da Partmatch e na tabela da série 6300 do fabricante TFL Bearing (concordam em todas as linhas; 6300 conferido também na página da NSK); C e C0 das tabelas públicas do fabricante SRV Bearing (séries 6000 e 6200) e da TFL Bearing (série 6300). | páginas públicas gratuitas | acesso público; só fatos numéricos | A capacidade fica na nota de cada tamanho com o nome do fabricante (muda de um fabricante para outro); onde já havia NSK ou Timken, ficou a deles. A Partmatch também lista C e C0, sem dizer de qual fabricante: não foi usada para capacidade. |
 | 2026-11-08 | Parafuso aeronáutico AN3 a AN5 (B43) | **Só fatos numéricos** (diâmetro, rosca, comprimento por dash number, pega, comprimento roscado, entre faces e altura da cabeça) lidos na tabela de pega e comprimento da SportAir publicada pela Glasair Owners (imagem lida localmente), na página da Experimental Aircraft (comprimentos e desconto da pega), nas fichas públicas da Military Fasteners (AN3-10, AN4-10, AN5-10, dados de catálogo federal), nas fichas da MW Components (AN3C4A, AN4C4A, AN5C5A) e na chave de boca listada pela McFarlane Aviation. | páginas públicas gratuitas; norma AN de domínio público | acesso público; só fatos numéricos | AN6 a AN8 têm pega e comprimento em duas fontes, mas a altura da cabeça só numa (Military Fasteners): ficam fora até a segunda fonte. A ficha da MW Components do AN5C5A traz a rosca errada (1/4-24); só a altura da cabeça foi usada dela. |
 | 2026-11-08 | Análise de pórtico 1D e verificação de barras de aço (B114, B115) | **Só fórmulas de domínio público** da resistência dos materiais e do método da rigidez direta (matriz de barra de Euler-Bernoulli, forças de engaste perfeito, flechas de viga em balanço, biapoiada e biengastada), e as expressões de cálculo da NBR 8800:2008 (γa1 = 1,10; χ = 0,658^λ0² até λ0 = 1,5 e 0,877/λ0² acima; interação N + M com 8/9; cortante 0,6·fy·Aw; limites de esbeltez local D/t ≤ 0,11·E/fy, b/t ≤ 1,40·√(E/fy), 1,49·√(E/fy) e 0,56·√(E/fy)), escritas de memória de livros-texto de estruturas de aço. | conhecimento de domínio público | sem cópia de texto, tabela ou figura | `st_portico.rs`, `st_verifica_aco.rs`. Conferidos em 08/11/2026 contra a apostila pública de compressão da UFPR (Estruturas Metálicas, cap. 4, https://estruturas.ufpr.br/wp-content/uploads/2015/02/Capitulo4.pdf, que reproduz a tabela F.1 e o item 5.3 da NBR 8800:2008): γa1 = 1,10; χ = 0,658^λ0² até λ0 = 1,5 e 0,877/λ0² acima; (b/t)lim de 1,40·√(E/fy) para paredes de tubo retangular (grupo 1), 1,49·√(E/fy) para almas de I (grupo 2), 0,56·√(E/fy) para mesas de I laminado (grupo 4) e D/t ≤ 0,11·E/fy para tubo circular. Todos batem com o código. Ainda sem fonte pública conferida: o 0,6·fy·Aw da cortante e a interação 8/9. |
-| 2026-11-08 | Ligações de aço e chapa de base (B135) | **Só fórmulas** da NBR 8800:2008 de uso corrente em livros-texto de estruturas de aço (cisalhamento do parafuso 0,4/0,5·Ab·fub/γa2, pressão de contato 1,2·lf·t·fu ≤ 2,4·d·t·fu, filete 0,6·Aw·fw/γw2 com garganta 0,7·a, método elástico do grupo excêntrico) e da flexão de placa em balanço para a chapa de base, com fcd = fck/(1,4·1,4), escritas de memória. | conhecimento de domínio público | sem cópia de texto, tabela ou figura | `st_ligacoes.rs`. Conferir γ, coeficientes e o fcd da chapa de base com o texto da norma antes de dar o item como pronto. |
+| 2026-11-08 | Ligações de aço e chapa de base (B135) | **Só fórmulas** da NBR 8800:2008 de uso corrente em livros-texto de estruturas de aço (cisalhamento do parafuso 0,4/0,5·Ab·fub/γa2, pressão de contato 1,2·lf·t·fu ≤ 2,4·d·t·fu, filete 0,6·Aw·fw/γw2 com garganta 0,7·a, método elástico do grupo excêntrico) e da flexão de placa em balanço para a chapa de base, com fcd = fck/(1,4·1,4). Escritas de memória em 08/11; **conferidas em fonte pública em 26/12/2026**, com as exceções da seção "Conferência das ligações de aço (B135)". | conhecimento de domínio público | sem cópia de texto, tabela ou figura | `st_ligacoes.rs`. O texto da norma em si não foi aberto: o responsável técnico confere. |
 | 2026-11-08 | Plano de inspeção e FAI (B117) | Nenhuma fonte nova: a pesquisa já registrada em `docs/pesquisa/modulos-novos.md` (BN05). Do formulário 3 da AS9102 só se usaram os números e nomes curtos dos campos (5, 6, 7, 8, 9, 10, 11, 14), que são de domínio público na descrição da norma; os limites vêm das tabelas ISO 286 e ISO 2768 do crate `fenkra-tolerancias`. O XLSX é escrito à mão pelo formato aberto Office Open XML (ECMA-376) e o ZIP sem compressão pela especificação pública do formato (APPNOTE). | especificações públicas | acesso público; nada copiado | `fenkra-desenho/src/inspecao.rs`; o conteúdo exigido do relatório varia por cliente. |
 | 2026-11-08 | Estrutural: IFC4 da estrutura de aço (B134) | Especificação pública IFC4 ADD2 TC1 da buildingSMART (https://standards.buildingsmart.org/IFC/RELEASE/IFC4/ADD2_TC1/HTML/): `IfcMember`, `IfcPlate`, `IfcFastener`, `IfcMaterialProfileSet`, `IfcMaterialProfile`, perfis paramétricos (`IfcIShapeProfileDef`, `IfcUShapeProfileDef`, `IfcLShapeProfileDef`, `IfcTShapeProfileDef`, `IfcRectangleHollowProfileDef`, `IfcCircleHollowProfileDef`, `IfcRectangleProfileDef`, `IfcCircleProfileDef`), `IfcElementQuantity` com `Qto_MemberBaseQuantities` e `Qto_PlateBaseQuantities` | especificação pública | acesso público; nada copiado | nomes de entidades e a ordem dos atributos; o código é próprio (`st_ifc.rs`, ADR 0082) |
 | 2026-11-08 | Estrutural: escada, plataforma e guarda-corpo (B136) | NR-12, Anexo III (meios de acesso a máquinas e equipamentos), redação da Portaria SEPRT 916/2019 com alterações até a Portaria MTP 428/2021, texto público do Ministério do Trabalho reproduzido em https://www.guiatrabalhista.com.br/legislacao/nr/anexo3-nr-12.pdf ; altura mínima de 1,10 m da NBR 14718:2019 pela nota pública da CBIC (https://cbic.org.br/publicada-revisao-da-norma-de-guarda-corpos-para-edificacao/) | norma regulamentadora (ato público) e nota pública | texto legal de acesso público; nada copiado | valores numéricos dos itens 7, 10, 11 e 12 (travessões 1,10 a 1,20 m, intermediário 0,70 m, rodapé 0,20 m, larguras 0,60/0,50 m, pisos 0,15/0,20 m, alturas 0,20 a 0,25 m, 600 ≤ g + 2h ≤ 660, descanso a cada 3 m); o resto da NBR 14718 (vãos, parte escalável, cargas) não foi consultado por não ser público e não é conferido (`st_acesso.rs`) |
@@ -527,3 +527,69 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
   marcha por tetraedros; área da gota, deduzida no teste.
 - **Sugestões sem fonte:** parede, furo, pino, vão e balanço por processo; pino 6 x 16 com 0,3 de folga; célula de 10 mm
   a 25 % com casca de 1,6. São pontos de partida, e a tela diz isso.
+| 2026-12-26 | Cargas de guarda-corpo, degraus e plataforma na análise de pórtico (B627) | NR-12, Anexo III, itens 5 a e 7 a: pedem estrutura que suporte os esforços solicitantes e **não dão valor de carga** (texto oficial consultado em 26/12/2026: https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/NR12atualizada2023.pdf). NR-18, item 18.9.4.2 a, b e c: 90, 66 e 22 kgf/m horizontais no travessão superior, no intermediário e no rodapé, na periferia de obra (mesma data: .../normas-regulamentadoras-vigentes/nr-18-atualizada-2026.pdf, no mesmo caminho). A NBR 6120 e a ISO 14122-3 não têm texto público conferido e não foram usadas | norma regulamentadora (ato público) | só o número do item e o valor, com nossas palavras | `sessao/estrutural.rs`: campos de carga obrigatórios, sem valor embutido; a NR-18 aparece só como referência na mensagem |
+
+## Parede do tubo e ligações com o pórtico (B631, ADR 0161), consulta em 26/12/2026
+- **BNBC 2012, parte 6, capítulo 10** (texto público que reproduz o capítulo K da AISC 360-10):
+  https://law.resource.org/pub/bd/bnbc.2012/gov.bd.bnbc.2012.06.10.2.pdf, itens 10.11.2.2, 10.11.2.3 e
+  10.11.3.2, p. 6-554 a 6-566. Usados: Qf, plastificação, puncionamento, largura efetiva, momentos em
+  tubo redondo e os limites de validade.
+- **Steel Tube Institute, J. A. Packer**, momentos no plano e fora dele em tubo retangular (mar. 2019,
+  p. 2 a 5): https://steeltubeinstitute.org/wp-content/uploads/2020/09/HSS_Article_SteppedHSS_T-Cross-Connections_0319_060120.pdf
+- **Idem**, chapa atravessada (jan. 2015, p. 2 a 4):
+  https://steeltubeinstitute.org/wp-content/uploads/2020/09/HSS_Article_Transverse_PlateToSquareRectangular_0115_060120.pdf
+- **Steel Tube Institute**, exemplo resolvido (jan. 2023, p. 3, 7, 9 e 10), usado nos testes (largura
+  efetiva, momento, esmagamento, rasgamento) e na soma linear das solicitações:
+  https://steeltubeinstitute.org/wp-content/uploads/2023/02/HSS_Article_Round-HSS-HSS-Connection-Examples-011323.pdf
+- **Uma fonte só:** as fórmulas de tubo redondo (BNBC). **Sem conferência nova:** as de parafuso,
+  chumbador e placa de base são as do B135 (conferidas depois, na seção "Conferência das ligações de aço").
+- Fórmulas reescritas com nossas palavras. É pré-dimensionamento.
+
+## Conferência das ligações de aço (B135, B631), consulta em 26/12/2026
+
+Só valores e fórmulas, reescritos com nossas palavras; nada copiado. "p." é a página do PDF. O texto da NBR 8800 não
+foi aberto: o que há são fontes que o reproduzem.
+
+- **UFPR, Estruturas Metálicas**, capítulo 7, "Ligações em estruturas metálicas"
+  (https://estruturas.ufpr.br/wp-content/uploads/2015/06/Liga%C3%A7%C3%B5es-Antiga2.pdf): γa1 = 1,10, γa2 = γw2 = 1,35,
+  metal da solda e metal base (p. 11), perna mínima e máxima, 4 pernas e 40 mm (p. 11), método elástico no cordão e
+  exemplo de solda excêntrica, usado em teste (p. 13 a 15), furo d + 1,5 mm, 2,7·d entre centros e borda de 1,75·d
+  (serra ou tesoura) ou 1,25·d (maçarico ou laminada) (p. 20), tração 0,75·Ab·fub/γa2 e teto Ab·fy/γa1 da barra
+  rosqueada (p. 21), cisalhamento 0,4 e 0,5 (p. 22), contato 1,2·lf·t·fu ≤ 2,4·d·t·fu (p. 23), interação elíptica.
+- **UFPR**, capítulo 10, soldas (endereço na seção do B631): fw 415 e 485 MPa, 0,6·Aw·fw/γw2.
+- **Gerdau, "Ligações para estruturas de aço. Guia prático para estruturas com perfis laminados"**, 7ª ed., 2018
+  (https://gsn.gerdau.com/sites/gsn_gerdau/files/downloadable_files/Manual%20Liga%C3%A7%C3%B5es%20para%20Estruturas%20de%20A%C3%A7o.pdf):
+  tabelas de tração e corte do A325, usadas em teste (p. 15); elipse, 0,75, 0,4, 1,2 e 2,4 (p. 356); garganta 0,7·b e
+  0,6·fw/1,35 (p. 357).
+- **J. L. Soares, "Comparação de métodos de cálculo de bases de pilar metálico"**, UFMG, 2017
+  (https://repositorio.ufmg.br/bitstream/1843/30728/1/TCC%20-%20Jonathas%20Le%c3%a3o%20Soares%20_02_08_2017%20_%20copia_corrigido%2010_09_2017.pdf):
+  σc,Rd = fck/(1,4·1,4) (p. 15), momento plástico da chapa e balanços m = (N − 0,95d)/2, n = (B − 0,8bf)/2 e
+  n' = √(d·bf)/4 (p. 24), exemplo com compressão e momento, usado em teste (p. 39 a 42), chumbador A36 250/400 (p. 40).
+- **NPTEL, IIT Madras, "Design of Steel Structures"**, 3.4.1
+  (https://archive.nptel.ac.in/content/storage2/courses/105106112/3_connections/4_bolt_groups.pdf): grupo de parafusos
+  excêntrico pelo método elástico (p. 1 e 2).
+- **BNBC 2012, parte 6, capítulo 10** (reproduz a AISC 360),
+  https://law.resource.org/pub/bd/bnbc.2012/gov.bd.bnbc.2012.06.10.1.pdf, tabela 10.10.3.2 (p. 57): só a forma
+  (tração 0,75·Fu; corte menor com a rosca no plano).
+- **Parafuso 8.8 (fub 800 MPa):** TR Fastenings, propriedades da ISO 898-1
+  (https://www.trfastenings.com/knowledge-base/metric-screws/screws-and-bolts-mechanical-properties).
+- **ASTM A36 (250/400 MPa):** Gerdau, catálogo de barras e perfis
+  (https://gsn.gerdau.com/sites/gsn_gerdau/files/downloadable_files/catalogo-barras-e-perfis.pdf, p. 6).
+
+**Mudou depois da conferência**, sempre para o lado mais seguro:
+- balanço da chapa de base: era medido da face externa da seção; agora é o maior de m, n e n' acima, e o braço da
+  tração do chumbador vai até 0,95·ls/2. A espessura mínima pedida subiu;
+- distância livre do contato: passa a olhar também o furo seguinte, não só a borda;
+- aviso novo para furo entre 1,25·d e 1,75·d da borda.
+
+**Geometria do próprio programa, não norma:** garganta 0,495·perna do cordão côncavo (arco com flecha de 15 % da corda,
+`st_solda.rs`) e cos(θ/2) no canto aberto.
+
+**Uma fonte só:** n' e o 0,95/0,8 dos balanços (Soares); o método elástico de parafusos (NPTEL).
+
+**Sem exemplo numérico publicado encontrado:** tração com corte juntos (a fórmula confere; os testes usam conta à mão).
+
+**Não calculado** (fica fora da conta, sem número): ruptura 0,6·fu/γa2 do metal base na solda (só manda se fy/fu passar
+de 0,815); redução do cisalhamento com pega acima de 5·d; efeito de alavanca; √(A2/A1) do concreto (tomado 1).
+Furo do chumbador de d + 6 mm, concreto C25 e largura tributária da tração igual à da chapa são escolhas do programa;
+pela última há fonte que usa largura menor (Fakury, citado em Soares).

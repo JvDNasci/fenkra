@@ -19,7 +19,7 @@
 //!
 //! Unidades: N, mm, MPa (o aço da análise é E = 200 GPa, G = 77 GPa).
 
-use crate::st_portico::{analisar, modelo_da_estrutura, Portico, Resultado};
+use crate::st_portico::{modelo_da_estrutura, Portico, Resultado, Sistema};
 use fenkra_core::{Document, Id};
 
 const APOIOS: &str = "Pórtico · apoios";
@@ -216,7 +216,11 @@ pub fn analisar_documento(doc: &Document) -> Result<(Portico, Vec<(Id, usize)>, 
     if p.nos.iter().all(|n| n.apoio.iter().all(|x| !x)) {
         return Err("sem apoio: marque ao menos um nó como apoio".into());
     }
-    let r = analisar(&p)?;
+    let nome = |b: usize| origem.get(b).map(|o| format!("{} (linha {})", doc.name_of(o.0), o.1 + 1)).unwrap_or_default();
+    let s = Sistema::montar(&p).map_err(|f| f.texto(&p, nome))?;
+    let cargas: Vec<[f64; 6]> = p.nos.iter().map(|n| n.carga).collect();
+    let q: Vec<[f64; 3]> = p.barras.iter().map(|b| b.q).collect();
+    let r = s.resolver(&cargas, &q)?;
     Ok((p, origem, r))
 }
 

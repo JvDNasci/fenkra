@@ -242,3 +242,64 @@ fn guarda_corpo_com_montante_quadrado_nao_tem_interferencia() {
         assert_eq!(i["interferencias"], 0, "{nome}: {i}");
     }
 }
+
+/// Plataforma de 3000 × 1000 sobre quatro pilares de 2 m.
+fn plataforma(s: &mut Sessao) {
+    membro(s, "Pilares", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 0.], [0., 0., 2000.]], [[3000., 0., 0.], [3000., 0., 2000.]], [[0., 1000., 0.], [0., 1000., 2000.]], [[3000., 1000., 0.], [3000., 1000., 2000.]]]);
+    membro(s, "Vigas", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 2000.], [3000., 0., 2000.]], [[0., 1000., 2000.], [3000., 1000., 2000.]]]);
+    membro(s, "Travessas", "tubo_quadrado", json!([100, 5]), &[[[0., 0., 2000.], [0., 1000., 2000.]], [[3000., 0., 2000.], [3000., 1000., 2000.]]]);
+}
+
+/// B627: a chapa de apoio 12,7 mm abaixo do pé não toma o apoio dos pilares; sem carga nem caminho,
+/// ela é dita pelo nome, e só sai da conta se pedido.
+#[test]
+fn chapa_mais_baixa_nao_toma_o_apoio_dos_pilares() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("chapa-baixa");
+    plataforma(&mut s);
+    membro(&mut s, "Chapa de apoio", "barra_chata", json!([200, 12.7]), &[[[4000., 0., -12.7], [4200., 0., -12.7]]]);
+    let e = s.executar("analisar_estrutura", &json!({})).unwrap_err();
+    assert!(format!("{e:?}").contains("Chapa de apoio"), "{e:?}");
+    let r = s.executar("analisar_estrutura", &json!({ "deixar_soltas": true })).unwrap();
+    let nos = r["apoios_adotados"]["nos"].as_array().unwrap();
+    assert_eq!(nos.len(), 4, "{r}");
+    assert!(nos.iter().all(|a| n(&a["no"][2]).abs() < 1e-6 && a["motivo"] == "pé de pilar: Pilares"), "{r}");
+    assert_eq!(r["deixadas_de_fora"]["membros"], json!(["Chapa de apoio (linha 1)"]), "{r}");
+}
+
+/// B627: com guarda-corpo, o montante liga na face da viga; cada combinação fecha o equilíbrio e a
+/// envoltória não fica abaixo de nenhuma.
+#[test]
+fn guarda_corpo_entra_na_conta_e_a_envoltoria_cobre_as_combinacoes() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut s = sessao("guarda-conta");
+    plataforma(&mut s);
+    // face a face com a viga: 50 (meia viga) + 33,7/2
+    let y = -66.85;
+    membro(&mut s, "Montantes", "tubo_redondo", json!([33.7, 2.6]), &[[[0., y, 1850.], [0., y, 3100.]], [[1500., y, 1850.], [1500., y, 3100.]], [[3000., y, 1850.], [3000., y, 3100.]]]);
+    membro(&mut s, "Travessao", "tubo_redondo", json!([33.7, 2.6]), &[[[0., y, 3100.], [3000., y, 3100.]]]);
+    let pedido = json!({ "piso": ["Vigas"], "carga_piso": 3, "guarda": ["Montantes", "Travessao"], "travessao_superior": ["Travessao"] });
+    // a norma não dá o valor: sem ele, recusa explicando
+    let e = s.executar("analisar_estrutura", &pedido).unwrap_err();
+    assert!(format!("{e:?}").contains("não dá o valor"), "{e:?}");
+    let mut pedido = pedido;
+    pedido["guarda_horizontal"] = json!(0.88);
+    pedido["guarda_vertical"] = json!(0);
+    let r = s.executar("analisar_estrutura", &pedido).unwrap();
+    let combos = r["combinacoes"].as_array().unwrap();
+    assert_eq!(combos.len(), 3, "{r}");
+    let envoltoria = r["barras"].as_array().unwrap().iter().map(|b| n(&b["M"])).fold(0., f64::max);
+    for c in combos {
+        for d in 0..3 {
+            assert!((n(&c["carga_majorada_N"][d]) + n(&c["reacao_majorada_N"][d])).abs() <= 2., "{c}");
+        }
+        assert!(envoltoria >= n(&c["M_max"]), "{envoltoria} {c}");
+    }
+    // 0,88 N/mm em 3 m, majorada por 1,5
+    let fy = combos.iter().skip(1).map(|c| n(&c["carga_majorada_N"][1]).abs()).fold(0., f64::max);
+    assert!((fy - 1.5 * 0.88 * 3000.).abs() <= 1., "{fy}");
+}
