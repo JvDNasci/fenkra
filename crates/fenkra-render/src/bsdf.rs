@@ -138,6 +138,12 @@ pub fn avaliar(s: &Sup, wo: Vec3, wi: Vec3) -> (Vec3, f32) {
     (f * wi.z, pdf)
 }
 
+/// O que sobra da luz em cada superfície de vidro atravessada. A cor escolhida é a de uma peça oca
+/// vista por inteiro (quatro superfícies); a maciça sai mais clara.
+pub fn tinta_do_vidro(cor: Vec3) -> Vec3 {
+    cor.max(Vec3::ZERO).powf(0.25)
+}
+
 /// Direção sorteada: `peso` = f · cos / densidade. `especular` marca o raio que atravessa o vidro
 /// (ou reflete nele), que não tem amostragem direta das luzes.
 pub struct Saida {
@@ -160,8 +166,7 @@ pub fn amostrar(s: &Sup, wo: Vec3, de_dentro: bool, l: f32, escolha: f32, u: Vec
         } else {
             let st2 = (1. - c * c) / (eta * eta);
             let ct = (1. - st2).max(0.).sqrt();
-            // a cor tinge o que atravessa, meia vez na entrada e meia na saída
-            (-wo / eta + h * (c / eta - ct), s.cor.max(Vec3::ZERO).powf(0.5))
+            (-wo / eta + h * (c / eta - ct), tinta_do_vidro(s.cor))
         };
         let g = if s.alfa < 2e-3 { 1. } else { g1(wi, s.alfa) };
         return Some(Saida { wi: wi.normalize(), peso: peso * g, pdf: 0., especular: true });
