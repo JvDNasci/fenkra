@@ -1006,6 +1006,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
     crate::camadas_desenho::aplicar(d, &mut o.items);
     // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
     d.conjunto_linhas.aplicar(&mut o.items);
+    crate::marca_dagua::aplicar(d, sh.size(), m.dir.as_deref(), &mut o.items);
     o.items
 }
 

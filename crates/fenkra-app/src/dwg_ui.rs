@@ -2611,6 +2611,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             }
         });
     });
+    crate::editor::check(ui, &mut st.d.marca_dagua, "Marca d'água enquanto não liberado").on_hover_text(tr("Lê o estado do desenho no projeto; some quando ele é liberado"));
     tabelas_prontas_ui::prontas(ui, st);
     camadas_ui::gerenciador(ui, st);
     selecao_ui::lote(ui, st);

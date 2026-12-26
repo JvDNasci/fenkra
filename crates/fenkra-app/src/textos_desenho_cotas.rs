@@ -44,6 +44,8 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Tab troca o tipo da cota", "Tab switches the dimension type"),
     ("Chamada do furo", "Hole callout"),
     ("Representar roscas", "Show threads"),
+    ("Marca d'água enquanto não liberado", "Watermark until released"),
+    ("Lê o estado do desenho no projeto; some quando ele é liberado", "Reads the drawing state from the project; disappears once released"),
     ("Classe", "Class"),
     ("classe", "class"),
     ("desvios", "deviations"),
