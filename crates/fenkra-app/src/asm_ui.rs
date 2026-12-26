@@ -2377,8 +2377,6 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
     }
 }
 
-/// Ações da árvore: 0 apagar, 1 ocultar, 2 editar peça, 3 editável, 4 visualização, 5 fixar,
-/// 6 substituir, 7 subir, 8 descer, 9 renomear, 10 isolar, 11 suprimir restrição.
 /// Fim da linha da restrição ou junta na árvore: conflito, ou à espera do Atualizar (B497).
 fn marca_de_estado(st: &AsmState, id: Id, falhou: bool) -> String {
     if falhou {
@@ -2390,6 +2388,8 @@ fn marca_de_estado(st: &AsmState, id: Id, falhou: bool) -> String {
     }
 }
 
+/// Ações da árvore: 0 apagar, 1 ocultar, 2 editar peça, 3 editável, 4 visualização, 5 fixar,
+/// 6 substituir, 7 subir, 8 descer, 9 renomear, 10 isolar, 11 suprimir restrição.
 pub fn node_action(app: &mut App, id: Id, k: u8) {
     let Some(st) = app.asm.as_mut() else { return };
     // na seleção de várias peças, ocultar e apagar valem para todas

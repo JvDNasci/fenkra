@@ -193,7 +193,7 @@ mod tests {
     #[test]
     fn uma_rotacao_livre_aparece_sozinha() {
         let (mut a, f, m) = par();
-        a.add_mate(MateKind::Coincident, r(f, Geom::Axis { p: [40., 0., 0.], d: Z }), r(m, Geom::Axis { p: [-60., 0., 0.], d: Z }));
+        a.add_mate(MateKind::Coincident { flip: false }, r(f, Geom::Axis { p: [40., 0., 0.], d: Z }), r(m, Geom::Axis { p: [-60., 0., 0.], d: Z }));
         assert_eq!(resumo(&livres(&a, m).unwrap()), vec![(Movimento::Girar, "Z"), (Movimento::Mover, "Z")]);
         a.add_mate(MateKind::Contact, r(f, Geom::Plane { p: [0.; 3], n: Z }), r(m, Geom::Plane { p: [0.; 3], n: [0., 0., -1.] }));
         let g = livres(&a, m).unwrap();

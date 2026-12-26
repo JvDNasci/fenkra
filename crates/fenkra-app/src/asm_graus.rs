@@ -111,7 +111,7 @@ mod testes {
         let m = a.add_component("roda", NodeKind::Part { path: "b.fkp".into() }, Placement::default(), None);
         let r = |comp, geom| MateRef { comp, geom, pick: None, viva: None };
         let z = [0., 0., 1.];
-        a.add_mate(MateKind::Coincident, r(f, Geom::Axis { p: [0.; 3], d: z }), r(m, Geom::Axis { p: [0.; 3], d: z }));
+        a.add_mate(MateKind::Coincident { flip: false }, r(f, Geom::Axis { p: [0.; 3], d: z }), r(m, Geom::Axis { p: [0.; 3], d: z }));
         a.add_mate(MateKind::Contact, r(f, Geom::Plane { p: [0.; 3], n: z }), r(m, Geom::Plane { p: [0.; 3], n: [0., 0., -1.] }));
         let l = graus::livres(&a, m).unwrap();
         assert_eq!(l.iter().map(frase).collect::<Vec<_>>(), [format!("{} Z", tr("Gira em torno de"))]);
