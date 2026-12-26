@@ -21,4 +21,10 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Outro lado também", "Other side too"),
     ("Solda também a face de trás da peça do conjunto 1. O símbolo sai dos dois lados.", "Also welds the back face of the set 1 part. The symbol shows both sides."),
     ("Perna do outro lado", "Other side leg"),
+    ("Resumo de solda", "Weld summary"),
+    ("Taxa de deposição", "Deposition rate"),
+    ("Quanto metal o processo deposita por hora de arco aberto. Digite o valor do seu processo; 1,5 é só um ponto de partida.", "How much metal the process deposits per arc hour. Enter your process value; 1.5 is only a starting point."),
+    ("Nenhum cordão de solda na peça.", "No weld bead in the part."),
+    ("Tempo de arco", "Arc time"),
+    ("Massa pela seção do filete plano (perna² / 2), sem reforço nem perda de consumível.", "Mass from the flat fillet section (leg² / 2), without reinforcement or consumable loss."),
 ];

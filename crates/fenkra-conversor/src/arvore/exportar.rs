@@ -412,6 +412,9 @@ impl Tradutor {
                 if w.end_plane.is_some() {
                     return Err("cordão com plano de término não existe na versão 1".into());
                 }
+                if w.both_sides || w.all_around {
+                    return Err("cordão nos dois lados ou em todo o contorno não existe na versão 1".into());
+                }
                 let (a, b) = w.conjuntos();
                 let preenchido = |s: &str| (!s.trim().is_empty()).then(|| s.to_string());
                 let (comprimento, passo, vao) = match w.pattern {

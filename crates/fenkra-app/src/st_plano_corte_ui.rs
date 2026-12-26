@@ -75,3 +75,44 @@ fn perfil(ui: &mut egui::Ui, p: &PlanoDoPerfil, aj: Ajustes) {
         resp.on_hover_text(format!("{} {}: {lista} · {} {:.1} mm", tr("Barra"), i + 1, tr("sobra"), b.sobra));
     }
 }
+
+type Cordoes = std::sync::Arc<(fenkra_core::Document, Vec<fenkra_solidos::CordaoCalculado>)>;
+
+/// Seção "Resumo de solda" da lista de corte.
+pub fn resumo_de_solda(app: &App, ui: &mut egui::Ui) {
+    egui::CollapsingHeader::new(tr("Resumo de solda")).id_salt("st_resumo_solda").show(ui, |ui| {
+        let (id_taxa, id_cache) = (egui::Id::new("st_solda_taxa"), egui::Id::new("st_solda_resumo"));
+        let mut taxa = ui.data(|d| d.get_temp::<f64>(id_taxa)).unwrap_or(1.5);
+        ui.horizontal(|ui| {
+            ui.label(tr("Taxa de deposição"));
+            ui.add(crate::ui_ext::dv(&mut taxa).speed(0.05).range(0.01..=50.0).suffix(" kg/h").dica(tr("Quanto metal o processo deposita por hora de arco aberto. Digite o valor do seu processo; 1,5 é só um ponto de partida.")));
+        });
+        ui.data_mut(|d| d.insert_temp(id_taxa, taxa));
+        let guardado = ui.data(|d| d.get_temp::<Cordoes>(id_cache)).filter(|c| c.0 == app.open.doc);
+        let cordoes = guardado.unwrap_or_else(|| {
+            let novo = std::sync::Arc::new((app.open.doc.clone(), fenkra_solidos::weld_beads(&app.open.doc)));
+            ui.data_mut(|d| d.insert_temp(id_cache, novo.clone()));
+            novo
+        });
+        let densidade = fenkra_core::materiais::densidade(&app.open.doc.props.material);
+        let linhas = fenkra_solidos::st_resumo_solda::resumo(&cordoes.1, densidade, taxa);
+        if linhas.is_empty() {
+            ui.label(RichText::new(tr("Nenhum cordão de solda na peça.")).weak());
+            return;
+        }
+        egui::Grid::new("st_resumo_solda_tabela").striped(true).num_columns(4).show(ui, |ui| {
+            for h in ["Perna", "Comprimento", "Metal depositado", "Tempo de arco"] {
+                ui.label(RichText::new(tr(h)).strong());
+            }
+            ui.end_row();
+            for l in &linhas {
+                ui.label(format!("z{}", fenkra_solidos::st_solda::num_curto(l.perna)));
+                ui.label(format!("{:.0} mm", l.comprimento));
+                ui.label(format!("{:.3} kg", l.massa));
+                ui.label(format!("{:.1} min", l.minutos));
+                ui.end_row();
+            }
+        });
+        ui.label(RichText::new(tr("Massa pela seção do filete plano (perna² / 2), sem reforço nem perda de consumível.")).weak().small());
+    });
+}
