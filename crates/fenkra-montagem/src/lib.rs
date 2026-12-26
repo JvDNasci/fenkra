@@ -52,6 +52,7 @@ pub mod solve;
 pub mod subconjunto;
 pub mod transmissao;
 pub mod varrido;
+pub mod sequencia;
 
 pub use engrenagens::{calculo_par, inserir_par_engrenagens, CalculoPar, RelatorioEngrenagens};
 pub use estrutura::{estrutura_para_montagem, plano_do_documento, Gerado, GrupoGerado, GrupoPlano, Plano};

@@ -183,6 +183,10 @@ fn passo_ui(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado, selecao: &[Id]
             ui.end_row();
         }
     });
+    // B168: por onde as peças saem e se a ferramenta chega
+    if let Some(novo) = crate::asm_sequencia_ui::secao(ui, st, i) {
+        escrever(st, e, |x| x.passos[i].percurso = Some(novo));
+    }
 }
 
 /// Muda um texto. O primeiro caractere guarda o desfazer; os seguintes entram no mesmo.

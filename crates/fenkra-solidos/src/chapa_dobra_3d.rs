@@ -443,7 +443,7 @@ fn prisma(perfil: &[P], comprimento: f64) -> Malha {
 }
 
 /// Prisma do polígono (X, Y) ao longo de Z, centrado, com as normais para fora.
-fn prisma_z(poly: &[P], altura: f64) -> Malha {
+pub fn prisma_z(poly: &[P], altura: f64) -> Malha {
     let mut q = poly.to_vec();
     if area2(&q) < 0. {
         q.reverse();

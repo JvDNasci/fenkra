@@ -500,3 +500,8 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - Nenhuma página externa aberta. A posição da chapa sai de geometria própria: cada aba gira metade do ângulo de cada
   lado do punção, e a linha desce `(V/2)·tan(ângulo/2)`, a altura em que a chapa sem raio encosta nos dois ombros. O
   passo de 1° é critério do Fenkra.
+
+## Caminho de montagem e aperto (B168, ADR 0143), 26/12/2026
+- Nenhuma página externa aberta. A medida entre faces vem da família de fixador já cadastrada; soquetes e chaves vêm da
+  biblioteca da pessoa. **Critérios do Fenkra, sem fonte:** 1 mm³ como contato, 2 mm entre posições, 15° entre posições
+  do cabo, 0,2 mm entre a ferramenta e o apoio e 0,05 mm de diferença aceita na abertura.
