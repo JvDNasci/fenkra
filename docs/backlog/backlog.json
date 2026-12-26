@@ -1,6 +1,6 @@
 {
  "gerado_em": "2026-12-26",
- "tokens_total_k": 154480,
+ "tokens_total_k": 156460,
  "ondas": {
   "0": {
    "titulo": "Onda 0 — fundação: filosofia robusta (contexto, publicações, salvar, testes)",
@@ -12,25 +12,25 @@
    "titulo": "Onda 1 — bugs do design review",
    "versao": "0.1.0-alpha.31",
    "tokens_k": 11610,
-   "pct": 7.5
+   "pct": 7.4
   },
   "2": {
    "titulo": "Onda 2 — filosofia base + VPM local",
    "versao": "0.1.0-alpha.32",
    "tokens_k": 32350,
-   "pct": 20.9
+   "pct": 20.7
   },
   "3": {
    "titulo": "Onda 3 — módulos novos e lacunas do benchmark",
    "versao": "0.1.0-alpha.33+",
    "tokens_k": 24700,
-   "pct": 16.0
+   "pct": 15.8
   },
   "4": {
    "titulo": "Onda 4 — módulos de engenharia a jusante (cálculo, DFM, nesting, custeio…)",
    "versao": "0.2.x",
-   "tokens_k": 77140,
-   "pct": 49.9
+   "tokens_k": 79120,
+   "pct": 50.6
   }
  },
  "itens": [
@@ -9372,7 +9372,7 @@
    "teste": "Auto + Visual",
    "area": "Chapa metálica",
    "status": "em andamento",
-   "pct": 0.5
+   "pct": 0.4
   },
   {
    "id": "B568",
@@ -10284,7 +10284,7 @@
    "teste": "Auto + Visual",
    "area": "Projeto",
    "status": "a fazer",
-   "pct": 0.5
+   "pct": 0.4
   },
   {
    "id": "B625",
@@ -10332,7 +10332,7 @@
    "teste": "Auto + Visual",
    "area": "Projeto",
    "status": "em andamento",
-   "pct": 0.5
+   "pct": 0.4
   },
   {
    "id": "B628",
@@ -10749,6 +10749,310 @@
    "area": "Projeto",
    "status": "a fazer",
    "pct": 0.2
+  },
+  {
+   "id": "B654",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "README profissional em português e inglês",
+   "oque": "Fase aberta (26/12). O README ainda diz alpha.26 e lista só parte das bancadas. Refazer nos dois idiomas: o que é, para quem, imagem no topo, bancadas com estado real (pronto, experimental), uso com IA, download, limites conhecidos. Depende de: B662 para o link de download e da versão candidata para as imagens. Aceite: toda afirmação aponta para teste, captura ou documento; nenhum link quebrado; as duas versões dizem o mesmo; aprovado pelo titular.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 120,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B655",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Vitrine visual: capturas, GIFs e recursos pouco conhecidos",
+   "oque": "Fase aberta (26/12). Página de recursos com uma captura ou GIF por bancada e destaque para o que hoje quase não aparece: verificação de soldas e ligações, usinagem com simulação, escoamento, compósitos, custos, instruções de montagem, cliente em HTML, linha de comando. Depende de: versão candidata, B599. Aceite: uma peça visual por bancada, feita na mesma versão, sem nome de pessoa, cliente ou caminho do PC.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 200,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B656",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Textos de divulgação para Reddit, Hacker News, TabNews e LinkedIn",
+   "oque": "Fase aberta (26/12). Um rascunho por canal, no idioma e no tom de cada um, com as regras de autopromoção do canal conferidas antes. Depende de: B654, B662, B671. Aceite: rascunhos entregues ao titular, sem promessa que o programa não cumpre; publicar é ação do titular.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 60,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.0
+  },
+  {
+   "id": "B657",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "CONTRIBUTING e documentação de entrada em dia",
+   "oque": "Fase aberta (26/12). O CONTRIBUTING diz que não há CI nem pasta .github, e as duas existem; o roadmap parou na alpha.26. Corrigir e criar versão em inglês com o caminho do primeiro pull request. Sem mudar licença nem CLA. Depende de: nada. Aceite: pessoa de fora compila e roda um teste só com o guia; links conferidos por script.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 100,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B658",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Modelos de issue e pull request, conferência do CLA e canal de segurança",
+   "oque": "Fase aberta (26/12). Modelos de bug, pedido e peça que falha; modelo de PR com a lista do CONTRIBUTING; conferência automática da frase de aceite do CLA vigente; SECURITY e código de conduta. Depende de: B657. Aceite: PR de teste sem aceite fica marcado e com aceite passa; textos em português e inglês.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 80,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B659",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Primeiras tarefas para quem chega: good first issue e help wanted",
+   "oque": "Fase aberta (26/12). Rascunho de 20 issues tiradas do backlog, em inglês, cada uma com contexto, arquivos, como testar e tamanho. Depende de: B657, B658, B661. Aceite: 10 de entrada que não exigem o OpenCASCADE e 10 maiores; criadas no GitHub só com o sim do titular.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 100,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B660",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Roadmap público",
+   "oque": "Fase aberta (26/12). Agora, em seguida e depois, por bancada, com o que não vamos fazer nesta fase e sem data que não esteja decidida. Substitui o roadmap parado na alpha.26. Depende de: design review. Aceite: cada linha aponta para item do backlog; português e inglês.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 50,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.0
+  },
+  {
+   "id": "B661",
+   "onda": 4,
+   "prio": "P2",
+   "titulo": "Módulos abertos à colaboração externa",
+   "oque": "Fase aberta (26/12). Fichas de módulos pequenos e pouco acoplados (DXF, custos, tolerâncias, laminado, escoamento, render, usinagem, biblioteca de normas, traduções) com fronteira, testes e responsável. Núcleo, motor geométrico e formato de arquivo só com conversa antes. Depende de: B657. Aceite: cada ficha compila e testa o módulo com um comando.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 60,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.0
+  },
+  {
+   "id": "B662",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Versão alpha pré-compilada para Windows",
+   "oque": "Fase aberta (26/12). Pacote pronto na página de versões, com SHA256, licenças, notas e limites; hoje não há nenhuma versão publicada, e testar exige compilar tudo. Avaliar instalador e assinatura. Depende de: critério de lançamento e conferência em PC limpo. Aceite: em Windows sem ferramentas de programação, baixa, abre e faz a peça do guia; publicar só com o sim do titular.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 120,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B663",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Compilação simples para quem contribui",
+   "oque": "Fase aberta (26/12). Um script confere e prepara o ambiente, com modo sem OpenCASCADE para interface, documentação e módulos puros. Reduzir a CI, hoje com mais de uma hora. Depende de: B657. Aceite: do clone ao primeiro teste com dois comandos; tempo medido em máquina limpa e escrito no guia.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 120,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B664",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Exemplos funcionais para novos usuários",
+   "oque": "Fase aberta (26/12). Seis projetos abertos pela tela inicial: peça usinada, chapa, estrutura soldada, montagem com fixadores, folha e roteiro por IA. Depende de: B627, B623. Aceite: abrem sem erro na versão publicada, mudar o parâmetro principal atualiza tudo, e a suíte recalcula todos.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 150,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B665",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Método de validação em projetos reais",
+   "oque": "Fase aberta (26/12). Roteiro por projeto: escopo, critério de sucesso, conferência por outro meio, registro de tempo, falhas e desvios, e decisão de usar ou não. Cálculo é pré-dimensionamento: quem aprova é o engenheiro responsável. Depende de: B666. Relacionado: B610. Aceite: um projeto próprio passa pelo roteiro inteiro, com relatório.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 80,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B666",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Confidencialidade dos projetos de parceiros",
+   "oque": "Fase aberta (26/12). Projeto real fica fora do repositório; no backlog entra só código neutro. Verificação antes do envio barra nomes da lista privada, caminhos pessoais e arquivo de projeto fora das pastas de exemplo. Definir com o titular o que pode ir a serviço de IA. Depende de: nada. Aceite: teste com nome e arquivo falsos é barrado; a lista privada nunca entra no repositório; o que já é público foi revisado.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 80,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B667",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Problema de projeto real vira teste de regressão",
+   "oque": "Fase aberta (26/12). A falha é reduzida a uma peça mínima, refeita com medidas próprias, sem dado do parceiro, e entra na suíte com o item do backlog. Depende de: B665, B666. Aceite: teste falha antes da correção e passa depois; três falhas reais passaram pelo processo.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 70,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.0
+  },
+  {
+   "id": "B668",
+   "onda": 4,
+   "prio": "P0",
+   "titulo": "Ferramentas do MCP iguais às anunciadas",
+   "oque": "Fase aberta (26/12). Auditoria de 26/12: 87 ferramentas na alpha.45 de teste; faltam na documentação pacote_fabrica, custos, criar_dobra_conica e criar_ligacao, além de verificar_rebites, já no código. Gerar a tabela pelo próprio servidor e testar a igualdade. Depende de: nada. Aceite: ferramenta sem documentação, ou anunciada e ausente, quebra a suíte.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 40,
+   "teste": "Manual",
+   "area": "IA e automação",
+   "status": "a fazer",
+   "pct": 0.0
+  },
+  {
+   "id": "B669",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Lista de ferramentas do MCP mais leve para agentes",
+   "oque": "Fase aberta (26/12). A lista completa tem cerca de 99 mil caracteres e ocupa o contexto do modelo em todo uso. Oferecer conjunto básico com descoberta por assunto e descrições curtas. Depende de: B668, B670 para medir. Aceite: lista inicial pelo menos 60% menor, sem piorar o acerto no benchmark.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 80,
+   "teste": "Manual",
+   "area": "IA e automação",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B670",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Benchmark com agentes de IA reais",
+   "oque": "Fase aberta (26/12). Nenhum modelo de verdade completou uma peça pelo MCP: o teste de 13/11 parou no login e a reconstrução da suíte usa agente de roteiro. Dez tarefas públicas (peça, STEP, chapa, montagem, folha, requisitos), três repetições, pelo menos dois modelos, nota automática por medida. Depende de: B668, B287 e do login do titular. Aceite: tabela reproduzível com acerto, tentativas, tempo e custo, mostrando também as falhas.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 250,
+   "teste": "Manual",
+   "area": "IA e automação",
+   "status": "a fazer",
+   "pct": 0.2
+  },
+  {
+   "id": "B671",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Três demonstrações de engenharia com IA",
+   "oque": "Fase aberta (26/12). STEP para peça paramétrica; peça, montagem e folha a partir de um pedido; requisitos conferidos, com um reprovado e corrigido. Só peças próprias. Depende de: B670. Aceite: cada uma gravada sem corte enganoso, com pedido, arquivos finais e taxa de acerto do benchmark; dá para repetir.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 180,
+   "teste": "Manual",
+   "area": "IA e automação",
+   "status": "a fazer",
+   "pct": 0.1
+  },
+  {
+   "id": "B672",
+   "onda": 4,
+   "prio": "P1",
+   "titulo": "Posicionamento e mensagem do projeto",
+   "oque": "Fase aberta (26/12). Plataforma aberta de engenharia mecânica preparada para agentes de IA, completa também para uso tradicional. Frase, três provas, público e o que não prometer, usados em README, repositório e textos. Depende de: design review; a afirmação sobre IA espera o B670. Aceite: mesma mensagem nos canais, e cada prova com evidência.",
+   "origem": [
+    "USR-CHECK"
+   ],
+   "catalogo": [],
+   "tokens_k": 40,
+   "teste": "Manual",
+   "area": "Projeto",
+   "status": "a fazer",
+   "pct": 0.0
   }
  ]
 }
