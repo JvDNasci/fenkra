@@ -869,6 +869,25 @@ fn listas_de_comandos_ficam_coerentes() {
     }
 }
 
+/// B600: a lista de formatos sai da mesma matriz da tela, e `exportar` grava os que ela promete.
+#[test]
+fn formatos_sao_listados_e_os_novos_se_exportam() {
+    let d = pasta_limpa("formatos");
+    let mut s = sessao(&d);
+    let r = s.executar("formatos", &json!({})).unwrap();
+    let lista = r["formatos"].as_array().unwrap();
+    let achar = |n: &str| lista.iter().find(|l| l["formato"] == n).unwrap_or_else(|| panic!("{n}"));
+    assert_eq!((&achar("OFF")["le"], &achar("OFF")["grava"]), (&json!(true), &json!(true)));
+    assert_eq!((&achar("IDF")["le"], &achar("IDF")["grava"]), (&json!(true), &json!(false)));
+    precisa_kernel!();
+    bloco(&mut s);
+    for ext in ["off", "3ds", "usda", "glb", "brep"] {
+        let a = format!("b.{ext}");
+        s.executar("exportar", &json!({ "arquivo": a })).unwrap_or_else(|e| panic!("{ext}: {}", e.codigo));
+        assert!(std::fs::metadata(d.join(&a)).unwrap().len() > 100, "{ext}");
+    }
+}
+
 // ------------------------------------------------------------------ API Python
 
 #[test]

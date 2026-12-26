@@ -63,6 +63,8 @@ pub const ITENS_FORA: &[&str] = &[
     "sólido paramétrico sem malha pronta",
     "furo em face",
     "canto arredondado de perfil",
+    "variante",
+    "objeto oculto",
     "cavidade interna que ficou como sólido à parte",
     "peça com vários materiais, que ficou com a cor do maior",
 ];

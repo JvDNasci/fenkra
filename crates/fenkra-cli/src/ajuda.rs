@@ -12,11 +12,12 @@ type Linha = (&'static str, &'static str, &'static str, &'static str, &'static s
 pub const AJUDAS: &[Linha] = &[
     ("versao", "Versão do programa e da API.", "", "{}", "comandos"),
     ("comandos", "Lista os comandos da sessão.", "", "{}", "ajuda"),
+    ("formatos", "Lista os formatos de arquivo: o que cada um lê, grava e leva (cor, montagem, unidade...).", "", "{}", "exportar"),
     ("ajuda", "Explica um comando.", "comando (opcional)", r#"{"comando":"detalhar"}"#, ""),
     ("nova_peca", "Começa uma peça vazia.", "nome", r#"{"nome":"quadro"}"#, "criar_esboco"),
     ("abrir", "Abre uma peça da pasta.", "arquivo (.fkx ou .fkp)", r#"{"arquivo":"quadro.fkx"}"#, "arvore"),
     ("salvar", "Grava a peça.", "arquivo (.fkx ou .fkp), sobrescrever", r#"{"arquivo":"quadro.fkp"}"#, "exportar"),
-    ("exportar", "Exporta pela extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) e dxf ou dwg (chapa planificada). Com montagem em edição e sem peça, ou com montagem=true, exporta a montagem.", "arquivo, sobrescrever, montagem, versao_dwg (2018 ou 2000)", r#"{"arquivo":"quadro.step"}"#, "detalhar"),
+    ("exportar", "Exporta pela extensão: step, iges, brep, 3dm, stl, 3mf, obj, ply, amf, off, 3ds, gltf, glb, wrl, x3d, dae, usda, usdz, ifc, nc1 (perfis) e dxf ou dwg (chapa planificada). Com montagem em edição e sem peça, ou com montagem=true, exporta a montagem.", "arquivo, sobrescrever, montagem, versao_dwg (2018 ou 2000)", r#"{"arquivo":"quadro.step"}"#, "detalhar"),
     ("arvore", "Devolve a árvore .fkx da peça.", "", "{}", ""),
     ("relatorio", "Status de cada item, com o motivo dos erros.", "", "{}", "desfazer"),
     ("parametros", "Parâmetros da peça e valores.", "", "{}", "definir_parametro"),

@@ -136,7 +136,7 @@ fn t_exportar_step(a: &Value) -> Result<Value, ErroApi> {
 fn e_exportar_arquivo() -> Value {
     objeto(
         json!({
-            "arquivo": { "type": "string", "description": "destino relativo à pasta; a extensão escolhe: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf/dwg (chapa planificada)" },
+            "arquivo": { "type": "string", "description": "destino relativo à pasta; a extensão escolhe: step, iges, brep, 3dm, stl, 3mf, obj, ply, amf, off, 3ds, glb, usdz, ifc, nc1 (perfis) ou dxf/dwg (chapa planificada)" },
             "sobrescrever": { "type": "boolean" },
             "montagem": { "type": "boolean", "description": "exporta a montagem em vez da peça" },
             "versao_dwg": { "enum": ["2018", "2000"] },
@@ -706,7 +706,7 @@ pub const FERRAMENTAS: [Ferramenta; 54] = [
     leitura("verificar", "Verificar requisitos", "Confere os requisitos da peça, um resultado por requisito com o que foi medido: massa, furos, folga e interferência entre corpos, caixa máxima e se um parâmetro trocado chega na forma. Serve de critério quando não há STEP alvo. Não muda a peça.", "verificar", e_verificar, igual),
     leitura("consultar_biblioteca", "Consultar biblioteca de normas", "Famílias de fixadores normalizados, tamanhos, medidas e a faixa do furo de passagem. Use antes de furar para um parafuso.", "biblioteca", e_biblioteca, igual),
     edicao("exportar_step", "Exportar STEP", "Grava o sólido em STEP. Nunca troca um arquivo que existe sem `sobrescrever`.", "exportar", e_exportar, t_exportar_step),
-    edicao("exportar", "Exportar", "Grava a peça ou a montagem no formato da extensão: step, iges, stl, 3mf, obj, ifc, nc1 (perfis) ou dxf (chapa planificada). Formato que não se aplica à peça devolve erro. Desenho 2D sai por detalhar.", "exportar", e_exportar_arquivo, igual),
+    edicao("exportar", "Exportar", "Grava a peça ou a montagem no formato da extensão: step, iges, brep, 3dm, stl, 3mf, obj, ply, amf, off, 3ds, glb, usdz, ifc, nc1 (perfis) ou dxf (chapa planificada). Formato que não se aplica à peça devolve erro. Desenho 2D sai por detalhar.", "exportar", e_exportar_arquivo, igual),
     edicao("pacote_fabrica", "Pacote de fábrica", "Grava num ZIP ou pasta o que a oficina precisa: PDF, STEP, DXF planificado de cada chapa, NC1 dos perfis, lista de peças e de corte, com nomes por regra. Vem do projeto da pasta, da montagem em edição ou da peça aberta. Se faltar um dado, responde `gerado: false` com as pendências; mostre-as à pessoa antes de repetir com gerar_com_faltas.", "pacote_fabrica", e_pacote_fabrica, igual),
     edicao("custos", "Custos", "Custo, margem e preço da peça aberta ou da montagem, com a conta aberta. Sem `modelo` os preços são de exemplo (diga isso à pessoa). O que falta fica pendente, com o total vazio.", "custos", e_custos, igual),
     edicao("escada_guarda_corpo", "Escada e guarda-corpo (NR-12)", "Gera escada com degraus, longarinas e guarda-corpo, ou guarda-corpo ao longo da borda de uma plataforma, e devolve os itens do Anexo III da NR-12 que passam ou não. Refaz-se quando um parâmetro citado muda.", "escada_guarda", e_escada, igual),

@@ -415,3 +415,16 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   na tela como sugestão ou estimativa.
 - Bloco IK do NC1: a sintaxe segue a do AK já registrada acima. O **sentido horário não foi confirmado**: as duas
   buscas não acharam a especificação e a página de ajuda que confirma o AK recusou o acesso. O arquivo gravado avisa.
+## Formatos abertos de troca: OFF, 3DS, USD em texto e PLT (B600, 25/12)
+- Estrutura do OFF (cabeçalho, contagens, vértices, faces, cor), dos blocos do 3DS (códigos, tamanhos, índices de 16
+  bits), das palavras do USD em texto e dos comandos da linguagem de pena (duas letras, 0,025 mm por passo): escritas
+  de memória, a partir do conhecimento geral desses formatos. Nenhuma especificação foi aberta nesta leva e nenhum
+  código foi copiado. Os testes gravam e leem com o próprio Fenkra; falta conferir com arquivos de outros programas.
+
+## Placa eletrônica em IDF e IDX (B142, 25/12)
+- **IDF**: ordem dos campos, unidades (THOU, MM, TNM), sentido do ângulo e regra do componente embaixo conferidos no
+  leitor do KiCad (software livre, `utils/idftools`, https://gitlab.com/kicad/code/kicad) e na documentação do pacote
+  `idf-parser` (https://docs.rs/idf-parser). Só o entendimento do formato; nenhum código copiado. A placa de prova foi
+  escrita aqui.
+- **IDX (EDMD)**: **sem fonte conferida.** Nem o esquema nem um arquivo de exemplo público foram achados; as etiquetas
+  vêm de memória. Por isso a leitura aparece como Experimental no relatório da importação.

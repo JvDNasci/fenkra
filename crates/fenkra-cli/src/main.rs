@@ -10,12 +10,14 @@ const AJUDA: &str = "\
 uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
 
   versao | comandos
+  formatos                      o que cada formato de arquivo lê, grava e leva
   recalcular PECA               status de cada item, volume e caixa
   medir PECA                    volume, área, centroide, inércia e caixa
   parametros PECA
   definir PECA NOME EXPR --saida ARQ [--sobrescrever]
   exportar PECA SAIDA.EXT [--sobrescrever]
-                                pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
+                                pela extensão: step, iges, brep, 3dm, stl, 3mf, obj, ply, amf,
+                                off, 3ds, gltf, glb, wrl, x3d, dae, usda, usdz, ifc, nc1, dxf (chapa)
   conjunto_saida DESENHO.fkd [NOME] [--sobrescrever]
   familia PECA.fkp PASTA [step|stl] [--sobrescrever]
   pacote_fabrica [PECA] --saida X.zip|PASTA [--gerar-com-faltas] [--todas] [--regra R] [--sobrescrever]
@@ -145,6 +147,7 @@ fn plano(l: &Linha) -> Result<Vec<(&'static str, Value)>, String> {
     Ok(match r.as_slice() {
         ["versao"] => vec![("versao", json!({}))],
         ["comandos"] => vec![("comandos", json!({}))],
+        ["formatos"] => vec![("formatos", json!({}))],
         ["recalcular", p] => vec![abrir(p), ("recalcular", json!({}))],
         ["medir", p] => vec![abrir(p), ("medir", json!({}))],
         ["ver", p] => {

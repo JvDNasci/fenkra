@@ -49,6 +49,9 @@ pub(crate) const FORA_IGES: &str = "Entidades que o leitor de IGES não traduziu
 pub(crate) const FORA_MALHA: &str = "Geometria exata: {0} guarda só triângulos; o corpo é facetado, sem cilindros nem arestas exatas.";
 pub(crate) const FORA_MALHA_ITENS: &str = "Fora do documento: {0} ({1}).";
 pub(crate) const AV_MALHA_SEM_UNIDADE: &str = "O {0} não declara a unidade: os números foram lidos como milímetros. Confira a caixa e escolha a unidade do arquivo.";
+pub(crate) const AV_EXPERIMENTAL_IDX: &str = "Experimental: a leitura de IDX ainda não foi conferida com arquivo de outro programa. Confira a espessura, os furos e a posição dos componentes antes de usar.";
+pub(crate) const AV_EXTERNO: &str = "Convertido por {0}, programa externo ({1}). O Fenkra não confere essa conversão. Limitação declarada na ficha: {2}.";
+pub(crate) const FORA_EXTERNO: &str = "Comandos, esboços e parâmetros do arquivo original: o conversor externo entrega só a geometria.";
 pub(crate) const AV_SUPERFICIES: &str = "{0} ficou como superfície de referência: o reparo não chegou a um sólido fechado.";
 pub(crate) const AV_DEFEITOS_FORA: &str = "Defeitos demais para listar: {0} de {1} estão na lista.";
 
@@ -76,6 +79,9 @@ pub const NOTAS: &[&str] = &[
     FORA_MALHA,
     FORA_MALHA_ITENS,
     AV_MALHA_SEM_UNIDADE,
+    AV_EXPERIMENTAL_IDX,
+    AV_EXTERNO,
+    FORA_EXTERNO,
     AV_SUPERFICIES,
     AV_DEFEITOS_FORA,
 ];
