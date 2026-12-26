@@ -313,19 +313,24 @@ TopoDS_Edge caminho(const Secao& s, const gp_XY& q, double L) {
     return BRepBuilderAPI_MakeEdge(gp_Circ(gp_Ax2(c, s.y, s.x), q.X())).Edge();
 }
 
-// Começo e fim da linha de contato dentro da face; falso se ela não passa pela face.
-bool trecho_na_face(const TopoDS_Edge& linha, const TopoDS_Face& f, double& t0, double& t1) {
+// Trechos da linha de contato que ficam dentro da face, em ordem e já emendados quando se tocam.
+using Trechos = std::vector<std::pair<double, double>>;
+
+Trechos trechos_na_face(const TopoDS_Edge& linha, const TopoDS_Face& f, double passo) {
+    Trechos v;
     BRepAlgoAPI_Common c(linha, f);
-    if (!c.IsDone() || c.Shape().IsNull()) return false;
-    bool achou = false;
+    if (!c.IsDone() || c.Shape().IsNull()) return v;
     for (TopExp_Explorer e(c.Shape(), TopAbs_EDGE); e.More(); e.Next()) {
         BRepAdaptor_Curve cv(TopoDS::Edge(e.Current()));
-        const double a = cv.FirstParameter(), b = cv.LastParameter();
-        t0 = achou ? std::min(t0, a) : a;
-        t1 = achou ? std::max(t1, b) : b;
-        achou = true;
+        if (cv.LastParameter() - cv.FirstParameter() > 1e-6) v.emplace_back(cv.FirstParameter(), cv.LastParameter());
     }
-    return achou && t1 - t0 > 1e-6;
+    std::sort(v.begin(), v.end());
+    Trechos junto;
+    for (const auto& t : v) {
+        if (!junto.empty() && t.first - junto.back().second <= passo) junto.back().second = std::max(junto.back().second, t.second);
+        else junto.push_back(t);
+    }
+    return junto;
 }
 
 TopoDS_Edge arco(const Secao& s, const gp_XY& a, const gp_XY& m, const gp_XY& b, double t) {
@@ -376,8 +381,10 @@ struct Esfera {
     gp_XY c, a, b, x;
 };
 
+// `na_borda` volta verdadeiro quando o filete dá a volta inteira e foi aparado na borda da peça.
 bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face& fb, double r, int lado, rust::Slice<const int32_t> tags,
-                       rust::Vec<int32_t>& out, std::unique_ptr<Shape>& res, std::string& motivo) {
+                       rust::Vec<int32_t>& out, std::unique_ptr<Shape>& res, std::string& motivo, bool& na_borda) {
+    na_borda = false;
     Secao sec;
     Traco ta, tb;
     if (!monta_secao(fa, fb, sec, ta, tb, motivo)) return false;
@@ -412,8 +419,9 @@ bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face&
         falhar_se_cancelado();
         try {
             const TopoDS_Edge la = caminho(sec, e.a, L), lb = caminho(sec, e.b, L);
-            double a0 = 0, a1 = 0, b0 = 0, b1 = 0;
-            const bool na = trecho_na_face(la, fa, a0, a1), nb = trecho_na_face(lb, fb, b0, b1);
+            const double passo = sec.gira ? 1e-5 / std::max(e.a.X(), e.b.X()) : 1e-5;
+            const Trechos tra = trechos_na_face(la, fa, passo), trb = trechos_na_face(lb, fb, passo);
+            const bool na = !tra.empty(), nb = !trb.empty();
             if (!na || !nb) {
                 if (firme) continue;
                 // de que lado do contato a face está diz se o raio é pequeno ou grande demais
@@ -425,12 +433,44 @@ bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face&
             }
             // daqui para a frente o caso é este: o motivo dele vale mais que o de um lado sem contato
             firme = true;
+            const double a0 = tra.front().first, a1 = tra.back().second, b0 = trb.front().first, b1 = trb.back().second;
             const double volta = 2 * M_PI - 1e-6;
-            const bool inteira = sec.gira && a1 - a0 >= volta && b1 - b0 >= volta;
-            const double passo = sec.gira ? 1e-5 / std::max(e.a.X(), e.b.X()) : 1e-5;
+            // contato em volta inteira: um trecho só, sem falha no meio
+            const bool ia = tra.size() == 1 && a1 - a0 >= volta, ib = trb.size() == 1 && b1 - b0 >= volta;
+            // um lado dá a volta e o outro sai da face (pino que encosta na borda da placa): o filete dá a
+            // volta inteira e é aparado pelas faces planas onde o contato sai
+            const bool aparada = sec.gira && ia != ib;
+            const bool inteira = sec.gira && ((ia && ib) || aparada);
+            const Trechos& falho = ia ? trb : tra;
             double t0 = std::min(a0, b0), t1 = std::max(a1, b1);
             std::vector<gp_Pln> tampas;
-            if (!inteira && (std::abs(a0 - b0) > passo || std::abs(a1 - b1) > passo)) {
+            if (aparada) {
+                std::vector<gp_Pnt> fins;
+                for (const auto& t : falho)
+                    for (const double x : {t.first, t.second})
+                        // o começo da volta não é ponta quando o trecho continua do outro lado dele
+                        if (!((x < passo && falho.back().second > 2 * M_PI - passo) || (x > 2 * M_PI - passo && falho.front().first < passo)))
+                            fins.push_back(sec.em(ia ? e.b : e.a, x));
+                std::vector<char> plana(fins.size(), 0);
+                for (TopExp_Explorer x(s.s, TopAbs_FACE); x.More(); x.Next()) {
+                    const TopoDS_Face f = TopoDS::Face(x.Current());
+                    if (f.IsSame(fa) || f.IsSame(fb)) continue;
+                    BRepAdaptor_Surface su(f);
+                    if (su.GetType() != GeomAbs_Plane) continue;
+                    bool usa = false;
+                    for (size_t i = 0; i < fins.size(); ++i) {
+                        BRepExtrema_DistShapeShape d(f, BRepBuilderAPI_MakeVertex(fins[i]).Vertex());
+                        if (d.IsDone() && d.Value() <= 1e-5) plana[i] = usa = true;
+                    }
+                    if (usa) tampas.push_back(su.Plane());
+                }
+                if (fins.empty() || std::find(plana.begin(), plana.end(), 0) != plana.end()) {
+                    motivo = "o filete sai da peça por uma borda curva: a esfera ainda só para em bordas planas";
+                    continue;
+                }
+                t0 = 0;
+                t1 = 2 * M_PI;
+            } else if (!inteira && (std::abs(a0 - b0) > passo || std::abs(a1 - b1) > passo)) {
                 // pontas em esquadro diferente: varre com sobra e apara pelos planos das tampas
                 bool ponta[4] = {false, false, false, false};
                 const gp_Pnt fim[4] = {sec.em(e.a, a0), sec.em(e.b, b0), sec.em(e.a, a1), sec.em(e.b, b1)};
@@ -462,11 +502,38 @@ bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face&
             const gp_XY fora = (e.a - e.c) + (e.b - e.c);
             if (fora.Modulus() < 1e-6 * r) continue;
             const gp_XY meio = e.c + fora * (r / fora.Modulus());
-            const gp_Pnt dentro = sec.em(meio, (std::max(a0, b0) + std::min(a1, b1)) / 2);
+            double onde = (std::max(a0, b0) + std::min(a1, b1)) / 2;
+            if (aparada) {
+                // no meio do maior trecho com contato, longe das bordas
+                double maior = 0;
+                for (const auto& t : falho)
+                    if (t.second - t.first > maior) {
+                        maior = t.second - t.first;
+                        onde = (t.first + t.second) / 2;
+                    }
+            }
+            const gp_Pnt dentro = sec.em(meio, onde);
+            if (aparada) {
+                // aparar pelo plano só serve quando todo o contato fica do mesmo lado dele: um rasgo no
+                // caminho também tem paredes planas, e o corte levaria o filete do outro lado junto
+                auto lado_do_plano = [](const gp_Pln& pl, const gp_Pnt& p) { return gp_Vec(pl.Location(), p).Dot(gp_Vec(pl.Axis().Direction())); };
+                bool cabe = true;
+                for (const gp_Pln& pl : tampas) {
+                    const double s0 = lado_do_plano(pl, dentro) > 0 ? 1 : -1;
+                    for (const auto& t : falho)
+                        for (int i = 0; i <= 16; ++i) cabe = cabe && s0 * lado_do_plano(pl, sec.em(ia ? e.b : e.a, t.first + (t.second - t.first) * i / 16)) > -1e-5;
+                }
+                if (!cabe) {
+                    motivo = "há um rasgo ou um rebaixo no caminho do filete: faça o filete antes dele";
+                    continue;
+                }
+            }
             const double H = 4 * L;
             auto monta = [&](const std::vector<TopoDS_Edge>& lados) { return apara(varre_secao(sec, lados, t0, t1, inteira), tampas, dentro, H); };
             const TopoDS_Shape canto = monta({arco(sec, e.a, meio, e.b, t0), pela_face(sec, tb, e.b, e.x, t0), pela_face(sec, ta, e.x, e.a, t0)});
-            if (volume_de(canto) < 1e-12 || !BRepCheck_Analyzer(canto).IsValid()) {
+            // aparado rente ao pino, o anel fica com espessura zero numa linha e sozinho não é um sólido
+            // válido; somado ao pino é, e a peça pronta é conferida logo abaixo
+            if (volume_de(canto) < 1e-12 || (!aparada && !BRepCheck_Analyzer(canto).IsValid())) {
                 motivo = "a seção do filete não gerou um sólido válido: mude o raio";
                 continue;
             }
@@ -491,6 +558,7 @@ bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face&
             }
             out = std::move(nova);
             res = std::move(feito);
+            na_borda = aparada;
             return true;
         } catch (const Standard_Failure&) {
             motivo = "o kernel não conseguiu fechar o filete entre as faces: mude o raio";
@@ -504,7 +572,8 @@ bool filete_pela_secao(const Shape& s, const TopoDS_Face& fa, const TopoDS_Face&
 
 }  // namespace
 
-// Devolve a peça; `como` recebe 1 (tirou as faces do meio) ou 2 (seção exata somada ou subtraída).
+// Devolve a peça; `como` recebe 1 (tirou as faces do meio), 2 (seção exata somada ou subtraída) ou 3 (idem,
+// em volta inteira e aparada na borda da peça).
 std::unique_ptr<Shape> filete_faces_t(const Shape& s, double ax, double ay, double az, double bx, double by, double bz, double r, uint8_t lado,
                                       rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out, rust::Vec<int32_t>& como) {
     return guard("filete de face", [&]() -> std::unique_ptr<Shape> {
@@ -528,8 +597,9 @@ std::unique_ptr<Shape> filete_faces_t(const Shape& s, double ax, double ay, doub
             }
         }
         std::unique_ptr<Shape> res;
-        if (filete_pela_secao(s, fa, fb, r, lado, tags, out, res, m2)) {
-            como.push_back(2);
+        bool na_borda = false;
+        if (filete_pela_secao(s, fa, fb, r, lado, tags, out, res, m2, na_borda)) {
+            como.push_back(na_borda ? 3 : 2);
             return res;
         }
         const std::string& m = m1.empty() ? m2 : m1;
