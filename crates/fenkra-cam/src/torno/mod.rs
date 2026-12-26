@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Torneamento externo (B587, ADR 0126): facear, desbastar, acabar, abrir canal e abrir rosca.
+//! Torneamento externo (B587, ADR 0130): facear, desbastar, acabar, abrir canal e abrir rosca.
 //!
 //! A mesma ordem da fresa: gera o caminho, escreve o G-code, **lê de volta** e só então simula e confere.
 //! Tudo acontece no plano `[z, r]`: z = 0 na ponta livre da peça, negativo para a castanha, e r é o raio.

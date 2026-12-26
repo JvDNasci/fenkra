@@ -1,4 +1,4 @@
-# ADR 0126: torneamento por perfil raio × comprimento
+# ADR 0130: torneamento por perfil raio × comprimento
 
 Data: 2026-12-25. Estado: proposta (B587, primeira fatia).
 
