@@ -187,6 +187,8 @@ rust::Vec<double> ray_hits(const Shape& s, double px, double py, double pz, doub
 bool same_face(const Shape& s, double ax, double ay, double az, double bx, double by, double bz);
 std::unique_ptr<Shape> full_round_t(const Shape& s, double mx, double my, double mz, double ax, double ay, double az, double cx, double cy, double cz, double width, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
 std::unique_ptr<Shape> face_face_fillet_t(const Shape& s, double ax, double ay, double az, double bx, double by, double bz, double r, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
+std::unique_ptr<Shape> filete_faces_t(const Shape& s, double ax, double ay, double az, double bx, double by, double bz, double r, uint8_t lado, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out, rust::Vec<int32_t>& como);
+std::unique_ptr<Shape> filete_preparar_t(const Shape& s, double minima, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
 
 int32_t face_index(const Shape& s, double px, double py, double pz, double limit);
 rust::Vec<uint32_t> edges_through(const Shape& s, double px, double py, double pz, double limit);

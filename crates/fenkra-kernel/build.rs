@@ -13,6 +13,7 @@ fn main() {
     println!("cargo:rerun-if-changed=cpp/features.inc");
     println!("cargo:rerun-if-changed=cpp/surfaces.inc");
     println!("cargo:rerun-if-changed=cpp/hybrid.inc");
+    println!("cargo:rerun-if-changed=cpp/filete.inc");
     println!("cargo:rerun-if-changed=cpp/sheet.inc");
     println!("cargo:rerun-if-changed=cpp/drawing.inc");
     println!("cargo:rerun-if-changed=cpp/xde.inc");

@@ -264,6 +264,15 @@ impl Ctx<'_> {
                     }
                     // a aresta comum às faces clicadas; a interface a acha na malha pelas duas faces
                     EdgeMode::FaceFace(a, b) => {
+                        // ADR 0156: sem aresta comum não há linha para marcar; mostra o próprio filete, e o
+                        // motivo da falha aparece antes do Concluir. Ponto zerado = face ainda não escolhida.
+                        if *a != [0.; 3] && *b != [0.; 3] {
+                            if let Some((tris, recado)) = self.previa_entre_faces(f, o, *a, *b, viz.valor)? {
+                                viz.triangulos = tris;
+                                self.previas.push(viz);
+                                return Ok(recado);
+                            }
+                        }
                         viz.pares.push([*a, *b]);
                         self.previas.push(viz);
                         return Ok(None);
@@ -369,6 +378,30 @@ impl Ctx<'_> {
     fn arestas_inteiras(&self, alvo: Id, pts: &[V3]) -> Vec<V3> {
         let b = self.body(alvo);
         pts.iter().flat_map(|p| b.and_then(|b| b.edge_at(*p).ok()).filter(|v| !v.is_empty()).unwrap_or_else(|| vec![*p])).collect()
+    }
+
+    /// Triângulos do filete entre duas faces que não dividem aresta; `None` se elas dividem (a prévia de
+    /// sempre marca a aresta).
+    #[allow(clippy::type_complexity)]
+    fn previa_entre_faces(&self, f: &Feature, o: &fenkra_core::EdgeOp, a: V3, c: V3, r: f64) -> Result<Option<(Vec<[V3; 3]>, Option<String>)>, String> {
+        let k = |e: KernelError| e.0;
+        let (b, owners, roles) = self.body_owned(f.target).ok_or("não há corpo para aplicar")?;
+        let p = self.resolve_faces("filete", f, b, owners, roles, &[a, c], &o.extra.face_keys)?;
+        let topo = b.topology().map_err(k)?;
+        let (Some(i), Some(j)) = (b.face_index(p[0], 1.).map_err(k)?, b.face_index(p[1], 1.).map_err(k)?) else { return Ok(None) };
+        let par = [i as u32, j as u32];
+        if i == j || topo.edge_faces.iter().any(|e| *e == par || *e == [par[1], par[0]]) {
+            return Ok(None);
+        }
+        let tags: Vec<i32> = (0..b.face_count() as i32).collect();
+        let (s, out, aviso) = crate::filete_camadas::entre_faces(b, p[0], p[1], r, o.extra.lado, &tags).map_err(|e| e.0)?;
+        let mut tris = vec![];
+        for (i, _) in out.iter().enumerate().filter(|(_, t)| **t < 0) {
+            let m = s.nth_face(i as u32).and_then(|x| x.mesh(0.2)).map_err(k)?;
+            let v = |q: u32| -> V3 { std::array::from_fn(|n| m.positions[q as usize * 3 + n] as f64) };
+            tris.extend(m.indices.chunks_exact(3).map(|t| [v(t[0]), v(t[1]), v(t[2])]));
+        }
+        Ok(Some((tris, aviso)))
     }
 
     /// Aba, bainha ou dobra aberta para edição, na versão leve por dentro do cálculo (`por_dentro`).

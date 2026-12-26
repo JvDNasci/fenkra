@@ -18,6 +18,7 @@ pub mod regioes_esboco;
 pub mod texto_perfil;
 mod filete_manter;
 pub mod filete_falha;
+pub mod filete_camadas;
 pub mod copias;
 pub mod corte_secoes;
 pub mod verificar;
@@ -7781,18 +7782,18 @@ impl Ctx<'_> {
                     EdgeMode::FaceFace(a, c) => {
                         let p = self.resolve_faces(quem, f, b, owners, roles, &[*a, *c], &o.extra.face_keys)?;
                         let (a, c) = (&p[0], &p[1]);
-                        let (s, out) = match b.face_face_fillet_tagged(*a, *c, v, &tags) {
+                        let (s, out, aviso) = match filete_camadas::entre_faces(b, *a, *c, v, o.extra.lado, &tags) {
                             Ok(x) => x,
-                            Err(e) if e.0.contains("não se encontram") => return Err(e.0),
                             // B500: o maior raio que o kernel aceita entre estas faces
-                            Err(e) => {
+                            Err((e, true)) => {
                                 let fits = arestas::max_that_fits(v, |x| b.face_face_fillet_tagged(*a, *c, x, &tags).is_ok());
-                                return Err(self.explain_edge_failure(b, None, false, v, fits, &e.0));
+                                return Err(self.explain_edge_failure(b, None, false, v, fits, &e));
                             }
+                            Err((e, false)) => return Err(e),
                         };
                         let body = remap_body(s, owners, roles, &out, f.id);
                         self.bodies.insert(f.target, body);
-                        return Ok(None);
+                        return Ok(aviso);
                     }
                     EdgeMode::FullRound { mid, a, b: c } => {
                         let p = self.resolve_faces(quem, f, b, owners, roles, &[*mid, *a, *c], &o.extra.face_keys)?;
@@ -7911,7 +7912,12 @@ impl Ctx<'_> {
                         }
                     }
                 }
-                let (s, out) = match run(v, v2) {
+                // ADR 0156: o filete comum falhou; outros caminhos antes de desistir
+                let outro = |e: KernelError| match (&picked, &o.mode) {
+                    (Some(mids), EdgeMode::Constant) if !chamfer => filete_camadas::insistir(b, v, mids, tol, &tags).ok_or(e),
+                    _ => Err(e),
+                };
+                let (s, out, aviso) = match run(v, v2).map(|(s, out)| (s, out, None)).or_else(|e| outro(e).map(|(s, out, a)| (s, out, Some(a)))) {
                     Ok(x) => x,
                     Err(e) => {
                         // a medida de apoio acompanha a tentada (menos o ângulo, que não escala)
@@ -7941,7 +7947,7 @@ impl Ctx<'_> {
                     role = role2;
                 }
                 self.bodies.insert(f.target, (s, own, role));
-                Ok(None)
+                Ok(aviso)
             }
         }
     }

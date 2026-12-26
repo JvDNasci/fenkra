@@ -1297,6 +1297,21 @@ mod imp {
             let s = b::face_face_fillet_t(&self.0, a[0], a[1], a[2], c[0], c[1], c[2], r, tags, &mut out).map_err(err)?;
             Ok((Shape(s), out))
         }
+        /// ADR 0156: esfera de raio `r` que rola entre duas faces, também quando elas não dividem aresta.
+        /// `lado`: 0 automático, 1 só o que soma material, 2 só o que tira. O último valor diz o caminho:
+        /// 1 = tirou as faces do meio e arredondou, 2 = seção exata varrida.
+        pub fn filete_faces_tagged(&self, a: [f64; 3], c: [f64; 3], r: f64, lado: u8, tags: &[i32]) -> KResult<(Shape, Vec<i32>, i32)> {
+            let (mut out, mut como) = (vec![], vec![]);
+            let s = b::filete_faces_t(&self.0, a[0], a[1], a[2], c[0], c[1], c[2], r, lado, tags, &mut out, &mut como).map_err(err)?;
+            Ok((Shape(s), out, como.first().copied().unwrap_or(0)))
+        }
+        /// Cópia da peça preparada para tentar o filete de novo: une faces iguais, tira arestas menores que
+        /// `minima` e refaz as tolerâncias. As etiquetas acompanham.
+        pub fn filete_preparar_tagged(&self, minima: f64, tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+            let mut out = vec![];
+            let s = b::filete_preparar_t(&self.0, minima, tags, &mut out).map_err(err)?;
+            Ok((Shape(s), out))
+        }
 
         pub fn mesh(&self, deflection: f64) -> KResult<Mesh> {
             self.mesh_angle(deflection, ANGULO_PADRAO)
@@ -1895,6 +1910,12 @@ mod imp {
             no()
         }
         pub fn face_face_fillet_tagged(&self, _: [f64; 3], _: [f64; 3], _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+            no()
+        }
+        pub fn filete_faces_tagged(&self, _: [f64; 3], _: [f64; 3], _: f64, _: u8, _: &[i32]) -> KResult<(Shape, Vec<i32>, i32)> {
+            no()
+        }
+        pub fn filete_preparar_tagged(&self, _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
             no()
         }
         pub fn mesh(&self, _: f64) -> KResult<Mesh> {
