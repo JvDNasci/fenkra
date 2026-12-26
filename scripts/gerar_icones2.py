@@ -591,6 +591,10 @@ SO_INTERFACE |= {"pmi_empilhamento"}
 SO_INTERFACE |= {"des_inspecao", "des_inspecao_baloes", "des_inspecao_csv", "des_inspecao_xlsx"}
 SO_INTERFACE |= {"sm_dobra_conica"}
 
+# B129: o macho com o miolo (o que fica) e a cavidade que se separa por cima dele
+ic("molde", B=Z((6, 44), (42, 44), (42, 34), (32, 34), (32, 26), (16, 26), (16, 34), (6, 34)), R=Z((6, 4), (42, 4), (42, 22), (36, 22), (36, 13), (12, 13), (12, 22), (6, 22)))
+SO_INTERFACE |= {"molde"}
+
 # B506: barra de vistas. A face tracejada é a de trás (ou de baixo) que a vista mostra; vista normal é
 # a seta perpendicular ao plano; zoom na seleção é a lupa sobre a peça.
 SO_INTERFACE |= {"vista_tras", "vista_esquerda", "vista_base", "vista_normal", "zoom_selecao"}

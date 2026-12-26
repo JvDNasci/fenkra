@@ -3069,6 +3069,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let k = crate::plastico_rec_ui::criar(d, t, sk_or_unset);
                 Sel::Feature(d.add_feature(k))
             }
+            Cmd::Molde => {
+                let peca = if let Sel::Collector(c) = sel_now { c } else { d.active_collector };
+                Sel::Feature(crate::molde_ui::criar(d, peca))
+            }
             Cmd::StWeld => {
                 // as faces já selecionadas formam o conjunto 1; o próximo clique entra no conjunto 2
                 let mut w = StructWeld::novo("5");
@@ -8515,6 +8519,8 @@ pub enum Cmd {
     Stiffener,
     /// B148: recurso de plástico (boss, snap-fit, grelha, lip)
     Plastico(crate::plastico_rec_ui::Tipo),
+    /// B129: cavidade e macho a partir do corpo ativo
+    Molde,
     FilletVar,
     ChamferTwoDist,
     ChamferDistAngle,

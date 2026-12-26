@@ -105,6 +105,7 @@ pub fn falta(a: Act, c: &Contexto) -> Option<Falta> {
         {
             sketch_ou_corpo(c)
         }
+        Molde if c.corpos == 0 => sketch_ou_corpo(c),
         Combine(_) if c.corpos < 2 => f("A booleana combina dois corpos, e a peça tem menos de dois.", Collector, "Novo corpo"),
         // estrutural: membros nascem de linhas; ligações, cantos e saídas, de membros
         StMember if c.sketches == 0 && c.linhas_ref == 0 => f("O membro segue linhas: desenhe o arame 3D ou um sketch com as linhas da estrutura.", Geo(crate::geo_ui::GeoKind::LinePts), "Linha"),

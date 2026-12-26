@@ -109,6 +109,7 @@ pub mod dfm_geo;
 pub mod dfm_saida;
 pub mod plastico;
 pub mod plastico_rec;
+pub mod molde;
 pub mod padrao;
 pub mod furo_norma;
 pub mod rosca_furo;
@@ -7474,6 +7475,7 @@ impl Ctx<'_> {
             FeatureKind::StructWeld(w) => self.struct_weld(f, w),
             FeatureKind::StructLigacao(l) => self.struct_ligacao(f, l),
             FeatureKind::Plastico(p) => self.plastico_rec(f, p),
+            FeatureKind::Molde(m) => self.molde(f, m),
             FeatureKind::MoveBody(m) => {
                 let (b, owners, roles) = self.body_owned(f.target).ok_or("não há corpo para mover")?;
                 let rigid = match &m.xf {

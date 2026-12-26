@@ -382,6 +382,9 @@ pub fn demo_preparar(doc: &mut Document) -> Option<DemoPrevia> {
     if let Some(d) = crate::demo_rosca::demo(&nome, doc) {
         return Some(d);
     }
+    if let Some(d) = crate::molde_ui::demo(&nome, doc) {
+        return Some(d);
+    }
     if let Some(d) = crate::demo_plastico::demo(&nome, doc) {
         return Some(d);
     }
