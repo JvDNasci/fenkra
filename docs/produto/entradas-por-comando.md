@@ -28,7 +28,7 @@ não existe ainda é criado em "Criar aqui", dentro do comando. O elemento é as
 | Furo | pontos | esboço, pontos e faces clicados | centro de aresta circular fechada, ponto | centros de todas as bordas de uma face |
 | Reforço (nervura) | linhas retas | esboço | aresta, curva, plano com face, projeção | trechos curvos |
 | Varredura | contorno e guia | esboço, curva fechada; guia de qualquer curva | todas no perfil | |
-| Transição entre seções | contornos | esboço, curva fechada | face, interseção e projeção já criadas, pela lista | "Criar aqui" por seção |
+| Transição entre seções | contornos | esboço, curva fechada | interseção e projeção já criadas, pela lista ✎ | "Criar aqui" por seção, contorno de face |
 | Parede de chapa | contorno | esboço, curva fechada | todas | |
 | Dobra por linha | linha | face com dois pontos, esboço | aresta, curva, plano com face, projeção, eixo | várias linhas soltas num comando só |
 | Recorte de chapa | contorno | esboço, curva fechada | todas, inclusive borda de furo com folga | |

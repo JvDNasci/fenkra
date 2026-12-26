@@ -22,7 +22,6 @@
 
 use super::*;
 use fenkra_kernel::{Loop2, Seg2};
-use geo3d::V3;
 
 /// Ids das linhas de uma entrada com mais de um trecho (só no cálculo, nunca no documento).
 const ID_TRECHO: u64 = 1 << 52;
