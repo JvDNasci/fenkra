@@ -1493,7 +1493,7 @@ fn dim_edit_window(ctx: &egui::Context, st: &mut DwgState) {
         match dm.tol_mode {
             TolMode::Livre => {
                 ui.text_edit_singleline(&mut dm.tol);
-                opcoes_do_ajuste(ui, dm);
+                opcoes_do_ajuste(ui, &mut dm);
                 ui.horizontal_wrapped(|ui| {
                     for t in ["±0,1", "+0,1/0", "H7", "h6", "g6"] {
                         if ui.small_button(t).clicked() {

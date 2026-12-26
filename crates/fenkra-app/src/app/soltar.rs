@@ -25,7 +25,7 @@ pub(crate) fn destino(p: &std::path::Path, na_folha: bool) -> Destino {
 impl App {
     /// Chamada uma vez por quadro.
     pub(super) fn soltar_arquivos(&mut self, ctx: &egui::Context) {
-        let (sobre, soltos) = ctx.input(|i| (!i.raw.hovered_files.is_empty(), i.raw.dropped_files.iter().filter_map(|f| f.path.clone()).collect::<Vec<_>>()));
+        let (sobre, soltos) = ctx.input(|i| (!i.raw.hovered_files.is_empty(), i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).collect::<Vec<_>>()));
         if sobre {
             let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("soltar_arquivo")));
             let r = ctx.content_rect();
