@@ -106,7 +106,8 @@ impl App {
         let em_dia = !self.calculando() && !self.needs_recompute();
         let spec = crate::contrato::spec_do(&self.open.doc, id);
         let falha = self.falha_do_comando(id).filter(|_| em_dia);
-        let valeu = em_dia && matches!(self.status_of(id), Some(Status::Ok | Status::Warning(_)));
+        // aviso não basta: "escolha as faces, até lá nada é aplicado" também chega como aviso
+        let valeu = em_dia && matches!(self.status_of(id), Some(Status::Ok));
         let s = crate::fluxo_cmd::Situacao { spec: spec.as_ref(), caixas, valeu, falha: falha.as_deref() };
         (crate::fluxo_cmd::impedimento(&s), crate::fluxo_cmd::agora(&s))
     }
@@ -393,6 +394,40 @@ mod testes {
             c.app.confirmar_sessao();
             assert!(!c.app.confirmando() && c.app.session.is_some());
         }
+    }
+
+    /// ADR 0158: sem aresta ou face escolhida o comando não fecha e diz o que falta; a casca toda
+    /// fechada não pede face; escolhida a aresta, o mesmo comando conclui.
+    #[test]
+    fn sem_a_entrada_o_concluir_nao_fecha_e_diz_o_que_falta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut vazio = filete("3");
+        if let FeatureKind::Fillet(o) = &mut vazio {
+            o.edges = EdgeSel::Edges(vec![]);
+        }
+        let (mut c, id) = abrir(vazio);
+        assert_eq!(c.app.andamento_do_comando(&[]).0.as_deref(), Some("Falta escolher: Arestas"));
+        c.app.confirmar_sessao();
+        esperar(&mut c);
+        assert!(c.app.session.is_some(), "continua aberto");
+        c.app.open.doc.feature_mut(id).unwrap().kind = filete("3");
+        esperar(&mut c);
+        assert_eq!(c.app.andamento_do_comando(&[]).0, None);
+        c.app.confirmar_sessao();
+        esperar(&mut c);
+        assert!(c.app.session.is_none());
+        // (1 - π/4) · 3² · 40 mm a menos
+        let esperado = 24000. - (1. - std::f64::consts::FRAC_PI_4) * 9. * 40.;
+        assert!((volume(&c) - esperado).abs() < 1., "{}", volume(&c));
+
+        let FeatureKind::Shell(mut s) = casca("2") else { unreachable!() };
+        s.faces.clear();
+        assert!(crate::contrato::incompleto(crate::contrato::Alvo::Feature(&FeatureKind::Shell(s.clone()))));
+        s.closed = true;
+        assert!(!crate::contrato::incompleto(crate::contrato::Alvo::Feature(&FeatureKind::Shell(s))));
     }
 
     #[test]

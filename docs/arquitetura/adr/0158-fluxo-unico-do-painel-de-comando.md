@@ -17,7 +17,7 @@ só em filete, chanfro e comandos de face. Os grupos da barra não seguiam a ord
    Número, Tab, Enter e avanço sozinho leem a mesma lista. As caixas sem descritor ficam na ordem do desenho.
 3. **Concluir desligado com motivo.** Falta entrada obrigatória, ou o cálculo em dia deu erro no próprio comando: o
    botão, o "Aplicar e continuar" e o ✔ perto da alça desligam, e a dica diz a caixa ou o erro. O Enter mostra o mesmo
-   motivo num aviso. Se o cálculo em dia deu certo, nada bloqueia, mesmo que o descritor espere mais (casca fechada).
+   motivo num aviso. Se o cálculo em dia deu certo, sem aviso, nada bloqueia, mesmo que o descritor espere mais.
    Com o cálculo atrasado o Concluir continua esperando por ele, como antes (B568).
 4. **Enter e Esc não mudam de dono.** Primeiro a janela de espera do Concluir, depois a pergunta de salvar, depois o
    comando. O Esc segue desfazendo um nível por vez (B468).

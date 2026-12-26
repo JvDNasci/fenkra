@@ -566,7 +566,8 @@ fn declaradas(alvo: Alvo) -> Vec<Entrada> {
     use TipoEntrada as T;
     match alvo {
         Alvo::Feature(k) => match k {
-            FeatureKind::Shell(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
+            // a casca toda fechada não abre face nenhuma
+            FeatureKind::Shell(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(usize::from(!x.closed)), x.faces.len()).contando().filtrando()],
             FeatureKind::Draft(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
             FeatureKind::Thickness(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
             FeatureKind::DirectEdit(x) => {

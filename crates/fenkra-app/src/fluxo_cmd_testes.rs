@@ -40,7 +40,7 @@ fn concluir_desligado_diz_a_caixa_que_falta_e_liga_quando_da() {
 
 #[test]
 fn comando_que_deu_certo_nao_fica_preso_no_descritor() {
-    // casca toda fechada: nenhuma face a abrir e o resultado vale
+    // o descritor espera um perfil, mas o cálculo em dia deu certo sem ele (junção só de curvas)
     let sp = spec(0, 1);
     let s = Situacao { spec: Some(&sp), valeu: true, ..Default::default() };
     assert_eq!(impedimento(&s), None);
