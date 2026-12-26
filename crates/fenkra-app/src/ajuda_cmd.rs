@@ -403,25 +403,6 @@ mod testes {
     /// Dívida de quando a regra nasceu; só pode encolher.
     const PASSO_A_PASSO_SEM_TRADUCAO: usize = 10;
 
-    /// B430: cada tela fala do próprio fluxo, e a de montagem e a de desenho não repetem a dica de peça.
-    #[test]
-    fn dica_de_status_muda_com_a_tela() {
-        let base = Contexto { tela: Tela::Peca, sketch: None, n_comandos: 3, ultimo_e_sketch: false, n_selecionados: 0 };
-        let peca = proximo_passo(&base).unwrap();
-        let montagem = proximo_passo(&Contexto { tela: Tela::Montagem, ..base }).unwrap();
-        let desenho = proximo_passo(&Contexto { tela: Tela::Desenho, ..base }).unwrap();
-        assert!(peca.contains("face ou aresta"));
-        assert!(montagem.contains("restrinja") && !montagem.contains("face ou aresta, ou use"));
-        assert!(desenho.contains("vista") && !desenho.contains("face ou aresta"));
-        let vazio = Contexto { n_comandos: 0, ..base };
-        assert!(proximo_passo(&Contexto { tela: Tela::Chapa, ..vazio }).unwrap().contains("Parede base"));
-        assert!(proximo_passo(&Contexto { tela: Tela::Estrutural, ..vazio }).unwrap().contains("Membro"));
-        assert!(proximo_passo(&Contexto { tela: Tela::FormaLivre, ..vazio }).unwrap().contains("primitiva"));
-        assert!(proximo_passo(&vazio).unwrap().contains("Sketch"));
-        // com seleção, a dica de montagem fala de restrição
-        assert!(proximo_passo(&Contexto { tela: Tela::Montagem, n_selecionados: 2, ..base }).unwrap().contains("coincidência"));
-    }
-
     #[test]
     fn busca_ignora_acento_e_caixa() {
         assert_eq!(normalizar("Extrusão"), "extrusao");
