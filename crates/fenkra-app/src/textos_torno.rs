@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Traduções do torneamento (B587): painel, dicas e avisos do cálculo.
+//! Traduções do torneamento (B587) e da superfície em 3 eixos (B588): painel, dicas e avisos do cálculo.
 
 pub const TEXTOS: &[(&str, &str)] = &[
     ("Torneamento", "Turning"),
@@ -100,6 +100,8 @@ pub const TEXTOS: &[(&str, &str)] = &[
     ("Modele ou abra uma peça redonda. O torno lê o contorno dela para criar os cortes.", "Model or open a round part. The lathe reads its outline to create the cuts."),
     ("Cálculo cancelado. Use Calcular para refazer.", "Calculation canceled. Use Calculate to run it again."),
     ("a face não foi encontrada", "the face was not found"),
+    ("não há cilindro externo nesta direção; escolha outro lado para a ponta livre", "there is no outer cylinder in this direction; pick another side for the free end"),
+    ("escolha uma face, não uma aresta", "pick a face, not an edge"),
     // avisos do cálculo
     ("A castanha cobre a peça inteira: aumente a sobra atrás ou segure menos.", "The chuck covers the whole part: increase the bar behind it or hold less."),
     ("A castanha segura a própria peça: {0} mm do fim ficam sem tornear. Aumente a sobra atrás ou vire a peça depois.", "The chuck holds the part itself: {0} mm at the end stay unturned. Increase the bar behind it or flip the part later."),
@@ -138,4 +140,29 @@ pub const TEXTOS: &[(&str, &str)] = &[
     ("Rosca sem passo: {0}.", "Thread with no pitch: {0}."),
     ("{0} no texto não combina com a opção de X em diâmetro.", "{0} in the text does not match the X as diameter option."),
     ("{0} não é conferido pelo programa: tire do começo ou do fim do arquivo.", "{0} is not checked by the program: remove it from the start or end of the file."),
+    // superfície em 3 eixos (B588)
+    ("Superfície 3D", "3D surface"),
+    ("Acabar superfície curva com ponta esférica", "Finish a curved surface with a ball end mill"),
+    ("Passa a fresa esférica em faixas paralelas que seguem a superfície. Você escolhe a altura dos riscos e o programa calcula a distância entre as faixas.", "Runs the ball end mill in parallel strips that follow the surface. You choose the ridge height and the program works out the distance between strips."),
+    ("Lombada para usinar", "Hump for machining"),
+    ("Acabar uma superfície curva", "Finish a curved surface"),
+    ("A ponta redonda deixa riscos: quanto mais juntas as faixas, mais liso.", "A round nose leaves ridges: the closer the strips, the smoother the surface."),
+    ("Clique na face curva e use Superfície 3D. Mude a altura de crista e veja a distância entre as faixas.", "Click the curved face and use 3D surface. Change the cusp height and watch the distance between strips."),
+    ("Acaba superfície curva com ponta esférica. Sem seleção, faz a peça inteira.", "Finishes a curved surface with a ball nose. With nothing selected, does the whole part."),
+    ("Sem face escolhida, acaba a peça inteira. Para acabar só uma parte, clique nas faces no 3D.", "With no face picked, finishes the whole part. To finish only an area, click the faces in 3D."),
+    ("Face em", "Face at"),
+    ("Altura de crista", "Cusp height"),
+    ("Altura dos riscos que ficam entre um passe e outro. Menor é mais liso e mais demorado. Exemplo: 0,02 mm para acabar e 0,2 mm para conferir a forma.", "Height of the ridges left between passes. Smaller is smoother and slower. Example: 0.02 mm to finish and 0.2 mm to check the shape."),
+    ("Distância entre os passes no plano:", "Distance between passes on a flat:"),
+    ("Na ladeira de lado os passes se aproximam sozinhos para manter a crista.", "On a sideways slope the passes get closer by themselves to keep the cusp height."),
+    ("Direção em que a esfera vai e volta. Prefira a que sobe e desce a curva de frente.", "Direction in which the ball goes back and forth. Prefer the one that climbs the curve head-on."),
+    ("Tirar em camadas antes", "Remove in layers first"),
+    ("Tira o material de cima em camadas que seguem a superfície, cada uma com o passe em Z. Desligue se outra operação já desbastou.", "Removes the material above in layers that follow the surface, each one Z pass deep. Turn it off if another operation already roughed it."),
+    ("Deixar na superfície", "Leave on the surface"),
+    ("Material que fica em toda a superfície para lixar ou polir depois. Exemplo: 0,1 mm; 0 já sai na medida.", "Material left all over the surface to sand or polish later. Example: 0.1 mm; 0 comes out to size."),
+    ("A altura de crista precisa ser maior que zero e menor que o raio da ponta, {0} mm.", "The cusp height must be greater than zero and smaller than the nose radius, {0} mm."),
+    ("Nenhuma parte da superfície escolhida está virada para a ferramenta: escolha outra face ou troque o eixo na preparação.", "No part of the picked surface faces the tool: pick another face or change the axis in the setup."),
+    ("O programa passaria de {0} pontos: aumente a crista, o passe ou a ferramenta.", "The program would exceed {0} points: increase the cusp height, the depth per pass or the tool."),
+    ("Há parede com mais de 75° ao lado dos passes: ali a crista passa da pedida. Troque a direção dos passes ou faça outra operação.", "There is a wall steeper than 75° beside the passes: the cusp is higher than requested there. Change the pass direction or use another operation."),
+    ("A ponta esférica encontra {0} mm de material de uma vez e o passe é de {1} mm: ligue as camadas ou desbaste antes.", "The ball nose meets {0} mm of material at once and the pass is {1} mm: turn on the layers or rough first."),
 ];

@@ -13,6 +13,7 @@ use crate::geo::{self, Laco, Regiao, Trecho, P2, P3};
 use crate::preparo::Montado;
 use crate::problema::{Codigo, Problema};
 use crate::protecao::Protecao;
+use crate::superficie::{self, Queda};
 use fenkra_core::cam::{Aneis, AlvoGeo, Entrada, Fundo, Lado, Operacao, TipoFerramenta, TipoOp};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -30,6 +31,8 @@ pub enum Mov {
 pub struct Ambiente<'a> {
     pub montado: &'a Montado,
     pub protecao: &'a Protecao,
+    /// peça nas coordenadas da máquina, normal para fora
+    pub tris: &'a [[P3; 3]],
     pub aproximacao: f64,
     pub tolerancia: f64,
 }
@@ -82,6 +85,20 @@ impl Caneta<'_> {
         if geo::dist(p, self.xy()) > 1e-6 {
             self.pos = [p[0], p[1], self.pos[2]];
             self.movs.push(Mov::Reta { p: self.pos, f: self.op.corte.avanco });
+        }
+    }
+    /// Segue uma linha no espaço: descida em pé usa o avanço de descida.
+    fn seguir(&mut self, l: &[P3], z_livre: f64) {
+        self.ir([l[0][0], l[0][1]], z_livre);
+        self.mergulhar(l[0][2]);
+        for p in &l[1..] {
+            let (xy, dz) = (geo::dist([p[0], p[1]], self.xy()), p[2] - self.pos[2]);
+            if xy.hypot(dz) <= 1e-6 {
+                continue;
+            }
+            let c = self.op.corte;
+            self.pos = *p;
+            self.movs.push(Mov::Reta { p: *p, f: if dz < -xy { c.avanco.min(c.avanco_z) } else { c.avanco } });
         }
     }
     fn arco(&mut self, p: P3, centro: P2, horario: bool, f: f64) {
@@ -145,6 +162,8 @@ struct Alvos {
     /// altura da face mais baixa escolhida
     z: Option<f64>,
     furos: Vec<Furo>,
+    /// faces em triângulos, para a operação de superfície
+    malha: Vec<[P3; 3]>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -159,7 +178,7 @@ fn preparar(op: &Operacao, alvos: &[AlvoGeo], m: &Montado, erro: &mut Vec<Proble
     let id = Some(op.id);
     let mut faces: Regiao = vec![];
     let mut arestas = vec![];
-    let mut out = Alvos { regiao: vec![], z: None, furos: vec![] };
+    let mut out = Alvos { regiao: vec![], z: None, furos: vec![], malha: vec![] };
     for a in alvos {
         match a {
             AlvoGeo::Face { normal, aneis } => {
@@ -182,6 +201,7 @@ fn preparar(op: &Operacao, alvos: &[AlvoGeo], m: &Montado, erro: &mut Vec<Proble
                 out.furos.push(Furo { centro: [a[0], a[1]], raio: *raio, fundo: a[2].min(b[2]) });
             }
             AlvoGeo::Aresta(l) => arestas.push(l.iter().map(|p| m.quadro.para_maquina(*p)).map(|p| [p[0], p[1]]).collect::<Vec<P2>>()),
+            AlvoGeo::Malha(t) => out.malha.extend(t.iter().map(|t| t.map(|p| m.quadro.para_maquina(p)))),
         }
     }
     out.regiao = geo::somar(&faces);
@@ -211,8 +231,9 @@ pub fn gerar(op: &Operacao, alvos: &[AlvoGeo], amb: &Ambiente, topo: f64) -> Cam
     }
     let feixe = op.ferramenta.tipo == TipoFerramenta::Feixe;
     let serve = match op.tipo {
-        TipoOp::Contorno { .. } => op.ferramenta.tipo != TipoFerramenta::Broca,
-        TipoOp::Furacao { .. } => !feixe,
+        TipoOp::Contorno { .. } => matches!(op.ferramenta.tipo, TipoFerramenta::Topo | TipoFerramenta::Feixe),
+        TipoOp::Furacao { .. } => matches!(op.ferramenta.tipo, TipoFerramenta::Topo | TipoFerramenta::Broca),
+        TipoOp::Superficie { .. } => op.ferramenta.tipo == TipoFerramenta::Esferica,
         _ => op.ferramenta.tipo == TipoFerramenta::Topo,
     };
     if !serve {
@@ -263,6 +284,45 @@ pub fn gerar(op: &Operacao, alvos: &[AlvoGeo], amb: &Ambiente, topo: f64) -> Cam
                 return out;
             }
             furar(&mut cx, &a.furos, topo, bicada, ponta_alem, m, &mut out.problemas)
+        }
+        TipoOp::Superficie { crista, ao_longo_de_y, camadas } => {
+            let r = 0.5 * op.ferramenta.diametro;
+            if !(crista.is_finite() && crista > 0. && crista < r) {
+                out.problemas.push(Problema::grave(Codigo::Dados, id, "A altura de crista precisa ser maior que zero e menor que o raio da ponta, {0} mm.", &[r]));
+                return out;
+            }
+            let regiao = if a.malha.is_empty() { amb.protecao.acima(m.peca.min[2] - 1.).to_vec() } else { superficie::sombra(&a.malha) };
+            if regiao.is_empty() {
+                out.problemas.push(Problema::grave(Codigo::Alvo, id, "Nenhuma parte da superfície escolhida está virada para a ferramenta: escolha outra face ou troque o eixo na preparação.", &[]));
+                return out;
+            }
+            let alvo = if a.malha.is_empty() { amb.tris } else { a.malha.as_slice() };
+            let (queda, queda_alvo) = (Queda::nova(amb.tris, r + op.sobremetal), Queda::nova(alvo, r + op.sobremetal));
+            let larga = geo::deslocar(&regiao, r + op.sobremetal);
+            let pedido = superficie::Pedido {
+                queda: &queda,
+                queda_alvo: &queda_alvo,
+                regiao: &regiao,
+                larga: &larga,
+                alvo,
+                raio: r,
+                sobremetal: op.sobremetal,
+                crista,
+                por_y: ao_longo_de_y,
+                tolerancia: amb.tolerancia,
+                camadas: camadas.then_some((topo, op.corte.passe_z, op.ferramenta.diametro * op.corte.passo_lateral.clamp(0.05, 0.5))),
+            };
+            let Some(p) = pedido.passadas() else {
+                out.problemas.push(Problema::grave(Codigo::Dados, id, "O programa passaria de {0} pontos: aumente a crista, o passe ou a ferramenta.", &[superficie::TETO_PONTOS as f64]));
+                return out;
+            };
+            if p.em_pe {
+                out.problemas.push(Problema::aviso(Codigo::Ajuste, id, "Há parede com mais de 75° ao lado dos passes: ali a crista passa da pedida. Troque a direção dos passes ou faça outra operação.", &[]));
+            }
+            for l in &p.linhas {
+                cx.seguir(l, topo);
+            }
+            if p.linhas.is_empty() { topo } else { p.z_min }
         }
     };
     if !feixe && topo - z_fim > op.ferramenta.corte_util + 1e-6 {

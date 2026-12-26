@@ -11,13 +11,16 @@ use crate::preparo::Montado;
 use crate::problema::{curto, Codigo, Problema};
 use crate::protecao::Protecao;
 use crate::simula::{segmentos, Mapa, Ponta};
-use fenkra_core::cam::{Maquina, Operacao, TipoFerramenta, TipoMaquina};
+use crate::superficie::{invade, Queda};
+use fenkra_core::cam::{Maquina, Operacao, TipoFerramenta, TipoMaquina, TipoOp};
 use std::collections::BTreeMap;
 
 pub struct Contexto<'a> {
     pub montado: &'a Montado,
     pub maquina: &'a Maquina,
     pub protecao: &'a Protecao,
+    /// peça nas coordenadas da máquina
+    pub tris: &'a [[P3; 3]],
     /// operações do programa, na ordem
     pub ops: &'a [&'a Operacao],
     pub op_da_linha: &'a [Option<u32>],
@@ -125,6 +128,13 @@ pub fn verificar(l: &Leitura, cx: &Contexto, mut mapa: Mapa, cancelado: &dyn Fn(
         if z < mais_fundo.0 {
             mais_fundo = (z, id);
         }
+        // acabamento com esfera em material alto quebra a ferramenta
+        if let TipoOp::Superficie { camadas: false, .. } = o.tipo {
+            let h = mapa.profundidade(mv.de, mv.a, Ponta::de(f));
+            if h > 1.6 * o.corte.passe_z + 0.05 {
+                anotar(&mut v, Problema::aviso(Codigo::Ajuste, id, "A ponta esférica encontra {0} mm de material de uma vez e o passe é de {1} mm: ligue as camadas ou desbaste antes.", &[h, o.corte.passe_z]).na_linha(mv.linha));
+            }
+        }
         for (a, b) in segmentos(mv) {
             mapa.cortar(a, b, Ponta::de(f));
             cabo(&mapa, a, b, o, topo, mv, &mut v);
@@ -138,7 +148,11 @@ pub fn verificar(l: &Leitura, cx: &Contexto, mut mapa: Mapa, cancelado: &dyn Fn(
         if cancelado() {
             return None;
         }
-        invasao(l, cx, o, &mut v);
+        if o.ferramenta.tipo == TipoFerramenta::Esferica {
+            invasao_da_esfera(l, cx, o, &mut v, cancelado)?;
+        } else {
+            invasao(l, cx, o, &mut v);
+        }
     }
     Some((v, mapa))
 }
@@ -155,7 +169,7 @@ fn cabo(mapa: &Mapa, a: P3, b: P3, o: &Operacao, topo: f64, mv: &Lido, v: &mut V
         if d <= f.diametro + 0.01 || z + sobe >= topo {
             continue;
         }
-        if mapa.toca(a, b, Ponta { raio: 0.5 * d - 0.01, cone: 0. }, sobe) {
+        if mapa.toca(a, b, Ponta::reta(0.5 * d - 0.01), sobe) {
             anotar(v, Problema::grave(Codigo::CaboNoMaterial, Some(o.id), t, &b).na_linha(mv.linha));
         }
     }
@@ -197,6 +211,24 @@ fn curso(l: &Leitura, cx: &Contexto, v: &mut Vec<Problema>) {
             }
         }
     }
+}
+
+/// Ponta esférica: em cada ponto do caminho lido, a esfera menos a folga não pode entrar na malha da peça.
+fn invasao_da_esfera(l: &Leitura, cx: &Contexto, o: &Operacao, v: &mut Vec<Problema>, cancelado: &dyn Fn() -> bool) -> Option<()> {
+    let r = 0.5 * o.ferramenta.diametro;
+    let q = Queda::nova(cx.tris, r);
+    for m in l.movs.iter().filter(|m| m.de.iter().chain(&m.a).all(|x| x.is_finite()) && cx.op(m.linha).is_some_and(|x| x.id == o.id)) {
+        if cancelado() {
+            return None;
+        }
+        for (a, b) in segmentos(m) {
+            if let Some(p) = invade(&q, a, b, r, cx.tolerancia) {
+                anotar(v, Problema::grave(Codigo::InvadeAPeca, Some(o.id), "O corte entra na peça em X {0} Y {1} Z {2}.", &p).na_linha(m.linha));
+                return Some(());
+            }
+        }
+    }
+    Some(())
 }
 
 /// A faixa varrida em cada altura não pode cobrir a sombra da peça acima dela.

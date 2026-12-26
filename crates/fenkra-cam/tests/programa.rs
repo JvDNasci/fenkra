@@ -124,9 +124,9 @@ fn bolsao_com_ilha_tira_o_volume_da_conta_sem_invadir() {
             let mut mapa = simula::Mapa::do_bloco(&p.montado.bloco, 0.25);
             for m in l.movs.iter().filter(|m| !m.rapido) {
                 if m.de[..2] == m.a[..2] && m.arco.is_none() {
-                    assert!(!mapa.toca(m.de, m.a, simula::Ponta { raio: 2.99, cone: 0. }, 0.), "{e:?}: desce no material na linha {}", m.linha);
+                    assert!(!mapa.toca(m.de, m.a, simula::Ponta::reta(2.99), 0.), "{e:?}: desce no material na linha {}", m.linha);
                 }
-                segmentos(m).into_iter().for_each(|(a, b)| mapa.cortar(a, b, simula::Ponta { raio: 3., cone: 0. }));
+                segmentos(m).into_iter().for_each(|(a, b)| mapa.cortar(a, b, simula::Ponta::reta(3.)));
             }
         }
     }
@@ -482,4 +482,55 @@ fn eixo_da_ferramenta_virado_da_o_mesmo_programa() {
 fn deslocar_nao_muda_o_original() {
     let r = vec![ret(0., 0., 1., 1.)];
     assert_eq!(deslocar(&r, 0.), r);
+}
+
+fn esferica(d: f64) -> Ferramenta {
+    Ferramenta { tipo: TipoFerramenta::Esferica, nome: format!("Esférica {d}"), ..fresa(d) }
+}
+
+fn superficie(crista: f64) -> Operacao {
+    Operacao::nova(1, "Superfície 3D 1", TipoOp::Superficie { crista, ao_longo_de_y: false, camadas: true }, esferica(6.))
+}
+
+/// Cunha de 40 × 20 que sobe de 5 a 15 mm ao longo de X.
+fn cunha() -> Vec<[P3; 3]> {
+    let q = [[0., 0., 5.], [40., 0., 15.], [40., 20., 15.], [0., 20., 5.]];
+    vec![[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+}
+
+#[test]
+fn cunha_acabada_com_esfera_tira_o_volume_da_conta() {
+    let p = caso(cunha(), [40., 20., 15.], vec![(superficie(0.02), vec![])]).roda();
+    assert_eq!(p.graves().collect::<Vec<_>>(), Vec::<&Problema>::new());
+    assert_eq!(p.comparacao.invasao, 0.);
+    // acima da rampa há 40·20·10/2 = 4000 mm³; as cristas de 0,02 guardam 1/3 da altura em 825 mm²: 5,5
+    assert!((p.removido - 3994.5).abs() < 25., "{}", p.removido);
+    assert!(p.comparacao.sobra_max < 0.05, "{:?}", p.comparacao.sobra_max);
+    // a ponta mais baixa: contato na beira X = 0, Z 5, com a rampa de tan 0,25 (cos 0,97014)
+    // 5 + 3·0,97014 − 3 = 4,9104
+    let z = interprete::ler(&p.gcode.texto, false).movs.iter().filter(|m| !m.rapido).map(|m| m.a[2]).fold(f64::MAX, f64::min);
+    assert!((z - 4.9104).abs() < 0.005, "{z}");
+}
+
+#[test]
+fn esfera_nao_entra_na_parede_ao_lado_da_face_escolhida() {
+    let tris = degraus(&[0., 20., 40.], &[0., 20.], |i, _| if i == 0 { 5. } else { 12. });
+    let baixa = AlvoGeo::Malha(tris[..2].to_vec());
+    let p = caso(tris, [40., 20., 12.], vec![(superficie(0.05), vec![baixa])]).roda();
+    assert_eq!(p.graves().collect::<Vec<_>>(), Vec::<&Problema>::new());
+    assert_eq!(p.comparacao.invasao, 0.);
+    // no plano de Z 5 o centro para a 3 mm da parede de X = 20
+    let x = interprete::ler(&p.gcode.texto, false).movs.iter().filter(|m| !m.rapido && m.a[2] < 5.01).map(|m| m.a[0]).fold(f64::MIN, f64::max);
+    assert!((x - 17.).abs() < 0.05, "{x}");
+}
+
+#[test]
+fn superficie_com_dado_errado_bloqueia() {
+    let p = caso(cunha(), [40., 20., 15.], vec![(superficie(3.), vec![])]).bloqueia(Codigo::Dados);
+    assert!(p.texto.starts_with("A altura de crista"), "{p:?}");
+    let topo = Operacao { ferramenta: fresa(6.), ..superficie(0.02) };
+    assert_eq!(caso(cunha(), [40., 20., 15.], vec![(topo, vec![])]).bloqueia(Codigo::Dados).texto, "Esta ferramenta não faz esta operação.");
+    // face virada para baixo
+    let baixo = AlvoGeo::Malha(cunha().iter().map(|t| [t[0], t[2], t[1]]).collect());
+    caso(cunha(), [40., 20., 15.], vec![(superficie(0.02), vec![baixo])]).bloqueia(Codigo::Alvo);
 }

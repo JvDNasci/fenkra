@@ -23,6 +23,8 @@ pub enum TipoFerramenta {
     Broca,
     /// laser ou plasma: `diametro` é a largura do corte (kerf)
     Feixe,
+    /// fresa de ponta esférica (B588)
+    Esferica,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -294,6 +296,14 @@ pub enum TipoOp {
         /// a ponta passa do fundo para o diâmetro cheio chegar nele
         ponta_alem: bool,
     },
+    /// passes paralelos sobre superfície, com ponta esférica (B588); sem face escolhida, a peça inteira
+    Superficie {
+        /// altura de crista entre os passes (mm)
+        crista: f64,
+        ao_longo_de_y: bool,
+        /// tira antes o material de cima em camadas que seguem a superfície
+        camadas: bool,
+    },
 }
 
 impl TipoOp {
@@ -303,6 +313,7 @@ impl TipoOp {
             TipoOp::Contorno { .. } => "Contorno",
             TipoOp::Bolsao => "Bolsão",
             TipoOp::Furacao { .. } => "Furação",
+            TipoOp::Superficie { .. } => "Superfície 3D",
         }
     }
 }
@@ -404,6 +415,8 @@ pub enum AlvoGeo {
     Cilindro { a: [f64; 3], b: [f64; 3], raio: f64, interno: bool },
     /// aresta como polilinha
     Aresta(Vec<[f64; 3]>),
+    /// face de qualquer forma em triângulos, com a normal para fora do sólido
+    Malha(Vec<[[f64; 3]; 3]>),
 }
 
 #[cfg(test)]

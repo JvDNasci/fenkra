@@ -140,6 +140,19 @@ fn alvos(e: &Estado, v: &Visuals, s: &mut Scene) {
                 push_wide(&mut s.wide, &p, c, 4., 0);
             }),
             AlvoGeo::Aresta(l) => push_wide(&mut s.wide, &l.iter().map(|p| f3(*p)).collect::<Vec<_>>(), c, 4., 0),
+            // só a borda: aresta de um triângulo que nenhum vizinho divide
+            AlvoGeo::Malha(t) => {
+                let q = |p: &V3| p.map(|x| (x * 1000.).round() as i64);
+                let mut n: std::collections::HashMap<_, (u8, [V3; 2])> = Default::default();
+                for t in t {
+                    for k in 0..3 {
+                        let (a, b) = (t[k], t[(k + 1) % 3]);
+                        let (i, j) = (q(&a), q(&b));
+                        n.entry(if i < j { (i, j) } else { (j, i) }).or_insert((0, [a, b])).0 += 1;
+                    }
+                }
+                n.values().filter(|x| x.0 == 1).for_each(|(_, [a, b])| push_wide(&mut s.wide, &[f3(*a), f3(*b)], c, 4., 0));
+            }
             AlvoGeo::Cilindro { a, b, raio, .. } => {
                 push_wide(&mut s.wide, &[f3(*a), f3(*b)], c, 2.5, 2);
                 let d = glam::DVec3::from(*b) - glam::DVec3::from(*a);
@@ -221,7 +234,14 @@ fn ferramenta(q: &Quadro, f: &Ferramenta, p: V3, topo: f64, bate: bool, s: &mut 
     }
     let r = 0.5 * f.diametro;
     let ponta = if f.tipo == TipoFerramenta::Broca { r / (0.5 * f.angulo_ponta).to_radians().tan() } else { 0. };
-    solido(q, s, 2, p, &[(0., 0.), (ponta, r), (f.corte_util.max(ponta), r), (f.corte_util.max(ponta), 0.)], c(fer, 0.));
+    if f.tipo == TipoFerramenta::Esferica {
+        // meia esfera em arcos de 15° e o corte reto acima dela
+        let mut l: Vec<(f64, f64)> = (0..=6).map(|k| f64::from(k) * 15_f64.to_radians()).map(|t| (r * (1. - t.cos()), r * t.sin())).collect();
+        l.extend([(f.corte_util.max(r), r), (f.corte_util.max(r), 0.)]);
+        solido(q, s, 2, p, &l, c(fer, 0.));
+    } else {
+        solido(q, s, 2, p, &[(0., 0.), (ponta, r), (f.corte_util.max(ponta), r), (f.corte_util.max(ponta), 0.)], c(fer, 0.));
+    }
     let k = 0.5 * f.cabo_diametro;
     solido(q, s, 2, p, &[(f.corte_util, 0.), (f.corte_util, k), (f.balanco, k)], c(neutro, 0.35));
     let u = 0.5 * f.suporte_diametro;

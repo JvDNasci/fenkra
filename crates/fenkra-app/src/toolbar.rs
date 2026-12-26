@@ -602,6 +602,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("cam_bolsao", "Bolsão", "Esvaziar um bolsão", "Tira todo o material acima da face escolhida, sem tocar nas paredes nem nas ilhas.", Cmd(C::Cam(A::Bolsao)))),
             One(it("cam_furar", "Furação", "Furar com broca", "Fura no centro das paredes cilíndricas escolhidas, de uma vez ou subindo para quebrar o cavaco.", Cmd(C::Cam(A::Furar)))),
             One(it("cam_corte2d", "Corte 2D", "Cortar com laser ou plasma", "Corta o contorno e os furos da face escolhida, com desconto da largura do corte. Pede uma máquina de laser ou plasma.", Cmd(C::Cam(A::Corte2d)))),
+            One(it("cam_superficie", "Superfície 3D", "Acabar superfície curva com ponta esférica", "Passa a fresa esférica em faixas paralelas que seguem a superfície. Você escolhe a altura dos riscos e o programa calcula a distância entre as faixas.", Cmd(C::Cam(A::Superficie)))),
             One(it("cam_tornear", "Torneamento", "Torneie um eixo: facear, desbastar, acabar, abrir canal e rosca", "Abre o painel do torno: barra, castanha, operações, simulação e G-code. Lê o contorno redondo da peça sozinho.", Cmd(C::Cam(A::Tornear)))),
         ],
         Group::CamSaida => vec![

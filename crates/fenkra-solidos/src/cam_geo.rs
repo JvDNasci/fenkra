@@ -6,7 +6,7 @@
 use crate::geo3d::{any_perp, dist, dot, mul, norm, sub, unit};
 use crate::refs::{find_edge, find_face, View};
 use crate::{BodyResult, RecomputeResult};
-use fenkra_core::cam::{AlvoCam, AlvoGeo, EixoFerramenta};
+use fenkra_core::cam::{AlvoCam, AlvoGeo, EixoFerramenta, Operacao, TipoOp};
 use fenkra_core::Id;
 use fenkra_kernel::{EdgeFormula, Mesh, Topology};
 use std::f64::consts::{PI, TAU};
@@ -114,6 +114,36 @@ fn face_no_ponto(m: &Mesh, p: V3) -> Option<usize> {
 /// Geometria de cada alvo, no modelo. O erro diz qual se perdeu.
 pub fn resolver(r: &RecomputeResult, alvos: &[AlvoCam]) -> Result<Vec<AlvoGeo>, String> {
     alvos.iter().enumerate().map(|(i, a)| um(r, a).map_err(|e| format!("{}ª: {e}", i + 1))).collect()
+}
+
+/// Alvos de uma operação: a de superfície recebe qualquer face, em triângulos; as outras, a forma exata.
+pub fn da_operacao(r: &RecomputeResult, o: &Operacao) -> Result<Vec<AlvoGeo>, String> {
+    if !matches!(o.tipo, TipoOp::Superficie { .. }) {
+        return resolver(r, &o.alvos);
+    }
+    o.alvos.iter().enumerate().map(|(i, a)| malha_da_face(r, a).map_err(|e| format!("{}ª: {e}", i + 1))).collect()
+}
+
+fn malha_da_face(r: &RecomputeResult, a: &AlvoCam) -> Result<AlvoGeo, String> {
+    let AlvoCam::Face { coletor, chave, ponto } = a else { return Err("escolha uma face, não uma aresta".into()) };
+    let b = corpo(r, Some(*coletor)).ok_or("o corpo não existe mais")?;
+    let m = &b.mesh;
+    let topo = topologia(m);
+    let v = View { topo: &topo, owners: &b.face_owner, roles: &b.face_role };
+    let f = match chave {
+        Some(k) => find_face(&v, k, Some(*ponto)).ok(),
+        None => face_no_ponto(m, *ponto),
+    }.ok_or("a face não foi encontrada")?;
+    Ok(AlvoGeo::Malha(triangulos(m, f).chunks_exact(3).map(|t| {
+        let mut p = [0, 1, 2].map(|k| p3(&m.positions, t[k] as usize));
+        // a normal da malha aponta para fora: o triângulo segue o mesmo lado
+        let (u, w) = (sub(p[1], p[0]), sub(p[2], p[0]));
+        let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        if dot(n, p3(&m.normals, t[0] as usize)) < 0. {
+            p.swap(1, 2);
+        }
+        p
+    }).collect()))
 }
 
 fn um(r: &RecomputeResult, a: &AlvoCam) -> Result<AlvoGeo, String> {

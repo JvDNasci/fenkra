@@ -5,8 +5,7 @@
 //! segmentos; a célula coberta desce para a menor altura que a ferramenta teve sobre ela. Para fresa reta
 //! e segmento reto a conta é exata em cada centro de célula; o erro é só o tamanho da célula na parede.
 //!
-//! A forma da ponta está toda em `Ponta`: uma fresa esférica (3 eixos em superfície) entra como outro
-//! perfil ali, sem mudar o mapa nem a reprodução.
+//! A forma da ponta está toda em `Ponta`: reta, em cone (broca) ou esférica.
 
 use crate::geo::{self, P2, P3};
 use crate::interprete::Lido;
@@ -23,17 +22,21 @@ pub struct Mapa {
     pub base: f64,
 }
 
-/// Forma da ponta: raio e subida do cone (0 = reta).
+/// Forma da ponta: raio e subida do cone (0 = reta), ou meia esfera de raio `raio`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ponta {
     pub raio: f64,
     pub cone: f64,
+    pub esfera: bool,
 }
 
 impl Ponta {
     pub fn de(f: &Ferramenta) -> Self {
         let cone = if f.tipo == TipoFerramenta::Broca { 1. / (0.5 * f.angulo_ponta).to_radians().tan() } else { 0. };
-        Ponta { raio: 0.5 * f.diametro, cone }
+        Ponta { raio: 0.5 * f.diametro, cone, esfera: f.tipo == TipoFerramenta::Esferica }
+    }
+    pub fn reta(raio: f64) -> Self {
+        Ponta { raio, cone: 0., esfera: false }
     }
 }
 
@@ -99,7 +102,7 @@ impl Mapa {
                     if d2 > r * r {
                         continue;
                     }
-                    a[2].min(b[2]) + p.cone * d2.sqrt()
+                    a[2].min(b[2]) + if p.esfera { r - (r * r - d2).max(0.).sqrt() } else { p.cone * d2.sqrt() }
                 } else {
                     let t = (ux * dx + uy * dy) / l2;
                     let d2 = (ux * ux + uy * uy - t * t * l2).max(0.);
@@ -111,7 +114,13 @@ impl Mapa {
                     if t0 > t1 {
                         continue;
                     }
-                    if p.cone == 0. {
+                    if p.esfera {
+                        // ponto mais baixo da esfera sobre a célula: a derivada zera em −m·ρ/√(1 + m²)
+                        let l = l2.sqrt();
+                        let (rho, m) = ((r * r - d2).max(0.).sqrt(), dz / l);
+                        let x = (-m * rho / (1. + m * m).sqrt()).clamp((t0 - t) * l, (t1 - t) * l);
+                        a[2] + dz * (t + x / l) + r - (rho * rho - x * x).max(0.).sqrt()
+                    } else if p.cone == 0. {
                         a[2] + dz * if dz < 0. { t1 } else { t0 }
                     } else {
                         // a broca só anda na vertical; se andar de lado, vale a amostra mais baixa
@@ -148,6 +157,16 @@ impl Mapa {
             !t
         });
         t
+    }
+
+    /// Maior altura de material que a ponta encontra no segmento (mm).
+    pub fn profundidade(&self, a: P3, b: P3, p: Ponta) -> f64 {
+        let mut h = 0_f64;
+        self.visitar(a, b, p, |k, z| {
+            h = h.max(f64::from(self.alt[k]) - z.max(self.base));
+            true
+        });
+        h
     }
 
     /// Volume que resta acima da base (mm³).
@@ -457,7 +476,7 @@ mod tests {
     fn bloco() -> Caixa {
         Caixa { min: [0., 0., -10.], max: [40., 20., 0.] }
     }
-    const P: Ponta = Ponta { raio: 3., cone: 0. };
+    const P: Ponta = Ponta { raio: 3., cone: 0., esfera: false };
 
     #[test]
     fn rasgo_reto_tira_o_volume_da_conta() {
