@@ -199,6 +199,7 @@ pub mod st_ligacoes;
 pub mod st_verifica_solda;
 mod st_memoria;
 mod st_no_solido;
+pub mod st_parede_tubo;
 pub mod ligacoes;
 mod st_lig_plano;
 mod st_placas;

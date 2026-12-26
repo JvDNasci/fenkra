@@ -806,6 +806,9 @@ impl Sessao {
                 if let vs::Estado::NaoVerificada(m) = &s.estado {
                     l["motivo"] = json!(m);
                 }
+                if let Some(p) = &s.parede {
+                    l["parede_do_tubo"] = json!({ "aproveitamento": p.aproveitamento.map(r6), "manda": p.manda, "conta": p.conta, "nao_verificado": p.falta });
+                }
                 if let Some(e) = s.espessura {
                     l["espessura"] = json!(r6(e));
                     l["perna_minima"] = json!(vs::perna_minima(e - 0.02));
