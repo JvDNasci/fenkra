@@ -2308,6 +2308,12 @@ pub struct TubeBend {
     /// gomos do tubo redondo no corte simples (1 = uma esquadria)
     #[serde(default)]
     pub segments: String,
+    /// B127: menor raio de centro que a ferramenta da pessoa faz, em mm (vazio = sem aviso)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub min_radius: String,
+    /// B127: menor trecho reto que a máquina consegue prender, em mm (vazio = sem aviso)
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub min_straight: String,
 }
 
 /// Regra de dobra de tubo cadastrável (B330). Todos os números são do usuário: o programa não traz
@@ -2581,6 +2587,15 @@ pub struct StructWeld {
     /// folga de montagem aceita entre os dois conjuntos (mm); vazio = 1 mm
     #[serde(default)]
     pub max_gap: String,
+    /// solda também a face do outro lado da peça do conjunto 1
+    #[serde(default)]
+    pub both_sides: bool,
+    /// perna do outro lado (vazio = a mesma)
+    #[serde(default)]
+    pub other_leg: String,
+    /// solda em todo o contorno da peça do conjunto 1 sobre a face do conjunto 2
+    #[serde(default)]
+    pub all_around: bool,
 }
 
 impl StructWeld {
@@ -2602,6 +2617,9 @@ impl StructWeld {
             end_keep_front: false,
             material: String::new(),
             max_gap: String::new(),
+            both_sides: false,
+            other_leg: String::new(),
+            all_around: false,
         }
     }
 
@@ -3839,8 +3857,8 @@ impl FeatureKind {
                 for e in m.dims.iter_mut().chain([&mut m.angle, &mut m.off_x, &mut m.off_y, &mut m.ext1, &mut m.ext2, &mut m.gap]) {
                     exprs(e)
                 }
-                for b in m.joints.iter_mut().filter_map(|j| j.bend.as_mut()) {
-                    for e in [&mut b.radius, &mut b.k, &mut b.springback, &mut b.cuts, &mut b.root_gap, &mut b.segments] {
+                for b in m.joints.iter_mut().filter_map(|j| j.bend.as_mut()).chain(m.tube_bend.as_mut()) {
+                    for e in [&mut b.radius, &mut b.k, &mut b.springback, &mut b.cuts, &mut b.root_gap, &mut b.bend_gap, &mut b.segments, &mut b.min_radius, &mut b.min_straight] {
                         exprs(e)
                     }
                 }

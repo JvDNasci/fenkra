@@ -16,6 +16,7 @@ mod formato;
 mod importar;
 pub mod impressao;
 pub mod lote;
+pub mod saidas;
 pub mod malha;
 mod matriz;
 mod modelo;

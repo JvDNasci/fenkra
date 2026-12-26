@@ -5,8 +5,8 @@
 //! depois, em sequência: a dilatação de cada ponto vira força nos nós e o motor estático resolve o resto.
 //! Unidades: mm, W, °C; condutividade em W/(m·K) e convecção em W/(m²·K), como nas tabelas.
 
-use super::comum::{self, volume_de, Escalar, PorTamanho};
-use super::{elemento_da_peca, ligar, na_superficie, partes_presas, pontos_da_peca, Apoio, Montado};
+use super::comum::{self, Escalar, PorTamanho};
+use super::{elemento_da_peca, ligar, na_superficie, partes_presas, pontos_da_celula, pontos_da_peca, Apoio, Montado};
 use crate::elemento::{derivadas, forma, lame};
 use crate::grade::{Grade, V3};
 use crate::sistema::{em_paralelo, resolver, Matriz};
@@ -128,7 +128,7 @@ pub fn tensao_termica(m: &Modelo, apoios: &[Apoio], campo: &Campo, d: Dilatacao,
             let el = &mt.elems[*i as usize];
             let (t, dim) = (el.local(&acima), g.dim(el.celula));
             let mut f = [[0.; 3]; 20];
-            for (x, w) in volume_de(g, el.celula) {
+            for (x, w) in pontos_da_celula(g, el.celula) {
                 let (n, dn) = (forma(x), derivadas(x));
                 let dt: f64 = n.iter().zip(&t).map(|(n, t)| n * t[0]).sum();
                 for (fa, da) in f.iter_mut().zip(&dn) {
@@ -213,7 +213,7 @@ fn resolver_calor(g: &Grade, mt: &Montado, malha: &MalhaFechada, condutividade: 
             }
         }
     }
-    let do_elemento = |c: usize| conducao(g.dim(c), &volume_de(g, c), k);
+    let do_elemento = |c: usize| conducao(g.dim(c), &pontos_da_celula(g, c), k);
     let cheias = PorTamanho::nova(g, mt.elems.iter().map(|e| e.celula), do_elemento);
     let ordem: Vec<u32> = (0..mt.elems.len() as u32).collect();
     for ids in ordem.chunks(1024) {

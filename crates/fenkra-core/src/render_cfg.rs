@@ -215,17 +215,88 @@ pub enum TipoFilme {
     Explodir,
     /// uma junta da montagem se move
     Junta,
+    /// vários movimentos ao mesmo tempo, cada um com começo e fim
+    Linha,
 }
 
 impl TipoFilme {
-    pub const TODOS: [TipoFilme; 4] = [TipoFilme::Giro, TipoFilme::Voo, TipoFilme::Explodir, TipoFilme::Junta];
+    pub const TODOS: [TipoFilme; 5] = [TipoFilme::Giro, TipoFilme::Voo, TipoFilme::Explodir, TipoFilme::Junta, TipoFilme::Linha];
     pub fn nome(self) -> &'static str {
         match self {
             TipoFilme::Giro => "Giro",
             TipoFilme::Voo => "Voo entre câmeras",
             TipoFilme::Explodir => "Explodir e montar",
             TipoFilme::Junta => "Movimento de junta",
+            TipoFilme::Linha => "Linha do tempo",
         }
+    }
+}
+
+/// O que uma faixa da linha do tempo move.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum TipoFaixa {
+    /// a câmera gira em volta do alvo (graus); soma-se ao caminho
+    #[default]
+    Giro,
+    /// a câmera passa pelos pontos marcados
+    Caminho,
+    /// as peças se afastam (0 = montada, 1 = afastamento cheio)
+    Explosao,
+    /// uma junta vai de um valor a outro (graus ou mm)
+    Junta,
+}
+
+impl TipoFaixa {
+    pub const TODOS: [TipoFaixa; 4] = [TipoFaixa::Giro, TipoFaixa::Caminho, TipoFaixa::Explosao, TipoFaixa::Junta];
+    pub fn nome(self) -> &'static str {
+        match self {
+            TipoFaixa::Giro => "Giro da câmera",
+            TipoFaixa::Caminho => "Caminho da câmera",
+            TipoFaixa::Explosao => "Explosão",
+            TipoFaixa::Junta => "Junta",
+        }
+    }
+}
+
+/// Ponto do caminho da câmera: alvo, giro e inclinação em radianos, distância em mm.
+#[derive(Clone, Copy, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct PontoCamera {
+    pub alvo: [f32; 3],
+    pub giro: f32,
+    pub inclinacao: f32,
+    pub distancia: f32,
+}
+
+/// Movimento da linha do tempo, de `inicio` a `fim` em segundos. Antes dele vale `de`; depois, `ate`.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Faixa {
+    pub tipo: TipoFaixa,
+    pub inicio: f32,
+    pub fim: f32,
+    pub de: f32,
+    pub ate: f32,
+    /// começa e termina devagar
+    pub suave: bool,
+    pub junta: Option<Id>,
+    pub pontos: Vec<PontoCamera>,
+}
+
+impl Default for Faixa {
+    fn default() -> Self {
+        Faixa { tipo: TipoFaixa::Giro, inicio: 0., fim: 4., de: 0., ate: 360., suave: false, junta: None, pontos: vec![] }
+    }
+}
+
+impl Faixa {
+    /// Faixa nova de um tipo, ocupando o filme inteiro, com valores que já mostram alguma coisa.
+    pub fn nova(tipo: TipoFaixa, duracao: f32) -> Faixa {
+        let (ate, suave) = match tipo {
+            TipoFaixa::Giro => (360., false),
+            TipoFaixa::Caminho | TipoFaixa::Explosao => (1., true),
+            TipoFaixa::Junta => (90., true),
+        };
+        Faixa { tipo, fim: duracao, ate, suave, ..Default::default() }
     }
 }
 
@@ -250,11 +321,14 @@ pub struct Filme {
     pub tracada: bool,
     /// lado maior do quadro, em pontos
     pub lado: u32,
+    /// movimentos do tipo "Linha do tempo"
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub faixas: Vec<Faixa>,
 }
 
 impl Default for Filme {
     fn default() -> Self {
-        Filme { tipo: TipoFilme::Giro, duracao: 4., quadros_por_segundo: 24, suave: false, graus: 360., explosao: 1., junta: None, de: 0., ate: 90., tracada: false, lado: 1280 }
+        Filme { tipo: TipoFilme::Giro, duracao: 4., quadros_por_segundo: 24, suave: false, graus: 360., explosao: 1., junta: None, de: 0., ate: 90., tracada: false, lado: 1280, faixas: vec![] }
     }
 }
 
@@ -359,6 +433,11 @@ mod testes {
         r.materiais.push((Id(3), MaterialRender { verniz: 1., ..Default::default() }));
         d.cena.as_mut().unwrap().render = Some(Box::new(r.clone()));
         assert_eq!(Document::from_json(&d.to_json()).unwrap().cena.unwrap().render.map(|b| *b), Some(r));
+        // a linha do tempo volta igual; filme sem ela não grava o campo
+        assert!(!serde_json::to_string(&Filme::default()).unwrap().contains("faixas"));
+        let caminho = Faixa { pontos: vec![PontoCamera { alvo: [1., 2., 3.], giro: 0.5, inclinacao: 0.2, distancia: 300. }], ..Faixa::nova(TipoFaixa::Caminho, 6.) };
+        let f = Filme { tipo: TipoFilme::Linha, faixas: vec![caminho, Faixa { junta: Some(Id(7)), ..Faixa::nova(TipoFaixa::Junta, 6.) }], ..Default::default() };
+        assert_eq!(serde_json::from_str::<Filme>(&serde_json::to_string(&f).unwrap()).unwrap(), f);
         // campo que falta ganha o padrão
         let v: ConfigRender = serde_json::from_str(r#"{"focal":35}"#).unwrap();
         assert!(v.focal == 35. && v.luzes.len() == 3 && v.filme.quadros_por_segundo == 24);

@@ -616,6 +616,8 @@ fn contour_overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, i
 pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: Camera) {
     // B136: prévia das linhas da escada e do guarda-corpo enquanto o comando está aberto
     crate::st_acesso_ui::overlay(app, ui, rect, &cam);
+    // B127 e B138: eixo da rota de tubo ou linhas do chicote
+    crate::tubulacao_ui::overlay(app, ui, rect, &cam);
     // B163: caminho de corte do tubo e cabeçote da animação
     crate::st_corte_tubo_ui::overlay(ui, rect, &cam);
     // B114: diagramas do pórtico, apoios e cargas

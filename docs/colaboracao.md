@@ -32,9 +32,29 @@ fenkra-servidor servir D:/fenkra-dados
 
 A senha é pedida na hora (mínimo de 10 caracteres) e pode vir da variável `FENKRA_SENHA`.
 
-O servidor **só escuta no próprio computador**, porque o programa não cifra a conversa. Para outro
-computador entrar, ele abre um túnel cifrado (o computador servidor precisa do servidor OpenSSH, que
-é um recurso opcional do Windows e vem pronto no Linux):
+Sem certificado, o servidor **só atende o próprio computador**. Para a equipe entrar pela rede há
+duas formas.
+
+**Com TLS.** Crie uma autoridade própria e um certificado para o computador servidor (uma vez, com o
+OpenSSL). Troque `192.168.0.10` pelo endereço do servidor:
+
+```bash
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 730 -subj "/CN=Equipe" \
+  -addext "basicConstraints=critical,CA:TRUE" -keyout autoridade-chave.pem -out autoridade.pem
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -subj "/CN=servidor" \
+  -keyout servidor-chave.pem -out pedido.csr
+printf 'basicConstraints=CA:FALSE\nextendedKeyUsage=serverAuth\nsubjectAltName=IP:192.168.0.10\n' > ext.txt
+openssl x509 -req -in pedido.csr -CA autoridade.pem -CAkey autoridade-chave.pem -CAcreateserial \
+  -days 730 -extfile ext.txt -out servidor.pem
+
+fenkra-servidor servir D:/fenkra-dados --endereco 0.0.0.0 --certificado servidor.pem --chave servidor-chave.pem
+```
+
+Entregue a cada pessoa **somente** `autoridade.pem`. As chaves ficam no servidor, e a da autoridade,
+guardada fora dele. No cliente: `fenkra-servidor cliente --autoridade autoridade.pem 192.168.0.10:7745 joao projetos`.
+
+**Com túnel SSH**, sem certificado (o servidor precisa do OpenSSH, recurso opcional do Windows e
+padrão no Linux):
 
 ```bash
 ssh -L 7745:127.0.0.1:7745 usuario@computador-servidor
@@ -56,9 +76,27 @@ depois, o seu envio é recusado como conflito e o seu arquivo continua intacto.
 
 ## 3. Servidor alugado
 
-Igual ao modo 2, numa máquina Linux sua: deixe aberta para a internet **somente a porta do SSH**, use
-chave em vez de senha no SSH, e rode `fenkra-servidor servir` como serviço do sistema com um usuário
-sem privilégio. A pasta de dados deve ser legível só por esse usuário.
+Igual ao modo 2, numa máquina sua: com TLS, abra para a internet só a porta do servidor; com túnel,
+só a do SSH. Rode como serviço com um usuário sem privilégio e pasta de dados legível só por ele.
+Há limite de tentativas de senha, de tamanho de mensagem, de conexões e de tempo por conexão.
+
+## Dentro do aplicativo
+
+Arquivo > **Equipe…**: informe o servidor, o usuário e a senha (e o arquivo de autoridade, se usar
+TLS). Dá para ver os projetos, receber um documento, enviar a peça aberta, reservar e ver quem está
+em quê. A senha não é gravada.
+
+## Sessão ao vivo
+
+Na janela Equipe, com um projeto escolhido, **Transmitir esta peça** mostra um código (vale uma vez,
+por 10 minutos). Quem digitar o código ainda precisa que você aceite, e precisa ter acesso ao projeto.
+Quem assiste recebe a câmera e a peça (não a tela), só para leitura, e a peça sai da tela dele ao
+sair ou quando você encerra. O aviso de sessão fica sempre visível. Nada fica gravado no servidor.
+Salvar como e exportar não são bloqueados no computador de quem assiste: convide só quem poderia
+receber o arquivo.
+
+Quem assiste pode pedir o controle da **câmera** (você concede e retoma) e todos podem conversar por
+texto. Editar a peça continua só com o dono. Voz e gravação não existem.
 
 ## Cópia, volta e mudança de lugar
 
@@ -73,6 +111,6 @@ Atualizar é trocar o executável e reiniciar; faça uma cópia antes.
 
 ## O que ainda não existe
 
-- Tela dentro do Fenkra para entrar no servidor: por enquanto é pela linha de comando.
+- Na tela do aplicativo: cadastro de usuários, histórico de versões e liberação (ficam na linha de comando).
 - Arquivos de malha ou textura citados pela peça não vão junto no envio.
-- Ramos, convites e conexão sem túnel.
+- Ramos pelo servidor e renovação automática de certificado.

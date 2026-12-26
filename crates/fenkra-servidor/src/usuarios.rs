@@ -101,6 +101,10 @@ impl Limite {
     }
 
     pub fn falhou(&mut self, chave: &str) {
+        if self.falhas.len() > 4096 {
+            let bloqueio = self.bloqueio;
+            self.falhas.retain(|_, (_, quando)| quando.elapsed() < bloqueio);
+        }
         let e = self.falhas.entry(chave.to_string()).or_insert((0, Instant::now()));
         *e = (e.0 + 1, Instant::now());
     }

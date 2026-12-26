@@ -24,6 +24,8 @@ use super::*;
 #[path = "st_solda_tangente.rs"]
 mod tangente;
 pub use tangente::secao_tangente;
+#[path = "st_solda_lados.rs"]
+mod lados;
 
 const EPS: f64 = 1e-9;
 
@@ -243,6 +245,8 @@ pub struct CaminhoCordao {
     pub trechos: Vec<TrechoCordao>,
     /// B174: pernas do filete em cada segmento de `pts` (sobre a face do conjunto 1 e do 2)
     pub pernas: Vec<(V3, V3)>,
+    /// perna do filete neste caminho (mm): a do outro lado pode ser diferente
+    pub perna: f64,
 }
 
 /// O que o cordão de um comando calculou, para a interface (lista de caminhos com realce) e para o
@@ -263,6 +267,10 @@ pub struct CordaoCalculado {
     pub volume: f64,
     /// folga de montagem entre os dois conjuntos (mm); 0 = faces encostadas
     pub folga: f64,
+    /// tem cordão também no outro lado
+    pub dois_lados: bool,
+    /// cordão em todo o contorno
+    pub contorno: bool,
 }
 
 impl CordaoCalculado {
@@ -329,13 +337,13 @@ impl Ctx<'_> {
             log_struct(f, *seq, StructItem::Weld, &nome, format!("Filete z{}", num_curto(c.perna)), total, Frame { origin: tr.pts[0], x: t, normal: n }, &s, "");
             *seq += 1;
             solidos = if solidos.is_null() { s } else { solidos.compound(&s) };
-            let caminho = CaminhoCordao { pts: tr.pts.clone(), comprimento: total, fechado: fechada, trechos: vec![TrechoCordao { pts: tr.pts.clone(), comprimento: total }], pernas: tr.ua.iter().zip(&tr.ub).map(|(a, b)| (*a, *b)).collect() };
+            let caminho = CaminhoCordao { pts: tr.pts.clone(), comprimento: total, fechado: fechada, trechos: vec![TrechoCordao { pts: tr.pts.clone(), comprimento: total }], pernas: tr.ua.iter().zip(&tr.ub).map(|(a, b)| (*a, *b)).collect(), perna: c.perna };
             match feitos.iter_mut().find(|x| (x.perna - c.perna).abs() < 1e-9) {
                 Some(x) => {
                     x.volume += volume;
                     x.caminhos.push(caminho);
                 }
-                None => feitos.push(CordaoCalculado { feature: f.id, modo: BeadMode::Solido, formato: BeadShape::Plano, padrao: BeadPattern::Continuo, alternado: false, perna: c.perna, comprimento_trecho: 0., vao: 0., caminhos: vec![caminho], volume, folga: 0. }),
+                None => feitos.push(CordaoCalculado { feature: f.id, modo: BeadMode::Solido, formato: BeadShape::Plano, padrao: BeadPattern::Continuo, alternado: false, perna: c.perna, comprimento_trecho: 0., vao: 0., caminhos: vec![caminho], volume, folga: 0., dois_lados: false, contorno: false }),
             }
         }
         self.add_separate(f, solidos);
@@ -435,6 +443,30 @@ impl Ctx<'_> {
                 return Err("o plano de término deixou o cordão sem nenhum caminho".into());
             }
         }
+        // cordões extras a partir da peça do conjunto 1
+        let peca = lados::Peca { corpo: &corpo, owners: &owners, p1: q1[0], p2: q2[0], q2 };
+        let mut s1 = s1;
+        let mut grupos: Vec<(Vec<Vec<V3>>, Shape, f64)> = vec![];
+        if w.all_around {
+            s1 = peca.contorno()?;
+            caminhos = lados::maior_laco(s1.section(&s2).map_err(k)?);
+            if caminhos.is_empty() {
+                return Err("a peça do conjunto 1 não encosta em volta na face do conjunto 2: confira as faces ou desligue o contorno".into());
+            }
+        } else if w.both_sides {
+            let outra = peca.outro_lado(&s2)?;
+            let mut c = outra.section(&s2).map_err(k)?;
+            if let Some(pl) = &w.end_plane {
+                let fr = self.plane(pl, 0)?;
+                c = c.iter().flat_map(|c| recorta_no_plano(c, fr.origin, fr.normal, w.end_keep_front)).collect();
+            }
+            let p2 = opcional(&w.other_leg, &self.vars, "perna do outro lado")?;
+            if p2 < 0. {
+                return Err("a perna do outro lado não pode ser negativa".into());
+            }
+            grupos.push((c, outra, if p2 > 0. { p2 } else { perna }));
+        }
+        grupos.insert(0, (caminhos, s1, perna));
         let passo = seg + vao;
         let mut calc = CordaoCalculado {
             feature: f.id,
@@ -448,10 +480,12 @@ impl Ctx<'_> {
             caminhos: vec![],
             volume: 0.,
             folga,
+            dois_lados: w.both_sides && !w.all_around,
+            contorno: w.all_around,
         };
         let mut solidos = Shape::empty();
         let mut n_item = 0usize;
-        for (idx, c) in caminhos.iter().enumerate() {
+        for (idx, (c, face1, perna)) in grupos.iter().flat_map(|g| g.0.iter().enumerate().map(move |(i, c)| (i, (c, &g.1, g.2)))) {
             if c.len() < 2 {
                 continue;
             }
@@ -459,7 +493,7 @@ impl Ctx<'_> {
             tr.fechada = tr.pts.len() > 3 && geo3d::dist(tr.pts[0], *tr.pts.last().unwrap()) < 1e-4;
             for g in tr.pts.windows(2) {
                 let meio = geo3d::lerp(g[0], g[1], 0.5);
-                let na = s1.surface_near(meio).map_err(k)?.1;
+                let na = face1.surface_near(meio).map_err(k)?.1;
                 let nb = s2.surface_near(meio).map_err(k)?.1;
                 let (a, b) = pernas(geo3d::sub(g[1], g[0]), na, nb)?;
                 tr.ua.push(a);
@@ -472,7 +506,7 @@ impl Ctx<'_> {
                 _ => intervalos(total, seg, passo, desloc),
             };
             let pernas = tr.ua.iter().zip(&tr.ub).map(|(a, b)| (*a, *b)).collect();
-            let mut caminho = CaminhoCordao { pts: tr.pts.clone(), comprimento: total, fechado: tr.fechada, trechos: vec![], pernas };
+            let mut caminho = CaminhoCordao { pts: tr.pts.clone(), comprimento: total, fechado: tr.fechada, trechos: vec![], pernas, perna };
             for (s0, s1_) in ivs {
                 // o cordão contínuo de um caminho fechado mantém a esquadria da quina de fechamento
                 let todo = w.pattern == BeadPattern::Continuo;

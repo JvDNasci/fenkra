@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! O servidor: aceita conexões deste computador, confere a senha e opera as pastas de projeto.
 
+use crate::ao_vivo::AoVivo;
 use crate::nomes::{nome_valido, relativo_seguro, versao_valida};
 use crate::protocolo::{escrever, ler, Pedido, Resposta};
 use crate::senha::{self, Custo};
+use crate::tls::{self, Canal, Prazo};
 use crate::usuarios::{self, Limite, Papel, Usuario};
 use crate::{PORTA, SEM_CIFRA};
 use fenkra_core::Document;
@@ -11,11 +13,13 @@ use fenkra_project::colaboracao::Publicacao;
 use fenkra_project::trava::Trava;
 use fenkra_project::{Project, INDEX};
 use serde_json::{json, Value};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const PASTA_PROJETOS: &str = "projetos";
 
@@ -32,6 +36,15 @@ pub struct Config {
     pub bloqueio: Duration,
     /// custo do hash de comparação para usuário que não existe
     pub custo: Custo,
+    /// certificado e chave em PEM; sem eles só vale o próprio computador
+    pub tls: Option<(PathBuf, PathBuf)>,
+    /// tempo para entrar com a senha, contado desde a conexão
+    pub tempo_anonimo: Duration,
+    /// tempo parado depois de entrar
+    pub tempo: Duration,
+    /// conexões simultâneas e senhas erradas por endereço de rede
+    pub por_endereco: usize,
+    pub tentativas_endereco: u32,
 }
 
 impl Config {
@@ -45,6 +58,11 @@ impl Config {
             tentativas: 5,
             bloqueio: Duration::from_secs(300),
             custo: Custo::default(),
+            tls: None,
+            tempo_anonimo: Duration::from_secs(30),
+            tempo: Duration::from_secs(120),
+            por_endereco: 4,
+            tentativas_endereco: 20,
         }
     }
 }
@@ -52,9 +70,14 @@ impl Config {
 struct Estado {
     config: Config,
     limite: Mutex<Limite>,
+    limite_endereco: Mutex<Limite>,
+    enderecos: Mutex<HashMap<IpAddr, usize>>,
+    tls: Option<Arc<ServerConfig>>,
     /// uma conferência de senha por vez: limita memória e processador gastos por quem tenta adivinhar
     conferencia: Mutex<String>,
     abertas: AtomicUsize,
+    ao_vivo: Mutex<AoVivo>,
+    codigos: Mutex<Limite>,
 }
 
 pub struct Servidor {
@@ -64,9 +87,10 @@ pub struct Servidor {
 
 impl Servidor {
     pub fn abrir(config: Config) -> Result<Servidor, String> {
-        if !config.endereco.ip().is_loopback() {
+        if !config.endereco.ip().is_loopback() && config.tls.is_none() {
             return Err(SEM_CIFRA.into());
         }
+        let tls = config.tls.as_ref().map(|(c, k)| tls::servidor(c, k)).transpose()?;
         std::fs::create_dir_all(config.dados.join(PASTA_PROJETOS)).map_err(|e| format!("não consegui usar a pasta de dados: {e}"))?;
         if usuarios::ler(&config.dados)?.is_empty() {
             return Err("nenhum usuário cadastrado: crie o primeiro com `fenkra-servidor usuario <dados> <nome> admin`".into());
@@ -74,7 +98,19 @@ impl Servidor {
         let listener = TcpListener::bind(config.endereco).map_err(|e| format!("não consegui escutar em {}: {e}", config.endereco))?;
         let falso = senha::gerar("senha que ninguem usa", config.custo)?;
         let limite = Limite::new(config.tentativas, config.bloqueio);
-        let estado = Estado { config, limite: Mutex::new(limite), conferencia: Mutex::new(falso), abertas: AtomicUsize::new(0) };
+        let limite_endereco = Limite::new(config.tentativas_endereco, config.bloqueio);
+        let codigos = Limite::new(config.tentativas, config.bloqueio);
+        let estado = Estado {
+            config,
+            limite: Mutex::new(limite),
+            limite_endereco: Mutex::new(limite_endereco),
+            enderecos: Mutex::default(),
+            tls,
+            conferencia: Mutex::new(falso),
+            abertas: AtomicUsize::new(0),
+            ao_vivo: Mutex::default(),
+            codigos: Mutex::new(codigos),
+        };
         Ok(Servidor { listener, estado: Arc::new(estado) })
     }
 
@@ -85,18 +121,44 @@ impl Servidor {
     /// Atende até o programa ser encerrado.
     pub fn servir(self) {
         for conexao in self.listener.incoming() {
-            let Ok(mut c) = conexao else { continue };
+            let Ok(c) = conexao else { continue };
+            let Ok(origem) = c.peer_addr().map(|a| a.ip()) else { continue };
             let estado = self.estado.clone();
-            if estado.abertas.fetch_add(1, Ordering::SeqCst) >= estado.config.conexoes {
+            if estado.abertas.fetch_add(1, Ordering::SeqCst) >= estado.config.conexoes || !estado.ocupar(origem) {
                 estado.abertas.fetch_sub(1, Ordering::SeqCst);
-                let _ = c.set_write_timeout(Some(Duration::from_secs(2)));
-                let _ = escrever(&mut c, &erro("servidor cheio; tente de novo em instantes"));
                 continue;
             }
             std::thread::spawn(move || {
-                atender(&estado, c);
+                atender_conexao(&estado, c, origem);
+                estado.liberar(origem);
                 estado.abertas.fetch_sub(1, Ordering::SeqCst);
             });
+        }
+    }
+}
+
+impl Estado {
+    /// Conta a conexão do endereço de rede; o próprio computador só tem o limite geral.
+    fn ocupar(&self, ip: IpAddr) -> bool {
+        if ip.is_loopback() {
+            return true;
+        }
+        let mut m = self.enderecos.lock().unwrap_or_else(|e| e.into_inner());
+        let n = m.entry(ip).or_insert(0);
+        if *n >= self.config.por_endereco {
+            return false;
+        }
+        *n += 1;
+        true
+    }
+
+    fn liberar(&self, ip: IpAddr) {
+        let mut m = self.enderecos.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = m.get_mut(&ip) {
+            *n -= 1;
+            if *n == 0 {
+                m.remove(&ip);
+            }
         }
     }
 }
@@ -105,15 +167,25 @@ fn erro(mensagem: impl Into<String>) -> Resposta {
     Resposta { ok: false, dados: Value::Null, erro: mensagem.into() }
 }
 
-fn atender(estado: &Estado, mut c: TcpStream) {
-    let prazo = Duration::from_secs(60);
-    if c.set_read_timeout(Some(prazo)).is_err() || c.set_write_timeout(Some(prazo)).is_err() {
-        return;
+fn atender_conexao(estado: &Estado, c: TcpStream, origem: IpAddr) {
+    let canal = Prazo::new(c, estado.config.tempo_anonimo);
+    match &estado.tls {
+        None => atender(estado, canal, origem),
+        Some(config) => {
+            if let Ok(conexao) = ServerConnection::new(config.clone()) {
+                atender(estado, StreamOwned::new(conexao, canal), origem);
+            }
+        }
     }
+}
+
+fn atender(estado: &Estado, mut c: impl Canal, origem: IpAddr) {
+    let prazo = estado.config.tempo;
     let mut quem: Option<Usuario> = None;
     let mut erradas = 0;
     loop {
         let maximo = if quem.is_some() { estado.config.maximo } else { estado.config.maximo_anonimo };
+        // sem entrar, o prazo corre desde a conexão; depois de entrar, renova a cada pedido
         let corpo = match ler(&mut c, maximo, prazo) {
             Ok(b) => b,
             Err(e) => {
@@ -129,7 +201,7 @@ fn atender(estado: &Estado, mut c: TcpStream) {
             return;
         };
         let resposta = match pedido {
-            Pedido::Entrar { usuario, senha } => match entrar(estado, &usuario, &senha) {
+            Pedido::Entrar { usuario, senha } => match entrar(estado, &usuario, &senha, origem) {
                 Ok(u) => {
                     let dados = json!({ "usuario": u.nome });
                     quem = Some(u);
@@ -143,20 +215,41 @@ fn atender(estado: &Estado, mut c: TcpStream) {
             },
             p => match &quem {
                 None => erro("entre com usuário e senha primeiro"),
-                Some(u) => atender_pedido(&estado.config.dados, u, p),
+                Some(u) => atender_pedido(estado, u, p),
             },
         };
+        if quem.is_some() {
+            c.renovar(prazo);
+        }
         if escrever(&mut c, &resposta).is_err() || erradas >= 3 {
             return;
         }
     }
 }
 
-fn atender_pedido(dados: &Path, u: &Usuario, p: Pedido) -> Resposta {
+fn atender_pedido(estado: &Estado, u: &Usuario, p: Pedido) -> Resposta {
+    let dados = &estado.config.dados;
     let (operacao, alvo) = descrever(&p);
-    let r = executar(dados, u, p);
-    if let Err(e) = usuarios::auditar(dados, &u.nome, operacao, &alvo, r.is_ok()) {
-        eprintln!("aviso: não consegui gravar a auditoria: {e}");
+    // o acompanhamento da sessão ao vivo repete várias vezes por segundo: não enche a auditoria
+    let repetido = matches!(p, Pedido::AoVivoVer { .. } | Pedido::AoVivoPublicar { .. } | Pedido::AoVivoMover { .. });
+    let r = match p {
+        p @ (Pedido::AoVivoCriar { .. }
+        | Pedido::AoVivoConvidar { .. }
+        | Pedido::AoVivoPedir { .. }
+        | Pedido::AoVivoResponder { .. }
+        | Pedido::AoVivoPublicar { .. }
+        | Pedido::AoVivoVer { .. }
+        | Pedido::AoVivoSair { .. }
+        | Pedido::AoVivoFalar { .. }
+        | Pedido::AoVivoPedirControle { .. }
+        | Pedido::AoVivoControle { .. }
+        | Pedido::AoVivoMover { .. }) => sessao_ao_vivo(estado, u, p),
+        p => executar(dados, u, p),
+    };
+    if !repetido || r.is_err() {
+        if let Err(e) = usuarios::auditar(dados, &u.nome, operacao, &alvo, r.is_ok()) {
+            eprintln!("aviso: não consegui gravar a auditoria: {e}");
+        }
     }
     match r {
         Ok(dados) => Resposta { ok: true, dados, erro: String::new() },
@@ -164,7 +257,71 @@ fn atender_pedido(dados: &Path, u: &Usuario, p: Pedido) -> Resposta {
     }
 }
 
-fn entrar(estado: &Estado, nome: &str, senha_dada: &str) -> Result<Usuario, String> {
+fn sessao_ao_vivo(estado: &Estado, u: &Usuario, pedido: Pedido) -> Result<Value, String> {
+    let agora = Instant::now();
+    let mut v = estado.ao_vivo.lock().unwrap_or_else(|e| e.into_inner());
+    match pedido {
+        Pedido::AoVivoCriar { projeto } => {
+            pode_escrever(u)?;
+            abrir(&estado.config.dados, u, &projeto)?;
+            let (sessao, codigo) = v.criar(&u.nome, &projeto, agora)?;
+            Ok(json!({ "sessao": sessao, "codigo": codigo }))
+        }
+        Pedido::AoVivoConvidar { sessao } => Ok(json!({ "codigo": v.convidar(&sessao, &u.nome, agora)? })),
+        Pedido::AoVivoPedir { codigo } => {
+            let mut limite = estado.codigos.lock().unwrap_or_else(|e| e.into_inner());
+            if !limite.permitido(&u.nome) {
+                return Err("muitos códigos errados; espere alguns minutos".into());
+            }
+            match v.pedir(&codigo, &u.nome, |p| u.pode_ver(p), agora) {
+                Ok((sessao, anfitriao)) => {
+                    limite.acertou(&u.nome);
+                    Ok(json!({ "sessao": sessao, "anfitriao": anfitriao }))
+                }
+                Err(e) => {
+                    limite.falhou(&u.nome);
+                    Err(e)
+                }
+            }
+        }
+        Pedido::AoVivoResponder { sessao, usuario, aceitar } => {
+            v.responder(&sessao, &u.nome, &usuario, aceitar, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoPublicar { sessao, camera, versao, documento } => {
+            v.publicar(&sessao, &u.nome, camera, versao, documento, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoVer { sessao, tenho } => v.ver(&sessao, &u.nome, tenho, agora),
+        Pedido::AoVivoSair { sessao } => {
+            v.sair(&sessao, &u.nome, agora);
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoFalar { sessao, texto } => {
+            v.falar(&sessao, &u.nome, &texto, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoPedirControle { sessao } => {
+            v.pedir_controle(&sessao, &u.nome, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoControle { sessao, usuario } => {
+            v.controle(&sessao, &u.nome, usuario, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoMover { sessao, camera } => {
+            v.mover(&sessao, &u.nome, camera, agora)?;
+            Ok(Value::Null)
+        }
+        _ => Err("pedido inválido".into()),
+    }
+}
+
+fn entrar(estado: &Estado, nome: &str, senha_dada: &str, origem: IpAddr) -> Result<Usuario, String> {
+    let endereco = origem.to_string();
+    if !origem.is_loopback() && !estado.limite_endereco.lock().unwrap_or_else(|e| e.into_inner()).permitido(&endereco) {
+        return Err("muitas tentativas erradas; espere alguns minutos".into());
+    }
     let falso = estado.conferencia.lock().unwrap_or_else(|e| e.into_inner());
     let dados = &estado.config.dados;
     let usuario = usuarios::ler(dados)?.into_iter().find(|u| u.nome.to_lowercase() == nome.to_lowercase());
@@ -182,6 +339,9 @@ fn entrar(estado: &Estado, nome: &str, senha_dada: &str) -> Result<Usuario, Stri
         }
         _ => {
             limite.falhou(&chave);
+            if !origem.is_loopback() {
+                estado.limite_endereco.lock().unwrap_or_else(|e| e.into_inner()).falhou(&endereco);
+            }
             Err("usuário ou senha incorretos".to_string())
         }
     };
@@ -207,6 +367,19 @@ fn descrever(p: &Pedido) -> (&'static str, String) {
         Liberar { projeto, id, .. } => ("liberar", format!("{projeto}/{id}")),
         Presenca { projeto, .. } => ("presenca", projeto.clone()),
         SairPresenca { projeto, .. } => ("sair_presenca", projeto.clone()),
+        AoVivoCriar { projeto } => ("ao_vivo_criar", projeto.clone()),
+        AoVivoConvidar { .. } => ("ao_vivo_convidar", String::new()),
+        // o código não vai para a auditoria
+        AoVivoPedir { .. } => ("ao_vivo_pedir", String::new()),
+        AoVivoResponder { usuario, aceitar, .. } => (if *aceitar { "ao_vivo_aceitar" } else { "ao_vivo_recusar" }, usuario.chars().take(64).collect()),
+        AoVivoPublicar { .. } => ("ao_vivo_publicar", String::new()),
+        AoVivoVer { .. } => ("ao_vivo_ver", String::new()),
+        AoVivoSair { .. } => ("ao_vivo_sair", String::new()),
+        // o texto da conversa não vai para a auditoria
+        AoVivoFalar { .. } => ("ao_vivo_falar", String::new()),
+        AoVivoPedirControle { .. } => ("ao_vivo_pedir_controle", String::new()),
+        AoVivoControle { usuario, .. } => ("ao_vivo_controle", usuario.as_deref().unwrap_or("retomado").chars().take(64).collect()),
+        AoVivoMover { .. } => ("ao_vivo_mover", String::new()),
     }
 }
 
@@ -364,5 +537,16 @@ fn executar(dados: &Path, u: &Usuario, pedido: Pedido) -> Result<Value, String> 
             abrir(dados, u, &projeto)?.sair_presenca(&estacao).map_err(texto)?;
             Ok(Value::Null)
         }
+        Pedido::AoVivoCriar { .. }
+        | Pedido::AoVivoConvidar { .. }
+        | Pedido::AoVivoPedir { .. }
+        | Pedido::AoVivoResponder { .. }
+        | Pedido::AoVivoPublicar { .. }
+        | Pedido::AoVivoVer { .. }
+        | Pedido::AoVivoSair { .. }
+        | Pedido::AoVivoFalar { .. }
+        | Pedido::AoVivoPedirControle { .. }
+        | Pedido::AoVivoControle { .. }
+        | Pedido::AoVivoMover { .. } => Err("pedido inválido".into()),
     }
 }

@@ -502,7 +502,17 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
             ui.horizontal_wrapped(|ui| {
                 for p in Pre::TODAS {
                     if ui.selectable_label(Pre::de(s) == Some(p), tr(p.nome())).clicked() {
+                        crate::predefinicao3d::lembrar(s);
                         p.aplicar(s);
+                    }
+                }
+                if ui.button(tr("Automático")).on_hover_text(tr("Escolhe pelo tipo da placa de vídeo: dedicada, integrada ou por software.")).clicked() {
+                    crate::predefinicao3d::lembrar(s);
+                    Pre::pela_placa(s, crate::perfil::placa());
+                }
+                if let Some(antes) = crate::predefinicao3d::comparando(s) {
+                    if ui.selectable_label(antes, tr(if antes { "Ver depois" } else { "Ver antes" })).on_hover_text(tr("Troca entre o 3D de antes da última escolha e o de agora, para comparar.")).clicked() {
+                        crate::predefinicao3d::trocar(s);
                     }
                 }
             });
@@ -1123,12 +1133,14 @@ pub(crate) mod testes {
     /// Chaves de `Settings` sem controle nestas janelas: estado de sessão, de outro painel ou de
     /// outra janela. Chave nova precisa entrar na lista de opções ou aqui.
     const FORA: &[&str] = &[
-        "cliente", "arvore_solta", "arvore_minimizada", "arvore_fechada", "coluna_largura", "arvore_desloc", "arvore_largura", "layout_versao", "layout_anterior", "impressao", "fatiador",
+        "cliente", "arvore_solta", "arvore_minimizada", "arvore_fechada", "coluna_largura", "arvore_desloc", "arvore_largura", "layout_versao", "layout_anterior", "impressao", "fatiador", "calculix",
         "opcoes_importar", "opcoes_exportar", "curv_tipo", "curv_raio", "incl_eixo", "incl_inverte", "mostrar_deformacao", "incl_min", "analise_sup", "filter", "docks", "families",
         "recent", "recent_files", "show_start", "perfis", "perfil_atual", "aba_propria", "user_profiles", "bench", "editor_left", "box_mode", "regras_cor", "user_colors", "pmi_style",
         "flanged_holes", "macro_src", "leve_anterior",
         // ligada e desligada pelo modo leve; nunca teve controle próprio
         "animacoes", "sugestao_leve_vista", "curso", "barra_fixos", "janela_config",
+        // escolhido no painel Render
+        "blender",
         // caixa no painel do comando aberto
         "previa_automatica",
     ];

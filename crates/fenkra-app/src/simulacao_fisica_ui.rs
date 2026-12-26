@@ -37,6 +37,8 @@ pub(crate) struct Dados<'a> {
     pub tamanho: Option<f64>,
     /// uma face de fixação sumiu da peça
     pub fixacao_perdida: bool,
+    /// há face que só encosta: o apoio que solta não entra nestas contas
+    pub encosta: bool,
     pub material: &'a str,
 }
 
@@ -130,7 +132,7 @@ fn chave_base(d: &Dados) -> u64 {
     hash_de(|h| {
         d.hash_corpo.hash(h);
         [m.e.unwrap_or(0.), m.nu, m.densidade, d.tamanho.unwrap_or(0.)].map(f64::to_bits).hash(h);
-        d.modelo.fixas.hash(h);
+        (&d.modelo.fixas, d.encosta).hash(h);
     })
 }
 
@@ -342,18 +344,21 @@ impl Fisica {
         if ui.add(dv(&mut n).speed(0.1).range(1..=modal::MAX_MODOS as u8).rotulo(tr("Modos")).dica(tr("Quantas frequências procurar, da mais baixa para a mais alta. Exemplo: 6."))).changed() {
             e.modos = Some(n);
         }
-        if d.modelo.fixas.is_empty() {
+        if d.modelo.fixas.is_empty() && !d.encosta {
             fraco(ui, tr("Sem fixação, a peça é calculada solta, como pendurada por um fio."));
         }
         if d.fixacao_perdida {
             aviso(ui, tr("Uma fixação está incompleta: acerte o passo 2 antes."));
+        }
+        if d.encosta {
+            fraco(ui, tr("Há face que só encosta, e esta conta não vê o apoio que solta. Desmarque Só encosta para usar."));
         }
         let m = &d.modelo.material;
         let falta = m.e.is_none() || m.densidade <= 0.;
         if falta {
             aviso(ui, tr("O material precisa de módulo de elasticidade e de densidade."));
         }
-        if let (true, Some(h)) = (self.botao(ui, false, d.tamanho.is_some() && !falta && !d.fixacao_perdida, tr("Usa o material, as fixações e o elemento do estudo. As cargas não entram.")), d.tamanho) {
+        if let (true, Some(h)) = (self.botao(ui, false, d.tamanho.is_some() && !falta && !d.fixacao_perdida && !d.encosta, tr("Usa o material, as fixações e o elemento do estudo. As cargas não entram.")), d.tamanho) {
             let modelo = Modelo { tamanho: h, cargas: vec![], ..d.modelo.clone() };
             self.iniciar(ui.ctx(), false, move |c| Conta::Modal(modal::modos(&modelo, &[], usize::from(n), c)));
         }
@@ -424,8 +429,10 @@ impl Fisica {
         fraco(ui, tr("Face sem condição não troca calor."));
         let prontas = condicoes(b, t);
         // sem fixação não há tensão a calcular: a peça cresce livre
-        let com_tensao = !d.modelo.fixas.is_empty() && d.modelo.material.e.is_some() && t.dilatacao > 0. && !d.fixacao_perdida;
-        if !com_tensao {
+        let com_tensao = !d.modelo.fixas.is_empty() && d.modelo.material.e.is_some() && t.dilatacao > 0. && !d.fixacao_perdida && !d.encosta;
+        if d.encosta {
+            fraco(ui, tr("Só a temperatura: a tensão não vê a face que só encosta. Desmarque Só encosta para calcular a tensão."));
+        } else if !com_tensao {
             fraco(ui, tr("Só a temperatura: para a tensão, prenda a peça no passo 2 e informe a dilatação e o módulo de elasticidade."));
         }
         let (condutividade, dil) = (t.condutividade, Dilatacao { coeficiente: t.dilatacao * 1e-6, referencia: t.referencia });

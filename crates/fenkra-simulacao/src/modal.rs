@@ -6,8 +6,8 @@
 //! ortogonalizado pela massa e um problema pequeno e denso devolve as frequências. O bloco acha modos
 //! repetidos (seção quadrada), e o deslocamento σ deixa a conta possível com a peça solta no espaço.
 
-use super::comum::{self, volume_de, Escalar, PorTamanho};
-use super::{elemento_da_peca, ligar, na_superficie, pontos_da_peca, Apoio, LIVRE, MOLA};
+use super::comum::{self, Escalar, PorTamanho};
+use super::{elemento_da_peca, ligar, na_superficie, pontos_da_celula, pontos_da_peca, Apoio, LIVRE, MOLA};
 use crate::elemento::{forma, lame, rigidez};
 use crate::grade::{caixa, norma, sub, Grade, V3};
 use crate::sistema::{em_paralelo, escalar, resolver_com, Matriz, Precond};
@@ -82,7 +82,7 @@ pub fn modos(m: &Modelo, apoios: &[Apoio], quantos: usize, ctl: &Controle) -> Re
     let mut a = Matriz::nova(mt.pos_livres.len(), mt.elems.iter().map(|e| e.nos.clone()));
     let mut massa = vec![0.; a.col.len()];
     let do_elemento = |c: usize| {
-        let pts = volume_de(&g, c);
+        let pts = pontos_da_celula(&g, c);
         (rigidez(g.dim(c), &pts, lambda, mu), massa_do_elemento(&pts, ro))
     };
     let cheias = PorTamanho::nova(&g, mt.elems.iter().map(|e| e.celula), do_elemento);

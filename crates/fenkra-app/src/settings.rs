@@ -525,6 +525,9 @@ pub struct Settings {
     /// programa do fatiador externo
     #[serde(default)]
     pub fatiador: String,
+    /// programa CalculiX (ccx) ou a pasta dele (B132); vazio: procura no PATH
+    #[serde(default)]
+    pub calculix: String,
     /// pasta do LibreDWG (dwg2dxf e dxf2dwg), programa externo do DWG (B211); vazia: procura no PATH
     #[serde(default)]
     pub libredwg: String,
@@ -705,6 +708,8 @@ pub struct Settings {
     pub paineis: Vec<crate::paineis::PainelSalvo>,
     /// grupos fora do contexto que o usuário deixou sempre na faixa
     pub barra_fixos: Vec<Group>,
+    /// B183: programa do Blender apontado à mão (vazio: procura nos lugares de costume)
+    pub blender: String,
     /// B626: tamanho que a pessoa deu à janela Configurações
     pub janela_config: Option<[f32; 2]>,
 }
@@ -740,6 +745,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             cliente: Default::default(),
+            blender: String::new(),
             arvore_solta: false,
             arvore_minimizada: false,
             arvore_fechada: false,
@@ -751,6 +757,7 @@ impl Default for Settings {
             layout_anterior: None,
             impressao: Default::default(),
             fatiador: String::new(),
+            calculix: String::new(),
             libredwg: String::new(),
             opcoes_importar: Default::default(),
             opcoes_exportar: Default::default(),

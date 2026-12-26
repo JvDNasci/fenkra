@@ -39,6 +39,22 @@
       "severidade": "aviso",
       "texto": "Furo a {valor} espessuras da borda; abaixo de {limite} a chapa rasga ou deforma.",
       "min": 2.0
+    },
+    {
+      "id": "chapa.furo.dobra",
+      "entidade": "chapa",
+      "medida": "furo_dobra_espessura",
+      "severidade": "aviso",
+      "texto": "Sugestão: furo a {valor} espessuras da dobra; abaixo de {limite} ele pode ovalizar. Ajuste ao seu ferramental.",
+      "min": 2.5
+    },
+    {
+      "id": "chapa.aba.curta",
+      "entidade": "chapa",
+      "medida": "aba_espessura",
+      "severidade": "aviso",
+      "texto": "Sugestão: aba de {valor} espessuras; abaixo de {limite} ela pode não apoiar na matriz. Ajuste ao seu ferramental.",
+      "min": 4.0
     }
   ]
 }

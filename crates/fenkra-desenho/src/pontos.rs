@@ -311,6 +311,20 @@ pub fn indice(m: &mut Models, fonte: &Source) -> Result<Arc<Indice>, String> {
 /// A cota com as âncoras de agora. Sem identificadores, ela mesma. Se um ponto sumiu, fica onde
 /// estava, com "?" no texto, e volta o motivo.
 pub fn viva<'a>(dm: &'a Dim, fonte: &Source, m: &mut Models) -> (Cow<'a, Dim>, Option<String>) {
+    if let Some(recurso) = dm.furo {
+        let mut c = dm.clone();
+        let erro = match m.chamada_do_recurso(fonte, recurso) {
+            Some(texto) => {
+                c.text = if dm.text.is_empty() { texto } else { dm.text.replace("<>", &texto) };
+                None
+            }
+            None => {
+                c.text = "<> (?)".into();
+                Some("a chamada de furo perdeu o recurso: ele foi apagado ou desativado".into())
+            }
+        };
+        return (Cow::Owned(c), erro);
+    }
     if dm.alvos.is_empty() {
         return (Cow::Borrowed(dm), None);
     }

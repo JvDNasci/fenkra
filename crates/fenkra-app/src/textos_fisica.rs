@@ -26,6 +26,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Quanto o ar ou o líquido tira de calor de cada m² por grau. Muda muito com o vento e o fluido: use o valor da sua norma ou de um ensaio.", "How much heat the air or liquid takes from each m² per degree. It changes a lot with wind and fluid: use the value from your standard or from a test."),
     ("Temperatura do ar ou do líquido longe da peça. Exemplo: 25.", "Temperature of the air or liquid far from the part. Example: 25."),
     ("Selecione faces no 3D e use Usar faces selecionadas. As anteriores não existem mais ou nenhuma foi escolhida.", "Select faces in 3D and use Use selected faces. The previous ones no longer exist or none was chosen."),
+    ("Só a temperatura: a tensão não vê a face que só encosta. Desmarque Só encosta para calcular a tensão.", "Temperature only: the stress does not see a face that rests only. Clear Rests only to compute the stress."),
     ("Digite a troca de calor com o fluido.", "Enter the heat exchange with the fluid."),
     ("coeficiente de convecção", "convection coefficient"),
     ("Temperatura do fluido", "Fluid temperature"),

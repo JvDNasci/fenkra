@@ -3,7 +3,7 @@
 //! `FENKRA_SENHA` ou é digitada; nunca é aceita como argumento (a lista de processos a mostraria).
 
 use fenkra_project::seguro::gravar_atomico;
-use fenkra_servidor::cliente::Cliente;
+use fenkra_servidor::cliente::{anotar_base, ler_base, Base, Cliente};
 use fenkra_servidor::protocolo::Pedido;
 use fenkra_servidor::senha::Custo;
 use fenkra_servidor::servidor::{Config, Servidor};
@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 
 const AJUDA: &str = "uso:
   fenkra-servidor usuario <dados> <nome> <leitor|projetista|admin> [projeto,projeto]
-  fenkra-servidor servir <dados> [--porta N]
+  fenkra-servidor servir <dados> [--porta N] [--endereco IP --certificado c.pem --chave k.pem]
   fenkra-servidor copia <dados> <destino>
-  fenkra-servidor cliente <endereco> <usuario> <comando>
+  fenkra-servidor cliente [--autoridade ca.pem] <endereco> <usuario> <comando>
     projetos | criar <projeto> | documentos <projeto> | historico <projeto> <id>
     enviar <projeto> <arquivo.fkp> [nota]      baixar <projeto> <id> <arquivo.fkp> [--substituir]
     reservar <projeto> <id> | soltar <projeto> <id> [--forcar] | liberar <projeto> <id> <comentario>
@@ -51,13 +51,24 @@ fn rodar(args: &[String]) -> Result<(), String> {
         }
         ["servir", dados, ref resto @ ..] => {
             let mut config = Config::new(dados);
-            match resto {
-                [] => {}
-                ["--porta", n] => config.endereco.set_port(n.parse().map_err(|_| "porta inválida")?),
-                _ => return Err(AJUDA.into()),
+            let (mut certificado, mut chave) = (None, None);
+            for par in resto.chunks(2) {
+                match *par {
+                    ["--porta", n] => config.endereco.set_port(n.parse().map_err(|_| "porta inválida")?),
+                    ["--endereco", ip] => config.endereco.set_ip(ip.parse().map_err(|_| "endereço inválido: use um número, como 0.0.0.0")?),
+                    ["--certificado", a] => certificado = Some(PathBuf::from(a)),
+                    ["--chave", a] => chave = Some(PathBuf::from(a)),
+                    _ => return Err(AJUDA.into()),
+                }
             }
+            config.tls = match (certificado, chave) {
+                (Some(c), Some(k)) => Some((c, k)),
+                (None, None) => None,
+                _ => return Err("para usar TLS informe os dois: --certificado e --chave".into()),
+            };
+            let cifra = if config.tls.is_some() { "com TLS" } else { "sem TLS, só este computador" };
             let s = Servidor::abrir(config)?;
-            println!("servindo em {} (só este computador; pela rede use um túnel)", s.endereco().map_err(|e| e.to_string())?);
+            println!("servindo em {} ({cifra})", s.endereco().map_err(|e| e.to_string())?);
             s.servir();
             Ok(())
         }
@@ -66,23 +77,23 @@ fn rodar(args: &[String]) -> Result<(), String> {
             println!("{n} arquivos copiados para {destino}");
             Ok(())
         }
-        ["cliente", endereco, usuario, ref comando @ ..] if !comando.is_empty() => {
-            let mut c = Cliente::conectar(endereco)?;
-            c.entrar(usuario, &senha()?)?;
-            cliente(&mut c, comando)
+        ["cliente", "--autoridade", ca, endereco, usuario, ref comando @ ..] if !comando.is_empty() => {
+            sessao(endereco, Some(Path::new(ca)), usuario, comando)
         }
+        ["cliente", endereco, usuario, ref comando @ ..] if !comando.is_empty() => sessao(endereco, None, usuario, comando),
         _ => Err(AJUDA.into()),
     }
 }
 
-/// Guarda ao lado do arquivo de onde ele veio, para o envio seguinte saber a versão de partida.
-fn caminho_base(arquivo: &str) -> PathBuf {
-    PathBuf::from(format!("{arquivo}.base"))
+fn sessao(endereco: &str, autoridade: Option<&Path>, usuario: &str, comando: &[&str]) -> Result<(), String> {
+    let mut c = Cliente::conectar_com(endereco, autoridade)?;
+    c.entrar(usuario, &senha()?)?;
+    cliente(&mut c, comando)
 }
 
-fn anotar_base(arquivo: &str, projeto: &str, id: &Value, versao: &Value) -> Result<(), String> {
-    let j = json!({ "projeto": projeto, "id": id, "versao": versao });
-    gravar_atomico(&caminho_base(arquivo), j.to_string().as_bytes()).map_err(|e| e.to_string())
+fn anotar(arquivo: &str, projeto: &str, id: Option<u64>, versao: &Value) -> Result<(), String> {
+    let (Some(id), Some(versao)) = (id, versao.as_str()) else { return Err("o servidor não disse de qual versão é o arquivo".into()) };
+    anotar_base(Path::new(arquivo), &Base { projeto: projeto.into(), id, versao: versao.into() })
 }
 
 fn numero(s: &str) -> Result<u64, String> {
@@ -102,20 +113,14 @@ fn cliente(c: &mut Cliente, comando: &[&str]) -> Result<(), String> {
         ["historico", projeto, id] => c.pedir(&Pedido::Historico { projeto: p(projeto), id: numero(id)? })?,
         ["enviar", projeto, arquivo, ref resto @ ..] => {
             let conteudo = std::fs::read_to_string(arquivo).map_err(|e| format!("não consegui ler {arquivo}: {e}"))?;
-            let (id, base) = match std::fs::read(caminho_base(arquivo)) {
-                Ok(b) => {
-                    let v: Value = serde_json::from_slice(&b).map_err(|e| format!("arquivo .base ilegível: {e}"))?;
-                    if v["projeto"].as_str() != Some(projeto) {
-                        return Err("este arquivo foi baixado de outro projeto".into());
-                    }
-                    (v["id"].as_u64(), v["versao"].as_str().map(str::to_string))
-                }
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => (None, None),
-                Err(e) => return Err(e.to_string()),
+            let (id, base) = match ler_base(Path::new(arquivo))? {
+                Some(b) if b.projeto != projeto => return Err("este arquivo foi baixado de outro projeto".into()),
+                Some(b) => (Some(b.id), Some(b.versao)),
+                None => (None, None),
             };
             let nota = if resto.is_empty() { "enviado".to_string() } else { resto.join(" ") };
             let r = c.pedir(&Pedido::Enviar { projeto: p(projeto), id, base, conteudo, nota })?;
-            anotar_base(arquivo, projeto, &r["id"], &r["versao"])?;
+            anotar(arquivo, projeto, r["id"].as_u64(), &r["versao"])?;
             r
         }
         ["baixar", projeto, id, arquivo, ref resto @ ..] => {
@@ -126,7 +131,7 @@ fn cliente(c: &mut Cliente, comando: &[&str]) -> Result<(), String> {
             let r = c.pedir(&Pedido::Baixar { projeto: p(projeto), id, versao: None })?;
             let conteudo = r["conteudo"].as_str().ok_or("o servidor não mandou o arquivo")?;
             gravar_atomico(Path::new(arquivo), conteudo.as_bytes()).map_err(|e| e.to_string())?;
-            anotar_base(arquivo, projeto, &json!(id), &r["versao"])?;
+            anotar(arquivo, projeto, Some(id), &r["versao"])?;
             json!({ "arquivo": arquivo, "versao": r["versao"] })
         }
         ["reservar", projeto, id] => c.pedir(&Pedido::Reservar { projeto: p(projeto), id: numero(id)? })?,

@@ -199,7 +199,16 @@ fn cota_inteligente_pega_o_furo_propoe_raio_e_tab_troca_para_diametro() {
     assert!(texto.contains('Ø'), "{texto}");
     st.ci.chamada = true;
     let com = cota_inteligente::montar(&mut st, t, &sel, DimKind::Diameter, m, Id(78)).unwrap();
-    assert_eq!(com.text, texto);
+    assert!(com.text.is_empty() && com.furo.is_some(), "a cota guarda o recurso");
+    let fonte = st.d.view(t).unwrap().source.clone();
+    assert_eq!(fenkra_desenho::pontos::viva(&com, &fonte, &mut st.models).0.text, texto);
+    // prefixo e sufixo em volta da chamada
+    let com_prefixo = fenkra_desenho::Dim { text: "ver <> nas duas abas".into(), ..com.clone() };
+    assert_eq!(fenkra_desenho::pontos::viva(&com_prefixo, &fonte, &mut st.models).0.text, format!("ver {texto} nas duas abas"));
+    // recurso que não existe mais avisa
+    let orfa = fenkra_desenho::Dim { furo: Some(Id(999_999)), ..com };
+    let (c, erro) = fenkra_desenho::pontos::viva(&orfa, &fonte, &mut st.models);
+    assert!(c.text.contains("(?)") && erro.is_some());
     let sem = {
         st.ci.chamada = false;
         cota_inteligente::montar(&mut st, t, &sel, DimKind::Diameter, m, Id(79)).unwrap()

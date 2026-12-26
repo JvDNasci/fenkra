@@ -16,6 +16,8 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   definir PECA NOME EXPR --saida ARQ [--sobrescrever]
   exportar PECA SAIDA.EXT [--sobrescrever]
                                 pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
+  conjunto_saida DESENHO.fkd [NOME] [--sobrescrever]
+  familia PECA.fkp PASTA [step|stl] [--sobrescrever]
   pacote_fabrica [PECA] --saida X.zip|PASTA [--gerar-com-faltas] [--todas] [--regra R] [--sobrescrever]
                                 pacote de fábrica do projeto da --pasta, ou da PECA: PDF, STEP, DXF
                                 das chapas, NC1 dos perfis e listas
@@ -285,6 +287,62 @@ fn servir(mut sessao: Sessao, alvo: &mut impl Write) -> std::io::Result<()> {
     Ok(())
 }
 
+/// `conjunto_saida <desenho.fkd> [nome]`: gera os conjuntos salvos no desenho (todos, ou o nomeado).
+fn conjunto_de_saida(pasta: &std::path::Path, args: &[String], sobrescrever: bool) -> i32 {
+    let Some(arquivo) = args.first() else {
+        eprintln!("uso: conjunto_saida <desenho.fkd> [nome do conjunto]");
+        return 2;
+    };
+    let caminho = pasta.join(arquivo);
+    let d = match std::fs::read_to_string(&caminho).map_err(|e| e.to_string()).and_then(|s| fenkra_desenho::Drawing::from_json(&s)) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("não abriu o desenho {arquivo}: {e}");
+            return 1;
+        }
+    };
+    let conjuntos: Vec<_> = d.saidas.iter().filter(|c| args.get(1).is_none_or(|n| &c.nome == n)).collect();
+    if conjuntos.is_empty() {
+        eprintln!("o desenho não tem conjunto de saída com esse nome; crie em Conjuntos de saída e salve");
+        return 1;
+    }
+    let mut m = fenkra_desenho::source::Models::new(caminho.parent().map(std::path::Path::to_path_buf));
+    let mut codigo = 0;
+    for c in conjuntos {
+        match fenkra_conversor::saidas::gerar(&d, &mut m, &caminho, c, sobrescrever) {
+            Ok(g) => {
+                g.arquivos.iter().for_each(|a| println!("{a}"));
+                g.falhas.iter().for_each(|f| eprintln!("{f}"));
+                codigo |= i32::from(!g.falhas.is_empty());
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                codigo = 1;
+            }
+        }
+    }
+    codigo
+}
+
+/// `familia <peça.fkp> <pasta> [formato]`: um arquivo por configuração.
+fn familia_em_lote(pasta: &std::path::Path, args: &[String], sobrescrever: bool) -> i32 {
+    let (Some(peca), Some(saida)) = (args.first(), args.get(1)) else {
+        eprintln!("uso: familia <peça.fkp> <pasta de saída> [step|stl]");
+        return 2;
+    };
+    match fenkra_cli::familia::gerar(&pasta.join(peca), &pasta.join(saida), args.get(2).map_or("step", String::as_str), sobrescrever) {
+        Ok((feitos, falhas)) => {
+            feitos.iter().for_each(|a| println!("{a}"));
+            falhas.iter().for_each(|f| eprintln!("{f}"));
+            i32::from(!falhas.is_empty())
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            1
+        }
+    }
+}
+
 fn main() {
     if std::env::args().nth(1).as_deref() == Some(filho::ARGUMENTO) {
         std::process::exit(filho::principal());
@@ -309,13 +367,19 @@ fn main() {
         match c.as_deref().map(|c| (c, fenkra_cli::ajuda::texto(c))) {
             Some((_, Some(t))) => print!("{t}"),
             // `visualizar` e `servir` são da linha de comando, não da sessão
-            Some((c, None)) if c != "visualizar" && c != "servir" => {
+            Some((c, None)) if c != "visualizar" && c != "servir" && c != "conjunto_saida" && c != "familia" => {
                 eprintln!("comando '{c}' não existe; {}", fenkra_cli::ajuda::parecidos(c));
                 std::process::exit(2);
             }
             _ => print!("{AJUDA}"),
         }
         std::process::exit(0);
+    }
+    if l.resto.first().is_some_and(|c| c == "conjunto_saida") {
+        std::process::exit(conjunto_de_saida(std::path::Path::new(&l.pasta), &l.resto[1..], l.sobrescrever));
+    }
+    if l.resto.first().is_some_and(|c| c == "familia") {
+        std::process::exit(familia_em_lote(std::path::Path::new(&l.pasta), &l.resto[1..], l.sobrescrever));
     }
     let mut alvo = match saida::reservar_stdout() {
         Ok(f) => f,

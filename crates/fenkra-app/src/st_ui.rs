@@ -111,6 +111,22 @@ fn tubo_dobrado_ui(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut StructMemb
         ui.add(te).on_hover_text(tr("Número, parâmetro ou expressão, em mm."));
         ui.label(RichText::new("mm").weak());
     });
+    // B127: limites da ferramenta da pessoa, só para aviso
+    for (nome, dica, valor) in [
+        ("Raio mínimo da ferramenta", "Menor raio de centro que a sua dobradeira faz, em mm. Dobra com raio menor ganha aviso. Vazio não avisa.", &mut b.min_radius),
+        ("Trecho reto mínimo", "Menor trecho reto que a sua dobradeira consegue prender entre dobras e nas pontas, em mm. Trecho menor ganha aviso. Vazio não avisa.", &mut b.min_straight),
+    ] {
+        ui.horizontal(|ui| {
+            ui.add_sized([118., 18.], egui::Label::new(tr(nome)));
+            let ruim = !valor.trim().is_empty() && fenkra_core::expr::eval_str(valor, vars).is_err();
+            let mut te = egui::TextEdit::singleline(valor).desired_width(90.).hint_text(tr("sem aviso"));
+            if ruim {
+                te = te.text_color(crate::theme::st_err());
+            }
+            ui.add(te).on_hover_text(tr(dica));
+            ui.label(RichText::new("mm").weak());
+        });
+    }
     // várias guias: uma cadeia (tubo só) ou separadas
     if m.paths.len() > 1 {
         let atual = doc.dados_campo(me, "caminhos").cloned().unwrap_or_else(|| DadosCampo::novo(me, "caminhos"));
@@ -263,6 +279,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     crate::st_cantos_ui::window(app, ctx);
     crate::st_montagem_ui::window(app, ctx);
     crate::st_acesso_ui::window(app, ctx);
+    crate::tubulacao_ui::window(app, ctx);
     crate::st_corte_tubo_ui::window(app, ctx);
     crate::st_portico_ui::window(app, ctx);
 }
@@ -644,6 +661,10 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
             }
             let total: f64 = rows.iter().map(|r| r.length * r.count as f64).sum();
             ui.label(RichText::new(format!("total de barras: {} mm", fmt(total))).weak());
+            crate::st_plano_corte_ui::secao(app, ui, &rows);
+            crate::st_plano_corte_ui::resumo_de_solda(app, ui);
+            crate::st_plano_corte_ui::desenhos_dos_membros(app, ui);
+            crate::st_plano_corte_ui::conferencia_de_pares(app, ui);
             ui.horizontal(|ui| {
                 if ui.button(tr("💾 Exportar CSV…")).clicked() {
                     export = true;
@@ -654,7 +675,7 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
                 if ui.button(tr("Exportar NC1 e STEP…")).on_hover_text(tr("Para as máquinas de perfil e de tubo: um arquivo DSTV NC1 (cabeçalho, cortes inclinados, contornos recortados e furos, também no tubo redondo) e um STEP do sólido já cortado por item da lista, numa pasta.")).clicked() {
                     export_nc = true;
                 }
-                if ui.button(tr("Gabaritos de encaixe…")).on_hover_text(tr("Grava, numa pasta, um DXF por tubo com o gabarito planificado da boca de lobo (curva de corte desenrolada na pele externa, em milímetros).")).clicked() {
+                if ui.button(tr("Gabaritos de encaixe…")).on_hover_text(tr("Grava, numa pasta, um DXF por tubo com o gabarito planificado da boca de lobo (curva de corte desenrolada na pele externa, em milímetros). Junto vão os moldes em tamanho real de cada ponta e de cada rasgo, com aba de colagem, para imprimir, enrolar no tubo e riscar.")).clicked() {
                     gabaritos = true;
                 }
                 if ui.button(tr("Caminho de corte…")).on_hover_text(tr("Caminho da máquina de tubo rotativo para os encaixes: vista desenvolvida, tabela por ponto, CSV e animação do cabeçote.")).clicked() {
@@ -727,18 +748,31 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
 fn exportar_gabaritos(app: &mut App) {
     let membros = fenkra_solidos::st_encaixe_doc::encaixes_da_estrutura(app.doc(), &Default::default());
     let normais: Vec<_> = membros.iter().filter(|m| m.pontas().any(|p| p.fit.cut == fenkra_core::FitCut::Normal)).collect();
-    if normais.is_empty() {
-        app.toast(tr("Nenhum encaixe com corte normal à parede neste modelo"), true);
+    // B574: moldes 1:1 dos rasgos e das pontas, para enrolar no tubo
+    let moldes = fenkra_solidos::st_molde::moldes(app.doc());
+    if normais.is_empty() && moldes.is_empty() {
+        app.toast(tr("Nenhum encaixe nem rasgo de tubo neste modelo"), true);
         return;
     }
     let Some(pasta) = crate::dialogo_dono::novo().pick_folder() else { return };
-    let mut n = 0;
+    let (mut n, mut erro) = (0, None);
+    for (nome, d) in &moldes {
+        match std::fs::write(pasta.join(format!("{nome}.dxf")), fenkra_solidos::st_dobra_saida::dxf(d)) {
+            Ok(()) => n += 1,
+            Err(e) => erro = Some(e.to_string()),
+        }
+    }
     for m in normais {
         let nome: String = format!("{}-linha{}", m.designacao, m.linha + 1).chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect();
         let d = m.desenho();
-        if std::fs::write(pasta.join(format!("gabarito-{nome}.dxf")), fenkra_solidos::st_dobra_saida::dxf(&d)).is_ok() {
-            n += 1;
+        match std::fs::write(pasta.join(format!("gabarito-{nome}.dxf")), fenkra_solidos::st_dobra_saida::dxf(&d)) {
+            Ok(()) => n += 1,
+            Err(e) => erro = Some(e.to_string()),
         }
+    }
+    if let Some(e) = erro {
+        app.toast(format!("{}: {e}", tr("Nem todos os arquivos foram gravados")), true);
+        return;
     }
     app.toast(format!("{}: {} {}", tr("Gabaritos gravados"), n, tr("arquivos")), false);
 }

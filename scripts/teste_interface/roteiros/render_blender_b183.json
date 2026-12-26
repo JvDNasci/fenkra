@@ -1,0 +1,29 @@
+{
+  "descricao": "B183: painel Render aberto com uma peça. Abre a seção '6. Blender (Cycles)', confere se diz onde achou o Blender ou que não achou, liga e desliga 'Só o processador'. Não abre a janela de escolher pasta. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 860,
+      "nome": "secao_blender",
+      "esperar": 2
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 960,
+      "nome": "so_processador"
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 960,
+      "nome": "placa_de_novo"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "sem_nada_aceso"
+    }
+  ]
+}

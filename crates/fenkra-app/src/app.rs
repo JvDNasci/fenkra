@@ -43,6 +43,7 @@ mod painel_peca;
 mod demo_pmi;
 mod demo_estrutural;
 mod demo_folha2d;
+mod soltar;
 mod estado_doc;
 mod corte3d_app;
 mod exportar;
@@ -88,6 +89,8 @@ mod fabrica_ui;
 mod polir;
 mod projeto;
 mod ramos_ui;
+mod equipe;
+mod ao_vivo;
 mod salvar;
 use salvar::Acao;
 
@@ -227,6 +230,8 @@ pub struct App {
     pub ctx_pointer: Option<egui::Pos2>,
     /// repetição de pontos (e planos normais) ao longo de uma curva, em edição
     pub repeat: Option<Repeat>,
+    /// servidor da equipe (B215, B216)
+    equipe: equipe::Equipe,
     /// janela de extração (simples/múltipla, propagação); `None` = fechada
     pub extract: Option<ExtractOpts>,
     /// últimas opções de extração usadas
@@ -274,6 +279,8 @@ pub struct App {
     importacao_pendente: Option<importar::Pendente>,
     /// painel de importação, aberto só enquanto a pessoa decide
     importar_dialogo: Option<importar::Dialogo>,
+    /// DXF/DWG solto sobre a folha, esperando a pessoa dizer o que é
+    solto_na_folha: Option<PathBuf>,
     /// relatório da última importação, até a pessoa fechar
     importar_relatorio: Option<fenkra_conversor::Relatorio>,
     /// defeito do relatório realçado na viewport
@@ -434,6 +441,8 @@ pub struct App {
     pub st_cantos_open: bool,
     /// B136: comando Escada e guarda-corpo aberto
     pub st_acesso_open: bool,
+    /// B127, B128, B138: comando Tubulação e chicote aberto
+    pub tubulacao_open: bool,
     /// B50: resumo de confirmação do Gerar montagem (aberto até Confirmar ou Cancelar)
     pub st_asm_resumo: Option<crate::st_montagem_ui::Resumo>,
     pub st_cantos_sel: Option<[f64; 3]>,
@@ -501,6 +510,7 @@ impl App {
             dock_drag: None,
             ctx_pointer: None,
             repeat: None,
+            equipe: Default::default(),
             extract: None,
             extract_last: ExtractOpts::default(),
             open_pending: None,
@@ -533,6 +543,7 @@ impl App {
             salvar: Default::default(),
             importacao_pendente: None,
             importar_dialogo: None,
+            solto_na_folha: None,
             importar_relatorio: None,
             importar_defeito: None,
             features: None,
@@ -621,6 +632,7 @@ impl App {
             st_cut_open: false,
             st_cantos_open: false,
             st_acesso_open: std::env::var("FENKRA_DEMO_ACESSO").is_ok(),
+            tubulacao_open: std::env::var("FENKRA_DEMO_TUBULACAO").is_ok(),
             st_asm_resumo: None,
             st_cantos_sel: None,
             st_cantos: vec![],
@@ -1666,6 +1678,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// não viu a sugestão, guarda os motivos para o diálogo. Nunca liga nada sozinho.
     pub fn avaliar_perfil(&mut self, h: &crate::perfil::Hardware) {
         self.settings.efeitos_do_adaptador(h);
+        self.settings.nivel_da_placa(crate::perfil::placa());
         if self.settings.sugestao_leve_vista || self.settings.modo_leve {
             return;
         }
@@ -2758,6 +2771,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             Cmd::StAcesso => {
                 crate::st_acesso_ui::abrir(self);
+                return;
+            }
+            Cmd::Tubulacao => {
+                crate::tubulacao_ui::abrir(self);
                 return;
             }
             Cmd::StAssembly => {
@@ -7370,6 +7387,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             if ui.button(tr("📂 Abrir projeto…")).clicked() {
                 self.open_project();
             }
+            if ui.button(tr("Equipe…")).clicked() {
+                self.equipe.aberta = true;
+            }
             return;
         };
         ui.label(RichText::new(format!("📁 {}", p.index.name)).strong());
@@ -8621,6 +8641,8 @@ pub enum Cmd {
     StCorners,
     /// B136: escada, plataforma e guarda-corpo
     StAcesso,
+    /// B127, B128, B138: rota de tubo, conexões, isométrico, chicote e molde
+    Tubulacao,
     StAssembly,
     /// anotação 3D: 0 linear … 8 tolerância geométrica
     Pmi(u8),
@@ -9117,6 +9139,7 @@ impl eframe::App for App {
         crate::medir_quadros::quadro(frame.info().cpu_usage);
         let ctx = &root.ctx().clone();
         crate::i18n::set_english(self.settings.english);
+        self.soltar_arquivos(ctx);
         // camadas de configuração (B100): projeto aberto, travas, opções do documento e avisos
         crate::desempenho::marca("pre_inicio");
         crate::config_camadas::definir_projeto(self.project.as_ref().map(|p| p.root.as_path()));

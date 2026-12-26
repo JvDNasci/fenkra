@@ -388,7 +388,7 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   de elementos de máquinas. Nenhuma medida de norma: o passo é digitado pela pessoa.
 
 ## Servidor de projetos (B215, B216, B593, 25/12)
-- Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
+- Hash de senha: documentação das crates `argon2` e `password-hash`.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
 
 ## Vibração, calor e domínio de fluido (B194, B196, B161, ADR 0133), 26/12/2026
@@ -407,3 +407,27 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - OpenFOAM: guia público do snappyHexMesh, https://doc.openfoam.com/2306/, para os nomes dos campos dos arquivos. Os
   arquivos gravados foram escritos por nós. Intensidade de 5 % e mistura de 7 % do diâmetro são valores de praxe para
   a partida da turbulência, sem fonte aberta.
+## Simulação: análises extras (B160, B133, B132, 25/12)
+- Flambagem de Euler, regra de Miner, correção de Goodman e método SIMP com critério de ótimo: teoria de domínio público, escrita
+  de conhecimento geral. Nenhuma curva de material nem fator de norma.
+- Formato dos arquivos do CalculiX: manual público do programa, versão 2.7, em web.mit.edu (`*NODE OUTPUT`, `*NODE PRINT`, C3D20 e
+  formato do `.frd`). A ordem dos nós do C3D20, a sintaxe de `*PLASTIC`, `*STATIC` e `*CLOAD` e a frase da soma de forças no `.dat`
+  vieram de conhecimento geral e ainda não foram conferidas com o programa. Nenhum código do CalculiX foi copiado.
+
+## Cena em GLB, Blender e linha do tempo do filme (B140, B183, B586, 25/12)
+- glTF 2.0 e extensões KHR (`lights_punctual`, `materials_ior`, `_transmission`, `_clearcoat`, `_specular`,
+  `_emissive_strength`): nomes e unidades da especificação aberta do Khronos, de memória.
+- Radiance HDR (RGBE sem compressão): formato aberto, escrito a partir da descrição conhecida.
+- API Python do Blender (software livre): de memória, conferida rodando o script no Blender 4.4 sem janela. A
+  potência de cada tipo de luz foi medida ali, com uma placa branca, e não copiada de tabela.
+- Caminho da câmera: curva de Catmull-Rom, fórmula de livro-texto.
+## Tubulação, chicote, moldes e NC1 de rasgos (B127, B128, B138, B176, B574, 26/12)
+- Interseção de dois cilindros desenrolada, tangente de dobra `R·tan(θ/2)`, projeção isométrica, volume por Pappus e
+  sólido de Steinmetz: geometria de domínio público, deduzida e conferida nos testes.
+- Número de traço igual ao diâmetro externo do tubo em dezesseis avos de polegada: resumo de busca pública de
+  26/12 que cita a tabela aberta em chasebays.com/pages/an-plumbing-info-and-thread-chart; a página não foi aberta.
+  Nenhuma medida de rosca, cone ou porca foi usada.
+- Proporções de partida das conexões, ocupação de 0,7 do feixe e sobra de 25 mm: escolhas nossas, sem norma, ditas
+  na tela como sugestão ou estimativa.
+- Bloco IK do NC1: a sintaxe segue a do AK já registrada acima. O **sentido horário não foi confirmado**: as duas
+  buscas não acharam a especificação e a página de ajuda que confirma o AK recusou o acesso. O arquivo gravado avisa.

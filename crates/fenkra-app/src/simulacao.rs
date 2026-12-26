@@ -159,6 +159,8 @@ pub fn texto_da_falta(f: &Falta) -> String {
 pub struct Montado {
     pub corpo: usize,
     pub modelo: Modelo,
+    /// faces que só encostam na base (B160)
+    pub encostos: Vec<u32>,
     /// face resolvida de cada item de cada condição (`None` = perdida)
     pub faces: Vec<Vec<Option<usize>>>,
     pub faltas: Vec<Falta>,
@@ -173,7 +175,7 @@ pub fn montar(doc: &Document, e: &Estudo, r: &RecomputeResult) -> Result<Montado
     let malha = malha(b);
     let mut faltas = vec![];
     let mut faces = vec![];
-    let (mut fixas, mut cargas) = (vec![], vec![]);
+    let (mut fixas, mut cargas, mut encostos) = (vec![], vec![], vec![]);
     let mut incompleta = [false; 2];
     for c in &e.condicoes {
         let achadas: Vec<Option<usize>> = c.faces.iter().map(|f| achar_face(b, f)).collect();
@@ -193,6 +195,7 @@ pub fn montar(doc: &Document, e: &Estudo, r: &RecomputeResult) -> Result<Montado
             continue;
         }
         match c.tipo {
+            TipoCondicao::Fixacao if c.so_encosta => encostos.extend(boas),
             TipoCondicao::Fixacao => fixas.extend(boas),
             TipoCondicao::Pressao { valor } => cargas.push(Carga::Pressao { faces: boas, valor: if c.inverter { -valor } else { valor } }),
             TipoCondicao::Forca { valor, direcao: d } => match direcao(d, c.inverter, &malha, &boas) {
@@ -210,6 +213,10 @@ pub fn montar(doc: &Document, e: &Estudo, r: &RecomputeResult) -> Result<Montado
     }
     fixas.sort_unstable();
     fixas.dedup();
+    encostos.sort_unstable();
+    encostos.dedup();
+    // presa de todo vale mais que encostada
+    encostos.retain(|f| !fixas.contains(f));
     let modelo = Modelo { malha, material: material(doc, e, b).1, fixas, cargas, tamanho: 0. };
     // uma condição incompleta já foi apontada pelo nome: não repetir como "falta prender"
     for p in fenkra_simulacao::verificar(&modelo) {
@@ -218,7 +225,7 @@ pub fn montar(doc: &Document, e: &Estudo, r: &RecomputeResult) -> Result<Montado
             faltas.push(Falta::Modelo(p));
         }
     }
-    Ok(Montado { corpo: ib, modelo, faces, faltas })
+    Ok(Montado { corpo: ib, modelo, encostos, faces, faltas })
 }
 
 /// Lado do elemento, em mm.
@@ -281,6 +288,16 @@ pub fn hash_do_modelo(b: &BodyResult, m: &Modelo) -> u64 {
     h.0
 }
 
+/// Junta à identidade do modelo as faces que só encostam; sem nenhuma, a identidade não muda.
+pub fn com_encostos(hash: u64, encostos: &[u32]) -> u64 {
+    if encostos.is_empty() {
+        return hash;
+    }
+    let mut h = Fnv(hash);
+    h.bytes(format!("encosto{encostos:?}").as_bytes());
+    h.0
+}
+
 /// Nome novo para uma condição: "Força 2".
 pub fn nome_livre(e: &Estudo, base: &str) -> String {
     (1..).map(|k| format!("{base} {k}")).find(|n| !e.condicoes.iter().any(|c| &c.nome == n)).unwrap_or_default()
@@ -294,7 +311,7 @@ pub fn nova(e: &Estudo, tipo: TipoCondicao, faces: Vec<FaceEstudo>) -> Condicao 
         TipoCondicao::Pressao { .. } => "Pressão",
         TipoCondicao::Peso { .. } => "Peso",
     };
-    Condicao { nome: nome_livre(e, tr(base)), tipo, inverter: matches!(tipo, TipoCondicao::Peso { .. }), faces }
+    Condicao { nome: nome_livre(e, tr(base)), tipo, inverter: matches!(tipo, TipoCondicao::Peso { .. }), faces, so_encosta: false }
 }
 
 /// Pontos espalhados na face `f`, com a normal, para os símbolos do 3D. A sequência é fixa: o símbolo
@@ -452,6 +469,25 @@ mod testes {
         e.condicoes[0].faces[0].chave.as_mut().unwrap().owner = fenkra_core::Id(123_456);
         let m = montar(&d, &e, &r3).ok().unwrap();
         assert_eq!(m.faltas, vec![Falta::Modelo(Problema::FacePerdida(e.condicoes[0].nome.clone()))]);
+    }
+
+    /// B160: a face que só encosta sai das fixas, muda a identidade e não basta para prender a peça.
+    #[test]
+    fn encosto_nao_conta_como_fixacao() {
+        if !fenkra_kernel::AVAILABLE {
+            return; // sem o OpenCASCADE não há sólido para conferir
+        }
+        let d = suporte();
+        let r = calc(&d);
+        let mut e = estudo_de_exemplo(&r.bodies[0]);
+        let a = montar(&d, &e, &r).ok().unwrap();
+        assert_eq!((a.modelo.fixas.len(), a.encostos.len()), (1, 0));
+        e.condicoes[0].so_encosta = true;
+        let b = montar(&d, &e, &r).ok().unwrap();
+        assert_eq!((b.modelo.fixas.len(), &b.encostos), (0, &a.modelo.fixas));
+        assert!(b.faltas.contains(&Falta::Modelo(Problema::SemFixacao)), "{:?}", b.faltas);
+        assert_eq!(com_encostos(7, &[]), 7);
+        assert_ne!(com_encostos(7, &[1]), com_encostos(7, &[2]));
     }
 
     #[test]

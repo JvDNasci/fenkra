@@ -55,6 +55,10 @@ impl App {
             self.open_project();
             ui.close();
         }
+        if item(ui, None, tr("Equipe…"), "", true).clicked() {
+            self.equipe.aberta = true;
+            ui.close();
+        }
     }
 
     pub(super) fn menu_editar(&mut self, ui: &mut egui::Ui) {

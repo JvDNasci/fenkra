@@ -9,6 +9,7 @@
 
 pub mod alcas;
 pub mod arranjo;
+pub mod arrumar;
 pub mod automatico;
 pub mod baloes;
 pub mod camadas;
@@ -21,6 +22,8 @@ pub mod corte;
 pub mod cotas;
 pub mod detalhar;
 pub mod pontos;
+pub mod roscas;
+pub mod soltas;
 pub mod geometria;
 mod visivel;
 
@@ -38,6 +41,9 @@ pub mod layout;
 pub mod logo;
 pub mod modelo_folha;
 pub mod novo;
+pub mod nuvem;
+pub mod marca_dagua;
+pub mod saidas;
 pub mod ocupacao;
 pub mod opcoes;
 pub mod fundo;
@@ -429,6 +435,9 @@ pub struct View {
     /// vista auxiliar: de que aresta veio (B614)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aux: Option<vistas::Auxiliar>,
+    /// representa a rosca dos furos; vista já gravada continua sem
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub roscas: bool,
 }
 
 /// Padrão da hachura da face cortada.
@@ -603,6 +612,10 @@ pub struct Dim {
     /// B614: pontos escolhidos por objeto; com eles, `anchors` vem do modelo a cada desenho
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub alvos: Vec<pontos::RefPonto>,
+    /// chamada de furo ligada ao recurso: o texto é lido da peça a cada desenho (`<>` em `text` é a
+    /// chamada, para prefixo e sufixo)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub furo: Option<Id>,
 }
 
 /// Como a tolerância da cota é escrita.
@@ -643,7 +656,7 @@ impl Dim {
 
 impl Default for Dim {
     fn default() -> Self {
-        Dim { id: Id(0), view: Id(0), kind: DimKind::Horizontal, anchors: vec![], offset: 8., text: String::new(), tol: String::new(), style: Default::default(), text_pos: None, arrows: 0, loose: false, precision: None, tol_mode: TolMode::Livre, tol_a: 0., tol_b: 0., opcoes: Default::default(), pmi: None, alvos: vec![] }
+        Dim { id: Id(0), view: Id(0), kind: DimKind::Horizontal, anchors: vec![], offset: 8., text: String::new(), tol: String::new(), style: Default::default(), text_pos: None, arrows: 0, loose: false, precision: None, tol_mode: TolMode::Livre, tol_a: 0., tol_b: 0., opcoes: Default::default(), pmi: None, alvos: vec![], furo: None }
     }
 }
 
@@ -900,6 +913,18 @@ pub struct Drawing {
     pub camada_do_item: Vec<(Id, String)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub estados_camadas: Vec<camadas_desenho::EstadoCamadas>,
+    /// nuvens de revisão
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub nuvens: Vec<nuvem::Nuvem>,
+    /// esconde as nuvens de revisões anteriores
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub nuvens_so_correntes: bool,
+    /// marca d'água enquanto o desenho não está liberado no projeto
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub marca_dagua: bool,
+    /// conjuntos de saída salvos
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saidas: Vec<saidas::ConjuntoSaida>,
 }
 
 fn is_default_inspecao(o: &inspecao::OpcoesInspecao) -> bool {
@@ -937,6 +962,10 @@ impl Drawing {
             camadas: vec![],
             camada_do_item: vec![],
             estados_camadas: vec![],
+            nuvens: vec![],
+            nuvens_so_correntes: false,
+            marca_dagua: false,
+            saidas: vec![],
         };
         d.add_sheet(format);
         d
@@ -1062,7 +1091,7 @@ impl Drawing {
             ViewKind::Schematic(_) => "Esquema cinemático".into(),
             ViewKind::Camera { .. } => "Vista da câmera".into(),
         };
-        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default(), quebras: vec![], locais: vec![], aux: None });
+        self.views.push(View { id, sheet, name, source, kind, pos, scale, hidden_lines: false, tangent_edges: true, label: true, render: Render::Arestas, color: None, line_width: 0., ann: Default::default(), hatch: HatchStyle::default(), corte: Default::default(), detalhe: Default::default(), aparencia: Default::default(), quebras: vec![], locais: vec![], aux: None, roscas: true });
         id
     }
 
@@ -1102,6 +1131,7 @@ impl Drawing {
         self.dims.retain(|d| !kill.contains(&d.id) && !kill.contains(&d.view));
         self.notes.retain(|n| n.id != id && !n.view.is_some_and(|v| kill.contains(&v)));
         self.tables.retain(|t| t.id != id);
+        self.nuvens.retain(|n| n.id != id && n.sheet != id);
         self.centers.retain(|c| c.id != id && !kill.contains(&c.view));
         // o esboço da vista vai com ela
         self.esbocos.retain(|e| e.id != id && !matches!(e.dono, esboco::DonoEsboco::Vista(v) if kill.contains(&v)));

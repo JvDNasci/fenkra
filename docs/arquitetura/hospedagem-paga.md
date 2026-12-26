@@ -7,14 +7,13 @@ Nada aqui foi contratado nem publicado. Só começa depois de empresa aberta, co
 
 - Uma máquina virtual por região, com o mesmo `fenkra-servidor`, um processo e uma pasta de dados por
   cliente (isolamento por usuário do sistema), sem banco de dados.
-- Na frente, a camada cifrada. Antes de vender é preciso ter TLS no próprio servidor e cliente
-  (`rustls`) ou um proxy TLS que o aplicativo saiba usar: túnel SSH não serve para cliente comum.
+- TLS no próprio servidor, com certificado de autoridade pública renovado automaticamente.
 - Cópia diária cifrada em armazenamento de objetos, com teste de restauração mensal.
 - Monitoramento de disco, memória e falhas de entrada; auditoria guardada por cliente.
 
 ## O que falta no programa antes de vender
 
-TLS embutido, hash de senha revisado (`argon2`), recuperação de senha, convite, cota de disco por
+Renovação de certificado sem reiniciar, recuperação de senha, convite, cota de disco por
 cliente, registro de auditoria com rotação, exclusão de dados a pedido e tela no aplicativo.
 
 ## Custos

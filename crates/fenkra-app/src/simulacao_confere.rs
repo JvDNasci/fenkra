@@ -96,7 +96,7 @@ impl Conferencia {
             if self.linhas.iter().flatten().any(|l| matches!(l, Ok(m) if !m.aceito) || matches!(l, Err(e) if *e != ErroSim::Cancelado)) {
                 ui.label(RichText::new(tr("Um caso saiu do limite: não confie nos resultados deste computador e avise o projeto.")).small().color(crate::theme::st_err()));
             }
-            fraco(ui, tr("Limite aceito: 1 % no deslocamento e na frequência, 2 % na tensão de viga, 5 % no pico do furo, com elemento de até metade do raio, e 0,5 % no calor. Na sua peça o erro pode ser maior: diminua o elemento e veja se a resposta muda."));
+            fraco(ui, tr("Limite aceito: 1 % no deslocamento e na frequência, 2 % na tensão de viga, 3 % na flambagem e 0,5 % no calor; 5 % na tira que descola e no pico do furo, com elemento de até metade do raio. Na sua peça o erro pode ser maior: diminua o elemento e veja se a resposta muda."));
             ui.horizontal(|ui| match &self.rodando {
                 Some((ctl, _)) => {
                     ui.spinner();

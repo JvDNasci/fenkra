@@ -688,7 +688,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from icones2 import familias  # noqa: E402
 
 familias.desenhar(ic, sys.modules[__name__])
-SO_INTERFACE |= {"impressao_mesa", "malha_booleana", "malha_decimar", "malha_reparar", "malha_solido", "solido_malha", "st_escada"}
+SO_INTERFACE |= {"impressao_mesa", "malha_booleana", "malha_decimar", "malha_reparar", "malha_solido", "solido_malha", "st_escada", "st_tubulacao"}
 SO_INTERFACE |= {"comparar_versoes", "qualidade_modelo", "pmi_arco", "pmi_base", "pmi_cadeia", "pmi_feature", "pmi_ordenada"}
 
 

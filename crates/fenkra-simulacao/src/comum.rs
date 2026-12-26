@@ -2,7 +2,6 @@
 //! Peças que os modos de vibração e o calor (B194) dividem, sobre a grade ligada do motor estático.
 
 use super::{norma, Apoio, Elem, LIVRE, PRESA};
-use crate::elemento::G3;
 use crate::grade::{area_vet, Celula, Grade, V3};
 use crate::{ErroSim, MalhaFechada};
 use std::collections::HashMap;
@@ -26,24 +25,6 @@ pub(super) fn orientada(m: &MalhaFechada) -> Result<MalhaFechada, ErroSim> {
         return Err(ErroSim::MalhaAberta);
     }
     Ok(malha)
-}
-
-/// Pontos de integração do material da célula: posição na referência e volume que representam.
-pub(super) fn volume_de(g: &Grade, c: usize) -> Vec<(V3, f64)> {
-    if let Celula::Cortada(i) = g.celulas[c] {
-        return g.cortadas[i as usize].pontos.clone();
-    }
-    let d = g.dim(c);
-    let v = d[0] * d[1] * d[2] / 8.;
-    let mut p = Vec::with_capacity(27);
-    for a in G3 {
-        for b in G3 {
-            for q in G3 {
-                p.push(([a.0, b.0, q.0], a.1 * b.1 * q.1 * v));
-            }
-        }
-    }
-    p
 }
 
 /// Lado médio da célula.
@@ -96,7 +77,6 @@ pub(super) fn reduzir_escalar(el: &Elem, k: &Escalar) -> Vec<f64> {
     }
     r
 }
-
 
 /// Guarda uma matriz por tamanho de célula cheia: elas se repetem muito.
 pub(super) struct PorTamanho<M> {

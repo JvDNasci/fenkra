@@ -270,6 +270,13 @@ impl Ctx<'_> {
                     plano.erros.insert(i, msg);
                 }
             }
+            // B127: limites da ferramenta, digitados pela pessoa (sem valor, sem aviso)
+            if let Err(e) = self.avisar_limites(m, geo, &pernas, &mut nos) {
+                for i in &pernas {
+                    plano.erros.insert(*i, e.clone());
+                }
+                continue;
+            }
             for n in &nos {
                 if !n.res.erros.is_empty() {
                     let msg = n.res.erros.join("; ");
@@ -291,6 +298,44 @@ impl Ctx<'_> {
             }
         }
         plano
+    }
+
+    /// B127: compara cada raio e cada trecho reto com os mínimos digitados no comando.
+    fn avisar_limites(&self, m: &StructMember, geo: &[MemberGeom], pernas: &[usize], nos: &mut [NoDobra]) -> Result<(), String> {
+        let ler = |t: &str, nome: &str| -> Result<f64, String> { if t.trim().is_empty() { Ok(0.) } else { ev(t, &self.vars, nome) } };
+        let livre = [ev(&m.ext1, &self.vars, "prolongamento 1")?, ev(&m.ext2, &self.vars, "prolongamento 2")?];
+        let mut retos: Vec<f64> = vec![];
+        for (k, &i) in pernas.iter().enumerate() {
+            let g = &geo[i];
+            let mut l = geo3d::dist(g.start, g.end);
+            let vizinhos = [k.checked_sub(1).and_then(|a| nos.get(a)), nos.get(k)];
+            for n in vizinhos.iter().flatten() {
+                l -= n.res.tangente;
+            }
+            for (ponta, ext) in [(g.start, livre[0]), (g.end, livre[1])] {
+                if !vizinhos.iter().flatten().any(|n| geo3d::dist(n.p, ponta) < 1e-4) {
+                    l += ext;
+                }
+            }
+            retos.push(l);
+        }
+        for (k, n) in nos.iter_mut().enumerate() {
+            if n.bend.mode != BendMode::Dobradeira {
+                continue;
+            }
+            let (raio_min, reto_min) = (ler(&n.bend.min_radius, "raio mínimo")?, ler(&n.bend.min_straight, "trecho reto mínimo")?);
+            if n.res.raio < raio_min - 1e-9 {
+                n.res.avisos.push(format!("raio de {:.1} mm abaixo do mínimo digitado de {raio_min:.1} mm", n.res.raio));
+            }
+            // cada dobra responde pelo reto antes dela; a última, também pelo reto do fim
+            let ultima = k + 2 == retos.len();
+            for (q, l) in retos.iter().enumerate().filter(|(q, _)| *q == k || (ultima && *q == k + 1)) {
+                if *l < reto_min - 1e-9 {
+                    n.res.avisos.push(format!("trecho reto {} de {l:.1} mm abaixo do mínimo digitado de {reto_min:.1} mm", q + 1));
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Aplica o plano às pernas: orienta as seções e recua as pontas que viram arco.

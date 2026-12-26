@@ -109,8 +109,13 @@ fn na_ordem(a: &Assembly) -> Vec<&crate::Node> {
 
 /// Componentes diretos: (arquivo, é subconjunto, quantidade, nome, configuração), na ordem da árvore.
 fn direct(a: &Assembly, dir: Option<&Path>) -> Vec<(PathBuf, bool, u32, String, String)> {
+    componentes(a, dir, true)
+}
+
+/// Como `direct`; com `so_da_lista` ficam de fora os marcados como fora da lista de peças.
+fn componentes(a: &Assembly, dir: Option<&Path>, so_da_lista: bool) -> Vec<(PathBuf, bool, u32, String, String)> {
     let mut out: Vec<(PathBuf, bool, u32, String, String)> = vec![];
-    for n in na_ordem(a).into_iter().filter(|n| a.esqueleto != Some(n.id)) {
+    for n in na_ordem(a).into_iter().filter(|n| a.esqueleto != Some(n.id) && !(so_da_lista && n.fora_da_lista)) {
         let (p, sub) = match &n.kind {
             NodeKind::Part { path } => (path, false),
             NodeKind::SubAssembly { path } => (path, true),
@@ -248,6 +253,34 @@ pub fn bom(a: &Assembly, dir: Option<&Path>, level: BomLevel) -> Vec<BomRow> {
     }
 }
 
+/// Arquivos marcados como comprados (`true`) ou fabricados (`false`), em todos os níveis.
+pub fn fornecimento(a: &Assembly, dir: Option<&Path>) -> std::collections::HashMap<PathBuf, bool> {
+    fn descer(a: &Assembly, dir: Option<&Path>, fundo: usize, out: &mut std::collections::HashMap<PathBuf, bool>) {
+        if fundo > 16 {
+            return;
+        }
+        for n in &a.nodes {
+            let (path, sub) = match &n.kind {
+                NodeKind::Part { path } => (path, false),
+                NodeKind::SubAssembly { path } => (path, true),
+                NodeKind::Group => continue,
+            };
+            let arquivo = full_path(dir, path);
+            if let Some(c) = n.comprado {
+                out.entry(arquivo.clone()).or_insert(c);
+            }
+            if sub {
+                if let Some(s) = load_sub(&arquivo) {
+                    descer(&s, arquivo.parent(), fundo + 1, out);
+                }
+            }
+        }
+    }
+    let mut out = Default::default();
+    descer(a, dir, 0, &mut out);
+    out
+}
+
 /// B92: massa de uma unidade do item da lista, em kg, lida do modelo (volume de cada corpo vezes a
 /// densidade do material dele, ver `fenkra_solidos::massa`). Subconjunto soma as peças dele vezes a
 /// quantidade. `None` quando o arquivo não abre ou não tem sólido.
@@ -268,7 +301,7 @@ fn massa_do_arquivo(path: &Path, sub: bool, depth: usize, cfg: &str) -> Option<f
     }
     let asm = load_sub(path)?;
     let mut total = 0.;
-    for (fp, is_sub, qty, _, c) in direct(&asm, path.parent()) {
+    for (fp, is_sub, qty, _, c) in componentes(&asm, path.parent(), false) {
         total += massa_do_arquivo(&fp, is_sub, depth + 1, &c).unwrap_or(0.) * qty as f64;
     }
     (total > 0.).then_some(total)
@@ -303,7 +336,7 @@ mod tests {
 
     fn part(a: &mut Assembly, path: &str) {
         let id = a.alloc();
-        a.nodes.push(Node { id, name: path.into(), number: 0, kind: NodeKind::Part { path: path.into() }, doc_uid: String::new(), parent: None, placement: Default::default(), fixed: false, visible: true, mode: Default::default(), color: None, simplificada: false });
+        a.nodes.push(Node { id, name: path.into(), number: 0, kind: NodeKind::Part { path: path.into() }, doc_uid: String::new(), parent: None, placement: Default::default(), fixed: false, visible: true, mode: Default::default(), color: None, simplificada: false, fora_da_lista: false, comprado: None });
     }
 
     #[test]

@@ -14,6 +14,7 @@ pub mod elemento;
 pub mod grade;
 pub mod leitura;
 mod calculo;
+pub mod fadiga;
 pub mod materiais;
 pub mod medidas;
 pub mod sistema;
@@ -21,7 +22,7 @@ pub mod validacao;
 mod validacao_fisica;
 pub mod verificar;
 
-pub use calculo::{modal, termica, Apoio, Interno};
+pub use calculo::{contato, externo, flambagem, modal, termica, topologia, Apoio, Interno};
 pub use materiais::{mecanica, Mecanica};
 pub use verificar::{verificar, Aviso, Problema};
 
