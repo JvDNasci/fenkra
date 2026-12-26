@@ -659,6 +659,11 @@ impl App {
             app.settings.bench = crate::settings::Bench::Compositos;
             app.started = true;
         }
+        // desenvolvimento: FENKRA_DEMO_REVERSA=<caso> abre a engenharia reversa com uma peça medida
+        if let Ok(q) = std::env::var("FENKRA_DEMO_REVERSA") {
+            app.load_doc(crate::reversa_ui::peca_demo(&q), None, None);
+            app.started = true;
+        }
         // desenvolvimento: FENKRA_DEMO_INICIO=1 mostra a tela inicial
         if std::env::var("FENKRA_DEMO_INICIO").is_ok() {
             app.started = false;
@@ -1638,6 +1643,16 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
 
     pub fn calculando(&self) -> bool {
         self.gen_done < self.gen_sent
+    }
+
+    /// Desfaz ou refaz um passo, para os testes das outras telas.
+    #[cfg(test)]
+    pub fn desfazer_teste(&mut self, volta: bool) {
+        if volta {
+            self.undo();
+        } else {
+            self.redo();
+        }
     }
 
     /// Geração do último cálculo concluído (para quem guarda resultados derivados do documento).
@@ -3141,7 +3156,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 return;
             }
             Cmd::MeshImport => {
-                let Some(p) = crate::dialogo_dono::novo().add_filter(tr("Malha"), &["stl", "obj", "ply", "3mf"]).pick_file() else { return };
+                let Some(p) = crate::dialogo_dono::novo().add_filter(tr("Malha"), &["stl", "obj", "ply", "3mf", "xyz", "txt", "asc", "csv", "pts"]).pick_file() else { return };
                 match crate::malha_ui::importar_para_doc(d, &p) {
                     Ok(id) => Sel::Feature(id),
                     Err(e) => {
@@ -3156,6 +3171,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             Cmd::Render => {
                 crate::render_ui::abrir();
+                return;
+            }
+            Cmd::Reversa => {
+                crate::reversa_ui::abrir();
                 return;
             }
             Cmd::Impressao => {
@@ -8639,6 +8658,8 @@ pub enum Cmd {
     BoundaryFill,
     /// painel de preparo de impressão
     Impressao,
+    /// painel Engenharia reversa
+    Reversa,
     /// bancada CAM (B308)
     Cam(crate::cam_ui::AcaoCam),
     /// painel Render: imagem e filme
@@ -9574,6 +9595,7 @@ impl eframe::App for App {
         self.corte3d_painel(ctx);
         crate::asm_instrucoes::painel(self, ctx, area);
         crate::comparar_ui::painel(self, ctx, area);
+        crate::reversa_ui::painel(self, ctx, area);
         crate::forma_progresso::desenhar(ctx, area, self.gen_done < self.gen_sent);
         self.janela_de_confirmacao(ctx);
         self.painel_importar(ctx, area);
@@ -9911,6 +9933,7 @@ impl eframe::App for App {
                 crate::saida_faces::decorar(&self.settings, r, &ctx.global_style().visuals, &mut s);
                 crate::comparar_ui::decorar(&ctx.global_style().visuals, &mut s);
                 if asm_view.is_none() {
+                    crate::reversa_ui::decorar(&ctx.global_style().visuals, &mut s);
                     crate::simulacao_ui::decorar(r, &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                     crate::escoamento_ui::decorar(r, &ctx.global_style().visuals, &mut s);
                     crate::compositos_ui::decorar(scene_doc, &ctx.global_style().visuals, &mut s);

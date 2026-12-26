@@ -224,12 +224,12 @@ fn resolver(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     x.iter().all(|v| v.is_finite()).then_some(x)
 }
 
-fn centroide(p: &[V3]) -> V3 {
+pub(crate) fn centroide(p: &[V3]) -> V3 {
     let s = p.iter().fold([0.; 3], |s, q| add(s, *q));
     mul(s, 1. / p.len().max(1) as f64)
 }
 
-fn covariancia(p: &[V3], c: V3) -> [[f64; 3]; 3] {
+pub(crate) fn covariancia(p: &[V3], c: V3) -> [[f64; 3]; 3] {
     let mut m = [[0.; 3]; 3];
     for q in p {
         let d = sub(*q, c);
@@ -243,7 +243,7 @@ fn covariancia(p: &[V3], c: V3) -> [[f64; 3]; 3] {
 }
 
 /// Círculo algébrico no plano (centro e raio) dos pontos já em 2D.
-fn circulo2d(p: &[[f64; 2]]) -> Option<([f64; 2], f64)> {
+pub(crate) fn circulo2d(p: &[[f64; 2]]) -> Option<([f64; 2], f64)> {
     if p.len() < 3 {
         return None;
     }
@@ -265,7 +265,7 @@ fn circulo2d(p: &[[f64; 2]]) -> Option<([f64; 2], f64)> {
     (r2 > 0.).then(|| (c, r2.sqrt()))
 }
 
-fn base(n: V3) -> (V3, V3) {
+pub(crate) fn base(n: V3) -> (V3, V3) {
     let x = unit(any_perp(n)).unwrap_or([1., 0., 0.]);
     (x, cross(n, x))
 }
@@ -278,7 +278,7 @@ pub struct Amostra {
     pub nrm: Vec<V3>,
 }
 
-fn ajuste_plano(a: &Amostra) -> Option<Primitiva> {
+pub(crate) fn ajuste_plano(a: &Amostra) -> Option<Primitiva> {
     let c = centroide(&a.pts);
     let (_, v) = autos(covariancia(&a.pts, c));
     let mut n = v[0];
@@ -289,7 +289,7 @@ fn ajuste_plano(a: &Amostra) -> Option<Primitiva> {
     Some(Primitiva::Plano { o: c, n })
 }
 
-fn ajuste_esfera(a: &Amostra) -> Option<Primitiva> {
+pub(crate) fn ajuste_esfera(a: &Amostra) -> Option<Primitiva> {
     if a.pts.len() < 4 {
         return None;
     }
@@ -318,7 +318,7 @@ fn eixo_das_normais(nrm: &[V3], centrada: bool) -> V3 {
     autos(covariancia(nrm, c)).1[0]
 }
 
-fn ajuste_cilindro(a: &Amostra) -> Option<Primitiva> {
+pub(crate) fn ajuste_cilindro(a: &Amostra) -> Option<Primitiva> {
     let eixo = eixo_das_normais(&a.nrm, false);
     let (x, y) = base(eixo);
     let p2: Vec<[f64; 2]> = a.pts.iter().map(|p| [dot(*p, x), dot(*p, y)]).collect();
@@ -328,7 +328,7 @@ fn ajuste_cilindro(a: &Amostra) -> Option<Primitiva> {
     Some(Primitiva::Cilindro { o, eixo, r })
 }
 
-fn ajuste_cone(a: &Amostra) -> Option<Primitiva> {
+pub(crate) fn ajuste_cone(a: &Amostra) -> Option<Primitiva> {
     let eixo = eixo_das_normais(&a.nrm, true);
     // as normais fazem o mesmo ângulo com o eixo: n·a = −sen(semiângulo)
     let s = a.nrm.iter().map(|n| dot(*n, eixo)).sum::<f64>() / a.nrm.len().max(1) as f64;

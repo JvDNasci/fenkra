@@ -34,6 +34,10 @@ pub mod corpo_malha;
 pub mod malha_primitivas;
 #[cfg(test)]
 mod malha_primitivas_tests;
+pub mod reversa;
+pub mod reversa_esboco;
+#[cfg(test)]
+mod reversa_tests;
 pub mod mesh_io;
 pub mod structural;
 pub mod perfis_catalogo;

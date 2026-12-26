@@ -390,3 +390,8 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Engenharia reversa (B158, 25/12)
+- Nenhuma página externa aberta e nenhum código de terceiros. São métodos de conhecimento geral, escritos aqui: rotação por quatérnio,
+  encaixe iterativo ponto a plano, normal pelo plano dos vizinhos, crescimento de região e mínimos quadrados amortecidos.
+- As peças de prova são geradas em código, com ruído de semente fixa. Nenhuma medida de norma.

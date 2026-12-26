@@ -689,6 +689,9 @@ from icones2 import familias  # noqa: E402
 
 familias.desenhar(ic, sys.modules[__name__])
 SO_INTERFACE |= {"impressao_mesa", "malha_booleana", "malha_decimar", "malha_reparar", "malha_solido", "solido_malha", "st_escada"}
+SO_INTERFACE |= {"reversa"}
+# B158: os pontos medidos de um lado e o cilindro exato que sai deles do outro
+ic("reversa", B=S(13, 41, 24, 41, 4.5), pb=[(5, 13), (12, 8), (19, 12), (7, 21), (15, 19), (5, 30), (13, 29), (18, 25)], R=E(34, 12, 9, 4) + L((25, 12), (25, 35)) + L((43, 12), (43, 35)) + "M25 35a9 4 0 0 0 18 0")
 SO_INTERFACE |= {"comparar_versoes", "qualidade_modelo", "pmi_arco", "pmi_base", "pmi_cadeia", "pmi_feature", "pmi_ordenada"}
 
 
