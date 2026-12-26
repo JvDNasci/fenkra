@@ -207,8 +207,9 @@ fn para_global(e: &[V3; 3], v: V3) -> V3 {
     [0, 1, 2].map(|k| e[0][k] * v[0] + e[1][k] * v[1] + e[2][k] * v[2])
 }
 
-/// Resolve `a·x = b` por eliminação de Gauss com pivô parcial. `None` = sistema singular.
-fn resolver(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
+/// Resolve um sistema pequeno (os giros soltos de uma barra) por eliminação de Gauss com pivô parcial.
+/// `None` = sistema singular.
+fn gauss(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     let n = b.len();
     let escala = a.iter().flat_map(|r| r.iter()).fold(0f64, |m, v| m.max(v.abs())).max(1e-300);
     for c in 0..n {
@@ -220,9 +221,6 @@ fn resolver(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
         b.swap(c, p);
         for r in c + 1..n {
             let f = a[r][c] / a[c][c];
-            if f == 0. {
-                continue;
-            }
             for k in c..n {
                 a[r][k] -= f * a[c][k];
             }
@@ -237,161 +235,336 @@ fn resolver(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
     Some(x)
 }
 
+/// Fatora a matriz de rigidez (simétrica e positiva) sem trocar linhas, para resolver depois quantas
+/// cargas se quiser. A coluna que fica sem rigidez, comparada com a que ela tinha, é um movimento livre:
+/// `Err` devolve esse movimento (1 no grau que sobrou, os anteriores que acompanham, zero nos demais).
+fn fatorar(a: &mut [Vec<f64>]) -> Result<(), Vec<f64>> {
+    let n = a.len();
+    let diag: Vec<f64> = (0..n).map(|i| a[i][i]).collect();
+    let escala = diag.iter().fold(0f64, |m, v| m.max(v.abs())).max(1e-300);
+    for c in 0..n {
+        let piv = a[c][c];
+        if !(piv > 1e-11 * diag[c] && piv > 1e-15 * escala) {
+            let mut x = vec![0.; n];
+            x[c] = 1.;
+            for r in (0..c).rev() {
+                let s: f64 = (r + 1..=c).map(|k| a[r][k] * x[k]).sum();
+                x[r] = -s / a[r][r];
+            }
+            return Err(x);
+        }
+        for r in c + 1..n {
+            let f = a[r][c] / piv;
+            // o multiplicador fica guardado abaixo da diagonal
+            a[r][c] = f;
+            if f == 0. {
+                continue;
+            }
+            for k in c + 1..n {
+                a[r][k] -= f * a[c][k];
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Aplica a matriz já fatorada a um vetor de cargas.
+fn substituir(lu: &[Vec<f64>], mut b: Vec<f64>) -> Vec<f64> {
+    let n = b.len();
+    for c in 0..n {
+        let v = b[c];
+        if v == 0. {
+            continue;
+        }
+        for r in c + 1..n {
+            b[r] -= lu[r][c] * v;
+        }
+    }
+    for r in (0..n).rev() {
+        let s: f64 = (r + 1..n).map(|k| lu[r][k] * b[k]).sum();
+        b[r] = (b[r] - s) / lu[r][r];
+    }
+    b
+}
+
+/// Grupos de barras ligadas entre si que não têm caminho até nenhum apoio (índices das barras).
+pub fn grupos_sem_apoio(p: &Portico) -> Vec<Vec<usize>> {
+    let n = p.nos.len();
+    let mut pai: Vec<usize> = (0..n).collect();
+    fn raiz(pai: &[usize], mut k: usize) -> usize {
+        while pai[k] != k {
+            k = pai[k];
+        }
+        k
+    }
+    for b in &p.barras {
+        if b.i < n && b.j < n {
+            let (a, c) = (raiz(&pai, b.i), raiz(&pai, b.j));
+            pai[a.max(c)] = a.min(c);
+        }
+    }
+    let mut apoiado = vec![false; n];
+    for (k, no) in p.nos.iter().enumerate() {
+        if no.apoio.iter().any(|a| *a) {
+            apoiado[raiz(&pai, k)] = true;
+        }
+    }
+    let mut grupos: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+    for (k, b) in p.barras.iter().enumerate() {
+        if b.i < n && b.j < n && !apoiado[raiz(&pai, b.i)] {
+            grupos.entry(raiz(&pai, b.i)).or_default().push(k);
+        }
+    }
+    grupos.into_values().collect()
+}
+
+/// Por que o pórtico não pode ser resolvido.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Falha {
+    Dados(String),
+    /// grupos de barras sem caminho até um apoio
+    SemApoio(Vec<Vec<usize>>),
+    /// nó que se move (graus 0 a 2) ou gira (3 a 5) sem resistência
+    Mecanismo { no: usize, grau: usize },
+}
+
+impl Falha {
+    /// A mensagem, com `nome` dizendo como chamar cada barra.
+    pub fn texto(&self, p: &Portico, nome: impl Fn(usize) -> String) -> String {
+        let nomes = |barras: &[usize]| {
+            let mut v: Vec<String> = vec![];
+            for &b in barras {
+                let n = nome(b);
+                if !v.contains(&n) {
+                    v.push(n);
+                }
+            }
+            v.join(", ")
+        };
+        match self {
+            Falha::Dados(m) => m.clone(),
+            Falha::SemApoio(g) => format!("estrutura instável: sem caminho até um apoio: {}. Apoie, ligue ao resto ou deixe fora do modelo", g.iter().map(|x| nomes(x)).collect::<Vec<_>>().join(" | ")),
+            Falha::Mecanismo { no, grau } => {
+                let q = p.nos[*no].p;
+                let nas: Vec<usize> = p.barras.iter().enumerate().filter(|(_, b)| b.i == *no || b.j == *no).map(|x| x.0).collect();
+                let como = if *grau < 3 { "se move em" } else { "gira em torno de" };
+                format!("estrutura instável: há um mecanismo. O nó {} ({:.0}, {:.0}, {:.0}; {}) {como} {} sem resistência (apoios ou ligações insuficientes)", no + 1, q[0], q[1], q[2], nomes(&nas), ["X", "Y", "Z"][grau % 3])
+            }
+        }
+    }
+}
+
+/// Uma barra já pronta para receber qualquer carga.
+struct Pre {
+    l: f64,
+    e: [V3; 3],
+    /// rigidez local com os giros articulados condensados
+    kl: [[f64; 12]; 12],
+    /// rigidez antes de soltar as pontas, para a carga de engaste e o giro da ponta articulada
+    inteira: [[f64; 12]; 12],
+}
+
+/// A matriz da estrutura montada e fatorada uma vez: cada combinação de cargas só substitui.
+pub struct Sistema {
+    p: Portico,
+    pre: Vec<Pre>,
+    k: Vec<Vec<f64>>,
+    lu: Vec<Vec<f64>>,
+    livres: Vec<usize>,
+    mola: Vec<f64>,
+    /// nós que alguma barra usa
+    usado: Vec<bool>,
+}
+
 /// Amostras dos diagramas por barra (inclui as duas pontas).
 pub const AMOSTRAS: usize = 21;
 
-/// Analisa o pórtico.
+/// Analisa o pórtico com as cargas que estão nos nós e nas barras.
 pub fn analisar(p: &Portico) -> Result<Resultado, String> {
-    let n = p.nos.len();
-    if n == 0 || p.barras.is_empty() {
-        return Err("pórtico sem nós ou sem barras".into());
-    }
-    let ndof = 6 * n;
-    // mola de giro mínima nos nós com ponta articulada (ver adiante)
-    let mut mola = vec![0f64; n];
-    let mut k = vec![vec![0.; ndof]; ndof];
-    let mut f = vec![0.; ndof];
-    for (i, no) in p.nos.iter().enumerate() {
-        for d in 0..6 {
-            f[6 * i + d] += no.carga[d];
+    let s = Sistema::montar(p).map_err(|f| f.texto(p, |b| format!("barra {}", b + 1)))?;
+    let nos: Vec<[f64; 6]> = p.nos.iter().map(|n| n.carga).collect();
+    let q: Vec<V3> = p.barras.iter().map(|b| b.q).collect();
+    s.resolver(&nos, &q)
+}
+
+impl Sistema {
+    /// Monta e fatora. As cargas do pórtico não entram aqui.
+    pub fn montar(p: &Portico) -> Result<Sistema, Falha> {
+        let n = p.nos.len();
+        if n == 0 || p.barras.is_empty() {
+            return Err(Falha::Dados("pórtico sem nós ou sem barras".into()));
         }
-    }
-    struct Pre {
-        l: f64,
-        e: [V3; 3],
-        kl: [[f64; 12]; 12],
-        fe: [f64; 12],
-        ql: V3,
-        /// rigidez e engaste antes de soltar as pontas, para achar o giro da ponta articulada
-        inteira: ([[f64; 12]; 12], [f64; 12]),
-    }
-    let mut pre = vec![];
-    for (bi, b) in p.barras.iter().enumerate() {
-        if b.i >= n || b.j >= n || b.i == b.j {
-            return Err(format!("barra {}: nós inválidos", bi + 1));
+        let ndof = 6 * n;
+        // mola de giro mínima nos nós com ponta articulada (ver adiante)
+        let mut mola = vec![0f64; n];
+        let mut usado = vec![false; n];
+        let mut k = vec![vec![0.; ndof]; ndof];
+        let mut pre = vec![];
+        for (bi, b) in p.barras.iter().enumerate() {
+            if b.i >= n || b.j >= n || b.i == b.j {
+                return Err(Falha::Dados(format!("barra {}: nós inválidos", bi + 1)));
+            }
+            (usado[b.i], usado[b.j]) = (true, true);
+            let (a, c) = (p.nos[b.i].p, p.nos[b.j].p);
+            let l = geo3d::dist(a, c);
+            let e = eixos_locais(a, c, b.ref_y).map_err(|m| Falha::Dados(format!("barra {}: {m}", bi + 1)))?;
+            let s = &b.secao;
+            if !(s.e > 0. && s.area > 0. && s.iy > 0. && s.iz > 0. && s.j > 0. && s.g > 0.) {
+                return Err(Falha::Dados(format!("barra {}: seção ou material sem rigidez", bi + 1)));
+            }
+            let inteira = rigidez_local(l, s);
+            let mut kl = inteira;
+            condensar(&mut kl, &mut [0.; 12], &soltos(b.articulada));
+            for (no, a) in [(b.i, b.articulada[0]), (b.j, b.articulada[1])] {
+                if a {
+                    mola[no] = mola[no].max(1e-7 * s.e * s.iy.min(s.iz) / l);
+                }
+            }
+            // matriz de rotação 12×12 (blocos 3×3 com as linhas = eixos locais): K = Tᵀ·k·T
+            let t = |r: usize, c: usize| -> f64 {
+                if r / 3 != c / 3 {
+                    0.
+                } else {
+                    e[r % 3][c % 3]
+                }
+            };
+            let dofs: Vec<usize> = (0..6).map(|d| 6 * b.i + d).chain((0..6).map(|d| 6 * b.j + d)).collect();
+            // kt = k·T
+            let mut kt = [[0.; 12]; 12];
+            for r in 0..12 {
+                for c in 0..12 {
+                    kt[r][c] = (0..12).filter(|m| m / 3 == c / 3).map(|m| kl[r][m] * t(m, c)).sum();
+                }
+            }
+            for r in 0..12 {
+                for c in 0..12 {
+                    let v: f64 = (0..12).filter(|m| m / 3 == r / 3).map(|m| t(m, r) * kt[m][c]).sum();
+                    k[dofs[r]][dofs[c]] += v;
+                }
+            }
+            pre.push(Pre { l, e, kl, inteira });
         }
-        let (a, c) = (p.nos[b.i].p, p.nos[b.j].p);
-        let l = geo3d::dist(a, c);
-        let e = eixos_locais(a, c, b.ref_y).map_err(|m| format!("barra {}: {m}", bi + 1))?;
-        let s = &b.secao;
-        if !(s.e > 0. && s.area > 0. && s.iy > 0. && s.iz > 0. && s.j > 0. && s.g > 0.) {
-            return Err(format!("barra {}: seção ou material sem rigidez", bi + 1));
+        let grupos = grupos_sem_apoio(p);
+        if !grupos.is_empty() {
+            return Err(Falha::SemApoio(grupos));
         }
-        let mut kl = rigidez_local(l, s);
-        let ql = para_local(&e, b.q);
-        let mut fe = engaste_local(l, ql);
-        let inteira = (kl, fe);
-        condensar(&mut kl, &mut fe, &soltos(b.articulada));
-        for (no, a) in [(b.i, b.articulada[0]), (b.j, b.articulada[1])] {
-            if a {
-                mola[no] = mola[no].max(1e-7 * s.e * s.iy.min(s.iz) / l);
+        // com todas as barras articuladas num nó o giro dele não tem quem segure: sem a mola a matriz fica
+        // singular, embora a estrutura seja estável. A mola é 1e-7 da rigidez da barra e não muda o resultado
+        for (i, m) in mola.iter().enumerate() {
+            for d in 3..6 {
+                k[6 * i + d][6 * i + d] += m;
             }
         }
-        // matriz de rotação 12×12 (blocos 3×3 com as linhas = eixos locais): K = Tᵀ·k·T
-        let t = |r: usize, c: usize| -> f64 {
-            if r / 3 != c / 3 {
-                0.
-            } else {
-                e[r % 3][c % 3]
+        // nó sem barra nenhuma (sobra de barra deixada de fora) não entra na conta
+        let livres: Vec<usize> = (0..ndof).filter(|d| usado[d / 6] && !p.nos[d / 6].apoio[d % 6]).collect();
+        let mut lu: Vec<Vec<f64>> = livres.iter().map(|r| livres.iter().map(|c| k[*r][*c]).collect()).collect();
+        if let Err(modo) = fatorar(&mut lu) {
+            // o nó que mais anda no movimento livre; sem translação, o que mais gira
+            let maior = |translacao: bool| modo.iter().zip(&livres).filter(|(_, d)| (*d % 6 < 3) == translacao).map(|(v, d)| (v.abs(), *d)).max_by(|a, b| a.0.total_cmp(&b.0));
+            let d = maior(true).filter(|x| x.0 > 1e-6).or_else(|| maior(false)).map_or(0, |x| x.1);
+            return Err(Falha::Mecanismo { no: d / 6, grau: d % 6 });
+        }
+        Ok(Sistema { p: p.clone(), pre, k, lu, livres, mola, usado })
+    }
+
+    /// Resolve um caso: a carga de cada nó (global) e a distribuída de cada barra (global).
+    pub fn resolver(&self, cargas: &[[f64; 6]], q: &[V3]) -> Result<Resultado, String> {
+        let p = &self.p;
+        let n = p.nos.len();
+        let ndof = 6 * n;
+        if cargas.len() != n || q.len() != p.barras.len() {
+            return Err("cargas em número diferente dos nós ou das barras".into());
+        }
+        let mut f = vec![0.; ndof];
+        for (i, c) in cargas.iter().enumerate() {
+            if !self.usado[i] && c.iter().any(|x| *x != 0.) {
+                return Err(format!("nó {}: há carga num nó que nenhuma barra usa", i + 1));
             }
-        };
-        let dofs: Vec<usize> = (0..6).map(|d| 6 * b.i + d).chain((0..6).map(|d| 6 * b.j + d)).collect();
-        // kt = k·T
-        let mut kt = [[0.; 12]; 12];
-        for r in 0..12 {
-            for c in 0..12 {
-                kt[r][c] = (0..12).filter(|m| m / 3 == c / 3).map(|m| kl[r][m] * t(m, c)).sum();
-            }
-        }
-        for r in 0..12 {
-            for c in 0..12 {
-                let v: f64 = (0..12).filter(|m| m / 3 == r / 3).map(|m| t(m, r) * kt[m][c]).sum();
-                k[dofs[r]][dofs[c]] += v;
-            }
-        }
-        // a carga equivalente nos nós é o oposto do que o nó faz na barra no engaste
-        for blk in 0..4 {
-            let v = para_global(&e, [fe[3 * blk], fe[3 * blk + 1], fe[3 * blk + 2]]);
-            for d in 0..3 {
-                f[dofs[3 * blk + d]] -= v[d];
-            }
-        }
-        pre.push(Pre { l, e, kl, fe, ql, inteira });
-    }
-    // com todas as barras articuladas num nó o giro dele não tem quem segure: sem a mola a matriz fica
-    // singular, embora a estrutura seja estável. A mola é 1e-7 da rigidez da barra e não muda o resultado
-    for (i, m) in mola.iter().enumerate() {
-        for d in 3..6 {
-            k[6 * i + d][6 * i + d] += m;
-        }
-    }
-    let livres: Vec<usize> = (0..ndof).filter(|d| !p.nos[d / 6].apoio[d % 6]).collect();
-    let a: Vec<Vec<f64>> = livres.iter().map(|r| livres.iter().map(|c| k[*r][*c]).collect()).collect();
-    let bb: Vec<f64> = livres.iter().map(|r| f[*r]).collect();
-    let x = if livres.is_empty() { vec![] } else { resolver(a, bb).ok_or("estrutura instável: há um mecanismo (apoios ou ligações insuficientes)")? };
-    let mut u = vec![0.; ndof];
-    for (v, d) in x.iter().zip(&livres) {
-        u[*d] = *v;
-    }
-    let maior_momento = f.iter().enumerate().filter(|(d, _)| d % 6 >= 3).fold(0f64, |a, (_, v)| a.max(v.abs()));
-    for (i, m) in mola.iter().enumerate() {
-        if (3..6).any(|d| !p.nos[i].apoio[d] && (m * u[6 * i + d]).abs() > 1e-3 * maior_momento.max(1.)) {
-            return Err(format!("nó {}: há momento aplicado num nó em que todas as barras são articuladas", i + 1));
-        }
-    }
-    let mut reacoes = vec![[0.; 6]; n];
-    for d in 0..ndof {
-        if p.nos[d / 6].apoio[d % 6] {
-            reacoes[d / 6][d % 6] = (0..ndof).map(|c| k[d][c] * u[c]).sum::<f64>() - f[d];
-        }
-    }
-    let mut barras = vec![];
-    for (b, pr) in p.barras.iter().zip(&pre) {
-        let ug = |no: usize, o: usize| [u[6 * no + o], u[6 * no + o + 1], u[6 * no + o + 2]];
-        let mut ul = [0.; 12];
-        for (blk, (no, o)) in [(b.i, 0), (b.i, 3), (b.j, 0), (b.j, 3)].into_iter().enumerate() {
-            let v = para_local(&pr.e, ug(no, o));
-            ul[3 * blk..3 * blk + 3].copy_from_slice(&v);
-        }
-        let mut pontas = [0.; 12];
-        for r in 0..12 {
-            pontas[r] = (0..12).map(|c| pr.kl[r][c] * ul[c]).sum::<f64>() + pr.fe[r];
-        }
-        // giro da própria ponta articulada (diferente do giro do nó), para a deformada
-        let livres = soltos(b.articulada);
-        if !livres.is_empty() {
-            let (k0, f0) = &pr.inteira;
-            let a: Vec<Vec<f64>> = livres.iter().map(|r| livres.iter().map(|c| k0[*r][*c]).collect()).collect();
-            let bb: Vec<f64> = livres.iter().map(|r| -f0[*r] - (0..12).filter(|c| !livres.contains(c)).map(|c| k0[*r][c] * ul[c]).sum::<f64>()).collect();
-            if let Some(g) = resolver(a, bb) {
-                livres.iter().zip(g).for_each(|(r, v)| ul[*r] = v);
+            for d in 0..6 {
+                f[6 * i + d] += c[d];
             }
         }
-        let (l, q) = (pr.l, pr.ql);
-        let fi: V3 = [pontas[0], pontas[1], pontas[2]];
-        let mi: V3 = [pontas[3], pontas[4], pontas[5]];
-        let s = &b.secao;
-        let mut diagrama = vec![];
-        for k in 0..AMOSTRAS {
-            let xs = l * k as f64 / (AMOSTRAS - 1) as f64;
-            // equilíbrio do trecho [0, xs]: forças da ponta i, carga distribuída e o corte
-            let rf = geo3d::mul(geo3d::add(fi, geo3d::mul(q, xs)), -1.);
-            let braco_i: V3 = [-xs, 0., 0.];
-            let braco_q: V3 = [-xs / 2., 0., 0.];
-            let rm = geo3d::mul(geo3d::add(geo3d::add(mi, cross(braco_i, fi)), cross(braco_q, geo3d::mul(q, xs))), -1.);
-            let xi = xs / l;
-            let (n1, n2, n3, n4) = (1. - 3. * xi * xi + 2. * xi.powi(3), l * (xi - 2. * xi * xi + xi.powi(3)), 3. * xi * xi - 2. * xi.powi(3), l * (xi.powi(3) - xi * xi));
-            let bolha = xs * xs * (l - xs) * (l - xs) / 24.;
-            let v = n1 * ul[1] + n2 * ul[5] + n3 * ul[7] + n4 * ul[11] + q[1] * bolha / (s.e * s.iz);
-            let w = n1 * ul[2] - n2 * ul[4] + n3 * ul[8] - n4 * ul[10] + q[2] * bolha / (s.e * s.iy);
-            // `rf` e `rm` agem na face +x do trecho: N > 0 é tração; o sinal de My acompanha o de Mz
-            // (positivo quando a carga no sentido −local traciona o lado +local)
-            diagrama.push(Esforcos { x: xs, n: rf[0], vy: rf[1], vz: rf[2], t: rm[0], my: -rm[1], mz: rm[2], v, w });
+        let mut engastes: Vec<([f64; 12], V3)> = vec![];
+        for ((b, pr), qg) in p.barras.iter().zip(&self.pre).zip(q) {
+            let ql = para_local(&pr.e, *qg);
+            let mut fe = engaste_local(pr.l, ql);
+            let mut copia = pr.inteira;
+            condensar(&mut copia, &mut fe, &soltos(b.articulada));
+            let dofs: Vec<usize> = (0..6).map(|d| 6 * b.i + d).chain((0..6).map(|d| 6 * b.j + d)).collect();
+            // a carga equivalente nos nós é o oposto do que o nó faz na barra no engaste
+            for blk in 0..4 {
+                let v = para_global(&pr.e, [fe[3 * blk], fe[3 * blk + 1], fe[3 * blk + 2]]);
+                for d in 0..3 {
+                    f[dofs[3 * blk + d]] -= v[d];
+                }
+            }
+            engastes.push((fe, ql));
         }
-        barras.push(ResultadoBarra { comprimento: l, eixos: pr.e, pontas, diagrama });
+        let x = substituir(&self.lu, self.livres.iter().map(|r| f[*r]).collect());
+        let mut u = vec![0.; ndof];
+        for (v, d) in x.iter().zip(&self.livres) {
+            u[*d] = *v;
+        }
+        let maior_momento = f.iter().enumerate().filter(|(d, _)| d % 6 >= 3).fold(0f64, |a, (_, v)| a.max(v.abs()));
+        for (i, m) in self.mola.iter().enumerate() {
+            if (3..6).any(|d| !p.nos[i].apoio[d] && (m * u[6 * i + d]).abs() > 1e-3 * maior_momento.max(1.)) {
+                return Err(format!("nó {}: há momento aplicado num nó em que todas as barras são articuladas", i + 1));
+            }
+        }
+        let mut reacoes = vec![[0.; 6]; n];
+        for d in 0..ndof {
+            if self.usado[d / 6] && p.nos[d / 6].apoio[d % 6] {
+                reacoes[d / 6][d % 6] = (0..ndof).map(|c| self.k[d][c] * u[c]).sum::<f64>() - f[d];
+            }
+        }
+        let mut barras = vec![];
+        for ((b, pr), (fe, ql)) in p.barras.iter().zip(&self.pre).zip(engastes) {
+            let ug = |no: usize, o: usize| [u[6 * no + o], u[6 * no + o + 1], u[6 * no + o + 2]];
+            let mut ul = [0.; 12];
+            for (blk, (no, o)) in [(b.i, 0), (b.i, 3), (b.j, 0), (b.j, 3)].into_iter().enumerate() {
+                let v = para_local(&pr.e, ug(no, o));
+                ul[3 * blk..3 * blk + 3].copy_from_slice(&v);
+            }
+            let mut pontas = [0.; 12];
+            for r in 0..12 {
+                pontas[r] = (0..12).map(|c| pr.kl[r][c] * ul[c]).sum::<f64>() + fe[r];
+            }
+            // giro da própria ponta articulada (diferente do giro do nó), para a deformada
+            let soltas = soltos(b.articulada);
+            if !soltas.is_empty() {
+                let (k0, f0) = (&pr.inteira, engaste_local(pr.l, ql));
+                let a: Vec<Vec<f64>> = soltas.iter().map(|r| soltas.iter().map(|c| k0[*r][*c]).collect()).collect();
+                let bb: Vec<f64> = soltas.iter().map(|r| -f0[*r] - (0..12).filter(|c| !soltas.contains(c)).map(|c| k0[*r][c] * ul[c]).sum::<f64>()).collect();
+                if let Some(g) = gauss(a, bb) {
+                    soltas.iter().zip(g).for_each(|(r, v)| ul[*r] = v);
+                }
+            }
+            let (l, q) = (pr.l, ql);
+            let fi: V3 = [pontas[0], pontas[1], pontas[2]];
+            let mi: V3 = [pontas[3], pontas[4], pontas[5]];
+            let s = &b.secao;
+            let mut diagrama = vec![];
+            for k in 0..AMOSTRAS {
+                let xs = l * k as f64 / (AMOSTRAS - 1) as f64;
+                // equilíbrio do trecho [0, xs]: forças da ponta i, carga distribuída e o corte
+                let rf = geo3d::mul(geo3d::add(fi, geo3d::mul(q, xs)), -1.);
+                let braco_i: V3 = [-xs, 0., 0.];
+                let braco_q: V3 = [-xs / 2., 0., 0.];
+                let rm = geo3d::mul(geo3d::add(geo3d::add(mi, cross(braco_i, fi)), cross(braco_q, geo3d::mul(q, xs))), -1.);
+                let xi = xs / l;
+                let (n1, n2, n3, n4) = (1. - 3. * xi * xi + 2. * xi.powi(3), l * (xi - 2. * xi * xi + xi.powi(3)), 3. * xi * xi - 2. * xi.powi(3), l * (xi.powi(3) - xi * xi));
+                let bolha = xs * xs * (l - xs) * (l - xs) / 24.;
+                let v = n1 * ul[1] + n2 * ul[5] + n3 * ul[7] + n4 * ul[11] + q[1] * bolha / (s.e * s.iz);
+                let w = n1 * ul[2] - n2 * ul[4] + n3 * ul[8] - n4 * ul[10] + q[2] * bolha / (s.e * s.iy);
+                // `rf` e `rm` agem na face +x do trecho: N > 0 é tração; o sinal de My acompanha o de Mz
+                // (positivo quando a carga no sentido −local traciona o lado +local)
+                diagrama.push(Esforcos { x: xs, n: rf[0], vy: rf[1], vz: rf[2], t: rm[0], my: -rm[1], mz: rm[2], v, w });
+            }
+            barras.push(ResultadoBarra { comprimento: l, eixos: pr.e, pontas, diagrama });
+        }
+        let deslocamentos = (0..n).map(|i| [0, 1, 2, 3, 4, 5].map(|d| u[6 * i + d])).collect();
+        Ok(Resultado { deslocamentos, reacoes, barras })
     }
-    let deslocamentos = (0..n).map(|i| [0, 1, 2, 3, 4, 5].map(|d| u[6 * i + d])).collect();
-    Ok(Resultado { deslocamentos, reacoes, barras })
 }
 
 /// Propriedades de seções comuns, a partir das cotas em mm (cantos vivos, sem raios de
@@ -462,9 +635,97 @@ pub fn secao_do_membro(kind: fenkra_core::SectionKind, d: &[f64]) -> Result<Seca
 /// 0,01 mm são o mesmo nó) e a linha que tem um nó no meio (junta em T) é dividida nele. Sem apoios
 /// nem cargas: quem chama escolhe. Devolve também, por barra, o (comando, linha) de origem.
 pub fn modelo_da_estrutura(doc: &fenkra_core::Document) -> Result<(Portico, Vec<(fenkra_core::Id, usize)>), String> {
+    let m = modelo_das_barras(doc, &[], &[], &[])?;
+    Ok((m.portico, m.origem))
+}
+
+/// O modelo de barras com o que só alguns pedem.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModeloBarras {
+    /// primeiro as barras dos membros (uma por item de `origem`), depois as ligações por encosto
+    pub portico: Portico,
+    pub origem: Vec<(fenkra_core::Id, usize)>,
+    /// os dois comandos de cada ligação por encosto
+    pub elos: Vec<(fenkra_core::Id, fenkra_core::Id)>,
+    /// nós que são pé de pilar, pé de escada ou têm placa de base: (nó, comando, motivo)
+    pub pes: Vec<(usize, fenkra_core::Id, &'static str)>,
+}
+
+/// Ponta de membro a até esta distância do pé é a parte que pode encostar de lado (o montante que desce
+/// pela face da longarina ou da borda da plataforma).
+const ALCANCE: f64 = 300.;
+
+struct Linha {
+    id: fenkra_core::Id,
+    f: crate::st_frames::MemberFrame,
+    sec: Secao,
+    /// barra chata deitada: chapa de piso ou de apoio
+    chapa: bool,
+}
+
+impl Linha {
+    fn comp(&self) -> f64 {
+        geo3d::dist(self.f.start, self.f.end)
+    }
+    fn u(&self) -> V3 {
+        geo3d::unit(geo3d::sub(self.f.end, self.f.start)).unwrap_or([0., 0., 1.])
+    }
+    /// Do ponto da linha guia ao centro da seção.
+    fn centro(&self) -> V3 {
+        geo3d::sub(self.f.no_centro(self.f.start), self.f.start)
+    }
+    /// Se o ponto `p` cai no trecho da linha guia.
+    fn passa_por(&self, p: V3) -> bool {
+        let u = self.u();
+        let t = geo3d::dot(geo3d::sub(p, self.f.start), u);
+        t > -0.05 && t < self.comp() + 0.05 && geo3d::norm(geo3d::sub(geo3d::sub(p, self.f.start), geo3d::mul(u, t))) < 0.05
+    }
+}
+
+/// Meia largura da seção de `f` na direção `n`.
+fn meia(f: &crate::st_frames::MemberFrame, n: V3) -> f64 {
+    geo3d::dot(f.x, n).abs() * f.w / 2. + geo3d::dot(f.y, n).abs() * f.h / 2.
+}
+
+/// Se a seção de `a`, com o centro em `x`, encosta na caixa da barra `b` (folga de 1 mm): devolve a
+/// posição ao longo da linha de `b`.
+fn encosta(a: &Linha, b: &Linha, x: V3) -> Option<f64> {
+    let (u, comp) = (b.u(), b.comp());
+    let d = geo3d::sub(x, geo3d::add(b.f.start, b.centro()));
+    let t = geo3d::dot(d, u);
+    if t < -meia(&a.f, u) - 1. || t > comp + meia(&a.f, u) + 1. {
+        return None;
+    }
+    let r = geo3d::sub(d, geo3d::mul(u, t));
+    (geo3d::dot(r, b.f.x).abs() <= b.f.w / 2. + meia(&a.f, b.f.x) + 1. && geo3d::dot(r, b.f.y).abs() <= b.f.h / 2. + meia(&a.f, b.f.y) + 1.).then(|| t.clamp(0., comp))
+}
+
+/// Onde a ponta `inicio` de `a` encosta em `b`: (distância ao longo de `a` a partir da ponta, posição
+/// em `b`). Primeiro a própria ponta; depois, o trecho de até `ALCANCE` dela que passa ao lado de `b`.
+fn contato(a: &Linha, b: &Linha, inicio: bool) -> Option<(f64, f64)> {
+    let (p, v) = if inicio { (a.f.start, a.u()) } else { (a.f.end, geo3d::mul(a.u(), -1.)) };
+    let x0 = geo3d::add(p, a.centro());
+    if let Some(t) = encosta(a, b, x0) {
+        return Some((0., t));
+    }
+    // mais perto entre as duas retas; paralelas só contam pela ponta
+    let w = b.u();
+    let c = geo3d::dot(v, w);
+    if c.abs() > 0.99 {
+        return None;
+    }
+    let r = geo3d::sub(x0, geo3d::add(b.f.start, b.centro()));
+    let s = ((c * geo3d::dot(w, r) - geo3d::dot(v, r)) / (1. - c * c)).clamp(0., a.comp().min(ALCANCE));
+    encosta(a, b, geo3d::add(x0, geo3d::mul(v, s))).map(|t| (s, t))
+}
+
+/// Modelo de barras com as ligações por encosto dos comandos de `ligar` (o que não encosta fica solto),
+/// um nó no meio das linhas dos comandos de `meios` e os pés que podem virar apoio; os comandos de
+/// `guarda` nunca são pé.
+pub fn modelo_das_barras(doc: &fenkra_core::Document, ligar: &[fenkra_core::Id], meios: &[fenkra_core::Id], guarda: &[fenkra_core::Id]) -> Result<ModeloBarras, String> {
     use fenkra_core::FeatureKind;
     let vars = doc.eval_params().map_err(|e| e.to_string())?;
-    let mut linhas = vec![];
+    let mut linhas: Vec<Linha> = vec![];
     for (_, f) in doc.active_features() {
         let FeatureKind::StructMember(m) = &f.kind else { continue };
         let dims: Vec<f64> = m.dims.iter().map(|x| fenkra_core::expr::eval_str(x.trim(), &vars).map_err(|e| format!("{}: {e}", f.name))).collect::<Result<_, _>>()?;
@@ -473,7 +734,9 @@ pub fn modelo_da_estrutura(doc: &fenkra_core::Document) -> Result<(Portico, Vec<
             if !fr.straight {
                 return Err(format!("{}: linha {} não é reta (curva ainda não entra no pórtico)", f.name, fr.line + 1));
             }
-            linhas.push((f.id, fr.line, fr.start, fr.end, fr.y, sec));
+            let deitada = geo3d::unit(geo3d::sub(fr.end, fr.start)).is_some_and(|u| u[2].abs() < 0.1);
+            let chapa = m.kind == fenkra_core::SectionKind::BarraChata && deitada && fr.w > 3. * fr.h;
+            linhas.push(Linha { id: f.id, f: fr, sec, chapa });
         }
     }
     if linhas.is_empty() {
@@ -490,32 +753,135 @@ pub fn modelo_da_estrutura(doc: &fenkra_core::Document) -> Result<(Portico, Vec<
         }
     };
     for l in &linhas {
-        no_de(l.2, &mut nos);
-        no_de(l.3, &mut nos);
+        no_de(l.f.start, &mut nos);
+        no_de(l.f.end, &mut nos);
+    }
+    for l in linhas.iter().filter(|l| meios.contains(&l.id)) {
+        no_de(geo3d::mul(geo3d::add(l.f.start, l.f.end), 0.5), &mut nos);
+    }
+    // ligações por encosto: os dois pontos entram como nós antes de dividir as linhas
+    let mut pares: Vec<(V3, V3, usize, usize)> = vec![];
+    let mut criados: Vec<Vec<f64>> = vec![vec![]; linhas.len()];
+    // junta o ponto à ponta da linha, ou a outro já criado nela, a menos de 5 mm: barra curtíssima
+    // estraga a conta
+    let ajustar = |t: f64, comp: f64, feitos: &mut Vec<f64>| -> f64 {
+        if t < 5. {
+            return 0.;
+        }
+        if t > comp - 5. {
+            return comp;
+        }
+        if let Some(x) = feitos.iter().find(|x| (**x - t).abs() < 5.) {
+            return *x;
+        }
+        feitos.push(t);
+        t
+    };
+    for (i, a) in linhas.iter().enumerate() {
+        for inicio in [true, false] {
+            let (p, v) = if inicio { (a.f.start, a.u()) } else { (a.f.end, geo3d::mul(a.u(), -1.)) };
+            for (j, b) in linhas.iter().enumerate() {
+                if i == j || !(ligar.contains(&a.id) || ligar.contains(&b.id)) || b.passa_por(p) {
+                    continue;
+                }
+                let Some((s, t)) = contato(a, b, inicio) else { continue };
+                let s = ajustar(s, a.comp(), &mut criados[i]);
+                let t = ajustar(t, b.comp(), &mut criados[j]);
+                let pa = geo3d::add(p, geo3d::mul(v, s));
+                let pb = geo3d::add(b.f.start, geo3d::mul(b.u(), t));
+                no_de(pa, &mut nos);
+                no_de(pb, &mut nos);
+                pares.push((pa, pb, i, j));
+            }
+        }
     }
     let mut barras = vec![];
     let mut origem = vec![];
-    for (id, linha, a, b, y, sec) in &linhas {
-        let comp = geo3d::dist(*a, *b);
-        let Some(u) = geo3d::unit(geo3d::sub(*b, *a)) else { continue };
+    for l in &linhas {
+        let (a, b) = (l.f.start, l.f.end);
+        let comp = geo3d::dist(a, b);
+        let Some(u) = geo3d::unit(geo3d::sub(b, a)) else { continue };
         // nós no meio da linha, em ordem
         let mut meio: Vec<(f64, usize)> = nos
             .iter()
             .enumerate()
             .filter_map(|(k, n)| {
-                let t = geo3d::dot(geo3d::sub(n.p, *a), u);
-                let fora = geo3d::norm(geo3d::sub(geo3d::sub(n.p, *a), geo3d::mul(u, t)));
+                let t = geo3d::dot(geo3d::sub(n.p, a), u);
+                let fora = geo3d::norm(geo3d::sub(geo3d::sub(n.p, a), geo3d::mul(u, t)));
                 (fora < 0.05 && t > 0.01 && t < comp - 0.01).then_some((t, k))
             })
             .collect();
         meio.sort_by(|x, y| x.0.total_cmp(&y.0));
-        let seq: Vec<usize> = std::iter::once(no_de(*a, &mut nos)).chain(meio.into_iter().map(|m| m.1)).chain(std::iter::once(no_de(*b, &mut nos))).collect();
+        let seq: Vec<usize> = std::iter::once(no_de(a, &mut nos)).chain(meio.into_iter().map(|m| m.1)).chain(std::iter::once(no_de(b, &mut nos))).collect();
         for w in seq.windows(2) {
-            barras.push(Barra { i: w[0], j: w[1], secao: *sec, ref_y: Some(*y), q: [0.; 3], articulada: [false; 2] });
-            origem.push((*id, *linha));
+            barras.push(Barra { i: w[0], j: w[1], secao: l.sec, ref_y: Some(l.f.y), q: [0.; 3], articulada: [false; 2] });
+            origem.push((l.id, l.f.line));
         }
     }
-    Ok((Portico { nos, barras }, origem))
+    let membros = barras.len();
+    let mut elos = vec![];
+    for (pa, pb, i, j) in pares {
+        let (na, nb) = (no_de(pa, &mut nos), no_de(pb, &mut nos));
+        if na == nb || barras.iter().skip(membros).any(|x: &Barra| (x.i, x.j) == (na, nb) || (x.i, x.j) == (nb, na)) {
+            continue;
+        }
+        // nó rígido curto: a seção de quem encosta, dez vezes mais rígida
+        let s = linhas[i].sec;
+        barras.push(Barra { i: na, j: nb, secao: Secao { e: 10. * s.e, g: 10. * s.g, ..s }, ref_y: None, q: [0.; 3], articulada: [false; 2] });
+        elos.push((linhas[i].id, linhas[j].id));
+    }
+    // pés: placa de base, ponta de baixo livre de pilar e pé de escada
+    let mut pes: Vec<(usize, fenkra_core::Id, &'static str)> = vec![];
+    let achar = |p: V3| nos.iter().position(|n| geo3d::dist(n.p, p) < 0.01);
+    for (_, f) in doc.active_features() {
+        let FeatureKind::StructLigacao(l) = &f.kind else { continue };
+        if l.tipo != fenkra_core::TipoLigacao::PlacaDeBase {
+            continue;
+        }
+        if let Some(x) = linhas.iter().find(|x| x.id == l.a.membro && x.f.line == l.a.trecho as usize) {
+            if let Some(no) = achar(if l.a.fim { x.f.end } else { x.f.start }) {
+                pes.push((no, x.id, "placa de base"));
+            }
+        }
+    }
+    for (i, a) in linhas.iter().enumerate() {
+        let uz = a.u()[2].abs();
+        if uz <= 0.1 || guarda.contains(&a.id) {
+            continue;
+        }
+        let pilar = uz > 0.95;
+        let inicio = a.f.start[2] < a.f.end[2];
+        let p = if inicio { a.f.start } else { a.f.end };
+        let Some(no) = achar(p) else { continue };
+        // nenhuma outra linha de membro chega ali
+        if barras.iter().zip(&origem).any(|(b, o)| (b.i == no || b.j == no) && *o != (a.id, a.f.line)) {
+            continue;
+        }
+        if !pilar {
+            // só a ponta mais baixa do comando é o pé da escada
+            let chao = linhas.iter().filter(|x| x.id == a.id).map(|x| x.f.start[2].min(x.f.end[2])).fold(f64::MAX, f64::min);
+            if p[2] > chao + 50. {
+                continue;
+            }
+        }
+        // quem encosta em outro membro (montante na face da longarina, poste sobre uma viga) não está
+        // no chão; a chapa de apoio deitada não conta
+        let apoiado_em_membro = linhas.iter().enumerate().any(|(j, b)| {
+            if i == j || b.chapa || b.passa_por(a.f.start) || b.passa_por(a.f.end) {
+                return false;
+            }
+            if pilar {
+                contato(a, b, inicio).is_some()
+            } else {
+                let bz = b.u()[2].abs();
+                (bz <= 0.1 || bz > 0.95) && !ligar.contains(&b.id) && encosta(a, b, geo3d::add(p, a.centro())).is_some()
+            }
+        });
+        if !apoiado_em_membro && !pes.iter().any(|x| x.0 == no) {
+            pes.push((no, a.id, if pilar { "pé de pilar" } else { "pé de escada" }));
+        }
+    }
+    Ok(ModeloBarras { portico: Portico { nos, barras }, origem, elos, pes })
 }
 
 #[cfg(test)]
@@ -675,6 +1041,41 @@ mod tests {
         let s = secao();
         let pt = Portico { nos: vec![No::rotula([0., 0., 0.]), No::livre([1000., 0., 0.])], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0., 0., -1.], articulada: [false; 2] }] };
         assert!(analisar(&pt).unwrap_err().contains("instável"));
+    }
+
+    /// Montante em balanço de 1,1 m com força horizontal no topo: momento F·h na base e flecha F·h³/3EI.
+    /// Duas cargas saem da mesma matriz fatorada.
+    #[test]
+    fn montante_em_balanco_com_forca_no_topo() {
+        let (area, iy, iz, j) = secoes::tubo_redondo(33.7, 2.6);
+        let s = Secao { e: E, g: G, area, iy, iz, j };
+        let (h, f) = (1100., 500.);
+        let p = Portico { nos: vec![No::engaste([0.; 3]), No::livre([0., 0., h])], barras: vec![Barra { i: 0, j: 1, secao: s, ref_y: None, q: [0.; 3], articulada: [false; 2] }] };
+        let sis = Sistema::montar(&p).unwrap();
+        for k in [1., -2.] {
+            let r = sis.resolver(&[[0.; 6], [k * f, 0., 0., 0., 0., 0.]], &[[0.; 3]]).unwrap();
+            let b = &r.barras[0];
+            let m = b.maximo(|e| e.my.hypot(e.mz));
+            assert!(perto(m, (k * f * h).abs(), 1e-9), "{m}");
+            assert!(perto(r.deslocamentos[1][0], k * f * h.powi(3) / (3. * E * iy), 1e-9), "{}", r.deslocamentos[1][0]);
+            assert!(perto(r.reacoes[0][0], -k * f, 1e-9));
+        }
+    }
+
+    #[test]
+    fn barra_solta_aparece_pelo_nome_e_mecanismo_diz_o_no() {
+        let s = secao();
+        let bar = |i, j| Barra { i, j, secao: s, ref_y: None, q: [0.; 3], articulada: [false; 2] };
+        let p = Portico { nos: vec![No::engaste([0.; 3]), No::livre([0., 0., 1000.]), No::livre([500., 0., 0.]), No::livre([900., 0., 0.])], barras: vec![bar(0, 1), bar(2, 3)] };
+        let nome = |b: usize| ["Pilar", "Solta"][b].to_string();
+        let falha = Sistema::montar(&p).err().unwrap();
+        assert_eq!(falha, Falha::SemApoio(vec![vec![1]]));
+        let t = falha.texto(&p, nome);
+        assert!(t.contains("Solta") && !t.contains("Pilar"), "{t}");
+        // apoiada numa rótula só, a barra gira: o nome e o nó aparecem
+        let p = Portico { nos: vec![No::rotula([0.; 3]), No::livre([1000., 0., 0.])], barras: vec![bar(0, 1)] };
+        let t = Sistema::montar(&p).err().unwrap().texto(&p, |_| "Braço".into());
+        assert!(t.contains("mecanismo") && t.contains("Braço") && t.contains("nó"), "{t}");
     }
 
     #[test]

@@ -56,7 +56,7 @@ do cliente.
 | `soldar`, `lista_de_solda` | Cordão de filete entre faces e a lista dos cordões |
 | `soldar_juntas` | Um cordão em cada junta onde um membro encosta em outro; pula a que já tem cordão. O filete é informado, não dimensionado |
 | `escada_guarda_corpo` | Escada ou guarda-corpo de plataforma, com a conferência geométrica do Anexo III da NR-12 |
-| `analisar_estrutura`, `interferencias` | Análise de barras com verificação do aço (não substitui o engenheiro) e peças que ocupam o mesmo espaço |
+| `analisar_estrutura`, `interferencias` | Análise de barras com verificação do aço, escada e guarda-corpo ligados por encosto e envoltória das combinações (pré-dimensionamento: quem aprova é o engenheiro), e peças que ocupam o mesmo espaço |
 | `editar_membros` | Perfil, orientação e encaixe de vários membros de uma vez |
 | `verificar_soldas` | Aproveitamento de cada cordão com os esforços do pórtico, ou o motivo de não dar para verificar |
 | `detalhar` | Desenho 2D completo em PDF, SVG, DXF ou DWG |
