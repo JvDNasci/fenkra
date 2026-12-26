@@ -3,6 +3,8 @@
 //! faces copiadas por padrão e espelho.
 
 pub static TEXTOS: &[(&str, &str)] = &[
-    ("cópia", "copy"),
     ("face copiada", "copied face"),
+    ("Ligar Manter recursos", "Turn on Keep features"),
+    ("Tirar as arestas destacadas da escolha", "Remove the highlighted edges from the selection"),
+    ("Trocar a ordem das faces", "Swap the face order"),
 ];

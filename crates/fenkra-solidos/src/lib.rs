@@ -15,9 +15,10 @@ pub mod sentido_corte;
 pub mod regioes_esboco;
 pub mod texto_perfil;
 mod filete_manter;
+pub mod filete_falha;
 pub mod copias;
-pub mod verificar;
 pub mod corte_secoes;
+pub mod verificar;
 pub mod forma_brep;
 pub mod forma_cache;
 pub mod forma_brep_cache;
@@ -7778,7 +7779,15 @@ impl Ctx<'_> {
                     EdgeMode::FaceFace(a, c) => {
                         let p = self.resolve_faces(quem, f, b, owners, roles, &[*a, *c], &o.extra.face_keys)?;
                         let (a, c) = (&p[0], &p[1]);
-                        let (s, out) = b.face_face_fillet_tagged(*a, *c, v, &tags).map_err(k)?;
+                        let (s, out) = match b.face_face_fillet_tagged(*a, *c, v, &tags) {
+                            Ok(x) => x,
+                            Err(e) if e.0.contains("não se encontram") => return Err(e.0),
+                            // B500: o maior raio que o kernel aceita entre estas faces
+                            Err(e) => {
+                                let fits = arestas::max_that_fits(v, |x| b.face_face_fillet_tagged(*a, *c, x, &tags).is_ok());
+                                return Err(self.explain_edge_failure(b, None, false, v, fits, &e.0));
+                            }
+                        };
                         let body = remap_body(s, owners, roles, &out, f.id);
                         self.bodies.insert(f.target, body);
                         return Ok(None);
@@ -7786,18 +7795,32 @@ impl Ctx<'_> {
                     EdgeMode::FullRound { mid, a, b: c } => {
                         let p = self.resolve_faces(quem, f, b, owners, roles, &[*mid, *a, *c], &o.extra.face_keys)?;
                         let (mid, a, c) = (&p[0], &p[1], &p[2]);
-                        let (fa, fc) = (b.face_props(*a).map_err(k)?, b.face_props(*c).map_err(k)?);
-                        if fa.kind != 0 || fc.kind != 0 {
-                            return Err("o filete completo precisa de duas faces laterais planas".into());
-                        }
                         // B494: ordem errada (lateral no lugar do meio) dava um raio sem sentido
                         let topo = b.topology().map_err(k)?;
                         let face = |p: [f64; 3]| b.face_index(p, f64::MAX).map_err(k);
-                        let (im, ia, ic) = (face(*mid)?, face(*a)?, face(*c)?);
-                        let encosta = |x: Option<usize>| matches!((im, x), (Some(m), Some(x)) if m != x && topo.edge_faces.iter().any(|f| (f[0] as usize == m && f[1] as usize == x) || (f[1] as usize == m && f[0] as usize == x)));
-                        if ia == ic || !encosta(ia) || !encosta(ic) || geo3d::dot(fa.dir, fc.dir).abs() < 0.999 {
-                            return Err("o filete completo pede três faces nesta ordem: a do meio (a que some) e depois as duas laterais paralelas que encostam nela".into());
+                        let props = |p: [f64; 3]| b.face_props(p).map_err(k);
+                        let serve = |mid: [f64; 3], a: [f64; 3], c: [f64; 3]| -> Result<bool, String> {
+                            let (fa, fc) = (props(a)?, props(c)?);
+                            let (im, ia, ic) = (face(mid)?, face(a)?, face(c)?);
+                            let encosta = |x: Option<usize>| matches!((im, x), (Some(m), Some(x)) if m != x && topo.edge_faces.iter().any(|f| (f[0] as usize == m && f[1] as usize == x) || (f[1] as usize == m && f[0] as usize == x)));
+                            Ok(fa.kind == 0 && fc.kind == 0 && ia != ic && encosta(ia) && encosta(ic) && geo3d::dot(fa.dir, fc.dir).abs() >= 0.999)
+                        };
+                        if !serve(*mid, *a, *c)? {
+                            let (fa, fc) = (props(*a)?, props(*c)?);
+                            // B500: outra das três no meio resolve?
+                            let meio = if serve(*a, *mid, *c).unwrap_or(false) {
+                                filete_falha::dizer_meio(1)
+                            } else if serve(*c, *a, *mid).unwrap_or(false) {
+                                filete_falha::dizer_meio(2)
+                            } else {
+                                String::new()
+                            };
+                            if meio.is_empty() && (fa.kind != 0 || fc.kind != 0) {
+                                return Err("o filete completo precisa de duas faces laterais planas".into());
+                            }
+                            return Err(format!("o filete completo pede três faces nesta ordem: a do meio (a que some) e depois as duas laterais paralelas que encostam nela{meio}"));
                         }
+                        let (fa, fc) = (props(*a)?, props(*c)?);
                         let width = geo3d::dot(geo3d::sub(fa.origin, fc.origin), fa.dir).abs();
                         let (s, out) = b.full_round_tagged(*mid, *a, *c, width, &tags).map_err(k)?;
                         let body = remap_body(s, owners, roles, &out, f.id);
@@ -7892,7 +7915,19 @@ impl Ctx<'_> {
                         // a medida de apoio acompanha a tentada (menos o ângulo, que não escala)
                         let scales = matches!(mode_code, Some(0 | 1 | 3));
                         let fits = arestas::max_that_fits(v, |x| run(x, if scales { v2 * x / v } else { v2 }).is_ok());
-                        return Err(self.explain_edge_failure(b, picked.as_deref(), chamfer, v.max(if scales { v2 } else { 0. }), fits, &e.0));
+                        let mut msg = self.explain_edge_failure(b, picked.as_deref(), chamfer, v.max(if scales { v2 } else { 0. }), fits, &e.0);
+                        // B500: saídas conferidas no kernel, que a janela do comando oferece como botão
+                        if let (Some(mids), EdgeMode::Constant, None) = (&picked, &o.mode, &partial) {
+                            if !chamfer && !o.extra.manter && matches!(filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id), Ok(Some(c)) if c.0.is_valid()) {
+                                msg += filete_falha::dizer_manter();
+                            }
+                            // a posição só vale na lista da pessoa, sem as que as regras somaram
+                            if o.extra.regras.is_empty() && matches!(&o.edges, EdgeSel::Edges(m) if m.len() == mids.len()) {
+                                let cabe = |q: &[usize]| b.edges_tagged(v, &q.iter().map(|i| mids[*i]).collect::<Vec<_>>(), tol, chamfer, &tags).is_ok();
+                                msg += &filete_falha::dizer_culpadas(&filete_falha::culpadas(mids.len(), cabe));
+                            }
+                        }
+                        return Err(msg);
                     }
                 };
                 let (mut s, mut own, mut role) = remap_body(s, owners, roles, &out, f.id);

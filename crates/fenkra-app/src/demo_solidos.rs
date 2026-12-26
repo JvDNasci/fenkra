@@ -323,6 +323,44 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
             let extra = EdgeExtra { controls: vec![ControlePonto { at: s("30"), radius: s("5") }, ControlePonto { at: s("70"), radius: s("3") }], smooth: true, ..Default::default() };
             DemoPrevia::Comando(FeatureKind::Fillet(EdgeOp { value: s("2"), edges: EdgeSel::Edges(vec![[0., -15., 20.]]), mode: EdgeMode::Variable(s("6")), prop: Default::default(), keys: vec![], extra }))
         }
+        // B500: duas arestas, uma delas numa lâmina de 4 mm que não aceita o raio
+        "falha_aresta" => {
+            *doc = Document::new("Aresta que não aceita o raio");
+            let sk = sketch(doc, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
+                data.add_rect(&mut &mut *al, [-20., -15.], [20., 15.], false);
+                data.add_rect(&mut &mut *al, [30., -15.], [34., 15.], false);
+            });
+            doc.add_feature(extrude(sk, BoolOp::Add, "20"));
+            DemoPrevia::Comando(FeatureKind::Fillet(EdgeOp { value: s("8"), edges: EdgeSel::Edges(vec![[0., -15., 20.], [30., 0., 20.]]), mode: EdgeMode::Constant, prop: Default::default(), keys: vec![], extra: Default::default() }))
+        }
+        // B500: arredondamento completo com a lateral no lugar da face do meio
+        "falha_faces" => {
+            *doc = Document::new("Faces fora de ordem");
+            let sk = sketch(doc, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
+                data.add_rect(&mut &mut *al, [-20., -5.], [20., 5.], false);
+            });
+            doc.add_feature(extrude(sk, BoolOp::Add, "20"));
+            DemoPrevia::Comando(FeatureKind::Fillet(EdgeOp { value: s("1"), edges: EdgeSel::AllOfBody, mode: EdgeMode::FullRound { mid: [0., -5., 10.], a: [0., 0., 20.], b: [0., 5., 10.] }, prop: Default::default(), keys: vec![], extra: Default::default() }))
+        }
+        // a cor do pino vai para as cópias do padrão
+        "padrao_cor" => {
+            *doc = Document::new("Cor no padrão");
+            let xy = PlaneRef::Origin(OriginPlane::XY);
+            let sk = sketch(doc, xy, &|data, al| {
+                data.add_rect(&mut &mut *al, [0., 0.], [100., 20.], false);
+            });
+            doc.add_feature(extrude(sk, BoolOp::Add, "5"));
+            let sp = sketch(doc, xy, &|data, al| {
+                let c = data.add_point(&mut &mut *al, 10., 10.);
+                data.add_curve(&mut &mut *al, Curve::Circle { c, r: 3. }, false);
+            });
+            let pino = doc.add_feature(extrude(sp, BoolOp::Add, "15"));
+            if let Some(f) = doc.feature_mut(pino) {
+                f.appearance = Some(Appearance { color: [200, 60, 40], finish: Finish::Acetinado, texture: None });
+            }
+            let kind = PatternKind::Linear { dir: AxisRef::Origin(OriginAxis::X), count: s("4"), spacing: s("25"), dir2: None, count2: s("1"), spacing2: s("0"), total: false };
+            DemoPrevia::Comando(FeatureKind::Pattern(Pattern { kind, sources: vec![pino], skip: vec![] }))
+        }
         "varredura_sem_torcao" => varredura(doc, SweepMode::Corrigido),
         "varredura_torcao" => varredura(doc, SweepMode::Frenet),
         "varredura_fixa" => varredura(doc, SweepMode::Fixo),

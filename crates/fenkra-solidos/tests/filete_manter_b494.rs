@@ -68,3 +68,19 @@ fn ressalto_no_caminho_do_filete_continua_apoiado() {
     let esperado = filetado() + (PI * 4. * 10. - integral_no_disco()) + PI * 4. * 5.;
     assert!((v - esperado).abs() < 0.01, "{v} {esperado}");
 }
+
+/// B500: sem "manter", se o filete falhar por causa do recurso, a mensagem aponta a opção que resolve
+/// (e que os testes acima conferem por volume). Se o kernel conseguir engolir o recurso, não há erro.
+#[test]
+fn falha_com_recurso_no_caminho_aponta_manter_recursos() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    for ressalto in [false, true] {
+        let (d, f) = peca(ressalto, false);
+        let r = recompute(&d);
+        if let Status::Error(m) = &r.status[&f] {
+            assert!(fenkra_solidos::filete_falha::manter_resolve(m), "{m}");
+        }
+    }
+}
