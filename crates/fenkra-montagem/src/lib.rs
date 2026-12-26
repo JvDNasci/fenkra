@@ -27,6 +27,7 @@ pub mod espelho;
 pub mod fileiras;
 pub mod furos;
 pub mod geometria;
+pub mod graus;
 pub mod insercao;
 pub mod interferencia;
 pub mod kin;
@@ -612,6 +613,9 @@ pub struct Assembly {
     /// números de item fixos da lista de peças (por arquivo do componente)
     #[serde(default)]
     pub items: Vec<bom::ItemNo>,
+    /// a lista e os balões seguem a ordem da árvore, em vez dos números fixos de `items` (B498)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub itens_pela_arvore: bool,
     /// capturas de vista das anotações deste nível
     #[serde(default)]
     pub pmi_captures: Vec<fenkra_core::pmi::PmiCapture>,
@@ -814,7 +818,7 @@ impl Assembly {
     }
 
     pub fn new(name: &str) -> Self {
-        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], sob_pedido: false, regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
+        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], itens_pela_arvore: false, pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], sob_pedido: false, regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
     }
 
     /// Configuração escolhida para o componente (vazio = a ativa da própria peça).

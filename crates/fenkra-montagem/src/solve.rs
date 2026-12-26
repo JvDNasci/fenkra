@@ -1072,6 +1072,87 @@ pub fn liberdade(a: &Assembly, id: Id, eixos: [V3; 3], centro: V3) -> Option<Lib
     Some(out)
 }
 
+/// Velocidades (da origem do corpo, em mm, e angular, em rad) que não quebram nenhuma restrição.
+pub(crate) struct Torcoes {
+    /// origem do corpo, no mundo
+    pub origem: V3,
+    /// com os outros corpos podendo andar junto; pode ter elementos repetidos ou nulos
+    pub base: Vec<[f64; 6]>,
+    /// com todos os outros corpos parados
+    pub sozinho: Vec<[f64; 6]>,
+}
+
+/// Movimentos que sobram ao corpo de `id`. `None` se ele não tem incógnitas, isto é, está fixo.
+pub(crate) fn torcoes(a: &Assembly, id: Id) -> Option<Torcoes> {
+    let b = bodies(a);
+    let k = b.of.get(&id).copied().flatten()?;
+    let n = 6 * b.rel.len();
+    let mut vars = a.vars();
+    vars.entry("t".into()).or_insert(0.);
+    let mut per = vec![];
+    let tudo = Escopo::tudo(a);
+    let res = |x: &[f64], per: &mut Vec<(Id, usize, usize)>| all_residuals(a, &place(&b, a, x), &vars, true, per, &tudo);
+    let x = vec![0.; n];
+    let r = res(&x, &mut per);
+    let origem = b.base[k].origin;
+    let m = r.len();
+    let (j, sub) = if m == 0 {
+        (vec![], vec![])
+    } else {
+        let j = jacobian(&res, &x, &r);
+        let sub: Vec<f64> = (0..m).flat_map(|row| (0..6).map(move |c| (row, c))).map(|(row, c)| j[row * n + 6 * k + c]).collect();
+        (j, sub)
+    };
+    let sozinho: Vec<[f64; 6]> = nucleo(&sub, m, 6).iter().map(|v| std::array::from_fn(|i| v[i])).collect();
+    // sistema grande demais: vale o próprio corpo, como em `liberdade`
+    let base = if n > MAX_INCOGNITAS { sozinho.clone() } else { nucleo(&j, m, n).iter().map(|v| std::array::from_fn(|i| v[6 * k + i])).collect() };
+    Some(Torcoes { origem, base, sozinho })
+}
+
+/// Base do núcleo de `j` (m × n, por linhas): as soluções de j·x = 0. Mesma tolerância de `matrix_rank`.
+fn nucleo(j: &[f64], m: usize, n: usize) -> Vec<Vec<f64>> {
+    let mut a = j.to_vec();
+    let tol = 1e-7 * a.iter().fold(0f64, |s, v| s.max(v.abs())).max(1e-12);
+    let mut pivos: Vec<usize> = vec![];
+    for c in 0..n {
+        let l = pivos.len();
+        if l >= m {
+            break;
+        }
+        let p = (l..m).max_by(|i, k| a[i * n + c].abs().total_cmp(&a[k * n + c].abs())).unwrap_or(l);
+        if a[p * n + c].abs() < tol {
+            continue;
+        }
+        for k in 0..n {
+            a.swap(l * n + k, p * n + k);
+        }
+        let d = a[l * n + c];
+        for k in 0..n {
+            a[l * n + k] /= d;
+        }
+        for r in (0..m).filter(|r| *r != l) {
+            let f = a[r * n + c];
+            if f != 0. {
+                for k in 0..n {
+                    a[r * n + k] -= f * a[l * n + k];
+                }
+            }
+        }
+        pivos.push(c);
+    }
+    (0..n)
+        .filter(|c| !pivos.contains(c))
+        .map(|livre| {
+            let mut v = vec![0.; n];
+            v[livre] = 1.;
+            for (l, c) in pivos.iter().enumerate() {
+                v[*c] = -a[l * n + livre];
+            }
+            v
+        })
+        .collect()
+}
+
 /// Graus de liberdade restantes sem mexer em nada.
 pub fn dof(a: &Assembly) -> usize {
     dof_with(a, true)

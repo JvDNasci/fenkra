@@ -28,6 +28,7 @@ mod corte_ui;
 mod vistas_ui;
 mod cordao;
 mod esboco_ui;
+mod explosao_ui;
 mod fundo_ui;
 mod ghost;
 mod importar_ui;
@@ -364,6 +365,8 @@ pub fn ensure(app: &mut App) {
 pub fn demo_carimbo(st: &mut DwgState, modo: &str) {
     if modo.starts_with("carimbo") {
         carimbo_ui::demo(st, modo);
+    } else if modo == "explosao" {
+        explosao_ui::demo(st);
     } else {
         camadas_ui::demo(st, modo);
     }
@@ -2146,6 +2149,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             selecao_ui::linha(ui, st, id);
         }
         let sugestao = st.d.view(id).map(|v| v.scale).and_then(|s| fenkra_desenho::vistas::sugerir(&st.models.proj(&st.d, id), s));
+        let tamanho_vista = {
+            let p = st.models.proj(&st.d, id);
+            (p.hi[0] - p.lo[0]).max(p.hi[1] - p.lo[1])
+        };
         if let Some(v) = st.d.views.iter_mut().find(|v| v.id == id) {
             ui.heading(tr("Vista"));
             let state = st.states.get(&id).copied().unwrap_or(ViewState::Atualizada);
@@ -2226,11 +2233,15 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(tr("Origem")).strong());
             ui.label(RichText::new(&v.source.path).small());
             if v.source.path.to_lowercase().ends_with(".fka") {
-                ui.horizontal(|ui| {
-                    ui.label(tr("Estado de exibição"));
-                    changed_src |= ui.text_edit_singleline(&mut v.source.display_state).changed();
-                });
-                ui.label(RichText::new(tr("Nome de um estado de exibição salvo (vazio = como está; ex.: vista explodida).")).weak().small());
+                changed_src |= explosao_ui::painel(ui, v, &mut st.models, tamanho_vista);
+                // com explosão própria, o campo guarda a explosão, não um nome
+                if v.source.explosao().is_none() {
+                    ui.horizontal(|ui| {
+                        ui.label(tr("Estado de exibição"));
+                        changed_src |= ui.text_edit_singleline(&mut v.source.display_state).changed();
+                    });
+                    ui.label(RichText::new(tr("Nome de um estado de exibição salvo (vazio = como está; ex.: vista explodida).")).weak().small());
+                }
                 // componentes visíveis só nesta vista
                 let src = v.source.clone();
                 let comps: Vec<(u64, String)> = match &st.models.load(&src).model {

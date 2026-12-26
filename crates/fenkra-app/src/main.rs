@@ -314,6 +314,7 @@ mod asm_interf;
 mod asm_repeticao;
 mod asm_reuso;
 mod asm_espelho;
+mod asm_graus;
 mod asm_resolver;
 mod asm_fixadores;
 mod asm_conjunto;

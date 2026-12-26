@@ -1309,7 +1309,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             crate::dwg_ui::demo_ajustar(&mut dst);
             // B602: carimbo importado de um DXF montado em código
             // B607: `camadas` e `destaque`
-            if let Some(m) = std::env::var("FENKRA_DEMO_DWG").ok().filter(|m| m.starts_with("carimbo") || m == "camadas" || m == "destaque") {
+            if let Some(m) = std::env::var("FENKRA_DEMO_DWG").ok().filter(|m| m.starts_with("carimbo") || m == "camadas" || m == "destaque" || m == "explosao") {
                 crate::dwg_ui::demo_carimbo(&mut dst, &m);
                 demo_sel = None;
             }

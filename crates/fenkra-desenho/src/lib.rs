@@ -26,6 +26,7 @@ mod visivel;
 pub(crate) fn medida_curta(v: f64) -> String {
     fenkra_solidos::st_solda::num_curto(v)
 }
+pub mod explosao;
 pub mod esboco;
 pub mod esboco_editar;
 pub mod export;

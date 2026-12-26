@@ -107,6 +107,8 @@ pub enum AsmCtx {
     Select(Id),
     Delete(Id),
     SubFromSel,
+    /// restrição que tira um grau livre do componente (B498)
+    Grau(Id, u8),
 }
 
 /// Restrições que fazem sentido entre as duas geometrias.
@@ -1954,6 +1956,10 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                         *act = Some((n.id, 5));
                         ui.close();
                     }
+                    if let Some(k) = crate::asm_graus::menu(ui, &st.asm, n.id) {
+                        *act = Some((n.id, k));
+                        ui.close();
+                    }
                     if ui.button(tr("⇄ Substituir…")).clicked() {
                         *act = Some((n.id, 6));
                         ui.close();
@@ -2437,6 +2443,12 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
                 e.foco = onde.map(|x| (x.1, x.2));
             }
         }
+        return;
+    }
+    if let Some(m) = crate::asm_graus::restricao_da_acao(k) {
+        // o que estava escolhido no 3D não é desta peça: a restrição começa vazia
+        app.picks.clear();
+        crate::asm_cmd::abrir(app, crate::asm_cmd::tipo_da_restricao(m));
         return;
     }
     if k == crate::asm_reuso::ACAO_ATUALIZAR {
@@ -3734,6 +3746,10 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
             out = Some(AsmCtx::Fix(c));
             ui.close();
         }
+        if let Some(k) = crate::asm_graus::menu(ui, &st.asm, c) {
+            out = Some(AsmCtx::Grau(c, k));
+            ui.close();
+        }
         if ui.button(tr("Ocultar   H")).clicked() {
             out = Some(AsmCtx::Hide(c));
             ui.close();
@@ -3767,6 +3783,7 @@ fn apply_ctx(app: &mut App, act: AsmCtx) {
         }
         AsmCtx::Fix(id) => node_action(app, id, 5),
         AsmCtx::Hide(id) => node_action(app, id, 1),
+        AsmCtx::Grau(id, k) => node_action(app, id, k),
         AsmCtx::Isolate(id) => node_action(app, id, 10),
         AsmCtx::Edit(id) => edit_part(app, id),
         AsmCtx::Delete(id) => node_action(app, id, 0),
@@ -4412,6 +4429,7 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
     let rows = bom(&st.asm, dir.as_deref(), level);
     let mut open = true;
     let (mut fix, mut export) = (false, false);
+    let mut pela_arvore = st.asm.itens_pela_arvore;
     let mut custo = None;
     crate::paineis::encaixado_com(ctx, "lista_pecas", tr("▦ Lista de peças"), &mut open, 460., crate::paineis::Opcoes { coluna: true, ..Default::default() }, |ui| {
         if crate::app::done_bar(ui) {
@@ -4432,9 +4450,9 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
                 }
                 ui.end_row();
                 for (i, r) in rows.iter().enumerate() {
-                    let fixed = st.asm.item_of(&r.key).is_some() || r.depth > 0;
+                    let fixed = pela_arvore || st.asm.item_of(&r.key).is_some() || r.depth > 0;
                     let item = RichText::new(&r.item);
-                    ui.label(if fixed { item } else { item.italics().weak() }).on_hover_text(if fixed { tr("número fixo") } else { tr("número provisório: fica fixo ao salvar a montagem") });
+                    ui.label(if fixed { item } else { item.italics().weak() }).on_hover_text(if pela_arvore { tr("número pela posição na árvore") } else if fixed { tr("número fixo") } else { tr("número provisório: fica fixo ao salvar a montagem") });
                     // B102: a configuração do componente aparece no nome; o PN é o da linha dela
                     let cfg = if r.config.is_empty() { String::new() } else { format!(" [{}]", r.config) };
                     ui.label(format!("{}{}{}{}", "    ".repeat(r.depth), if r.sub { "▣ " } else { "" }, r.name, cfg));
@@ -4458,16 +4476,23 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
             c.total(ui);
         }
         ui.horizontal(|ui| {
-            fix = ui.button(tr("📌 Fixar números")).on_hover_text(tr("Grava os números dos itens novos na montagem (também acontece ao salvar).")).clicked();
+            fix = ui.add_enabled(!pela_arvore, egui::Button::new(tr("📌 Fixar números"))).on_hover_text(tr("Grava os números dos itens novos na montagem (também acontece ao salvar).")).clicked();
             export = ui.button(tr("💾 Exportar CSV…")).clicked();
         });
-        ui.label(RichText::new(tr("Um item mantém o número entre revisões, mesmo que saia e volte; os novos recebem o próximo número livre.")).weak().small());
+        ui.checkbox(&mut pela_arvore, tr("Numerar pela ordem da árvore")).on_hover_text(tr("Subir ou descer um componente na árvore muda o número dele aqui e nos balões do desenho. Desligado, voltam os números fixos."));
+        let regra = if pela_arvore { tr("O primeiro componente da árvore é o item 1. No desenho, use Atualizar números nos balões depois de reordenar.") } else { tr("Um item mantém o número entre revisões, mesmo que saia e volte; os novos recebem o próximo número livre.") };
+        ui.label(RichText::new(regra).weak().small());
     });
     if let Some(l) = st.bom_open.as_mut() {
         *l = level;
     }
     if !open {
         st.bom_open = None;
+    }
+    if pela_arvore != st.asm.itens_pela_arvore {
+        st.push_undo();
+        st.asm.itens_pela_arvore = pela_arvore;
+        st.modified = true;
     }
     if fix {
         st.asm.assign_items(dir.as_deref());

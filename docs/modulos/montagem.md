@@ -32,6 +32,8 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Espelhar componente** (Inserir): `espelho.rs`, `asm_espelho.rs`: cópia do outro lado de uma face ou plano, com o mesmo arquivo se a peça tem simetria ou com a peça oposta ligada à original (B615, ADR 0126).
 - **Restrição rápida** (Restrições): `asm_cmd.rs`: dois cliques gravam a restrição com o tipo do par; no conflito o painel fica aberto (B497).
 - **Reusar padrão** (Inserir): `reuso.rs`, `asm_reuso.rs`: o componente preso a um furo é montado nos outros furos do padrão, com as restrições relidas em cada um (B497).
+- **Graus livres** (menu do componente): `graus.rs`, `asm_graus.rs`: giros e deslizes que sobram, com o eixo, e a restrição que tira cada um (B498).
+- **Numerar pela ordem da árvore** (Lista de peças): `bom.rs` (`itens_pela_arvore`): o item é a posição na árvore, na lista e nos balões; os números fixos ficam guardados (B498).
 - **Atualização sob pedido** (Restrições): `solve.rs::conferir`: nada anda até o Atualizar; pendentes marcadas na árvore; gravada na montagem (B497).
 - **Lista de materiais (BOM)** (BOM) — AsmBom; numeração de itens.
 
