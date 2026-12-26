@@ -248,6 +248,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 it("padrao_linear", "Padrão linear", "Padrão retangular", "Repete os comandos escolhidos (ou o corpo) em uma ou duas direções.", Cmd(C::PatternLinear)),
                 it("padrao_circular", "Padrão circular", "Padrão circular", "Repete em volta de um eixo.", Cmd(C::PatternCircular)),
                 it("padrao_pontos", "Por pontos", "Padrão por pontos", "Repete nos pontos escolhidos.", Cmd(C::PatternPoints)),
+                it("padrao_curva", "Ao longo de curva", "Padrão ao longo de curva", "Repete ao longo de uma curva ou aresta, por quantidade e espaçamento; as cópias podem girar com ela.", Cmd(C::PatternCurve)),
             ]),
             One(it("espelho", "Espelho", "Espelhar", "Espelha os comandos escolhidos (ou o corpo) por um plano.", Cmd(C::Mirror))),
             One(it("escala", "Escala", "Escalar a peça", "Multiplica as medidas do corpo a partir de um centro.", Cmd(C::Scale))),

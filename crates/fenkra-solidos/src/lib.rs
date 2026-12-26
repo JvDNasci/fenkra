@@ -110,6 +110,7 @@ pub mod dfm_saida;
 pub mod plastico;
 pub mod plastico_rec;
 pub mod padrao;
+pub mod padrao_curva;
 pub mod furo_norma;
 pub mod rosca_furo;
 pub mod previa_leve;

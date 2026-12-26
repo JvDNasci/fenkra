@@ -14,7 +14,7 @@ use crate::i18n::tr;
 mod aresta;
 mod furo;
 mod limites;
-mod padrao;
+pub(crate) mod padrao;
 pub(crate) mod solidos;
 pub(crate) mod vocab;
 

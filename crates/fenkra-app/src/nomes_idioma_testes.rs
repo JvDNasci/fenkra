@@ -70,7 +70,7 @@ fn todo_nome_base_do_nucleo_tem_versao_em_ingles() {
     // os nomes-base de `FeatureKind::type_name`, dos rótulos que ele usa e dos itens que o núcleo cria
     let bases = [
         "Sketch", "Recorte", "Extrusão", "Ranhura", "Revolução", "Furo", "Filete", "Chanfro", "Rasgo", "Nervura", "MultiSeçõesRemovida", "MultiSeções", "Casca", "Saída", "Espessura",
-        "PadrãoLinear", "PadrãoCircular", "PadrãoPontos", "Espelho", "Escala", "Reforço", "Rosca", "Unir", "Subtrair", "Intersecao", "Dividir", "Engrossar", "Fechar", "Costurar", "Forma",
+        "PadrãoLinear", "PadrãoCircular", "PadrãoPontos", "PadrãoCurva", "Espelho", "Escala", "Reforço", "Rosca", "Unir", "Subtrair", "Intersecao", "Dividir", "Engrossar", "Fechar", "Costurar", "Forma",
         "PreencherFronteiras", "Malha", "CorpoLink", "ParedeBase", "Aba", "Bainha", "Desvio em Z", "Dobra por linha", "DobraConica", "Veneziana", "Estampo", "FuroFlangeado", "RecorteChapa",
         "AbaPerfil", "AbaCurva", "AbaLaço", "AlívioCanto", "FechaCanto", "AbaEntrePerfis", "RedobrarParcial", "DesdobrarParcial", "ConverterEmChapa", "RasgoCircular", "AbaSuperfície", "Membro",
         "Placa", "Cordão de solda", "Translação", "Rotação", "Simetria", "Afinidade", "Plano", "PlanoFace", "Ponto", "Linha", "Curva", "Superficie", "Corpo", "Corpo principal", "Geometria",

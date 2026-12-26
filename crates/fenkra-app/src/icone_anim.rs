@@ -65,6 +65,7 @@ const EXCECOES: &[(&str, Movimento)] = &[
     ("rest_engrenagem", Movimento::Girar),
     ("padrao_circular", Movimento::Girar),
     ("padrao_linear", Movimento::Deslizar),
+    ("padrao_curva", Movimento::Deslizar),
     ("xf_girar", Movimento::Girar),
     ("xf_mover", Movimento::Deslizar),
     ("edit_mover_face", Movimento::Deslizar),

@@ -369,6 +369,7 @@ pub mod bridge {
         ) -> Result<UniquePtr<Shape>>;
         fn sm_chain_sweep(face: &Shape, pts: &[f64], nx: f64, ny: f64, nz: f64) -> Result<UniquePtr<Shape>>;
         fn diag_fusao(a: &Shape, b: &Shape) -> String;
+        fn curva_ao_longo(v: &[f64], s: &[f64]) -> Result<Vec<f64>>;
         fn curva_projeta(v: &[f64], pts: &[f64]) -> Result<Vec<f64>>;
         fn curva_aparada(v: &[f64], ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64) -> Result<Vec<f64>>;
         fn curva_deslocada(v: &[f64], nx: f64, ny: f64, nz: f64, d: f64) -> Result<Vec<f64>>;

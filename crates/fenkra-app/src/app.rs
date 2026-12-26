@@ -2646,7 +2646,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         // B95: faces escolhidas por regra (tangentes, concêntricas) gravam só a semente e a regra
         let (faces_r, keys_r, regras_f) = crate::selecao_regras::faces_com_regra(&self.picks, &faces, &face_keys);
         let seed = match c {
-            Cmd::Rib | Cmd::Slot | Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints => self.seed(true),
+            Cmd::Rib | Cmd::Slot | Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints | Cmd::PatternCurve => self.seed(true),
             Cmd::StMember | Cmd::StPlate | Cmd::StGusset | Cmd::StLigacao => self.seed(true),
             Cmd::SplitBody | Cmd::ThickSurface | Cmd::CloseSurface | Cmd::SewSurface | Cmd::BoundaryFill => self.seed(true),
             Cmd::Geo(k) => {
@@ -3089,7 +3089,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 Sel::Feature(d.add_feature(FeatureKind::DirectEdit(e)))
             }
             Cmd::Thread => Sel::Feature(d.add_feature(FeatureKind::Thread(Thread { face: faces.last().copied().unwrap_or([0.; 3]), spec: s("M10x1.5"), length: s("15"), modeled: false, end: None, start: String::new(), face_key: None }))),
-            Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints | Cmd::Mirror => {
+            Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints | Cmd::PatternCurve | Cmd::Mirror => {
                 let sources: Vec<Id> = match sel_now {
                     Sel::Feature(id) if d.feature(id).is_some_and(|f| crate::feat_ui::is_shape(&f.kind)) => vec![id],
                     _ => vec![],
@@ -3098,6 +3098,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     Cmd::PatternLinear => Some(0),
                     Cmd::PatternCircular => Some(1),
                     Cmd::PatternPoints => Some(2),
+                    Cmd::PatternCurve => Some(3),
                     _ => None,
                 };
                 Sel::Feature(d.add_feature(match kind {
@@ -8525,6 +8526,7 @@ pub enum Cmd {
     PatternLinear,
     PatternCircular,
     PatternPoints,
+    PatternCurve,
     Mirror,
     Scale,
     Combine(BoolOp),

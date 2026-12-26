@@ -973,6 +973,7 @@ pub fn xform_point(x: &fenkra_kernel::Xform, p: V3) -> V3 {
             sub(p, mul(n, 2. * dot(sub(p, o), n)))
         }
         X::Scale(o, k) => add(o, mul(sub(p, o), k)),
+        X::Rigida { de, eixo, graus, para } => add(para, rotate(sub(p, de), unit(eixo).unwrap_or([0., 0., 1.]), graus.to_radians())),
     }
 }
 
@@ -981,7 +982,7 @@ pub fn xform_dir(x: &fenkra_kernel::Xform, v: V3) -> V3 {
     use fenkra_kernel::Xform as X;
     match *x {
         X::Translate(_) | X::Scale(..) => v,
-        X::Rotate(_, k, a) => rotate(v, unit(k).unwrap_or([0., 0., 1.]), a.to_radians()),
+        X::Rotate(_, k, a) | X::Rigida { eixo: k, graus: a, .. } => rotate(v, unit(k).unwrap_or([0., 0., 1.]), a.to_radians()),
         X::Mirror(_, n) => {
             let n = unit(n).unwrap_or([0., 0., 1.]);
             sub(v, mul(n, 2. * dot(v, n)))

@@ -76,6 +76,8 @@ pub enum Xform {
     Mirror([f64; 3], [f64; 3]),
     /// centro e fator
     Scale([f64; 3], f64),
+    /// gira `graus` em volta do eixo que passa por `de` e leva `de` a `para`
+    Rigida { de: [f64; 3], eixo: [f64; 3], graus: f64, para: [f64; 3] },
 }
 
 impl Xform {
@@ -85,6 +87,7 @@ impl Xform {
             Xform::Rotate(o, d, a) => (1, vec![o[0], o[1], o[2], d[0], d[1], d[2], a]),
             Xform::Mirror(o, n) => (2, vec![o[0], o[1], o[2], n[0], n[1], n[2]]),
             Xform::Scale(o, k) => (3, vec![o[0], o[1], o[2], k]),
+            Xform::Rigida { de, eixo, graus, para } => (4, [de.as_slice(), &eixo, &[graus], &para].concat()),
         }
     }
 }
@@ -1237,6 +1240,14 @@ mod imp {
             let v = b::curva_projeta(&c.codifica(), &flat).map_err(err)?;
             Ok(v.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect())
         }
+        /// Comprimento da curva, e o ponto e a tangente unitária a cada distância `s` do começo dela. Na junção de
+        /// dois trechos vale a tangente do trecho seguinte.
+        #[allow(clippy::type_complexity)]
+        pub fn curva_ao_longo(c: &Curva3, s: &[f64]) -> KResult<(f64, Vec<([f64; 3], [f64; 3])>)> {
+            let v = b::curva_ao_longo(&c.codifica(), s).map_err(err)?;
+            let comp = v.first().copied().unwrap_or(0.);
+            Ok((comp, v.get(1..).unwrap_or_default().chunks_exact(6).map(|q| ([q[0], q[1], q[2]], [q[3], q[4], q[5]])).collect()))
+        }
         /// Arestas por tipo: reta, círculo, elipse, B-spline e outras.
         pub fn edge_types(&self) -> KResult<Vec<u32>> {
             Ok(b::edge_types(&self.0))
@@ -1608,6 +1619,10 @@ mod imp {
             no()
         }
         pub fn curva_projeta(_: &Curva3, _: &[[f64; 3]]) -> KResult<Vec<[f64; 3]>> {
+            no()
+        }
+        #[allow(clippy::type_complexity)]
+        pub fn curva_ao_longo(_: &Curva3, _: &[f64]) -> KResult<(f64, Vec<([f64; 3], [f64; 3])>)> {
             no()
         }
         pub fn edge_types(&self) -> KResult<Vec<u32>> {

@@ -30,18 +30,7 @@ pub(crate) fn sem_puladas(xs: Vec<Xform>, keys: &[(u32, u32)], skip: &[(u32, u32
 }
 
 fn aplica(x: &Xform, p: V3) -> V3 {
-    match x {
-        Xform::Translate(t) => [p[0] + t[0], p[1] + t[1], p[2] + t[2]],
-        Xform::Rotate(o, d, ang) => {
-            let (s, c) = ang.to_radians().sin_cos();
-            let d = geo3d::unit(*d).unwrap_or([0., 0., 1.]);
-            let v = geo3d::sub(p, *o);
-            let kv = geo3d::cross(d, v);
-            let kd = geo3d::dot(d, v);
-            [0, 1, 2].map(|i| o[i] + v[i] * c + kv[i] * s + d[i] * kd * (1. - c))
-        }
-        _ => p,
-    }
+    geo3d::xform_point(x, p)
 }
 
 /// Instâncias do padrão `id` (a original primeiro), com a posição de cada uma e se está pulada.
@@ -141,6 +130,11 @@ fn transformacoes(doc: &Document, pt: &Pattern) -> Option<Vec<((u32, u32), Xform
                 let p = cx.point(q, 0).ok()?;
                 out.push(((i as u32, 0), Xform::Translate([p[0] - b0[0], p[1] - b0[1], p[2] - b0[2]])));
             }
+        }
+        // a curva pode ser aresta ou curva de sketch: precisa dos comandos já calculados
+        PatternKind::Curve { .. } => {
+            let (xs, chaves) = ctx_no_fim(doc)?.instancias(&pt.kind).ok()?;
+            out.extend(chaves.into_iter().zip(xs));
         }
     }
     Some(out)

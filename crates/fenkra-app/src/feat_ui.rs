@@ -339,11 +339,13 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 PatternKind::Linear { .. } => 0,
                 PatternKind::Circular { .. } => 1,
                 PatternKind::Points { .. } => 2,
+                PatternKind::Curve { .. } => 3,
             };
             let opts = [
                 ("padrao_linear", "Linear", "Uma ou duas direções", cur == 0),
                 ("padrao_circular", "Circular", "Em volta de um eixo", cur == 1),
                 ("padrao_pontos", "Por pontos", "Nos pontos escolhidos", cur == 2),
+                ("padrao_curva", "Ao longo de curva", "Acompanha uma curva ou aresta", cur == 3),
             ];
             if let Some(i) = icon_choice(ui, &opts) {
                 if i != cur {
@@ -384,6 +386,20 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 PatternKind::Points { points, base } => {
                     geo_ui::point_slot(ui, "pt_base", "Ponto base", doc, me, base, seed);
                     geo_ui::points_list(ui, "pt_pts", doc, me, points, seed, 1);
+                }
+                PatternKind::Curve { curve, count, spacing, equal, follow, reverse } => {
+                    geo_ui::curve_slot(ui, "pt_cv", "Curva", doc, me, curve, seed);
+                    expr(ui, "Quantidade", count, vars, "");
+                    ui.horizontal_wrapped(|ui| {
+                        ui.radio_value(equal, false, tr("a cada distância"));
+                        ui.radio_value(equal, true, tr("por igual na curva inteira"));
+                    });
+                    if !*equal {
+                        expr(ui, "Espaçamento", spacing, vars, "mm");
+                    }
+                    crate::editor::check(ui, follow, "girar com a curva");
+                    crate::inverter::botao(ui, reverse);
+                    ui.label(RichText::new(tr("O original fica onde está e vale como preso ao começo da curva: cada cópia anda dele o que a curva anda.")).weak().small());
                 }
             }
             sources_ui(ui, doc, idx, &mut p.sources);
@@ -1238,6 +1254,7 @@ pub fn default_pattern(i: usize, seed: &Seed) -> PatternKind {
     match i {
         0 => PatternKind::Linear { dir: axis.unwrap_or(AxisRef::Origin(OriginAxis::X)), count: s("3"), spacing: s("20"), dir2: None, count2: s("2"), spacing2: s("20"), total: false },
         1 => PatternKind::Circular { axis: axis.unwrap_or(AxisRef::Origin(OriginAxis::Z)), count: s("6"), angle: s("360") },
+        3 => PatternKind::Curve { curve: seed.curves.first().cloned().unwrap_or_else(crate::slots::curve), count: s("4"), spacing: s("20"), equal: true, follow: true, reverse: false },
         _ => PatternKind::Points { points: seed.points.clone(), base: PointRef::Origin },
     }
 }

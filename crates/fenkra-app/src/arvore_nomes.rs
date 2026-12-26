@@ -43,6 +43,7 @@ pub fn tipo_legivel(t: &str) -> &str {
         "PadrãoLinear" => "Padrão linear",
         "PadrãoCircular" => "Padrão circular",
         "PadrãoPontos" => "Padrão por pontos",
+        "PadrãoCurva" => "Padrão ao longo de curva",
         "PreencherFronteiras" => "Preencher fronteiras",
         "CorpoLink" => "Corpo ligado",
         "ParedeBase" => "Parede base",
@@ -127,7 +128,7 @@ mod testes {
     #[test]
     fn tipo_do_comando_aparece_legivel_e_traduzido() {
         // identificadores colados que o cabeçalho do painel de chapa mostrava crus
-        let colados = ["MultiSeções", "MultiSeçõesRemovida", "PadrãoLinear", "PadrãoCircular", "PadrãoPontos", "PreencherFronteiras", "CorpoLink", "ParedeBase", "FuroFlangeado", "RecorteChapa", "AbaPerfil", "AbaCurva", "AbaLaço", "AlívioCanto", "FechaCanto", "AbaEntrePerfis", "RedobrarParcial", "DesdobrarParcial", "ConverterEmChapa", "RasgoCircular", "AbaSuperfície", "Intersecao"];
+        let colados = ["MultiSeções", "MultiSeçõesRemovida", "PadrãoLinear", "PadrãoCircular", "PadrãoPontos", "PadrãoCurva", "PreencherFronteiras", "CorpoLink", "ParedeBase", "FuroFlangeado", "RecorteChapa", "AbaPerfil", "AbaCurva", "AbaLaço", "AlívioCanto", "FechaCanto", "AbaEntrePerfis", "RedobrarParcial", "DesdobrarParcial", "ConverterEmChapa", "RasgoCircular", "AbaSuperfície", "Intersecao"];
         for c in colados {
             let l = tipo_legivel(c);
             assert!(l.contains(' ') || l.contains('-') || l == "Interseção", "{c} continua colado: {l}");

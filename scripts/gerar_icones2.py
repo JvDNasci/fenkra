@@ -689,6 +689,7 @@ from icones2 import familias  # noqa: E402
 
 familias.desenhar(ic, sys.modules[__name__])
 SO_INTERFACE |= {"impressao_mesa", "malha_booleana", "malha_decimar", "malha_reparar", "malha_solido", "solido_malha", "st_escada"}
+SO_INTERFACE |= {"padrao_curva"}  # leva 3 de modelagem
 SO_INTERFACE |= {"comparar_versoes", "qualidade_modelo", "pmi_arco", "pmi_base", "pmi_cadeia", "pmi_feature", "pmi_ordenada"}
 
 

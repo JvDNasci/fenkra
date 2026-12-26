@@ -3396,6 +3396,7 @@ impl FeatureKind {
                 PatternKind::Linear { .. } => "PadrãoLinear",
                 PatternKind::Circular { .. } => "PadrãoCircular",
                 PatternKind::Points { .. } => "PadrãoPontos",
+                PatternKind::Curve { .. } => "PadrãoCurva",
             },
             Mirror(_) => "Espelho",
             Scale(_) => "Escala",
@@ -3670,6 +3671,11 @@ impl FeatureKind {
                         for q in points {
                             q.walk(ids)
                         }
+                    }
+                    PatternKind::Curve { curve, count, spacing, .. } => {
+                        curve.walk(ids);
+                        exprs(count);
+                        exprs(spacing)
                     }
                 }
             }
@@ -4157,6 +4163,22 @@ pub enum PatternKind {
     Circular { axis: AxisRef, count: String, angle: String },
     /// Cópias nos pontos escolhidos (deslocadas do ponto base).
     Points { points: Vec<PointRef>, base: PointRef },
+    /// Ao longo de uma curva: a original vale como presa ao começo dela.
+    Curve {
+        curve: CurveRef,
+        count: String,
+        /// distância entre cópias, medida pela curva (não usada com `equal`)
+        spacing: String,
+        /// distribui por igual pela curva inteira
+        #[serde(default)]
+        equal: bool,
+        /// cada cópia gira junto com a curva; senão só se desloca
+        #[serde(default)]
+        follow: bool,
+        /// começa pela outra ponta
+        #[serde(default)]
+        reverse: bool,
+    },
 }
 
 /// Padrão: repete os comandos escolhidos (ou o corpo inteiro, se a lista estiver vazia).

@@ -71,6 +71,7 @@ pub fn xform_ponto(x: &Xform, p: [f64; 3]) -> [f64; 3] {
             sub(p, mul(n, 2. * dot(sub(p, o), n)))
         }
         Xform::Scale(o, k) => add(o, mul(sub(p, o), k)),
+        Xform::Rigida { de, eixo, graus, para } => add(sub(para, de), xform_ponto(&Xform::Rotate(de, eixo, graus), p)),
     }
 }
 

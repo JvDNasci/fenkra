@@ -184,7 +184,7 @@ pub fn pattern_multiplier(doc: &Document, vars: &HashMap<String, f64>, id: Id) -
                 let b = if dir2.is_some() { val(vars, count2).unwrap_or(1.).round().max(1.) as usize } else { 1 };
                 a * b
             }
-            PatternKind::Circular { count, .. } => val(vars, count).unwrap_or(1.).round().max(1.) as usize,
+            PatternKind::Circular { count, .. } | PatternKind::Curve { count, .. } => val(vars, count).unwrap_or(1.).round().max(1.) as usize,
             PatternKind::Points { points, .. } => points.len().max(1),
         };
         m *= inst;

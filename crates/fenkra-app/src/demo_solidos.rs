@@ -210,6 +210,17 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
                 skip: vec![(3, 0)],
             }))
         }
+        // padrão ao longo de curva: o pino acompanha um arco e gira com ele, com a terceira cópia pulada
+        "padrao_curva" => {
+            let b = pino(doc, 30., [[-50., -10.], [50., 50.]]);
+            let p = |x: f64, y: f64| PointRef::Fixed([x, y, 10.]);
+            let arco = doc.add_geometry(RefKind::Circle3 { a: p(35., 5.), b: p(0., 40.), c: p(-35., 5.), full: false });
+            DemoPrevia::Comando(FeatureKind::Pattern(Pattern {
+                kind: PatternKind::Curve { curve: CurveRef::Ref(arco), count: s("5"), spacing: s("20"), equal: true, follow: true, reverse: false },
+                sources: vec![b],
+                skip: vec![(2, 0)],
+            }))
+        }
         // B91 e B275: o plano do espelho translúcido, com rótulo
         "espelho" => {
             let b = pino(doc, 8., [[-30., -8.], [30., 18.]]);

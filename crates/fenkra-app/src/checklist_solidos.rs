@@ -104,6 +104,7 @@ pub(crate) const TIPO: &[(&str, &str, bool)] = &[
     ("padrao_linear", "Pattern", true),
     ("padrao_circular", "Pattern", true),
     ("padrao_pontos", "Pattern", false),
+    ("padrao_curva", "Pattern", false),
     ("espelho", "Mirror", false),
     ("escala", "Scale", true),
     ("xf_mover", "MoveBody", true),

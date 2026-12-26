@@ -55,6 +55,7 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
                     v
                 }
                 PatternKind::Circular { angle, .. } if !volta_inteira(angle) => vec![Controle { campo: 0, rotulo: "Sentido do giro" }],
+                PatternKind::Curve { .. } => vec![Controle { campo: 0, rotulo: "Inverter direção" }],
                 _ => vec![],
             },
             FeatureKind::SplitBody(_) => vec![Controle { campo: 0, rotulo: "Fica deste lado" }],
@@ -127,6 +128,7 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
             FeatureKind::Pattern(p) => match &p.kind {
                 PatternKind::Linear { spacing, spacing2, .. } => fenkra_core::expr::sinal_negativo(if campo == 0 { spacing } else { spacing2 }),
                 PatternKind::Circular { angle, .. } => fenkra_core::expr::sinal_negativo(angle),
+                PatternKind::Curve { reverse, .. } => *reverse,
                 _ => false,
             },
             FeatureKind::SplitBody(x) => x.flip,
@@ -198,6 +200,7 @@ pub fn alternar_feature(k: &mut FeatureKind, campo: u8) {
                 *s = fenkra_core::expr::negar(s);
             }
             PatternKind::Circular { angle, .. } => *angle = fenkra_core::expr::negar(angle),
+            PatternKind::Curve { reverse, .. } => *reverse = !*reverse,
             _ => {}
         },
         FeatureKind::SplitBody(x) => x.flip = !x.flip,

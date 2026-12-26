@@ -351,6 +351,17 @@ def desenhar(p, g):
         c.no((x, y, 6), "R")
     p.peca("padrao_pontos", c)
 
+    # as cópias acompanham um arco e giram com ele
+    c = Cena()
+    pts = [(28 * math.cos(math.radians(a)), 28 * math.sin(math.radians(a)), 0) for a in range(0, 91, 6)]
+    c.linha(pts, "B")
+    for i, a in enumerate((4, 32, 60, 86)):
+        t = math.radians(a)
+        u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+        base = [(28 * u[0] + p * u[0] + q * v[0], 28 * u[1] + p * u[1] + q * v[1]) for p, q in ((-4, -3), (4, -3), (4, 3), (-4, 3))]
+        c.prisma(base, 0, 6, "B" if i == 0 else "R")
+    p.peca("padrao_curva", c)
+
     # ---------- booleanas: dois cubos deslocados na diagonal ----------
     def q(papel, pts, z=10, trac=True, c=None):
         for a, b in zip(pts, pts[1:] + pts[:1]):
