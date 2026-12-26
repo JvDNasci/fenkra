@@ -15,9 +15,9 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   parametros PECA
   definir PECA NOME EXPR --saida ARQ [--sobrescrever]
   exportar PECA SAIDA.EXT [--sobrescrever]
+                                pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
   conjunto_saida DESENHO.fkd [NOME] [--sobrescrever]
   familia PECA.fkp PASTA [step|stl] [--sobrescrever]
-                                pela extensão: step, iges, stl, 3mf, obj, ifc, nc1, dxf (chapa)
   pacote_fabrica [PECA] --saida X.zip|PASTA [--gerar-com-faltas] [--todas] [--regra R] [--sobrescrever]
                                 pacote de fábrica do projeto da --pasta, ou da PECA: PDF, STEP, DXF
                                 das chapas, NC1 dos perfis e listas
