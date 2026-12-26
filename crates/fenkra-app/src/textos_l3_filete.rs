@@ -17,3 +17,28 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("A esfera rola por dentro da peça e o filete tira material", "The ball rolls inside the part and the fillet removes material"),
     ("Faces sem aresta comum: experimental. O que ficar entre elas é engolido pelo filete.", "Faces without a shared edge: experimental. Whatever lies between them is swallowed by the fillet."),
 ];
+
+#[cfg(test)]
+mod tests {
+    use crate::i18n::tem_traducao;
+    use fenkra_solidos::filete_camadas as fc;
+
+    #[test]
+    fn todo_aviso_do_filete_tem_traducao() {
+        let avisos = [
+            fc::AVISO_EMENDAS,
+            fc::AVISO_PREPARADA,
+            fc::AVISO_ORDEM,
+            fc::AVISO_EXATA,
+            fc::AVISO_UMA_A_UMA,
+            fc::AVISO_BORDA,
+            fc::AVISO_FIO,
+            fc::AVISO_LADO,
+            fc::AVISO_MEIO,
+            fc::AVISO_VAZIO,
+        ];
+        for a in avisos.into_iter().chain(fc::Defeito::TODOS.map(|d| d.texto())) {
+            assert!(tem_traducao(a), "sem tradução: {a}");
+        }
+    }
+}
