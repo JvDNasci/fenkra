@@ -664,6 +664,8 @@ pub struct Settings {
     pub menu_theme: u8,
     /// tema da interface (pronto ou do usuário)
     pub theme_name: String,
+    /// um tema para o modo claro e outro para o escuro do sistema (desligado de fábrica)
+    pub tema_sistema: crate::tema_sistema::TemaSistema,
     /// estilo geral das anotações 3D (o que cada anotação deixa em "padrão")
     pub pmi_style: fenkra_core::pmi::PmiStyle,
     /// furos flangeados cadastrados pelo usuário (nome, diâmetro, altura do colar)
@@ -825,6 +827,7 @@ impl Default for Settings {
             user_colors: vec![],
             menu_theme: 4,
             theme_name: crate::theme::PADRAO.into(),
+            tema_sistema: Default::default(),
             pmi_style: Default::default(),
             flanged_holes: vec![],
             graficos: Default::default(),

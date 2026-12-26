@@ -51,4 +51,9 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Abra uma peça ou montagem: a folha de desenho sai por Exportar.", "Open a part or assembly: the drawing sheet goes out through Export."),
     ("Põe a imagem na área de transferência, com o fundo do tema.", "Puts the image on the clipboard, with the theme background."),
     ("Só o modelo, para colar sobre qualquer fundo.", "Only the model, to paste over any background."),
+    // tema do sistema
+    ("Seguir o claro ou escuro do sistema", "Follow the system light or dark mode"),
+    ("O tema troca junto com o sistema. Clique numa miniatura clara e numa escura para escolher os dois.", "The theme changes with the system. Click a light and a dark thumbnail to choose both."),
+    ("No claro", "In light"),
+    ("No escuro", "In dark"),
 ];

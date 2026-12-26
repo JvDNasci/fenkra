@@ -9,7 +9,7 @@ use crate::i18n::tr;
 use crate::keymap::{Binding, KeyAction, Keymap, Preset};
 use crate::personaliza::sem_acento;
 use crate::render::DisplayMode;
-use crate::settings::{Settings, Theme, BACKGROUNDS};
+use crate::settings::{Settings, BACKGROUNDS};
 use eframe::egui::{self, vec2, RichText, Ui};
 use fenkra_core::Document;
 
@@ -162,7 +162,7 @@ const fn o(op: Op, pag: Pag, grupo: &'static str, nome: &'static str, ajuda: &'s
 use Pag as P;
 
 pub const OPCOES: &[Info] = &[
-    o(Op::Tema, P::Aparencia, "Tema", "Tema", "Cores, barra e fundo da vista. Clique numa miniatura para aplicar.", &["theme_name", "theme", "menu_theme", "bg_top", "bg_bottom"]),
+    o(Op::Tema, P::Aparencia, "Tema", "Tema", "Cores, barra e fundo da vista. Clique numa miniatura para aplicar.", &["theme_name", "theme", "menu_theme", "bg_top", "bg_bottom", "tema_sistema"]),
     o(Op::Idioma, P::Aparencia, "Idioma e tamanho", "Idioma", "Vale para menus e painéis. Nomes já criados na árvore não mudam.", &["english"]),
     o(Op::Escala, P::Aparencia, "Idioma e tamanho", "Tamanho da interface", "Aumenta ou diminui textos e controles. 1,00 é o normal.", &["ui_scale"]),
     o(Op::EscalaFonte, P::Aparencia, "Idioma e tamanho", "Tamanho só do texto", "Além do tamanho da interface. Exemplo: 1,20.", &["acessibilidade.escala_fonte"]),
@@ -873,15 +873,34 @@ fn temas(ui: &mut Ui, s: &mut Settings, ajuda: &str) {
             ui.spacing_mut().item_spacing = vec2(8., 8.);
             ui.set_max_width(4. * (largura + 8.) - 8. + 0.5);
             for def in crate::theme::all() {
-                if crate::theme::swatch_tam(ui, &def, s.theme_name == def.name, vec2(largura, 86.)).clicked() {
-                    s.theme_name = def.name.clone();
-                    s.theme = if def.dark { Theme::Escuro } else { Theme::Claro };
-                    s.bg_top = def.bg_top;
-                    s.bg_bottom = def.bg_bottom;
-                    s.menu_theme = 4;
+                let t = &s.tema_sistema;
+                let marcado = if t.ligado { def.name == if def.dark { &*t.escuro } else { &*t.claro } } else { s.theme_name == def.name };
+                if crate::theme::swatch_tam(ui, &def, marcado, vec2(largura, 86.)).clicked() {
+                    // seguindo o sistema, o clique escolhe o tema daquele modo; quem aplica é `seguir`
+                    if s.tema_sistema.ligado {
+                        s.tema_sistema.escolher(&def);
+                    } else {
+                        crate::tema_sistema::por(s, &def);
+                    }
                 }
             }
         });
+        ui.add_space(4.);
+        let rotulo = tr("Seguir o claro ou escuro do sistema");
+        ui.horizontal(|ui| {
+            let mudou = ui_a::chave(ui, &mut s.tema_sistema.ligado, rotulo).changed();
+            ui.label(rotulo).on_hover_text(tr("O tema troca junto com o sistema. Clique numa miniatura clara e numa escura para escolher os dois."));
+            if mudou && s.tema_sistema.ligado {
+                // o tema em uso continua valendo para o modo dele
+                if let Some(def) = crate::theme::find(&s.theme_name) {
+                    s.tema_sistema.escolher(&def);
+                }
+            }
+        });
+        if s.tema_sistema.ligado {
+            let t = &s.tema_sistema;
+            ui_a::nota(ui, &format!("{}: {}   {}: {}", tr("No claro"), tr(&t.claro), tr("No escuro"), tr(&t.escuro)));
+        }
         ui.add_space(4.);
         ui.horizontal_wrapped(|ui| {
             if ui_a::botao(ui, tr("Criar tema a partir deste"), false).on_hover_text(tr("grava um .json editável na pasta de temas (extensão)")).clicked() {

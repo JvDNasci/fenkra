@@ -9906,6 +9906,7 @@ impl eframe::App for App {
             self.scene_dirty = true;
         }
         self.personaliza_fim_do_quadro(ctx);
+        crate::tema_sistema::seguir(ctx, &mut self.settings);
         if self.settings != settings_before {
             crate::desempenho::settings_mudou(&settings_before, &self.settings);
             if self.settings.acabamento != settings_before.acabamento || self.settings.theme != settings_before.theme || self.settings.theme_name != settings_before.theme_name || self.settings.ui_scale != settings_before.ui_scale || self.settings.animacoes != settings_before.animacoes || self.settings.acessibilidade != settings_before.acessibilidade {

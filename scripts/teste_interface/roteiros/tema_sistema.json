@@ -1,0 +1,10 @@
+{
+  "descricao": "Preferências, Aparência, Tema: ligar Seguir o claro ou escuro do sistema. Duas miniaturas ficam marcadas e a nota diz os dois nomes. Trocar o modo do Windows: o programa inteiro troca, inclusive fundo do 3D e barra de título. Desligar: o tema fica e o sistema deixa de mandar.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "tema_sistema",
+      "esperar": 6
+    }
+  ]
+}
