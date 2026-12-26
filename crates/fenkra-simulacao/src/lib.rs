@@ -20,7 +20,7 @@ pub mod sistema;
 pub mod validacao;
 pub mod verificar;
 
-pub use calculo::{Apoio, Interno};
+pub use calculo::{topologia, Apoio, Interno};
 pub use materiais::{mecanica, Mecanica};
 pub use verificar::{verificar, Aviso, Problema};
 

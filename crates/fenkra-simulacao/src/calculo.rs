@@ -10,10 +10,12 @@
 
 use crate::elemento::{forma, rigidez, tensao, von_mises, G3, NOS};
 use crate::grade::{area_vet, caixa, cruz, dot, norma, sub, Celula, Grade, V3};
-use crate::sistema::{em_paralelo, resolver, Matriz};
+use crate::sistema::{em_paralelo, resolver, Matriz, Solucao};
 use crate::{Carga, Controle, ErroSim, MalhaFechada, Modelo, Resolvedor, Resultado};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
+
+pub mod topologia;
 
 /// Nós que o motor aceita: cerca de 5 KB por nó na matriz.
 pub const MAX_NOS: usize = 160_000;
@@ -291,9 +293,74 @@ impl Resolvedor for Interno {
     }
 }
 
+/// Ponto de mola: posição, direções presas (soma de d·dᵀ nos eixos da grade) e peso.
+type Mola = (V3, [V3; 3], f64);
+
+/// O sistema já montado, entregue a quem resolve. Flambagem, contato e otimização topológica entram aqui
+/// sem repetir a montagem.
+struct Sistema<'a> {
+    m: &'a Modelo,
+    g: &'a Grade,
+    mt: &'a Montado,
+    malha: &'a MalhaFechada,
+    a: &'a mut Matriz,
+    b: &'a [V3],
+    /// molas por elemento; a reação sai delas depois da solução
+    mola: &'a mut HashMap<u32, Vec<Mola>>,
+    e: f64,
+    lame: (f64, f64),
+    ctl: &'a Controle,
+}
+
+/// Pontos de integração da parte com material da célula: posição na referência e volume.
+fn pontos_da_celula(g: &Grade, c: usize) -> Vec<(V3, f64)> {
+    match g.celulas[c] {
+        Celula::Cortada(i) => g.cortadas[i as usize].pontos.clone(),
+        _ => {
+            let d = g.dim(c);
+            let v = d[0] * d[1] * d[2] / 8.;
+            let mut p = Vec::with_capacity(27);
+            for a in G3 {
+                for b in G3 {
+                    for q in G3 {
+                        p.push(([a.0, b.0, q.0], a.1 * b.1 * q.1 * v));
+                    }
+                }
+            }
+            p
+        }
+    }
+}
+
+/// Rigidez das molas de superfície da célula (N/mm³).
+fn rigidez_da_mola(g: &Grade, e: f64, c: usize) -> f64 {
+    let d = g.dim(c);
+    MOLA * e / (d[0] * d[1] * d[2]).cbrt()
+}
+
+/// Soma à matriz os blocos já reduzidos de um elemento, multiplicados por `f`.
+fn somar_elemento(a: &mut Matriz, el: &Elem, k: &[[f64; 9]], f: f64) {
+    let n = el.nos.len();
+    for (p, np) in el.nos.iter().enumerate() {
+        for (q, nq) in el.nos.iter().enumerate() {
+            a.somar(*np, *nq, &k[p * n + q].map(|v| v * f));
+        }
+    }
+}
+
+/// Controle para as contas de dentro de um laço: cancela junto, mas não mexe na barra de progresso.
+fn calado(c: &Controle) -> Controle {
+    Controle { parar: c.parar.clone(), ..Default::default() }
+}
+
 impl Interno {
     /// Como [`Resolvedor::resolver`], com apoios que seguram só algumas direções além das faces fixas.
     pub fn com_apoios(&self, m: &Modelo, apoios: &[Apoio], ctl: &Controle) -> Result<Resultado, ErroSim> {
+        self.com_passo(m, apoios, ctl, &mut |s| resolver(s.a, s.b, &s.mt.pos_livres, 1e-9, s.ctl))
+    }
+
+    /// Monta o sistema, chama `passo` para resolver e lê a solução que ele devolve.
+    fn com_passo(&self, m: &Modelo, apoios: &[Apoio], ctl: &Controle, passo: &mut dyn FnMut(&mut Sistema) -> Result<Solucao, ErroSim>) -> Result<Resultado, ErroSim> {
         let inicio = Instant::now();
         let (Some(e), Some(_)) = (m.material.e.filter(|e| *e > 0.), Some(m.tamanho).filter(|t| *t > 0.)) else {
             return Err(ErroSim::Incompleto("material ou tamanho do elemento".into()));
@@ -327,8 +394,7 @@ impl Interno {
         // ---- superfície: molas de fixação e cargas
         let ne = mt.elems.len();
         let mut fe: HashMap<u32, [V3; 20]> = HashMap::new();
-        // ponto, direções presas (soma de d·dᵀ nos eixos da grade) e peso
-        let mut mola: HashMap<u32, Vec<(V3, [V3; 3], f64)>> = HashMap::new();
+        let mut mola: HashMap<u32, Vec<Mola>> = HashMap::new();
         let presa = |face: u32| -> [V3; 3] {
             if m.fixas.contains(&face) {
                 return PRESA;
@@ -393,24 +459,7 @@ impl Interno {
         let ro = m.material.densidade * 1e-9; // g/cm³ → t/mm³ (N = t·mm/s²)
         let acel = m.cargas.iter().fold([0.; 3], |a, c| if let Carga::Volume { aceleracao } = c { [a[0] + aceleracao[0], a[1] + aceleracao[1], a[2] + aceleracao[2]] } else { a });
         let acel = g.rot.ida(acel);
-        let volume_de = |c: usize| -> Vec<(V3, f64)> {
-            match g.celulas[c] {
-                Celula::Cortada(i) => g.cortadas[i as usize].pontos.clone(),
-                _ => {
-                    let d = g.dim(c);
-                    let v = d[0] * d[1] * d[2] / 8.;
-                    let mut p = Vec::with_capacity(27);
-                    for a in G3 {
-                        for b in G3 {
-                            for q in G3 {
-                                p.push(([a.0, b.0, q.0], a.1 * b.1 * q.1 * v));
-                            }
-                        }
-                    }
-                    p
-                }
-            }
-        };
+        let volume_de = |c: usize| pontos_da_celula(&g, c);
         if norma(acel) > 0. && ro > 0. {
             for (i, el) in mt.elems.iter().enumerate() {
                 let (d, c) = (g.dim(el.celula), g.ijk(el.celula));
@@ -450,10 +499,7 @@ impl Interno {
                 cheias.entry(chave(el.celula)).or_insert_with(|| rigidez(g.dim(el.celula), &volume_de(el.celula), lambda, mu));
             }
         }
-        let rig_mola = |c: usize| {
-            let d = g.dim(c);
-            MOLA * e / (d[0] * d[1] * d[2]).cbrt()
-        };
+        let rig_mola = |c: usize| rigidez_da_mola(&g, e, c);
         let ordem: Vec<u32> = (0..ne as u32).collect();
         for (lote, ids) in ordem.chunks(1024).enumerate() {
             if ctl.cancelado() {
@@ -495,7 +541,7 @@ impl Interno {
         }
 
         // ---- solução
-        let s = resolver(&a, &b, &mt.pos_livres, 1e-9, ctl)?;
+        let s = passo(&mut Sistema { m, g: &g, mt: &mt, malha: &malha, a: &mut a, b: &b, mola: &mut mola, e, lame: (lambda, mu), ctl })?;
         drop(a);
         let (mut reacao, mut mom_r) = ([0.; 3], [0.; 3]);
         for (i, pts) in &mola {

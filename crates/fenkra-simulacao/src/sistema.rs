@@ -113,7 +113,7 @@ impl Matriz {
     }
 }
 
-fn escalar(a: &[V3], b: &[V3]) -> f64 {
+pub(crate) fn escalar(a: &[V3], b: &[V3]) -> f64 {
     a.iter().zip(b).map(|(p, q)| p[0] * q[0] + p[1] * q[1] + p[2] * q[2]).sum()
 }
 
@@ -126,7 +126,7 @@ fn inversa3(m: &[f64; 9]) -> [f64; 9] {
     [c[0], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4], c[1], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5], c[2], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]].map(|v| v / d)
 }
 
-struct Precond {
+pub(crate) struct Precond {
     diag: Vec<[f64; 9]>,
     grupo: Vec<u32>,
     /// posição do nó em relação ao centro do grupo, na escala do grupo
@@ -142,7 +142,7 @@ fn base(r: V3) -> [[f64; 6]; 3] {
 }
 
 impl Precond {
-    fn novo(a: &Matriz, pos: &[V3]) -> Precond {
+    pub(crate) fn novo(a: &Matriz, pos: &[V3]) -> Precond {
         let n = a.nos();
         let diag = (0..n)
             .map(|i| {
@@ -265,12 +265,16 @@ pub struct Solucao {
 
 /// Resolve `A x = b` até o resíduo relativo `tol`.
 pub fn resolver(a: &Matriz, b: &[V3], pos: &[V3], tol: f64, c: &Controle) -> Result<Solucao, ErroSim> {
+    resolver_com(a, b, &Precond::novo(a, pos), tol, c)
+}
+
+/// Como [`resolver`], com o precondicionador já pronto: serve para vários `b` com a mesma matriz.
+pub(crate) fn resolver_com(a: &Matriz, b: &[V3], pc: &Precond, tol: f64, c: &Controle) -> Result<Solucao, ErroSim> {
     let n = b.len();
     let nb = escalar(b, b).sqrt();
     if nb == 0. {
         return Ok(Solucao { x: vec![[0.; 3]; n], passos: 0, residuo: 0. });
     }
-    let pc = Precond::novo(a, pos);
     let maximo = 20_000;
     let mut x = vec![[0.; 3]; n];
     let mut r = b.to_vec();
