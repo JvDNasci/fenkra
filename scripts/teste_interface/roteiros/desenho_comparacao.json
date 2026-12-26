@@ -1,0 +1,6 @@
+{
+  "descricao": "Conferência dos comandos de desenho da frente l3-folhas. Coordenadas não medidas (nada foi compilado): abrir um desenho com furo roscado e tirar uma foto depois de cada ação manual: cotar o furo; ligar Representar roscas; Empilhar cotas; apagar o furo e usar a faixa de cotas soltas; Nuvem de revisão no menu do objeto; classe H7 com os dois; marca d'água; Conjuntos de saída > Gerar; arrastar um DXF sobre a folha.",
+  "passos": [
+    {"acao": "foto", "nome": "desenho_inicio"}
+  ]
+}
