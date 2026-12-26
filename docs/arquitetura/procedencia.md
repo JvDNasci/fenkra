@@ -520,3 +520,10 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - Nenhuma página externa aberta. A medida entre faces vem da família de fixador já cadastrada; soquetes e chaves vêm da
   biblioteca da pessoa. **Critérios do Fenkra, sem fonte:** 1 mm³ como contato, 2 mm entre posições, 15° entre posições
   do cabo, 0,2 mm entre a ferramenta e o apoio e 0,05 mm de diferença aceita na abertura.
+## Corpo para impressão (B164, B165, B166, B172, B120, B177, ADR 0142), 26/12/2026
+- **3MF Beam Lattice 1.2.0**, 3MF Consortium: https://github.com/3MFConsortium/spec_beamlattice. Usados o espaço de
+  nomes, `beamlattice`, `beam`, o raio, `clippingmode` e a ordem da malha de recorte. Nenhum texto copiado.
+- **Fórmulas conhecidas, sem página consultada:** aproximações trigonométricas do giroide, do Schwarz-P e do diamante;
+  marcha por tetraedros; área da gota, deduzida no teste.
+- **Sugestões sem fonte:** parede, furo, pino, vão e balanço por processo; pino 6 x 16 com 0,3 de folga; célula de 10 mm
+  a 25 % com casca de 1,6. São pontos de partida, e a tela diz isso.

@@ -278,6 +278,7 @@ mod assoc_fkv;
 mod assoc_docs;
 mod textos_assoc;
 mod textos_malha;
+mod textos_impressao;
 mod malha_ui;
 mod cam_cena;
 mod cam_demo;
