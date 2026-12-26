@@ -298,6 +298,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("A ferramenta de {0} mm não cabe por dentro do contorno.", "The {0} mm tool does not fit inside the contour."),
     ("O último passe solta a peça do bloco: prenda a peça antes ou deixe material no fundo.", "The last pass frees the part from the stock: clamp the part first or leave material at the bottom."),
     ("Não há espaço para a rampa: esta fresa não corta no centro e não pode descer reto.", "There is no room for the ramp: this cutter does not cut at the centre and cannot plunge straight down."),
+    ("Há trecho curto demais entre pontes para a rampa: a fresa desce reto ali e precisa cortar no centro.", "A stretch between tabs is too short for the ramp: the cutter plunges straight down there and must cut at the centre."),
     ("A ferramenta de {0} mm não cabe no bolsão.", "The {0} mm tool does not fit in the pocket."),
     ("A ferramenta não alcança {0} mm² do bolsão: use uma fresa menor para o resto.", "The tool cannot reach {0} mm² of the pocket: use a smaller cutter for the rest."),
     ("Esta fresa não corta no centro e não pode furar.", "This cutter does not cut at the centre and cannot drill."),

@@ -595,11 +595,15 @@ fn na_pele_redonda(q: V3, z0: f64, meio: [f64; 2], raio: f64) -> [f64; 2] {
 
 /// Contorno externo (bloco AK) do tubo redondo com boca de lobo, na face v desenrolada.
 ///
+/// O contorno segue a pele externa do sólido, não a parede que a curva de encaixe escolheu. No corte por
+/// booleana a pele externa para em `lambda_ext` (o modo automático pode parar antes, na parede interna, e
+/// o AK sairia curto); no corte normal à parede a face é varrida com o mesmo λ nas duas peles.
+///
 /// Como funciona: cada ponto da curva de encaixe (pele externa) vira (x, R·φ). Ordenados por y, os
 /// pontos dão a borda da ponta de uma costura à outra; nas duas costuras (y = 0 e y = π·D, que são a
 /// mesma geratriz) entra o ponto interpolado entre o último e o primeiro. O contorno sobe pela borda do
 /// fim e desce pela do início. Ponta sem encaixe só entra se for reta.
-fn contornos_ak_redondo(doc: &Document, g: &StructGroup, raio: f64, pontas_planas: &[Option<V3>; 2]) -> Vec<(char, Vec<[f64; 2]>)> {
+fn contornos_ak_redondo(doc: &Document, g: &StructGroup, raio: f64, pontas_planas: &[Option<V3>; 2], faltas: &mut Vec<String>) -> Vec<(char, Vec<[f64; 2]>)> {
     let Some(r) = g.members.first() else { return vec![] };
     let Some((lo, hi)) = caixa_justa(&g.shape) else { return vec![] };
     let Some(m) = crate::st_encaixe_doc::encaixes_da_estrutura(doc, &Default::default()).into_iter().find(|m| m.feature == r.feature && m.linha == r.index) else { return vec![] };
@@ -609,12 +613,20 @@ fn contornos_ak_redondo(doc: &Document, g: &StructGroup, raio: f64, pontas_plana
     let comprimento = hi[2] - lo[2];
     let mut bordas: Vec<(f64, Vec<[f64; 2]>)> = vec![];
     for p in m.pontas() {
+        let normal = p.fit.cut == fenkra_core::FitCut::Normal && p.corte.secao.parede() > 0.;
+        // a booleana ignora a face de referência: a curva calculada com outra face não é a do sólido
+        if !normal && p.fit.face != fenkra_core::FitFace::Outer {
+            faltas.push("encaixe por booleana com face de referência diferente da externa: o contorno AK não é gravado".into());
+            return vec![];
+        }
+        let Some(u) = geo3d::unit(p.dir) else { return vec![] };
         let mut v: Vec<[f64; 2]> = p
             .corte
             .pontos
             .iter()
             .map(|q| {
-                let d = geo3d::sub(q.p3, f.origin);
+                let ate_a_pele = if normal { 0. } else { q.lambda_ext - q.lambda };
+                let d = geo3d::sub(geo3d::add(q.p3, geo3d::mul(u, ate_a_pele)), f.origin);
                 na_pele_redonda([geo3d::dot(d, f.x), geo3d::dot(d, fy), geo3d::dot(d, f.normal)], lo[2], meio, raio)
             })
             .collect();
@@ -768,7 +780,7 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
         let contornos = match m.kind {
             _ if pontas.iter().all(Option::is_some) => vec![],
             SectionKind::PerfilI | SectionKind::PerfilU | SectionKind::Cantoneira => contornos_abertos(&g.shape, m.kind, &dims),
-            SectionKind::TuboRedondo | SectionKind::BarraRedonda => contornos_ak_redondo(doc, g, dims.first().copied().unwrap_or(0.) / 2., &pontas),
+            SectionKind::TuboRedondo | SectionKind::BarraRedonda => contornos_ak_redondo(doc, g, dims.first().copied().unwrap_or(0.) / 2., &pontas, &mut faltas),
             _ => contornos_ak(doc, g, m.kind, &pontas),
         };
         if pontas.iter().any(Option::is_none) && contornos.is_empty() {

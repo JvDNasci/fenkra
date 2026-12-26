@@ -181,3 +181,23 @@ fn nc1_do_tubo_redondo_leva_ak_da_ponta_e_furo_ou_ik_do_rasgo() {
         }
     }
 }
+
+/// B176: o AK segue a pele externa do tubo que chega. r = 20 (externo) entrando a 90° em R = 30: a ponta
+/// vai de λ = R = 30 até λ = √(R² − r²) = 22,3607, recuo máximo R − √(R² − r²) = 7,6393. O nó está a 400
+/// do início, então o fim do contorno vai de x = 370 a x = 377,64 (pela parede interna, r = 17, pararia em
+/// 400 − √(900 − 289) = 375,28).
+#[test]
+fn ak_do_tubo_redondo_segue_a_pele_externa() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let (d, ..) = te(90., SectionKind::TuboRedondo, &["40", "3"]);
+    let pecas = st_dstv::pecas_nc(&d);
+    let chega = pecas.iter().find(|p| p.dims[0] == 40.).unwrap();
+    let (_, pts) = &chega.contornos[0];
+    let fim: Vec<f64> = pts.iter().map(|p| p[0]).filter(|x| *x > 200.).collect();
+    let (a, b) = fim.iter().fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(*x), b.max(*x)));
+    assert!((a - 370.).abs() < 0.02, "{a}");
+    assert!((b - (400. - 500f64.sqrt())).abs() < 0.02, "{b}");
+    assert!((b - a - (30. - 500f64.sqrt())).abs() < 0.02, "{a} {b}");
+}
