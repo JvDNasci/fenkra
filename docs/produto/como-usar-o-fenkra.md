@@ -22,6 +22,9 @@ Termos: veja o [glossário](glossario.md).
 | **Alt+C** (ou duplo clique no botão do meio sobre o modelo) | Define o centro da órbita no ponto sob o cursor |
 | **N** | Alinha a vista de frente para a face sob o cursor (normal à face) |
 | **F** | Enquadra tudo |
+| **Alt+Z** e arrastar | Zoom por janela |
+| **Alt+←** e **Alt+→** | Vista anterior e próxima, sem mexer no desfazer do modelo |
+| **Alt+I** | Copia a imagem da vista |
 | **O** | Alterna perspectiva e ortográfica |
 | **Ctrl+1 a Ctrl+7** | Vistas padrão (frente, trás, direita, esquerda, topo, base, isométrica) |
 | **H** / **Shift+H** | Esconde o selecionado / mostra o que estava escondido |
