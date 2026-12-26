@@ -676,35 +676,53 @@ fn andar(f: &Face, q: V3, n: V3, m: V3, dist: f64) -> Result<Option<(V3, V3)>, S
     Ok(andar_com_direcao(f, q, n, m, dist)?.map(|x| (x.0, x.1)))
 }
 
-/// A projeção do kernel gruda na aresta que estiver a menos de 1e-7 mm do ponto, mesmo que ela só emende
-/// a face (a costura do cilindro). Abaixo disto o caminho não tem mais o que corrigir (mm).
-const GRUDA: f64 = 2e-7;
+/// Passo em que a face já é plana para a conta (mm): o desvio da tangente é passo² / 2R.
+const PASSO_PLANO: f64 = 1e-3;
+
+/// Parte de `r` que não é da normal `n`.
+fn tangente(r: V3, n: V3) -> f64 {
+    norm(soma(r, n, -dot(r, n)))
+}
 
 /// Como [`andar`], com a direção em que se chega.
 fn andar_com_direcao(f: &Face, mut q: V3, mut n: V3, mut m: V3, dist: f64) -> Result<Option<(V3, V3, V3)>, String> {
     let mut falta = dist;
     let mut h = dist;
     for _ in 0..400 {
-        if falta < GRUDA {
+        if falta < 1e-7 {
             return Ok(Some((q, n, m)));
         }
         let alvo = soma(q, m, h);
-        let (q1, n1) = f.perto(alvo)?;
-        let t = angulo(n, n1);
+        let (mut q1, mut n1) = f.perto(alvo)?;
+        let mut t = angulo(n, n1);
         if t > 0.25 && h > 1e-3 {
             h /= 2.;
             continue;
         }
         // projetado dentro da face, o desvio é só pela normal; se tem parte tangente, parou na borda
-        let r = sub(alvo, q1);
-        if norm(soma(r, n1, -dot(r, n1))) > 1e-4 + 1e-3 * h * t {
+        let desvio = tangente(sub(alvo, q1), n1);
+        if desvio > 1e-4 + 1e-3 * h * t {
             return Ok(None);
         }
-        let arco = norm(sub(q1, q)) * arco_por_corda(t);
+        let mut arco = norm(sub(q1, q)) * arco_por_corda(t);
+        // O kernel classifica o ponto pelos parâmetros da face, com 1e-7 rad no cilindro: a menos de 1e-7 × R de
+        // uma aresta (5e-5 mm com R = 500) ele devolve a aresta, seja a borda, seja a costura. Encolher o passo não
+        // sai dali. Num passo deste tamanho o alvo já está na face; só falta saber se ela continua até ele: sim
+        // quando a aresta ficou adiante, e, quando ficou para trás, se um ponto mais à frente ainda cai na face
+        if h <= PASSO_PLANO && desvio > 1e-9 {
+            let segue = arco > h || {
+                let a = soma(alvo, m, PASSO_PLANO);
+                let (b, nb) = f.perto(a)?;
+                tangente(sub(a, b), nb) < 0.5 * PASSO_PLANO
+            };
+            if segue {
+                (q1, n1, t, arco) = (alvo, n, 0., h);
+            }
+        }
         if arco < 1e-12 {
             return Ok(None);
         }
-        if arco > falta + GRUDA {
+        if arco > falta + 1e-9 {
             h *= falta / arco;
             continue;
         }

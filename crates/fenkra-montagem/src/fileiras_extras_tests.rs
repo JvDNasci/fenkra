@@ -291,3 +291,43 @@ fn divisao_com_estacoes_a_mao() {
     let r = estacoes::com_estacoes(100., true, 0., 0., 30., &[(10., 0, 0.)], &sem).unwrap();
     iguais(&s(&r.pontos), &[10., 35., 60., 85.], 1e-9);
 }
+
+/// O kernel devolve a aresta para todo ponto a menos de 1e-7 rad dela: 5e-5 mm no raio 500. O caminho chega
+/// onde a conta manda, na borda do painel e na costura do tubo, e continua acabando fora da face.
+#[test]
+fn caminho_termina_junto_da_borda_e_da_costura() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let face = |d: &Document| {
+        let forma = fenkra_solidos::final_shape(d).unwrap().face_copy([R, 0., H / 2.]).unwrap();
+        let sinal = forma.surface_near([R, 0., H / 2.]).unwrap().1[0].signum();
+        Face { forma, sinal }
+    };
+    let em = |ang: f64| [R * ang.cos(), R * ang.sin(), H / 2.];
+    let confere = |f: &Face, alvo: f64, perto: &[f64]| {
+        for (s, ini) in [(1., alvo - 0.02), (-1., alvo + 0.02)] {
+            for d in perto {
+                let Ok((q, n)) = f.perto(em(ini)) else { panic!() };
+                let m = [-s * ini.sin(), s * ini.cos(), 0.];
+                let fim = andar(f, q, n, m, 0.02 * R + d).unwrap().unwrap_or_else(|| panic!("saiu da face a {d:e} de {alvo}")).0;
+                assert!(norm(sub(fim, em(ini + s * (0.02 + d / R)))) < 2e-7, "{d:e}: {fim:?}");
+            }
+        }
+    };
+    // costura do cilindro, no eixo X, e a emenda do outro lado, onde não há aresta
+    let tubo = face(&tubo(R, PELE, H));
+    for alvo in [0., PI] {
+        confere(&tubo, alvo, &[-1e-3, -4e-5, -1e-6, 0., 1e-6, 4e-5, 1e-3]);
+    }
+    // painel: a borda fica em asen(0,4)
+    let p = face(&painel(R, PELE, H, MEIA));
+    let borda = (MEIA / R).asin();
+    let (q, n) = p.perto(em(borda - 0.02)).unwrap();
+    let m = [-(borda - 0.02).sin(), (borda - 0.02).cos(), 0.];
+    for d in [-1e-3, -6e-5, -4e-5, -1e-5, -1e-6] {
+        let fim = andar(&p, q, n, m, 0.02 * R + d).unwrap().expect("antes da borda").0;
+        assert!(norm(sub(fim, em(borda + d / R))) < 2e-7, "{d:e}: {fim:?}");
+    }
+    assert!(andar(&p, q, n, m, 0.02 * R + 0.01).unwrap().is_none(), "passou da borda");
+}
