@@ -47,6 +47,7 @@ pub mod perfis_catalogo_tubos;
 pub mod st_cantos;
 pub mod st_coletor;
 pub mod st_plano_corte;
+pub mod st_pares;
 pub mod st_desenho_membro;
 pub mod st_resumo_solda;
 pub mod st_limite;

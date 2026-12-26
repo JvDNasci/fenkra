@@ -129,3 +129,29 @@ pub fn desenhos_dos_membros(app: &mut App, ui: &mut egui::Ui) {
         Err(e) => app.toast(tr(&e).to_string(), true),
     }
 }
+
+type Conferencia = std::sync::Arc<(fenkra_core::Document, Result<Vec<fenkra_solidos::st_pares::Par>, String>)>;
+
+/// Interferência entre todos os pares de membros (B574): só calcula quando a pessoa pede.
+pub fn conferencia_de_pares(app: &App, ui: &mut egui::Ui) {
+    let id = egui::Id::new("st_conferencia_pares");
+    if ui.button(tr("Conferir interferência nos nós")).on_hover_text(tr("Mede, par a par, o volume que um membro invade do outro, inclusive entre os que não têm canto definido entre si.")).clicked() {
+        let r = fenkra_solidos::st_pares::conferir(&fenkra_solidos::structural_members(&app.open.doc));
+        ui.data_mut(|d| d.insert_temp(id, Conferencia::new((app.open.doc.clone(), r))));
+    }
+    // resultado de antes de uma mudança na peça não vale mais
+    let Some(c) = ui.data(|d| d.get_temp::<Conferencia>(id)).filter(|c| c.0 == app.open.doc) else { return };
+    match &c.1 {
+        Ok(p) if p.is_empty() => {
+            ui.label(tr("Nenhum membro invade outro."));
+        }
+        Ok(p) => {
+            for x in p {
+                ui.colored_label(theme::st_warn(), format!("{} ({}) × {} ({}): {:.0} mm³", x.nomes.0, x.a.1 + 1, x.nomes.1, x.b.1 + 1, x.volume));
+            }
+        }
+        Err(e) => {
+            ui.colored_label(theme::st_warn(), e);
+        }
+    }
+}

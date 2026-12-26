@@ -38,4 +38,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Do fundo da peça para cima. A ponte é quebrada ou cortada à mão depois.", "From the bottom of the part upwards. The tab is broken or cut by hand later."),
     ("A largura e a altura da ponte precisam ser maiores que zero.", "Tab width and height must be greater than zero."),
     ("As pontes ocupam o contorno inteiro: use menos pontes ou pontes mais curtas.", "The tabs cover the whole contour: use fewer or shorter tabs."),
+    ("Conferir interferência nos nós", "Check interference at nodes"),
+    ("Mede, par a par, o volume que um membro invade do outro, inclusive entre os que não têm canto definido entre si.", "Measures, pair by pair, the volume one member intrudes into another, including pairs with no corner rule between them."),
+    ("Nenhum membro invade outro.", "No member intrudes into another."),
 ];
