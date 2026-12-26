@@ -53,6 +53,7 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("fatiador", Maquina),
     ("calculix", Maquina),
     ("libredwg", Maquina),
+    ("blender", Maquina),
     ("theme", Interface),
     ("ui_scale", Interface),
     ("gradient", Interface),

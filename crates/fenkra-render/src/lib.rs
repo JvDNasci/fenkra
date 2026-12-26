@@ -8,6 +8,7 @@ pub mod bvh;
 pub mod filme;
 pub mod gif;
 pub mod imagem;
+pub mod linha;
 pub mod luz;
 pub mod saida;
 pub mod tracador;

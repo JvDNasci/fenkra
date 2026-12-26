@@ -179,3 +179,64 @@ fn gravacao_retoma_do_ultimo_quadro_e_o_gif_abre() {
     assert_eq!(Sequencia::abrir(&pasta, 3, "b").unwrap().proximo(), 0);
     let _ = std::fs::remove_dir_all(&pasta);
 }
+
+/// Casca de vidro: esfera de fora com raio 10 e a de dentro com raio 9 e normal para a cavidade.
+fn casca() -> Vec<Objeto> {
+    let fora = esfera(10.);
+    let d = esfera(9.);
+    let dentro = Malha::nova(d.pos.clone(), d.nrm.iter().map(|n| -*n).collect(), d.tris.clone());
+    vec![Objeto { malha: fora, posicao: Affine3A::IDENTITY, material: 0, chave: 1 }, Objeto { malha: dentro, posicao: Affine3A::IDENTITY, material: 0, chave: 1 }]
+}
+
+fn vidro(cor: Vec3) -> Material {
+    Material { cor, transparencia: 1., rugosidade: 0., ..Default::default() }
+}
+
+/// Forno branco com peça dentro do vidro: tudo devolve 1, então a esfera branca de dentro também. O que
+/// a casca reflete volta para a esfera (casca concêntrica: o raio refletido repete a mesma distância ao
+/// centro). Com só duas rebatidas, como no filme rápido, antes o interior saía preto; agora falta só a
+/// luz da terceira volta, (0,18)³ < 1%. Folga para a conta em linha reta da casca.
+#[test]
+fn interior_do_vidro_aparece() {
+    let mut c = cena(vidro(Vec3::ONE));
+    c.objetos = casca();
+    c.materiais.push(Material { cor: Vec3::ONE, especular: 0., ..Default::default() });
+    c.objetos.push(Objeto { malha: esfera(5.), posicao: Affine3A::IDENTITY, material: 1, chave: 2 });
+    c.ambiente = Arc::new(Ambiente::Liso(Vec3::ONE));
+    c.camera = Camera::olhando(Vec3::new(0., -100., 0.), Vec3::ZERO, Vec3::Z, 0.02);
+    let p = Preparada::nova(c);
+    for aj in [Ajustes { rebatidas: 2, rapido: true, ..Default::default() }, Ajustes { rebatidas: 12, ..Default::default() }] {
+        let mut ac = Acumulador::novo(9, 9);
+        ac.somar(&p, &aj, 800, 2, &|| false);
+        let v = ac.media(4, 4);
+        assert!((v - Vec3::ONE).abs().max_element() < 0.07, "{aj:?}: {v}");
+    }
+}
+
+/// Lâmpada 20 mm acima do ponto (fora do eixo, para não cair no polo da malha), através de uma casca de
+/// vidro, tudo na vertical: 400/20² = 1 sem vidro. Cada superfície reflete 4% e tinge com cor^(1/4); são duas: 0,96² × 0,0625^(1/2) = 0,2304.
+/// Um corpo opaco no caminho corta tudo.
+#[test]
+fn luz_atravessa_o_vidro_com_a_cor_dele() {
+    let mut c = Cena { objetos: casca(), materiais: vec![vidro(Vec3::splat(0.0625))], ..Default::default() };
+    c.luzes.push(Luz::Ponto { pos: Vec3::new(0.7, 0.4, 20.), intensidade: Vec3::splat(400.), raio: 0. });
+    let p = Vec3::new(0.7, 0.4, 0.);
+    let e = Preparada::nova(c.clone()).irradiancia(p, Vec3::Z, 4);
+    assert!((e - 0.2304).abs() < 0.003, "{e}");
+    c.materiais[0].transparencia = 0.;
+    assert_eq!(Preparada::nova(c).irradiancia(p, Vec3::Z, 4), 0.);
+}
+
+/// Com fundo em degradê, o vidro mostra o fundo da imagem: no centro da esfera maciça e neutra passam
+/// 0,96² = 92% dele, e não a luz de ambiente, que aqui é preta. Fundo 200/255: perto de 184.
+#[test]
+fn vidro_mostra_o_fundo_da_imagem() {
+    let mut c = cena(vidro(Vec3::ONE));
+    let f = 200. / 255.;
+    c.fundo = Fundo::Degrade([f; 3], [f; 3]);
+    c.camera = Camera::olhando(Vec3::new(0., -100., 0.), Vec3::ZERO, Vec3::Z, 0.02);
+    let rev = Revelacao { reducao_ruido: false, ..Default::default() };
+    let i = imagem(&Preparada::nova(c), &Ajustes::default(), &rev, 9, 9, 800, 2);
+    let v = i.rgba[(4 * 9 + 4) * 4] as i32;
+    assert!((v - 184).abs() <= 5, "{v}");
+}

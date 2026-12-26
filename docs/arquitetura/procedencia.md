@@ -397,3 +397,11 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 - Formato dos arquivos do CalculiX: manual público do programa, versão 2.7, em web.mit.edu (`*NODE OUTPUT`, `*NODE PRINT`, C3D20 e
   formato do `.frd`). A ordem dos nós do C3D20, a sintaxe de `*PLASTIC`, `*STATIC` e `*CLOAD` e a frase da soma de forças no `.dat`
   vieram de conhecimento geral e ainda não foram conferidas com o programa. Nenhum código do CalculiX foi copiado.
+
+## Cena em GLB, Blender e linha do tempo do filme (B140, B183, B586, 25/12)
+- glTF 2.0 e extensões KHR (`lights_punctual`, `materials_ior`, `_transmission`, `_clearcoat`, `_specular`,
+  `_emissive_strength`): nomes e unidades da especificação aberta do Khronos, de memória.
+- Radiance HDR (RGBE sem compressão): formato aberto, escrito a partir da descrição conhecida.
+- API Python do Blender (software livre): de memória, conferida rodando o script no Blender 4.4 sem janela. A
+  potência de cada tipo de luz foi medida ali, com uma placa branca, e não copiada de tabela.
+- Caminho da câmera: curva de Catmull-Rom, fórmula de livro-texto.
