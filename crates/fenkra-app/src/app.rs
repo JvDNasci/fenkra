@@ -7917,6 +7917,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if self.asm.as_ref().is_some_and(|a| crate::ergonomia_ui::na_montagem(self.settings.bench) && !a.live.offsets.is_empty()) {
                     style.efeitos.sombra = false;
                 }
+                // no esboço, a sombra no chão vira mancha atrás do desenho
+                if self.sketch.is_some() {
+                    style.efeitos.sombra = false;
+                }
                 corte3d_app::no_quadro(&mut self.corte3d, vp, rs, &mut style, &ctx, &self.open.doc, self.result.as_ref());
                 if let Some(sem_fundo) = self.copiar_vista.take() {
                     // o quadro copiado sai na qualidade de repouso; o da tela é refeito logo abaixo
@@ -9941,12 +9945,17 @@ impl eframe::App for App {
         if self.result.is_some() && !self.calculando() {
             if let Some(k) = self.demo_previa.take() {
                 let snapshot = self.open.doc.clone();
+                let abre_o_conjunto = matches!(k, crate::previa::DemoPrevia::Comando(FeatureKind::Molde(_)));
                 let id = match k {
                     crate::previa::DemoPrevia::Comando(k) => self.open.doc.add_feature(k),
                     crate::previa::DemoPrevia::Ref(k) => self.open.doc.add_geometry(k),
                     crate::previa::DemoPrevia::Plano => self.open.doc.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "30"),
                 };
                 self.start_session(id, true, Some(snapshot));
+                // as metades se afastam: enquadra de novo quando o cálculo delas chegar
+                if abre_o_conjunto {
+                    self.enquadrar_abertura.peca_aberta();
+                }
                 // desenvolvimento: `FENKRA_DEMO_CONCLUIR=1` conclui o comando logo depois de aberto
                 if std::env::var_os("FENKRA_DEMO_CONCLUIR").is_some() {
                     self.conclude_session();

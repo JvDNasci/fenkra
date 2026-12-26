@@ -453,6 +453,20 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             let alpha = alpha * opacidade(doc.transparencia(sf.id));
             let c = rgb(app.color);
             let m = r.exibicao.get(&sf.id).filter(|_| o.fantasma.is_none()).map_or(&sf.mesh, |m| &**m);
+            // destino de um Substituir que já valeu: a face nova fica em cima dele, e desenhar os dois
+            // dá listras de profundidade; do destino fica só o contorno
+            let virou_face = doc.features.iter().any(|f| {
+                !f.suppressed
+                    && matches!(&f.kind, fenkra_core::FeatureKind::DirectEdit(e) if e.op == fenkra_core::OpDireta::Substituir && e.alvo == Some(fenkra_core::SurfRef::Ref(sf.id)))
+                    && matches!(r.status.get(&f.id), Some(fenkra_solidos::Status::Ok | fenkra_solidos::Status::Warning(_)))
+            });
+            if virou_face {
+                for p in m.positions.chunks_exact(3) {
+                    grow(&mut bounds, Vec3::new(p[0], p[1], p[2]));
+                }
+                push_edges(&mut s.edges, m, o.tangent_edges, if selected { hilite() } else { edge_col });
+                continue;
+            }
             let base = s.mesh.len() as u32;
             for k in (0..m.positions.len()).step_by(3) {
                 let p = [m.positions[k], m.positions[k + 1], m.positions[k + 2]];
