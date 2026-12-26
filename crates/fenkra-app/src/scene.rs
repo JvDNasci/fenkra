@@ -183,6 +183,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                 (Some(c), Some(b)) if c.aparencias_de_face().next().is_some() => c.aparencias_das_faces(&(0..b.face_owner.len()).map(|f| b.face_key(f)).collect::<Vec<_>>()),
                 _ => vec![],
             };
+            // cópia de padrão ou espelho leva a cor do comando que ela copia
+            let das_copias = corpo.map(|b| fenkra_solidos::copias::aparencias(doc, &b.face_owner, &b.face_role)).unwrap_or_default();
             if let Some(i) = copias.get(&collector) {
                 if shows(!col.visible, env) {
                     // subconjunto de várias aparências: uma cópia por aparência
@@ -225,7 +227,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                     crate::previa::crescer_com_face(m, fi, &mut |p| grow(&mut bounds, p));
                     continue;
                 }
-                let app = das_faces.get(fi).copied().flatten().or_else(|| owner.and_then(|w| feat_app.get(&w).copied())).unwrap_or(base);
+                let app = das_faces.get(fi).copied().flatten().or_else(|| owner.and_then(|w| feat_app.get(&w).copied())).or_else(|| das_copias.get(fi).copied().flatten()).unwrap_or(base);
                 let (rough, metal, alpha) = app.finish.params();
                 // B506: a do comando vence a do corpo
                 let alpha = alpha * opacidade(owner.and_then(|w| doc.transparencia(w)).or_else(|| doc.transparencia(collector)));

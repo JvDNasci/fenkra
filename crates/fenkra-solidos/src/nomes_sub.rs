@@ -294,7 +294,7 @@ impl SubNomes {
 
     /// `true` se o dono é uma superfície de referência (as faces dela têm papel de superfície).
     pub fn e_superficie(&self, dono: Id) -> bool {
-        self.faces.iter().any(|f| f.dono == dono && f.papel >= PAPEL_SUPERFICIE)
+        self.faces.iter().any(|f| f.dono == dono && (PAPEL_SUPERFICIE..crate::copias::PAPEL_COPIA).contains(&f.papel))
     }
 }
 

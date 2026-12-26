@@ -206,10 +206,11 @@ pub fn modelo(app: &App, cfg: &ConfigRender) -> Modelo {
             Some(c) if c.aparencias_de_face().next().is_some() => c.aparencias_das_faces(&(0..b.face_owner.len()).map(|f| b.face_key(f)).collect::<Vec<_>>()),
             _ => vec![],
         };
+        let das_copias = fenkra_solidos::copias::aparencias(doc, &b.face_owner, &b.face_role);
         let mut grupos: Vec<(usize, Vec<(usize, usize)>)> = vec![];
         for f in 0..m.face_ranges.len() {
             let dono = b.face_owner.get(f).copied();
-            let ap = das_faces.get(f).copied().flatten().or_else(|| dono.and_then(|d| feat.get(&d).copied())).unwrap_or(base);
+            let ap = das_faces.get(f).copied().flatten().or_else(|| dono.and_then(|d| feat.get(&d).copied())).or_else(|| das_copias.get(f).copied().flatten()).unwrap_or(base);
             let material = j.material(cfg, ap, b.collector, opaco);
             let a = m.face_ranges[f] as usize;
             let z = m.face_ranges.get(f + 1).map_or(m.indices.len(), |x| *x as usize);

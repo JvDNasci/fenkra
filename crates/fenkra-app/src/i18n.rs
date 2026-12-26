@@ -158,6 +158,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_corte3d::TEXTOS,
             crate::textos_instrucoes::TEXTOS,
             crate::textos_o1_solidos::TEXTOS,
+            crate::textos_l3_filete::TEXTOS,
             crate::textos_acabamento::TEXTOS,
             crate::textos_ajustes::TEXTOS,
             crate::textos_desenho_vistas::TEXTOS,

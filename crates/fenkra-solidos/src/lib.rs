@@ -15,6 +15,7 @@ pub mod sentido_corte;
 pub mod regioes_esboco;
 pub mod texto_perfil;
 mod filete_manter;
+pub mod copias;
 pub mod verificar;
 pub mod forma_brep;
 pub mod forma_cache;
@@ -403,6 +404,10 @@ fn remap(owners: &[Id], out: &[i32], fid: Id) -> Vec<Id> {
 fn remap_roles(roles: &[i32], out: &[i32]) -> Vec<i32> {
     out.iter().map(|t| if *t >= 0 { roles.get(*t as usize).copied().unwrap_or(-1) } else { -1 }).collect()
 }
+
+/// Uma operação que o comando fez no corpo: a ferramenta, o que ela faz e o papel de cada face dela
+/// (vazio quando desconhecido).
+pub(crate) type Passo = (Shape, BoolOp, Vec<i32>);
 
 /// Dono e papel das faces do resultado de uma operação que propaga etiquetas.
 fn remap_body(s: Shape, owners: &[Id], roles: &[i32], out: &[i32], fid: Id) -> Body {
@@ -999,7 +1004,7 @@ struct Ctx<'a> {
     /// dobrado e o planificado
     sheet_maps: Vec<SheetMap>,
     /// todas as operações de cada comando, em ordem (o padrão repete soma e corte do estampo)
-    steps: HashMap<Id, Vec<(Shape, BoolOp)>>,
+    steps: HashMap<Id, Vec<Passo>>,
     /// a próxima aba sai com as pontas em meia-esquadria
     miter_next: bool,
     /// contorno de cada recorte de chapa nos dois estados (dobrado e planificado)
@@ -1167,7 +1172,7 @@ struct FeatEntry {
     conformacoes: Vec<(Id, chapa_hidro::Analise)>,
     relatorios_forma: Vec<(Id, forma_brep::RelatorioForma)>,
     formas_resolvidas: Vec<forma_vinculo::FormaResolvida>,
-    steps: Vec<(Shape, BoolOp)>,
+    steps: Vec<Passo>,
 }
 
 /// Cache entre cálculos, por dependência: editar um comando refaz só ele e quem lê o que ele
@@ -5307,7 +5312,7 @@ impl Ctx<'_> {
             _ => tool.clone(),
         };
         self.tools.insert(fid, (kept, op));
-        self.steps.entry(fid).or_default().push((tool.clone(), op));
+        self.steps.entry(fid).or_default().push((tool.clone(), op, tool_roles.clone().unwrap_or_default()));
         let next = match (self.body_owned(target), op) {
             (None, BoolOp::Add) => {
                 let n = tool.face_count() as usize;
@@ -5391,30 +5396,43 @@ impl Ctx<'_> {
     }
 
     /// Repete as ferramentas dos comandos `sources` (ou o corpo inteiro) pelas transformações.
-    fn replicate(&mut self, f: &Feature, sources: &[Id], xs: &[Xform]) -> Result<(), String> {
-        let k = |e: KernelError| e.0;
-        if sources.is_empty() {
-            let b = self.body(f.target).ok_or("não há corpo para repetir")?.clone();
-            let mut acc = Shape::empty();
-            for x in xs {
-                let c = b.transformed(*x).map_err(k)?;
+    /// `chaves` é a posição de cada transformação no padrão, que dá nome às faces copiadas.
+    fn replicate(&mut self, f: &Feature, sources: &[Id], xs: &[Xform], chaves: &[(u32, u32)]) -> Result<(), String> {
+        // cópias de uma forma, com o papel de cada face: `nome(cópia, face da forma)`
+        let copiar = |forma: &Shape, nome: &dyn Fn(Option<i32>, usize) -> i32| -> Result<(Shape, Vec<i32>), String> {
+            let etiquetas: Vec<i32> = (0..forma.face_count() as i32).collect();
+            let (mut acc, mut papeis) = (Shape::empty(), vec![]);
+            for (x, chave) in xs.iter().zip(chaves) {
+                let (c, de) = forma.transformed_tagged(*x, &etiquetas).map_err(|e| e.0)?;
+                let n = copias::numero(*chave);
+                papeis.extend(de.iter().map(|t| usize::try_from(*t).map_or(-1, |t| nome(n, t))));
                 acc = if acc.is_null() { c } else { acc.compound(&c) };
             }
-            return self.apply(f.target, acc, BoolOp::Add, f.id);
+            Ok((acc, papeis))
+        };
+        if sources.is_empty() {
+            let (b, donos, papeis) = self.body_owned(f.target).ok_or("não há corpo para repetir")?;
+            let (acc, novos) = copiar(b, &|n, t| match (donos.get(t), papeis.get(t)) {
+                (Some(d), Some(p)) => copias::papel(n, None, 0, *d, *p),
+                _ => -1,
+            })?;
+            return self.apply_roles(f.target, acc, BoolOp::Add, f.id, Some(novos));
         }
-        for src in sources {
+        for (fonte, src) in sources.iter().enumerate() {
             // todas as operações do comando, na ordem (estampo: soma e depois corte)
-            let ops: Vec<(Shape, BoolOp)> = match self.steps.get(src) {
+            let ops: Vec<Passo> = match self.steps.get(src) {
                 Some(v) if v.len() > 1 => v.clone(),
-                _ => vec![self.tools.get(src).cloned().ok_or_else(|| format!("'{}' não gera forma para repetir (ou vem depois)", self.doc.name_of(*src)))?],
-            };
-            for (tool, op) in ops {
-                let mut acc = Shape::empty();
-                for x in xs {
-                    let c = tool.transformed(*x).map_err(k)?;
-                    acc = if acc.is_null() { c } else { acc.compound(&c) };
+                passos => {
+                    let (forma, op) = self.tools.get(src).cloned().ok_or_else(|| format!("'{}' não gera forma para repetir (ou vem depois)", self.doc.name_of(*src)))?;
+                    let papeis = passos.and_then(|v| v.first()).map(|p| p.2.clone()).unwrap_or_default();
+                    vec![(forma, op, papeis)]
                 }
-                self.apply(f.target, acc, op, f.id)?;
+            };
+            for (etapa, (tool, op, papeis)) in ops.into_iter().enumerate() {
+                // lista de papéis que não bate com as faces é de outra forma: melhor sem nome
+                let papeis = if papeis.len() == tool.face_count() as usize { papeis } else { vec![] };
+                let (acc, novos) = copiar(&tool, &|n, t| papeis.get(t).map_or(-1, |p| copias::papel(n, Some(fonte), etapa, *src, *p)))?;
+                self.apply_roles(f.target, acc, op, f.id, Some(novos))?;
             }
         }
         Ok(())
@@ -6082,16 +6100,17 @@ impl Ctx<'_> {
                     return Ok(Some("padrão com uma só instância".into()));
                 }
                 // B91: instâncias puladas saem da lista; posição que não existe mais é avisada
+                let chaves: Vec<(u32, u32)> = keys.iter().copied().filter(|k| !pt.skip.contains(k)).collect();
                 let (xs, aviso) = padrao::sem_puladas(xs, &keys, &pt.skip);
                 if xs.is_empty() {
                     return Ok(Some("todas as instâncias do padrão estão puladas".into()));
                 }
-                self.replicate(f, &pt.sources, &xs)?;
+                self.replicate(f, &pt.sources, &xs, &chaves)?;
                 Ok(aviso)
             }
             FeatureKind::Mirror(m) => {
                 let pl = self.plane(&m.plane, 0)?;
-                self.replicate(f, &m.sources, &[Xform::Mirror(pl.origin, pl.normal)])?;
+                self.replicate(f, &m.sources, &[Xform::Mirror(pl.origin, pl.normal)], &[(0, 0)])?;
                 Ok(None)
             }
             FeatureKind::SmWall(w) => {
