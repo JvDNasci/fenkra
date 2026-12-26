@@ -8,6 +8,9 @@
 #include <BOPAlgo_ArgumentAnalyzer.hxx>
 #include <BOPAlgo_CheckResult.hxx>
 #include <BRepCheck_Result.hxx>
+#include <GC_MakeSegment.hxx>
+#include <TColStd_HArray1OfBoolean.hxx>
+#include <TColgp_Array1OfVec.hxx>
 #include <BRepCheck_ListOfStatus.hxx>
 #include <ShapeAnalysis_ShapeTolerance.hxx>
 #include <ShapeFix_Shell.hxx>
@@ -181,8 +184,9 @@ Handle(Geom_Curve) spline_da_cadeia(const std::vector<gp_Pnt>& p, int a, int b, 
 // B579: cada spline do caminho nasce com as pontas livres, e na emenda com o trecho vizinho sobrava um cotovelo (0,6° e
 // 1,7° na nervura de 2000 mm). A varredura vira a seção nele: de um lado abre um leque, do outro as duas metades da aba
 // se sobrepõem (0,02 mm a 2 mm da linha), e o corpo, aprovado face a face, saía inválido ao juntar as faces do
-// mesmo plano. Emenda com menos de 5° é lisa: a spline toma a tangente da reta ou do arco vizinho, ou a média de duas
-// splines. Acima disso é canto da peça e fica.
+// mesmo plano. Emenda com menos de 5° é lisa: a spline toma a tangente da reta ou do arco vizinho. Entre duas splines
+// vale a do trecho com o passo mais longo na emenda: girar a ponta de um passo L em θ embarriga a curva L·θ·4/27, que é
+// 0,4 mm num passo de 70 mm com 2,2° e 1 µm num de 0,3 mm. Acima de 5° é canto da peça e fica.
 void alisar_emendas(const std::vector<gp_Pnt>& p, std::vector<TrechoCadeia>& t, bool fechada) {
     const size_t n = t.size();
     auto ponta = [](const TrechoCadeia& x, bool fim) {
@@ -197,7 +201,8 @@ void alisar_emendas(const std::vector<gp_Pnt>& p, std::vector<TrechoCadeia>& t, 
         if (j == i || (j == 0 && !fechada) || (t[i].a < 0 && t[j].a < 0)) continue;
         const gp_Vec u = ponta(t[i], true), v = ponta(t[j], false);
         if (u.Magnitude() < 0.5 || v.Magnitude() < 0.5 || u.Angle(v) > 5.0 * M_PI / 180.0) continue;
-        fim[i] = ini[j] = t[i].a < 0 ? u : t[j].a < 0 ? v : (u + v).Normalized();
+        const bool do_primeiro = t[i].a < 0 || (t[j].a >= 0 && p[t[i].b - 1].Distance(p[t[i].b]) > p[t[j].a].Distance(p[t[j].a + 1]));
+        fim[i] = ini[j] = do_primeiro ? u : v;
     }
     for (size_t i = 0; i < n; ++i)
         if (t[i].a >= 0 && (ini[i].Magnitude() > 0.5 || fim[i].Magnitude() > 0.5)) t[i].c = spline_da_cadeia(p, t[i].a, t[i].b, ini[i], fim[i]);
