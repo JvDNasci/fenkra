@@ -129,6 +129,8 @@ mod asm_limites;
 mod asm_exibicao;
 mod st_ui;
 mod st_coletor_ui;
+mod st_plano_corte_ui;
+mod textos_oficina;
 mod textos_coletor;
 mod pmi_ui;
 mod pmi_smart;
