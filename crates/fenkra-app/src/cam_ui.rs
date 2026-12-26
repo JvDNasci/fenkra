@@ -777,6 +777,17 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
         TipoOp::Contorno { lado, aneis } => {
             m |= escolha(ui, "Lado da linha", lado, &[(Lado::Automatico, "Automático"), (Lado::Fora, "Por fora"), (Lado::Dentro, "Por dentro"), (Lado::Sobre, "Sobre a linha")], "Automático passa por fora do contorno de fora e por dentro dos recortes, para a peça sair na medida.");
             m |= escolha(ui, "Quais contornos", aneis, &[(Aneis::Todos, "Todos"), (Aneis::Externo, "Só o de fora"), (Aneis::Internos, "Só os recortes")], "Que linhas da face seguir. Exemplo: só o de fora, para soltar a peça do bloco.");
+            let mut pontes = o.pontes as f64;
+            if numero(ui, "Pontes de fixação", &mut pontes, 0.1, 0.0..=20.0, "", "Trechos que não são cortados até o fundo e seguram a peça na chapa. 0 = nenhuma; 4 costuma bastar.") {
+                o.pontes = pontes.round() as u32;
+                m = true;
+            }
+            if o.pontes > 0 {
+                m |= numero(ui, "Largura da ponte", &mut o.ponte_largura, 0.1, 0.2..=100., " mm", "Material que sobra em cada ponte, ao longo do contorno.");
+                if !feixe {
+                    m |= numero(ui, "Altura da ponte", &mut o.ponte_altura, 0.1, 0.1..=50., " mm", "Do fundo da peça para cima. A ponte é quebrada ou cortada à mão depois.");
+                }
+            }
         }
         TipoOp::Furacao { bicada, ponta_alem } => {
             let mut liga = bicada.is_some();

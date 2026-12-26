@@ -24,6 +24,9 @@ use fenkra_kernel::Shape;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+#[path = "dfm_chapa.rs"]
+mod chapa;
+
 pub type V3 = [f64; 3];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -57,6 +60,8 @@ impl Severidade {
 /// | chapa      | raio_dobra_espessura  | raio do filete convexo dividido pela espessura        |
 /// | chapa      | furo_espessura        | diâmetro do furo dividido pela espessura              |
 /// | chapa      | furo_borda_espessura  | parede entre furo e borda dividida pela espessura     |
+/// | chapa      | furo_dobra_espessura  | parede entre furo e começo da dobra pela espessura    |
+/// | chapa      | aba_espessura         | largura da aba depois da dobra pela espessura         |
 /// | parede     | espessura             | espessura local (bola máxima) de cada face, mm        |
 /// | saliencia  | angulo                | graus a partir da vertical da face sem apoio          |
 /// | canto      | raio_interno          | raio do canto côncavo (0 = aresta viva), mm           |
@@ -92,6 +97,8 @@ pub const MEDIDAS: &[(&str, &str)] = &[
     ("chapa", "raio_dobra_espessura"),
     ("chapa", "furo_espessura"),
     ("chapa", "furo_borda_espessura"),
+    ("chapa", "furo_dobra_espessura"),
+    ("chapa", "aba_espessura"),
     ("parede", "espessura"),
     ("saliencia", "angulo"),
     ("canto", "raio_interno"),
@@ -420,6 +427,28 @@ pub fn varrer(s: &Shape, perfil: &Perfil) -> Result<Relatorio, String> {
                 Tipo::Chanfro => {}
             }
         }
+        if let Some(t) = t_chapa {
+            let dobras = chapa::faces_de_dobra(&rc.encontradas);
+            for r in ativas("chapa", "furo_dobra_espessura") {
+                for e in rc.encontradas.iter().filter(|e| matches!(e.tipo, Tipo::FuroPassante | Tipo::FuroCego)) {
+                    if let Some((w, ponto)) = chapa::furo_ate_a_dobra(&m, &dobras, e) {
+                        if let Some(l) = r.viola(w / t) {
+                            push(&mut rel, r, w / t, l, ponto, e.faces.clone());
+                        }
+                    }
+                }
+            }
+            let rs_aba = ativas("chapa", "aba_espessura");
+            if !rs_aba.is_empty() {
+                for (w, ponto, face) in chapa::abas(s, &m, &rc.encontradas) {
+                    for r in &rs_aba {
+                        if let Some(l) = r.viola(w / t) {
+                            push(&mut rel, r, w / t, l, ponto, vec![face]);
+                        }
+                    }
+                }
+            }
+        }
     }
     if let Some(t) = t_chapa {
         for r in ativas("chapa", "espessura") {
@@ -554,6 +583,39 @@ mod tests {
         assert_eq!(v.len(), 4);
         assert_eq!(v.iter().find(|q| q.nome == nome).unwrap().regra(&id).unwrap().min, Some(123.));
         assert_eq!(erros.len(), 1);
+    }
+
+    /// Chapa em L de 2 mm, raio interno 2: a aba tem 5 mm além da dobra (2,5 espessuras) e o furo
+    /// de 4 mm no lado comprido fica a 1 mm do começo da dobra (0,5 espessura).
+    #[test]
+    fn aba_curta_e_furo_perto_da_dobra() {
+        use fenkra_kernel::{Bool, Frame, Seg2};
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let k = std::f64::consts::FRAC_1_SQRT_2;
+        let perfil_l = vec![
+            Seg2::Line([4., 0.], [40., 0.]),
+            Seg2::Line([40., 0.], [40., 2.]),
+            Seg2::Line([40., 2.], [4., 2.]),
+            Seg2::Arc([4., 2.], [4. - 2. * k, 4. - 2. * k], [2., 4.]),
+            Seg2::Line([2., 4.], [2., 9.]),
+            Seg2::Line([2., 9.], [0., 9.]),
+            Seg2::Line([0., 9.], [0., 4.]),
+            Seg2::Arc([0., 4.], [4. - 4. * k, 4. - 4. * k], [4., 0.]),
+        ];
+        let xy = Frame { origin: [0.; 3], x: [1., 0., 0.], normal: [0., 0., 1.] };
+        let chapa = Shape::face(&xy, &[perfil_l]).and_then(|f| f.extrude([0., 0., 1.], 50., 0.)).unwrap();
+        // plano XZ em y = -1: o y local do quadro aponta para -Z
+        let xz = Frame { origin: [0., -1., 0.], x: [1., 0., 0.], normal: [0., 1., 0.] };
+        let broca = Shape::face(&xz, &[vec![Seg2::Circle([7., -25.], 2.)]]).and_then(|f| f.extrude([0., 1., 0.], 4., 0.)).unwrap();
+        let furada = chapa.boolean(&broca, Bool::Cut).unwrap();
+        let perfil = perfis_padrao().into_iter().find(|p| p.processo == "chapa").unwrap();
+        let rel = varrer(&furada, &perfil).unwrap();
+        let de = |id: &str| rel.violacoes.iter().filter(|v| v.regra == id).map(|v| v.valor).collect::<Vec<_>>();
+        let (furo, aba) = (de("chapa.furo.dobra"), de("chapa.aba.curta"));
+        assert!(furo.len() == 1 && (furo[0] - 0.5).abs() < 0.1, "{furo:?}");
+        assert!(!aba.is_empty() && aba.iter().all(|v| (v - 2.5).abs() < 0.1), "{aba:?}");
     }
 
     #[test]

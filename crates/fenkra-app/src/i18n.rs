@@ -73,6 +73,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_st_limite::TEXTOS,
             crate::textos_st_corte::TEXTOS,
             crate::textos_coletor::TEXTOS,
+            crate::textos_oficina::TEXTOS,
             crate::textos_solda::TEXTOS,
             crate::textos_chapa::TEXTOS,
             crate::textos_chapa_fab::TEXTOS,

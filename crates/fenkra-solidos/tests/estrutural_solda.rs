@@ -366,3 +366,30 @@ fn perna_maior_que_o_raio_do_tubo_diz_o_que_cabe() {
     let status = format!("{:?}", recompute(&d).status[&id]);
     assert!(status.contains("menor que o raio"), "{status}");
 }
+
+/// Em todo o contorno: uma face de cada peça dá o laço externo de 160 mm (o de dentro não se solda);
+/// nos dois lados, são as duas faces opostas do tubo, 40 mm cada.
+#[test]
+fn um_clique_por_peca_da_o_contorno_e_os_dois_lados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    for (contorno, comprimento, caminhos) in [(true, 160., None), (false, 80., Some(2))] {
+        let (mut d, _) = montagem();
+        let mut w = StructWeld::novo("5");
+        w.adicionar([20., 0., 250.], None);
+        w.picking_b = true;
+        w.adicionar([22., 0., 500.], None);
+        w.all_around = contorno;
+        w.both_sides = !contorno;
+        let id = d.add_feature(FeatureKind::StructWeld(w));
+        let r = recompute(&d);
+        assert_eq!(r.status[&id], Status::Ok, "{:?}", r.status[&id]);
+        let c = weld_beads(&d);
+        assert!(perto(c[0].comprimento_total(), comprimento, 0.05), "{contorno}: {}", c[0].comprimento_total());
+        assert_eq!((c[0].contorno, c[0].dois_lados), (contorno, !contorno));
+        if let Some(n) = caminhos {
+            assert_eq!(c[0].caminhos.len(), n);
+        }
+    }
+}

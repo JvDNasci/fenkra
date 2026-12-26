@@ -162,7 +162,7 @@ impl Ctx<'_> {
             None => None,
         };
         let passo = seg + vao;
-        let mut calc = CordaoCalculado { feature: f.id, modo: w.mode, formato: w.shape, padrao: w.pattern, alternado: w.staggered, perna, comprimento_trecho: seg, vao, caminhos: vec![], volume: 0., folga: contatos.iter().fold(0., |a, c| a.max(c.vao)) };
+        let mut calc = CordaoCalculado { feature: f.id, modo: w.mode, formato: w.shape, padrao: w.pattern, alternado: w.staggered, perna, comprimento_trecho: seg, vao, caminhos: vec![], volume: 0., folga: contatos.iter().fold(0., |a, c| a.max(c.vao)), dois_lados: false, contorno: false };
         let mut solidos = Shape::empty();
         let (mut n_item, mut lado) = (0usize, 0usize);
         for c in contatos {
@@ -184,7 +184,7 @@ impl Ctx<'_> {
                         BeadPattern::Continuo => vec![(0., total)],
                         _ => intervalos(total, seg, passo, desloc),
                     };
-                    let mut caminho = CaminhoCordao { pts: p.clone(), comprimento: total, fechado: false, trechos: vec![], pernas: vec![(ua, ub)] };
+                    let mut caminho = CaminhoCordao { pts: p.clone(), comprimento: total, fechado: false, trechos: vec![], pernas: vec![(ua, ub)], perna };
                     for (s0, s1) in ivs {
                         let (a, b) = (geo3d::add(p[0], geo3d::mul(e, s0)), geo3d::add(p[0], geo3d::mul(e, s1)));
                         caminho.trechos.push(TrechoCordao { pts: vec![a, b], comprimento: s1 - s0 });
