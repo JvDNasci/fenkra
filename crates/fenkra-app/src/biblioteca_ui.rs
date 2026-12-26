@@ -370,6 +370,11 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
 }
 
 fn conteudo(ui: &mut egui::Ui, est: &mut Estado) {
+    // Fora da raiz: posta nela, a altura livre puxava a busca para cima do Concluir.
+    ui.vertical(|ui| conteudo_livre(ui, est));
+}
+
+fn conteudo_livre(ui: &mut egui::Ui, est: &mut Estado) {
     // O painel (`paineis::mostrar`) limita a altura do corpo à altura útil da janela. Passado esse teto,
     // o egui não tem mais onde pôr as linhas de `horizontal`/`horizontal_wrapped`: elas colapsam em cima
     // umas das outras (Fontes, licença e os botões de inserir ficavam encavalados ao rolar). Aqui toda

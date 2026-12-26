@@ -1556,7 +1556,7 @@ pub fn cut_overlay(app: &crate::app::App, ui: &mut egui::Ui, rect: egui::Rect, c
                 painter.add(egui::Shape::line(pts.clone(), egui::Stroke::new(2., col)));
             }
             if let Some(p) = pts.first() {
-                painter.text(*p + egui::vec2(6., -6.), egui::Align2::LEFT_BOTTOM, label, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), col);
+                crate::corte3d_ui::etiqueta_livre(&painter, *p + egui::vec2(6., -22.), label, None);
             }
         }
     };

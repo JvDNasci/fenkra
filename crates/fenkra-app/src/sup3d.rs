@@ -747,7 +747,7 @@ fn etiqueta(p: &egui::Painter, ui: &egui::Ui, ponta: Pos2, d: Vec2, texto: &str,
     let g = p.layout_no_wrap(texto.to_string(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), cor);
     let tam = g.size() + egui::vec2(8., 4.);
     let centro = ponta + d * 14. + egui::vec2(d.x.signum() * tam.x / 2., d.y * tam.y / 2.);
-    let caixa = Rect::from_center_size(centro, tam);
+    let caixa = crate::chapa_manip_ui::reserva_rotulo_em(p.ctx(), Rect::from_center_size(centro, tam), p.clip_rect());
     p.rect_filled(caixa, 3., ui.visuals().extreme_bg_color.gamma_multiply(0.9));
     p.galley(caixa.min + egui::vec2(4., 2.), g, cor);
 }

@@ -598,7 +598,6 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
     }
     let painter = ui.painter_at(rect);
     let proj = |q: [f64; 3]| cam.project(rect, v3(q));
-    let mut ocupados: Vec<egui::Rect> = vec![];
     // B636: com a envoltória em dia, o 3D mostra o resultado dela
     if crate::st_envoltoria_ui::overlay(&painter, &proj, &e.env, ui.visuals()) {
         return;
@@ -619,7 +618,7 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
             }
             if let (Some(u), Some(c)) = (s.aproveitamento, proj(s.pior_ponto)) {
                 let t = format!("{:.0} %", (100. * u).ceil());
-                crate::corte3d_ui::etiqueta_livre(&painter, c + egui::vec2(8., 8.), &t, Some(cor_da_solda(s)), &mut ocupados);
+                crate::corte3d_ui::etiqueta_livre(&painter, c + egui::vec2(8., 8.), &t, Some(cor_da_solda(s)));
             }
         }
     }
@@ -692,7 +691,7 @@ pub fn overlay(ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera) {
                 Diagrama::Momento => format!("{} N·m", crate::simulacao_ui::n3(melhor / 1000.)),
                 Diagrama::Deformada => format!("{} mm", crate::simulacao_ui::n3(melhor)),
             };
-            crate::corte3d_ui::etiqueta_livre(&painter, s + egui::vec2(6., -22.), &txt, None, &mut ocupados);
+            crate::corte3d_ui::etiqueta_livre(&painter, s + egui::vec2(6., -22.), &txt, None);
         }
     }
     // ponta articulada: bolinha vazada perto da ponta da barra

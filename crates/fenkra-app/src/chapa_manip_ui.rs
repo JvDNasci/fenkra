@@ -176,15 +176,20 @@ fn alca(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id, nth:
 /// guarda só os rótulos desta passada de desenho (recomeça quando o número da passada muda). Também
 /// é usada pelo rótulo das setas lineares (`handles.rs`), que desenha depois das alças da chapa.
 pub fn reserva_rotulo(ui: &egui::Ui, lr: Rect, viewport: Rect) -> Rect {
+    reserva_rotulo_em(ui.ctx(), lr, viewport)
+}
+
+/// `reserva_rotulo` para quem só tem o pintor (`pintor.ctx()`, `pintor.clip_rect()`).
+pub fn reserva_rotulo_em(ctx: &egui::Context, lr: Rect, viewport: Rect) -> Rect {
     let chave = egui::Id::new("chapa_rotulos");
-    let passada = ui.ctx().cumulative_pass_nr();
-    let (nr, mut usados): (u64, Vec<Rect>) = ui.ctx().data(|d| d.get_temp(chave)).unwrap_or_default();
+    let passada = ctx.cumulative_pass_nr();
+    let (nr, mut usados): (u64, Vec<Rect>) = ctx.data(|d| d.get_temp(chave)).unwrap_or_default();
     if nr != passada {
         usados.clear();
     }
     let livre = afasta_rotulo(lr, &usados, viewport);
     usados.push(livre);
-    ui.ctx().data_mut(|d| d.insert_temp(chave, (passada, usados)));
+    ctx.data_mut(|d| d.insert_temp(chave, (passada, usados)));
     livre
 }
 

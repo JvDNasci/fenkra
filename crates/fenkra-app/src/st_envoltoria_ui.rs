@@ -401,7 +401,8 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
         _ => 2,
     };
     ordem.sort_by(|a, b| peso(a).cmp(&peso(b)).then(b.pior.total_cmp(&a.pior)));
-    egui::ScrollArea::both().id_salt("env_barras_rol").max_height(320.).show(ui, |ui| {
+    // só na vertical: a combinação quebra em linhas; a barra deitada ficava por cima dos campos de cima
+    egui::ScrollArea::vertical().id_salt("env_barras_rol").max_height(320.).show(ui, |ui| {
         egui::Grid::new("env_barras").num_columns(4).striped(true).show(ui, |ui| {
             for h in ["Barra", "Aproveitamento", "Situação", "Combinação que manda"] {
                 ui.label(RichText::new(tr(h)).strong());
@@ -422,7 +423,7 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
                     None => t.weak(),
                 })
                 .on_hover_text(dica.as_str());
-                ui.label(RichText::new(mensagem(&l.combinacao)).small());
+                ui.add(egui::Label::new(RichText::new(mensagem(&l.combinacao)).small()).wrap());
                 ui.end_row();
             }
         });

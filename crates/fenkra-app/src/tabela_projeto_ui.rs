@@ -100,7 +100,8 @@ pub fn tabela_projeto(ui: &mut egui::Ui, doc: &mut Document) {
     // nova configuração
     let chave = egui::Id::new("config_nova_nome");
     let mut nome: String = ui.ctx().data(|d| d.get_temp(chave)).unwrap_or_default();
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         ui.add(egui::TextEdit::singleline(&mut nome).hint_text(tr("nome da nova configuração")).desired_width(150.));
         let livre = !nome.trim().is_empty() && doc.tabela.linha(nome.trim()).is_none();
         if ui.add_enabled(livre, egui::Button::new(tr("➕ Configuração"))).on_hover_text(tr("Cria a linha com os valores atuais da peça para você mudar só o que varia.")).clicked() && doc.nova_configuracao(nome.trim()) {

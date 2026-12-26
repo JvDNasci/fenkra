@@ -4275,7 +4275,9 @@ pub fn fasteners_overlay(app: &App, ui: &mut egui::Ui, rect: egui::Rect, cam: &c
         let font = egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.));
         let galeria = painter.layout_no_wrap(texto, font, cor);
         let canto = c + egui::vec2(r + 6., -galeria.size().y / 2.);
-        painter.rect_filled(egui::Rect::from_min_size(canto, galeria.size()).expand(2.), 3., Color32::from_black_alpha(150));
+        let caixa = crate::chapa_manip_ui::reserva_rotulo_em(ui.ctx(), egui::Rect::from_min_size(canto, galeria.size()).expand(2.), rect);
+        let canto = caixa.min + egui::vec2(2., 2.);
+        painter.rect_filled(caixa, 3., Color32::from_black_alpha(150));
         painter.galley(canto, galeria, cor);
     }
 }

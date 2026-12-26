@@ -65,8 +65,9 @@ pub fn desenhar(p: &egui::Painter, cabeca: Pos2, ponta: Pos2, atual: f64, serie:
     }
     let meio = a + (b - a) * 0.5;
     let galeria = p.layout_no_wrap(texto, FontId::proportional(12.), cor);
-    let canto = meio + afasta * 6.;
-    p.rect_filled(egui::Rect::from_min_size(canto, galeria.size()).expand(2.), 3., fundo);
+    let caixa = crate::chapa_manip_ui::reserva_rotulo_em(p.ctx(), egui::Rect::from_min_size(meio + afasta * 6., galeria.size()).expand(2.), p.clip_rect());
+    let canto = caixa.min + Vec2::splat(2.);
+    p.rect_filled(caixa, 3., fundo);
     p.galley(canto, galeria, cor);
 }
 

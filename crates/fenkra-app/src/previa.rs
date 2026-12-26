@@ -479,7 +479,7 @@ pub fn aviso(status: Option<&Status>, calculando: bool) -> Option<Aviso> {
 fn rotulo(ui: &egui::Ui, rect: egui::Rect, at: egui::Pos2, texto: String, cor: egui::Color32) {
     let painter = ui.painter_at(rect);
     let g = painter.layout_no_wrap(texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), cor);
-    let caixa = egui::Rect::from_min_size(at + egui::vec2(10., -10.), g.size() + egui::vec2(8., 4.));
+    let caixa = crate::chapa_manip_ui::reserva_rotulo_em(ui.ctx(), egui::Rect::from_min_size(at + egui::vec2(10., -10.), g.size() + egui::vec2(8., 4.)), rect);
     painter.rect_filled(caixa, 3., ui.visuals().extreme_bg_color.gamma_multiply(0.9));
     painter.galley(caixa.min + egui::vec2(4., 2.), g, cor);
 }

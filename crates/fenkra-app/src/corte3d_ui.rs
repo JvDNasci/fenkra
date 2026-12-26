@@ -57,21 +57,14 @@ pub fn etiqueta(pintor: &egui::Painter, em: Pos2, texto: &str) {
     pintor.galley(area.min + egui::vec2(8., 4.), g, v.text_color());
 }
 
-/// Etiqueta que desce até não cobrir as que já estão em `ocupados`. `cor` troca a do texto (aprovado,
+/// Etiqueta que desce até não cobrir as outras desta passada. `cor` troca a do texto (aprovado,
 /// reprovado); sem ela, vale a do tema.
-pub fn etiqueta_livre(pintor: &egui::Painter, em: Pos2, texto: &str, cor: Option<egui::Color32>, ocupados: &mut Vec<egui::Rect>) {
+pub fn etiqueta_livre(pintor: &egui::Painter, em: Pos2, texto: &str, cor: Option<egui::Color32>) {
     let v = pintor.ctx().global_style().visuals.clone();
     let cor = cor.unwrap_or(v.text_color());
     let g = pintor.layout_no_wrap(texto.to_string(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), cor);
     let tam = g.size() + egui::vec2(10., 4.);
-    let mut area = egui::Rect::from_min_size(em, tam);
-    for _ in 0..12 {
-        match ocupados.iter().find(|o| o.intersects(area)) {
-            Some(o) => area = egui::Rect::from_min_size(egui::pos2(em.x, o.bottom() + 2.), tam),
-            None => break,
-        }
-    }
-    ocupados.push(area);
+    let area = crate::chapa_manip_ui::reserva_rotulo_em(pintor.ctx(), egui::Rect::from_min_size(em, tam), pintor.clip_rect());
     pintor.rect(area, 4., v.extreme_bg_color.gamma_multiply(0.92), egui::Stroke::new(1., v.widgets.noninteractive.bg_stroke.color), egui::StrokeKind::Outside);
     pintor.galley(area.min + egui::vec2(5., 2.), g, cor);
 }

@@ -15,12 +15,31 @@ const VISIVEL: f32 = 0.9;
 pub enum Defeito {
     Sobre(String, String, Rect),
     Cortado(String, Rect),
+    /// palavra quebrada no meio: o campo ficou estreito demais para o texto
+    Espremido(String, Rect),
+}
+
+struct Texto {
+    texto: String,
+    /// caixa de cada linha: a de um parágrafo inteiro acusaria o que só está ao lado da linha curta
+    linhas: Vec<Rect>,
+    caixa: Rect,
+    clip: Rect,
+    quebrado: bool,
+}
+
+/// Alguma linha termina no meio de uma palavra?
+fn quebra_palavra(g: &egui::Galley) -> bool {
+    let linhas: Vec<(String, bool)> = g.rows.iter().map(|r| (r.row.text(), r.ends_with_newline)).collect();
+    linhas.windows(2).any(|w| {
+        !w[0].1 && w[0].0.chars().last().is_some_and(char::is_alphabetic) && w[1].0.chars().next().is_some_and(char::is_alphabetic)
+    })
 }
 
 static ULTIMO: Mutex<Vec<Defeito>> = Mutex::new(Vec::new());
 
-/// Textos visíveis: conteúdo, caixa da tinta e recorte.
-fn textos(ctx: &egui::Context) -> Vec<Vec<(String, Rect, Rect)>> {
+/// Textos visíveis de cada camada.
+fn textos(ctx: &egui::Context) -> Vec<Vec<Texto>> {
     let camadas: Vec<egui::LayerId> = ctx.memory(|m| m.layer_ids().collect());
     ctx.graphics(|g| {
         camadas
@@ -31,11 +50,18 @@ fn textos(ctx: &egui::Context) -> Vec<Vec<(String, Rect, Rect)>> {
                     .all_entries()
                     .filter_map(|s| match &s.shape {
                         Shape::Text(t) if !t.galley.text().trim().is_empty() && t.opacity_factor > 0.05 => {
-                            Some((t.galley.text().to_string(), t.galley.mesh_bounds.translate(t.pos.to_vec2()), s.clip_rect))
+                            let d = t.pos.to_vec2();
+                            Some(Texto {
+                                texto: t.galley.text().to_string(),
+                                linhas: t.galley.rows.iter().map(|r| r.row.visuals.mesh_bounds.translate(d + r.pos.to_vec2())).filter(|r| r.is_positive()).collect(),
+                                caixa: t.galley.mesh_bounds.translate(d),
+                                clip: s.clip_rect,
+                                quebrado: quebra_palavra(&t.galley),
+                            })
                         }
                         _ => None,
                     })
-                    .filter(|(_, r, clip)| r.is_positive() && clip.intersect(*r).is_positive())
+                    .filter(|t| t.caixa.is_positive() && t.clip.intersect(t.caixa).is_positive())
                     .collect()
             })
             .collect()
@@ -45,19 +71,26 @@ fn textos(ctx: &egui::Context) -> Vec<Vec<(String, Rect, Rect)>> {
 pub fn medir(ctx: &egui::Context) -> Vec<Defeito> {
     let mut achados = vec![];
     for camada in textos(ctx) {
-        for (i, (a, ra, ca)) in camada.iter().enumerate() {
-            let va = ra.intersect(*ca);
+        for (i, a) in camada.iter().enumerate() {
+            let (ra, va) = (a.caixa, a.caixa.intersect(a.clip));
+            if a.quebrado {
+                achados.push(Defeito::Espremido(a.texto.clone(), ra));
+            }
             // cortado de lado, e não só rolado para fora em cima ou embaixo
             if va.width() < VISIVEL * ra.width() && va.height() > 0.6 * ra.height() {
-                achados.push(Defeito::Cortado(a.clone(), *ra));
+                achados.push(Defeito::Cortado(a.texto.clone(), ra));
             }
-            for (b, rb, cb) in &camada[i + 1..] {
-                let comum = va.intersect(rb.intersect(*cb));
-                let menor = ra.area().min(rb.area());
+            for b in &camada[i + 1..] {
                 // o mesmo texto no mesmo lugar é reforço (contorno, negrito), não defeito
-                let igual = a == b && ra.min.distance(rb.min) < 2.;
-                if comum.is_positive() && !igual && comum.area() > COBERTO * menor {
-                    achados.push(Defeito::Sobre(a.clone(), b.clone(), comum));
+                if !va.intersects(b.caixa) || (a.texto == b.texto && ra.min.distance(b.caixa.min) < 2.) {
+                    continue;
+                }
+                let par = a.linhas.iter().flat_map(|x| b.linhas.iter().map(move |y| (x, y))).find_map(|(x, y)| {
+                    let comum = x.intersect(a.clip).intersect(y.intersect(b.clip));
+                    (comum.is_positive() && comum.area() > COBERTO * x.area().min(y.area())).then_some(comum)
+                });
+                if let Some(comum) = par {
+                    achados.push(Defeito::Sobre(a.texto.clone(), b.texto.clone(), comum));
                 }
             }
         }
@@ -89,6 +122,7 @@ pub fn gravar(foto: &str) {
         .iter()
         .map(|d| match d {
             Defeito::Sobre(a, b, r) => serde_json::json!({ "tipo": "sobre", "a": a, "b": b, "caixa": caixa(r) }),
+            Defeito::Espremido(a, r) => serde_json::json!({ "tipo": "espremido", "a": a, "caixa": caixa(r) }),
             Defeito::Cortado(a, r) => serde_json::json!({ "tipo": "cortado", "a": a, "caixa": caixa(r) }),
         })
         .collect();
@@ -121,15 +155,21 @@ mod testes {
         assert!(matches!(rodar(move |p| { t(p, 20., 20., "-3000 N"); t(p, 24., 22., "193 %"); }).as_slice(), [Defeito::Sobre(..)]));
         assert_eq!(rodar(move |p| { t(p, 20., 20., "-3000 N"); t(p, 20., 60., "193 %"); }), vec![], "linhas separadas");
         assert!(matches!(rodar(move |p| t(&p.with_clip_rect(Rect::from_min_size(pos2(0., 0.), vec2(50., 300.))), 20., 20., "texto comprido")).as_slice(), [Defeito::Cortado(..)]));
+        // parágrafo que quebra entre palavras é normal; letra por letra não
+        let em = |largura: f32| rodar(move |p| {
+            let g = p.layout("G2 curvatura".into(), FontId::proportional(14.), crate::theme::cor_de([0, 0, 0]), largura);
+            p.galley(pos2(20., 20.), g, crate::theme::cor_de([0, 0, 0]));
+        });
+        assert_eq!(em(70.), vec![]);
+        assert!(matches!(em(12.).as_slice(), [Defeito::Espremido(..)]));
     }
 
     /// Rótulos do 3D que caem no mesmo ponto descem até caber, em vez de se cobrirem.
     #[test]
     fn etiquetas_no_mesmo_ponto_nao_se_cobrem() {
         let v = rodar(|p| {
-            let mut ocupados = vec![];
             for s in ["-3000 N", "193 %", "49 %"] {
-                crate::corte3d_ui::etiqueta_livre(p, pos2(50., 50.), s, None, &mut ocupados);
+                crate::corte3d_ui::etiqueta_livre(p, pos2(50., 50.), s, None);
             }
         });
         assert_eq!(v, vec![]);

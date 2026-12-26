@@ -741,8 +741,10 @@ fn candidates(doc: &Document, class: RefClass, me: Id) -> Vec<(Id, String)> {
 
 fn row(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui)) {
     let label = tr(label);
-    ui.horizontal(|ui| {
+    // painel estreito: a opção que não cabe desce inteira, em vez de quebrar letra por letra
+    ui.horizontal_wrapped(|ui| {
         ui.add_sized([96., 18.], egui::Label::new(label).truncate());
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         add(ui);
     });
 }

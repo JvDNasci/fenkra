@@ -1485,14 +1485,19 @@ fn params_table(ui: &mut egui::Ui, doc: &mut Document, vars: &Vars, _sink: &mut 
     let det: Option<Id> = ui.ctx().data(|d| d.get_temp(det_key));
     let mut det_novo = det;
     let avisos = doc.avisos_param();
-    egui::Grid::new("params").striped(true).num_columns(7).show(ui, |ui| {
+    // coluna estreita: cada parâmetro em duas linhas, sem espremer nem cortar
+    let estreito = ui.available_width() < 400.;
+    egui::Grid::new(("params", estreito)).striped(!estreito).num_columns(if estreito { 3 } else { 7 }).show(ui, |ui| {
+        ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
         ui.label(RichText::new(tr("Nome")).strong());
         ui.label(RichText::new(tr("Expressão")).strong());
         ui.label(RichText::new(tr("Unid.")).strong());
-        ui.label(RichText::new(tr("Valor")).strong());
-        ui.label(RichText::new(tr("📤")).strong()).on_hover_text(tr("publicado: outras peças podem usar por link"));
-        ui.label(tr(""));
-        ui.label(tr(""));
+        if !estreito {
+            ui.label(RichText::new(tr("Valor")).strong());
+            ui.label(RichText::new(tr("📤")).strong()).on_hover_text(tr("publicado: outras peças podem usar por link"));
+            ui.label(tr(""));
+            ui.label(tr(""));
+        }
         ui.end_row();
         for p in &mut doc.params {
             let mut n = p.name.clone();
@@ -1510,6 +1515,9 @@ fn params_table(ui: &mut egui::Ui, doc: &mut Document, vars: &Vars, _sink: &mut 
                 ui.selectable_value(&mut p.unit, Unit::Angulo, tr("°"));
                 ui.selectable_value(&mut p.unit, Unit::Numero, tr("—"));
             });
+            if estreito {
+                ui.end_row();
+            }
             ui.horizontal(|ui| {
                 match crate::param_ui::valor_texto(p, vars) {
                     Some(v) => ui.label(v),
@@ -1519,12 +1527,19 @@ fn params_table(ui: &mut egui::Ui, doc: &mut Document, vars: &Vars, _sink: &mut 
                     ui.label(RichText::new("⚠").color(crate::theme::st_warn())).on_hover_text(m);
                 }
             });
-            ui.checkbox(&mut p.published, tr(""));
+            let mut resto = |ui: &mut egui::Ui| {
+            ui.checkbox(&mut p.published, if estreito { "📤" } else { "" }).on_hover_text(tr("publicado: outras peças podem usar por link"));
             if ui.selectable_label(det == Some(p.id), "⚙").on_hover_text(tr("Detalhes do parâmetro: tipo, unidade, limites, checagem e opções")).clicked() {
                 det_novo = if det == Some(p.id) { None } else { Some(p.id) };
             }
             if ui.small_button(tr("✖")).clicked() {
                 remove = Some(p.id);
+            }
+            };
+            if estreito {
+                ui.horizontal(|ui| resto(ui));
+            } else {
+                resto(ui);
             }
             ui.end_row();
         }
