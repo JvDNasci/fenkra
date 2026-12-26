@@ -15,8 +15,13 @@
 //! - **Tubo redondo**: os furos radiais vão na face v desenrolada (x ao longo da barra, y = arco na
 //!   superfície externa a partir da geratriz de baixo, girando para +X).
 //!
-//! Fora desta versão, e dito no relatório de cada arquivo: contorno AK do tubo redondo com sela,
-//! entalhe interno (IK) e furos oblíquos.
+//!   A ponta em boca de lobo vai no bloco AK dessa mesma face desenrolada (`contornos_ak_redondo`).
+//! - **IK**: contorno interno dos rasgos de passagem que não são um furo redondo radial (esses seguem em
+//!   BO): rasgo de tubo quadrado, rasgo oblíquo ou fora do centro (`entalhes_ik`). **Experimental**: o
+//!   sentido horário do contorno interno não foi confirmado na especificação, e o arquivo avisa.
+//!
+//! Fora desta versão, e dito no relatório de cada arquivo: rasgo que passa de uma face para a outra do
+//! tubo quadrado e furos oblíquos feitos por outros comandos.
 
 use super::*;
 
@@ -86,6 +91,8 @@ pub struct PecaNc {
     pub furos: Vec<FuroDstv>,
     /// contorno externo (AK) por face, já fechado (o primeiro ponto repete no fim), em (x, y) da face
     pub contornos: Vec<(char, Vec<[f64; 2]>)>,
+    /// contorno interno (IK) dos rasgos, por face, fechado e no sentido horário
+    pub entalhes: Vec<(char, Vec<[f64; 2]>)>,
     /// o que o arquivo não descreve (encaixe, furo de tubo redondo, furo oblíquo)
     pub faltas: Vec<String>,
     /// sólido cortado no referencial local
@@ -219,7 +226,10 @@ fn furo_radial(c: &fenkra_kernel::Cylinder, ponto: V3, lo: V3, hi: V3, raio: f64
 }
 
 /// Furos passantes do sólido: faces cilíndricas internas com eixo na direção X ou Y da seção.
-fn furos(sh: &Shape, kind: SectionKind, raio: f64, faltas: &mut Vec<String>) -> Vec<FuroDstv> {
+///
+/// `cobertos` são os rasgos redondos já descritos no bloco IK (ponto do eixo e direção, no referencial
+/// local): as faces deles não entram de novo nem contam como furo oblíquo.
+fn furos(sh: &Shape, kind: SectionKind, raio: f64, cobertos: &[(V3, V3)], faltas: &mut Vec<String>) -> Vec<FuroDstv> {
     let (Ok(top), Some((lo, hi))) = (sh.topology(), sh.bbox()) else { return vec![] };
     let meio = [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.];
     let mut out: Vec<FuroDstv> = vec![];
@@ -227,6 +237,10 @@ fn furos(sh: &Shape, kind: SectionKind, raio: f64, faltas: &mut Vec<String>) -> 
     for f in top.faces.iter().filter(|f| f.kind == 1) {
         let Ok(c) = sh.cylinder_at(f.point) else { continue };
         if !c.internal || c.dir[2].abs() > 0.999 {
+            continue;
+        }
+        let no_ik = |(p, d): &(V3, V3)| geo3d::dot(*d, c.dir).abs() > 0.99999 && geo3d::norm(geo3d::cross(geo3d::sub(c.origin, *p), *d)) < 0.05;
+        if cobertos.iter().any(no_ik) {
             continue;
         }
         if kind == SectionKind::TuboRedondo || kind == SectionKind::BarraRedonda {
@@ -546,6 +560,143 @@ fn contornos_ak(doc: &Document, g: &StructGroup, kind: SectionKind, pontas_plana
     out
 }
 
+/// Ponto da superfície do tubo redondo na face v desenrolada: x do início da peça e y = R·φ, com φ a
+/// partir de −Y e crescendo para +X (a mesma convenção de `furo_radial`).
+fn na_pele_redonda(q: V3, z0: f64, meio: [f64; 2], raio: f64) -> [f64; 2] {
+    let phi = (q[0] - meio[0]).atan2(meio[1] - q[1]).rem_euclid(std::f64::consts::TAU);
+    [q[2] - z0, raio * phi]
+}
+
+/// Contorno externo (bloco AK) do tubo redondo com boca de lobo, na face v desenrolada.
+///
+/// Como funciona: cada ponto da curva de encaixe (pele externa) vira (x, R·φ). Ordenados por y, os
+/// pontos dão a borda da ponta de uma costura à outra; nas duas costuras (y = 0 e y = π·D, que são a
+/// mesma geratriz) entra o ponto interpolado entre o último e o primeiro. O contorno sobe pela borda do
+/// fim e desce pela do início. Ponta sem encaixe só entra se for reta.
+fn contornos_ak_redondo(doc: &Document, g: &StructGroup, raio: f64, pontas_planas: &[Option<V3>; 2]) -> Vec<(char, Vec<[f64; 2]>)> {
+    let Some(r) = g.members.first() else { return vec![] };
+    let Some((lo, hi)) = caixa_justa(&g.shape) else { return vec![] };
+    let Some(m) = crate::st_encaixe_doc::encaixes_da_estrutura(doc, &Default::default()).into_iter().find(|m| m.feature == r.feature && m.linha == r.index) else { return vec![] };
+    let (f, fy) = (&r.frame, r.frame.y());
+    let meio = [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.];
+    let perimetro = std::f64::consts::TAU * raio;
+    let comprimento = hi[2] - lo[2];
+    let mut bordas: Vec<(f64, Vec<[f64; 2]>)> = vec![];
+    for p in m.pontas() {
+        let mut v: Vec<[f64; 2]> = p
+            .corte
+            .pontos
+            .iter()
+            .map(|q| {
+                let d = geo3d::sub(q.p3, f.origin);
+                na_pele_redonda([geo3d::dot(d, f.x), geo3d::dot(d, fy), geo3d::dot(d, f.normal)], lo[2], meio, raio)
+            })
+            .collect();
+        v.sort_by(|a, b| a[1].total_cmp(&b[1]));
+        let (Some(&a), Some(&b)) = (v.first(), v.last()) else { return vec![] };
+        let vao = a[1] + perimetro - b[1];
+        let xc = if vao > 1e-9 { b[0] + (a[0] - b[0]) * (perimetro - b[1]) / vao } else { a[0] };
+        v.insert(0, [xc, 0.]);
+        v.push([xc, perimetro]);
+        bordas.push((v.iter().map(|q| q[0]).sum::<f64>() / v.len() as f64, v));
+    }
+    bordas.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let reta = |k: usize, x: f64| pontas_planas[k].filter(|n| n[2].abs() > 0.99999).map(|_| vec![[x, 0.], [x, perimetro]]);
+    let (inicio, fim) = match bordas.len() {
+        2 => (Some(bordas[0].1.clone()), Some(bordas[1].1.clone())),
+        1 if bordas[0].0 < comprimento / 2. => (Some(bordas[0].1.clone()), reta(1, comprimento)),
+        1 => (reta(0, 0.), Some(bordas[0].1.clone())),
+        _ => return vec![],
+    };
+    let (Some(inicio), Some(fim)) = (inicio, fim) else { return vec![] };
+    let arred = |q: [f64; 2]| [(q[0] * 100.).round() / 100., (q[1] * 100.).round() / 100.];
+    // canto de baixo do início, borda de baixo, fim subindo, borda de cima, início descendo
+    let mut pts = vec![arred(inicio[0])];
+    pts.extend(fim.into_iter().map(arred));
+    pts.extend(inicio.into_iter().rev().map(arred));
+    pts.dedup();
+    if pts.first() != pts.last() {
+        pts.push(pts[0]);
+    }
+    vec![('v', pts)]
+}
+
+/// Contornos internos (bloco IK) dos rasgos de passagem do item, e o eixo dos rasgos redondos que eles
+/// cobrem. O rasgo redondo radial fica de fora: ele é um furo comum e vai no bloco BO.
+#[allow(clippy::type_complexity)]
+fn entalhes_ik(doc: &Document, g: &StructGroup, kind: SectionKind, raio: f64, faltas: &mut Vec<String>) -> (Vec<(char, Vec<[f64; 2]>)>, Vec<(V3, V3)>) {
+    let (mut out, mut cobertos) = (vec![], vec![]);
+    let Some(r) = g.members.first() else { return (out, cobertos) };
+    let tubos = crate::st_molde::rasgos_da_estrutura(doc);
+    let Some(tubo) = tubos.iter().find(|t| t.feature == r.feature && t.linha == r.index) else { return (out, cobertos) };
+    for a in &tubo.avisos {
+        faltas.push(format!("rasgo: {a}"));
+    }
+    let Some((lo, hi)) = caixa_justa(&g.shape) else { return (out, cobertos) };
+    let (f, fy) = (&r.frame, r.frame.y());
+    let vetor = |d: V3| [geo3d::dot(d, f.x), geo3d::dot(d, fy), geo3d::dot(d, f.normal)];
+    let meio = [(lo[0] + hi[0]) / 2., (lo[1] + hi[1]) / 2.];
+    let redondo = matches!(kind, SectionKind::TuboRedondo | SectionKind::BarraRedonda);
+    for c in &tubo.contornos {
+        let (centro, dir) = (vetor(geo3d::sub(c.centro, f.origin)), vetor(c.dir));
+        let radial = if redondo {
+            let n = dir[0].hypot(dir[1]).max(1e-12);
+            dir[2].abs() <= 1e-3 && ((centro[0] - meio[0]) * dir[1] - (centro[1] - meio[1]) * dir[0]).abs() / n <= 0.05
+        } else {
+            dir[0].abs().max(dir[1].abs()) > 0.999
+        };
+        if c.redondo && radial {
+            continue;
+        }
+        let locais: Vec<V3> = c.p3.iter().map(|p| vetor(geo3d::sub(*p, f.origin))).collect();
+        let (face, mut pts): (char, Vec<[f64; 2]>) = if redondo {
+            let per = std::f64::consts::TAU * raio;
+            let mut v: Vec<[f64; 2]> = locais.iter().map(|q| na_pele_redonda(*q, lo[2], meio, raio)).collect();
+            // contorno contínuo mesmo quando passa pela costura
+            for k in 1..v.len() {
+                let salto = ((v[k][1] - v[k - 1][1]) / per).round();
+                v[k][1] -= salto * per;
+            }
+            if v.iter().any(|q| q[1] < -1e-6 || q[1] > per + 1e-6) {
+                faltas.push("rasgo sobre a costura da superfície desenrolada: o contorno IK não é gravado".into());
+                continue;
+            }
+            ('v', v)
+        } else {
+            let perto = |v: f64, alvo: f64| (v - alvo).abs() < 0.02;
+            let faces = [('v', 0, hi[0]), ('h', 0, lo[0]), ('o', 1, hi[1]), ('u', 1, lo[1])];
+            let Some((face, k, _)) = faces.into_iter().find(|(_, k, alvo)| locais.iter().all(|q| perto(q[*k], *alvo))) else {
+                faltas.push("rasgo que passa de uma face para a outra: o contorno IK não é gravado".into());
+                continue;
+            };
+            let o = 1 - k;
+            (face, locais.iter().map(|q| [q[2] - lo[2], q[o] - lo[o]]).collect())
+        };
+        for q in &mut pts {
+            *q = [(q[0] * 100.).round() / 100., (q[1] * 100.).round() / 100.];
+        }
+        pts.dedup();
+        while pts.len() > 1 && pts.first() == pts.last() {
+            pts.pop();
+        }
+        let mut pts = sem_colineares(pts);
+        if pts.len() < 3 {
+            continue;
+        }
+        // sentido horário: área com sinal negativa
+        let area: f64 = (0..pts.len()).map(|i| (pts[i], pts[(i + 1) % pts.len()])).map(|(a, b)| a[0] * b[1] - b[0] * a[1]).sum();
+        if area > 0. {
+            pts.reverse();
+        }
+        pts.push(pts[0]);
+        out.push((face, pts));
+        if c.redondo {
+            cobertos.push((centro, dir));
+        }
+    }
+    (out, cobertos)
+}
+
 /// Peças da estrutura para a máquina: um por item de membro da lista de corte.
 pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
     let grupos = structural_groups(doc);
@@ -581,6 +732,7 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
         let contornos = match m.kind {
             _ if pontas.iter().all(Option::is_some) => vec![],
             SectionKind::PerfilI | SectionKind::PerfilU | SectionKind::Cantoneira => contornos_abertos(&g.shape, m.kind, &dims),
+            SectionKind::TuboRedondo | SectionKind::BarraRedonda => contornos_ak_redondo(doc, g, dims.first().copied().unwrap_or(0.) / 2., &pontas),
             _ => contornos_ak(doc, g, m.kind, &pontas),
         };
         if pontas.iter().any(Option::is_none) && contornos.is_empty() {
@@ -592,7 +744,9 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             pontas[0].map(|n| angulo_no_plano(n, 0)).unwrap_or(0.),
             pontas[1].map(|n| angulo_no_plano(n, 0)).unwrap_or(0.),
         ];
-        let furos = furos(&g.shape, m.kind, dims.first().copied().unwrap_or(0.) / 2., &mut faltas);
+        let raio = dims.first().copied().unwrap_or(0.) / 2.;
+        let (entalhes, cobertos) = entalhes_ik(doc, g, m.kind, raio, &mut faltas);
+        let furos = furos(&g.shape, m.kind, raio, &cobertos, &mut faltas);
         out.push(PecaNc {
             item: g.item,
             designacao: if m.designation.trim().is_empty() { m.family.clone() } else { m.designation.clone() },
@@ -613,6 +767,7 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             cortes,
             furos,
             contornos,
+            entalhes,
             faltas,
             forma: g.shape.clone(),
         });
@@ -679,11 +834,15 @@ pub fn nc1(p: &PecaNc, pedido: &str, desenho: &str) -> String {
     for f in &p.faltas {
         s += &format!("** sem descrição: {f}\n");
     }
-    if !p.contornos.is_empty() {
-        // contorno externo: a letra da face em cada linha, a referência da cota (u = borda de baixo)
-        // no primeiro ponto, raio 0 (trechos retos)
-        s += "AK\n";
-        for (face, pts) in &p.contornos {
+    if !p.entalhes.is_empty() {
+        s += "** Experimental: bloco IK em sentido horario, nao confirmado na especificacao; confira na maquina\n";
+    }
+    // contorno externo e cada contorno interno: a letra da face em cada linha, a referência da cota
+    // (u = borda de baixo) no primeiro ponto, raio 0 (trechos retos)
+    let blocos = (!p.contornos.is_empty()).then_some(("AK", &p.contornos[..])).into_iter().chain(p.entalhes.chunks(1).map(|c| ("IK", c)));
+    for (bloco, contornos) in blocos {
+        s += &format!("{bloco}\n");
+        for (face, pts) in contornos {
             for (i, q) in pts.iter().enumerate() {
                 let r = if i == 0 { "u" } else { " " };
                 s += &format!("  {face} {:>10.2}{r} {:>10.2} {:>8.2}\n", q[0], q[1], 0.);
@@ -755,7 +914,7 @@ mod testes {
         let pino = Shape::face(&fr, &[vec![fenkra_kernel::Seg2::Circle([0., 0.], 9.)]]).unwrap().extrude([1., 0., 0.], 100., 0.).unwrap();
         let furada = alma.boolean(&pino, fenkra_kernel::Bool::Cut).unwrap();
         let mut faltas = vec![];
-        let f = furos(&furada, SectionKind::PerfilI, 0., &mut faltas);
+        let f = furos(&furada, SectionKind::PerfilI, 0., &[], &mut faltas);
         assert_eq!(f, vec![FuroDstv { face: 'v', x: 300., y: 120., diametro: 18. }], "{faltas:?}");
         assert!(faltas.is_empty());
     }
@@ -776,7 +935,7 @@ mod testes {
         let pino_y = Shape::face(&fy, &[vec![fenkra_kernel::Seg2::Circle([0., 0.], 5.)]]).unwrap().extrude([0., 1., 0.], 40., 0.).unwrap();
         let furado = tubo.boolean(&pino, fenkra_kernel::Bool::Cut).unwrap().boolean(&pino_y, fenkra_kernel::Bool::Cut).unwrap();
         let mut faltas = vec![];
-        let f = furos(&furado, SectionKind::TuboRedondo, 30.15, &mut faltas);
+        let f = furos(&furado, SectionKind::TuboRedondo, 30.15, &[], &mut faltas);
         assert!(faltas.is_empty(), "{faltas:?}");
         let r = 30.15;
         let pi = std::f64::consts::PI;
