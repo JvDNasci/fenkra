@@ -419,7 +419,7 @@ fn botoes_da_folha(ui: &mut egui::Ui, nome: &str) -> Option<Pedido> {
 fn mostrar(ui: &mut egui::Ui, d: &Desenho, zoom: &mut f32) {
     ui.horizontal(|ui| {
         ui.label(tr("Zoom"));
-        ui.add(egui::Slider::new(zoom, 1.0..=6.0).show_value(false)).on_hover_text(tr("Aproxima o desenho dentro do painel; não muda o arquivo gravado."));
+        ui.add(crate::ui_ext::slider(zoom, 1.0..=6.0).show_value(false)).on_hover_text(tr("Aproxima o desenho dentro do painel; não muda o arquivo gravado."));
     });
     let (lo, hi) = d.caixa();
     let (w, h) = (((hi[0] - lo[0]) as f32).max(1.), ((hi[1] - lo[1]) as f32).max(1.));

@@ -9442,6 +9442,10 @@ impl eframe::App for App {
                 crate::asm_ui::save(self);
             }
             if let Some(st) = self.asm.as_mut() {
+                // o ponto do gráfico em vista sai antes: senão o Concluir reporia a posição de antes do Ctrl+Z
+                if undo || redo {
+                    crate::asm_varrido::antes_de_salvar(st);
+                }
                 if undo {
                     if let Some(prev) = st.undo.pop() {
                         st.redo.push(std::mem::replace(&mut st.asm, prev));

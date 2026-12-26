@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
 //! Conjuntos de saída do desenho: marcar o que sai e gerar tudo com um clique.
 
 use super::*;

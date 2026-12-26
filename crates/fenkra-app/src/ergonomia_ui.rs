@@ -179,7 +179,7 @@ fn cor_da(c: Cor, v: &egui::Visuals) -> Color32 {
 fn neutra(v: &egui::Visuals) -> Color32 {
     let (a, b) = (v.panel_fill, v.text_color());
     let m = |x: u8, y: u8| (x as f32 * 0.45 + y as f32 * 0.55) as u8;
-    Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
+    crate::theme::cor_de([m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b())])
 }
 
 fn nome_da_cor(c: Cor) -> &'static str {

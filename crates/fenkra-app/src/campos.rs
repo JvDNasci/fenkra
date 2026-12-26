@@ -61,6 +61,8 @@ struct Quadro {
     avancou: bool,
     /// o Enter deste quadro é do painel (decidido com a lista do quadro anterior)
     enter_do_painel: bool,
+    /// campo que a pessoa acabou de escolher: o que ele já tinha não conta como "acabou de encher"
+    escolhido: Option<egui::Id>,
     /// editor de um item de lista aberto: os campos dele não entram na ordem do painel
     suspenso: bool,
     /// ADR 0107: id (do descritor) do campo ativo que o comando aberto declara, publicado a cada quadro
@@ -301,7 +303,13 @@ pub fn selecao_campo(ctx: &egui::Context, id: egui::Id, vazio_agora: bool, vario
         let tipo = Tipo::Selecao { vazio: vazio_agora, varios };
         // campo de um elemento escolhido pela pessoa que acabou de receber o clique: avança sozinho
         let antes = q.anterior.iter().position(|x| x.0 == id);
-        let encheu = !varios && !vazio_agora && antes.is_some_and(|i| vazio(q.anterior[i].1));
+        // o registro de antes é de quando o campo ainda não tinha gravado o clique: sem esta guarda,
+        // escolher de novo um campo recém-preenchido passaria a vez antes de ele receber o clique
+        let escolhido = q.escolhido == Some(id);
+        if escolhido {
+            q.escolhido = None;
+        }
+        let encheu = !escolhido && !varios && !vazio_agora && antes.is_some_and(|i| vazio(q.anterior[i].1));
         if q.foco == Foco::Campo(id) && encheu {
             mover(q, antes, 1);
         }
@@ -390,6 +398,7 @@ pub fn avancar(ctx: &egui::Context, id: egui::Id) {
 pub fn focar(ctx: &egui::Context, id: egui::Id) {
     com(ctx, |q| {
         q.foco = Foco::Campo(id);
+        q.escolhido = Some(id);
         q.soltar = true;
     });
     ctx.request_repaint();

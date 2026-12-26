@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
 //! DXF ou DWG solto sobre a folha.
 
 use super::*;

@@ -1259,9 +1259,9 @@ pub fn barra_fixa(app: &mut App, ui: &mut egui::Ui) {
     };
     let mut acao = None;
     let caixas = aberto.map(|id| crate::campos::caixas(ui.ctx(), id.0)).unwrap_or_default();
-    let (motivo, agora) = app.andamento_do_comando(&caixas);
+    // a linha do que fazer agora fica só na faixa da vista (uma instrução por vez, B601)
+    let (motivo, _) = app.andamento_do_comando(&caixas);
     command_bar(ui, editando, crate::continuar::pode(app), motivo.as_deref(), &mut acao);
-    crate::fluxo_cmd::linha(ui, &agora);
     aplicar_acao(app, acao, sel);
 }
 

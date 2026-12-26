@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
 //! Faixa "N cotas perderam a referência": leva a cada uma, na folha certa, para religar.
 
 use super::*;

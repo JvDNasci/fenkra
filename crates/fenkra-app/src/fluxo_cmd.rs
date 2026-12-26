@@ -12,7 +12,7 @@
 use crate::contrato::{salt_bate, FeatureSpec};
 use crate::entradas::Espera;
 use crate::i18n::tr;
-use eframe::egui::{self, RichText};
+use eframe::egui;
 
 /// Uma caixa de seleção do painel, na ordem de uso (`campos::caixas`).
 #[derive(Clone, Debug, PartialEq)]
@@ -76,12 +76,6 @@ pub fn agora(s: &Situacao) -> String {
         Some(c) => format!("{} {} · {}.", tr("Enter conclui. Para somar mais, clique no 3D:"), c.numero, c.rotulo),
         None => tr("Confira a prévia. Enter conclui, Esc cancela.").to_string(),
     }
-}
-
-/// Desenha a linha do que fazer agora, abaixo dos botões do comando.
-pub fn linha(ui: &mut egui::Ui, texto: &str) {
-    ui.add(egui::Label::new(RichText::new(texto).small()).wrap());
-    ui.add_space(2.);
 }
 
 /// O número da caixa: cheio na ativa, só o contorno nas outras.

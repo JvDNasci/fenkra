@@ -894,6 +894,13 @@ fn soltar_ponto(sk: &mut SketchData, al: &mut impl FnMut() -> Id, vars: &HashMap
         (true, true) => Some(point_for(sk, al, s)),
         (true, false) => s.point,
     };
+    // B19: a junção apaga a cota entre os dois pontos (viraria a distância de um ponto a ele mesmo);
+    // para a pessoa é um conflito, e nada muda
+    let cotados = |q: Id| sk.constraints.iter().any(|k| matches!(k.kind, Kind::Distance(a, b, _) | Kind::DistanceX(a, b, _) | Kind::DistanceY(a, b, _) if (a, b) == (p, q) || (a, b) == (q, p)));
+    if alvo.is_some_and(cotados) {
+        *sk = antes;
+        return false;
+    }
     match alvo {
         Some(q) => sk.juntar(al, p, q),
         None if s.vincula && s.point.is_none() => crate::sketch_snap::vincula(sk, al, p, s.tipo, s.apoio),

@@ -461,7 +461,10 @@ pub fn sincronizar(s: &mut Settings, doc: &mut Document) {
 
 pub fn exportar_perfil(s: &Settings) -> String {
     let chaves = chaves_da_classe(Interface);
-    config::exportar_perfil(&mapa_de(s), &chaves, fenkra_core::formato::APP_VERSION)
+    // o que está na memória já está no layout atual: sem a versão, importar migraria de novo
+    let mut m = mapa_de(s);
+    m.insert("layout_versao".into(), crate::settings::LAYOUT_VERSAO.into());
+    config::exportar_perfil(&m, &chaves, fenkra_core::formato::APP_VERSION)
 }
 
 /// Resultado da importação, para a interface contar à pessoa.

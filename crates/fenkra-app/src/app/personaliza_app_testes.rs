@@ -83,7 +83,8 @@ fn arrastar_a_aba_reordena_e_para_fora_esconde() {
 
 fn arrasto_entre_grupos(na_barra: bool) {
     let mut c = cena();
-    let (solidos, acab) = (ChaveBarra::Grupo(Group::Solidos), ChaveBarra::Grupo(Group::Acabamento));
+    // destino perto do topo da lista: na ordem do ADR 0158 o Acabamento fica abaixo da dobra da janela
+    let (solidos, refs) = (ChaveBarra::Grupo(Group::Solidos), ChaveBarra::Grupo(Group::Referencias));
     // grupo pequeno de origem e destino próprios, para as duas listas caberem na tela
     let caixa = ChaveBarra::Minha(c.app.settings.criar_caixa("Destino", false));
     let chave = personaliza::chaves(&c.app.settings, &solidos)[0].clone();
@@ -101,7 +102,7 @@ fn arrasto_entre_grupos(na_barra: bool) {
         c.app.abrir_personalizar(None);
         c.app.personaliza.grupo = Some(solidos.clone());
         quadros(&mut c, 4);
-        let id = egui::Id::unique(("pers_grupo", format!("{acab:?}")));
+        let id = egui::Id::unique(("pers_grupo", format!("{refs:?}")));
         let onde = |c: &Cena| c.ctx.read_response(id).expect("grupo de destino na lista").rect;
         let janela = |c: &Cena| c.ctx.memory(|m| m.area_rect(egui::Id::unique("janela_personalizar"))).expect("janela aberta");
         let (antes, lugar) = (onde(&c), janela(&c));
@@ -112,7 +113,7 @@ fn arrasto_entre_grupos(na_barra: bool) {
         arrastar(&mut c, de, antes.center());
         assert_eq!(onde(&c).min, antes.min, "o destino fica parado sob o mouse");
     }
-    let destino = if na_barra { caixa } else { acab };
+    let destino = if na_barra { caixa } else { refs };
     assert!(personaliza::chaves(&c.app.settings, &destino).contains(&chave), "chegou em {destino:?}");
     assert!(!personaliza::chaves(&c.app.settings, &solidos).contains(&chave), "saiu da origem");
 }

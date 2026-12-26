@@ -95,11 +95,12 @@ pub fn fechar(st: &mut AsmState) {
     st.fantasma_novo = true;
 }
 
-/// Antes de salvar: o arquivo guarda o mecanismo onde a pessoa o deixou, não o ponto do gráfico em vista.
+/// Antes de salvar, desfazer ou refazer: o arquivo guarda o mecanismo onde a pessoa o deixou, não o ponto do gráfico em vista.
 pub fn antes_de_salvar(st: &mut AsmState) {
     if let Some(mut est) = st.varrido.take() {
         repor(st, &mut est);
         st.varrido = Some(est);
+        st.fantasma_novo = true;
     }
 }
 
@@ -508,6 +509,11 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     let Some(mut est) = st.varrido.take() else { return };
     if let Some(r) = est.receita.as_mut() {
         (r.de, r.ate, r.posicoes) = (0., 90., 46);
+    }
+    // o envelope repete a malha inteira da peça em cada posição: com 46 a placa filetada passa do
+    // limite de triângulos
+    if let Some(r) = est.receita.as_mut().filter(|_| nome == "varrido_envelope") {
+        (r.posicoes, r.precisao) = (19, 0.5);
     }
     est.erro = if nome == "varrido_envelope" { gerar(st, &mut est, None).err() } else { medir(st, &mut est).err() };
     if let Some(i) = est.medida.as_ref().map(|m| m.curva.critico) {

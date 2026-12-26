@@ -12,7 +12,7 @@ só em filete, chanfro e comandos de face. Os grupos da barra não seguiam a ord
 ## Decisão
 
 1. **O padrão mora no componente comum, não no comando.** `caixa_arvore` desenha o número e o destaque, `campos.rs`
-   dá a ordem e `fluxo_cmd.rs` dá a linha e o motivo. Comando novo ganha tudo ao declarar as entradas.
+   dá a ordem e `fluxo_cmd.rs` dá a linha (mostrada só na faixa da vista) e o motivo. Comando novo ganha tudo ao declarar as entradas.
 2. **Uma ordem de uso só.** As caixas declaradas seguem a ordem do descritor, mesmo que o painel as desenhe em outra.
    Número, Tab, Enter e avanço sozinho leem a mesma lista. As caixas sem descritor ficam na ordem do desenho.
 3. **Concluir desligado com motivo.** Falta entrada obrigatória, ou o cálculo em dia deu erro no próprio comando: o
