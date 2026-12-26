@@ -160,14 +160,24 @@ fn anti_horario(mut l: Laco) -> Laco {
 /// graus, e o que passa disso atrás de um ressalto é inalcançável.
 pub fn com_sombra(r: &[Laco], angulo: f64) -> Regiao {
     let t = angulo.clamp(1., 89.).to_radians().tan();
+    // atrás da região não há peça nem barra: a sombra acaba ali, e a parede do fundo não faz sombra
+    let fundo = r.iter().flatten().map(|p| p[0]).fold(f64::MAX, f64::min);
     let mut v: Vec<Laco> = r.to_vec();
     for l in r {
         for i in 0..l.len() {
             let (a, p, b) = (l[(i + l.len() - 1) % l.len()], l[i], l[(i + 1) % l.len()]);
             // só vértice de cima de um trecho que desce para a castanha mais do que a ferramenta alcança
             let desce = |q: P2| q[0] <= p[0] + 1e-9 && q[1] < p[1] - (p[0] - q[0]) * t - 1e-6;
-            if p[1] > PISO + 1. && (desce(a) || desce(b)) {
-                v.push(anti_horario(vec![p, [p[0] - (p[1] - PISO) / t, PISO], [p[0], PISO]]));
+            if p[1] > PISO + 1. && p[0] > fundo + 1e-6 && (desce(a) || desce(b)) {
+                let ponta = p[0] - (p[1] - PISO) / t;
+                let mut sombra = vec![p];
+                if ponta < fundo {
+                    sombra.extend([[fundo, p[1] - (p[0] - fundo) * t], [fundo, PISO]]);
+                } else {
+                    sombra.push([ponta, PISO]);
+                }
+                sombra.push([p[0], PISO]);
+                v.push(anti_horario(sombra));
             }
         }
     }

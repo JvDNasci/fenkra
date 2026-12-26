@@ -676,12 +676,16 @@ fn andar(f: &Face, q: V3, n: V3, m: V3, dist: f64) -> Result<Option<(V3, V3)>, S
     Ok(andar_com_direcao(f, q, n, m, dist)?.map(|x| (x.0, x.1)))
 }
 
+/// A projeção do kernel gruda na aresta que estiver a menos de 1e-7 mm do ponto, mesmo que ela só emende
+/// a face (a costura do cilindro). Abaixo disto o caminho não tem mais o que corrigir (mm).
+const GRUDA: f64 = 2e-7;
+
 /// Como [`andar`], com a direção em que se chega.
 fn andar_com_direcao(f: &Face, mut q: V3, mut n: V3, mut m: V3, dist: f64) -> Result<Option<(V3, V3, V3)>, String> {
     let mut falta = dist;
     let mut h = dist;
     for _ in 0..400 {
-        if falta < 1e-7 {
+        if falta < GRUDA {
             return Ok(Some((q, n, m)));
         }
         let alvo = soma(q, m, h);
@@ -700,7 +704,7 @@ fn andar_com_direcao(f: &Face, mut q: V3, mut n: V3, mut m: V3, dist: f64) -> Re
         if arco < 1e-12 {
             return Ok(None);
         }
-        if arco > falta + 1e-9 {
+        if arco > falta + GRUDA {
             h *= falta / arco;
             continue;
         }

@@ -312,7 +312,7 @@ fn e_esboco() -> Value {
 fn e_extrudar() -> Value {
     let propriedades = json!({
         "esboco": { "type": "string" }, "operacao": { "enum": ["unir", "cortar", "intersectar"] }, "termino": termino(),
-        "inverter": { "type": "boolean", "description": "vai contra a normal do plano do esboço" },
+        "inverter": { "type": "boolean", "description": "troca o sentido. Sem isto, unir e intersectar vão a favor da normal do plano do esboço e cortar vai contra ela: num corte feito no plano da base da peça, use true" },
         "texto": { "type": "object", "description": "texto no lugar do perfil: texto, fonte (plex, plex_negrito, barlow, mono), altura (mm, da maiúscula), u, v, angulo. operacao cortar grava; unir faz relevo" },
         "regioes": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "description": "só com contornos que se cruzam ou se encaixam: um ponto [u, v] dentro de cada região a extrudar; sem isto vale o perfil inteiro" },
     });

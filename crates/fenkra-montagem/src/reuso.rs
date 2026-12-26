@@ -303,7 +303,10 @@ mod tests {
         let (furo, haste) = (face(base, "placa.fkp", [23.3, 15., 5.]), face(par, "parafuso.fkp", [3., 0., -8.]));
         let (topo, apoio) = (face(base, "placa.fkp", [50., 5., 10.]), face(par, "parafuso.fkp", [4., 0., 0.]));
         let lateral = face(base, "placa.fkp", [0., 30., 5.]);
-        a.add_mate(MateKind::Coincident { flip: false }, furo, haste);
+        // o eixo do furo e o da haste podem vir do kernel em sentidos contrários: vale o de agora, com a
+        // cabeça para cima, senão a coincidência viraria o parafuso contra o apoio
+        let flip = solve::sentido_atual(&furo.geom, &a.lugar(base).unwrap(), &haste.geom, &a.lugar(par).unwrap()) == Sentido::Oposto;
+        a.add_mate(MateKind::Coincident { flip }, furo, haste);
         a.add_mate(MateKind::Contact, topo, apoio);
         let dist = a.add_mate(MateKind::Distance("20".into()), lateral, haste);
         a.iniciar_medida(dist);

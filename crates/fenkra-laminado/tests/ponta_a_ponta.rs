@@ -204,7 +204,10 @@ fn dupla_curvatura_acusa_cisalhamento() {
 /// a segunda direção em Y, e 45° = (0,707; 0,707; 0).
 #[test]
 fn secao_do_calculix_tem_uma_pilha_por_zona() {
-    let e = entrada();
+    let mut e = entrada();
+    // a laminação começa no alto. A semente automática é o ponto da malha mais perto do centro da
+    // superfície e cai ao lado dele, onde a normal já não é Z
+    e.semente = Some([100., 0., 100.]);
     let r = e.calcular(&|| false).unwrap();
     let s = ccx::secoes(&e, &r).unwrap();
     assert_eq!(s.matches("*MATERIAL").count(), 1);

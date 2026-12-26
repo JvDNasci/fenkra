@@ -43,7 +43,7 @@
                     "restricoes": [{ "tipo": "diametro", "entidades": ["c"], "valor": "furo" }]
                   }
                 },
-                { "comando": "extrudar", "args": { "id": "furo_${j}_${i}", "esboco": "centro_${j}_${i}", "operacao": "cortar", "termino": { "tipo": "cego", "distancia": "${espessura}" } } }
+                { "comando": "extrudar", "args": { "id": "furo_${j}_${i}", "esboco": "centro_${j}_${i}", "operacao": "cortar", "inverter": true, "termino": { "tipo": "cego", "distancia": "${espessura}" } } }
               ]
             }
           ]
