@@ -38,8 +38,8 @@ pub(super) fn no_quadro(c: &mut Corte3d, vp: &mut Viewport, rs: &egui_wgpu::Rend
             .iter()
             .filter(|b| !c.nao_cortam.contains(&b.collector))
             .filter_map(|b| {
-                let col = doc.collectors.iter().find(|x| x.id == b.collector).filter(|x| x.visible)?;
-                let cor = doc.appearance.map_or(col.color, |a| a.color);
+                let col = doc.collectors.iter().find(|x| x.id == b.collector).filter(|x| doc.corpo_mostrado(x))?;
+                let cor = doc.aparencia_do_coletor(col).color;
                 let cor = if cor == crate::theme::PECA_PADRAO { tema.unwrap_or(cor) } else { cor };
                 Some(corte3d::Corpo { id: b.collector, cor, posicoes: &b.mesh.positions, indices: &b.mesh.indices })
             })
@@ -176,7 +176,7 @@ impl App {
         let Some(limites) = self.viewport.as_ref().and_then(|v| v.bounds) else { return };
         let asm = self.asm.as_ref().filter(|_| self.in_asm());
         let doc = asm.map_or(&self.open.doc, |s| &s.view_doc);
-        let corpos: Vec<(Id, String)> = doc.collectors.iter().filter(|c| c.visible).map(|c| (c.id, c.name.clone())).collect();
+        let corpos: Vec<(Id, String)> = doc.collectors.iter().filter(|c| doc.corpo_mostrado(c)).map(|c| (c.id, c.name.clone())).collect();
         // face plana escolhida no 3D: o plano de corte pode nascer dela
         let face = self.picks.iter().rev().find_map(|p| match *p {
             crate::picking::Pick::Face { body, face, point, normal, .. } => {

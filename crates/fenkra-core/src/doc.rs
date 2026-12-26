@@ -580,9 +580,9 @@ impl Document {
             _ => None,
         })
     }
-    /// B547: cor do sketch inteiro (a aparência do comando), se tiver.
+    /// B547: cor do sketch inteiro (a da camada ou a aparência do comando), se tiver.
     pub fn cor_do_sketch(&self, sketch: Id) -> Option<[u8; 3]> {
-        self.feature(sketch).filter(|f| matches!(f.kind, FeatureKind::Sketch(_))).and_then(|f| f.appearance).map(|a| a.color)
+        self.feature(sketch).filter(|f| matches!(f.kind, FeatureKind::Sketch(_))).and_then(|f| self.cor_da_camada(f.id).or(f.appearance.map(|a| a.color)))
     }
     /// B547: cor em vigor de um elemento do sketch: a própria vence a do sketch inteiro; `None` é a
     /// cor do tema (a de sempre).
@@ -791,7 +791,13 @@ pub enum RefKind {
     /// Curva projetada num plano.
     CurveProject { curve: CurveRef, plane: PlaneRef },
     /// Spline pelo polígono de controle (B-spline uniforme).
-    SplineControl { points: Vec<PointRef>, closed: bool },
+    SplineControl {
+        points: Vec<PointRef>,
+        closed: bool,
+        /// B154: grau, pesos e nós próprios; ausente = a cúbica uniforme de sempre
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nurbs: Option<crate::polos::ControleCurva>,
+    },
     /// Cópia de uma curva (aresta extraída do modelo, curva de sketch): o recurso Extrair de curva.
     /// B576: extrair várias de uma vez continua sendo um Extrair (não uma Junção de curvas): as
     /// outras ficam em `mais` e o resultado é a cadeia delas, com a geometria exata de cada uma.
@@ -895,6 +901,8 @@ pub enum RefKind {
     // ---------------- bancada de superfícies
     /// Esfera pelo centro e raio.
     SurfSphere { center: PointRef, radius: String },
+    /// B154: superfície livre por uma grade de polos (NURBS), com peso por polo.
+    SurfPolos { points: Vec<PointRef>, grade: crate::polos::GradePolos },
     /// Cilindro (só a face lateral) por ponto e direção; comprimento para cada lado.
     SurfCylinder { point: PointRef, dir: AxisRef, radius: String, start: String, end: String },
     /// Varredura: perfil explícito ou circular ao longo da guia.
@@ -1158,7 +1166,7 @@ impl RefKind {
             | PointBetween { .. } | PointCurvePlane { .. } | PointCurveCurve { .. } | PointProject { .. } | PointProjectCurve { .. }
             | PointOffset { .. } | SurfCheck { .. } => RefClass::Point,
             SurfExtract { .. } | SurfOffset { .. } | SurfFill { .. } | SurfExtrude { .. } | SurfRevolve { .. } => RefClass::Surface,
-            SurfSphere { .. } | SurfCylinder { .. } | SurfSweep { .. } | SurfLoft { .. } | SurfBlend { .. } | SurfJoin { .. } | SurfHeal { .. }
+            SurfPolos { .. } | SurfSphere { .. } | SurfCylinder { .. } | SurfSweep { .. } | SurfLoft { .. } | SurfBlend { .. } | SurfJoin { .. } | SurfHeal { .. }
             | SurfSplit { .. } | SurfTrim { .. } | SurfRegions { .. } | SurfMulti { .. } | SurfPart { .. } | SurfUntrim { .. } | SurfExtrapolate { .. } => RefClass::Surface,
             SurfConnect { .. } | SurfSweepX { .. } | SurfFillet { .. } | SurfEdgeFillet { .. } | SurfRuled { .. } => RefClass::Surface,
             GeoTransform { class, .. } => *class,
@@ -1375,7 +1383,7 @@ impl RefKind {
                 a.walk(ids);
                 b.walk(ids)
             }
-            SplineControl { points, .. } => {
+            SplineControl { points, .. } | SurfPolos { points, .. } => {
                 for q in points {
                     q.walk(ids)
                 }
@@ -4859,6 +4867,12 @@ pub struct Document {
     /// B622: laminado da bancada Compósitos; ausente = a peça nunca passou por ela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laminado: Option<crate::laminado::LaminadoDoc>,
+    /// B546: camadas do modelo (esconder, travar e colorir vários objetos); fora do arquivo quando não há
+    #[serde(default, skip_serializing_if = "crate::camadas3d::Camadas3d::vazia")]
+    pub camadas3d: crate::camadas3d::Camadas3d,
+    /// B147: fatores de carbono por material, digitados pela pessoa
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carbono: Vec<crate::carbono::FatorCarbono>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -4931,6 +4945,8 @@ impl Document {
             campos: vec![],
             cam: None,
             laminado: None,
+            camadas3d: Default::default(),
+            carbono: vec![],
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);
@@ -5142,7 +5158,7 @@ impl Document {
 
     /// Elemento de referência aparece de fato: o seu estado e o das pastas acima (B16).
     pub fn ref_shown(&self, r: &RefElement) -> bool {
-        r.visible && !self.folder_hidden(r.folder)
+        r.visible && !self.folder_hidden(r.folder) && !self.camada_esconde(r.id)
     }
 
     /// B511: a superfície `id` aparece? Vale para as de referência e para a forma livre aberta, que é
@@ -5156,16 +5172,17 @@ impl Document {
 
     /// B511: aparência da superfície `id` (de referência ou forma livre aberta).
     pub fn aparencia_da_superficie(&self, id: Id) -> Option<Appearance> {
-        match self.reference(id) {
+        let propria = match self.reference(id) {
             Some(r) => r.appearance,
             None => self.feature(id).and_then(|f| f.appearance),
-        }
+        };
+        self.com_cor_da_camada(id, propria)
     }
 
     /// Sketch oculto de fato: o seu estado, o de uma pasta acima ou, para os sketches da linha do
     /// tempo de um corpo, o do corpo (B16: o pai oculta os filhos sem mexer no estado de cada um).
     pub fn sketch_hidden(&self, f: &Feature) -> bool {
-        f.hidden || self.folder_hidden(f.folder) || (!self.is_free(f) && self.collectors.iter().any(|c| c.id == f.target && !c.visible))
+        f.hidden || self.folder_hidden(f.folder) || self.camada_esconde(f.id) || (!self.is_free(f) && self.collectors.iter().any(|c| c.id == f.target && !self.corpo_mostrado(c)))
     }
 
     /// `a` está dentro de `b` (ou é `b`)?

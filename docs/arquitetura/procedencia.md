@@ -449,3 +449,7 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
   encaixe iterativo ponto a plano, normal pelo plano dos vizinhos, crescimento de região e mínimos quadrados amortecidos.
 - Superfície livre (B175): B-spline por mínimos quadrados e Cholesky, também de conhecimento geral.
 - As peças de prova são geradas em código, com ruído de semente fixa. Nenhuma medida de norma.
+## Forma livre por polos e pegada de carbono (B154, B147, 26/12)
+- Avaliação da B-spline (de Boor) e inserção de nó (Boehm): algoritmos de livro-texto, escritos de conhecimento geral;
+  nenhum código ou texto copiado. A face usa a classe de superfície B-spline do OpenCASCADE.
+- Pegada de carbono: só massa × fator. O fator e a fonte são digitados pela pessoa; o programa não traz nenhum número.

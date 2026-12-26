@@ -1,0 +1,11 @@
+{
+  "descricao": "B546: abrir com FENKRA_DEMO_CAMADAS3D=cor. As duas camadas marcadas: desliga, liga, trava e tenta clicar na peça (nada se escolhe), volta a cor padrão. Coordenadas NAO conferidas: ajustar pela primeira foto.",
+  "passos": [
+    { "acao": "foto", "nome": "peca_azul_pela_camada" },
+    { "acao": "clicar", "x": 1390, "y": 470, "nome": "desligada_peca_some" },
+    { "acao": "clicar", "x": 1340, "y": 470, "nome": "ligada_de_novo" },
+    { "acao": "clicar", "x": 1450, "y": 470, "nome": "travada" },
+    { "acao": "clicar", "x": 800, "y": 500, "nome": "clique_na_peca_nao_escolhe" },
+    { "acao": "tecla", "tecla": "ctrl+z", "nome": "desfazer_destrava" }
+  ]
+}

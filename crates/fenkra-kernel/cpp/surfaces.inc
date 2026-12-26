@@ -4,6 +4,7 @@
 
 #include <TColStd_Array1OfInteger.hxx>
 #include <TColStd_Array1OfReal.hxx>
+#include <TColStd_Array2OfReal.hxx>
 #include <TColgp_Array2OfPnt.hxx>
 #include <BRepTopAdaptor_FClass2d.hxx>
 #include <BRepLProp_SLProps.hxx>
@@ -421,13 +422,18 @@ std::unique_ptr<Shape> bezier_faces(rust::Slice<const double> poles) {
 // remendos da forma livre e a concordância chegam aqui já calculadas; o kernel só monta a face.
 std::unique_ptr<Shape> bspline_face(rust::Slice<const double> poles, uint32_t nu, uint32_t nv, uint32_t gu, uint32_t gv, rust::Slice<const double> ku, rust::Slice<const double> kv) {
     return guard("face B-spline", [&] {
-        if (gu < 1 || gv < 1 || nu < gu + 1 || nv < gv + 1 || poles.size() != size_t(nu) * nv * 3 || ku.size() != size_t(nu) + gu + 1 || kv.size() != size_t(nv) + gv + 1)
+        // quatro números por polo: o quarto é o peso (NURBS racional, B154)
+        const bool racional = poles.size() == size_t(nu) * nv * 4;
+        const size_t passo = racional ? 4 : 3;
+        if (gu < 1 || gv < 1 || nu < gu + 1 || nv < gv + 1 || poles.size() != size_t(nu) * nv * passo || ku.size() != size_t(nu) + gu + 1 || kv.size() != size_t(nv) + gv + 1)
             throw std::runtime_error("polos e nós não combinam");
         TColgp_Array2OfPnt p(1, int(nu), 1, int(nv));
+        TColStd_Array2OfReal pesos(1, int(nu), 1, int(nv));
         for (uint32_t i = 0; i < nu; ++i)
             for (uint32_t j = 0; j < nv; ++j) {
-                const double* q = poles.data() + 3 * (size_t(i) * nv + j);
+                const double* q = poles.data() + passo * (size_t(i) * nv + j);
                 p(int(i) + 1, int(j) + 1) = gp_Pnt(q[0], q[1], q[2]);
+                pesos(int(i) + 1, int(j) + 1) = racional ? q[3] : 1.0;
             }
         auto separar = [](rust::Slice<const double> todos, std::vector<double>& nos, std::vector<int>& mult) {
             for (double x : todos) {
@@ -444,7 +450,8 @@ std::unique_ptr<Shape> bspline_face(rust::Slice<const double> poles, uint32_t nu
         TColStd_Array1OfInteger muu(1, int(nos_u.size())), muv(1, int(nos_v.size()));
         for (size_t i = 0; i < nos_u.size(); ++i) knu(int(i) + 1) = nos_u[i], muu(int(i) + 1) = mult_u[i];
         for (size_t i = 0; i < nos_v.size(); ++i) knv(int(i) + 1) = nos_v[i], muv(int(i) + 1) = mult_v[i];
-        Handle(Geom_BSplineSurface) s = new Geom_BSplineSurface(p, knu, knv, muu, muv, int(gu), int(gv));
+        Handle(Geom_BSplineSurface) s = racional ? new Geom_BSplineSurface(p, pesos, knu, knv, muu, muv, int(gu), int(gv))
+                                                 : new Geom_BSplineSurface(p, knu, knv, muu, muv, int(gu), int(gv));
         BRepBuilderAPI_MakeFace mk(s, 1e-7);
         if (!mk.IsDone()) throw std::runtime_error("a face saiu degenerada");
         return wrap(mk.Face());

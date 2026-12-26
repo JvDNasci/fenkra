@@ -102,6 +102,7 @@ pub enum Op {
     ForcaSelecao,
     Degrade,
     CorFundo,
+    FundoMouse,
     FundosProntos,
     RefEspessura,
     RefTipo,
@@ -212,6 +213,7 @@ pub const OPCOES: &[Info] = &[
     o(Op::ForcaSelecao, P::Vista, "Estilo de exibição", "Força do realce da seleção", "1,00 é o normal.", &["intensidade_selecao"]),
     o(Op::Degrade, P::Vista, "Fundo", "Degradê de duas cores", "", &["gradient"]),
     o(Op::CorFundo, P::Vista, "Fundo", "Cor do fundo", "", &["bg_top", "bg_bottom"]),
+    o(Op::FundoMouse, P::Vista, "Fundo", "Fundo que acompanha o mouse", "Clarão suave atrás da peça. 0 desliga. Some no alto contraste, no modo leve e em peça muito pesada.", &["acabamento.fundo_mouse"]),
     o(Op::FundosProntos, P::Vista, "Fundo", "Fundos prontos", "", &["bg_top", "bg_bottom", "gradient"]),
     o(Op::Predefinicao3d, P::Vista, "Luz do 3D", "Acabamento pronto", "Ajusta de uma vez a luz, a sombra, o reflexo e as linhas.", &["acabamento.luz_forca", "graficos.efeitos.nivel", "linhas"]),
     o(Op::LuzForca, P::Vista, "Luz do 3D", "Força da luz", "Quanto a luz principal clareia a peça. 1,00 é o normal.", &["acabamento.luz_forca"]),
@@ -669,7 +671,13 @@ fn desenhar(ui: &mut Ui, i: &Info, a: &mut Alvo) {
             } else {
                 ui_a::linha(ui, nome, ajuda, |ui| ui_a::cor_ui(ui, &mut s.bg_bottom));
             }
+            let def = crate::theme::current().unwrap_or_else(crate::theme::default_def);
+            let meio = if s.gradient { crate::estilo::mistura(s.bg_bottom, s.bg_top, 0.5) } else { s.bg_bottom };
+            if crate::fundo_mouse::fundo_esconde_a_peca(&def, meio) {
+                ui.label(egui::RichText::new(tr("A peça quase some neste fundo: escolha um tom mais claro ou mais escuro.")).small().color(crate::theme::st_warn()));
+            }
         }
+        Op::FundoMouse => desliza(ui, i, &mut s.acabamento.fundo_mouse, 0.0..=1.0, "", 2),
         Op::FundosProntos => ui_a::bloco(ui, nome, ajuda, |ui| {
             let c = ui_a::cores(ui);
             ui.horizontal_wrapped(|ui| {

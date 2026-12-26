@@ -108,6 +108,10 @@ impl App {
             self.scene_dirty = true;
             ui.close();
         }
+        if acao(ui, tr("Camadas do modelo…"), !self.in_asm(), false).on_hover_text(tr("Esconde, trava ou colore vários corpos, sketches e referências de uma vez. Fica gravado na peça.")).clicked() {
+            crate::camadas3d_ui::abrir();
+            ui.close();
+        }
         let rotulo_origem = if self.open.doc.origin_visible { "Esconder a origem   Alt+O" } else { "Mostrar a origem   Alt+O" };
         if acao(ui, tr(rotulo_origem), true, false).on_hover_text(tr("Liga ou desliga os três planos e os eixos da origem de uma vez. A escolha fica gravada no arquivo; esconder não apaga nada.")).clicked() {
             acts.push(Act::Origem);

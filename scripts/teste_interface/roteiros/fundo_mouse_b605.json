@@ -1,0 +1,8 @@
+{
+  "descricao": "B605: peça de exemplo aberta. O clarão do fundo segue o mouse e some fora da vista; repetir em claro, escuro e alto contraste (nele não aparece). Coordenadas NAO conferidas.",
+  "passos": [
+    { "acao": "mover", "x": 700, "y": 300, "esperar": 1, "nome": "clarao_em_cima" },
+    { "acao": "mover", "x": 1100, "y": 750, "esperar": 1, "nome": "clarao_embaixo" },
+    { "acao": "mover", "x": 60, "y": 400, "esperar": 1, "nome": "sem_clarao_fora_da_vista" }
+  ]
+}

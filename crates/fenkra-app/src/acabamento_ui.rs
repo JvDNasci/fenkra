@@ -26,11 +26,13 @@ pub struct Acabamento {
     pub luz_altura: f32,
     /// força da luz de ambiente (1 = de fábrica)
     pub luz_ambiente: f32,
+    /// clarão no fundo do 3D que acompanha o mouse: 0 desligado, 1 cheio (`fundo_mouse.rs`)
+    pub fundo_mouse: f32,
 }
 
 impl Default for Acabamento {
     fn default() -> Self {
-        Acabamento { dicas: true, atalhos: true, realce: true, brilho: 1., luz_forca: 1., luz_giro: -45., luz_altura: 37.5, luz_ambiente: 1. }
+        Acabamento { dicas: true, atalhos: true, realce: true, brilho: 1., luz_forca: 1., luz_giro: -45., luz_altura: 37.5, luz_ambiente: 1., fundo_mouse: 0.6 }
     }
 }
 

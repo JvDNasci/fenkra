@@ -12,7 +12,7 @@ use crate::render::Camera;
 use crate::ui_ext::dv;
 use eframe::egui::{self, Rect, RichText, Stroke};
 use fenkra_core::pmi::Pmi;
-use fenkra_solidos::esquema_pmi::{self as ep, ModoEsquema, PlanoRef, RegrasEsquema};
+use fenkra_solidos::esquema_pmi::{self as ep, Conferencia, ModoEsquema, PlanoRef, RegrasEsquema};
 use glam::Vec3;
 use std::cell::RefCell;
 
@@ -21,7 +21,7 @@ struct Estado {
     /// falso: "Refazer tudo" (a regra manda de novo nas geradas)
     preservar: bool,
     /// proposta para as regras de `calculada`
-    proposta: Result<(Vec<PlanoRef>, Vec<Pmi>), String>,
+    proposta: Result<(Vec<PlanoRef>, Vec<Pmi>, Conferencia), String>,
     calculada: Option<(RegrasEsquema, String)>,
 }
 
@@ -52,7 +52,7 @@ fn atualizar(app: &App, e: &mut Estado) {
     if e.calculada.as_ref().is_some_and(|(r, k)| *r == e.regras && *k == chave) {
         return;
     }
-    e.proposta = ep::propor(d, &e.regras);
+    e.proposta = ep::propor_e_conferir(d, &e.regras);
     e.calculada = Some((e.regras.clone(), chave));
 }
 
@@ -74,7 +74,7 @@ pub fn previa(app: &App, ui: &egui::Ui, rect: Rect, cam: &Camera) {
     ESTADO.with(|e| {
         let e = e.borrow();
         let Some(e) = e.as_ref() else { return };
-        let Ok((drf, prop)) = &e.proposta else { return };
+        let Ok((drf, prop, conf)) = &e.proposta else { return };
         let painter = ui.painter_at(rect);
         let acento = crate::theme::accent(ui.visuals());
         let fundo = ui.visuals().extreme_bg_color;
@@ -103,8 +103,15 @@ pub fn previa(app: &App, ui: &egui::Ui, rect: Rect, cam: &Camera) {
             painter.rect(q, 0., acento, Stroke::new(1.5, texto), egui::StrokeKind::Outside);
             painter.text(c, egui::Align2::CENTER_CENTER, r.letra.to_string(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(15.)), fundo);
         }
-        // geradas que saem
         let aviso = crate::theme::st_warn();
+        // o que as cotas ainda não determinam
+        for p in conf.faltam.iter().chain(&conf.a_conferir) {
+            if let Some(a) = proj(p.ponto) {
+                painter.circle_stroke(a, 8., Stroke::new(2., aviso));
+                painter.text(a, egui::Align2::CENTER_CENTER, "?", fonte.clone(), aviso);
+            }
+        }
+        // geradas que saem
         for p in app.open.doc.pmi.iter().filter(|p| ep::gerada(p) && !prop.iter().any(|q| q.name == p.name)) {
             let Some(a) = p.anchors.first().and_then(|a| proj(*a)) else { continue };
             let r = 7.;
@@ -130,6 +137,26 @@ fn linha_feature(ui: &mut egui::Ui, nome: &str, dica: &str, r: &mut ep::RegraFea
             });
         }
     });
+}
+
+/// Diz se as cotas determinam a peça, o que falta, o que se repete e o que a conta não alcança.
+fn mostrar_conferencia(ui: &mut egui::Ui, c: &Conferencia) {
+    if c.determina() && c.sobram.is_empty() {
+        ui.label(tr("As cotas determinam a peça, sem repetição."));
+        return;
+    }
+    let aviso = crate::theme::st_warn();
+    for (titulo, lista) in [("Falta cotar", &c.faltam), ("Confira à mão", &c.a_conferir)] {
+        for m in ep::fecha::MOTIVOS {
+            let n = lista.iter().filter(|p| p.motivo == m).count();
+            if n > 0 {
+                ui.label(RichText::new(format!("{}: {} ({n})", tr(titulo), tr(m))).color(aviso));
+            }
+        }
+    }
+    if !c.sobram.is_empty() {
+        ui.label(RichText::new(format!("{}: {}", tr("Medida repetida"), c.sobram.join(", "))).color(aviso)).on_hover_text(tr("Outra cota já dá esta medida. Apague uma delas ou deixe-a como referência."));
+    }
 }
 
 /// Janela do assistente; chamada a cada quadro com a área da viewport.
@@ -180,11 +207,12 @@ pub fn janela(app: &mut App, ctx: &egui::Context, area: Rect) {
         // 4. resultado
         ui.separator();
         let pode = match &e.proposta {
-            Ok((drf, prop)) => {
+            Ok((drf, prop, conf)) => {
                 let letras: Vec<String> = drf.iter().map(|r| r.letra.to_string()).collect();
                 ui.label(format!("{}: {}", tr("Referências"), letras.join(", "))).on_hover_text(tr("A: a maior face plana; B: a maior perpendicular a A; C: a maior perpendicular às duas. Empate fica com a face de apoio."));
                 let (n, m, s) = contagem(&atual, prop);
                 ui.label(RichText::new(format!("{n} {}, {m} {}, {s} {}", tr("novas"), tr("mantidas"), tr("saem"))).strong());
+                mostrar_conferencia(ui, conf);
                 true
             }
             Err(msg) => {
@@ -212,7 +240,7 @@ pub fn janela(app: &mut App, ctx: &egui::Context, area: Rect) {
         Resposta::Nada => ESTADO.with(|s| *s.borrow_mut() = Some(e)),
         Resposta::Cancelar => {}
         Resposta::Aplicar => {
-            if let Ok((_, prop)) = e.proposta {
+            if let Ok((_, prop, _)) = e.proposta {
                 let antes = app.open.doc.clone();
                 let rel = ep::aplicar(&mut app.open.doc, prop, !e.preservar);
                 app.push_undo_pub(antes);
@@ -249,6 +277,13 @@ fn demo(app: &mut App) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn motivos_da_conferencia_tem_traducao() {
+        for m in ep::fecha::MOTIVOS {
+            assert!(crate::i18n::tem_traducao(m), "{m}");
+        }
+    }
 
     #[test]
     fn contagem_separa_novas_mantidas_e_as_que_saem() {

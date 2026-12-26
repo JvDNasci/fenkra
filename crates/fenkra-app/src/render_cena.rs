@@ -182,10 +182,10 @@ pub fn modelo(app: &App, cfg: &ConfigRender) -> Modelo {
     let mut objetos = vec![];
     for (ci, b) in r.bodies.iter().enumerate() {
         let Some(col) = doc.collectors.iter().find(|c| c.id == b.collector) else { continue };
-        if !col.visible {
+        if !doc.corpo_mostrado(col) {
             continue;
         }
-        let base = doc.appearance.unwrap_or(Appearance { color: col.color, finish: col.finish, texture: col.texture });
+        let base = doc.aparencia_do_coletor(col);
         let cena = doc.cena.as_ref();
         let base = cena.and_then(|c| c.aparencia_do_corpo(b.collector)).unwrap_or(base);
         let chave = b.collector.0;
