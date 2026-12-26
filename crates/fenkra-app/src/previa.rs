@@ -142,7 +142,8 @@ pub fn decorar(doc: &Document, r: &RecomputeResult, f: &Fantasma, s: &mut crate:
             helice(h, cor_linha(f.cor), cor_linha(f.entrada), &mut s.overlay);
         }
     }
-    crate::previa_leve_ui::desenhar(r, f, feat.target, s);
+    // B487: o que sai da peça aparece na cor de retirada também na prévia leve
+    crate::previa_leve_ui::desenhar(r, &Fantasma { cor: f.cor_de(doc), ..*f }, feat.target, s);
     crate::entradas::destacar(doc, r, f, s);
     plano_referenciado(doc, r, f, s);
 }

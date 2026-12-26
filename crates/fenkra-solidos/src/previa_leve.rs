@@ -19,7 +19,7 @@
 
 use crate::geo3d::V3;
 use crate::{Ctx, KernelError};
-use fenkra_core::{EdgeMode, EdgeSel, Feature, FeatureKind, Id, PatternKind};
+use fenkra_core::{BoolOp, EdgeMode, EdgeSel, Feature, FeatureKind, Id, PatternKind};
 use fenkra_kernel::Xform;
 
 /// O que um comando pesado vai fazer, em geometria barata.
@@ -56,7 +56,18 @@ pub fn cobre(k: &FeatureKind) -> bool {
         // B356: varredura e multisseções varrem ou costuram perfis com o kernel e fazem a booleana com
         // o corpo; a prévia leve mostra só a caixa que os perfis e o caminho ocupam
         FeatureKind::Sweep(_) | FeatureKind::Loft(_) => true,
-        k => so_no_fim(k),
+        k => solido(k) || so_no_fim(k),
+    }
+}
+
+/// B487: extrusão e furo. A ferramenta é barata; o que custa é a booleana com o corpo inteiro, então a
+/// prévia mostra só a ferramenta. A interseção fica inteira (o que sobra não se vê pela ferramenta) e a
+/// rosca modelada mantém a prévia própria (B351), com o furo cortado e só a hélice em linhas.
+pub fn solido(k: &FeatureKind) -> bool {
+    match k {
+        FeatureKind::Extrude(e) => e.op != BoolOp::Intersect,
+        FeatureKind::Hole(_) => !crate::rosca_furo::modelada(k),
+        _ => false,
     }
 }
 
@@ -106,19 +117,26 @@ pub fn so_no_fim(k: &FeatureKind) -> bool {
 /// que custam por corpo inteiro, não. O recorte fica completo: a prévia dele mostra o contorno nos
 /// dois estados, que só o cálculo real dá.
 pub fn por_dentro(k: &FeatureKind) -> bool {
-    matches!(k, FeatureKind::SmFlange(_) | FeatureKind::SmHem(_) | FeatureKind::SmBend(_) | FeatureKind::SmSurfFlange(_))
+    solido(k) || matches!(k, FeatureKind::SmFlange(_) | FeatureKind::SmHem(_) | FeatureKind::SmBend(_) | FeatureKind::SmSurfFlange(_))
 }
 
 /// O comando `f` do documento roda na versão leve quando aberto? Igual a `cobre`, menos chapa e
-/// estrutural que não são o último comando ativo.
+/// estrutural que não são o último comando ativo. Extrusão e furo (B487) também só no fim, e só quando
+/// já há um corpo onde agir: a primeira extrusão da peça aparece inteira. Em peça de chapa ficam inteiros,
+/// porque a ferramenta ainda é levada entre a dobrada e a planificada.
 pub fn cobre_no(doc: &fenkra_core::Document, f: &Feature) -> bool {
     if !cobre(&f.kind) {
         return false;
     }
-    if !so_no_fim(&f.kind) {
+    let Some(i) = doc.features.iter().position(|g| g.id == f.id) else { return false };
+    if solido(&f.kind) {
+        let ha_corpo = (0..i).any(|k| doc.is_active(k) && doc.features[k].target == f.target && !matches!(doc.features[k].kind, FeatureKind::Sketch(_)));
+        if !ha_corpo || doc.sheet.is_some() {
+            return false;
+        }
+    } else if !so_no_fim(&f.kind) {
         return true;
     }
-    let Some(i) = doc.features.iter().position(|g| g.id == f.id) else { return false };
     !(i + 1..doc.features.len()).any(|k| doc.is_active(k))
 }
 
@@ -389,6 +407,39 @@ impl Ctx<'_> {
                 Err(_) => viz.caixas.push(cantos_da_caixa(lo, hi)),
             }
             self.previas.push(viz);
+        }
+    }
+
+    /// B487: a extrusão ou o furo aberto mostra só a ferramenta? Sem corpo no destino (um comando de
+    /// antes falhou), o cálculo segue normal.
+    pub(crate) fn leve_solido(&self, f: &Feature) -> bool {
+        solido(&f.kind) && self.leve_dentro(f) && self.body(f.target).is_some()
+    }
+
+    /// B487: prévia da ferramenta de extrusão ou furo, sem a booleana. O que entra aparece como volume
+    /// translúcido com arestas; o que sai, só as arestas, encurtadas ao longo de `eixo` até a caixa do
+    /// corpo (a ferramenta "através de tudo" passa muito da peça).
+    pub(crate) fn previa_do_solido(&mut self, f: &Feature, tool: &fenkra_kernel::Shape, corta: bool, eixo: Option<V3>) {
+        use crate::geo3d::{add, dist, dot, mul, unit};
+        let antes = self.previas.len();
+        self.previa_da_ferramenta(f, tool);
+        if !corta {
+            return;
+        }
+        let caixa = self.body(f.target).and_then(|b| b.bbox());
+        for v in &mut self.previas[antes..] {
+            v.triangulos.clear();
+            let (Some((lo, hi)), Some(d)) = (caixa, eixo.and_then(unit)) else { continue };
+            let ts = cantos_da_caixa(lo, hi).map(|c| dot(c, d));
+            let (t0, t1) = (ts.iter().copied().fold(f64::INFINITY, f64::min), ts.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+            let encurta = |p: V3| {
+                let t = dot(p, d);
+                add(p, mul(d, t.clamp(t0, t1) - t))
+            };
+            for l in &mut v.linhas {
+                *l = l.map(encurta);
+            }
+            v.linhas.retain(|[a, b]| dist(*a, *b) > 1e-6);
         }
     }
 

@@ -5595,6 +5595,11 @@ impl Ctx<'_> {
                 // papel de cada face só nas extrusões simples, nas demais fica desconhecido
                 let _ = &sk.loops;
                 let (tool, roles) = self.tool_extrusao(e, &face, frame, dir, loops_size(&sk.loops), taper, f.target)?;
+                // B487: aberta para edição, só a ferramenta, sem a booleana
+                if self.leve_solido(f) {
+                    self.previa_do_solido(f, &tool, e.op == BoolOp::Cut, Some(dir));
+                    return Ok(warn_open);
+                }
                 // corte que não alcança o corpo (sentido errado, ferramenta fora dele) não remove nada
                 let vol0 = if e.op == BoolOp::Cut { self.body(f.target).map(|b| b.mass().volume) } else { None };
                 self.apply_roles(f.target, tool, e.op, f.id, roles)?;
@@ -5806,9 +5811,16 @@ impl Ctx<'_> {
                         tool = tool.compound(&t2);
                     }
                 }
-                // B15: parede, cabeça, ponta e fundo de cada furo como papéis
-                let papeis = papeis::furos(&tool, &seats, d, &depths).filter(|r| r.len() == tool.face_count() as usize);
-                self.apply_roles(f.target, tool, BoolOp::Cut, f.id, papeis)?;
+                // B487: aberto para edição, só as arestas da ferramenta, sem a booleana
+                let leve = self.leve_solido(f);
+                if leve {
+                    let paralelos = seats.iter().all(|s| geo3d::dot(s.1, seats[0].1).abs() > 1. - 1e-9);
+                    self.previa_do_solido(f, &tool, true, paralelos.then_some(seats[0].1));
+                } else {
+                    // B15: parede, cabeça, ponta e fundo de cada furo como papéis
+                    let papeis = papeis::furos(&tool, &seats, d, &depths).filter(|r| r.len() == tool.face_count() as usize);
+                    self.apply_roles(f.target, tool, BoolOp::Cut, f.id, papeis)?;
+                }
                 let Some(t) = &h.thread else { return Ok(None) };
                 // B351: onde a rosca fica em cada furo. Cosmética e prévia leve só registram a posição
                 // (linhas e textura); o sulco helicoidal só é construído ao concluir
@@ -5850,7 +5862,11 @@ impl Ctx<'_> {
                     let chanfro = em_mm(chanfro_bruto, h.extra.thread_chamfer_unit, spec.pitch, rosca_furo::profundidade_do_filete(spec.pitch));
                     if chanfro > 1e-9 && cabeca <= 1e-9 {
                         let cone = rosca_furo::chanfro_de_entrada(o, tdir, d, chanfro)?;
-                        self.apply(f.target, cone, BoolOp::Cut, f.id)?;
+                        if leve {
+                            self.previa_do_solido(f, &cone, true, None);
+                        } else {
+                            self.apply(f.target, cone, BoolOp::Cut, f.id)?;
+                        }
                     }
                     let topo = em_mm(topo_bruto, h.extra.thread_top_gap_unit, spec.pitch, lim);
                     let folga = folga_passos(lim, spec.pitch);
@@ -8336,7 +8352,8 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
             // prévia leve (B356): o corpo passou intacto, então a assinatura dele não depende dos campos do
             // comando; assim a malha em cache vale enquanto a pessoa edita, e o resultado leve continua
             // distinto do final para os comandos de depois
-            let leve = cache.leve == Some(f.id) && previa_leve::cobre_no(doc, f);
+            // B487: extrusão e furo só foram leves se deixaram prévia (sem corpo no destino, o cálculo foi o normal)
+            let leve = cache.leve == Some(f.id) && previa_leve::cobre_no(doc, f) && (!previa_leve::solido(&f.kind) || cx.previas.iter().any(|p| p.feature == f.id));
             for b in &touched {
                 let nova = if leve { cx.body_sig.get(b).copied().unwrap_or(0).wrapping_mul(1_000_003).wrapping_add(0x1EE) } else { sig };
                 cx.body_sig.insert(*b, nova);
