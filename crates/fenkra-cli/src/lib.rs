@@ -25,6 +25,7 @@ pub mod selecao;
 pub(crate) mod montagem;
 mod sessao;
 pub mod features;
+pub mod familia;
 pub mod topologia;
 pub mod ver;
 pub mod visualizar;

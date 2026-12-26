@@ -3112,6 +3112,13 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                     ui.radio_value(&mut n.mode, LoadMode::Visualizacao, tr("só visualização"));
                 });
                 ui.checkbox(&mut n.simplificada, tr("Versão simplificada")).on_hover_text(tr("Desenha o componente sempre com a malha mais grossa, de qualquer distância. Volume, massa e medidas continuam os da peça."));
+                crate::editor::check(ui, &mut n.fora_da_lista, "Fora da lista de peças").on_hover_text(tr("Não entra na lista de materiais nem nas quantidades; continua no 3D e na massa"));
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(tr("Fornecimento"));
+                    ui.radio_value(&mut n.comprado, None, tr("não marcado"));
+                    ui.radio_value(&mut n.comprado, Some(false), tr("fabricado"));
+                    ui.radio_value(&mut n.comprado, Some(true), tr("comprado"));
+                });
                 let mut own = n.color.is_some();
                 ui.horizontal(|ui| {
                     if crate::editor::check(ui, &mut own, "cor própria").changed() {

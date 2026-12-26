@@ -331,6 +331,28 @@ pub fn dim_value(dm: &Dim, v: &View, p: &Proj) -> Option<(f64, Vec<V2>)> {
     Some((val, pts))
 }
 
+/// Classe de ajuste com os desvios da ISO 286 ao lado (ou no lugar), quando a cota pede.
+fn com_desvios(d: &Drawing, dm: &Dim, val: f64, tol: String) -> String {
+    if dm.opcoes.ajuste == 0 || dm.tol_mode != TolMode::Livre || dm.kind == DimKind::Angle {
+        return tol;
+    }
+    let Some((max, min)) = fenkra_tolerancias::ajustes::ClasseTol::parse(tol.trim()).and_then(|c| c.limites_mm(val)) else { return tol };
+    let casas = dm.opcoes.precisao_tol.or(Some(3));
+    let n = |x: f64| {
+        if x.abs() < 5e-4 {
+            "0".to_string()
+        } else {
+            format!("{}{}", if x > 0. { "+" } else { "-" }, d.num_p(x.abs(), casas))
+        }
+    };
+    let desvios = format!("{}/{}", n(max - val), n(min - val));
+    if dm.opcoes.ajuste == 1 {
+        desvios
+    } else {
+        format!("{tol} ({desvios})")
+    }
+}
+
 /// Texto da cota: valor (ou texto próprio, onde "<>" vira o valor) e tolerância.
 pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
     let n = d.num_p(val, dm.precision);
@@ -343,7 +365,7 @@ pub fn dim_text(d: &Drawing, dm: &Dim, val: f64) -> String {
     };
     let base = crate::cotas::envolver(&dm.opcoes, dm.kind, base);
     let t = if dm.text.is_empty() { base } else { dm.text.replace("<>", &base) };
-    let tol = dm.tol_text(d);
+    let tol = com_desvios(d, dm, val, dm.tol_text(d));
     if tol.is_empty() {
         t
     } else {
@@ -381,6 +403,16 @@ fn rotulo_de_linha(o: &mut Out, v: &View, p: &Proj, q: V2, texto: &str, s: f64) 
         .fold(0., f64::max);
     let afasta = longe + 1. + if para_fora { 0. } else { s };
     o.text(v2add(pe, v2mul(n, afasta)), texto.to_string(), s, u[1].atan2(u[0]).to_degrees(), Align::Center);
+}
+
+/// Rosca dos furos por cima das arestas da vista.
+fn roscas_into(o: &mut Out, v: &View, p: &Proj, m: &mut Models) {
+    o.reset(Some(v.id));
+    o.color = v.color;
+    for (pl, tracejada) in crate::roscas::linhas(m, v, p) {
+        o.line(pl, if tracejada { Style::Hidden } else { Style::Thin });
+    }
+    o.color = None;
 }
 
 /// Primitivas de uma vista (linhas, sombreado, hachura, rótulo e marcas de corte/detalhe).
@@ -617,6 +649,7 @@ pub fn view_items(d: &Drawing, id: Id, m: &mut Models) -> Vec<Item> {
     let mut o = Out::default();
     let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
     view_into(&mut o, d, v, &p, d.text_height, ap.as_deref());
+    roscas_into(&mut o, v, &p, m);
     crate::camadas_desenho::aplicar(d, &mut o.items);
     // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
     d.conjunto_linhas.aplicar(&mut o.items);
@@ -674,6 +707,7 @@ fn esboco_into(o: &mut Out, d: &Drawing, e: &crate::esboco::EsbocoDesenho, f: &d
             opcoes: Default::default(),
             pmi: None,
             alvos: vec![],
+            furo: None,
         };
         let mut texto = match c.tipo {
             DimKind::Radius => format!("R{}", d.num(c.valor)),
@@ -864,6 +898,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
         let p = m.proj(d, v.id);
         let ap = crate::camadas_desenho::aparencia_das_linhas(d, v, &p, m);
         view_into(&mut o, d, v, &p, th, ap.as_deref());
+        roscas_into(&mut o, v, &p, m);
     }
     // cotas
     for dm in &d.dims {
@@ -935,6 +970,7 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
             o.alert = false;
         }
     }
+    nuvens_into(&mut o, d, sheet);
     // B117: balão numerado junto de cada característica do plano de inspeção
     if d.inspecao.baloes {
         let caixas = owner_boxes(&o.items);
@@ -970,7 +1006,20 @@ pub fn sheet(d: &Drawing, sheet: Id, m: &mut Models) -> Vec<Item> {
     crate::camadas_desenho::aplicar(d, &mut o.items);
     // depois das camadas: a espessura delas vale mais que a do conjunto (B599)
     d.conjunto_linhas.aplicar(&mut o.items);
+    crate::marca_dagua::aplicar(d, sh.size(), m.dir.as_deref(), &mut o.items);
     o.items
+}
+
+/// Nuvens de revisão com o triângulo da letra no canto de cima à esquerda.
+fn nuvens_into(o: &mut Out, d: &Drawing, folha: Id) {
+    let corrente = crate::nuvem::letra_corrente(d);
+    for n in d.nuvens.iter().filter(|n| n.sheet == folha && (!d.nuvens_so_correntes || corrente.as_ref() == Some(&n.rev))) {
+        o.reset(Some(n.id));
+        o.line(crate::nuvem::contorno(n.de, n.ate), Style::Thin);
+        let c = [n.de[0], n.ate[1]];
+        o.line(vec![[c[0] - 4.5, c[1] - 2.], [c[0] + 4.5, c[1] - 2.], [c[0], c[1] + 6.], [c[0] - 4.5, c[1] - 2.]], Style::Thin);
+        o.text([c[0], c[1] - 0.8], n.rev.clone(), 2.5, 0., Align::Center);
+    }
 }
 
 /// A folha como vai para o papel e para os arquivos: sem as camadas marcadas para não imprimir.
