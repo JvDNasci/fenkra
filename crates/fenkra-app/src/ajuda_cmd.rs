@@ -232,7 +232,8 @@ pub fn pontuar(item: &Item, consulta: &str) -> u32 {
 
 /// Comandos que casam com a consulta, do melhor ao pior.
 pub fn buscar(consulta: &str, limite: usize) -> Vec<Item> {
-    let mut v: Vec<(u32, Item)> = comandos().into_iter().map(|i| (pontuar(&i, consulta), i)).filter(|(p, _)| *p > 0).collect();
+    let sem_botao = crate::busca_extra::EXTRAS.iter().map(|x| x.0);
+    let mut v: Vec<(u32, Item)> = catalogo().iter().copied().chain(sem_botao).map(|i| (pontuar(&i, consulta), i)).filter(|(p, _)| *p > 0).collect();
     v.sort_by(|a, b| b.0.cmp(&a.0));
     v.into_iter().take(limite).map(|(_, i)| i).collect()
 }
@@ -243,6 +244,9 @@ pub struct Busca {
     pub aberta: bool,
     texto: String,
     sel: usize,
+    pub recentes: crate::busca_extra::Recentes,
+    /// a pessoa pediu para ver onde fica o botão deste comando
+    pub mostrar: Option<Item>,
 }
 
 impl Busca {
@@ -253,12 +257,14 @@ impl Busca {
     }
 
     /// Desenha a busca e devolve a ação escolhida (Enter ou clique).
-    pub fn ui(&mut self, ctx: &egui::Context) -> Option<Act> {
+    pub fn ui(&mut self, ctx: &egui::Context, s: &crate::settings::Settings) -> Option<Act> {
         if !self.aberta {
             return None;
         }
         let mut escolhida = None;
-        let achados = if self.texto.trim().is_empty() { vec![] } else { buscar(&self.texto, 8) };
+        // com a busca vazia aparecem os comandos usados há pouco
+        let vazia = self.texto.trim().is_empty();
+        let achados = if vazia { self.recentes.itens() } else { buscar(&self.texto, 8) };
         self.sel = self.sel.min(achados.len().saturating_sub(1));
         let (baixo, cima, enter, esc) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowDown), i.key_pressed(egui::Key::ArrowUp), i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
         if baixo && self.sel + 1 < achados.len() {
@@ -278,28 +284,44 @@ impl Busca {
         }
         egui::Area::new(egui::Id::new("busca_comandos")).anchor(egui::Align2::CENTER_TOP, egui::vec2(0., 80.)).order(egui::Order::Foreground).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
-                ui.set_width(440.);
+                ui.set_width(560.);
                 let r = ui.add(egui::TextEdit::singleline(&mut self.texto).hint_text(tr("Buscar comando (ex.: extrude, filete, cota)")).desired_width(f32::INFINITY));
                 r.request_focus();
                 if r.changed() {
                     self.sel = 0;
                 }
-                if achados.is_empty() && !self.texto.trim().is_empty() {
+                if vazia && !achados.is_empty() {
+                    ui.label(RichText::new(tr("Usados há pouco")).small().weak());
+                }
+                if achados.is_empty() && !vazia {
                     // B314: no tema Fênix a pluma acompanha o estado vazio
                     crate::arabesco::vazio_com_texto(ui, RichText::new(tr("Nenhum comando encontrado.")).weak());
                 }
                 for (n, i) in achados.iter().enumerate() {
-                    let linha = ui.horizontal(|ui| {
+                    let (lugar, tecla) = (crate::busca_extra::lugar(i.act, s.bench), crate::busca_extra::atalho(&s.keys, i));
+                    ui.horizontal(|ui| {
                         ui.add(egui::Image::new(crate::icons::get(i.icon)).fit_to_exact_size(egui::vec2(20., 20.)));
-                        ui.selectable_label(n == self.sel, format!("{}  ·  {}", tr(i.name), tr(i.brief)))
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if let Some(t) = tecla {
+                                ui.label(RichText::new(t).small().monospace().weak());
+                            }
+                            if let Some(l) = lugar {
+                                let onde = RichText::new(crate::busca_extra::nome_do_lugar(l, s.bench)).small().weak();
+                                if ui.add(egui::Button::new(onde).frame(false)).on_hover_text(tr("Mostra o botão na barra, por alguns segundos.")).clicked() {
+                                    self.mostrar = Some(*i);
+                                }
+                            }
+                            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                                if ui.add(egui::Button::selectable(n == self.sel, format!("{}  ·  {}", tr(i.name), tr(i.brief))).truncate()).clicked() {
+                                    escolhida = Some(i.act);
+                                }
+                            });
+                        });
                     });
-                    if linha.inner.clicked() {
-                        escolhida = Some(i.act);
-                    }
                 }
             });
         });
-        if escolhida.is_some() {
+        if escolhida.is_some() || self.mostrar.is_some() {
             self.aberta = false;
         }
         escolhida

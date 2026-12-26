@@ -10,6 +10,7 @@
 //! Também aqui: a máscara que a seleção consulta (o que foi cortado não se pega) e a marca das peças
 //! que não cortam (rugosidade + 2 nas faces, vermelho + 2 nas linhas; o sombreador desfaz).
 
+use crate::corte3d_planos::{self, Plano};
 use crate::estilo::{contraste, mistura, Rgb};
 use crate::render::{LineVertex, MeshVertex};
 use fenkra_core::Id;
@@ -17,7 +18,7 @@ use glam::{Vec2, Vec3};
 use std::cell::RefCell;
 
 /// Recuo da seção para dentro do lado visível, em fração do tamanho do modelo.
-const FOLGA: f32 = 1e-4;
+pub const FOLGA: f32 = 1e-4;
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct Corte3d {
@@ -27,12 +28,18 @@ pub struct Corte3d {
     /// posição ao longo de `normal`, em mm; `None` = meio do modelo
     pub pos: Option<f32>,
     pub inverte: bool,
+    /// segundo e terceiro planos (ADR 0152)
+    pub extras: Vec<Plano>,
+    /// só some o que todos os planos cortam
+    pub quarto: bool,
+    /// plano que o painel edita
+    pub ativo: usize,
     /// corpos ou componentes que ficam inteiros
     pub nao_cortam: Vec<Id>,
     /// régua na face cortada
     pub medir: bool,
     pub pontos: Vec<Vec3>,
-    /// seções do plano atual (uma por corpo atravessado)
+    /// seções dos planos (uma por corpo atravessado, em cada plano)
     pub secoes: Vec<Secao>,
     /// o que gerou a tampa que está na placa
     pub chave: Option<Chave>,
@@ -41,13 +48,14 @@ pub struct Corte3d {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Chave {
     pub cena: u64,
-    pub plano: [u32; 4],
+    pub planos: Vec<[u32; 4]>,
+    pub quarto: bool,
     pub cores: [Rgb; 2],
 }
 
 impl Default for Corte3d {
     fn default() -> Self {
-        Corte3d { ligado: false, normal: Vec3::Z, pos: None, inverte: false, nao_cortam: vec![], medir: false, pontos: vec![], secoes: vec![], chave: None }
+        Corte3d { ligado: false, normal: Vec3::Z, pos: None, inverte: false, extras: vec![], quarto: false, ativo: 0, nao_cortam: vec![], medir: false, pontos: vec![], secoes: vec![], chave: None }
     }
 }
 
@@ -55,6 +63,8 @@ impl Default for Corte3d {
 #[derive(Clone, PartialEq, Debug)]
 pub struct Secao {
     pub corpo: Id,
+    /// plano que a gerou, na ordem de `Corte3d::lista`
+    pub plano: usize,
     pub segs: Vec<[Vec2; 2]>,
     pub area: f32,
 }
@@ -76,27 +86,18 @@ pub fn faixa(limites: (Vec3, Vec3), n: Vec3) -> (f32, f32) {
 }
 
 impl Corte3d {
-    /// Posição em uso: a escolhida, presa ao modelo, ou o meio dele.
-    pub fn posicao(&self, limites: (Vec3, Vec3)) -> f32 {
-        let (a, b) = faixa(limites, self.normal);
-        self.pos.map_or((a + b) / 2., |p| p.clamp(a, b))
-    }
-
-    /// Plano no formato de `ViewStyle::secao`: normal do lado que some e distância.
+    /// Primeiro plano no formato de `ViewStyle::secao`: normal do lado que some e distância.
+    #[cfg(test)]
     pub fn plano(&self, limites: Option<(Vec3, Vec3)>) -> Option<[f32; 4]> {
-        if !self.ligado {
-            return None;
-        }
-        let p = self.posicao(limites?);
-        let s = if self.inverte { -1. } else { 1. };
-        let n = self.normal * s;
-        Some([n.x, n.y, n.z, p * s])
+        self.equacoes(limites).first().copied()
     }
 
     /// Para guardar no ponto de vista.
     pub fn salvo(&self, limites: Option<(Vec3, Vec3)>) -> Option<fenkra_core::CorteSalvo> {
-        let p = self.posicao(limites?);
-        self.ligado.then(|| fenkra_core::CorteSalvo { normal: self.normal.to_array().map(f64::from), pos: p as f64, inverte: self.inverte, nao_cortam: self.nao_cortam.clone() })
+        let limites = limites.filter(|_| self.ligado)?;
+        let mut v = self.lista().iter().map(|p| p.salvo(limites)).collect::<Vec<_>>();
+        let p = v.remove(0);
+        Some(fenkra_core::CorteSalvo { normal: p.normal, pos: p.pos, inverte: p.inverte, nao_cortam: self.nao_cortam.clone(), mais: v, quarto: self.so_o_canto() })
     }
 
     pub fn restaurar(&mut self, v: Option<&fenkra_core::CorteSalvo>) {
@@ -106,9 +107,10 @@ impl Corte3d {
             return;
         };
         self.ligado = true;
-        self.normal = Vec3::from(v.normal.map(|x| x as f32)).normalize_or(Vec3::Z);
-        self.pos = Some(v.pos as f32);
-        self.inverte = v.inverte;
+        let primeiro = fenkra_core::PlanoCorte { normal: v.normal, pos: v.pos, inverte: v.inverte };
+        self.ativo = 0;
+        self.por_lista(&std::iter::once(&primeiro).chain(&v.mais).map(Plano::de_salvo).collect::<Vec<_>>());
+        self.quarto = v.quarto;
         self.nao_cortam = v.nao_cortam.clone();
     }
 
@@ -118,13 +120,6 @@ impl Corte3d {
         self.pontos.clear();
         self.secoes.clear();
         publicar(None);
-    }
-
-    /// Troca de plano: a posição antiga não vale em outro eixo.
-    pub fn definir_normal(&mut self, n: Vec3, pos: Option<f32>) {
-        self.normal = n.normalize_or(Vec3::Z);
-        self.pos = pos;
-        self.pontos.clear();
     }
 
     pub fn area(&self) -> f32 {
@@ -276,8 +271,9 @@ pub struct Corpo<'a> {
     pub indices: &'a [u32],
 }
 
-/// Monta as seções e os vértices da tampa (faces e linhas) para o plano `[n, w]`.
-pub fn tampar(corpos: &[Corpo], plano: [f32; 4], tamanho: f32, texto: Rgb, campo: Rgb) -> (Vec<Secao>, Vec<MeshVertex>, Vec<LineVertex>) {
+/// Monta as seções e os vértices da tampa (faces e linhas) para o plano `[n, w]`, só dentro dos
+/// semiespaços `ficam` (os outros planos do corte).
+pub fn tampar(corpos: &[Corpo], plano: [f32; 4], ficam: &[[f32; 4]], tamanho: f32, texto: Rgb, campo: Rgb) -> (Vec<Secao>, Vec<MeshVertex>, Vec<LineVertex>) {
     let n = Vec3::new(plano[0], plano[1], plano[2]);
     let d = plano[3] - tamanho * FOLGA;
     let (u, v) = base(n);
@@ -285,7 +281,7 @@ pub fn tampar(corpos: &[Corpo], plano: [f32; 4], tamanho: f32, texto: Rgb, campo
     let (mut secoes, mut faces, mut linhas) = (vec![], vec![], vec![]);
     let passo = (tamanho / 60.).max(0.05);
     for (i, c) in corpos.iter().enumerate() {
-        let segs = segmentos(c.posicoes, c.indices, n, d);
+        let segs = corte3d_planos::aparar_por(segmentos(c.posicoes, c.indices, n, d), n, d, ficam);
         if segs.is_empty() {
             continue;
         }
@@ -306,7 +302,7 @@ pub fn tampar(corpos: &[Corpo], plano: [f32; 4], tamanho: f32, texto: Rgb, campo
         for s in hachura(&segs, graus, traco).iter().chain(&segs) {
             linhas.extend(s.map(|p| LineVertex { pos: mundo(p, sobe), col: rgb(tinta, 1.) }));
         }
-        secoes.push(Secao { corpo: c.id, area: area(&tris), segs });
+        secoes.push(Secao { corpo: c.id, plano: 0, area: area(&tris), segs });
     }
     (secoes, faces, linhas)
 }
@@ -315,11 +311,13 @@ pub fn tampar(corpos: &[Corpo], plano: [f32; 4], tamanho: f32, texto: Rgb, campo
 
 #[derive(Clone, Default)]
 pub struct Mascara {
-    pub plano: [f32; 4],
+    pub planos: Vec<[f32; 4]>,
+    /// só some o que todos os planos cortam
+    pub quarto: bool,
     /// índices dos corpos que não cortam
     pub livres: Vec<usize>,
-    /// contorno de todas as tampas
-    pub tampas: Vec<Vec<[Vec2; 2]>>,
+    /// contorno de todas as tampas, com o plano de cada uma
+    pub tampas: Vec<(usize, Vec<[Vec2; 2]>)>,
 }
 
 thread_local! {
@@ -333,30 +331,28 @@ pub fn publicar(m: Option<Mascara>) {
 
 /// O ponto `p` do corpo `corpo` foi cortado da vista?
 pub fn escondido(corpo: usize, p: Vec3) -> bool {
-    MASCARA.with_borrow(|m| m.as_ref().is_some_and(|m| !m.livres.contains(&corpo) && Vec3::from_slice(&m.plano[..3]).dot(p) > m.plano[3]))
+    MASCARA.with_borrow(|m| m.as_ref().is_some_and(|m| !m.livres.contains(&corpo) && corte3d_planos::some(&m.planos, m.quarto, p)))
 }
 
 /// Até onde o raio enxerga: a distância da tampa, quando ele entra no modelo por ela.
 pub fn barreira(o: Vec3, d: Vec3) -> f32 {
     MASCARA.with_borrow(|m| {
         let Some(m) = m else { return f32::MAX };
-        let n = Vec3::from_slice(&m.plano[..3]);
-        let dn = d.dot(n);
-        if dn >= -1e-6 {
-            return f32::MAX;
-        }
-        let t = (m.plano[3] - o.dot(n)) / dn;
-        if t <= 0. {
-            return f32::MAX;
-        }
-        let (u, v) = base(n);
-        let q = o + d * t;
-        let q = Vec2::new(q.dot(u), q.dot(v));
-        if m.tampas.iter().any(|s| contem(s, q)) {
-            t * 1.001 + 0.05
-        } else {
-            f32::MAX
-        }
+        m.planos.iter().enumerate().fold(f32::MAX, |perto, (i, plano)| {
+            let n = Vec3::from_slice(&plano[..3]);
+            let dn = d.dot(n);
+            if dn >= -1e-6 {
+                return perto;
+            }
+            let t = (plano[3] - o.dot(n)) / dn;
+            if t <= 0. {
+                return perto;
+            }
+            let (u, v) = base(n);
+            let q = o + d * t;
+            let q = Vec2::new(q.dot(u), q.dot(v));
+            if m.tampas.iter().any(|(k, s)| *k == i && contem(s, q)) { perto.min(t * 1.001 + 0.05) } else { perto }
+        })
     })
 }
 

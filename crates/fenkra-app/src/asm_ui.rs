@@ -107,6 +107,10 @@ pub enum AsmCtx {
     Select(Id),
     Delete(Id),
     SubFromSel,
+    /// lista do que está sob o ponto clicado
+    Outro,
+    Inverter,
+    PorTamanho,
     /// restrição que tira um grau livre do componente (B498)
     Grau(Id, u8),
 }
@@ -264,8 +268,8 @@ pub struct AsmState {
     pub modified: bool,
     /// painel de interferências aberto, com a última análise (B264)
     pub interf: Option<crate::asm_interf::Estado>,
-    /// mostrar só o componente selecionado
-    pub isolate: bool,
+    /// peças à mostra sozinhas, travadas até sair do isolamento
+    pub isolar: crate::asm_isolar::Isolamento,
     /// mover respeitando as restrições (resolve ao soltar)
     pub respect: bool,
     /// parar o movimento no primeiro contato entre sólidos
@@ -434,7 +438,7 @@ impl AsmState {
             redo: vec![],
             modified: false,
             interf: None,
-            isolate: false,
+            isolar: Default::default(),
             respect: true,
             stop_collision: false,
             editing_part: None,
@@ -562,19 +566,18 @@ impl AsmState {
         self.furos_rel = rel;
     }
 
+    /// Deixa escolhidas só estas peças, fora do que está clicado no 3D (que fica vazio).
+    pub(crate) fn escolher_pecas(&mut self, ids: Vec<Id>) {
+        self.sel = ids.last().copied();
+        self.multi = if ids.len() > 1 { ids } else { vec![] };
+        self.ultimo_pick = (None, 0);
+        self.fantasma_novo = true;
+    }
+
     /// Montagem como ela aparece agora: estado de exibição e isolamento aplicados.
     fn montagem_mostrada(&self) -> Assembly {
         let mut shown = self.asm.with_state(&self.live);
-        if self.isolate {
-            let manter: Vec<Id> = self.multi.iter().copied().chain(self.sel).collect();
-            if !manter.is_empty() {
-                for n in &mut shown.nodes {
-                    if !manter.contains(&n.id) && !matches!(n.kind, NodeKind::Group) {
-                        n.visible = false;
-                    }
-                }
-            }
-        }
+        self.isolar.na_montagem(&mut shown);
         shown
     }
 
@@ -584,6 +587,7 @@ impl AsmState {
         let antiga = std::mem::replace(&mut self.view, Some(c.result));
         self.instancias = c.instancias;
         self.caixas = c.caixas;
+        self.isolar.na_vista(&self.asm, &mut self.view_doc);
         self.contornos.clear();
         fase("fundo_soltar", || drop((antigo_doc, antiga)));
         fase("fundo_acompanhar", || crate::asm_exibicao::acompanhar(self));
@@ -1943,7 +1947,7 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                             *act = Some((n.id, 1));
                             ui.close();
                         }
-                        if ui.button(tr("🔍 Isolar (mostrar só este)")).clicked() {
+                        if ui.button(if st.isolar.ativo(&st.asm) { tr("Sair do isolamento") } else { tr("🔍 Isolar (mostrar só este)") }).clicked() {
                             *act = Some((n.id, 10));
                             ui.close();
                         }
@@ -2343,9 +2347,6 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
             st.sel = Some(s);
             st.multi.clear();
         }
-        if st.isolate {
-            st.dirty = true;
-        }
     }
     // item escolhido: as peças envolvidas ficam realçadas (sem passar o mouse)
     let st_ro = app.asm.as_ref().unwrap();
@@ -2423,8 +2424,13 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
             return;
         }
         10 => {
-            st.sel = Some(id);
-            st.isolate = !st.isolate;
+            if st.isolar.ativo(&st.asm) {
+                st.isolar.sair();
+            } else {
+                let selecao = crate::asm_selecao::alvos(st, &app.picks);
+                st.isolar.isolar(id, &selecao);
+                st.sel = Some(id);
+            }
             st.dirty = true;
             return;
         }
@@ -3745,6 +3751,10 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
             out = Some(AsmCtx::Edit(c));
             ui.close();
         }
+        if ui.button(tr("Selecionar outro…")).clicked() {
+            out = Some(AsmCtx::Outro);
+            ui.close();
+        }
         if ui.button(tr("☑ Selecionar na árvore")).clicked() {
             out = Some(AsmCtx::Select(c));
             ui.close();
@@ -3761,7 +3771,7 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
             out = Some(AsmCtx::Hide(c));
             ui.close();
         }
-        if ui.button(tr("🔍 Isolar")).clicked() {
+        if ui.button(if st.isolar.ativo(&st.asm) { tr("Sair do isolamento") } else { tr("🔍 Isolar") }).clicked() {
             out = Some(AsmCtx::Isolate(c));
             ui.close();
         }
@@ -3777,6 +3787,14 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
     }
     if comp.is_none() && app.picks.len() < 2 {
         ui.label(RichText::new(tr("Clique numa peça (ou escolha dois elementos para restringir)")).weak());
+        if ui.button(tr("Selecionar por tamanho…")).clicked() {
+            out = Some(AsmCtx::PorTamanho);
+            ui.close();
+        }
+        if st.sel.is_some() && ui.button(tr("Inverter a seleção")).clicked() {
+            out = Some(AsmCtx::Inverter);
+            ui.close();
+        }
     }
     out
 }
@@ -3791,6 +3809,9 @@ fn apply_ctx(app: &mut App, act: AsmCtx) {
         AsmCtx::Fix(id) => node_action(app, id, 5),
         AsmCtx::Hide(id) => node_action(app, id, 1),
         AsmCtx::Grau(id, k) => node_action(app, id, k),
+        AsmCtx::Outro => app.outro.pedir(),
+        AsmCtx::Inverter => app.inverter_selecao(),
+        AsmCtx::PorTamanho => app.abrir_sel_tamanho(),
         AsmCtx::Isolate(id) => node_action(app, id, 10),
         AsmCtx::Edit(id) => edit_part(app, id),
         AsmCtx::Delete(id) => node_action(app, id, 0),

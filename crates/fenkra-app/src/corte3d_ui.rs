@@ -2,10 +2,51 @@
 //! B611: o painel do corte 3D e a etiqueta da régua.
 
 use crate::corte3d::{self, Corte3d};
+use crate::corte3d_planos::{Plano, MAX_PLANOS};
 use crate::i18n::tr;
 use eframe::egui::{self, Pos2, RichText};
 use fenkra_core::Id;
 use glam::Vec3;
+
+/// Textos dos planos a mais, conferidos no teste de tradução.
+#[cfg(test)]
+pub const TEXTOS_PLANOS: &[&str] = &[
+    "Edita este plano. A seta dele fica mais forte no 3D.",
+    "Mais um plano",
+    "Corta também por outro plano, até três.",
+    "Tirar este",
+    "Quarto de corte",
+    "Dois planos em pé pelo meio: tira só o canto virado para você.",
+    "Só o canto entre os planos",
+    "Tira apenas o que todos os planos cortam. Desligado, cada plano tira o seu lado.",
+];
+
+/// Escolha do plano em edição, mais um, tirar e quarto de corte.
+fn planos(ui: &mut egui::Ui, c: &mut Corte3d, limites: (Vec3, Vec3), olho: Vec3) {
+    let total = c.lista().len();
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(tr("Plano")).strong());
+        if total > 1 {
+            for k in 0..total {
+                if ui.selectable_label(c.ativo == k, (k + 1).to_string()).on_hover_text(tr("Edita este plano. A seta dele fica mais forte no 3D.")).clicked() {
+                    c.ativo = k;
+                }
+            }
+            if ui.button(tr("Tirar este")).clicked() {
+                c.tirar(c.ativo);
+            }
+        }
+        if total < MAX_PLANOS && ui.button(tr("Mais um plano")).on_hover_text(tr("Corta também por outro plano, até três.")).clicked() {
+            c.mais_um();
+        }
+        if total == 1 && ui.button(tr("Quarto de corte")).on_hover_text(tr("Dois planos em pé pelo meio: tira só o canto virado para você.")).clicked() {
+            c.quarto_de_corte(limites, olho);
+        }
+    });
+    if c.lista().len() > 1 && ui.checkbox(&mut c.quarto, tr("Só o canto entre os planos")).on_hover_text(tr("Tira apenas o que todos os planos cortam. Desligado, cada plano tira o seu lado.")).changed() {
+        c.pontos.clear();
+    }
+}
 
 /// Etiqueta sobre o 3D: fundo do tema e texto legível.
 pub fn etiqueta(pintor: &egui::Painter, em: Pos2, texto: &str) {
@@ -17,36 +58,39 @@ pub fn etiqueta(pintor: &egui::Painter, em: Pos2, texto: &str) {
 }
 
 /// Devolve `true` quando a pessoa pede para guardar o ponto de vista.
-pub fn painel(ui: &mut egui::Ui, c: &mut Corte3d, limites: (Vec3, Vec3), face: Option<(Vec3, Vec3)>, corpos: &[(Id, String)]) -> bool {
-    ui.label(RichText::new(tr("Plano")).strong());
+pub fn painel(ui: &mut egui::Ui, c: &mut Corte3d, limites: (Vec3, Vec3), face: Option<(Vec3, Vec3)>, corpos: &[(Id, String)], olho: Vec3) -> bool {
+    planos(ui, c, limites, olho);
+    let antes = c.lista()[c.ativo.min(c.extras.len())];
+    let mut p = antes;
     ui.horizontal_wrapped(|ui| {
         for (nome, n, dica) in [("XY", Vec3::Z, "Corte deitado: tira o que está acima."), ("XZ", Vec3::Y, "Corte em pé, de frente para o plano XZ."), ("YZ", Vec3::X, "Corte em pé, de lado, no plano YZ.")] {
-            if ui.selectable_label(c.normal.abs_diff_eq(n, 1e-4), nome).on_hover_text(tr(dica)).clicked() {
-                c.definir_normal(n, None);
+            if ui.selectable_label(p.normal.abs_diff_eq(n, 1e-4), nome).on_hover_text(tr(dica)).clicked() {
+                // a posição antiga não vale em outro eixo
+                p = Plano { normal: n, pos: None, ..p };
             }
         }
         let b = ui.add_enabled(face.is_some(), egui::Button::new(tr("Pela face"))).on_hover_text(tr("Clique numa face plana da peça e depois aqui: o corte nasce nela.")).on_disabled_hover_text(tr("Clique primeiro numa face plana da peça."));
-        if let (true, Some((p, n))) = (b.clicked(), face) {
-            c.definir_normal(n, Some(p.dot(n.normalize())));
+        if let (true, Some((ponto, n))) = (b.clicked(), face) {
+            let n = n.normalize_or(Vec3::Z);
+            p = Plano { normal: n, pos: Some(ponto.dot(n)), ..p };
         }
     });
-    let (lo, hi) = corte3d::faixa(limites, c.normal);
-    let mut pos = c.posicao(limites);
+    let (lo, hi) = corte3d::faixa(limites, p.normal);
+    let mut pos = p.posicao(limites);
     ui.horizontal(|ui| {
         ui.label(tr("Posição"));
         let campo = ui.add(crate::ui_ext::dv(&mut pos).range(lo..=hi).speed((hi - lo) / 300.).suffix(" mm"));
         if campo.on_hover_text(tr("Onde o plano corta, em milímetros ao longo do eixo. Exemplo: 12 corta a 12 mm da origem.")).changed() {
-            c.pos = Some(pos);
-            c.pontos.clear();
+            p.pos = Some(pos);
         }
     });
     ui.spacing_mut().slider_width = (crate::ui_ext::sobra(ui) - 16.).clamp(60., 220.);
     if ui.add(crate::ui_ext::slider(&mut pos, lo..=hi).show_value(false)).on_hover_text(tr("Arraste aqui, ou a seta no 3D.")).changed() {
-        c.pos = Some(pos);
-        c.pontos.clear();
+        p.pos = Some(pos);
     }
-    if crate::inverter::botao(ui, &mut c.inverte) {
-        c.pontos.clear();
+    crate::inverter::botao(ui, &mut p.inverte);
+    if p != antes {
+        c.trocar(c.ativo, p);
     }
     ui.separator();
     if ui.checkbox(&mut c.medir, tr("Medir na face cortada")).on_hover_text(tr("Clique em dois pontos da face hachurada. O clique gruda nos cantos e no contorno.")).changed() {

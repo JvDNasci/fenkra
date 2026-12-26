@@ -1,0 +1,10 @@
+{
+  "descricao": "Selecionar por tamanho e inverter. FENKRA_DEMO_JANELA=sel_tamanho (peça de exemplo e FENKRA_DEMO_ASM=1). Conferir: a contagem muda com o limite; Selecionar acende a árvore e o 3D e fecha a janela; Inverter troca o conjunto; Esc fecha a janela sem limpar a seleção.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "selecao_tamanho",
+      "esperar": 6
+    }
+  ]
+}

@@ -346,6 +346,7 @@ impl App {
                     }
                 }
                 crate::pmi_ui::status(self, ui);
+                crate::medida_rapida::na_barra(self, ui);
                 // B527: o medidor de quadros mora aqui, fora do menu lateral
                 if let Some(t) = crate::desempenho::texto_do_contador(self.settings.contador_fps) {
                     ui.label(RichText::new(t).small().monospace()).on_hover_text(tr("Quadros por segundo que o Fenkra está desenhando. Parado, mostra \"em repouso\". Desligue em Configurações, Desempenho."));

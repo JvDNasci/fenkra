@@ -178,7 +178,7 @@ pub fn ler(r: &fenkra_solidos::RecomputeResult, m: &Medida) -> Leitura {
     })
 }
 
-fn texto_valor(v: &Valor) -> String {
+pub(crate) fn texto_valor(v: &Valor) -> String {
     match v {
         Valor::Num(x, u) => format!("{} {}", fmt(*x), u.texto()),
         Valor::Ponto(p) => format!("({}; {}; {}) mm", fmt(p[0]), fmt(p[1]), fmt(p[2])),

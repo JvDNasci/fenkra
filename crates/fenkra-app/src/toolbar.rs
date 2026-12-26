@@ -73,6 +73,16 @@ pub enum Act {
     Pincel(bool),
     /// B506: enquadra só o que está selecionado
     ZoomSelecao,
+    /// volta (`false`) ou avança (`true`) no histórico da vista
+    Historico(bool),
+    /// troca a seleção pelo que não está escolhido
+    InverterSelecao,
+    /// abre a janela de selecionar por tamanho
+    SelTamanho,
+    /// imagem da vista na área de transferência; `true` = fundo transparente
+    CopiarVista(bool),
+    /// o próximo arrasto marca a janela a aproximar
+    ZoomJanela,
     /// B506: isométrica; clique repetido gira entre as oito direções
     IsoCiclica,
     /// B506: esconde ou mostra a seleção (tecla H)

@@ -617,6 +617,21 @@ pub struct CorteSalvo {
     /// corpos ou componentes que ficam inteiros
     #[serde(default)]
     pub nao_cortam: Vec<Id>,
+    /// segundo e terceiro planos (ADR 0152)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mais: Vec<PlanoCorte>,
+    /// só some o que todos os planos cortam
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub quarto: bool,
+}
+
+/// Um plano a mais no corte da vista, com os mesmos campos do primeiro.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PlanoCorte {
+    pub normal: [f64; 3],
+    pub pos: f64,
+    #[serde(default)]
+    pub inverte: bool,
 }
 
 /// Estado de um link com outra peça (ADR 0006).

@@ -443,6 +443,8 @@ impl App {
         self.gen_done = self.gen_sent;
         self.doc_trocado = true;
         self.scene_dirty = true;
+        // as vistas de outro documento não servem neste
+        self.vistas = Default::default();
         match (camera, self.viewport.is_some()) {
             (Some(c), true) => {
                 if let Some(vp) = self.viewport.as_mut() {

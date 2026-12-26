@@ -84,6 +84,27 @@ impl Camera {
             self.target += a - d;
         }
     }
+
+    /// Aproxima até o retângulo `janela` da tela encher a vista, sem girar. `foco` dá a profundidade
+    /// que interessa (o ponto da peça no centro da janela); sem ele vale a do alvo.
+    pub fn zoom_na_janela(&mut self, rect: Rect, janela: Rect, foco: Option<Vec3>) {
+        let k = (janela.width() / rect.width().max(1.)).max(janela.height() / rect.height().max(1.));
+        let olhar = (self.target - self.eye()).normalize_or_zero();
+        let (o, d) = self.ray(rect, janela.center());
+        let denom = d.dot(olhar);
+        if k <= 0. || denom.abs() < 1e-9 {
+            return;
+        }
+        let olho = self.eye();
+        let no_plano = foco.unwrap_or(self.target);
+        // na perspectiva o tamanho na tela cai com a distância até o olho; na ortogonal só `dist` conta
+        let distancia = if self.ortho { self.dist } else { (no_plano - olho).dot(olhar) };
+        if distancia <= 0. {
+            return;
+        }
+        self.target = o + d * ((no_plano - o).dot(olhar) / denom);
+        self.dist = (distancia * k).clamp(0.5, 1e6);
+    }
 }
 
 #[cfg(test)]
@@ -125,6 +146,33 @@ mod tests {
             for l in fonte.lines().filter(|l| !l.trim_start().starts_with("//")) {
                 let cru = l.match_indices("FontId::proportional(").any(|(i, m)| l[i + m.len()..].starts_with(|c: char| c.is_ascii_digit()));
                 assert!(!cru, "{nome}: rótulo fora de `fonte_3d`: {}", l.trim());
+            }
+        }
+    }
+
+    /// Janela de 200 × 100 numa vista de 800 × 600: a razão que manda é 200/800 = 1/4. O centro da
+    /// janela vai para o centro da vista e o meio do lado esquerdo dela, para x = 0.
+    #[test]
+    fn zoom_por_janela_enche_a_vista_com_o_retangulo() {
+        let rect = Rect::from_min_size(Pos2::ZERO, eframe::egui::vec2(800., 600.));
+        let janela = Rect::from_min_size(pos2(500., 100.), eframe::egui::vec2(200., 100.));
+        for ortho in [false, true] {
+            for foco_fundo in [0., 60.] {
+                let antes = Camera { ortho, dist: 400., ..Default::default() };
+                let olhar = (antes.target - antes.eye()).normalize();
+                // pontos do mundo no plano do foco, sob o centro e sob o meio do lado esquerdo
+                let plano = antes.target + olhar * foco_fundo;
+                let sob = |p: Pos2| {
+                    let (o, d) = antes.ray(rect, p);
+                    o + d * ((plano - o).dot(olhar) / d.dot(olhar))
+                };
+                let (centro, lado) = (sob(janela.center()), sob(pos2(500., 150.)));
+                let mut c = antes;
+                c.zoom_na_janela(rect, janela, Some(centro));
+                let (a, b) = (c.project(rect, centro).unwrap(), c.project(rect, lado).unwrap());
+                assert!((a - pos2(400., 300.)).length() < 0.5, "ortho {ortho}, fundo {foco_fundo}: {a:?}");
+                assert!((b - pos2(0., 300.)).length() < 1.5, "ortho {ortho}, fundo {foco_fundo}: {b:?}");
+                assert_eq!((c.yaw, c.pitch), (antes.yaw, antes.pitch), "a vista não gira");
             }
         }
     }

@@ -121,6 +121,7 @@ pub const CLASSIFICACAO: &[(&str, Classe)] = &[
     ("user_colors", Interface),
     ("menu_theme", Interface),
     ("theme_name", Interface),
+    ("tema_sistema", Interface),
     ("pmi_style", Documento),
     ("flanged_holes", Sessao),
     ("macro_src", Sessao),

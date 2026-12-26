@@ -20,6 +20,9 @@ struct U {
     tex_scale: array<vec4<f32>, 2>,  // tamanho (mm) de uma repetição de cada textura
     qual: vec4<f32>,       // x = 1 → iluminação realista (três pontos, ambiente hemisférico, gama); y = contraste da luz
     secao: vec4<f32>,      // plano de corte da prévia: xyz = normal (zero = sem corte), w = distância
+    secao2: vec4<f32>,     // segundo e terceiro planos, iguais ao primeiro (ADR 0152)
+    secao3: vec4<f32>,
+    secao_modo: vec4<f32>, // x = 1: só some o que todos os planos cortam
     mapa: vec4<f32>,       // mapa por pixel: x = tipo de curvatura, y = raio da escala, z = saída mínima (°), w = tampa (°); zebra e isofotas: z = faixas, w = estilo
     mapa_dir: vec4<f32>,   // direção de abertura da inclinação; eixo das listras da zebra; luz das isofotas
     mapa_cor: array<vec4<f32>, 4>,  // paradas da escala do tema
@@ -71,7 +74,15 @@ fn triplanar(layer: i32, p: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 
 // o ponto fica do lado cortado do plano de seção da prévia?
 fn cortado(p: vec3<f32>) -> bool {
-    return dot(u.secao.xyz, u.secao.xyz) > 0.5 && dot(u.secao.xyz, p) > u.secao.w;
+    // a linha da peça que não corta vem com a posição muito longe
+    if (p.x > 1e8 || dot(u.secao.xyz, u.secao.xyz) < 0.5) { return false; }
+    let a = dot(u.secao.xyz, p) > u.secao.w;
+    let ha2 = dot(u.secao2.xyz, u.secao2.xyz) > 0.5;
+    let ha3 = dot(u.secao3.xyz, u.secao3.xyz) > 0.5;
+    let b = dot(u.secao2.xyz, p) > u.secao2.w;
+    let c = dot(u.secao3.xyz, p) > u.secao3.w;
+    if (u.secao_modo.x > 0.5) { return a && (b || !ha2) && (c || !ha3); }
+    return a || (ha2 && b) || (ha3 && c);
 }
 
 // B139: sombra e oclusão. No módulo base são funções que devolvem 1; no módulo dos efeitos leem o
@@ -433,7 +444,7 @@ struct LOut { @builtin(position) clip: vec4<f32>, @location(0) col: vec4<f32>, @
     p.z = p.z - u.params.w;  // arestas ≈ 1 px à frente das faces coincidentes, em qualquer distância
     o.clip = p; o.col = v.col; o.wp = v.pos;
     // B611: vermelho + 2 marca a linha de peça que não corta: o ponto de teste vai para o lado visível
-    if (o.col.r > 1.5) { o.col.r = o.col.r - 2.0; o.wp = -u.secao.xyz * 1e9; }
+    if (o.col.r > 1.5) { o.col.r = o.col.r - 2.0; o.wp = vec3<f32>(1e9); }
     return o;
 }
 // ---------- cópias da montagem: a malha é a do protótipo e a posição vem por cópia (B125)
@@ -455,7 +466,7 @@ fn posto(i: IIn, p: vec4<f32>) -> vec3<f32> { return vec3<f32>(dot(i.m0, p), dot
     var p = u.view_proj * vec4<f32>(w, 1.0);
     p.z = p.z - u.params.w;
     o.clip = p; o.col = i.aresta; o.wp = w;
-    if (o.col.r > 1.5) { o.col.r = o.col.r - 2.0; o.wp = -u.secao.xyz * 1e9; }
+    if (o.col.r > 1.5) { o.col.r = o.col.r - 2.0; o.wp = vec3<f32>(1e9); }
     return o;
 }
 // ---------- B139: passadas só de profundidade (mapa de sombra e profundidade para a oclusão)
@@ -695,10 +706,16 @@ pub struct ViewStyle {
     pub navegando: bool,
     /// modo leve (B236): a montagem aceita um erro maior antes de pedir a malha fina
     pub leve: bool,
+    /// sem pintar o fundo: o que não é modelo fica transparente (copiar a imagem da vista)
+    pub sem_fundo: bool,
     /// iluminação realista no sombreado (três pontos, ambiente hemisférico, gama)
     pub realista: bool,
     /// plano de corte da prévia: normal (unitária) e distância; o lado positivo some
     pub secao: Option<[f32; 4]>,
+    /// segundo e terceiro planos, só com o primeiro (ADR 0152)
+    pub mais_secoes: [Option<[f32; 4]>; 2],
+    /// só some o que todos os planos cortam
+    pub secao_quarto: bool,
     /// escala dos mapas calculados por pixel (B346)
     pub mapa: Option<MapaGpu>,
     /// sombra, oclusão e PBR pedidos (B139)
@@ -784,6 +801,9 @@ struct Uniforms {
     tex_scale: [[f32; 4]; 2],
     qual: [f32; 4],
     secao: [f32; 4],
+    secao2: [f32; 4],
+    secao3: [f32; 4],
+    secao_modo: [f32; 4],
     mapa: [f32; 4],
     mapa_dir: [f32; 4],
     mapa_cor: [[f32; 4]; 4],
@@ -1324,6 +1344,11 @@ impl Viewport {
         self.ultimo_giro.is_some_and(|t| t.elapsed() < PAUSA_NAVEGACAO)
     }
 
+    /// Textura e tamanho do último quadro desenhado.
+    pub fn quadro(&self) -> Option<(&wgpu::Texture, [u32; 2])> {
+        self.targets.as_ref().map(|t| (&t.resolve, t.size))
+    }
+
     /// Altura do último quadro, em pixels da tela.
     pub fn altura_px(&self) -> Option<u32> {
         self.targets.as_ref().map(|t| t.size[1])
@@ -1624,7 +1649,7 @@ impl Viewport {
             return;
         }
         let ms = usar.iter().map(|n| make_ms(*n)).collect();
-        let resolve = tex(FMT, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING);
+        let resolve = tex(FMT, 1, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC);
         let view = resolve.create_view(&Default::default());
         let mut r = rs.renderer.write();
         let tex_id = match &self.targets {
@@ -1692,6 +1717,9 @@ impl Viewport {
             tex_scale: self.tex_scale,
             qual: [if style.realista { 1. } else { 0. }, style.linhas.luz, if acabado { 1. } else { 0. }, 0.],
             secao: style.secao.unwrap_or([0.; 4]),
+            secao2: style.mais_secoes[0].unwrap_or([0.; 4]),
+            secao3: style.mais_secoes[1].unwrap_or([0.; 4]),
+            secao_modo: [if style.secao_quarto { 1. } else { 0. }, 0., 0., 0.],
             mapa: style.mapa.map_or([0.; 4], |m| [m.tipo, m.raio, m.minimo, m.tampa]),
             mapa_dir: style.mapa.map_or([0., 0., 1., 0.], |m| [m.dir[0], m.dir[1], m.dir[2], 0.]),
             mapa_cor: style.mapa.map_or([[0.; 4]; 4], |m| m.paradas.map(|c| [c[0], c[1], c[2], 1.])),
@@ -1741,7 +1769,7 @@ impl Viewport {
                     view: alvo,
                     resolve_target: resolve,
                     depth_slice: None,
-                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store },
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Clear(if style.sem_fundo { wgpu::Color::TRANSPARENT } else { wgpu::Color::BLACK }), store },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &ms.depth,
@@ -1751,8 +1779,10 @@ impl Viewport {
                 ..Default::default()
             });
             pass.set_bind_group(0, &self.bind, &[]);
-            pass.set_pipeline(&p.bg);
-            pass.draw(0..3, 0..1);
+            if !style.sem_fundo {
+                pass.set_pipeline(&p.bg);
+                pass.draw(0..3, 0..1);
+            }
 
             let m = style.mode;
             let tampa = style.secao.is_some() && !matches!(m, DisplayMode::Arame | DisplayMode::RaioX);
