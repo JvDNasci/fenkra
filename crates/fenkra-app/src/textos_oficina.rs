@@ -30,4 +30,12 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Desenhos dos membros…", "Member drawings…"),
     ("Um DXF e um SVG por item da lista de corte: faces abertas, furos cotados desde a ponta e ângulos dos cortes.", "One DXF and one SVG per cut list item: unfolded faces, holes dimensioned from the end and cut angles."),
     ("Desenhos gravados", "Drawings written"),
+    ("Pontes de fixação", "Holding tabs"),
+    ("Trechos que não são cortados até o fundo e seguram a peça na chapa. 0 = nenhuma; 4 costuma bastar.", "Spans not cut through that keep the part attached to the sheet. 0 = none; 4 is usually enough."),
+    ("Largura da ponte", "Tab width"),
+    ("Material que sobra em cada ponte, ao longo do contorno.", "Material left in each tab, along the contour."),
+    ("Altura da ponte", "Tab height"),
+    ("Do fundo da peça para cima. A ponte é quebrada ou cortada à mão depois.", "From the bottom of the part upwards. The tab is broken or cut by hand later."),
+    ("A largura e a altura da ponte precisam ser maiores que zero.", "Tab width and height must be greater than zero."),
+    ("As pontes ocupam o contorno inteiro: use menos pontes ou pontes mais curtas.", "The tabs cover the whole contour: use fewer or shorter tabs."),
 ];
