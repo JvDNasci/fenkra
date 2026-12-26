@@ -66,6 +66,7 @@ pub mod st_desenho_membro;
 pub mod st_resumo_solda;
 pub mod st_limite;
 pub mod st_encaixe;
+pub mod st_envoltoria;
 pub mod st_encaixe_doc;
 pub mod st_boca_lobo;
 #[path = "st_rasgo.rs"]

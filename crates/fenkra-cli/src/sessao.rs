@@ -801,33 +801,7 @@ impl Sessao {
             let (casos, fora, quem, avisos) = estrutural::casos_para_solda(&doc, &vars, args)?;
             extra = Some((casos.iter().map(|c| c.0.clone()).collect::<Vec<_>>(), quem, avisos));
             let memoria = self.cache.semear_estrutura(&doc);
-            // por cordão e por ligação, a combinação pior
-            let (mut v, mut de): (Vec<vs::SoldaVerificada>, Vec<String>) = (vec![], vec![]);
-            let mut lig: Vec<fenkra_solidos::st_verifica_ligacao::LigacaoVerificada> = vec![];
-            for (nome, p, origem, r) in &casos {
-                let novo = vs::verificar_com_chapas(&doc, p, origem, r, &op, &fora);
-                if v.is_empty() {
-                    de = vec![nome.clone(); novo.len()];
-                    v = novo;
-                } else {
-                    for (i, n) in novo.into_iter().enumerate().take(v.len()) {
-                        if pior(&n.estado, n.aproveitamento, &v[i].estado, v[i].aproveitamento) {
-                            v[i] = n;
-                            de[i] = nome.clone();
-                        }
-                    }
-                }
-                let novo = fenkra_solidos::st_verifica_ligacao::verificar_ligacoes_caso(&doc, p, origem, r);
-                if lig.is_empty() {
-                    lig = novo;
-                } else {
-                    for (i, n) in novo.into_iter().enumerate().take(lig.len()) {
-                        if pior(&n.estado, n.aproveitamento, &lig[i].estado, lig[i].aproveitamento) {
-                            lig[i] = n;
-                        }
-                    }
-                }
-            }
+            let (v, de, lig) = fenkra_solidos::st_envoltoria::verificar_envoltoria(&doc, &casos, &op, &fora, &|| false).map_err(|m| ErroApi::novo("analise", m))?;
             drop(memoria);
             (v, de, lig)
         } else {
@@ -1757,18 +1731,6 @@ fn rotulo_do_tipo(tipo: &str) -> String {
             c.next().map(|p| p.to_uppercase().chain(c).collect()).unwrap_or_default()
         }
     }
-}
-
-/// O resultado novo é pior que o guardado? Reprovada ganha; depois o que ficou sem verificar; depois o
-/// maior aproveitamento.
-fn pior(novo: &fenkra_solidos::st_verifica_solda::Estado, a: Option<f64>, velho: &fenkra_solidos::st_verifica_solda::Estado, b: Option<f64>) -> bool {
-    use fenkra_solidos::st_verifica_solda::Estado;
-    let grau = |e: &Estado| match e {
-        Estado::Verificada => 0,
-        Estado::NaoVerificada(_) => 1,
-        Estado::Reprovada => 2,
-    };
-    (grau(novo), a.unwrap_or(0.)) > (grau(velho), b.unwrap_or(0.))
 }
 
 /// Junta rebitada em cisalhamento com a carga dada pela pessoa (`fenkra_solidos::st_rebites`).
