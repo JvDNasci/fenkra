@@ -1,4 +1,4 @@
-# ADR 0126 — Espelhar componente: mesmo arquivo quando a simetria permite, peça oposta por link quando não
+# ADR 0131 — Espelhar componente: mesmo arquivo quando a simetria permite, peça oposta por link quando não
 
 - **Situação:** proposto (falta compilar e validar na tela)
 - **Data:** 2026-12-25

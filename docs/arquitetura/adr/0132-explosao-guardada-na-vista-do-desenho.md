@@ -1,4 +1,4 @@
-# ADR 0127: explosão guardada na vista do desenho
+# ADR 0132: explosão guardada na vista do desenho
 
 - **Situação:** aceita
 - **Data:** 2026-12-25

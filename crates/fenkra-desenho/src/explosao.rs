@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Explosão própria da vista (B498, ADR 0127): a folha abre a montagem sem que o 3D saia do lugar.
+//! Explosão própria da vista (B498, ADR 0132): a folha abre a montagem sem que o 3D saia do lugar.
 //!
 //! A vista já escolhe um estado de exibição da montagem pelo nome. A explosão do desenho ocupa esse
 //! mesmo campo da fonte, escrita por extenso: quem lê a fonte (cache, thread de projeção, balões,
