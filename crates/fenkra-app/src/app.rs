@@ -6751,6 +6751,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if !st.active() {
                     return;
                 }
+                // o editor do bloco de título e o do carimbo já têm o próprio par no painel
+                if st.bloco.editando.is_some() || st.carimbo.editando.is_some() {
+                    if enter {
+                        st.conclude();
+                    }
+                    return;
+                }
                 ui.horizontal(|ui| {
                     if big(ui, "✔ Concluir").on_hover_text("Enter").clicked() || enter {
                         st.conclude();

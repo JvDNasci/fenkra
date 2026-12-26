@@ -11,5 +11,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("aguardando: clique num ponto ou vértice", "waiting: click a point or vertex"),
     ("aguardando: clique numa curva ou aresta", "waiting: click a curve or edge"),
     ("aguardando: clique numa superfície ou face", "waiting: click a surface or face"),
+    ("Mostrar opções", "Show options"),
     ("Círculo ou curva não serve de eixo: escolha uma linha reta.", "A circle or curve cannot be an axis: pick a straight line."),
 ];

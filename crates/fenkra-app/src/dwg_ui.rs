@@ -2652,7 +2652,21 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     crate::editor::check(ui, &mut st.scale_auto, "Escala automática");
     scale_combo(ui, &mut st.new_scale, ("escala_nova", 0));
     ui.separator();
-    ui.label(RichText::new(tr("Legenda")).strong());
+    // a legenda se preenche uma vez: fica recolhida para o painel caber
+    egui::CollapsingHeader::new(tr("Legenda")).id_salt("dwg_legenda").show(ui, |ui| legenda_ui(ui, st));
+    ui.separator();
+    crate::editor::check(ui, &mut st.auto_update, "Atualizar sozinho quando a origem mudar");
+    ui.label(RichText::new(tr("Vistas associativas: quando a peça ou a montagem é salva, o desenho se atualiza sozinho (F5 força). As cotas ficam presas às posições projetadas: se a geometria mudar muito, confira as cotas.")).weak().small());
+    if changed_src || refresh_now {
+        if refresh_now {
+            st.models.refresh();
+        }
+        st.invalidate();
+    }
+}
+
+/// Campos da legenda (bloco de título) do desenho.
+fn legenda_ui(ui: &mut egui::Ui, st: &mut DwgState) {
     let t = &mut st.d.title;
     egui::ComboBox::from_label(tr("Modelo da legenda")).selected_text(t.style.label()).show_ui(ui, |ui| {
         for s in TitleStyle::ALL {
@@ -2694,15 +2708,6 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
         let keep = (t.company.clone(), t.revision.clone(), t.notes.clone(), t.style, t.density);
         *t = TitleBlock::default();
         (t.company, t.revision, t.notes, t.style, t.density) = keep;
-    }
-    ui.separator();
-    crate::editor::check(ui, &mut st.auto_update, "Atualizar sozinho quando a origem mudar");
-    ui.label(RichText::new(tr("Vistas associativas: quando a peça ou a montagem é salva, o desenho se atualiza sozinho (F5 força). As cotas ficam presas às posições projetadas: se a geometria mudar muito, confira as cotas.")).weak().small());
-    if changed_src || refresh_now {
-        if refresh_now {
-            st.models.refresh();
-        }
-        st.invalidate();
     }
 }
 

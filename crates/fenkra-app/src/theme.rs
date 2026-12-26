@@ -482,6 +482,8 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
         // a alça da rolagem fica à vista mesmo sem o cursor: é o sinal de que o painel continua
         s.spacing.scroll.dormant_handle_opacity = 0.55;
         s.spacing.scroll.floating_width = 4.;
+        // a barra tem faixa própria: campos e botões da borda direita não ficam embaixo dela
+        s.spacing.scroll.floating_allocated_width = 8.;
         // B601: escala única de letra (título, controle, auxiliar); nada abaixo de 12 px a 100%
         for (ts, f) in s.text_styles.iter_mut() {
             if let Some(t) = tamanho_de_letra(ts) {
