@@ -2,9 +2,9 @@
 //! ADR 0156: banco de filetes. Cerca de cem casos gerados em código, medidos com e sem as camadas novas.
 //!
 //! O teste imprime a taxa (`cargo test -p fenkra-solidos --test banco_filetes_0156 -- --nocapture`) e não
-//! exige um número: só exige que as camadas não percam caso que já saía e que nenhum resultado delas saia
-//! inválido ou com volume diferente da conta. Aresta reta entre faces a 90 graus: a área que entra ou sai é
-//! r²(1 − π/4).
+//! exige um número: exige que as camadas não percam caso que já saía e, desde o ADR 0165, que nenhum
+//! resultado, venha do caminho que vier, saia inválido, com volume diferente da conta ou reprovado na
+//! conferência. Aresta reta entre faces a 90 graus: a área que entra ou sai é r²(1 − π/4).
 
 mod common;
 
@@ -46,6 +46,16 @@ fn canto(r: f64) -> f64 {
 /// Canto de raio `r` girado em volta do eixo, com a aresta no raio `ra`; `s` = +1 se o canto fica para fora.
 fn canto_girado(ra: f64, r: f64, s: f64) -> f64 {
     2. * PI * (ra + s * r * (10. - 3. * PI) / (12. - 3. * PI)) * canto(r)
+}
+
+/// Pé de um pino de raio 10 encostado numa borda reta: só conta o que fica sobre a placa.
+fn anel_aparado(r: f64) -> f64 {
+    let n = 200_000;
+    let fatia = |i: usize| {
+        let x = 10. + r * (i as f64 + 0.5) / n as f64;
+        (r - (r * r - (10. + r - x).powi(2)).max(0.).sqrt()) * x * (2. * PI - 2. * (10. / x).acos())
+    };
+    (0..n).map(fatia).sum::<f64>() * r / n as f64
 }
 
 fn perfil(pts: &[[f64; 2]], h: f64) -> Shape {
@@ -191,7 +201,7 @@ fn casos() -> (Vec<Caso>, Vec<String>) {
     for x in [20., 25.] {
         let s = placa_com_circulo([x, 0.], 10., BoolOp::Add);
         for r in [1., 4.] {
-            arestas(format!("pino na borda x={x}"), &s, meios(&s, |m| perto(m[2], 10.) && (m[0] - x).hypot(m[1]) < 10.01 && m[0] < 29.9), r, None);
+            arestas(format!("pino na borda x={x}"), &s, meios(&s, |m| perto(m[2], 10.) && (m[0] - x).hypot(m[1]) < 10.01 && m[0] < 29.9), r, (x == 20.).then(|| anel_aparado(r)));
         }
     }
     // booleana de dois cilindros cruzados
@@ -304,13 +314,12 @@ fn banco_de_filetes_com_e_sem_camadas() {
         let erro = c.volume.map(|e| (v - e).abs() / (e - c.peca.mass().volume).abs().max(1e-9));
         if let Some(a) = aviso {
             println!("  ajustado: {} | volume {v:.3} | {a}", c.nome);
+            if fc::Defeito::TODOS.iter().any(|d| d.texto() == a) {
+                falhas.push(format!("{}: nenhuma camada passou na conferência: {a}", c.nome));
+            }
         }
         if let Some(e) = erro.filter(|e| *e > 1e-3) {
-            // o caminho de sempre só é relatado; o das camadas tem de bater com a conta
-            println!("  volume fora da conta em {:.2}%: {}", e * 100., c.nome);
-            if aviso.is_some() {
-                falhas.push(format!("{}: volume {v:.4}, esperado {:.4}", c.nome, c.volume.unwrap_or_default()));
-            }
+            falhas.push(format!("{}: volume {v:.4}, esperado {:.4} ({:.2}% do que o filete muda)", c.nome, c.volume.unwrap_or_default(), e * 100.));
         }
     }
     let n = casos.len();
