@@ -84,6 +84,12 @@ pub struct Estudo {
     /// fator de segurança pedido, mínimo e máximo (B193); `None` = o sugerido pela tela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alvo: Option<[f64; 2]>,
+    /// quantos modos de vibração calcular (B194); `None` = o sugerido pela tela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modos: Option<u8>,
+    /// calor em regime parado (B194)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termico: Option<crate::estudo_fisica::EstudoTermico>,
 }
 
 /// Por onde o fluido passa (B603).

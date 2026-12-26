@@ -10,6 +10,7 @@ use crate::app::{fmt, App};
 use crate::i18n::tr;
 use crate::render::{Camera, MeshVertex, Scene};
 use crate::simulacao::{self as sim, Falta, Montado};
+use crate::simulacao_fisica_ui::{self as fisica, Dados, Fisica};
 use crate::simulacao_relatorio::{self as relatorio, nivel, Nivel, Relatorio, ALVO};
 use crate::simulacao_sondas::{Grandeza, Sondas};
 use crate::sup_analise::{paradas, rampa};
@@ -168,6 +169,7 @@ struct Estado {
     /// contas que o refino automático ainda pode fazer
     auto: u8,
     confere: crate::simulacao_confere::Conferencia,
+    fisica: Fisica,
     sondas: Sondas,
     /// faixa da legenda escolhida à mão, para tensão e deslocamento; `None` = de zero ao maior valor
     faixas: [Option<[f64; 2]>; 2],
@@ -204,6 +206,7 @@ impl Default for Estado {
             calcular_logo: false,
             auto: 0,
             confere: Default::default(),
+            fisica: Default::default(),
             sondas: Default::default(),
             faixas: [None; 2],
             demo: 0,
@@ -285,7 +288,7 @@ fn adotar_corpo(e: &mut Estudo, app: &App) {
 }
 
 /// Faces selecionadas no 3D que são do corpo do estudo.
-fn faces_clicadas(app: &App, e: &Estudo) -> Vec<FaceEstudo> {
+pub(crate) fn faces_clicadas(app: &App, e: &Estudo) -> Vec<FaceEstudo> {
     let Some(r) = &app.result else { return vec![] };
     let Some((ib, b)) = sim::corpo(e, r) else { return vec![] };
     app.picks
@@ -400,7 +403,8 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
         }
         let (aberto, demo, calcular_logo, midia) = (st.aberto, st.demo, st.calcular_logo, st.midia);
         let confere = std::mem::take(&mut st.confere);
-        *st = Estado { aberto, demo, dono, calcular_logo, midia, confere, ..Default::default() };
+        let fisica = st.fisica.renovada();
+        *st = Estado { aberto, demo, dono, calcular_logo, midia, confere, fisica, ..Default::default() };
         app.scene_dirty = true;
     }
     let gen = app.geracao();
@@ -475,7 +479,7 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     }
 }
 
-fn texto_do_erro(e: &ErroSim) -> String {
+pub(crate) fn texto_do_erro(e: &ErroSim) -> String {
     match e {
         ErroSim::MalhaAberta => tr("A superfície do corpo não está fechada: confira a peça em Reparo antes de simular.").into(),
         ErroSim::MalhaGrande { .. } => tr("Elemento pequeno demais para esta peça: a conta passaria do limite de memória. Aumente o elemento.").into(),
@@ -967,6 +971,15 @@ fn responsabilidade(ui: &mut egui::Ui) {
     fraco(ui, tr("Vale para uma peça só, com deformação pequena e carga parada. Não vê fadiga, flambagem, impacto, contato, solda nem temperatura."));
 }
 
+/// O que vibração e calor usam do estudo; `None` sem peça montada.
+fn dados<'a>(st: &'a Estado, e: &Estudo) -> Option<Dados<'a>> {
+    let v = st.vista.as_ref()?;
+    let m = v.montado.as_ref().ok()?;
+    let fixacao_perdida = v.estudo.condicoes.iter().zip(&m.faces).any(|(c, f)| c.tipo == TipoCondicao::Fixacao && (f.is_empty() || f.iter().any(Option::is_none)));
+    let tamanho = st.medidas.as_ref().filter(|x| x.0 == v.hash_corpo).map(|x| sim::tamanho(e.tamanho, &x.1));
+    Some(Dados { modelo: &m.modelo, hash_corpo: v.hash_corpo, tamanho, fixacao_perdida, material: &v.material })
+}
+
 /// Com a leitura ligada, cada clique na peça vira um ponto e sai da seleção.
 fn ler_cliques(app: &mut App, st: &mut Estado, ja_ligada: bool) {
     if !st.mostrando() {
@@ -1107,6 +1120,16 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if recebe {
         crate::campos::inicio(ctx, 0x51_u64 << 32 | st.sel.unwrap_or(0) as u64, crate::campos::assinatura(&app.picks));
     }
+    // vibração e calor: faces soltas da seleção servem às condições de calor
+    let soltas = match &estudo {
+        Some(e) if app.session.is_none() && st.sel.is_none() => faces_clicadas(app, e),
+        _ => vec![],
+    };
+    let mut fis = std::mem::take(&mut st.fisica);
+    fis.parado = app.settings.acessibilidade.reduzir_movimento;
+    let fisica_antes = fis.foto();
+    fis.atualizar(estudo.as_ref(), estudo.as_ref().and_then(|e| dados(&st, e)).as_ref());
+    st.fisica = fis;
     let posicao = app.settings.painel("simulacao", paineis::Encaixe::Direita);
     let (mut pedido, mut exemplo, mut refinar, mut calcular, mut fechar) = (None, false, None, std::mem::take(&mut st.calcular_logo), false);
     let mut gravar = false;
@@ -1149,6 +1172,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             }
             return;
         }
+            let corpo_do_estudo = app.result.as_ref().and_then(|r| r.bodies.get(st.vista.as_ref()?.montado.as_ref().ok()?.corpo));
             let Some(e) = &mut estudo else {
                 primeiro_passo(ui, &mut pedido, &mut exemplo);
                 responsabilidade(ui);
@@ -1185,6 +1209,10 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(m).small().color(crate::theme::st_warn()));
             }
             painel_resultado(ui, &mut st, e, &mut refinar, &mut gravar);
+            let mut fis = std::mem::take(&mut st.fisica);
+            let d = dados(&st, e);
+            fis.painel(ui, e, d, corpo_do_estudo, &soltas);
+            st.fisica = fis;
             st.confere.painel(ui);
             responsabilidade(ui);
     });
@@ -1224,11 +1252,25 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if gravar {
         gravar_relatorio(app, &st);
     }
-    let animando = st.mostrando() && st.animar && !app.settings.acessibilidade.reduzir_movimento;
+    // um resultado de cada vez no 3D
+    if std::mem::take(&mut st.fisica.ligou) {
+        st.ver = false;
+        st.sel = None;
+    } else if st.mostrando() || st.sel.is_some() {
+        st.fisica.esconder();
+    }
+    if std::mem::take(&mut st.fisica.usou_faces) {
+        app.picks.clear();
+        app.scene_dirty = true;
+    }
+    if fechar {
+        st.fisica.parar();
+    }
+    let animando = st.mostrando() && st.animar && !app.settings.acessibilidade.reduzir_movimento || st.fisica.anima();
     if animando {
         ctx.request_repaint();
     }
-    if animando || fechar || foto_antes != (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada) {
+    if animando || fechar || fisica_antes != st.fisica.foto() || foto_antes != (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada) {
         app.scene_dirty = true;
     }
     ST.with(|s| s.replace(st));
@@ -1242,7 +1284,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
 }
 
-/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho|validacao|sondas>`: abre a bancada com o
+/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho|validacao|sondas|modos|calor>`: abre a bancada com o
 /// exemplo, para a captura sem mouse. O botão "Abrir o exemplo" usa a mesma fila.
 fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     let quer = || std::env::var("FENKRA_DEMO_SIMULACAO").unwrap_or_default();
@@ -1262,16 +1304,22 @@ fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
         }
         // espera a peça calculada e põe o estudo pronto
         1 | 2 if !app.calculando() && app.open.doc.name == sim::EXEMPLO && app.open.doc.estudos.is_empty() => {
-            let Some(e) = app.result.as_ref().and_then(|r| r.bodies.first()).map(sim::estudo_de_exemplo) else { return };
+            let q = if st.demo == 1 { quer() } else { String::new() };
+            let Some(b) = app.result.as_ref().and_then(|r| r.bodies.first()) else { return };
+            let mut e = sim::estudo_de_exemplo(b);
+            if q == "calor" {
+                e.termico = Some(fisica::exemplo(b, &fenkra_core::materiais::material_do_corpo(&app.open.doc, b.collector)));
+            }
             let antes = app.open.doc.clone();
             app.open.doc.estudos = vec![e];
             app.push_undo_pub(antes);
             st.aberto = true;
-            let q = if st.demo == 1 { quer() } else { String::new() };
             st.demo = 255;
             match q.as_str() {
                 "" => {}
                 "condicoes" => st.sel = Some(1),
+                "modos" => st.fisica.demo = 1,
+                "calor" => st.fisica.demo = 2,
                 _ => {
                     st.calcular_logo = true;
                     st.mapa = match q.as_str() {
@@ -1456,6 +1504,9 @@ pub fn decorar(r: &RecomputeResult, v: &egui::Visuals, t: f64, s: &mut Scene) {
             s.indices.extend(res.tri.iter().flatten());
             return;
         }
+        if st.fisica.decorar(v, t, s) {
+            return;
+        }
         let Some(vista) = &st.vista else { return };
         let Ok(m) = &vista.montado else { return };
         let Some(b) = r.bodies.get(m.corpo) else { return };
@@ -1520,6 +1571,9 @@ pub fn overlay(ui: &egui::Ui, rect: Rect, cam: &Camera) {
                 }
             }
             return;
+        }
+        if st.fisica.mostrando() {
+            return st.fisica.overlay(ui, &p, rect, cam);
         }
         let Some(v) = &st.vista else { return };
         let olho = cam.eye();

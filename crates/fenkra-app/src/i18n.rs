@@ -143,6 +143,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_interface2::TEXTOS,
             crate::textos_verificar::TEXTOS,
             crate::textos_simulacao::TEXTOS,
+            crate::textos_fisica::TEXTOS,
             crate::textos_escoamento::TEXTOS,
             crate::engrenagens_verificar_ui::TEXTOS,
             crate::engrenagens_abas_ui::TEXTOS,

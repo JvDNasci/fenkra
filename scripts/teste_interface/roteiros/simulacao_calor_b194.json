@@ -1,0 +1,8 @@
+{
+  "descricao": "B194: rode com FENKRA_DEMO_SIMULACAO=calor, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: a face da parede fica na cor quente, os balões de máximo e mínimo aparecem, o calor que entra é igual ao que sai, e mudar a condutividade marca o resultado como desatualizado.",
+  "passos": [
+    {"acao": "rolar", "x": 1230, "y": 600, "ticks": -24, "nome": "secao_calor"},
+    {"acao": "clicar", "x": 1230, "y": 620, "nome": "tensao_termica"},
+    {"acao": "mover", "x": 1230, "y": 430, "nome": "dica_da_condutividade"}
+  ]
+}

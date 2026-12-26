@@ -390,3 +390,20 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Vibração, calor e domínio de fluido (B194, B196, B161, ADR 0133), 26/12/2026
+
+Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou código copiado. As páginas foram lidas pelo
+**resumo da busca**, sem abrir a página inteira.
+
+- Condutividade e dilatação dos inox 304 e 316 (15 W/(m·K) e 16 µm/(m·K)): MakeItFrom, EN 1.4301 e EN 1.4401,
+  https://www.makeitfrom.com, e ficha do 1.4401, https://www.matthey.ch. Fecham entre si.
+- Alumínio 6061 (166 W/(m·K) e 23,6 µm/(m·K)): Wikipédia em inglês, "6061 aluminium alloy", e
+  https://mechcodex.com/materials/6061-t6-aluminum. A condutividade varia com a têmpera.
+- Aço 1020 (52 W/(m·K) e 12 µm/(m·K)): **uma fonte só**, MakeItFrom. Aparece como sugestão a conferir no certificado.
+- Os outros materiais não têm sugestão: a pessoa digita. O coeficiente de convecção também é sempre digitado.
+- Frequências de viga (β = 1,8751, 4,6941 e 4,7300), condução em barra, parede e tubo, e tensão da barra presa: fórmulas
+  de livro-texto, com a conta à mão nos testes.
+- OpenFOAM: guia público do snappyHexMesh, https://doc.openfoam.com/2306/, para os nomes dos campos dos arquivos. Os
+  arquivos gravados foram escritos por nós. Intensidade de 5 % e mistura de 7 % do diâmetro são valores de praxe para
+  a partida da turbulência, sem fonte aberta.
