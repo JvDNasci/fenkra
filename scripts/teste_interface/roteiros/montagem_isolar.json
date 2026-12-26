@@ -1,0 +1,6 @@
+{
+  "descricao": "Isolar na montagem. FENKRA_DEMO_ASM=1 com FENKRA_DEMO_ISOLAR=1 e depois =translucido. Conferir: só a Placa de cima à mostra (ou a base ao fundo, translúcida); a faixa no alto com o nome, Resto translúcido e Sair do isolamento. Clicar em outra peça na árvore não muda o que está isolado. Sair do isolamento traz tudo de volta. Os cliques dependem da posição na captura.",
+  "passos": [
+    {"acao": "foto", "nome": "montagem_isolar", "esperar": 6}
+  ]
+}

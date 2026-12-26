@@ -264,8 +264,8 @@ pub struct AsmState {
     pub modified: bool,
     /// painel de interferências aberto, com a última análise (B264)
     pub interf: Option<crate::asm_interf::Estado>,
-    /// mostrar só o componente selecionado
-    pub isolate: bool,
+    /// peças à mostra sozinhas, travadas até sair do isolamento
+    pub isolar: crate::asm_isolar::Isolamento,
     /// mover respeitando as restrições (resolve ao soltar)
     pub respect: bool,
     /// parar o movimento no primeiro contato entre sólidos
@@ -434,7 +434,7 @@ impl AsmState {
             redo: vec![],
             modified: false,
             interf: None,
-            isolate: false,
+            isolar: Default::default(),
             respect: true,
             stop_collision: false,
             editing_part: None,
@@ -565,16 +565,7 @@ impl AsmState {
     /// Montagem como ela aparece agora: estado de exibição e isolamento aplicados.
     fn montagem_mostrada(&self) -> Assembly {
         let mut shown = self.asm.with_state(&self.live);
-        if self.isolate {
-            let manter: Vec<Id> = self.multi.iter().copied().chain(self.sel).collect();
-            if !manter.is_empty() {
-                for n in &mut shown.nodes {
-                    if !manter.contains(&n.id) && !matches!(n.kind, NodeKind::Group) {
-                        n.visible = false;
-                    }
-                }
-            }
-        }
+        self.isolar.na_montagem(&mut shown);
         shown
     }
 
@@ -584,6 +575,7 @@ impl AsmState {
         let antiga = std::mem::replace(&mut self.view, Some(c.result));
         self.instancias = c.instancias;
         self.caixas = c.caixas;
+        self.isolar.na_vista(&self.asm, &mut self.view_doc);
         self.contornos.clear();
         fase("fundo_soltar", || drop((antigo_doc, antiga)));
         fase("fundo_acompanhar", || crate::asm_exibicao::acompanhar(self));
@@ -1943,7 +1935,7 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                             *act = Some((n.id, 1));
                             ui.close();
                         }
-                        if ui.button(tr("🔍 Isolar (mostrar só este)")).clicked() {
+                        if ui.button(if st.isolar.ativo(&st.asm) { tr("Sair do isolamento") } else { tr("🔍 Isolar (mostrar só este)") }).clicked() {
                             *act = Some((n.id, 10));
                             ui.close();
                         }
@@ -2343,9 +2335,6 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
             st.sel = Some(s);
             st.multi.clear();
         }
-        if st.isolate {
-            st.dirty = true;
-        }
     }
     // item escolhido: as peças envolvidas ficam realçadas (sem passar o mouse)
     let st_ro = app.asm.as_ref().unwrap();
@@ -2423,8 +2412,13 @@ pub fn node_action(app: &mut App, id: Id, k: u8) {
             return;
         }
         10 => {
-            st.sel = Some(id);
-            st.isolate = !st.isolate;
+            if st.isolar.ativo(&st.asm) {
+                st.isolar.sair();
+            } else {
+                let selecao = crate::asm_selecao::alvos(st, &app.picks);
+                st.isolar.isolar(id, &selecao);
+                st.sel = Some(id);
+            }
             st.dirty = true;
             return;
         }
@@ -3754,7 +3748,7 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
             out = Some(AsmCtx::Hide(c));
             ui.close();
         }
-        if ui.button(tr("🔍 Isolar")).clicked() {
+        if ui.button(if st.isolar.ativo(&st.asm) { tr("Sair do isolamento") } else { tr("🔍 Isolar") }).clicked() {
             out = Some(AsmCtx::Isolate(c));
             ui.close();
         }

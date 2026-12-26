@@ -823,6 +823,7 @@ impl App {
             let mut stt = crate::asm_ui::AsmState::new(a, Some(f));
             stt.sim_open = stt.asm.joints.len() > 0;
             crate::asm_cmd::demo(&mut stt, &std::env::var("FENKRA_DEMO_ASM").unwrap_or_default());
+            crate::asm_isolar::demo(&mut stt);
             app.asm = Some(stt);
             app.settings.bench = crate::settings::Bench::Montagem;
             // B445: aviso da peça de fora do projeto, com o projeto e a pasta externa montados
@@ -8281,6 +8282,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 self.corte3d_na_vista(ui, rect, &cam, &resp);
                 crate::pmi_ui::overlay(self, ui, rect, &cam);
                 crate::asm_ui::context_overlay(self, ui, rect, &cam);
+                crate::asm_isolar::faixa(self, ui, rect);
                 crate::asm_cmd::overlay(self, ui, rect, &cam);
                 crate::asm_limites::overlay(self, ui, rect, &cam);
                 crate::asm_exibicao::overlay(self, ui, rect, &cam);

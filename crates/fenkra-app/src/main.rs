@@ -124,6 +124,8 @@ mod demo_dica;
 mod demo_foto;
 mod teclado;
 mod asm_selecao;
+mod asm_isolar;
+mod textos_l3_interface;
 mod asm_simbolos;
 mod asm_limites;
 mod asm_exibicao;
