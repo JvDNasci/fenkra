@@ -201,6 +201,12 @@ pub struct Node {
     /// Só muda o desenho; volume, massa e seleção continuam os da peça
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub simplificada: bool,
+    /// não entra na lista de materiais nem nas quantidades (continua no 3D e na massa)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fora_da_lista: bool,
+    /// `true` comprado, `false` fabricado; `None` = não marcado
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comprado: Option<bool>,
 }
 
 fn yes() -> bool {
@@ -913,7 +919,7 @@ impl Assembly {
     pub fn add_group(&mut self, name: &str, parent: Option<Id>) -> Id {
         let id = self.alloc();
         let name = self.unique(name);
-        self.nodes.push(Node { id, name, number: 0, kind: NodeKind::Group, doc_uid: String::new(), parent, placement: Placement::default(), fixed: false, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false });
+        self.nodes.push(Node { id, name, number: 0, kind: NodeKind::Group, doc_uid: String::new(), parent, placement: Placement::default(), fixed: false, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false, fora_da_lista: false, comprado: None });
         id
     }
 
@@ -923,7 +929,7 @@ impl Assembly {
         let name = self.unique(name);
         let first = !self.nodes.iter().any(|n| !matches!(n.kind, NodeKind::Group));
         let number = self.nodes.iter().map(|n| n.number).max().unwrap_or(0) + 1;
-        self.nodes.push(Node { id, name, number, kind, doc_uid: String::new(), parent, placement, fixed: first, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false });
+        self.nodes.push(Node { id, name, number, kind, doc_uid: String::new(), parent, placement, fixed: first, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false, fora_da_lista: false, comprado: None });
         id
     }
 

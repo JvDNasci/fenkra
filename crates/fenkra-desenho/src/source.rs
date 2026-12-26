@@ -902,6 +902,8 @@ impl Models {
         match (&t.kind, &l.model) {
             (TableKind::Bom, Model::Asm(a)) => {
                 let rows = fenkra_montagem::bom::bom(a, dir.as_deref(), t.level);
+                // a coluna só aparece quando alguma peça foi marcada: tabela antiga não muda
+                let fornecimento = fenkra_montagem::bom::fornecimento(a, dir.as_deref());
                 let mut out = vec![];
                 for r in rows {
                     let (pn, desc, mat) = if r.sub {
@@ -925,9 +927,17 @@ impl Models {
                     };
                     // estruturada: recuo pela profundidade
                     let desc = format!("{}{}", "  ".repeat(r.depth), desc);
-                    out.push(vec![r.item, pn, desc, mat, r.qty.to_string()]);
+                    let mut linha = vec![r.item, pn, desc, mat, r.qty.to_string()];
+                    if !fornecimento.is_empty() {
+                        linha.push(fornecimento.get(&r.path).map_or("", |c| if *c { "Comprado" } else { "Fabricado" }).to_string());
+                    }
+                    out.push(linha);
                 }
-                TableData { headers: ["Item", "Código", "Descrição", "Material", "Qtd."].map(String::from).to_vec(), rows: out }
+                let mut headers = ["Item", "Código", "Descrição", "Material", "Qtd."].map(String::from).to_vec();
+                if !fornecimento.is_empty() {
+                    headers.push("Fornecimento".into());
+                }
+                TableData { headers, rows: out }
             }
             // lista de corte da montagem: barras de todas as peças (vezes a quantidade de cada uma)
             (TableKind::CutList, Model::Asm(a)) => {
