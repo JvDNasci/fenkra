@@ -1959,6 +1959,7 @@ rust::String occt_version() { return rust::String(OCC_VERSION_COMPLETE); }
 #include "surfaces.inc"
 #include "hybrid.inc"
 #include "filete.inc"
+#include "filete_confere.inc"
 #include "sheet.inc"
 #include "drawing.inc"
 #include "xde.inc"

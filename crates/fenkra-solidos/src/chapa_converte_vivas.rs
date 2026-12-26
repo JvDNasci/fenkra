@@ -207,7 +207,7 @@ pub(super) fn dobrar_arestas_vivas(corpo: &Shape, m: &Mesh, a: &AnaliseChapa, fa
         return Err("não achei as arestas vivas das dobras depois de abrir os cantos".into());
     }
     let tol = 0.01 * t.max(1.);
-    let (novo, _) = novo.edges_tagged(r + t, &fora, tol, false, &[]).map_err(|e| format!("não consegui fazer as dobras de fora (raio {:.2}): {}", r + t, e.0))?;
-    let (novo, _) = novo.edges_tagged(r, &dentro, tol, false, &[]).map_err(|e| format!("não consegui fazer as dobras de dentro (raio {r:.2}): {}", e.0))?;
+    let (novo, _) = filete_camadas::sem_aviso(&novo, r + t, &fora, tol, &[]).map_err(|e| format!("não consegui fazer as dobras de fora (raio {:.2}): {}", r + t, e.0))?;
+    let (novo, _) = filete_camadas::sem_aviso(&novo, r, &dentro, tol, &[]).map_err(|e| format!("não consegui fazer as dobras de dentro (raio {r:.2}): {}", e.0))?;
     Ok(Some(Vivas { corpo: novo, dobras: dobras.len(), rasgos: rasgos.len() }))
 }

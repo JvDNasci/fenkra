@@ -394,6 +394,10 @@ pub mod bridge {
             s: &Shape, ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64, r: f64, lado: u8, tags: &[i32], out: &mut Vec<i32>, como: &mut Vec<i32>,
         ) -> Result<UniquePtr<Shape>>;
         fn filete_preparar_t(s: &Shape, minima: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
+        /// ADR 0165: une só as faces divididas no caminho do filete destas arestas.
+        fn filete_unir_emendas_t(s: &Shape, mids: &[f64], tol: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
+        /// ADR 0165: 0 = o filete confere; os outros números são o defeito.
+        fn filete_conferir_t(antes: &Shape, depois: &Shape, r0: f64, r1: f64, mids: &[f64], tol: f64, livre: bool) -> Result<i32>;
 
         /// Índice da face mais próxima do ponto (ordem de `face_ranges`); -1 se estiver além de `limit`.
         fn face_index(s: &Shape, px: f64, py: f64, pz: f64, limit: f64) -> Result<i32>;

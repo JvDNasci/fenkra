@@ -626,7 +626,14 @@ fn edge_fillet(sh: &Shape, mids: &[[f64; 3]], r: f64, r2: Option<f64>) -> Result
         Some(r2) => sh.edges_mode_tagged(0, r, r2, mids, &[], tol, &tags),
         None => sh.edges_tagged(r, mids, tol, false, &tags),
     };
-    res.map(|x| x.0).map_err(|e| format!("filete da superfície: {} (raio grande demais ou arestas que não ligam duas faces)", e.0))
+    let s = res.map(|x| x.0).map_err(|e| format!("filete da superfície: {} (raio grande demais ou arestas que não ligam duas faces)", e.0))?;
+    // ADR 0165: numa superfície aberta não há volume para comparar; valem casco, faces e tangência
+    let fim = r2.unwrap_or(r);
+    let pedido = filete_camadas::Pedido { raios: [r.min(fim), r.max(fim)], mids, tol, livre: true };
+    match filete_camadas::defeito(sh, &s, &pedido) {
+        None => Ok(s),
+        Some(d) => Err(format!("filete da superfície: {}", d.texto())),
+    }
 }
 
 /// B559/B576: a aresta de `sh` mais perto de `m` como curva: polilinha para desenhar e a geometria
@@ -7798,7 +7805,7 @@ impl Ctx<'_> {
                             Ok(x) => x,
                             // B500: o maior raio que o kernel aceita entre estas faces
                             Err((e, true)) => {
-                                let fits = arestas::max_that_fits(v, |x| b.face_face_fillet_tagged(*a, *c, x, &tags).is_ok());
+                                let fits = filete_camadas::maior_entre_faces(b, *a, *c, v, &tags);
                                 return Err(self.explain_edge_failure(b, None, false, v, fits, &e));
                             }
                             Err((e, false)) => return Err(e),
@@ -7837,10 +7844,14 @@ impl Ctx<'_> {
                         }
                         let (fa, fc) = (props(*a)?, props(*c)?);
                         let width = geo3d::dot(geo3d::sub(fa.origin, fc.origin), fa.dir).abs();
-                        let (s, out) = b.full_round_tagged(*mid, *a, *c, width, &tags).map_err(k)?;
+                        // ADR 0165: são dois filetes de meia largura, conferidos como os outros
+                        let mut mids = filete_camadas::arestas_comuns(b, *mid, *a);
+                        mids.extend(filete_camadas::arestas_comuns(b, *mid, *c));
+                        let pedido = filete_camadas::Pedido::constante(width / 2., &mids, 1.);
+                        let (s, out, aviso) = filete_camadas::aceitar(b, b.full_round_tagged(*mid, *a, *c, width, &tags), &pedido, false, &tags).map_err(k)?;
                         let body = remap_body(s, owners, roles, &out, f.id);
                         self.bodies.insert(f.target, body);
-                        return Ok(None);
+                        return Ok(aviso);
                     }
                     _ => {}
                 }
@@ -7918,32 +7929,58 @@ impl Ctx<'_> {
                 // B494: manter recursos faz o filete na peça sem eles e os devolve depois
                 if o.extra.manter && !chamfer && matches!(o.mode, EdgeMode::Constant) {
                     if let Some(mids) = &picked {
-                        if let Some(body) = filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id)? {
+                        if let Some((body, aviso)) = filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id)? {
                             self.bodies.insert(f.target, body);
-                            return Ok(None);
+                            return Ok(aviso);
                         }
                     }
                 }
-                // ADR 0156: o filete comum falhou; outros caminhos antes de desistir
-                let outro = |e: KernelError| match (&picked, &o.mode) {
-                    (Some(mids), EdgeMode::Constant) if !chamfer => filete_camadas::insistir(b, v, mids, tol, &tags).ok_or(e),
-                    _ => Err(e),
+                // ADR 0165: o que conferir no filete de medidas `val` e `val2` (o chanfro fica de fora)
+                let pedido = |val: f64, val2: f64| {
+                    let raios = match mode_code {
+                        None => [val, val],
+                        Some(0 | 3) => {
+                            let fator = if v.abs() > 1e-12 { val / v } else { 1. };
+                            controles.iter().map(|c| c[1] * fator).fold([val.min(val2), val.max(val2)], |[a, c], x| [a.min(x), c.max(x)])
+                        }
+                        _ => return None,
+                    };
+                    // em "todas" não se sabe quais arestas o kernel deixou de fora; no assimétrico a seção não é um arco
+                    let livre = picked.is_none() || mode_code == Some(3);
+                    (!chamfer).then(|| filete_camadas::Pedido { raios, mids: picked.as_deref().unwrap_or(&[]), tol, livre })
                 };
-                let (s, out, aviso) = match run(v, v2).map(|(s, out)| (s, out, None)).or_else(|e| outro(e).map(|(s, out, a)| (s, out, Some(a)))) {
+                let confere = |val: f64, val2: f64| run(val, val2).is_ok_and(|(s, _)| pedido(val, val2).is_none_or(|p| filete_camadas::defeito(b, &s, &p).is_none()));
+                // o filete constante de arestas escolhidas tem as camadas do ADR 0156
+                let constante = picked.as_deref().filter(|_| !chamfer && matches!(o.mode, EdgeMode::Constant));
+                let feito = match pedido(v, v2) {
+                    Some(p) => filete_camadas::aceitar(b, run(v, v2), &p, constante.is_some(), &tags),
+                    None => run(v, v2).map(|(s, out)| (s, out, None)),
+                };
+                let (s, out, mut aviso) = match feito {
                     Ok(x) => x,
                     Err(e) => {
                         // a medida de apoio acompanha a tentada (menos o ângulo, que não escala)
                         let scales = matches!(mode_code, Some(0 | 1 | 3));
-                        let fits = arestas::max_that_fits(v, |x| run(x, if scales { v2 * x / v } else { v2 }).is_ok());
+                        let fits = match constante {
+                            Some(mids) => filete_camadas::maior_raio(b, v, mids, tol, &tags),
+                            None => arestas::max_that_fits(v, |x| confere(x, if scales { v2 * x / v } else { v2 })),
+                        };
                         let mut msg = self.explain_edge_failure(b, picked.as_deref(), chamfer, v.max(if scales { v2 } else { 0. }), fits, &e.0);
+                        if let Some(mids) = constante {
+                            msg += &filete_camadas::motivo(b, v, mids, tol, &tags);
+                        }
                         // B500: saídas conferidas no kernel, que a janela do comando oferece como botão
                         if let (Some(mids), EdgeMode::Constant, None) = (&picked, &o.mode, &partial) {
-                            if !chamfer && !o.extra.manter && matches!(filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id), Ok(Some(c)) if c.0.is_valid()) {
+                            if !chamfer && !o.extra.manter && matches!(filete_manter::aplicar(b, owners, roles, mids, v, tol, f.id), Ok(Some((c, None))) if c.0.is_valid()) {
                                 msg += filete_falha::dizer_manter();
                             }
                             // a posição só vale na lista da pessoa, sem as que as regras somaram
                             if o.extra.regras.is_empty() && matches!(&o.edges, EdgeSel::Edges(m) if m.len() == mids.len()) {
-                                let cabe = |q: &[usize]| b.edges_tagged(v, &q.iter().map(|i| mids[*i]).collect::<Vec<_>>(), tol, chamfer, &tags).is_ok();
+                                let cabe = |q: &[usize]| {
+                                    let m: Vec<[f64; 3]> = q.iter().map(|i| mids[*i]).collect();
+                                    let p = filete_camadas::Pedido::constante(v, &m, tol);
+                                    b.edges_tagged(v, &m, tol, chamfer, &tags).is_ok_and(|(s, _)| chamfer || filete_camadas::defeito(b, &s, &p).is_none())
+                                };
                                 msg += &filete_falha::dizer_culpadas(&filete_falha::culpadas(mids.len(), cabe));
                             }
                         }
@@ -7954,6 +7991,15 @@ impl Ctx<'_> {
                 // mínima ou parcial: o resultado da cadeia vale só junto das arestas escolhidas (e do trecho)
                 if let (true, Some(mids)) = (o.prop == EdgeProp::Minima || partial.is_some(), &picked) {
                     let (s2, own2, role2) = self.minimal_edges(b, owners, roles, &s, &own, &role, mids, if mode_code == Some(2) { v } else { v.max(v2) }, partial, f.id)?;
+                    // o recorte é refeito por booleana: o que sobrou é conferido de novo, agora sem a conta
+                    // de volume, que vale para a aresta inteira
+                    if let Some(p) = pedido(v, v2) {
+                        match filete_camadas::defeito(b, &s2, &filete_camadas::Pedido { mids: &[], livre: true, ..p }) {
+                            Some(d) if d.grave() => return Err(d.texto().into()),
+                            Some(d) => aviso = aviso.or(Some(d.texto().into())),
+                            None => {}
+                        }
+                    }
                     s = s2;
                     own = own2;
                     role = role2;

@@ -189,6 +189,8 @@ std::unique_ptr<Shape> full_round_t(const Shape& s, double mx, double my, double
 std::unique_ptr<Shape> face_face_fillet_t(const Shape& s, double ax, double ay, double az, double bx, double by, double bz, double r, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
 std::unique_ptr<Shape> filete_faces_t(const Shape& s, double ax, double ay, double az, double bx, double by, double bz, double r, uint8_t lado, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out, rust::Vec<int32_t>& como);
 std::unique_ptr<Shape> filete_preparar_t(const Shape& s, double minima, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
+std::unique_ptr<Shape> filete_unir_emendas_t(const Shape& s, rust::Slice<const double> mids, double tol, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
+int32_t filete_conferir_t(const Shape& antes, const Shape& depois, double r0, double r1, rust::Slice<const double> mids, double tol, bool livre);
 
 int32_t face_index(const Shape& s, double px, double py, double pz, double limit);
 rust::Vec<uint32_t> edges_through(const Shape& s, double px, double py, double pz, double limit);

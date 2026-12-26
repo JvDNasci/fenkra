@@ -244,7 +244,9 @@ impl Ctx<'_> {
             }
             let mid = geo3d::add(na_face, geo3d::mul(dir, alt));
             let nome = if *chanfro { "chanfro" } else { "filete" };
-            let (s, _) = t.edges_tagged(*v, &[mid], g.espessura * 0.5 + 0.2, *chanfro, &[]).map_err(|e| format!("não foi possível fazer o {nome} no canto do lado {} ({}): o valor {v:.2} não cabe: tente um valor menor", i + 1, e.0))?;
+            let tol = g.espessura * 0.5 + 0.2;
+            let feito = if *chanfro { t.edges_tagged(*v, &[mid], tol, true, &[]) } else { filete_camadas::sem_aviso(&t, *v, &[mid], tol, &[]) };
+            let (s, _) = feito.map_err(|e| format!("não foi possível fazer o {nome} no canto do lado {} ({}): o valor {v:.2} não cabe: tente um valor menor", i + 1, e.0))?;
             t = s;
         }
         Ok(t)
@@ -258,7 +260,9 @@ impl Ctx<'_> {
             let (ini, fora) = pontas[i];
             let mid = geo3d::sub(geo3d::add(ini, geo3d::mul(fora, dev)), geo3d::mul(d, esp / 2.));
             let nome = if *chanfro { "chanfro" } else { "filete" };
-            let (s, _) = t.edges_tagged(*v, &[mid], esp * 0.5 + 0.2, *chanfro, &[]).map_err(|e| format!("não foi possível fazer o {nome} no canto do lado {} ({}): o valor {v:.2} não cabe: tente um valor menor", i + 1, e.0))?;
+            let tol = esp * 0.5 + 0.2;
+            let feito = if *chanfro { t.edges_tagged(*v, &[mid], tol, true, &[]) } else { filete_camadas::sem_aviso(&t, *v, &[mid], tol, &[]) };
+            let (s, _) = feito.map_err(|e| format!("não foi possível fazer o {nome} no canto do lado {} ({}): o valor {v:.2} não cabe: tente um valor menor", i + 1, e.0))?;
             t = s;
         }
         Ok(t)
