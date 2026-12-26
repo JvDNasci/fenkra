@@ -5,7 +5,7 @@
 //! Método SIMP: cada elemento tem uma densidade de 0 a 1 e a rigidez cai com o cubo dela, então meio
 //! termo não compensa. Um filtro mistura vizinhos (sem ele nascem xadrez e barras da largura de um
 //! elemento) e o critério de ótimo redistribui o material a cada volta. A saída é uma malha fechada, na
-//! densidade 0,5: é um rascunho para modelar por cima, não a peça pronta.
+//! densidade que dá o volume pedido: é um rascunho para modelar por cima, não a peça pronta.
 
 use super::*;
 use crate::sistema::escalar;
@@ -264,7 +264,7 @@ fn rodar(s: &mut Sistema, apoios: &[Apoio], pedido: &Pedido) -> Result<(Solucao,
     let ro = filtrar(&filtro, &x, &cheio);
     let (flex_final, _) = resolver_densidade(&ro)?;
 
-    // ---- malha na densidade 0,5
+    // ---- malha na densidade que fecha o volume
     let mut campo = vec![0.; g.celulas.len()];
     for (i, el) in mt.elems.iter().enumerate() {
         let fracao = match g.celulas[el.celula] {
@@ -273,13 +273,28 @@ fn rodar(s: &mut Sistema, apoios: &[Apoio], pedido: &Pedido) -> Result<(Solucao,
         };
         campo[el.celula] = ro[i] * fracao;
     }
-    let malha = superficie(g, &campo, 0.5);
+    let malha = superficie(g, &campo, nivel_do_volume(g, &campo, alvo));
     let fracao_malha = malha.volume() / total;
     let partes = partes(&malha);
     let densidades = (0..ne).map(|i| Densidade { centro: g.rot.volta(centro[i]), volume: volume[i], valor: ro[i] }).collect();
     let fracao = ro.iter().zip(&volume).map(|(r, v)| r * v).sum::<f64>() / total;
     let t = Topologia { malha, densidades, pedida: pedido.fracao, fracao, fracao_malha, flex_inteira, flex_uniforme: flex[0], flex_final, rodadas, estabilizou, partes, inteira: Resultado::default() };
     Ok((primeira, t))
+}
+
+/// Densidade em que a superfície guarda o volume `alvo`. O filtro deixa a borda cinza, e numa grade grossa o
+/// corte fixo em 0,5 jogaria fora boa parte do material pedido. O volume só cai quando o nível sobe.
+fn nivel_do_volume(g: &Grade, campo: &[f64], alvo: f64) -> f64 {
+    let (mut lo, mut hi) = (0.05, 0.95);
+    for _ in 0..16 {
+        let nivel = (lo + hi) / 2.;
+        if superficie(g, campo, nivel).volume() > alvo {
+            lo = nivel;
+        } else {
+            hi = nivel;
+        }
+    }
+    (lo + hi) / 2.
 }
 
 /// Superfície fechada onde o campo dos centros das células passa por `nivel`. Fora da peça o campo vale

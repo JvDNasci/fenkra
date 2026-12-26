@@ -81,10 +81,11 @@ fn longe_da_base_e_o_balanco_de_sempre() {
 
 /// Balanço de 60 × 10 × 30 com força para baixo na ponta. A força ao contrário dá a mesma energia, então o
 /// desenho ótimo é igual em cima e embaixo. O volume fecha em 40 %, e a forma fica bem mais rígida que o
-/// mesmo volume espalhado por igual.
+/// mesmo volume espalhado por igual. Doze elementos na altura: com seis, o filtro de 1,5 elemento não deixa a
+/// mesa de cima e a de baixo encherem, e o ótimo é só 39 % mais rígido.
 #[test]
 fn topologia_fecha_o_volume_e_sai_simetrica() {
-    let m = modelo(caixa(60., 10., 30.), &[0], vec![forca(1, [0., 0., -1000.])], 5.);
+    let m = modelo(caixa(60., 10., 30.), &[0], vec![forca(1, [0., 0., -1000.])], 2.5);
     let t = otimizar(&m, &[], &Pedido { fracao: 0.4, rodadas: 20, ..Default::default() }, &Controle::default()).unwrap();
     assert!((t.fracao - 0.4).abs() < 1e-3, "{}", t.fracao);
     assert!((t.fracao_malha - 0.4).abs() < 0.15, "{}", t.fracao_malha);
@@ -95,7 +96,7 @@ fn topologia_fecha_o_volume_e_sai_simetrica() {
         let espelho = t.densidades.iter().find(|e| (e.centro[0] - d.centro[0]).abs() < 1e-6 && (e.centro[1] - d.centro[1]).abs() < 1e-6 && (e.centro[2] + d.centro[2] - 30.).abs() < 1e-6).unwrap();
         assert!((espelho.valor - d.valor).abs() < 0.05, "{d:?} {espelho:?}");
         // presa em x = 0 e carregada em x = 60: ali o material fica
-        if d.centro[0] < 5. || d.centro[0] > 55. {
+        if d.centro[0] < 2.5 || d.centro[0] > 57.5 {
             assert_eq!(d.valor, 1.);
         }
     }
