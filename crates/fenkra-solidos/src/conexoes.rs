@@ -365,7 +365,8 @@ impl Conexao {
                         data.add_constraint(&mut al, Kind::Radius(f, "furo/2".into()));
                     }
                     let sketch = m.sketch("Centros_dos_furos", abaixo, data);
-                    crate::eixos::extrusao_cega(&mut m, "Furos", sketch, "espessura+2", BoolOp::Cut, false);
+                    // o recorte entra contra a normal do plano, e o disco está acima dele: invertido
+                    crate::eixos::extrusao_cega(&mut m, "Furos", sketch, "espessura+2", BoolOp::Cut, true);
                 }
             }
         }
