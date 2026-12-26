@@ -227,3 +227,18 @@ fn editar_membros_muda_o_perfil_de_todos_e_recusa_valor_errado() {
     s.executar("desfazer", &json!({})).unwrap();
     assert!((volume(&mut s) - 888_000.).abs() < 1.);
 }
+
+/// B627: guarda-corpo fechado em L e escada com guarda-corpo não têm duas peças no mesmo lugar.
+#[test]
+fn guarda_corpo_com_montante_quadrado_nao_tem_interferencia() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let borda = json!([[0, 0, 0], [3000, 0, 0], [3000, 1500, 0], [1500, 1500, 0], [1500, 3000, 0], [0, 3000, 0], [0, 0, 0]]);
+    for (nome, args) in [("guarda-l", json!({ "modo": "guarda", "montante": 40, "borda": borda })), ("guarda-escada", json!({ "modo": "escada", "altura": 2000, "largura": 800, "montante": 40, "somente": "guarda" }))] {
+        let mut s = sessao(nome);
+        s.executar("escada_guarda", &args).unwrap();
+        let i = s.executar("interferencias", &json!({})).unwrap();
+        assert_eq!(i["interferencias"], 0, "{nome}: {i}");
+    }
+}

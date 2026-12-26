@@ -140,3 +140,31 @@ fn montante_redondo_tambem_nao_perde_o_travessao_intermediario() {
     let barras = fenkra_solidos::structural_members(&d);
     assert_eq!(barras.iter().filter(|m| d.name_of(m.feature) == "travessão intermediário").count(), 3);
 }
+
+/// B627: no contorno fechado em L cada travessão vai de face a face dos montantes, sem passar do eixo.
+/// Borda de 12000 mm, eixo dos montantes 22,38 mm por fora (5 cantos para fora e 1 para dentro somam
+/// 8 × 22,38), 8 vãos e menos 40 mm de montante em cada um. Tubo 33,7 × 2,6.
+#[test]
+fn travessao_do_contorno_em_l_tem_o_volume_da_conta() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let montante = Perfil::novo("Tubo quadrado", "40x40x2", SectionKind::TuboQuadrado, &[40., 2.]);
+    let gc = GuardaCorpo { montante, ..Default::default() };
+    let borda = [[0., 0., 0.], [3000., 0., 0.], [3000., 1500., 0.], [1500., 1500., 0.], [1500., 3000., 0.], [0., 3000., 0.], [0., 0., 0.]];
+    let pecas = guarda_corpo(&borda, true, &gc, "");
+    // o montante passa do travessão (topo a 1100) e a tampa assenta acima dele
+    let topo = |papel: &str| pecas.iter().find(|p| p.papel == papel).unwrap().linhas.iter().flatten().map(|v| v[2]).fold(f64::MIN, f64::max);
+    assert!((topo("montantes") - 1101.).abs() < 1e-9 && (topo("tampas dos montantes") - 1101.).abs() < 1e-9);
+    let mut d = Document::new("guarda");
+    inserir(&mut d, &pecas, [0.; 3], 0.);
+    let barras = fenkra_solidos::structural_members(&d);
+    let area = std::f64::consts::PI / 4. * (33.7f64.powi(2) - 28.5f64.powi(2));
+    let conta = area * (12000. + 8. * (4.76 / 2. + 20.) - 8. * 40.);
+    for papel in ["travessão superior", "travessão intermediário"] {
+        let trechos: Vec<f64> = barras.iter().filter(|m| d.name_of(m.feature) == papel).map(|m| m.shape.mass().volume).collect();
+        assert_eq!(trechos.len(), 8, "{papel}");
+        let v: f64 = trechos.iter().sum();
+        assert!((v - conta).abs() / conta < 1e-3, "{papel}: {v} pela conta {conta}");
+    }
+}

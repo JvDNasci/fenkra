@@ -417,31 +417,31 @@ fn fmt_mm(v: f64) -> String {
 
 const TAMPA: f64 = 3.;
 
-/// Montantes inteiros com tampa soldada e travessões entre eles (B627). No trecho inclinado o montante
-/// sobe o que o travessão sobe nas faces dele, para a ponta não passar por cima da tampa.
+/// Montantes inteiros com tampa soldada e travessões entre eles (B627). O montante passa do travessão
+/// superior até a borda da tampa: assim o travessão chega inteiro na face dele e é cortado ali, e a
+/// tampa fica acima. Com o topo do montante na altura do travessão sobrava um filete por cima do
+/// montante, o corte não separava a ponta e um trecho entrava no outro e nas tampas.
 fn montantes_com_tampa(pes: &[V3], vaos: &[[V3; 2]], gc: &GuardaCorpo, superior: f64, prefixo: &str) -> Vec<Peca> {
     let (lado, _) = gc.montante.wh();
     let (_, ht) = gc.travessao.wh();
     let perto = |a: V3, b: V3| sub(a, b).iter().map(|c| c * c).sum::<f64>() < 1.;
+    let aba = lado / 2. + TAMPA;
     let topo = |p: V3| {
-        let sobra = vaos
+        // no trecho inclinado, quanto o topo do travessão sobe do eixo do montante até a borda da tampa
+        let sobe = vaos
             .iter()
             .filter(|v| perto(v[0], p) || perto(v[1], p))
             .map(|v| {
                 let d = sub(v[1], v[0]);
                 let m = (d[2] / d[0].hypot(d[1]).max(1e-9)).abs();
-                if m < 1e-9 {
-                    0.
-                } else {
-                    lado / 2. * m + ht / 2. * (1. + m * m).sqrt() - ht / 2. + 1.
-                }
+                aba * m + ht / 2. * ((1. + m * m).sqrt() - 1.)
             })
             .fold(0., f64::max);
-        p[2] + gc.altura - TAMPA + sobra
+        // 1 mm de folga: a tangência entre o tubo e o topo do montante dá corte inválido
+        p[2] + gc.altura + sobe + 1.
     };
     let montantes = pes.iter().map(|p| vec![[p[0], p[1], p[2] - 150.], [p[0], p[1], topo(*p)]]).collect();
     let trechos = |h: f64| vaos.iter().map(|v| v.iter().map(|p| [p[0], p[1], p[2] + h]).collect()).collect();
-    let aba = lado / 2. + TAMPA;
     let tampas = pes.iter().map(|p| vec![[p[0] - aba, p[1], topo(*p)], [p[0] + aba, p[1], topo(*p)]]).collect();
     let chapa = Perfil::novo("Barra chata", &format!("{:.0}x{}", 2. * aba, fmt_mm(TAMPA)), SectionKind::BarraChata, &[2. * aba, TAMPA]);
     vec![
