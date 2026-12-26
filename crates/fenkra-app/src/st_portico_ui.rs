@@ -9,6 +9,7 @@
 use fenkra_solidos::st_verifica_ligacao::{verificar_ligacoes, LigacaoVerificada};
 use crate::app::App;
 use crate::i18n::tr;
+use crate::textos_envoltoria::mensagem;
 use crate::render::Camera;
 use eframe::egui::{self, RichText, Stroke};
 use fenkra_core::Id;
@@ -294,10 +295,10 @@ fn soldas_ui(ui: &mut egui::Ui, e: &mut Estado) {
                 let s = &v[i];
                 let mut dica = format!("{} × {}\n", s.pecas[0], s.pecas[1]);
                 match &s.estado {
-                    vs::Estado::NaoVerificada(m) => dica += m,
-                    _ => dica += &s.conta,
+                    vs::Estado::NaoVerificada(m) => dica += &mensagem(m),
+                    _ => dica += &mensagem(&s.conta),
                 }
-                s.avisos.iter().for_each(|a| dica += &format!("\n⚠ {a}"));
+                s.avisos.iter().for_each(|a| dica += &format!("\n⚠ {}", mensagem(a)));
                 if ui.selectable_label(e.solda == Some(i), s.nome.clone()).on_hover_text(dica.as_str()).clicked() {
                     e.solda = (e.solda != Some(i)).then_some(i);
                 }
@@ -315,12 +316,12 @@ fn soldas_ui(ui: &mut egui::Ui, e: &mut Estado) {
     // o motivo ou a conta da linha escolhida, sem precisar da dica
     if let Some(s) = e.solda.and_then(|i| v.get(i)) {
         let t = match &s.estado {
-            vs::Estado::NaoVerificada(m) => m.clone(),
-            _ => s.conta.clone(),
+            vs::Estado::NaoVerificada(m) => mensagem(m),
+            _ => mensagem(&s.conta),
         };
         ui.label(RichText::new(format!("{}: {t}", s.nome)).small());
         for a in &s.avisos {
-            ui.label(RichText::new(format!("⚠ {a}")).small().color(crate::theme::st_warn()));
+            ui.label(RichText::new(format!("⚠ {}", mensagem(a))).small().color(crate::theme::st_warn()));
         }
     }
     if ui.button(tr("Copiar para o memorial")).on_hover_text(tr("Copia a conta de cada cordão em texto, com os avisos e os que não foram verificados.")).clicked() {
@@ -344,15 +345,15 @@ fn ligacoes_ui(ui: &mut egui::Ui, e: &Estado) {
     egui::ScrollArea::vertical().id_salt("portico_ligacoes_rol").max_height(160.).show(ui, |ui| {
         for l in v {
             let (texto, cor) = match (&l.estado, l.aproveitamento) {
-                (vs::Estado::NaoVerificada(m), _) => (format!("{}: {} — {m}", l.nome, tr("NÃO VERIFICADA")), crate::theme::st_warn()),
+                (vs::Estado::NaoVerificada(m), _) => (format!("{}: {} — {}", l.nome, tr("NÃO VERIFICADA"), mensagem(m)), crate::theme::st_warn()),
                 (estado, u) => (
                     format!("{}: {:.0} %", l.nome, (100. * u.unwrap_or(0.)).ceil()),
                     if *estado == vs::Estado::Reprovada { crate::theme::st_err() } else { crate::theme::st_ok() },
                 ),
             };
-            ui.label(RichText::new(texto).color(cor).small()).on_hover_text(l.contas.join("\n"));
+            ui.label(RichText::new(texto).color(cor).small()).on_hover_text(l.contas.iter().map(|t| mensagem(t)).collect::<Vec<_>>().join("\n"));
             for a in &l.avisos {
-                ui.label(RichText::new(format!("⚠ {a}")).small().color(crate::theme::st_warn()));
+                ui.label(RichText::new(format!("⚠ {}", mensagem(a))).small().color(crate::theme::st_warn()));
             }
         }
     });
@@ -417,7 +418,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         let (p, origem) = match &modelo {
             Ok(m) => (&m.0, &m.1),
             Err(err) => {
-                ui.label(RichText::new(err).color(crate::theme::st_err()));
+                ui.label(RichText::new(mensagem(err)).color(crate::theme::st_err()));
                 return;
             }
         };
@@ -541,7 +542,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 ui.label(RichText::new(format!("{}: Rx {:.0} N · Ry {:.0} N · Rz {:.0} N", tr("Soma das reações"), soma[0], soma[1], soma[2])).small());
             }
             Some(Err(err)) => {
-                ui.label(RichText::new(err).color(crate::theme::st_warn()));
+                ui.label(RichText::new(mensagem(err)).color(crate::theme::st_warn()));
             }
             None => {}
         }

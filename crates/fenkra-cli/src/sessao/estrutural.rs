@@ -12,10 +12,50 @@ use fenkra_conversor::arvore::{Canto, Comando, Membro};
 use fenkra_core::{expr::eval_str, CornerMode, Document, FeatureKind, FitCut, FitFace, FitSlot, FitWall, Id, SectionKind};
 use fenkra_solidos::st_coletor::{editar_em, Edicao};
 use fenkra_solidos::st_acesso::*;
-use fenkra_solidos::st_envoltoria::{carregados, Caso, CasoResolvido, ARTICULADO};
+use fenkra_solidos::st_envoltoria::{carregados, Caso, CasoResolvido, Gravada, ARTICULADO, CAMPOS_DAS_CARGAS, CAMPOS_DOS_COEFICIENTES, CAMPOS_DOS_MEMBROS};
+use fenkra_solidos::st_portico_doc::CasoPortico;
 use fenkra_solidos::st_portico::secao_do_membro;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
+
+/// B636: a envoltória e os apoios gravados no arquivo aberto, com os membros pelo nome: o formato da
+/// árvore não leva as propriedades da peça nem mantém os `Id`.
+pub(crate) struct Lembrada {
+    gravada: Option<Gravada>,
+    membros: BTreeMap<String, Vec<String>>,
+    portico: CasoPortico,
+}
+
+impl Lembrada {
+    pub(crate) fn de(doc: &Document) -> Option<Lembrada> {
+        let gravada = Gravada::ler(doc);
+        let mut portico = CasoPortico::ler(doc);
+        // estes dois apontam para `Id`, que a árvore não mantém
+        portico.cargas_barras.clear();
+        portico.articuladas.clear();
+        if gravada.is_none() && portico == CasoPortico::default() {
+            return None;
+        }
+        let membros = gravada
+            .iter()
+            .flat_map(|g| &g.membros)
+            .map(|(campo, ids)| (campo.clone(), ids.iter().filter_map(|i| doc.feature(Id(*i)).map(|f| f.name.clone())).collect::<Vec<_>>()))
+            .filter(|x| !x.1.is_empty())
+            .collect();
+        Some(Lembrada { gravada, membros, portico })
+    }
+
+    /// Devolve ao documento montado pela árvore o que ela não leva.
+    pub(crate) fn repor(&self, doc: &mut Document) {
+        if self.portico != CasoPortico::default() {
+            self.portico.gravar(doc);
+        }
+        let Some(g) = &self.gravada else { return };
+        let mut g = g.clone();
+        g.membros = self.membros.iter().map(|(campo, nomes)| (campo.clone(), doc.features.iter().filter(|f| nomes.contains(&f.name)).map(|f| f.id.0).collect())).collect();
+        g.gravar(doc);
+    }
+}
 
 /// Pedido lembrado e os itens da árvore que ele criou.
 #[derive(Clone)]
@@ -614,7 +654,7 @@ impl Sessao {
     pub(super) fn analisar_estrutura(&mut self, args: &Value) -> Result<Value, ErroApi> {
         let doc = self.calcular()?.doc.clone();
         let vars = self.variaveis()?;
-        let caso = ler_caso(&doc, &vars, args)?;
+        let (caso, origem_dos_valores) = ler_caso(&doc, &vars, args, self.envoltoria.as_ref())?;
         let montagem = caso.montar(&doc).map_err(|m| ErroApi::novo("analise", m))?;
         let res = caso.calcular(&montagem, &doc).map_err(|m| ErroApi::novo("analise", m))?;
         // perfil que resolve, por comando reprovado: o mais leve do catálogo que passa
@@ -704,6 +744,7 @@ impl Sessao {
             "perfil_que_resolve": sugestoes,
             "apoios_adotados": { "como": montagem.como_apoiou, "nos": montagem.adotados.iter().map(|(no, motivo)| json!({ "no": r6v(montagem.p.nos[*no].p), "motivo": motivo })).collect::<Vec<_>>() },
             "aviso": "pré-dimensionamento: quem aprova é o engenheiro",
+            "origem_dos_valores": origem_dos_valores,
             "carregados": { "piso": piso, "travessao_superior": trav, "degraus": degraus },
             "avisos": avisos,
             "limites": [
@@ -734,8 +775,64 @@ impl Sessao {
     }
 }
 
+/// O pedido com o que está gravado na peça nos campos que ele não traz, e de onde veio cada um.
+fn completar(args: &Value, vars: &HashMap<String, f64>, lembrada: Option<&Lembrada>) -> (Value, Value) {
+    let mut m = if args.is_object() { args.clone() } else { json!({}) };
+    let mut origem = serde_json::Map::new();
+    let gravada = lembrada.and_then(|l| l.gravada.as_ref());
+    for k in CAMPOS_DOS_MEMBROS.into_iter().chain(CAMPOS_DAS_CARGAS).chain(CAMPOS_DOS_COEFICIENTES) {
+        let de = if !args[k].is_null() {
+            "pedido"
+        } else if let Some(v) = lembrada.and_then(|l| l.membros.get(k)) {
+            m[k] = json!(v);
+            "gravado na peça"
+        } else if let Some(v) = gravada.and_then(|g| g.valores.get(k)) {
+            m[k] = json!(v);
+            "gravado na peça"
+        } else if CAMPOS_DOS_COEFICIENTES.contains(&k) {
+            "padrão"
+        } else if k == "carga_piso" && vars.contains_key("carga_piso") {
+            "parâmetro da peça"
+        } else {
+            "não informado"
+        };
+        origem.insert(k.to_string(), json!(de));
+    }
+    // membros que vieram da peça com o campo de carga vazio: a tela diz "não considerada", aqui também
+    let grupos: [(&str, &[&str]); 3] = [
+        ("piso", &["carga_piso", "permanente", "plataforma_horizontal"]),
+        ("travessao_superior", &["guarda_horizontal", "guarda_vertical", "guarda_pontual_horizontal", "guarda_pontual_vertical"]),
+        ("degraus", &["degrau_carga", "degrau_pontual"]),
+    ];
+    for (campo, cargas) in grupos {
+        if args[campo].is_null() && !m[campo].is_null() {
+            for k in cargas {
+                if m[*k].is_null() {
+                    m[*k] = json!(0);
+                    origem.insert(k.to_string(), json!("vazio na peça: não considerada"));
+                }
+            }
+        }
+    }
+    if args["deixar_soltas"].is_null() && gravada.is_some_and(|g| g.deixar_soltas) {
+        m["deixar_soltas"] = json!(true);
+        origem.insert("deixar_soltas".into(), json!("gravado na peça"));
+    }
+    let apoios = if !args["apoios"].is_null() {
+        "pedido"
+    } else if lembrada.is_some_and(|l| !l.portico.apoios.is_empty()) {
+        "gravado na peça"
+    } else {
+        "pés de pilar e de escada"
+    };
+    origem.insert("apoios".into(), json!(apoios));
+    (m, Value::Object(origem))
+}
+
 /// Os campos do pedido de análise: os de `analisar_estrutura`, que `verificar_soldas` também aceita.
-fn ler_caso(doc: &Document, vars: &HashMap<String, f64>, args: &Value) -> Result<Caso, ErroApi> {
+fn ler_caso(doc: &Document, vars: &HashMap<String, f64>, pedido: &Value, lembrada: Option<&Lembrada>) -> Result<(Caso, Value), ErroApi> {
+    let (args, origem) = completar(pedido, vars, lembrada);
+    let args = &args;
     let n = |k: &str, p: f64| numero(&args[k], vars, k, p);
     let lista = |k: &str| -> Result<Vec<Id>, ErroApi> { if args[k].is_null() { Ok(vec![]) } else { membros_por_nome(&doc, &nomes(&args[k])) } };
     // carga que a norma não dá: quem não quer aplicar diz 0
@@ -754,7 +851,7 @@ fn ler_caso(doc: &Document, vars: &HashMap<String, f64>, args: &Value) -> Result
     let (gh, gv, gph, gpv) = (carga("guarda_horizontal")?, carga("guarda_vertical")?, carga("guarda_pontual_horizontal")?, carga("guarda_pontual_vertical")?);
     let (dq, dp) = (carga("degrau_carga")?, carga("degrau_pontual")?);
     let sem_norma = "a NR-12 (Anexo III, itens 5 a e 7 a) exige que resista aos esforços, mas não dá o valor";
-    if !args["guarda"].is_null() && trav.is_empty() {
+    if !pedido["guarda"].is_null() && trav.is_empty() {
         return Err(ErroApi::argumento("com `guarda`, diga em `travessao_superior` os membros que recebem a carga"));
     }
     if !trav.is_empty() && ((gh.is_none() && gph.is_none()) || (gv.is_none() && gpv.is_none())) {
@@ -800,7 +897,11 @@ fn ler_caso(doc: &Document, vars: &HashMap<String, f64>, args: &Value) -> Result
     if (caso.carga > 0. || caso.plataforma > 0.) && caso.piso.is_empty() {
         return Err(ErroApi::argumento("informe em `piso` os membros que recebem a carga do piso"));
     }
-    Ok(caso)
+    let mut caso = caso;
+    if let Some(l) = lembrada.filter(|_| pedido["apoios"].is_null()) {
+        caso.apoios = l.portico.apoios.clone();
+    }
+    Ok((caso, origem))
 }
 
 /// Campos da análise que fazem `verificar_soldas` usar a envoltória dela.
@@ -808,12 +909,12 @@ pub(super) const CAMPOS_DA_ANALISE: [&str; 21] = ["piso", "carga_piso", "permane
 
 /// As combinações de `analisar_estrutura`, resolvidas (majoradas), os comandos deixados fora e o resumo
 /// de quem recebeu carga.
-pub(super) fn casos_para_solda(doc: &Document, vars: &HashMap<String, f64>, args: &Value) -> Result<(Vec<CasoResolvido>, Vec<Id>, Value, Vec<String>), ErroApi> {
-    let caso = ler_caso(doc, vars, args)?;
+pub(super) fn casos_para_solda(doc: &Document, vars: &HashMap<String, f64>, args: &Value, lembrada: Option<&Lembrada>) -> Result<(Vec<CasoResolvido>, Vec<Id>, Value, Vec<String>), ErroApi> {
+    let (caso, origem_dos_valores) = ler_caso(doc, vars, args, lembrada)?;
     let mont = caso.montar(doc).map_err(|m| ErroApi::novo("analise", m))?;
     let casos = caso.casos(doc, &mont, &|| false).map_err(|m| ErroApi::novo("analise", m))?;
     let ([piso, trav, degraus], avisos) = carregados(doc, &caso);
-    Ok((casos, caso.fora.clone(), json!({ "piso": piso, "travessao_superior": trav, "degraus": degraus }), avisos))
+    Ok((casos, caso.fora.clone(), json!({ "piso": piso, "travessao_superior": trav, "degraus": degraus, "origem_dos_valores": origem_dos_valores }), avisos))
 }
 
 /// Leva o sólido do referencial local do membro (X, Y, Z = X, Y, eixo) para o mundo.
