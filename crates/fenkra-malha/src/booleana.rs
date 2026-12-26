@@ -16,7 +16,7 @@ pub enum OpMalha {
     Intersectar,
 }
 
-fn entrada(m: &Malha, papel: &str) -> Result<Manifold, Erro> {
+pub(crate) fn entrada(m: &Malha, papel: &str) -> Result<Manifold, Erro> {
     let s = m.soldada();
     let g = MeshGL64 { num_prop: 3, vert_properties: s.pos.iter().flatten().copied().collect(), tri_verts: s.tris.iter().flatten().map(|v| u64::from(*v)).collect(), ..Default::default() };
     let r = Manifold::from_mesh_gl64(&g);
@@ -38,11 +38,16 @@ pub fn booleana(a: &Malha, b: &Malha, op: OpMalha) -> Result<Malha, Erro> {
     if r.status() != Error::NoError {
         return Err(Erro::Operacao(format!("a booleana de malha falhou: {:?}", r.status())));
     }
+    Ok(Malha { nome: a.nome.clone(), material: a.material, ..para_malha(&r) })
+}
+
+/// Só posições e triângulos: quem chama põe nome e material.
+pub(crate) fn para_malha(r: &Manifold) -> Malha {
     let g = r.get_mesh_gl64(0);
     let n = g.num_prop as usize;
     let pos = g.vert_properties.chunks_exact(n).map(|p| [p[0], p[1], p[2]]).collect();
     let tris = g.tri_verts.chunks_exact(3).map(|t| [t[0] as u32, t[1] as u32, t[2] as u32]).collect();
-    Ok(Malha { nome: a.nome.clone(), pos, tris, material: a.material, ..Default::default() })
+    Malha { pos, tris, ..Default::default() }
 }
 
 #[cfg(test)]

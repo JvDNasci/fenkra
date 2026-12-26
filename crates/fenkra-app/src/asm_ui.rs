@@ -264,6 +264,8 @@ pub struct AsmState {
     pub modified: bool,
     /// painel de interferências aberto, com a última análise (B264)
     pub interf: Option<crate::asm_interf::Estado>,
+    /// painel Folga e envelope aberto (B122)
+    pub varrido: Option<crate::asm_varrido::Estado>,
     /// mostrar só o componente selecionado
     pub isolate: bool,
     /// mover respeitando as restrições (resolve ao soltar)
@@ -434,6 +436,7 @@ impl AsmState {
             redo: vec![],
             modified: false,
             interf: None,
+            varrido: None,
             isolate: false,
             respect: true,
             stop_collision: false,
@@ -922,7 +925,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
         _ => {
             let is_asm = matches!(
                 c,
-                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
+                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmVarrido | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
                     | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
             );
             let Some(st) = app.asm.as_mut() else {
@@ -1179,6 +1182,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                     }
                 }
                 Cmd::AsmInterf => crate::asm_interf::abrir(st),
+                Cmd::AsmVarrido => crate::asm_varrido::abrir(st),
                 _ => return false,
             }
         }

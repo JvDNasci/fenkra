@@ -4,6 +4,9 @@
 //! Cada nó guarda a caixa dos seus triângulos e parte a lista pela mediana do maior eixo. Uma consulta
 //! só desce nos nós cuja caixa ainda pode melhorar a resposta, e por isso custa cerca de log(n).
 
+mod distancia;
+pub use distancia::Afastamento;
+
 use crate::{add, cross, dot, mul, normal_area, sub, Malha, V3};
 
 const FOLHA: usize = 4;

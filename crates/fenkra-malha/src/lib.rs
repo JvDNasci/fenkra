@@ -21,9 +21,10 @@ pub mod reparo;
 pub mod solda;
 pub mod stl;
 pub mod tmf;
+pub mod varrido;
 pub mod zip;
 
-pub use bvh::Bvh;
+pub use bvh::{Afastamento, Bvh};
 pub use cena::{Cena, Malha, Material, No, Ocorrencia, LIMITE_OCORRENCIAS};
 pub use diagnostico::Diagnostico;
 pub use reparo::{OpcoesReparo, RelatorioReparo};

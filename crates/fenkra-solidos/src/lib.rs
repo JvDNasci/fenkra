@@ -31,6 +31,8 @@ pub mod analise;
 pub mod loft;
 pub mod importacao;
 pub mod corpo_malha;
+/// A malha triangular, para quem depende só deste crate (a Montagem)
+pub use fenkra_malha;
 pub mod malha_primitivas;
 #[cfg(test)]
 mod malha_primitivas_tests;

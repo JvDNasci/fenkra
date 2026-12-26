@@ -560,6 +560,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 One(it("mec_auto", "Do conjunto", "Mecanismo a partir das restrições", "Converte as restrições de cada par de peças em juntas equivalentes (eixo + face = revolução…).", Cmd(C::AsmAutoJoints))),
                 One(it("exibicao", "Exibição", "Estados de exibição, explosão e animação", "Salve o que aparece (cores, ocultos, explosão, câmera), exploda a montagem e anime por quadros-chave — os estados alimentam o detalhamento.", Cmd(C::AsmDisplay))),
                 One(it("mec_simular", "Simular", "Simulação cinemática", "Comandos por cursor ou por leis no tempo (t), quadros, velocidade e aceleração; análise de graus de liberdade.", Cmd(C::AsmSimulate))),
+                One(it("mec_varrido", "Folga e envelope", "Folga ao longo do curso e envelope do movimento", "Percorre uma junta e mostra a menor folga em cada posição: clique no gráfico para levar o mecanismo até lá. Também une as posições num corpo leve, o espaço que o mecanismo ocupa.", Cmd(C::AsmVarrido))),
             ]
         }
         // B505: Ponto, Linha, Plano e Curva com os tipos no painel; interseção e projeção à parte

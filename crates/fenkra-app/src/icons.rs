@@ -178,7 +178,7 @@ modelos!(
     "hib_preencher", "idioma", "banc_cam", "cam_preparo", "cam_facear", "cam_contorno", "cam_bolsao", "cam_furar", "cam_corte2d", "cam_superficie", "cam_tornear", "cam_simular", "cam_gcode", "impressao_mesa", "importar_arquivo", "malha_booleana", "malha_decimar", "malha_reparar", "malha_solido", "solido_malha", "junta_came", "junta_cilindrica", "junta_esferica", "junta_parafuso",
     "junta_planar", "junta_ponto_curva", "junta_prismatica", "junta_revolucao", "junta_rigida", "linha_angulo",
     "linha_bissetriz", "linha_direcao", "linha_eixo", "linha_normal", "linha_planos", "linha_pontos",
-    "linha_tangente", "macro", "mec_auto", "mec_simular", "mostrar", "multisecoes", "multisecoes_remover",
+    "linha_tangente", "macro", "mec_auto", "mec_simular", "mec_varrido", "mostrar", "multisecoes", "multisecoes_remover",
     "navegacao", "nervura", "nova_peca", "novo_projeto", "ocultar", "ocultos", "op_adicionar", "op_aparar",
     "op_contorno", "op_curar", "op_desaparar", "op_desmontar", "op_dividir", "op_extrapolar", "op_intersecao",
     "op_juntar", "op_multi_extrair", "op_remover", "op_unir", "ortho", "render", "padrao_circular", "padrao_linear",

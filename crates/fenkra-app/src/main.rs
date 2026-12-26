@@ -325,6 +325,7 @@ mod textos_montagem4;
 mod asm_inserir;
 mod asm_inserir_projeto;
 mod asm_interf;
+mod asm_varrido;
 mod asm_repeticao;
 mod asm_reuso;
 mod asm_espelho;

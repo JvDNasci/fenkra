@@ -993,6 +993,10 @@ pub fn demo(st: &mut AsmState, nome: &str) {
         crate::asm_interf::demo(st, nome);
         return;
     }
+    if nome.starts_with("varrido") {
+        crate::asm_varrido::demo(st, nome);
+        return;
+    }
     if nome.starts_with("inserir") {
         crate::asm_inserir::demo(st, nome);
         return;
