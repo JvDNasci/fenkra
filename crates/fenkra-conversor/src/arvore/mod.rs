@@ -184,6 +184,7 @@ pub enum Secao {
     PerfilT,
     PerfilUe,
     PerfilZe,
+    PerfilRanhurado,
 }
 
 /// Canto entre membros. A dobra de tubo no nó depende de regras por canto e fica fora da versão 1.

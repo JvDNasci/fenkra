@@ -110,7 +110,8 @@ pub fn perfil_ifc(kind: SectionKind, d: &[f64], nome: &str) -> Option<String> {
         return None;
     }
     // o Z enrijecido não tem seção paramétrica no IFC (a do Z não tem enrijecedor): vai só a forma
-    if kind == SectionKind::PerfilZe {
+    // e o ranhurado de alumínio também não tem
+    if matches!(kind, SectionKind::PerfilZe | SectionKind::PerfilRanhurado) {
         return None;
     }
     let n = codificar(nome);
@@ -133,7 +134,7 @@ pub fn perfil_ifc(kind: SectionKind, d: &[f64], nome: &str) -> Option<String> {
             let ri = d.get(4).copied().filter(|v| *v >= 0.).unwrap_or(d[3]);
             format!("IFCCSHAPEPROFILEDEF(.AREA.,'{n}',$,{},{},{},{},{})", r(d[0]), r(d[1]), r(d[3]), r(d[2]), r(ri))
         }
-        SectionKind::PerfilZe => return None,
+        SectionKind::PerfilZe | SectionKind::PerfilRanhurado => return None,
     })
 }
 

@@ -390,3 +390,12 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha: documentação das crates `argon2` e `password-hash`.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Perfil de alumínio com ranhura T (B150, 26/12)
+- Nenhuma fonte externa: os quatro tamanhos de fábrica são sugestões editáveis, nas faixas usuais do comércio, e o
+  grupo na lista se chama "medidas sugeridas". A forma da ranhura (lábio, largura interna, fundo a 45°) é desenho
+  próprio. Antes de usar para comprar ou fabricar, conferir com a extrusão do fornecedor.
+
+## Furos flangeados em série e passagem de reforçador (B625, 26/12)
+- Pré-furo por volume constante (`d0² = d² − 4·(d + t)·h`): geometria, sem fonte externa. Margem, colar, largura,
+  altura e alívio que o painel propõe são valores de partida editáveis, não são medida de norma.

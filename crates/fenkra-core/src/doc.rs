@@ -2104,6 +2104,9 @@ pub enum SectionKind {
     PerfilUe,
     /// Z enrijecido dobrado a frio (NBR 6355), com as mesmas cotas do Ue
     PerfilZe,
+    /// alumínio extrudado com uma ranhura em T em cada face (B150): lado, abertura, lábio, largura interna,
+    /// profundidade e furo central
+    PerfilRanhurado,
 }
 
 /// Tratamento dos cantos onde dois membros se encontram.

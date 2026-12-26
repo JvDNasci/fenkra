@@ -31,6 +31,7 @@ pub fn dim_names(k: SectionKind) -> &'static [&'static str] {
         SectionKind::BarraQuadrada => &["lado"],
         SectionKind::PerfilT => &["altura", "aba", "alma", "mesa"],
         SectionKind::PerfilUe | SectionKind::PerfilZe => &["altura", "aba", "enrijecedor", "espessura"],
+        SectionKind::PerfilRanhurado => &crate::perfil_ranhurado::COTAS,
     }
 }
 
@@ -48,6 +49,7 @@ pub fn kind_label(k: SectionKind) -> &'static str {
         SectionKind::PerfilT => "Perfil T",
         SectionKind::PerfilUe => "Perfil U enrijecido",
         SectionKind::PerfilZe => "Perfil Z enrijecido",
+        SectionKind::PerfilRanhurado => "Perfil com ranhura T",
     }
 }
 
@@ -60,10 +62,11 @@ pub fn norm_of(k: SectionKind) -> &'static str {
         SectionKind::Cantoneira => "Cantoneiras",
         SectionKind::BarraChata | SectionKind::BarraRedonda | SectionKind::BarraQuadrada => "Barras",
         SectionKind::PerfilUe | SectionKind::PerfilZe => "Perfis dobrados a frio",
+        SectionKind::PerfilRanhurado => "Alumínio com ranhura T (medidas sugeridas)",
     }
 }
 
-pub const KINDS: [SectionKind; 12] = [
+pub const KINDS: [SectionKind; 13] = [
     SectionKind::TuboQuadrado,
     SectionKind::TuboRetangular,
     SectionKind::TuboRedondo,
@@ -76,6 +79,7 @@ pub const KINDS: [SectionKind; 12] = [
     SectionKind::PerfilT,
     SectionKind::PerfilUe,
     SectionKind::PerfilZe,
+    SectionKind::PerfilRanhurado,
 ];
 
 /// Biblioteca de fábrica (medidas comerciais usuais, em mm).
@@ -92,6 +96,7 @@ pub fn builtin() -> Vec<Family> {
         f("Barra redonda", SectionKind::BarraRedonda, &[("Ø10", &[10.]), ("Ø12,5", &[12.7]), ("Ø16", &[15.88]), ("Ø20", &[19.05]), ("Ø25", &[25.4])]),
         f("Barra quadrada", SectionKind::BarraQuadrada, &[("12", &[12.7]), ("20", &[19.05]), ("25", &[25.4])]),
         f("Perfil T", SectionKind::PerfilT, &[("T 50", &[50., 50., 6., 6.]), ("T 80", &[80., 80., 8., 8.])]),
+        f("Alumínio com ranhura T", SectionKind::PerfilRanhurado, &crate::perfil_ranhurado::TAMANHOS),
     ]
 }
 
@@ -169,6 +174,7 @@ pub fn section(kind: SectionKind, d: &[f64]) -> Result<(Vec<Loop2>, f64, f64, [f
             let cen = centroide(&lp);
             (vec![lp], w, h, cen)
         }
+        SectionKind::PerfilRanhurado => (crate::perfil_ranhurado::secao(d)?, d[0], d[0], [0., 0.]),
         SectionKind::Cantoneira => {
             let (a, b, t) = (d[0], d[1], d[2]);
             let (x, y) = (b / 2., a / 2.);
@@ -255,6 +261,7 @@ pub fn dimension_marks(kind: SectionKind, d: &[f64]) -> Vec<Cota> {
         SectionKind::PerfilUe => vec![vert(0, d[0]), horiz(1, d[1]), seg(2, [x, -y], [x, -y + d[2]]), seg(3, [-x, 0.], [-x + d[3], 0.])],
         // a aba vai da face de fora da alma à ponta (a caixa tem 2b − t)
         SectionKind::PerfilZe => vec![vert(0, d[0]), seg(1, [-d[3] / 2., y], [x, y]), seg(2, [-x, -y], [-x, -y + d[2]]), seg(3, [-d[3] / 2., 0.], [d[3] / 2., 0.])],
+        SectionKind::PerfilRanhurado => crate::perfil_ranhurado::marcas(d).into_iter().enumerate().map(|(i, (a, b))| if i == 0 { horiz(0, d[0]) } else { seg(i, a, b) }).collect(),
     }
 }
 
@@ -327,6 +334,7 @@ pub fn wall(k: SectionKind, d: &[f64]) -> f64 {
         SectionKind::BarraChata => at(1),
         SectionKind::BarraRedonda | SectionKind::BarraQuadrada => 0.,
         SectionKind::PerfilUe | SectionKind::PerfilZe => at(3),
+        SectionKind::PerfilRanhurado => at(2),
     }
 }
 

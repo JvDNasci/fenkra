@@ -16,6 +16,13 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Lado da chapa", "Side of the sheet"),
     ("Parede para fora: mantém o volume interno.", "Wall outward: keeps the inner volume."),
     ("Parede para dentro: mantém a medida de fora.", "Wall inward: keeps the outer size."),
+    // B150: alumínio com ranhura T
+    ("Perfil com ranhura T", "T-slot profile"),
+    ("Alumínio com ranhura T", "T-slot aluminium"),
+    ("Alumínio com ranhura T (medidas sugeridas)", "T-slot aluminium (suggested sizes)"),
+    ("lábio", "lip"),
+    ("largura interna", "inner width"),
+    ("furo central", "centre hole"),
     // B561: listas que só tiram
     ("Marque os itens (Ctrl e Shift somam) e use Del ou ✖ para tirar.", "Mark the items (Ctrl and Shift add) and use Del or ✖ to remove them."),
     ("nenhum elemento", "no elements"),

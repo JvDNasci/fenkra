@@ -50,6 +50,7 @@ fn secao(k: SectionKind) -> Secao {
         SectionKind::PerfilT => Secao::PerfilT,
         SectionKind::PerfilUe => Secao::PerfilUe,
         SectionKind::PerfilZe => Secao::PerfilZe,
+        SectionKind::PerfilRanhurado => Secao::PerfilRanhurado,
     }
 }
 

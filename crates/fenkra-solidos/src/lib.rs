@@ -141,6 +141,7 @@ mod nomes_sub_tests;
 mod st_cantos_b491_tests;
 #[cfg(test)]
 mod tangencia_b513_tests;
+mod perfil_ranhurado;
 pub mod chapa_canto;
 mod chapa_painel;
 pub mod chapa_desdobra;
