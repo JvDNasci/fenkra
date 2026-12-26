@@ -59,6 +59,7 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
                 PatternKind::Curve { .. } => vec![Controle { campo: 0, rotulo: "Inverter direção" }],
                 _ => vec![],
             },
+            FeatureKind::Molde(_) => vec![Controle { campo: 0, rotulo: "Inverter direção" }],
             FeatureKind::SplitBody(_) => vec![Controle { campo: 0, rotulo: "Fica deste lado" }],
             FeatureKind::SewSurface(x) if x.remove => vec![Controle { campo: 0, rotulo: "Fica deste lado" }],
             // simétrico: metade para cada lado, inverter não muda nada
@@ -163,6 +164,7 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
                 _ => false,
             },
             FeatureKind::MoveBody(m) => crate::inverter_resto::mover_invertido(m),
+            FeatureKind::Molde(m) => m.direcao.iter().any(|e| fenkra_core::expr::sinal_negativo(e)),
             FeatureKind::SplitBody(x) => x.flip,
             FeatureKind::SewSurface(x) => x.flip,
             // o engrossar inverte trocando as duas espessuras: está invertido quando toda a espessura
@@ -236,6 +238,7 @@ pub fn alternar_feature(k: &mut FeatureKind, campo: u8) {
             _ => {}
         },
         FeatureKind::MoveBody(m) => crate::inverter_resto::alternar_mover(m),
+        FeatureKind::Molde(m) => m.direcao.iter_mut().for_each(|e| *e = fenkra_core::expr::negar(e)),
         FeatureKind::SplitBody(x) => x.flip = !x.flip,
         FeatureKind::SewSurface(x) => x.flip = !x.flip,
         FeatureKind::ThickSurface(t) if !t.simetrico => alternar_engrossar(t),

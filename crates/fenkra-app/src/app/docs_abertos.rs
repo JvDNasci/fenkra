@@ -691,7 +691,7 @@ impl App {
     /// Começo do quadro: aplica a troca pedida, o Ctrl+Tab e a demonstração `FENKRA_DEMO_DOCS`.
     pub(super) fn documentos_inicio_do_quadro(&mut self, ctx: &egui::Context) {
         self.demo_documentos();
-        if !self.confirmando() {
+        if !self.perguntando_salvar() {
             let (tras, frente) = ctx.input_mut(|i| (i.consume_key(egui::Modifiers::CTRL | egui::Modifiers::SHIFT, egui::Key::Tab), i.consume_key(egui::Modifiers::CTRL, egui::Key::Tab)));
             if tras || frente {
                 if let Some(id) = self.documentos.abas.vizinha(tras) {

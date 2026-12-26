@@ -183,7 +183,7 @@ mod tests {
         assert_eq!(h.passo(cam(1.), false).map(|c| c.yaw), Some(0.5));
         parar(&mut h, cam(0.5));
         assert_eq!(h.passo(cam(0.5), false).map(|c| c.yaw), Some(0.));
-        assert_eq!(h.passo(cam(0.), false), None);
+        assert!(h.passo(cam(0.), false).is_none());
         assert_eq!(h.passo(cam(0.), true).map(|c| c.yaw), Some(0.5));
         // o giro com uma volta a mais é a mesma vista: não apaga a próxima
         parar(&mut h, cam(0.5 + std::f32::consts::TAU));

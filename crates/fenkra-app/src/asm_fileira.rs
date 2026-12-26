@@ -943,12 +943,6 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     let muitos = nome == "fileira_500";
     let com_estacoes = nome == "fileira_estacoes";
     let Some(mut e) = preparar_demo(st, if muitos { 2600. } else { 300. }, com_estacoes) else { return };
-    let f = &mut e.regra;
-    (f.distancia, f.folga_ini, f.folga_fim) = ("12".into(), "20".into(), "20".into());
-    (f.linhas, f.entre_linhas, f.alternada) = ("2".into(), "16".into(), !muitos);
-    // 500 furos por peça levam mais de um minuto: a demonstração mostra só os prendedores
-    f.furar = !muitos;
-    f.divisao = if muitos { Divisao::Quantidade { n: "250".into() } } else { Divisao::Passo { passo: "20".into(), centrar: true } };
     if com_estacoes {
         // as nervuras são as duas últimas peças da montagem
         let n = st.asm.nodes.len();
@@ -957,6 +951,12 @@ pub fn demo(st: &mut AsmState, nome: &str) {
         }
         e.regra.acesso = Some(fileiras::Acesso { diametro: "13".into(), altura: "32".into(), cabeca: true, ponta: true });
     }
+    let f = &mut e.regra;
+    (f.distancia, f.folga_ini, f.folga_fim) = ("12".into(), "20".into(), "20".into());
+    (f.linhas, f.entre_linhas, f.alternada) = ("2".into(), "16".into(), !muitos);
+    // 500 furos por peça levam mais de um minuto: a demonstração mostra só os prendedores
+    f.furar = !muitos;
+    f.divisao = if muitos { Divisao::Quantidade { n: "250".into() } } else { Divisao::Passo { passo: "20".into(), centrar: true } };
     match nome {
         "fileira_pino" => {
             let id = servem().into_iter().filter(|x| x.tipo == TipoFixador::PinoComColar).max_by_key(|x| x.ilustrativo).map(|x| x.id.clone());

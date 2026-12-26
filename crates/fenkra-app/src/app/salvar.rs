@@ -146,7 +146,7 @@ impl App {
     }
 
     /// Pergunta de gravação em aberto?
-    pub fn confirmando(&self) -> bool {
+    pub fn perguntando_salvar(&self) -> bool {
         self.salvar.confirmar.is_some()
     }
 
@@ -338,7 +338,7 @@ impl App {
         // pedido de fechar a janela com alterações por salvar
         if ctx.input(|i| i.viewport().close_requested()) && !self.salvar.pode_fechar && (self.algo_modificado() || self.fundo_modificado().is_some()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if !self.confirmando() {
+            if !self.perguntando_salvar() {
                 self.com_confirmacao(Acao::Sair);
             }
         }

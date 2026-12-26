@@ -2,7 +2,7 @@
 //! Término da revolução e da ranhura no painel: por ângulo, até o próximo, até a face e até o vértice, com os
 //! mesmos nomes e ícones do término da extrusão.
 
-use crate::feat_ui::icon_choice;
+use crate::editor::icon_choice;
 use crate::geo_ui::{self, Seed};
 use crate::i18n::tr;
 use eframe::egui::{self, RichText};

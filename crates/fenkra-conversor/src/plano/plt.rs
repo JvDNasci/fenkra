@@ -462,7 +462,7 @@ mod testes {
     #[test]
     fn arco_horario_e_anti_horario_e_acerto_do_fim() {
         // de (10, 0) em volta da origem, 90 graus: termina em (0, 10)
-        for (graus, y) in [(90, 1.), (-90, -1.)] {
+        for (graus, y) in [(90i32, 1.), (-90, -1.)] {
             let t = format!("IN;PA400,0;PD;AA0,0,{graus};PD0,{};PU;", 400 * graus.signum());
             let d = ler(t.as_bytes()).unwrap();
             assert_eq!(d.itens.len(), 1, "o acerto não vira linha: {:?}", d.itens);

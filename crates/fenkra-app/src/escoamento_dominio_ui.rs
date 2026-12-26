@@ -97,7 +97,8 @@ fn painel_metas(ui: &mut egui::Ui, metas: &mut Vec<MetaEscoamento>, dentro: bool
                 }).response.on_hover_text(tr("O que a meta mede."));
                 ui.selectable_value(&mut m.maximo, true, tr("no máximo")).on_hover_text(tr("O valor não pode passar do limite."));
                 ui.selectable_value(&mut m.maximo, false, tr("no mínimo")).on_hover_text(tr("O valor precisa chegar ao limite."));
-                ui.add(dv(&mut m.limite).speed((m.limite * 0.02).max(1e-3)).range(0.0..=1e9).max_decimals(6).suffix(format!(" {u}")).dica(tr("O limite da meta. Exemplo: queda de no máximo 500 Pa.")));
+                let passo = (m.limite * 0.02).max(1e-3);
+                ui.add(dv(&mut m.limite).speed(passo).range(0.0..=1e9).max_decimals(6).suffix(format!(" {u}")).dica(tr("O limite da meta. Exemplo: queda de no máximo 500 Pa.")));
                 if ui.small_button("✕").on_hover_text(tr("Tirar a meta")).clicked() {
                     tirar = Some(i);
                 }

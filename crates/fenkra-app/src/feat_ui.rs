@@ -202,8 +202,8 @@ fn suporte_aba_modos(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind
         }
         FeatureKind::SmSurfFlange(sf) => {
             section(ui, "Suporte");
-            let nome = ancora(doc, me, "face", sf.face);
-            cu::do_modelo(ui, "face", "Face da web", Espera::Face, &mut sf.face, [0.; 3], &[], nome, crate::ref_nome::dica_face_em(sf.face));
+            let (nome, dica) = (ancora(doc, me, "face", sf.face), crate::ref_nome::dica_face_em(sf.face));
+            cu::do_modelo(ui, "face", "Face da web", Espera::Face, &mut sf.face, [0.; 3], &[], nome, dica);
             crate::geo_ui::surf_slot(ui, "smsf_sup", "Superfície", doc, me, &mut sf.support, seed);
         }
         _ => {}
@@ -768,10 +768,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             section(ui, "Furo flangeado");
             let by_points = crate::slots::is_unset(h.sketch) || !h.points.is_empty();
             if by_points {
-                let nome = |p: &PointRef| match p {
-                    PointRef::Fixed(q) => crate::ref_nome::campo_face_no_ponto(doc, *q),
-                    outro => geo_ui::point_name(doc, outro),
-                };
+                let nome = |p: &[f64; 3]| crate::ref_nome::campo_face_no_ponto(doc, *p);
                 cu::pontos(ui, "faces", "Centros nas faces", &mut h.points, &[], &nome);
             } else {
                 sketch_pick(ui, "smf_sk", "Centros", doc, idx, &mut h.sketch);

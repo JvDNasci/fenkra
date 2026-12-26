@@ -47,7 +47,8 @@ pub fn painel_converte(ui: &mut egui::Ui, doc: &Document, me: Id, c: &mut SmConv
     section(ui, "Converter em chapa");
     // B516: a face fixa pelo nome (dono e papel), guardado no comando
     let nome = doc.feature(me).map_or_else(|| crate::ref_nome::campo_face_no_ponto(doc, c.face), |f| crate::ref_nome::campo_ancora(doc, f, "face", c.face));
-    crate::campo_unico::do_modelo(ui, "face", "Face fixa", crate::entradas::Espera::Face, &mut c.face, [0.; 3], &[], nome, crate::ref_nome::dica_face_em(c.face));
+    let dica = crate::ref_nome::dica_face_em(c.face);
+    crate::campo_unico::do_modelo(ui, "face", "Face fixa", crate::entradas::Espera::Face, &mut c.face, [0.; 3], &[], nome, dica);
     // B522: sólido maciço (um cubo, por exemplo): espessura da chapa e faces a abrir
     if check(ui, &mut c.solido, "sólido maciço: esvaziar em chapa").changed() && c.solido && c.thickness.trim().is_empty() {
         c.thickness = "2".into();

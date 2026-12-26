@@ -397,7 +397,7 @@ mod tests {
         b.app.open.modified = true;
         let antes = b.app.open.doc.clone();
         edit_part(&mut b.app, a);
-        assert!(b.app.confirmando(), "pergunta Salvar / Descartar / Cancelar");
+        assert!(b.app.perguntando_salvar(), "pergunta Salvar / Descartar / Cancelar");
         assert!(b.st().editing_part.is_none());
         assert_eq!(b.app.open.doc, antes);
         assert!(b.app.open.modified);
