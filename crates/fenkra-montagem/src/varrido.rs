@@ -142,16 +142,16 @@ pub fn amostrar(a: &Assembly, r: &Receita) -> Result<Movimento, String> {
 }
 
 /// Uma peça ou subconjunto com a malha na posição atual da montagem.
-struct Corpo {
-    lado: Lado,
-    malha: Malha,
+pub(crate) struct Corpo {
+    pub(crate) lado: Lado,
+    pub(crate) malha: Malha,
     /// inverso da posição atual: tira a malha do mundo antes de pôr em outra posição
     volta: Placement,
     /// um ponto de cada casca, para saber se ela está dentro de outra peça
-    sementes: Vec<V3>,
+    pub(crate) sementes: Vec<V3>,
 }
 
-fn corpos(a: &Assembly, dir: Option<&Path>, cache: &mut PartCache, precisao: f64) -> Result<Vec<Corpo>, String> {
+pub(crate) fn corpos(a: &Assembly, dir: Option<&Path>, cache: &mut PartCache, precisao: f64) -> Result<Vec<Corpo>, String> {
     let mut v = vec![];
     for (lado, formas) in formas_por_no(a, dir, cache) {
         let malhas = formas.iter().map(|s| malha_da_forma(s, precisao, 0.35)).collect::<Result<Vec<_>, _>>().map_err(|e| format!("{}: {e}", lado.nome))?;
@@ -327,7 +327,7 @@ fn fnv(b: &[u8]) -> u64 {
 }
 
 impl Arquivos {
-    fn retrato(&mut self, p: &Path) -> u64 {
+    pub(crate) fn retrato(&mut self, p: &Path) -> u64 {
         let Ok(m) = std::fs::metadata(p) else { return 0 };
         let chave = (m.modified().ok(), m.len());
         if let Some((t, n, h)) = self.0.get(p) {

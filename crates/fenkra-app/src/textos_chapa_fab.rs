@@ -35,7 +35,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("chapa(s)", "sheet(s)"),
     ("Adicione ao menos uma peça.", "Add at least one part."),
     ("cópia(s) não cabem na chapa", "copy(ies) do not fit on the sheet"),
-    ("Os valores de punção, matriz, máquina e material são seus: o Fenkra não traz tabela de ferramentas. Fórmulas podem citar espessura (ex.: 8*espessura).", "Punch, die, machine and material values are yours: Fenkra ships no tooling table. Formulas may use espessura (thickness), e.g. 8*espessura."),
+    ("Punção, matriz, máquina e material são os seus: digite, ou traga da biblioteca de máquinas e ferramentas. Fórmulas podem citar espessura (ex.: 8*espessura).", "Punch, die, machine and material are yours: type them, or bring them from the machine and tool library. Formulas may use espessura (thickness), e.g. 8*espessura."),
     ("Punções", "Punches"),
     ("Matrizes", "Dies"),
     ("Nome", "Name"),

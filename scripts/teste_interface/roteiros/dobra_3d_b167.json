@@ -1,0 +1,18 @@
+{
+  "descricao": "B167: sequência de dobra em 3D. Rode com FENKRA_DEMO_FAB=dobra3d e uma chapa aberta. As fotos têm de mostrar a chapa entre o punção e a matriz, a peça fora da cena e, no fim do painel, os avisos de choque ou a linha verde. Escrito sem rodar.",
+  "passos": [
+    {
+      "acao": "esperar",
+      "s": 3
+    },
+    {
+      "acao": "foto",
+      "nome": "dobra3d_aberta"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "depois_do_esc"
+    }
+  ]
+}

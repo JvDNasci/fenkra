@@ -1,0 +1,13 @@
+{
+  "descricao": "B168: caminho e aperto. Rode com FENKRA_DEMO_ASM=instrucoes e FENKRA_DEMO_SEQUENCIA=1. A foto tem de mostrar a seção Caminho e aperto com a linha verde de caminho livre e o aviso de que o passo não tem fixador da biblioteca. Escrito sem rodar.",
+  "passos": [
+    {
+      "acao": "esperar",
+      "s": 4
+    },
+    {
+      "acao": "foto",
+      "nome": "caminho_conferido"
+    }
+  ]
+}

@@ -40,6 +40,9 @@ pub struct PassoInstrucao {
     /// nome da explosão que mostra de onde as peças vêm
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub explosao: Option<String>,
+    /// por onde as peças saem, para a conferência do caminho (B168)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub percurso: Option<crate::sequencia::Percurso>,
 }
 
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]

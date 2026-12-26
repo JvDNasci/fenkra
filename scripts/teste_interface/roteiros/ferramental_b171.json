@@ -1,0 +1,13 @@
+{
+  "descricao": "B171: janela Máquinas e ferramentas. Rode com FENKRA_DEMO_FERRAMENTAL=dobradeira. A foto tem de mostrar a categoria Dobradeira com os itens marcados como sugestão. Escrito sem rodar.",
+  "passos": [
+    {
+      "acao": "esperar",
+      "s": 3
+    },
+    {
+      "acao": "foto",
+      "nome": "ferramental_dobradeira"
+    }
+  ]
+}

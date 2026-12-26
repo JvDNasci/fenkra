@@ -9770,6 +9770,9 @@ impl eframe::App for App {
         crate::transmissao_ui::janela(self, ctx);
         self.sheet_window(ctx);
         crate::chapa_fab_ui::janela(ctx, &self.open.doc);
+        let (suja, enquadrar) = crate::chapa_dobra_vista::mudou();
+        self.scene_dirty |= suja;
+        self.fit_pending |= enquadrar;
         crate::ferramental_ui::janela(ctx);
         crate::st_ui::windows(self, ctx);
         self.ctx_pointer = ctx.input(|i| i.pointer.interact_pos().or(i.pointer.latest_pos()));
@@ -10084,11 +10087,13 @@ impl eframe::App for App {
                 crate::impressao_ui::na_cena(self.impressao.as_ref(), &mut s);
                 if asm_view.is_none() {
                     crate::cam_cena::na_cena(&ctx.global_style().visuals, &mut s);
+                    crate::chapa_dobra_vista::na_cena(&ctx.global_style().visuals, &mut s);
                 }
                 crate::asm_ui::contexto_na_cena(self.asm.as_ref(), &mut s);
                 crate::asm_cmd::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                 crate::asm_interf::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_varrido::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
+                crate::asm_sequencia_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_repeticao::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_espelho::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_reuso::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
