@@ -2900,7 +2900,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // B255: a placa também nasce de uma face clicada (a da ponta) e o reforço de uma aresta
                 let at = at.or_else(|| if c == Cmd::StPlate { faces.first().copied() } else { edges.first().copied() });
                 let Some(at) = at else {
-                    self.toast("Selecione a face da ponta (placa) ou a aresta de encontro dos membros (reforço)", true);
+                    self.toast(if c == Cmd::StPlate { "Placa de extremidade: clique primeiro na face da ponta do membro" } else { "Chapa de reforço: clique primeiro na aresta de encontro dos dois membros" }, true);
                     return;
                 };
                 Sel::Feature(d.add_feature(if c == Cmd::StPlate {
@@ -6751,6 +6751,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 if !st.active() {
                     return;
                 }
+                // o editor do bloco de título e o do carimbo já têm o próprio par no painel
+                if st.bloco.editando.is_some() || st.carimbo.editando.is_some() {
+                    if enter {
+                        st.conclude();
+                    }
+                    return;
+                }
                 ui.horizontal(|ui| {
                     if big(ui, "✔ Concluir").on_hover_text("Enter").clicked() || enter {
                         st.conclude();
@@ -7679,6 +7686,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 EdgeSel::Edges(lista) => crate::faixa_instrucao::arestas(lista.len()),
                 _ => self.linha_do_comando(ctx),
             },
+            FeatureKind::StructLigacao(l) => crate::faixa_instrucao::ligacao(l),
             k if crate::feat_ui::wants_faces(k) && !crate::entradas::clique_vai_para_plano(ctx, id, k) => crate::faixa_instrucao::faces(crate::feat_ui::face_marks(k).len()),
             _ => self.linha_do_comando(ctx),
         };

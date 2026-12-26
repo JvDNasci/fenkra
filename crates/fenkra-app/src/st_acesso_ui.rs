@@ -171,13 +171,14 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 }
                 for a in &v {
                     let cor = if a.fora { crate::theme::st_err() } else { crate::theme::st_warn() };
-                    ui.label(RichText::new(format!("{} {}: {}", if a.fora { "✖" } else { "ⓘ" }, a.item, tr(&a.texto))).color(cor).small());
+                    ui.label(RichText::new(format!("{} {}: {}", if a.fora { "✖" } else { "ⓘ" }, a.item, tr(&a.texto))).color(cor));
                 }
             }
             Err(err) => {
                 ui.label(RichText::new(format!("⚠ {}", tr(&err))).color(crate::theme::st_err()));
             }
         }
+        ui.separator();
         ui.label(RichText::new(tr("Os valores conferidos são os do Anexo III da NR-12 (meios de acesso a máquinas). Cálculo de resistência e fixação ficam com o projetista.")).weak().small());
     });
     if concluir {

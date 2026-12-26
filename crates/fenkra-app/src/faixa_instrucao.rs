@@ -70,6 +70,18 @@ pub fn arestas(n: usize) -> String {
     }
 }
 
+/// Ligação estrutural: conta pontas de membro, não faces soltas.
+pub fn ligacao(l: &fenkra_core::ligacao::Ligacao) -> String {
+    let falta = if l.a.membro.0 == 0 {
+        "Clique na face da ponta do membro · Esc cancela"
+    } else if l.tipo.precisa_de_dois() && l.b.is_none() {
+        "Primeira ponta escolhida · Clique na face do segundo membro"
+    } else {
+        "Pontas escolhidas · Enter conclui"
+    };
+    tr(falta).to_string()
+}
+
 /// Faces da casca, saída, espessura e afins.
 pub fn faces(n: usize) -> String {
     if n == 0 {

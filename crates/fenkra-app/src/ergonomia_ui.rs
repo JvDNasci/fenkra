@@ -825,6 +825,10 @@ fn tocar(ctx: &egui::Context, m: &Manequim, est: &mut Estado) {
 
 fn passo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
     passo(ui, 5, "Sequência no tempo", None);
+    crate::simulacao_ui::recolhido(ui, "erg_sequencia", |ui| corpo_animar(ui, m, est));
+}
+
+fn corpo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
     fraco(ui, tr("Guarde a postura de agora em cada instante. O programa faz o caminho entre elas."));
     ui.horizontal_wrapped(|ui| {
         ui.add(dv(&mut est.t).range(0. ..=3600.).speed(0.05).suffix(" s").rotulo(tr("Instante")));

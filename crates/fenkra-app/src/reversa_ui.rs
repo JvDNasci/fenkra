@@ -363,6 +363,10 @@ fn ponto_texto(p: &[f64; 3]) -> String {
 
 fn painel_alinhar(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>) {
     passo(ui, 2, "Alinhar", None);
+    crate::simulacao_ui::recolhido(ui, "reversa_alinhar", |ui| corpo_alinhar(ui, st, pedido));
+}
+
+fn corpo_alinhar(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>) {
     fraco(ui, tr("Opcional: põe a malha no lugar certo da peça antes de tirar as formas."));
     let escolhendo = matches!(st.clique, Clique::De | Clique::Para);
     ui.horizontal(|ui| {
@@ -543,6 +547,10 @@ fn painel_nurbs(ui: &mut egui::Ui, st: &mut Estado, i: usize, pedido: &mut Optio
 
 fn painel_secao(ui: &mut egui::Ui, app: &App, st: &mut Estado, pedido: &mut Option<Pedido>) {
     passo(ui, 5, "Seção para o esboço", None);
+    crate::simulacao_ui::recolhido(ui, "reversa_secao", |ui| corpo_secao(ui, app, st, pedido));
+}
+
+fn corpo_secao(ui: &mut egui::Ui, app: &App, st: &mut Estado, pedido: &mut Option<Pedido>) {
     ui.horizontal(|ui| {
         ui.label(tr("Plano"));
         egui::ComboBox::from_id_salt("reversa_plano").selected_text(nome_do_plano(&app.open.doc, &st.plano)).width(largura_lista(ui, 160.)).truncate().show_ui(ui, |ui| {
@@ -571,6 +579,10 @@ fn painel_secao(ui: &mut egui::Ui, app: &App, st: &mut Estado, pedido: &mut Opti
 
 fn painel_mapa(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>) {
     passo(ui, 6, "Mapa no 3D", None);
+    crate::simulacao_ui::recolhido(ui, "reversa_mapa", |ui| corpo_mapa(ui, st, pedido));
+}
+
+fn corpo_mapa(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>) {
     let antes = st.mapa;
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(&mut st.mapa, Mapa::Regioes, tr("Regiões")).on_hover_text(tr("Cada região com um tom; a escolhida fica mais forte."));

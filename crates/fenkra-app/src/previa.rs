@@ -12,8 +12,10 @@ use fenkra_kernel::Mesh;
 use fenkra_solidos::{BodyResult, RecomputeResult, Status};
 use glam::Vec3;
 
-/// Opacidade do fantasma: deixa ver a peça atrás e ainda se destaca do fundo.
-const ALFA: f32 = 0.34;
+/// Opacidade do fantasma no tema em uso: deixa ver a peça atrás e ainda se destaca do fundo.
+fn alfa() -> f32 {
+    crate::estilo::alfa_da_previa(&crate::estilo::tema_atual())
+}
 
 /// Corpo como estava ao abrir o comando.
 pub struct CorpoBase {
@@ -29,7 +31,7 @@ pub fn corpos_base(r: Option<&RecomputeResult>) -> Vec<CorpoBase> {
 /// O que a cena precisa saber da prévia.
 pub struct Fantasma<'a> {
     pub id: Id,
-    /// cor de destaque do tema
+    /// cor da prévia no tema (papel próprio, diferente da seleção)
     pub cor: [u8; 3],
     /// faces que o comando escolheu (abertas na casca, a face da rosca): cor própria do tema
     pub entrada: [u8; 3],
@@ -80,13 +82,12 @@ impl Fantasma<'_> {
     }
 }
 
-pub fn da_sessao<'a>(s: Option<&'a Session>, v: &egui::Visuals) -> Option<Fantasma<'a>> {
+pub fn da_sessao<'a>(s: Option<&'a Session>, _v: &egui::Visuals) -> Option<Fantasma<'a>> {
     let s = s?;
-    let c = crate::theme::accent(v);
     let rgb = |c: egui::Color32| [c.r(), c.g(), c.b()];
     Some(Fantasma {
         id: s.id,
-        cor: rgb(c),
+        cor: crate::estilo::atual().previa,
         entrada: crate::estilo::atual().referencia.cor,
         erro: rgb(crate::theme::st_err()),
         retirada: rgb(crate::theme::papel_retirada()),
@@ -109,7 +110,7 @@ pub fn cor_linha(c: [u8; 3]) -> [f32; 4] {
 pub fn retangulo_fantasma(dst: &mut Vec<MeshVertex>, c: [Vec3; 4], n: Vec3, cor: [u8; 3]) {
     let f = cor_f(cor);
     for i in [0, 1, 2, 0, 2, 3] {
-        dst.push(MeshVertex { pos: c[i].into(), nrm: n.into(), col: [f[0], f[1], f[2], ALFA], mat: [1., 0., 1., 0.] });
+        dst.push(MeshVertex { pos: c[i].into(), nrm: n.into(), col: [f[0], f[1], f[2], alfa()], mat: [1., 0., 1., 0.] });
     }
 }
 
@@ -279,7 +280,7 @@ pub fn chave_secao() -> egui::Id {
 
 /// Acrescenta os triângulos da face `fi` à camada de fantasma.
 pub fn face_fantasma(dst: &mut Vec<MeshVertex>, m: &Mesh, fi: usize, cor: [u8; 3]) {
-    face_fantasma_com(dst, m, fi, cor, ALFA)
+    face_fantasma_com(dst, m, fi, cor, alfa())
 }
 
 /// Uma face na camada de fantasma, com opacidade própria.

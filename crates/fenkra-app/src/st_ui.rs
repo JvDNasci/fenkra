@@ -331,11 +331,11 @@ fn library(app: &mut App, ctx: &egui::Context) {
     if ctx.data_mut(|m| m.remove_temp::<bool>(fechar)).unwrap_or(false) {
         open = false;
     }
-    crate::paineis::encaixado(ctx, "perfis", tr("⌶ Biblioteca de perfis"), &mut open, 620., |ui| {
+    crate::paineis::encaixado(ctx, "perfis", tr("⌶ Biblioteca de perfis"), &mut open, 480., |ui| {
             if crate::app::done_bar(ui) {
                 ui.ctx().data_mut(|m| m.insert_temp(fechar, true));
             }
-            ui.label(RichText::new(tr("Famílias cadastradas por você (salvas nas configurações). As de fábrica servem de modelo: copie e ajuste.")).weak().small());
+            ui.label(RichText::new(tr("Famílias cadastradas por você (salvas nas configurações). As de fábrica servem de modelo: copie e ajuste.")).weak());
             ui.horizontal_top(|ui| {
                 ui.vertical(|ui| {
                     ui.set_width(200.);
@@ -362,7 +362,7 @@ fn library(app: &mut App, ctx: &egui::Context) {
                 ui.separator();
                 ui.vertical(|ui| {
                     let Some(f) = s.user_profiles.get_mut(*sel) else {
-                        ui.label(RichText::new(tr("Crie ou copie uma família.")).weak());
+                        ui.label(tr("Crie ou copie uma família."));
                         return;
                     };
                     ui.horizontal(|ui| {
@@ -563,7 +563,7 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
                 });
             }
             let stock = app.open.doc.props.stock_length.trim().to_string();
-            egui::Grid::new("lista_corte").striped(true).num_columns(8).show(ui, |ui| {
+            egui::Grid::new("lista_corte").striped(true).num_columns(8).spacing([18., 4.]).show(ui, |ui| {
                 let cab = ["Perfil", "Material", "Comprimento", "Ângulo 1", "Ângulo 2", "Qtd."];
                 for (i, h) in cab.iter().enumerate() {
                     let seta = if ui_state.sort == i {
@@ -665,7 +665,9 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
             crate::st_plano_corte_ui::resumo_de_solda(app, ui);
             crate::st_plano_corte_ui::desenhos_dos_membros(app, ui);
             crate::st_plano_corte_ui::conferencia_de_pares(app, ui);
-            ui.horizontal(|ui| {
+            // uma linha por finalidade: levar o dado, fabricar e conferir
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(tr("Exportar")).strong());
                 if ui.button(tr("💾 Exportar CSV…")).clicked() {
                     export = true;
                 }
@@ -675,12 +677,18 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
                 if ui.button(tr("Exportar NC1 e STEP…")).on_hover_text(tr("Para as máquinas de perfil e de tubo: um arquivo DSTV NC1 (cabeçalho, cortes inclinados, contornos recortados e furos, também no tubo redondo) e um STEP do sólido já cortado por item da lista, numa pasta.")).clicked() {
                     export_nc = true;
                 }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(tr("Fabricação")).strong());
                 if ui.button(tr("Gabaritos de encaixe…")).on_hover_text(tr("Grava, numa pasta, um DXF por tubo com o gabarito planificado da boca de lobo (curva de corte desenrolada na pele externa, em milímetros). Junto vão os moldes em tamanho real de cada ponta e de cada rasgo, com aba de colagem, para imprimir, enrolar no tubo e riscar.")).clicked() {
                     gabaritos = true;
                 }
                 if ui.button(tr("Caminho de corte…")).on_hover_text(tr("Caminho da máquina de tubo rotativo para os encaixes: vista desenvolvida, tabela por ponto, CSV e animação do cabeçote.")).clicked() {
                     crate::st_corte_tubo_ui::abrir(ui.ctx());
                 }
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(tr("Conferir e montar")).strong());
                 if ui.button(tr("Análise de pórtico…")).on_hover_text(tr("Apoios, cargas e peso próprio nos membros retos; diagramas de N, V, M e a deformada no 3D, e a verificação das barras e das soldas.")).clicked() {
                     crate::st_portico_ui::abrir(ui.ctx());
                 }

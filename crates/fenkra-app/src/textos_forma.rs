@@ -69,7 +69,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Há faces que não são quadriláteros: a superfície funciona, mas com mais nós irregulares.", "Some faces are not quads: the surface works, but with more irregular nodes."),
     ("Congelar", "Freeze"),
     ("Guarda a gaiola e trava a edição, para não mexer sem querer", "Keeps the cage and locks editing, to avoid accidental changes"),
-    ("Arraste no plano para dar o tamanho. Esc desiste.", "Drag on the plane to set the size. Esc cancels."),
     ("Converter", "Convert"),
     ("Vira B-rep: mostra o desvio e os nós irregulares antes de aceitar", "Turns into B-rep: shows the deviation and irregular nodes before accepting"),
     ("Malha densa", "Dense mesh"),

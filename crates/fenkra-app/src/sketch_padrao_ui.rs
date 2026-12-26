@@ -126,7 +126,7 @@ pub fn etiquetas(ui: &mut egui::Ui, painter: &egui::Painter, tela: &dyn Fn([f64;
         let ativo = est.aberto.as_ref().is_some_and(|a| a.0 == p.id) || p.curvas.iter().any(|c| sel.contains(&Ent::Cv(*c)));
         let e = crate::estilo::etiqueta_atual(if ativo { cores.selecao.cor } else { cores.referencia.cor });
         let g = painter.layout_no_wrap(etiqueta(p, vars), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), e.texto);
-        let r = Rect::from_center_size(tela(q) + egui::vec2(0., -24.), egui::vec2(g.size().x + 14., 24.));
+        let r = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_center_size(tela(q) + egui::vec2(0., -24.), egui::vec2(g.size().x + 14., 24.)), painter.clip_rect());
         painter.rect(r, 4., e.fundo, egui::Stroke::new(1., e.borda), egui::StrokeKind::Inside);
         painter.galley(r.center() - g.size() / 2., g, e.texto);
         let resp = ui.interact(r, egui::Id::unique(("sk_padrao", p.id.0)), egui::Sense::click()).on_hover_text(tr(DICA_ETIQUETA));

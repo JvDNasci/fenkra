@@ -19,6 +19,22 @@ pub(crate) fn hilite() -> [f32; 4] {
     crate::estilo::linear(crate::estilo::atual().selecao.cor, 1.)
 }
 
+/// Quanto resta, na opacidade, de um sketch ou referência que o comando aberto não usa (B608).
+const ALHEIO: f32 = 0.25;
+
+/// Há um comando aberto e ele não depende, nem de longe, deste sketch ou referência.
+fn alheio(doc: &Document, comando: Option<Id>, item: Id) -> bool {
+    comando.is_some_and(|c| c != item && !doc.dependents(item).contains(&c))
+}
+
+fn atenuar(c: [f32; 4], sim: bool) -> [f32; 4] {
+    if sim {
+        [c[0], c[1], c[2], c[3] * ALHEIO]
+    } else {
+        c
+    }
+}
+
 pub struct SceneOpts<'a> {
     /// sketch em edição: suas linhas são desenhadas pelo editor, não pela cena
     pub editing: Option<Id>,
@@ -290,6 +306,9 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         }
     }
 
+    // o que o comando aberto não usa fica apagado enquanto ele durar; a cena é refeita ao sair
+    let comando = o.fantasma.as_ref().map(|f| f.id);
+
     // sketches: mostrados conforme oculto/visível; o sketch do comando selecionado sempre aparece em destaque
     if o.filter.sketches {
         let [cr, cg, cb, _] = crate::sketch_cores::atuais().construcao.to_array();
@@ -303,10 +322,11 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             if !editing && !h && !shows(hidden, env) && so.acesas.is_empty() {
                 continue;
             }
+            let fora = !h && alheio(doc, comando, sk.feature);
             // sombra dos perfis fechados
             let n = Vec3::from(sk.frame.normal.map(|v| v as f32));
             let fc = if editing { [0.3, 0.65, 1.0, 1.0] } else { [0.35, 0.7, 1.0, 1.0] };
-            for p in sk.fill.iter().filter(|_| o.sombra_perfil && (editing || so.inteiro())) {
+            for p in sk.fill.iter().filter(|_| o.sombra_perfil && !fora && (editing || so.inteiro())) {
                 s.fill.push(MeshVertex { pos: *p, nrm: n.into(), col: fc, mat: [1.0, 0.0, if editing { 0.22 } else { 0.14 }, 0.] });
             }
             if editing {
@@ -315,7 +335,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             // curvas com estilo ou cor própria vão uma a uma; as com estilo, pelo traço grosso
             let styled: Vec<&(Id, bool, Vec<[f32; 3]>)> = sk.ents.iter().filter(|(cid, ..)| doc.line_style(*cid).is_some() || doc.cor_sketch(*cid).is_some()).collect();
             // B547: a cor do sketch inteiro troca a do traço normal; a construção segue com a dela
-            let cor_sk = cor_rgba(doc.cor_do_sketch(sk.feature), SKETCH);
+            let cor_sk = atenuar(cor_rgba(doc.cor_do_sketch(sk.feature), SKETCH), fora);
+            let construcao = atenuar(construcao, fora);
             if styled.is_empty() && so.inteiro() {
                 let dst = if h { &mut s.overlay } else { &mut s.lines };
                 for p in &sk.lines {
@@ -336,7 +357,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                         grow(&mut bounds, Vec3::from(*p));
                     }
                     // B547: a cor própria do item vence a do sketch, também na construção
-                    let col = if h { hilite() } else { cor_rgba(doc.cor_sketch(*cid), if *cons { construcao } else { cor_sk }) };
+                    let col = if h { hilite() } else { doc.cor_sketch(*cid).map_or(if *cons { construcao } else { cor_sk }, |c| atenuar(cor_rgba(Some(c), SKETCH), fora)) };
                     match doc.line_style(*cid) {
                         Some(st) => crate::render::push_wide(&mut s.wide, pts, col, st.width, st.dash),
                         None => {
@@ -374,7 +395,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             for p in &sk.points {
                 let c = Vec3::from(*p);
                 let propria = com_cor.iter().find(|(q, _)| q == p).map(|x| x.1);
-                let col = if h { hilite() } else { cor_rgba(propria, cor_sk) };
+                let col = if h { hilite() } else { atenuar(cor_rgba(propria, cor_sk), alheio(doc, comando, sk.feature)) };
                 for ax in [Vec3::X, Vec3::Y, Vec3::Z] {
                     s.overlay.push(lv((c - ax * d).into(), col));
                     s.overlay.push(lv((c + ax * d).into(), col));
@@ -405,6 +426,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         let col = crate::origem3d::cor(if p.id.is_some() { 0.6 } else { 0.35 });
         // B601: com um comando aberto, os planos da origem recuam para não disputar com a prévia
         let col = if (o.fantasma.is_some() || crate::origem3d::recuar()) && p.id.is_none() { [col[0], col[1], col[2], 0.14] } else { col };
+        // planos de referência que o comando não usa recuam como os da origem
+        let col = if !selected && p.id.is_some_and(|id| alheio(doc, comando, id)) { [col[0], col[1], col[2], 0.14] } else { col };
         let f = &p.frame;
         let (o3, x, yv) = (
             Vec3::from(f.origin.map(|v| v as f32)),
@@ -504,6 +527,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             }
             _ => geo_col,
         };
+        let col = atenuar(col, !selected && alheio(doc, comando, c.id));
         let pts: Vec<[f32; 3]> = c.pts.iter().map(|p| p.map(|v| v as f32)).collect();
         crate::render::push_wide(&mut s.wide, &pts, col, if selected { w + 1.5 } else { w }, dash);
         if selected {
@@ -523,7 +547,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             let c = Vec3::from(p.p.map(|v| v as f32));
             let d = size * 0.03;
             for ax in [Vec3::X, Vec3::Y, Vec3::Z] {
-                let col = if selected { hilite() } else { geo_col };
+                let col = if selected { hilite() } else { atenuar(geo_col, alheio(doc, comando, p.id)) };
                 s.overlay.push(lv((c - ax * d).into(), col));
                 s.overlay.push(lv((c + ax * d).into(), col));
             }
@@ -933,4 +957,32 @@ mod testes_malha_de_tela {
 /// transparente, e as arestas continuam desenhadas.
 pub fn opacidade(t: Option<u8>) -> f32 {
     1. - t.unwrap_or(0).min(85) as f32 / 100.
+}
+
+#[cfg(test)]
+mod testes_alheio {
+    use super::*;
+    use fenkra_core::sketch::{Curve, SketchData};
+    use fenkra_core::{BoolOp, Extent, Extrude, FeatureKind, Sketch};
+
+    #[test]
+    fn so_o_que_o_comando_nao_usa_fica_apagado_e_nada_sem_comando() {
+        let mut d = Document::new("t");
+        let mut n = 93_000_000u64;
+        let mut al = move || {
+            n += 1;
+            Id(n)
+        };
+        let mut data = SketchData::default();
+        let c = data.add_point(&mut al, 0., 0.);
+        data.add_curve(&mut al, Curve::Circle { c, r: 10. }, false);
+        let usado = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data: data.clone() }));
+        let cmd = d.add_feature(FeatureKind::Extrude(Extrude { sketch: usado, op: BoolOp::Add, extent: Extent::Blind("30".into()), reverse: false, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() }));
+        let solto = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XZ), data: SketchData::default() }));
+        assert!(!alheio(&d, Some(cmd), usado));
+        assert!(!alheio(&d, Some(cmd), cmd));
+        assert!(alheio(&d, Some(cmd), solto));
+        assert!(!alheio(&d, None, solto), "ao sair do comando tudo volta");
+        assert_eq!(atenuar([1., 1., 1., 0.8], true)[3], 0.8 * ALHEIO);
+    }
 }

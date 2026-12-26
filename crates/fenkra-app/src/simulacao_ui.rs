@@ -543,6 +543,11 @@ pub(crate) fn passo(ui: &mut egui::Ui, n: u8, titulo: &str, pronto: Option<bool>
     });
 }
 
+/// Corpo de um passo secundário de painel longo: fechado até a pessoa pedir, com o título do passo à vista.
+pub(crate) fn recolhido(ui: &mut egui::Ui, id: &str, corpo: impl FnOnce(&mut egui::Ui)) {
+    egui::CollapsingHeader::new(tr("Mostrar opções")).id_salt(id).show(ui, corpo);
+}
+
 pub(crate) fn fraco(ui: &mut egui::Ui, t: impl Into<String>) {
     ui.label(RichText::new(t).small().weak());
 }
@@ -724,6 +729,10 @@ fn lista(ui: &mut egui::Ui, app: &App, e: &mut Estudo, st: &mut Estado, fixacoes
 
 fn painel_elemento(ui: &mut egui::Ui, e: &mut Estudo, med: Option<&Medidas>) {
     passo(ui, 4, "Elemento", med.map(|_| true));
+    recolhido(ui, "sim_elemento", |ui| corpo_elemento(ui, e, med));
+}
+
+fn corpo_elemento(ui: &mut egui::Ui, e: &mut Estudo, med: Option<&Medidas>) {
     let atual = med.map(|m| sim::tamanho(e.tamanho, m));
     ui.horizontal(|ui| {
         for (t, n) in [(TamanhoElemento::Grosso, "Grosso"), (TamanhoElemento::Medio, "Intermediário"), (TamanhoElemento::Fino, "Fino")] {

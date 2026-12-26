@@ -1322,6 +1322,17 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, f: &mut Forma, vars: &std::coll
     fv::painel(ui, doc, f, vars);
 }
 
+/// O que o arraste dá em cada primitiva.
+fn instrucao(tipo: PrimitivaForma) -> &'static str {
+    match tipo {
+        PrimitivaForma::Caixa => "Caixa: arraste no plano destacado para dar largura e comprimento; a altura é o menor lado. Esc desiste.",
+        PrimitivaForma::Plano => "Plano: arraste um retângulo no plano destacado para criar uma superfície aberta. Esc desiste.",
+        PrimitivaForma::Cilindro => "Cilindro com tampas: arraste no plano destacado; o menor lado é o diâmetro e a altura. Esc desiste.",
+        PrimitivaForma::Esfera => "Esfera: arraste no plano destacado; o menor lado é o diâmetro. Esc desiste.",
+        PrimitivaForma::Anel => "Anel: arraste no plano destacado; o menor lado é o diâmetro externo. Esc desiste.",
+    }
+}
+
 /// Criação por arraste no plano.
 fn criar(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
     let Some(mut c) = app.forma.criando.clone() else { return };
@@ -1339,7 +1350,14 @@ fn criar(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         let origem = ui.input(|i| i.pointer.press_origin()).and_then(|m| no_plano(cam, rect, m, &c.plano));
         c.inicio = origem.or(ponto);
     }
-    crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr("Arraste no plano para dar o tamanho. Esc desiste."), Some(texto));
+    crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr(instrucao(c.tipo)), Some(texto));
+    // o plano onde a forma nasce fica marcado: os três da origem, juntos, não dizem qual é
+    let meia = crate::origem3d::meia_atual(60.) as f64;
+    let beira: Vec<Pos2> = [(-meia, -meia), (meia, -meia), (meia, meia), (-meia, meia)].iter().filter_map(|(u, v)| cam.project(rect, v3(no_quadro(&c.plano, *u, *v, 0.)))).collect();
+    if beira.len() == 4 {
+        let [cr, cg, cb] = crate::estilo::atual().referencia.cor;
+        pinta.add(egui::Shape::convex_polygon(beira, crate::theme::cor_com_alfa([cr, cg, cb], 28), Stroke::new(1.5, crate::estilo::cor32([cr, cg, cb]))));
+    }
     if let (Some(a), Some(b)) = (c.inicio, ponto) {
         let ((u0, v0), (u1, v1)) = (coord(&c.plano, a), coord(&c.plano, b));
         let cantos: Vec<Pos2> = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)].iter().filter_map(|(u, v)| cam.project(rect, v3(no_quadro(&c.plano, *u, *v, 0.)))).collect();
@@ -1510,5 +1528,20 @@ mod testes {
         assert!(w > 35. && w < 45., "{w}");
         assert!(raio_na_malha(Vec3::new(30., 0., 50.), d, &m).is_none());
         assert!(raio_na_malha(Vec3::new(0., 0., 50.), -d, &m).is_none(), "para trás não conta");
+    }
+}
+
+#[cfg(test)]
+mod testes_instrucao {
+    use super::*;
+
+    #[test]
+    fn cada_primitiva_diz_o_nome_e_o_que_o_arraste_mede() {
+        let tipos = [PrimitivaForma::Caixa, PrimitivaForma::Plano, PrimitivaForma::Cilindro, PrimitivaForma::Esfera, PrimitivaForma::Anel];
+        let nomes = ["Caixa", "Plano", "Cilindro", "Esfera", "Anel"];
+        for (t, n) in tipos.into_iter().zip(nomes) {
+            assert!(instrucao(t).starts_with(n), "{n}");
+            assert!(instrucao(t).contains("arraste"), "{n}");
+        }
     }
 }

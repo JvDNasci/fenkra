@@ -1133,7 +1133,7 @@ pub(crate) fn dim_text(sk: &SketchData, k: &Kind, reference: bool) -> String {
 
 /// Desenha uma cota (linhas, setas e texto). `label`: posição do texto relativa à âncora.
 /// Devolve o retângulo do texto (para clique e arraste).
-fn draw_dim(painter: &egui::Painter, v: &View, sk: &SketchData, k: &Kind, label: Option<[f64; 2]>, col: Color32, dark: bool, reference: bool) -> Option<Rect> {
+fn draw_dim(painter: &egui::Painter, v: &View, sk: &SketchData, k: &Kind, label: Option<[f64; 2]>, col: Color32, dark: bool, reference: bool, ocupados: &mut Vec<Rect>) -> Option<Rect> {
     let anchor = dim_anchor(sk, k)?;
     let lpos = label.map(|o| v.to_screen([anchor[0] + o[0], anchor[1] + o[1]]));
     let st = Stroke::new(1., col);
@@ -1259,7 +1259,13 @@ fn draw_dim(painter: &egui::Painter, v: &View, sk: &SketchData, k: &Kind, label:
         _ => return None,
     };
     let galley = painter.layout_no_wrap(dim_text(sk, k, reference), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), col);
-    let r = Rect::from_center_size(tpos, galley.size() + egui::vec2(8., 4.));
+    // cota que cairia sobre outra desce (ou sobe) e ganha uma chamada até o lugar dela
+    let pedido = Rect::from_center_size(tpos, galley.size() + egui::vec2(8., 4.));
+    let r = crate::chapa_manip_ui::afasta_rotulo(pedido, ocupados, painter.clip_rect());
+    ocupados.push(r);
+    if r != pedido {
+        painter.line_segment([tpos, r.center()], Stroke::new(0.8, col));
+    }
     painter.rect_filled(r, 3., if dark { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(220) });
     painter.galley(r.min + egui::vec2(4., 2.), galley, col);
     Some(r)
@@ -2628,6 +2634,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             None => [0., 0.],
         }
     };
+    let mut cotas_postas: Vec<Rect> = Vec::new();
     for c in &sk.constraints {
         let bad = failing.contains(&c.id);
         let sel = edit.sel.contains(&Ent::Cs(c.id)) || edit.conflito.as_ref().is_some_and(|k| k.sob == Some(c.id));
@@ -2669,7 +2676,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         } else {
             defined
         };
-        if let Some(r) = draw_dim(&painter, &v, &sk, &c.kind, c.label, col, dark, c.reference) {
+        if let Some(r) = draw_dim(&painter, &v, &sk, &c.kind, c.label, col, dark, c.reference, &mut cotas_postas) {
             edit.hits.push((r, Ent::Cs(c.id)));
         }
     }
@@ -3915,7 +3922,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             // prévia seguindo o mouse
             if let (Some(k), Some(uv)) = (&chosen, cursor_uv) {
                 if let Some(a) = dim_anchor(&sk, k) {
-                    draw_dim(&painter, &v, &sk, k, Some([uv[0] - a[0], uv[1] - a[1]]), tinta.livre, dark, false);
+                    draw_dim(&painter, &v, &sk, k, Some([uv[0] - a[0], uv[1] - a[1]]), tinta.livre, dark, false, &mut Vec::new());
                 }
             }
             if primary_click {

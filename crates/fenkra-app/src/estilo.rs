@@ -164,6 +164,9 @@ pub struct Paleta {
     pub selecao: Traco,
     pub mouse: Traco,
     pub referencia: Traco,
+    /// volume que o comando aberto vai criar: cor e opacidade próprias, longe da seleção e da peça
+    pub previa: Rgb,
+    pub alfa_previa: f32,
     pub escuro: bool,
     pub alto_contraste: bool,
     pub intensidade: f32,
@@ -183,7 +186,32 @@ pub fn paleta(def: &ThemeDef, cena: &Cena) -> Paleta {
     // referência: tom vizinho, sem cair na faixa quente
     let vizinho = [h - 40., h + 40.].into_iter().map(|k| de_hsv(k, s.max(0.45), v)).find(|c| !e_quente(*c)).unwrap_or(base);
     let referencia = ajustado(vizinho, &sobre);
-    Paleta { selecao, mouse, referencia, escuro: def.dark, alto_contraste: alto_contraste(def), intensidade: cena.intensidade.clamp(0.5, 2.) }
+    Paleta { selecao, mouse, referencia, previa: cor_da_previa(cena), alfa_previa: alfa_da_previa(def), escuro: def.dark, alto_contraste: alto_contraste(def), intensidade: cena.intensidade.clamp(0.5, 2.) }
+}
+
+/// Matiz da prévia: verde, separado do frio da seleção e do tom das peças.
+const MATIZ_PREVIA: f32 = 145.;
+
+/// O verde claro ou o escuro, o que mais se separa do fundo da vista.
+fn cor_da_previa(cena: &Cena) -> Rgb {
+    let pior = |c: Rgb| contraste(c, cena.fundo_alto).min(contraste(c, cena.fundo_baixo));
+    let (claro, escuro) = (de_hsv(MATIZ_PREVIA, 0.85, 0.75), de_hsv(MATIZ_PREVIA, 0.85, 0.35));
+    if pior(claro) >= pior(escuro) {
+        claro
+    } else {
+        escuro
+    }
+}
+
+/// Opacidade do volume da prévia; a peça original fica opaca.
+pub fn alfa_da_previa(def: &ThemeDef) -> f32 {
+    if alto_contraste(def) {
+        0.5
+    } else if def.dark {
+        0.42
+    } else {
+        0.38
+    }
 }
 
 impl Paleta {
@@ -368,6 +396,29 @@ mod testes {
             }
             let e = etiqueta(&def, def.accent);
             assert!(contraste([e.texto.r(), e.texto.g(), e.texto.b()], def.field) >= 4.5, "{}", def.name);
+        }
+    }
+
+    /// Distância entre cores pesada pela visão (aproximação "redmean"), de 0 a cerca de 765.
+    fn distancia(a: Rgb, b: Rgb) -> f32 {
+        let r = (a[0] as f32 + b[0] as f32) / 2.;
+        let [x, y, z] = [0, 1, 2].map(|i| (a[i] as f32 - b[i] as f32).powi(2));
+        ((2. + r / 256.) * x + 4. * y + (2. + (255. - r) / 256.) * z).sqrt()
+    }
+
+    #[test]
+    fn original_selecao_e_previa_se_distinguem_em_todos_os_temas() {
+        for def in temas() {
+            let peca = def.peca.unwrap_or(crate::theme::PECA_PADRAO);
+            let p = paleta(&def, &Cena { fundo_alto: def.bg_top, fundo_baixo: def.bg_bottom, peca, intensidade: 1. });
+            assert!(distancia(p.previa, p.selecao.cor) >= 100., "{}: prévia {:?} e seleção {:?}", def.name, p.previa, p.selecao.cor);
+            assert!(distancia(p.previa, peca) >= 100., "{}: prévia {:?} e peça {peca:?}", def.name, p.previa);
+            // o véu da prévia por cima da peça precisa mudar a cor dela
+            assert!(distancia(mistura(peca, p.previa, p.alfa_previa), peca) >= 60., "{}: prévia sobre a peça", def.name);
+            for fundo in [def.bg_top, def.bg_bottom] {
+                assert!(contraste(p.previa, fundo) >= 2., "{}: borda da prévia sobre {fundo:?}", def.name);
+            }
+            assert!((0.3..=0.5).contains(&p.alfa_previa), "{}: deixa ver a peça atrás", def.name);
         }
     }
 

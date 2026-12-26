@@ -534,7 +534,7 @@ fn arc_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
 pub(crate) fn tag(ui: &mut egui::Ui, rect: Rect, at: egui::Pos2, text: String, fg: Color32, salt: impl std::hash::Hash + std::fmt::Debug) -> egui::Response {
     let painter = ui.painter_at(rect);
     let g = painter.layout_no_wrap(text, egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), fg);
-    let r = Rect::from_center_size(at, g.size() + egui::vec2(8., 4.));
+    let r = crate::chapa_manip_ui::reserva_rotulo(ui, Rect::from_center_size(at, g.size() + egui::vec2(8., 4.)), rect);
     painter.rect_filled(r, 3., ui.visuals().extreme_bg_color);
     painter.rect_stroke(r, 3., Stroke::new(1., fg), egui::StrokeKind::Inside);
     painter.galley(r.min + egui::vec2(4., 2.), g, fg);
