@@ -352,7 +352,8 @@ mod tests {
     }
 
     /// B625: alma de base reta, de 100 a 60 em 300. O eixo principal dela é torto; a linha manda. Cinco furos
-    /// em x = 30, 90, 150, 210 e 270: alturas 96, 88, 80, 72 e 64, e o diâmetro é a metade.
+    /// em x = 30, 90, 150, 210 e 270: alturas 96, 88, 80, 72 e 64, e o diâmetro é a metade. O primeiro está a 30
+    /// da borda x = 0: com 10 de margem e 1 de colar cabem 2 × (30 − 10 − 1) = 38, menos que 48.
     #[test]
     fn linha_do_sketch_guia_a_serie() {
         let p = [[0., 0., 1.], [300., 0., 1.], [300., 60., 1.], [0., 100., 1.]];
@@ -367,9 +368,9 @@ mod tests {
         };
         let (v, sem) = serie(&c, [0., 0., 1.], &m).unwrap();
         assert_eq!(sem, 0);
-        confere(v, [(30., 48., 48.), (90., 44., 44.), (150., 40., 40.), (210., 36., 36.), (270., 32., 32.)]);
+        confere(v, [(30., 48., 38.), (90., 44., 44.), (150., 40., 40.), (210., 36., 36.), (270., 32., 32.)]);
         let (v, _) = serie(&c, [0., 0., 1.], &Medidas { d_max: Some(40.), ..m }).unwrap();
-        confere(v, [(30., 48., 40.), (90., 44., 40.), (150., 40., 40.), (210., 36., 36.), (270., 32., 32.)]);
+        confere(v, [(30., 48., 38.), (90., 44., 40.), (150., 40., 40.), (210., 36., 36.), (270., 32., 32.)]);
         let e = serie(&c, [0., 0., 1.], &Medidas { linha: Some(([0., 30., 0.], [600., 30., 0.])), ..m }).unwrap_err();
         assert!(e.contains("sai da alma"), "{e}");
     }

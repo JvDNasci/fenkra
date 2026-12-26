@@ -266,7 +266,8 @@ pub enum Seg {
 
 /// Divide uma polilinha nos cantos vivos (giro > ~26°): cada trecho é uma lista de índices em
 /// `p` (o último de um é o primeiro do seguinte). Fechada sem cantos vira duas metades.
-/// Trechos com 4+ pontos são suaves (viram spline); os outros, retas.
+/// Trechos com 4+ pontos são suaves (viram spline); os outros, retas. Reta comprida tangente a um
+/// arco amostrado também se separa: na mesma spline que o arco, ela embarrigaria.
 pub fn smooth_runs(p: &[[f64; 2]], closed: bool) -> Vec<Vec<usize>> {
     let n = p.len();
     if n < 2 {
@@ -282,13 +283,31 @@ pub fn smooth_runs(p: &[[f64; 2]], closed: bool) -> Vec<Vec<usize>> {
         ((u[0] * v[0] + u[1] * v[1]) / (lu * lv)).clamp(-1., 1.).acos()
     };
     let lim = 0.45;
+    let lado = |i: usize| (p[i % n][0] - p[(i + 1) % n][0]).hypot(p[i % n][1] - p[(i + 1) % n][1]);
+    // Emenda reta-arco: o lado reto é bem mais comprido que a corda vizinha, e o giro nela é metade do
+    // giro entre duas cordas do arco (numa curva só, com lado comprido, ele seria maior que o seguinte).
+    let emenda = |reta: f64, corda: f64, aqui: f64, depois: f64| corda > 1e-9 && reta > 3. * corda && aqui > 1e-6 && aqui < 0.6 * depois && depois <= lim;
+    // o lado `i` (de `i` a `i + 1`) é uma reta dessas?
+    let reta = |i: usize| {
+        let (j, ant) = ((i + 1) % n, (i + n - 1) % n);
+        let no_fim = (closed || i + 3 < n) && emenda(lado(i), lado(j), turn(j), turn((i + 2) % n));
+        let no_inicio = (closed || i >= 2) && emenda(lado(i), lado(ant), turn(i), turn(ant));
+        no_fim || no_inicio
+    };
+    let lados = if closed { n } else { n - 1 };
+    let das_retas: Vec<usize> = if n < 4 { vec![] } else { (0..lados).filter(|i| reta(*i)).flat_map(|i| [i, (i + 1) % n]).collect() };
     if !closed {
         let mut br = vec![0];
         br.extend((1..n - 1).filter(|i| turn(*i) > lim));
         br.push(n - 1);
+        br.extend(das_retas);
+        br.sort_unstable();
+        br.dedup();
         return br.windows(2).map(|w| (w[0]..=w[1]).collect()).collect();
     }
-    let mut br: Vec<usize> = (0..n).filter(|i| turn(*i) > lim).collect();
+    let mut br: Vec<usize> = (0..n).filter(|i| turn(*i) > lim).chain(das_retas).collect();
+    br.sort_unstable();
+    br.dedup();
     if br.is_empty() {
         br = vec![0, n / 2];
     }
