@@ -427,6 +427,8 @@ pub mod bridge {
         fn sem_malha(s: &Shape) -> UniquePtr<Shape>;
         /// [xmin, ymin, zmin, xmax, ymax, zmax]
         fn bounding_box(s: &Shape) -> Vec<f64>;
+        /// A mesma caixa medida na geometria exata, sem a folga da malha nem das tolerâncias
+        fn bounding_box_justa(s: &Shape) -> Vec<f64>;
         /// [volume, área, cx, cy, cz]
         fn mass_props(s: &Shape) -> Vec<f64>;
         /// [xx, yy, zz, xy, xz, yz, I1, I2, I3, eixo1 (3), eixo2 (3), eixo3 (3)]; vazio sem volume

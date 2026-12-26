@@ -1354,6 +1354,12 @@ mod imp {
             let v = b::bounding_box(&self.0);
             (v.len() == 6).then(|| ([v[0], v[1], v[2]], [v[3], v[4], v[5]]))
         }
+        /// Caixa medida na geometria exata. `bbox` é mais rápida, mas soma a flecha da malha e as
+        /// tolerâncias; use esta quando a caixa vira medida de peça.
+        pub fn bbox_justa(&self) -> Option<([f64; 3], [f64; 3])> {
+            let v = b::bounding_box_justa(&self.0);
+            (v.len() == 6).then(|| ([v[0], v[1], v[2]], [v[3], v[4], v[5]]))
+        }
         pub fn mass(&self) -> MassProps {
             let v = b::mass_props(&self.0);
             if v.len() < 5 {
@@ -1931,6 +1937,9 @@ mod imp {
             no()
         }
         pub fn bbox(&self) -> Option<([f64; 3], [f64; 3])> {
+            None
+        }
+        pub fn bbox_justa(&self) -> Option<([f64; 3], [f64; 3])> {
             None
         }
         pub fn mass(&self) -> MassProps {
