@@ -2581,6 +2581,15 @@ pub struct StructWeld {
     /// folga de montagem aceita entre os dois conjuntos (mm); vazio = 1 mm
     #[serde(default)]
     pub max_gap: String,
+    /// solda também a face do outro lado da peça do conjunto 1
+    #[serde(default)]
+    pub both_sides: bool,
+    /// perna do outro lado (vazio = a mesma)
+    #[serde(default)]
+    pub other_leg: String,
+    /// solda em todo o contorno da peça do conjunto 1 sobre a face do conjunto 2
+    #[serde(default)]
+    pub all_around: bool,
 }
 
 impl StructWeld {
@@ -2602,6 +2611,9 @@ impl StructWeld {
             end_keep_front: false,
             material: String::new(),
             max_gap: String::new(),
+            both_sides: false,
+            other_leg: String::new(),
+            all_around: false,
         }
     }
 

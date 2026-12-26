@@ -26,6 +26,11 @@ pub fn comprimento(c: &CordaoCalculado) -> String {
     Comprimento { n: n.to_string(), l: num_curto(c.comprimento_trecho), e: num_curto(c.vao) }.compor()
 }
 
+/// Medida do outro lado, quando é diferente da principal.
+fn medida_do_outro(c: &CordaoCalculado) -> Option<String> {
+    c.caminhos.iter().find(|x| c.dois_lados && (x.perna - c.perna).abs() > 1e-9).map(|x| format!("z{}", num_curto(x.perna)))
+}
+
 /// Texto da nota e dados do símbolo para o cordão.
 pub fn solda_do_cordao(c: &CordaoCalculado) -> (String, DwgWeld) {
     let contorno = match c.formato {
@@ -35,12 +40,16 @@ pub fn solda_do_cordao(c: &CordaoCalculado) -> (String, DwgWeld) {
     };
     let extra = WeldExtra {
         // solda alternada: elementos dos dois lados da junta, defasados
-        other: c.alternado.then_some(WeldKind::Filete),
+        other: (c.alternado || c.dois_lados).then_some(WeldKind::Filete),
         length: comprimento(c),
         contour: contorno,
         ..Default::default()
     };
-    (medida(c), DwgWeld { kind: WeldKind::Filete, all_around: false, extra })
+    let texto = match medida_do_outro(c) {
+        Some(o) => format!("{} / {o}", medida(c)),
+        None => medida(c),
+    };
+    (texto, DwgWeld { kind: WeldKind::Filete, all_around: c.contorno, extra })
 }
 
 /// Nota de solda pronta para a folha; quem chama dá o `id` e a folha.
@@ -72,9 +81,11 @@ mod tests {
             perna: 5.,
             comprimento_trecho: if padrao == BeadPattern::Continuo { 0. } else { 10. },
             vao: if padrao == BeadPattern::Continuo { 0. } else { 10. },
-            caminhos: vec![CaminhoCordao { pts: vec![[0., 0., 0.], [160., 0., 0.]], comprimento: 160., fechado: false, trechos: (0..trechos).map(t).collect(), pernas: vec![] }],
+            caminhos: vec![CaminhoCordao { pts: vec![[0., 0., 0.], [160., 0., 0.]], comprimento: 160., fechado: false, trechos: (0..trechos).map(t).collect(), pernas: vec![], perna: 5. }],
             volume: 0.,
             folga: 0.,
+            dois_lados: false,
+            contorno: false,
         }
     }
 

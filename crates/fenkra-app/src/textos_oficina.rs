@@ -16,4 +16,9 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("é maior que a barra e precisa de emenda", "is longer than the bar and needs a splice"),
     ("informe o comprimento da barra comercial, maior que 0", "enter the stock bar length, greater than 0"),
     ("a largura da serra e a sobra mínima não podem ser negativas", "saw width and minimum offcut cannot be negative"),
+    ("Em todo o contorno", "All around"),
+    ("Basta uma face de cada peça: o cordão dá a volta na peça do conjunto 1, sobre a face do conjunto 2. O símbolo leva o círculo de contorno.", "One face of each part is enough: the bead goes around the set 1 part, on the set 2 face. The symbol gets the all-around circle."),
+    ("Outro lado também", "Other side too"),
+    ("Solda também a face de trás da peça do conjunto 1. O símbolo sai dos dois lados.", "Also welds the back face of the set 1 part. The symbol shows both sides."),
+    ("Perna do outro lado", "Other side leg"),
 ];

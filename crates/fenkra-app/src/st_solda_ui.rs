@@ -101,6 +101,14 @@ pub fn solda_panel(ui: &mut egui::Ui, doc: &Document, me: Id, w: &mut StructWeld
     ui.label(RichText::new(tr("Clique nas faces na viewport para acrescentar ao conjunto ativo; Shift+clique tira a face.")).weak().small());
     check(ui, &mut w.tangent, "Propagar tangentes").on_hover_text(tr("Cada face escolhida leva junto a cadeia de faces tangentes a ela, como os arredondamentos de um tubo."));
 
+    check(ui, &mut w.all_around, "Em todo o contorno").on_hover_text(tr("Basta uma face de cada peça: o cordão dá a volta na peça do conjunto 1, sobre a face do conjunto 2. O símbolo leva o círculo de contorno."));
+    ui.add_enabled_ui(!w.all_around, |ui| {
+        check(ui, &mut w.both_sides, "Outro lado também").on_hover_text(tr("Solda também a face de trás da peça do conjunto 1. O símbolo sai dos dois lados."));
+    });
+    if w.both_sides && !w.all_around {
+        expr(ui, "Perna do outro lado", &mut w.other_leg, vars, "mm");
+    }
+
     section(ui, "Caminhos");
     let calc = cache(ui.ctx()).and_then(|c| c.cordoes.iter().find(|x| x.feature == me).cloned());
     let mut realce: Option<usize> = None;
