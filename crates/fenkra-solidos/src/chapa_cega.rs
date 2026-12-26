@@ -49,8 +49,7 @@ impl Ctx<'_> {
         let y = fenkra_kernel::cross(n, e);
         let o = geo3d::sub(geo3d::sub(pa, geo3d::mul(n, t * 2. + 1.)), geo3d::mul(y, big));
         let faixa = Shape::box_tool(o, e, n, [len, 2. * big, t * 2. + 2.]).map_err(k)?;
-        let tira = com_furos.boolean(&faixa, Bool::Common).map_err(k)?;
-        let resto = com_furos.boolean(&faixa, Bool::Cut).map_err(k)?;
+        let (tira, resto) = com_furos.dividir(&faixa).map_err(k)?;
         if tira.is_null() {
             return Err("a linha da dobra cega não encosta na chapa".into());
         }

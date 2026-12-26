@@ -152,8 +152,7 @@ impl Ctx<'_> {
         let ponta = p2[p2.len() - 1];
         let lp = [chapa::chain_segs(&p2), vec![fenkra_kernel::Seg2::Line(ponta, fim), fenkra_kernel::Seg2::Line(fim, comeco), fenkra_kernel::Seg2::Line(comeco, p2[0])]].concat();
         let alem = Shape::face(&fr, &[lp]).map_err(k)?.extrude(n, big, big).map_err(k)?;
-        let parte = b.boolean(&alem, fenkra_kernel::Bool::Common).map_err(k)?;
-        let fica = b.boolean(&alem, fenkra_kernel::Bool::Cut).map_err(k)?;
+        let (parte, fica) = b.dividir(&alem).map_err(k)?;
         if parte.is_null() || fica.is_null() || parte.mass().volume < 1e-6 || fica.mass().volume < 1e-6 {
             return Err("a linha de dobra em curva precisa dividir a chapa em duas partes".into());
         }

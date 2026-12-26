@@ -226,20 +226,13 @@ pub(super) fn planificar(corpo: &Shape, maps: &[SheetMap]) -> Result<Shape, Stri
     // 2. da última dobra à primeira: a perna gira ao plano do pai e a tira fecha o vão
     for m in maps.iter().rev() {
         let reg = perna(m, grande)?;
-        let perna = corpo.boolean(&reg, Bool::Common).map_err(k)?;
-        let resto = corpo.boolean(&reg, Bool::Cut).map_err(k)?;
+        let (perna, resto) = corpo.dividir(&reg).map_err(k)?;
         let movida = perna.transformed(Xform::Rotate(m.o, m.axis, -m.a.to_degrees())).map_err(k)?.transformed(Xform::Translate(geo3d::mul(m.u, m.ba))).map_err(k)?;
         let c = |du: f64, de: f64| geo3d::sub(geo3d::add(geo3d::add(m.c0, geo3d::mul(m.u, du)), geo3d::mul(m.ev, de)), geo3d::mul(m.n, m.t));
         let tira = Shape::poly_prism(&[c(0., 0.), c(m.ba, 0.), c(m.ba, m.l), c(0., m.l)], geo3d::mul(m.n, m.t)).map_err(k)?;
         let vivo = |s: &Shape| !s.is_null() && s.face_count() > 0;
-        let mut novo = if vivo(&resto) { resto } else { Shape::empty() };
-        for peca in [movida, tira] {
-            if !vivo(&peca) {
-                continue;
-            }
-            novo = if novo.is_null() { peca } else { novo.boolean(&peca, Bool::Fuse).map_err(k)? };
-        }
-        corpo = novo;
+        let pecas: Vec<Shape> = [resto, movida, tira].into_iter().filter(|s| vivo(s)).collect();
+        corpo = Shape::unir(&pecas).map_err(k)?;
     }
     Ok(corpo)
 }

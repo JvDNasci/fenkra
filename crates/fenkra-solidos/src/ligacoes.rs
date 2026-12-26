@@ -281,11 +281,8 @@ impl Ctx<'_> {
         let mut n = 0;
         for peca in &p.pecas {
             let k = |e: KernelError| e.0;
-            let mut s = Shape::empty();
-            for x in &peca.formas {
-                let c = forma(x)?;
-                s = if s.is_null() { c } else { s.boolean(&c, Bool::Fuse).map_err(k)? };
-            }
+            let formas = peca.formas.iter().map(forma).collect::<Result<Vec<_>, _>>()?;
+            let mut s = Shape::unir(&formas).map_err(k)?;
             if !peca.furos.is_empty() {
                 s = s.boolean(&furadeira(&peca.furos)?, Bool::Cut).map_err(k)?;
             }

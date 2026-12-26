@@ -538,6 +538,27 @@ mod imp {
             b::boolean(&self.0, &other.0, op as u8).map(Shape).map_err(err)
         }
 
+        /// Une a lista numa operação só (B590): cada par de peças se cruza uma vez. Unir de uma em uma cruza
+        /// de novo, a cada passo, tudo o que já estava unido. Só para sólidos, que podem se sobrepor.
+        pub fn unir(partes: &[Shape]) -> KResult<Shape> {
+            match partes {
+                [] => Ok(Shape::empty()),
+                [um] => Ok(um.clone()),
+                [primeira, resto @ ..] => {
+                    let ferramentas = resto.iter().skip(1).fold(resto[0].clone(), |a, b| a.compound(b));
+                    primeira.boolean(&ferramentas, Bool::Fuse)
+                }
+            }
+        }
+
+        /// O que está dentro e o que está fora de `ferramenta`, com uma interseção só (B590). As duas
+        /// partes são as mesmas de `boolean` com `Common` e com `Cut`.
+        pub fn dividir(&self, ferramenta: &Shape) -> KResult<(Shape, Shape)> {
+            let par = b::dividir(&self.0, &ferramenta.0).map_err(err)?;
+            let parte = |i: u32| b::parte_do_par(&par, i).map(Shape).map_err(err);
+            Ok((parte(0)?, parte(1)?))
+        }
+
         /// Interseção para medir interferência (B394): sem unificar as faces (o volume e a malha não
         /// mudam, e a unificação custava quase metade da análise) e sem mexer nas entradas.
         pub fn comum_medida(&self, other: &Shape) -> KResult<Shape> {
@@ -1454,6 +1475,12 @@ mod imp {
             no()
         }
         pub fn boolean(&self, _: &Shape, _: Bool) -> KResult<Shape> {
+            no()
+        }
+        pub fn unir(_: &[Shape]) -> KResult<Shape> {
+            no()
+        }
+        pub fn dividir(&self, _: &Shape) -> KResult<(Shape, Shape)> {
             no()
         }
         pub fn comum_medida(&self, _: &Shape) -> KResult<Shape> {

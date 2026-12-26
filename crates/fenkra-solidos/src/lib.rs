@@ -4033,7 +4033,7 @@ impl Ctx<'_> {
         let m = tesselar(b, &self.qualidade).map_err(k)?;
         let nseg = m.edges.len() / 6;
         let r = 3. * v + 0.5;
-        let mut tubes = Shape::empty();
+        let mut tubos = vec![];
         for q in mids {
             // aresta da malha com o ponto médio mais perto
             let best = (0..m.edge_mids.len() / 3)
@@ -4061,17 +4061,18 @@ impl Ctx<'_> {
             let face = Shape::face(&fr, &[vec![fenkra_kernel::Seg2::Circle([0., 0.], r)]]).map_err(k)?;
             let straight = pts.len() == 2;
             let tube = if straight { face.extrude(z, geo3d::dist(pts[0], pts[1]), 0.).map_err(k)? } else { self.varrer(&face, &pts, 0)? };
-            tubes = if tubes.is_null() { tube } else { tubes.boolean(&tube, Bool::Fuse).map_err(k)? };
+            tubos.push(tube);
         }
-        if tubes.is_null() {
+        if tubos.is_empty() {
             return Ok((s.clone(), own_s.to_vec(), role_s.to_vec()));
         }
+        // B590: os tubos numa união só, e o que está dentro e fora do filete com uma interseção só
+        let (dentro, remove) = Shape::unir(&tubos).map_err(k)?.dividir(s).map_err(k)?;
         // tira o material que o filete removeria só dentro dos tubos
-        let remove = tubes.boolean(s, Bool::Cut).map_err(k)?;
         let (r1, out1) = b.boolean_tagged(&remove, Bool::Cut, &tags_for(owners)).map_err(k)?;
         let (r1, own1, role1) = remap_body(r1, owners, roles, &out1, fid);
         // e põe o que ele acrescentaria (cantos côncavos), se houver
-        let add = tubes.boolean(s, Bool::Common).map_err(k)?.boolean(&r1, Bool::Cut).map_err(k)?;
+        let add = dentro.boolean(&r1, Bool::Cut).map_err(k)?;
         if add.is_null() || add.mass().volume < 1e-6 * size * size * size {
             return Ok((r1, own1, role1));
         }
@@ -4398,7 +4399,7 @@ impl Ctx<'_> {
         let (axis_p, axis_d) = if down { (geo3d::sub(p0, geo3d::mul(n, t + r)), fenkra_kernel::cross(n, side)) } else { (geo3d::add(p0, geo3d::mul(n, r)), fenkra_kernel::cross(side, n)) };
         let bend = section.revolve(axis_p, axis_d, ang, 0.).map_err(k)?;
         let moved = moving.transformed(Xform::Translate(geo3d::mul(side, -ba))).map_err(k)?.transformed(Xform::Rotate(axis_p, axis_d, ang)).map_err(k)?;
-        let out = fixed.boolean(&bend, fenkra_kernel::Bool::Fuse).map_err(k)?.boolean(&moved, fenkra_kernel::Bool::Fuse).map_err(k)?;
+        let out = Shape::unir(&[fixed, bend, moved]).map_err(k)?;
         Ok((Some(out), map))
     }
 
@@ -5210,11 +5211,10 @@ impl Ctx<'_> {
                     let outside = rest.boolean(&m.slab(0., m.ba, Some(1e4))?, Bool::Cut).map_err(k)?;
                     // as fatias se sobrepõem de propósito (sem frestas na face externa): funde tudo
                     // numa peça só, senão a ferramenta teria sólidos que se cruzam
-                    let mut zone = moved[0].clone();
-                    for p in moved.iter().skip(1).chain(live(&outside).then_some(&outside)) {
-                        zone = zone.boolean(p, Bool::Fuse).map_err(k)?;
+                    if live(&outside) {
+                        moved.push(outside);
                     }
-                    rest = zone;
+                    rest = Shape::unir(&moved).map_err(k)?;
                 }
             }
             tool = match moved_leg {
@@ -6278,7 +6278,7 @@ impl Ctx<'_> {
                 };
                 let beyond = corner(0.).map_err(k)?;
                 let far = corner(run).map_err(k)?;
-                let part = b.boolean(&beyond, fenkra_kernel::Bool::Common).map_err(k)?;
+                let (part, rest) = b.dividir(&beyond).map_err(k)?;
                 let far_part = part.boolean(&far, fenkra_kernel::Bool::Common).map_err(k)?;
                 // compensação: a rampa gasta material; a parte deslocada volta o que sobra
                 let extra = if j.keep_length { (run * run + depth * depth).sqrt() - run } else { 0. };
@@ -6306,12 +6306,11 @@ impl Ctx<'_> {
                 }
                 if sp.flat {
                     // planificada: a chapa fica plana; sem manter o comprimento, a rampa acrescenta material
-                    let rest = b.boolean(&beyond, fenkra_kernel::Bool::Cut).map_err(k)?;
                     let longe = far_part.transformed(Xform::Translate(geo3d::mul(side, estica))).map_err(k)?;
                     let fundo = geo3d::mul(n, -sp.t);
                     let faixa = [top, geo3d::add(top, fundo), geo3d::add(geo3d::add(top, fundo), geo3d::mul(side, run + estica)), geo3d::add(top, geo3d::mul(side, run + estica))];
                     let ponte = Shape::poly_prism(&faixa, fim_rampa).map_err(k)?;
-                    let plana = rest.boolean(&longe, fenkra_kernel::Bool::Fuse).map_err(k)?.boolean(&ponte, fenkra_kernel::Bool::Fuse).map_err(k)?;
+                    let plana = Shape::unir(&[rest, longe, ponte]).map_err(k)?;
                     self.bodies.insert(f.target, fresh_body(plana, f.id));
                     return Ok(Some("planificada: joggle desfeito".into()));
                 }
@@ -6323,8 +6322,7 @@ impl Ctx<'_> {
                 ];
                 let ramp = Shape::poly_prism(&pts, geo3d::mul(e, e1 - e0)).map_err(k)?;
                 let n_own = b.face_count() as usize;
-                let rest = b.boolean(&beyond, fenkra_kernel::Bool::Cut).map_err(k)?;
-                let r = rest.boolean(&moved, fenkra_kernel::Bool::Fuse).map_err(k)?.boolean(&ramp, fenkra_kernel::Bool::Fuse).map_err(k)?;
+                let r = Shape::unir(&[rest, moved, ramp]).map_err(k)?;
                 let _ = n_own;
                 self.bodies.insert(f.target, fresh_body(r, f.id));
                 Ok(None)

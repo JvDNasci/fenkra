@@ -195,6 +195,9 @@ pub mod bridge {
         ) -> Result<UniquePtr<Shape>>;
         /// op: 0 = unir, 1 = subtrair, 2 = interseção
         fn boolean(a: &Shape, b: &Shape, op: u8) -> Result<UniquePtr<Shape>>;
+        /// B590: comum e corte do mesmo par com uma interseção só, num composto de dois (`parte_do_par`).
+        fn dividir(a: &Shape, b: &Shape) -> Result<UniquePtr<Shape>>;
+        fn parte_do_par(par: &Shape, i: u32) -> Result<UniquePtr<Shape>>;
         /// Interseção sem unificar as faces e sem mexer nas entradas; `copiar` trabalha numa cópia
         /// profunda das duas, para rodar em threads (B394).
         fn comum_medida(a: &Shape, b: &Shape, copiar: bool) -> Result<UniquePtr<Shape>>;

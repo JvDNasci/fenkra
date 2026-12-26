@@ -279,15 +279,14 @@ pub fn grelha_medidas(g: &Grelha, vars: &Vars) -> Result<GrelhaMedidas, String> 
 fn barras(c: V3, e: V3, f: V3, passo: f64, w: f64, meia: f64, v: V3) -> Result<Shape, String> {
     let k = |e: KernelError| e.0;
     let n = (meia / passo).ceil() as i64 + 1;
-    let mut s = Shape::empty();
+    let mut barras = vec![];
     for i in -n..=n {
         let o = geo3d::add(c, geo3d::mul(f, i as f64 * passo));
         let p = |a: f64, b: f64| geo3d::add(o, geo3d::add(geo3d::mul(e, a), geo3d::mul(f, b)));
         let quad = [p(-meia, -w / 2.), p(meia, -w / 2.), p(meia, w / 2.), p(-meia, w / 2.)];
-        let b = Shape::poly_prism(&quad, v).map_err(k)?;
-        s = if s.is_null() { b } else { s.boolean(&b, Bool::Fuse).map_err(k)? };
+        barras.push(Shape::poly_prism(&quad, v).map_err(k)?);
     }
-    Ok(s)
+    Shape::unir(&barras).map_err(k)
 }
 
 /// Medidas do lip já avaliadas: a faixa (de fora e de dentro, medidas do contorno para dentro) e a
@@ -332,7 +331,7 @@ pub fn boss_solido(m: &BossMedidas, o: V3, n: V3, x: V3) -> Result<Shape, String
     let x = geo3d::unit(geo3d::sub(x, geo3d::mul(n, geo3d::dot(x, n)))).unwrap_or_else(|| geo3d::any_perp(n));
     let fr = Frame { origin: o, x, normal: cruz(x, n) };
     let face = Shape::face(&fr, &[boss_perfil(m)]).map_err(k)?;
-    let mut s = face.revolve(o, n, 360., 0.).map_err(k)?;
+    let mut partes = vec![face.revolve(o, n, 360., 0.).map_err(k)?];
     let y = cruz(n, x);
     let a = m.saida.to_radians();
     for i in 0..m.nervuras {
@@ -348,9 +347,9 @@ pub fn boss_solido(m: &BossMedidas, o: V3, n: V3, x: V3) -> Result<Shape, String
         let p = |r: f64, z: f64| geo3d::add(base, geo3d::add(geo3d::mul(e, r), geo3d::mul(n, z)));
         let quad = [p(ri, 0.), p(m.r_base + m.nervura_larg, 0.), p(r_alto, m.nervura_alt), p(ri, m.nervura_alt)];
         let nerv = Shape::poly_prism(&quad, geo3d::mul(tg, m.nervura_esp)).map_err(k)?;
-        s = s.boolean(&nerv, Bool::Fuse).map_err(k)?;
+        partes.push(nerv);
     }
-    Ok(s)
+    Shape::unir(&partes).map_err(k)
 }
 
 impl Ctx<'_> {
@@ -371,11 +370,8 @@ impl Ctx<'_> {
         }
         let m = boss_medidas(b, &self.vars)?;
         let n = if b.reverse { frame.normal.map(|x| -x) } else { frame.normal };
-        let mut tool = Shape::empty();
-        for q in &sk.points {
-            let s = boss_solido(&m, frame.point(q[0], q[1]), n, frame.x)?;
-            tool = if tool.is_null() { s } else { tool.boolean(&s, Bool::Fuse).map_err(k)? };
-        }
+        let bosses = sk.points.iter().map(|q| boss_solido(&m, frame.point(q[0], q[1]), n, frame.x)).collect::<Result<Vec<_>, _>>()?;
+        let tool = Shape::unir(&bosses).map_err(k)?;
         self.apply(f.target, tool, BoolOp::Add, f.id)?;
         let aviso = (m.nervuras == 0 && m.altura > BOSS_NERVURA_DIAMETROS * 2. * m.r_topo + 1e-9)
             .then(|| format!("boss com altura de {:.3} mm passa de {} diâmetros sem nervuras de apoio", m.altura, BOSS_NERVURA_DIAMETROS));
@@ -455,11 +451,11 @@ impl Ctx<'_> {
         let n = if s.reverse { frame.normal.map(|x| -x) } else { frame.normal };
         let mut linhas: Vec<_> = sk.lines.iter().collect();
         linhas.sort_by_key(|(id, _)| **id);
-        let mut tool = Shape::empty();
+        let mut vigas = vec![];
         for (_, (p, q)) in linhas {
-            let sol = snap_solido(&m, frame.point(p[0], p[1]), frame.point(q[0], q[1]), n, s.lado)?;
-            tool = if tool.is_null() { sol } else { tool.boolean(&sol, Bool::Fuse).map_err(k)? };
+            vigas.push(snap_solido(&m, frame.point(p[0], p[1]), frame.point(q[0], q[1]), n, s.lado)?);
         }
+        let tool = Shape::unir(&vigas).map_err(k)?;
         self.apply(f.target, tool, BoolOp::Add, f.id)?;
         let e = m.deformacao();
         Ok((e > m.adm + 1e-12).then(|| format!("snap-fit: deformação na raiz de {:.2}% passa da admissível de {:.2}% (afine ou alongue a viga, ou diminua o gancho)", e * 100., m.adm * 100.)))
