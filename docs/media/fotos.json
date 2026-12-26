@@ -1,0 +1,435 @@
+{
+ "padrao_curva": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "padrao_curva"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "padrao_curva",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "edit_substituir_face": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "edicao_substituir"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "edicao_substituir",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_preenchida": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_preencher"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_preencher",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_deslocada": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_offset"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_offset",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_extrudada": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_extrusao"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_extrusao",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_revolucao": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_revolucao"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_revolucao",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_cilindro": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_cilindro"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_cilindro",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_tubo": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_tubo"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_tubo",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "op_extrapolar": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_extrapolar"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_extrapolar",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "ponto_curva": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_ponto"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_ponto",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "op_aparar": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_aparar"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_aparar",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_filete": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_filete"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_filete",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "curva_paralela": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_paralela"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_paralela",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "ponto_tangente": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_tangente"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_tangente",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "curva_intersecao": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_intersecao"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_intersecao",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "curva_combinada": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_curva_combinada"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_curva_combinada",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_varredura": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_varredura"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_varredura",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_concordancia": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_concordancia"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_concordancia",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_conectar": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_conectar"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_conectar",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "spline": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_spline"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_spline",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_regrada": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_regrada"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_regrada",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_multisecoes": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_guias"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_guias",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "hib_dividir": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_dividir"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_dividir",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "hib_engrossar": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_engrossar"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_engrossar",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "molde": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "molde"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "molde",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "sup_polos": {
+  "estados": [
+   {
+    "FENKRA_DEMO_PREVIA": "sup_polos"
+   },
+   {
+    "FENKRA_DEMO_PREVIA": "sup_polos",
+    "FENKRA_DEMO_CONCLUIR": "1"
+   }
+  ]
+ },
+ "reversa": {
+  "estados": [
+   {
+    "FENKRA_DEMO_REVERSA": "nuvem"
+   },
+   {
+    "FENKRA_DEMO_REVERSA": "regioes"
+   },
+   {
+    "FENKRA_DEMO_REVERSA": "cilindro"
+   },
+   {
+    "FENKRA_DEMO_REVERSA": "mapa"
+   }
+  ]
+ },
+ "st_tubulacao": {
+  "estados": [
+   {
+    "FENKRA_DEMO_TUBULACAO": "rota"
+   },
+   {
+    "FENKRA_DEMO_TUBULACAO": "isometrico"
+   }
+  ],
+  "recortes": [
+   [
+    360,
+    110,
+    1290,
+    788
+   ],
+   [
+    1415,
+    258,
+    420,
+    257
+   ]
+  ]
+ },
+ "erg_manequim": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ERGONOMIA": "vazio"
+   },
+   {
+    "FENKRA_DEMO_ERGONOMIA": "corpo"
+   }
+  ]
+ },
+ "erg_postura": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ERGONOMIA": "corpo"
+   },
+   {
+    "FENKRA_DEMO_ERGONOMIA": "longe"
+   }
+  ]
+ },
+ "erg_alcance": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ERGONOMIA": "alcance"
+   },
+   {
+    "FENKRA_DEMO_ERGONOMIA": "longe"
+   }
+  ]
+ },
+ "erg_conforto": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ERGONOMIA": "postura"
+   },
+   {
+    "FENKRA_DEMO_ERGONOMIA": "conforto"
+   }
+  ]
+ },
+ "erg_avaliar": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ERGONOMIA": "postura"
+   },
+   {
+    "FENKRA_DEMO_ERGONOMIA": "avaliacao"
+   }
+  ],
+  "recortes": [
+   [
+    360,
+    110,
+    1290,
+    788
+   ],
+   [
+    1448,
+    300,
+    393,
+    240
+   ]
+  ]
+ },
+ "erg_animar": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ERGONOMIA": "postura"
+   },
+   {
+    "FENKRA_DEMO_ERGONOMIA": "animacao"
+   }
+  ]
+ },
+ "sm_aba_perfis": {
+  "estados": [
+   {
+    "FENKRA_DEMO_CHAPA": "funil"
+   },
+   {
+    "FENKRA_DEMO_CHAPA": "funil",
+    "FENKRA_DEMO_PLANA": "1"
+   }
+  ]
+ },
+ "sm_converter_chapa": {
+  "estados": [
+   {
+    "FENKRA_DEMO_CHAPA": "canal"
+   },
+   {
+    "FENKRA_DEMO_CHAPA": "canal",
+    "FENKRA_DEMO_PLANA": "1"
+   }
+  ]
+ },
+ "sm_dobra_linha": {
+  "estados": [
+   {
+    "FENKRA_DEMO_CHAPA": "spline"
+   },
+   {
+    "FENKRA_DEMO_CHAPA": "spline",
+    "FENKRA_DEMO_PLANA": "1"
+   }
+  ]
+ }
+}

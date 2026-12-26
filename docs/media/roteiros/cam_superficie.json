@@ -1,0 +1,35 @@
+{
+  "versao": 1,
+  "comando": "cam_superficie",
+  "caso": "cam_superficie",
+  "tema": "Escuro",
+  "camera": [
+    -40,
+    35,
+    230,
+    16,
+    10,
+    -2
+  ],
+  "janela": [
+    1180,
+    700
+  ],
+  "recorte": [
+    80,
+    200,
+    540,
+    330
+  ],
+  "fps": 12,
+  "duracao": 3.0,
+  "animacoes": [
+    {
+      "campo": "/quadro",
+      "de": 0,
+      "ate": 1,
+      "t0": 0.2,
+      "t1": 2.6
+    }
+  ]
+}

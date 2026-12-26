@@ -157,6 +157,26 @@
       "altura": 220
     },
     {
+      "id": "cam_superficie",
+      "hash_roteiro": "546de1b498928552",
+      "gif": "saida/cam_superficie.gif",
+      "bytes_gif": 140213,
+      "hash_gif": "aae228e5eb241865",
+      "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "cam_tornear",
+      "hash_roteiro": "f38c55082dc76c6d",
+      "gif": "saida/cam_tornear.gif",
+      "bytes_gif": 41084,
+      "hash_gif": "b3bc87dc3b5ae8e6",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "casca",
       "hash_roteiro": "cbf1dda3907c455f",
       "gif": "saida/casca.gif",
@@ -217,6 +237,36 @@
       "altura": 220
     },
     {
+      "id": "curva_combinada",
+      "hash_roteiro": "d54824d70a2c7b56",
+      "gif": "saida/curva_combinada.gif",
+      "bytes_gif": 19484,
+      "hash_gif": "2eedab3dee49ddba",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "curva_intersecao",
+      "hash_roteiro": "b66da8fc6fea86a9",
+      "gif": "saida/curva_intersecao.gif",
+      "bytes_gif": 42829,
+      "hash_gif": "da5bbd3b8277c405",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "curva_paralela",
+      "hash_roteiro": "d763b729b9d217ba",
+      "gif": "saida/curva_paralela.gif",
+      "bytes_gif": 17836,
+      "hash_gif": "6fdd09fc9991c566",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "custos",
       "hash_roteiro": "97ba9f93ca3ea938",
       "gif": "saida/custos.gif",
@@ -263,6 +313,76 @@
       "bytes_gif": 23728,
       "hash_gif": "e97d6d654fbe1e0a",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "edit_substituir_face",
+      "hash_roteiro": "463f8d55d490f8ed",
+      "gif": "saida/edit_substituir_face.gif",
+      "bytes_gif": 36144,
+      "hash_gif": "3942a6eca9e82422",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "erg_alcance",
+      "hash_roteiro": "effacc434bbdcbd2",
+      "gif": "saida/erg_alcance.gif",
+      "bytes_gif": 43591,
+      "hash_gif": "082e027989d6626a",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "erg_animar",
+      "hash_roteiro": "1ec6b14f00897d71",
+      "gif": "saida/erg_animar.gif",
+      "bytes_gif": 67684,
+      "hash_gif": "20d325e63a56134a",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "erg_avaliar",
+      "hash_roteiro": "f54b6a428910a20b",
+      "gif": "saida/erg_avaliar.gif",
+      "bytes_gif": 77620,
+      "hash_gif": "92cb9b7959b09c51",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "erg_conforto",
+      "hash_roteiro": "996bf652301dbded",
+      "gif": "saida/erg_conforto.gif",
+      "bytes_gif": 66818,
+      "hash_gif": "295ef2cb3d5e3f8b",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "erg_manequim",
+      "hash_roteiro": "87f7ebbab71ae4b6",
+      "gif": "saida/erg_manequim.gif",
+      "bytes_gif": 65365,
+      "hash_gif": "3a9ab8030c9c95d4",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "erg_postura",
+      "hash_roteiro": "c5cc550daad9fb0d",
+      "gif": "saida/erg_postura.gif",
+      "bytes_gif": 40181,
+      "hash_gif": "294c5336fdd2bca7",
+      "quadros": 32,
       "largura": 360,
       "altura": 220
     },
@@ -447,6 +567,26 @@
       "altura": 220
     },
     {
+      "id": "hib_dividir",
+      "hash_roteiro": "3717d56fc88a4f53",
+      "gif": "saida/hib_dividir.gif",
+      "bytes_gif": 28236,
+      "hash_gif": "3eb145049e1b6adc",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "hib_engrossar",
+      "hash_roteiro": "850e99e87bdfcdda",
+      "gif": "saida/hib_engrossar.gif",
+      "bytes_gif": 29480,
+      "hash_gif": "e301c7b1071fa346",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "lam_camada",
       "hash_roteiro": "17daccea30300ca9",
       "gif": "saida/lam_camada.gif",
@@ -507,6 +647,16 @@
       "altura": 220
     },
     {
+      "id": "molde",
+      "hash_roteiro": "afc5dc1e52f7fe89",
+      "gif": "saida/molde.gif",
+      "bytes_gif": 41182,
+      "hash_gif": "b260fad0aa24d53e",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "multisecoes",
       "hash_roteiro": "132e5ffd5ecb6640",
       "gif": "saida/multisecoes.gif",
@@ -537,12 +687,42 @@
       "altura": 220
     },
     {
+      "id": "op_aparar",
+      "hash_roteiro": "8c6c4fdfe3b210bf",
+      "gif": "saida/op_aparar.gif",
+      "bytes_gif": 26874,
+      "hash_gif": "d5a13e7c8c4ece9d",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "op_extrapolar",
+      "hash_roteiro": "0bf6d3ffe808f112",
+      "gif": "saida/op_extrapolar.gif",
+      "bytes_gif": 27702,
+      "hash_gif": "d846a2aad9af3da5",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "padrao_circular",
       "hash_roteiro": "329d8687a5b54d9a",
       "gif": "saida/padrao_circular.gif",
       "bytes_gif": 111132,
       "hash_gif": "c2e01784fdd496aa",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "padrao_curva",
+      "hash_roteiro": "eeba2cb09a815d87",
+      "gif": "saida/padrao_curva.gif",
+      "bytes_gif": 56536,
+      "hash_gif": "6fd1685ed284914a",
+      "quadros": 32,
       "largura": 360,
       "altura": 220
     },
@@ -707,6 +887,26 @@
       "altura": 220
     },
     {
+      "id": "ponto_curva",
+      "hash_roteiro": "2a47291a65628758",
+      "gif": "saida/ponto_curva.gif",
+      "bytes_gif": 15701,
+      "hash_gif": "c7ad78762059314b",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "ponto_tangente",
+      "hash_roteiro": "edc874caa50d4fc7",
+      "gif": "saida/ponto_tangente.gif",
+      "bytes_gif": 15647,
+      "hash_gif": "617ad5a665421cb6",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "prim_caixa",
       "hash_roteiro": "7054d27f8e7beff6",
       "gif": "saida/prim_caixa.gif",
@@ -827,6 +1027,16 @@
       "altura": 220
     },
     {
+      "id": "reversa",
+      "hash_roteiro": "27e977f6e2bcfe7e",
+      "gif": "saida/reversa.gif",
+      "bytes_gif": 86285,
+      "hash_gif": "bd4d3e20d2d7a4ca",
+      "quadros": 64,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "revolucao",
       "hash_roteiro": "51b124cc7016f823",
       "gif": "saida/revolucao.gif",
@@ -927,6 +1137,26 @@
       "altura": 220
     },
     {
+      "id": "sm_aba_perfis",
+      "hash_roteiro": "b9c04fa0b0001d27",
+      "gif": "saida/sm_aba_perfis.gif",
+      "bytes_gif": 39308,
+      "hash_gif": "dcb92479450446a6",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sm_converter_chapa",
+      "hash_roteiro": "2447e31ee0d0520b",
+      "gif": "saida/sm_converter_chapa.gif",
+      "bytes_gif": 36675,
+      "hash_gif": "a101f079058c4661",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "sm_dobra_conica",
       "hash_roteiro": "d99ebf944d53ec40",
       "gif": "saida/sm_dobra_conica.gif",
@@ -937,12 +1167,172 @@
       "altura": 220
     },
     {
+      "id": "sm_dobra_linha",
+      "hash_roteiro": "7feaeabfabf1f054",
+      "gif": "saida/sm_dobra_linha.gif",
+      "bytes_gif": 38978,
+      "hash_gif": "e7dbfe0957b5cae4",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "spline",
+      "hash_roteiro": "f3b137cdc9d8ff6f",
+      "gif": "saida/spline.gif",
+      "bytes_gif": 16093,
+      "hash_gif": "c8460e19b5457ba5",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "st_assistente",
       "hash_roteiro": "6c3970a8f0305f88",
       "gif": "saida/st_assistente.gif",
       "bytes_gif": 12866,
       "hash_gif": "fd772920fea78e90",
       "quadros": 36,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "st_tubulacao",
+      "hash_roteiro": "3be2d33c6feebf36",
+      "gif": "saida/st_tubulacao.gif",
+      "bytes_gif": 60305,
+      "hash_gif": "bd6afcd754e70bfc",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_cilindro",
+      "hash_roteiro": "fab0656c69073a11",
+      "gif": "saida/sup_cilindro.gif",
+      "bytes_gif": 17386,
+      "hash_gif": "f6d442db8e450d7c",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_concordancia",
+      "hash_roteiro": "2c81bdb46ef0e3f1",
+      "gif": "saida/sup_concordancia.gif",
+      "bytes_gif": 34279,
+      "hash_gif": "897b5f205496b5bc",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_conectar",
+      "hash_roteiro": "1bf08da9e57655c6",
+      "gif": "saida/sup_conectar.gif",
+      "bytes_gif": 26930,
+      "hash_gif": "3a3d23666238b491",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_deslocada",
+      "hash_roteiro": "9e7c9ea2f3a55a4b",
+      "gif": "saida/sup_deslocada.gif",
+      "bytes_gif": 30147,
+      "hash_gif": "7d44a65a058814c6",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_extrudada",
+      "hash_roteiro": "1ec8e9ae2ffa7f37",
+      "gif": "saida/sup_extrudada.gif",
+      "bytes_gif": 15517,
+      "hash_gif": "cd980b055a3d5622",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_filete",
+      "hash_roteiro": "52651bad0f6b7c08",
+      "gif": "saida/sup_filete.gif",
+      "bytes_gif": 25889,
+      "hash_gif": "94d65392c8bbef6c",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_multisecoes",
+      "hash_roteiro": "18d7777a598cd0d8",
+      "gif": "saida/sup_multisecoes.gif",
+      "bytes_gif": 18610,
+      "hash_gif": "d064bb4f825c310b",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_polos",
+      "hash_roteiro": "a0fcfde36d5dc69e",
+      "gif": "saida/sup_polos.gif",
+      "bytes_gif": 15559,
+      "hash_gif": "56243ddd990d39bd",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_preenchida",
+      "hash_roteiro": "ac476a750ef54ad2",
+      "gif": "saida/sup_preenchida.gif",
+      "bytes_gif": 38792,
+      "hash_gif": "b5cf22997b5708ce",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_regrada",
+      "hash_roteiro": "478f1915bff5e859",
+      "gif": "saida/sup_regrada.gif",
+      "bytes_gif": 31891,
+      "hash_gif": "fd8fe4468c465417",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_revolucao",
+      "hash_roteiro": "3ccc8b6fb167591b",
+      "gif": "saida/sup_revolucao.gif",
+      "bytes_gif": 20605,
+      "hash_gif": "3492df588063cebc",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_tubo",
+      "hash_roteiro": "2e127ef767931d6f",
+      "gif": "saida/sup_tubo.gif",
+      "bytes_gif": 17551,
+      "hash_gif": "91d6e356ca510049",
+      "quadros": 32,
+      "largura": 360,
+      "altura": 220
+    },
+    {
+      "id": "sup_varredura",
+      "hash_roteiro": "58cbac3dd44cf423",
+      "gif": "saida/sup_varredura.gif",
+      "bytes_gif": 18305,
+      "hash_gif": "80dbf3b30c6babc7",
+      "quadros": 32,
       "largura": 360,
       "altura": 220
     },

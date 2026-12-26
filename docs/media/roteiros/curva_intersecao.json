@@ -1,0 +1,26 @@
+{
+  "versao": 1,
+  "comando": "curva_intersecao",
+  "caso": "capturas",
+  "camera": [
+    0,
+    0,
+    1,
+    0,
+    0,
+    0
+  ],
+  "janela": [
+    1920,
+    1009
+  ],
+  "recorte": [
+    360,
+    110,
+    1290,
+    788
+  ],
+  "fps": 12,
+  "duracao": 2.6667,
+  "externo": true
+}

@@ -270,6 +270,9 @@ preferências do usuário.
 - Ícones novos: gerar com `scripts/gerar_icones.py` numa pasta temporária e copiar **só os nomes novos**.
 - Textos novos da interface sempre com tradução em `crates/fenkra-app/src/i18n.rs`.
 
+Comando sem caso no gravador: `python -I scripts/media/fotos.py --exe <fenkra.exe> --trabalho <pasta>` monta o GIF
+com capturas reais dos estados listados em `docs/media/fotos.json` (roteiro `externo`).
+
 ## CI e licenças
 
 `.github/workflows/ci.yml` roda em cada commit e não publica nada. Sem OpenCASCADE: clippy e testes. Com OpenCASCADE: testes e corpus. Licenças: `cargo deny check licenses bans sources` e a lista do cargo-about.
