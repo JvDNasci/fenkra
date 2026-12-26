@@ -9762,6 +9762,7 @@ impl eframe::App for App {
         crate::transmissao_ui::janela(self, ctx);
         self.sheet_window(ctx);
         crate::chapa_fab_ui::janela(ctx, &self.open.doc);
+        crate::ferramental_ui::janela(ctx);
         crate::st_ui::windows(self, ctx);
         self.ctx_pointer = ctx.input(|i| i.pointer.interact_pos().or(i.pointer.latest_pos()));
         // B502: barras flutuantes e o arraste de uma barra pela alça
