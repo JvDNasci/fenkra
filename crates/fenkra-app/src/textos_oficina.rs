@@ -27,4 +27,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Nenhum cordão de solda na peça.", "No weld bead in the part."),
     ("Tempo de arco", "Arc time"),
     ("Massa pela seção do filete plano (perna² / 2), sem reforço nem perda de consumível.", "Mass from the flat fillet section (leg² / 2), without reinforcement or consumable loss."),
+    ("Desenhos dos membros…", "Member drawings…"),
+    ("Um DXF e um SVG por item da lista de corte: faces abertas, furos cotados desde a ponta e ângulos dos cortes.", "One DXF and one SVG per cut list item: unfolded faces, holes dimensioned from the end and cut angles."),
+    ("Desenhos gravados", "Drawings written"),
 ];

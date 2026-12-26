@@ -646,6 +646,7 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
             ui.label(RichText::new(format!("total de barras: {} mm", fmt(total))).weak());
             crate::st_plano_corte_ui::secao(app, ui, &rows);
             crate::st_plano_corte_ui::resumo_de_solda(app, ui);
+            crate::st_plano_corte_ui::desenhos_dos_membros(app, ui);
             ui.horizontal(|ui| {
                 if ui.button(tr("💾 Exportar CSV…")).clicked() {
                     export = true;

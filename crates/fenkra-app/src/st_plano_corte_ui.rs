@@ -116,3 +116,16 @@ pub fn resumo_de_solda(app: &App, ui: &mut egui::Ui) {
         ui.label(RichText::new(tr("Massa pela seção do filete plano (perna² / 2), sem reforço nem perda de consumível.")).weak().small());
     });
 }
+
+/// Botão dos desenhos de fabricação por item (B50).
+pub fn desenhos_dos_membros(app: &mut App, ui: &mut egui::Ui) {
+    if !ui.button(tr("Desenhos dos membros…")).on_hover_text(tr("Um DXF e um SVG por item da lista de corte: faces abertas, furos cotados desde a ponta e ângulos dos cortes.")).clicked() {
+        return;
+    }
+    let Some(pasta) = crate::dialogo_dono::novo().pick_folder() else { return };
+    let pecas = fenkra_solidos::st_dstv::pecas_nc(app.doc());
+    match fenkra_solidos::st_desenho_membro::gravar(&pecas, &pasta) {
+        Ok(v) => app.toast(format!("{}: {} {}", tr("Desenhos gravados"), v.len(), tr("arquivos")), false),
+        Err(e) => app.toast(tr(&e).to_string(), true),
+    }
+}
