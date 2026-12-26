@@ -148,7 +148,7 @@ h3{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--suav
    ou File; ?src=URL; ou postMessage({fkv: URL | ArrayBuffer}).
    ======================================================================================== */
 const TX = {
- pt:{ "3D":"3D", folhas:"Folhas", painel:"Painel", abrir:"Abrir", tema:"Tema",
+ pt:{ "3D":"3D", instrucoes:"Instruções", instr_de:"Passo {i} de {n}", imagem:"Imagem", imagem_t:"Salvar a vista atual como imagem PNG", pecas_instr:"Peças deste passo", folhas:"Folhas", painel:"Painel", abrir:"Abrir", tema:"Tema",
   vazio_t:"Abra um pacote .fkv", vazio_p:"Arraste o arquivo .fkv para esta tela ou toque em Abrir e escolha-o. Nada sai do seu aparelho.", vazio_p2:"Não tem um .fkv? No Fenkra, use Arquivo, Exportar visualização.", vazio_p3:"No celular: se o arquivo não aparecer ao tocar em Abrir, mande o .fkv para o aparelho e procure em Arquivos ou Downloads.",
   arvore:"Árvore", dados:"Dados", pmi:"PMI", vistas:"Vistas", estados:"Estados", lista:"Lista",
   buscar:"Buscar peça, código ou material", ajustar:"Ajustar", isolar:"Isolar", tudo:"Tudo", cortar:"Cortar", medir:"Medir", orto:"Orto", persp:"Persp.",
@@ -171,7 +171,7 @@ const TX = {
   so_no_outro:"só no outro pacote", girou:"girou", visivel:"Visível", estado:"Estado", versao:"Versão",
   capturas:"Capturas", etapa_de:"Captura {i} de {n}", passos:"Passos", montada:"Montada", passo_de:"Passo {i} de {n}", sem_passos:"Esta montagem não tem passos de explosão.", pecas_passo:"Peças deste passo", baloes:"Mostrar os balões", explosao:"Explosão", anterior:"Anterior", proxima:"Próxima", sem_capturas:"Este pacote não tem capturas.", todas_etapas:"Mostrar todas as anotações", cordoes:"Mostrar o cordão das soldas",
   faltas:"{n} ficaram de fora", faltas_t:"Ficaram de fora do pacote", faltas_dica:"Peças que não puderam ser mostradas. Veja o motivo de cada uma em Dados." },
- en:{ "3D":"3D", folhas:"Sheets", painel:"Panel", abrir:"Open", tema:"Theme",
+ en:{ "3D":"3D", instrucoes:"Instructions", instr_de:"Step {i} of {n}", imagem:"Image", imagem_t:"Save the current view as a PNG image", pecas_instr:"Parts for this step", folhas:"Sheets", painel:"Panel", abrir:"Open", tema:"Theme",
   vazio_t:"Open a .fkv package", vazio_p:"Drop the .fkv file on this screen, or tap Open and choose it. Nothing leaves your device.", vazio_p2:"No .fkv yet? In Fenkra, use File, Export viewer package.", vazio_p3:"On a phone: if the file does not show up when you tap Open, send the .fkv to the device and look in Files or Downloads.",
   arvore:"Tree", dados:"Data", pmi:"PMI", vistas:"Views", estados:"States", lista:"List",
   capturas:"Captures", etapa_de:"Capture {i} of {n}", passos:"Steps", montada:"Assembled", passo_de:"Step {i} of {n}", sem_passos:"This assembly has no explode steps.", pecas_passo:"Parts in this step", baloes:"Show the balloons", explosao:"Explode", anterior:"Previous", proxima:"Next", sem_capturas:"This package has no captures.", todas_etapas:"Show all annotations", cordoes:"Show the weld beads",
@@ -837,20 +837,20 @@ function isolarSelecionado(){
 function mostrarTudo(){ P.isolado=null; for (const [k,v] of P.base) P.entradas.get(k).vis=true; aplicarVisibilidade(); V3.ajustar(); }
 
 /* ---------------- painéis ---------------- */
-const ABAS = ["arvore","dados","pmi","capturas","vistas","estados","passos","lista","zonas","montagem","comparar"];
+const ABAS = ["arvore","dados","pmi","capturas","vistas","estados","instrucoes","passos","lista","zonas","montagem","comparar"];
 function montarAbas(){
   const m = P.m, ab = $("#abas"); ab.replaceChildren();
-  const tem = { arvore:m.arvore.length>0, dados:true, pmi:true, capturas:m.capturas.length>0, vistas:true, estados:m.estados.length>0, passos:(m.passos||[]).some(e=>e.passos.length>0), lista:(m.lista&&m.lista.length>0)||(m.tabelas&&m.tabelas.length>0), zonas:!!m.cena&&m.arvore.length>0, montagem:m.tipo==="montagem", comparar:!!m.cena&&m.arvore.length>0 };
+  const tem = { arvore:m.arvore.length>0, dados:true, pmi:true, capturas:m.capturas.length>0, vistas:true, estados:m.estados.length>0, instrucoes:instrucoesDe().length>0, passos:(m.passos||[]).some(e=>e.passos.length>0), lista:(m.lista&&m.lista.length>0)||(m.tabelas&&m.tabelas.length>0), zonas:!!m.cena&&m.arvore.length>0, montagem:m.tipo==="montagem", comparar:!!m.cena&&m.arvore.length>0 };
   ABAS.filter(a=>tem[a] && !(a==="arvore"&&!m.arvore.length)).forEach(a=>ab.append(el("button",{role:"tab","data-aba":a,"aria-pressed":"false",onclick:()=>mostrarAba(a)},T(a))));
 }
 function mostrarAba(a, abrir){
-  if (a==="passos" && !P.passo && (P.m.passos||[]).length) P.passo={e:0,i:-1};
+  if (a==="passos"){ limparInstrucao(); if (!P.passo && (P.m.passos||[]).length) P.passo={e:0,i:-1}; }
   if (abrir) $("#main").classList.add("com-painel"), $("#bpainel").setAttribute("aria-pressed","true");
   if (P.aba==="comparar" && a!=="comparar" && P.cores.size){ P.cores.clear(); V3.pronto && V3.tema(); }
   P.aba = a;
   document.querySelectorAll("#abas button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.aba===a)));
   const c = $("#conteudo"); c.replaceChildren();
-  ({arvore:abaArvore,dados:abaDados,pmi:abaPmi,capturas:abaCapturas,vistas:abaVistas,estados:abaEstados,passos:abaPassos,lista:abaLista,zonas:abaZonas,montagem:abaMontagem,comparar:abaComparar}[a])(c);
+  ({arvore:abaArvore,dados:abaDados,pmi:abaPmi,capturas:abaCapturas,vistas:abaVistas,estados:abaEstados,instrucoes:abaInstrucoes,passos:abaPassos,lista:abaLista,zonas:abaZonas,montagem:abaMontagem,comparar:abaComparar}[a])(c);
   barraPassos();
   V3.pronto && V3.tamanho();
 }
@@ -932,7 +932,7 @@ function idsDe(num){
 }
 function restaurar(){
   for (const [k,v] of P.base) P.entradas.get(k).vis=v;
-  P.isolado=null; P.capAtiva=null; P.estadoAtivo=null; P.pmiFiltro=null; P.pmiSel=null; P.offsets.clear(); P.cores.clear(); P.passo=null;
+  P.isolado=null; P.capAtiva=null; P.estadoAtivo=null; P.pmiFiltro=null; P.pmiSel=null; P.offsets.clear(); P.cores.clear(); P.passo=null; P.instr=null;
   for (const e of P.entradas.values()) if (e.obj && e.obj.userData.base) e.obj.matrix.copy(e.obj.userData.base);
   V3.grupo.updateMatrixWorld(true); aplicarVisibilidade(); V3.anotar(); V3.tema(); barraEtapas(); barraPassos(); mostrarAba(P.aba);
 }
@@ -941,6 +941,7 @@ function restaurar(){
 function explosaoAtual(){ const ex=P.m.passos||[]; return ex[Math.min((P.passo&&P.passo.e)||0, ex.length-1)]; }
 function aplicarPasso(e, i){
   const ex = (P.m.passos||[])[e]; if (!ex) return;
+  limparInstrucao();
   for (const x of P.entradas.values()) if (x.obj && x.obj.userData.base) x.obj.matrix.copy(x.obj.userData.base);
   const p = i>=0 ? ex.passos[i] : null;
   P.passo = {e, i};
@@ -950,6 +951,7 @@ function aplicarPasso(e, i){
 }
 function barraPassos(){
   const b = $("#passosbar"); if (!b) return;
+  if (P.instr!=null){ barraInstrucoes(b); return; }
   const ex = P.m && (P.m.passos||[]).length ? explosaoAtual() : null;
   const n = ex ? ex.passos.length : 0;
   b.style.display = n && P.passo ? "flex" : "none"; b.replaceChildren();
@@ -976,9 +978,65 @@ function abaPassos(c){
     c.append(t);
   }
 }
+/* Instruções de montagem (B156): os passos escritos pela pessoa. O pacote diz o que entra, o que já
+   estava e o que ainda não aparece; a página só mostra. */
+function instrucoesDe(){ return (P.m && P.m.instrucoes && P.m.instrucoes.passos) || []; }
+function limparInstrucao(){
+  if (P.instr==null) return;
+  P.instr = null; P.cores.clear();
+  for (const [k,v] of P.base) P.entradas.get(k).vis=v;
+  for (const e of P.entradas.values()) if (e.obj && e.obj.userData.base) e.obj.matrix.copy(e.obj.userData.base);
+  V3.grupo.updateMatrixWorld(true); aplicarVisibilidade(); V3.tema(); barraPassos();
+}
+function aplicarInstrucao(i){
+  const p = instrucoesDe()[i]; if (!p) return;
+  limparInstrucao(); P.instr = i; P.passo = null; P.isolado = null; P.estadoAtivo = null;
+  for (const [k,v] of P.base) P.entradas.get(k).vis=v;
+  for (const e of P.entradas.values()) if (e.obj && e.obj.userData.base) e.obj.matrix.copy(e.obj.userData.base);
+  p.ocultas.forEach(id=>{ const e=P.entradas.get(id); if(e) e.vis=false; });
+  p.deslocamentos.forEach(({id,d})=>{ const e=P.entradas.get(id); if(e&&e.obj) e.obj.matrix.premultiply(new THREE.Matrix4().makeTranslation(d[0],d[1],d[2])); });
+  V3.grupo.updateMatrixWorld(true); aplicarVisibilidade(); pintarLista(p.novas,"--destaque");
+  if (p.camera) aplicarCamera(p.camera); else V3.ajustar();
+  mostrarAba("instrucoes");
+}
+function barraInstrucoes(b){
+  const l = instrucoesDe(), i = P.instr;
+  b.style.display = "flex";
+  b.replaceChildren(el("button",{"aria-label":T("anterior"),title:T("anterior"),disabled:i<=0,onclick:()=>aplicarInstrucao(i-1)},"◀"),
+    el("strong",{},T("instr_de").replace("{i}",i+1).replace("{n}",l.length)+(l[i].nome?" · "+l[i].nome:"")),
+    el("button",{"aria-label":T("proxima"),title:T("proxima"),disabled:i>=l.length-1,onclick:()=>aplicarInstrucao(i+1)},"▶"));
+}
+function abaInstrucoes(c){
+  const l = instrucoesDe(), i = P.instr;
+  c.append(el("h3",{},P.m.instrucoes.titulo), el("button",{class:"item",onclick:restaurar},T("restaurar")));
+  l.forEach((p,k)=>{
+    c.append(el("button",{class:"item","aria-pressed":String(k===i),onclick:()=>aplicarInstrucao(k)},(k+1)+". "+p.nome));
+    if (k!==i) return;
+    if (p.texto) c.append(el("p",{style:"white-space:pre-line;overflow-wrap:anywhere"},p.texto));
+    if (p.lista.length){
+      const t = el("table",{class:"dados"}, el("tr",{},el("th",{},T("item")),el("th",{},T("qtd")),el("th",{},T("nome"))));
+      p.lista.forEach(r=>t.append(el("tr",{},el("td",{},String(r.item??"-")),el("td",{},String(r.quantidade)),el("td",{},r.nome))));
+      c.append(el("h3",{},T("pecas_instr")), t);
+    }
+  });
+  const ck = el("input",{type:"checkbox"}); ck.checked = P.baloes!==false; ck.onchange=()=>{P.baloes=ck.checked; V3.precisa=true;};
+  c.append(el("label",{class:"item"},ck," "+T("baloes")));
+}
+/* A vista como está na tela, com balões e anotações, num PNG gravado pelo próprio navegador. */
+function salvarImagem(){
+  const a = V3.r.domElement, t = document.createElement("canvas"); t.width = a.width; t.height = a.height;
+  const g = t.getContext("2d"), f = g.createLinearGradient(0,0,0,t.height);
+  try{ f.addColorStop(0,corCSS("--vp-topo")); f.addColorStop(1,corCSS("--vp-base")); g.fillStyle = f; }catch(_){ g.fillStyle = "#fff"; }
+  g.fillRect(0,0,t.width,t.height); g.drawImage(a,0,0); g.drawImage(V3.ov,0,0,t.width,t.height);
+  t.toBlob(b=>{ if(!b) return; const u = URL.createObjectURL(b), l = el("a",{href:u,download:String(P.m.nome||"vista").replace(/[\\/:*?"<>|]+/g,"_")+".png"});
+    document.body.append(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),10000); },"image/png");
+}
 /* Balões do passo (ou da montagem montada, na aba Passos): círculo com o número do item da lista. */
 function baloesAtivos(){
-  if (!P.m || P.baloes===false || P.aba!=="passos") return [];
+  if (!P.m || P.baloes===false) return [];
+  if (P.baloesDe) return P.baloesDe;
+  if (P.instr!=null) return (instrucoesDe()[P.instr]||{}).baloes||[];
+  if (P.aba!=="passos") return [];
   const ex = P.passo && (P.m.passos||[])[P.passo.e];
   return ex && P.passo.i>=0 ? ex.passos[P.passo.i].baloes : (P.m.baloes||[]);
 }
@@ -1009,6 +1067,7 @@ function abaCapturas(c){
   cs.forEach((k,j)=>c.append(el("button",{class:"item","aria-pressed":String(P.capAtiva===k.id),onclick:()=>aplicarCaptura(k)},(j+1)+". "+k.nome,el("small",{},k.pmi.length+" PMI"))));
 }
 function aplicarCaptura(k){
+  limparInstrucao();
   for (const [id,v] of P.base) P.entradas.get(id).vis=v;
   P.capAtiva=k.id; P.pmiFiltro=new Set(k.pmi); P.pmiSel=null;
   if (k.com_modelo) for (const n of k.ocultos) idsDe(n).forEach(e=>e.vis=false);
@@ -1020,6 +1079,7 @@ function abaEstados(c){
     el("small",{},`${s.ocultos.length} ${T("ocultar").toLowerCase()} · ${s.deslocamentos.length} →`))));
 }
 function aplicarEstado(i){
+  limparInstrucao();
   const s = P.m.estados[i]; P.estadoAtivo=i;
   for (const [id,v] of P.base) P.entradas.get(id).vis=v;
   for (const e of P.entradas.values()) if (e.obj && e.obj.userData.base) e.obj.matrix.copy(e.obj.userData.base);
@@ -1282,7 +1342,8 @@ function montarBarra(){
     el("button",{onclick:mostrarTudo},T("tudo")),
     el("button",{id:"bcorte","aria-pressed":String(V3.corte.on),onclick:alternarCorte},T("cortar")),
     el("button",{id:"bmedir","aria-pressed":String(V3.medindo),onclick:()=>{V3.medindo=!V3.medindo;V3.pts=[];V3.medidaAtualizar();$("#bmedir").setAttribute("aria-pressed",String(V3.medindo));}},T("medir")),
-    el("button",{id:"borto","aria-pressed":String(V3.cam.orto),onclick:()=>{V3.cam.orto=!V3.cam.orto;V3.cameraAtualizar();$("#borto").setAttribute("aria-pressed",String(V3.cam.orto));}},T("orto")));
+    el("button",{id:"borto","aria-pressed":String(V3.cam.orto),onclick:()=>{V3.cam.orto=!V3.cam.orto;V3.cameraAtualizar();$("#borto").setAttribute("aria-pressed",String(V3.cam.orto));}},T("orto")),
+    el("button",{title:T("imagem_t"),onclick:salvarImagem},T("imagem")));
 }
 function alternarCorte(){
   const c=V3.corte; c.on=!c.on; $("#bcorte").setAttribute("aria-pressed",String(c.on));
@@ -1440,7 +1501,7 @@ async function carregar(fonte, opcoes){
     const m = JSON.parse(new TextDecoder().decode(await zip.ler("pacote.json")));
     if (m.formato!=="fenkra-visualizacao") throw new Error("formato");
     if (m.versao>1) throw new Error("versão "+m.versao+" > 1");
-    Object.assign(P,{zip,m,sel:null,isolado:null,pmiFiltro:null,pmiSel:null,capAtiva:null,estadoAtivo:null,passo:null,aba:null,bytes:buf,outro:null,papel:(opcoes&&opcoes.papel)||"B",meta:(opcoes&&opcoes.meta)||P.meta||null,usoBusca:""});
+    Object.assign(P,{zip,m,sel:null,isolado:null,pmiFiltro:null,pmiSel:null,capAtiva:null,estadoAtivo:null,passo:null,instr:null,baloesDe:null,aba:null,bytes:buf,outro:null,papel:(opcoes&&opcoes.papel)||"B",meta:(opcoes&&opcoes.meta)||P.meta||null,usoBusca:""});
     if (Z.helper&&V3.pronto){ V3.s.remove(Z.helper); } Object.assign(Z,{un:null,reg:null,helper:null,res:[]});
     P.cores.clear(); Folha.dados=[]; Folha.svg=null; Folha.i=0; Folha.medindo=false;
     indexar(m); $("#titulo").textContent = m.nome;

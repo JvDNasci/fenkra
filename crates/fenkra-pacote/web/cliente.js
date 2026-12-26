@@ -14,6 +14,7 @@ const L = {
   medir_t:"Toque em dois pontos para saber a distância entre eles.",
   toque_peca:"Toque num nome para achar a peça no desenho 3D.", peca:"Peça", qtd:"Quantidade", codigo:"Código", material:"Material", tamanho:"Tamanho (mm)", peso:"Peso (kg)",
   so_esta:"Mostrar só esta", todas:"Mostrar todas", voltar3d:"Voltar ao 3D", ajustar:"Ver a folha inteira", folha_t:"Desenho técnico: as medidas estão em milímetros.",
+  instrucoes:"Instruções", numeros:"Números", estados:"Situações", estados_t:"Toque numa situação para ver o conjunto como ela foi preparada.", original:"Como foi enviado", imagem:"Foto",
   feito:"Funciona sem internet. Nada é enviado para fora do seu aparelho.",
   f_forja:"Grafite", f_prancheta:"Papel", f_ceu:"Céu", f_noite:"Noite", f_estudio:"Estúdio", f_proprio:"Do projeto" },
  en:{ ver:"View the project", abrindo:"Opening…", enviado:"Sent by {n}", projeto:"Project",
@@ -25,6 +26,7 @@ const L = {
   medir_t:"Tap two points to get the distance between them.",
   toque_peca:"Tap a name to find the part in the 3D view.", peca:"Part", qtd:"Quantity", codigo:"Part number", material:"Material", tamanho:"Size (mm)", peso:"Weight (kg)",
   so_esta:"Show only this one", todas:"Show all", voltar3d:"Back to 3D", ajustar:"Show the whole sheet", folha_t:"Technical drawing: sizes are in millimetres.",
+  instrucoes:"Instructions", numeros:"Numbers", estados:"States", estados_t:"Tap a state to see the assembly as it was prepared.", original:"As sent", imagem:"Picture",
   feito:"Works offline. Nothing leaves your device.",
   f_forja:"Graphite", f_prancheta:"Paper", f_ceu:"Sky", f_noite:"Night", f_estudio:"Studio", f_proprio:"Project's" }
 };
@@ -43,6 +45,9 @@ const IC = {
   dentro:'<path d="m16 4 11 6v12l-11 6-11-6V10z"/><path d="m16 16 11-6M16 16v12M16 16 5 10" class="d"/><path d="m18 19 7-4m-7 9 7-4" class="d"/>',
   medir:'<path d="M3 22 22 3l7 7L10 29z"/><path d="m9 16 4 4m1-9 3 3m2-8 4 4" class="d"/>',
   desenhos:'<path d="M7 3h13l6 6v20H7zM20 3v6h6"/><path d="M11 15h11v9H11zM11 19h11" class="d"/>',
+  instrucoes:'<path d="M6 4h20v24H6z"/><path d="M10 10h3M10 16h3M10 22h3" class="d"/><path d="M16 10h6M16 16h6M16 22h6"/>',
+  estados:'<path d="M4 9h16v14H4z"/><path d="M10 9V5h18v14h-8" class="d"/>',
+  imagem:'<path d="M4 9h6l2-3h8l2 3h6v17H4z"/><circle cx="16" cy="17" r="5" class="d"/>',
   fundo:'<circle cx="16" cy="16" r="12"/><path d="M16 4a12 12 0 0 1 0 24zM19 9l6 6m-6 0 7 7" class="d"/>',
 };
 function icone(n, grande){
@@ -82,7 +87,7 @@ function aplicarFundo(n){
 }
 
 /* ---------------- estado ---------------- */
-const S = { pronto:false, erro:false, modo:null, realce:null, sel:null, explode:0, passo:0, tocando:0, anim:0 };
+const S = { instr:0, numeros:false, estado:-1, pronto:false, erro:false, modo:null, realce:null, sel:null, explode:0, passo:0, tocando:0, anim:0 };
 const simples = !!C.simplificado;
 const logo = /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(C.logo||"") ? C.logo : null;
 const titulo = () => C.titulo || (P.m && P.m.nome) || t("projeto");
@@ -163,6 +168,9 @@ function sair(){
   if (m==="separar"||m==="montar"){ animar(new Map(),300,enquadrar); }
   if (m==="dentro"){ V3.corte.on=false; V3.corteAplicar(); }
   if (m==="medir"){ V3.medindo=false; V3.pts=[]; V3.medidaAtualizar(); Folha.medindo=false; Folha.pts=[]; if (Folha.ativo) Folha.medida(); }
+  P.baloesDe = null;
+  if (m==="instrucoes"){ visBase(); aplicarVisibilidade(); animar(new Map(),300,enquadrar); }
+  if (m==="estados") verEstado(-1);
   if (m==="pecas"){ S.sel=null; P.isolado=null; aplicarVisibilidade(); }
   realcar(null);
   if (m==="desenhos" && P.m.cena){ definirModo("3d"); }
@@ -174,7 +182,7 @@ function entrar(m){
   const na_folha = Folha.ativo;
   sair(); S.modo = m; marcar();
   if (m!=="desenhos" && m!=="medir" && m!=="fundo" && na_folha && P.m.cena) definirModo("3d");
-  ({pecas:modoPecas, separar:modoSeparar, montar:modoMontar, dentro:modoDentro, medir:modoMedir, desenhos:modoDesenhos, fundo:modoFundo})[m]();
+  ({pecas:modoPecas, separar:modoSeparar, montar:modoMontar, dentro:modoDentro, medir:modoMedir, desenhos:modoDesenhos, fundo:modoFundo, instrucoes:modoInstrucoes, estados:modoEstados})[m]();
 }
 const caixaModo = (...f) => { const c = $("#cl-modo"); c.replaceChildren(...f.filter(Boolean)); c.style.display = "flex"; V3.pronto && centralizar(); };
 const texto = (a, b) => el("p",{}, a, b?el("small",{},b):null);
@@ -230,7 +238,40 @@ function irPasso(j, ms){
   caixaModo(texto(t("passo").replace("{i}",S.passo).replace("{n}",n), S.passo===0?t("solto"):(S.passo===n?t("pronto")+(nomes?" · ":""):"")+(nomes?t("coloca").replace("{p}",nomes):"")),
     b(t("antes"),"◀",()=>{ parar(); irPasso(S.passo-1,600); }),
     el("button",{id:"cl-tocar","aria-pressed":String(!!S.tocando),onclick:()=>{ if (S.tocando){ parar(); irPasso(S.passo,0); } else tocar(); }}, S.tocando?"❚❚ "+t("parar"):"▶ "+t("tocar")),
-    b(t("depois"),"▶",()=>{ parar(); irPasso(S.passo+1,600); }));
+    b(t("depois"),"▶",()=>{ parar(); irPasso(S.passo+1,600); }),
+    /* os números são do passo com as peças ainda soltas: montadas, mostram a lista do conjunto */
+    numeros(()=>irPasso(S.passo,0)));
+  P.baloesDe = S.numeros ? (S.passo<n ? p[n-1-S.passo].baloes : P.m.baloes||[]) : null;
+  V3.precisa = true;
+}
+const numeros = refaz => el("button",{"aria-pressed":String(S.numeros),onclick:()=>{ S.numeros=!S.numeros; refaz(); }},t("numeros"));
+
+/* ---------------- instruções escritas por quem projetou, passo a passo (B156) ---------------- */
+function visBase(){ for (const [k,v] of P.base) P.entradas.get(k).vis = v; }
+function irInstrucao(j, ms){
+  const l = instrucoesDe(), i = S.instr = Math.max(0,Math.min(l.length-1,j)), p = l[i];
+  visBase(); p.ocultas.forEach(id=>{ const e=P.entradas.get(id); if (e) e.vis=false; }); aplicarVisibilidade();
+  animar(new Map(p.deslocamentos.map(x=>[x.id,x.d])), ms, ()=>{ if (p.camera) aplicarCamera(p.camera,!calmo.matches); else enquadrar(); });
+  realcar(p.novas, true);
+  P.baloesDe = S.numeros ? p.baloes : null;
+  const b = (rot, txt, fn, fora) => el("button",{"aria-label":rot,title:rot,disabled:fora,onclick:fn},txt);
+  const lista = p.lista.map(r=>r.quantidade+" × "+r.nome).join(" · ");
+  caixaModo(el("p",{class:"cl-instrucao"}, el("b",{},t("passo").replace("{i}",i+1).replace("{n}",l.length)+(p.nome?" · "+p.nome:"")), p.texto?el("span",{},p.texto):null, lista?el("small",{},lista):null),
+    b(t("antes"),"◀",()=>irInstrucao(i-1,600),i===0), b(t("depois"),"▶",()=>irInstrucao(i+1,600),i===l.length-1), numeros(()=>irInstrucao(S.instr,0)));
+}
+function modoInstrucoes(){ irInstrucao(0,500); }
+
+/* ---------------- estados de exibição preparados no projeto ---------------- */
+function verEstado(i){
+  cancelAnimationFrame(S.anim); S.estado = i;
+  if (i<0){ restaurar(); S.desl = new Map(); }
+  else { aplicarEstado(i); S.desl = new Map(P.m.estados[i].deslocamentos.map(x=>[x.id,x.d])); }
+  P.pmiFiltro = new Set();
+  if (i<0 || !P.m.estados[i].camera) enquadrar();
+}
+function modoEstados(){
+  const linha = (nome, i) => el("button",{class:"cl-peca","aria-pressed":String(S.estado===i),onclick:()=>{ verEstado(i); modoEstados(); }}, el("span",{},nome));
+  folhaLateral(t("estados"), el("p",{style:"color:var(--suave)"},t("estados_t")), linha(t("original"),-1), ...P.m.estados.map((s,i)=>linha(s.nome,i)));
 }
 function parar(){ clearTimeout(S.tocando); S.tocando = 0; }
 function tocar(){
@@ -304,9 +345,12 @@ function barra(){
     tem3d && !simples && pecas().length>1 ? bt("pecas","pecas",null,"pecas") : null,
     tem3d && !simples && pecas().length>1 ? bt("separar","separar",null,"separar") : null,
     tem3d && !simples && passos().length ? bt("montar","montar",null,"montar") : null,
+    tem3d && !simples && instrucoesDe().length ? bt("instrucoes","instrucoes",null,"instrucoes") : null,
+    tem3d && !simples && (P.m.estados||[]).length ? bt("estados","estados",null,"estados") : null,
     tem3d && !simples ? bt("dentro","dentro",null,"dentro") : null,
     bt("medir","medir",null,"medir"),
     tem3d && P.m.folhas.length ? bt("desenhos","desenhos",null,"desenhos") : null,
+    tem3d ? bt("imagem","imagem",()=>{ Folha.ativo ? definirModo("3d").then(salvarImagem) : salvarImagem(); }) : null,
     bt("fundo","fundo",null,"fundo")].filter(Boolean));
 }
 function montarTela(){
@@ -364,7 +408,7 @@ function iniciar(){
   }
   montarTela();
   /* o que o teste da página e a medição de fluidez consultam */
-  window.__cliente = { S, entrar, sair, irPasso, escolher };
+  window.__cliente = { S, entrar, sair, irPasso, escolher, irInstrucao, verEstado };
 }
 if (window.__fkvPronto) iniciar(); else addEventListener("fkv-carregado", iniciar, {once:true});
 addEventListener("fkv-erro", ()=>$("#cl-capa").classList.add("fora"), {once:true});
