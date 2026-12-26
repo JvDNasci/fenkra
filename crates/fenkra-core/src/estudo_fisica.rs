@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Partes do estudo guardado na peça que vieram depois do cálculo estático: calor (B194).
-//! Só dados, como em `estudo.rs`.
+//! Partes do estudo guardado na peça que vieram depois do cálculo estático: calor (B194) e metas do
+//! escoamento (B196). Só dados, como em `estudo.rs`.
 
 use crate::estudo::FaceEstudo;
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,29 @@ impl Default for EstudoTermico {
     fn default() -> Self {
         EstudoTermico { condutividade: 0., dilatacao: 0., referencia: ambiente(), condicoes: vec![] }
     }
+}
+
+/// O que uma meta do escoamento mede.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GrandezaMeta {
+    /// Pa, por dentro
+    Queda,
+    /// L/min, por dentro
+    Vazao,
+    /// N, por fora
+    Forca,
+    /// m/s
+    Velocidade,
+}
+
+/// Valor que o escoamento não pode passar, ou precisa alcançar.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MetaEscoamento {
+    pub grandeza: GrandezaMeta,
+    pub limite: f64,
+    /// verdadeiro: no máximo; falso: no mínimo
+    #[serde(default)]
+    pub maximo: bool,
 }
 
 #[cfg(test)]

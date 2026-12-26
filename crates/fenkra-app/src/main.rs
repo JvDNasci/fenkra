@@ -198,6 +198,7 @@ mod textos_interface4;
 mod textos_verificar;
 mod simulacao;
 mod escoamento_ui;
+mod escoamento_dominio_ui;
 mod compositos;
 mod compositos_ui;
 mod textos_compositos;

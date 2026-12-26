@@ -1,0 +1,8 @@
+{
+  "descricao": "B196 e B161: rode com FENKRA_DEMO_ESCOAMENTO=dominio, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: volume do fluido perto de 9,5 cm³, uma entrada e uma saída, a meta nova diz se atende, e sem o OpenFOAM instalado aparece o aviso com o botão de gravar ainda ligado.",
+  "passos": [
+    {"acao": "rolar", "x": 1230, "y": 600, "ticks": -24, "nome": "secoes_abertas"},
+    {"acao": "clicar", "x": 1130, "y": 470, "nome": "meta_nova"},
+    {"acao": "rolar", "x": 1230, "y": 600, "ticks": -10, "nome": "openfoam"}
+  ]
+}

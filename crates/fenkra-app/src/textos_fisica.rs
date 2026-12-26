@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Traduções da vibração e do calor (B194).
+//! Traduções da vibração, do calor (B194), das metas e do domínio de fluido (B196).
 
 pub static TEXTOS: &[(&str, &str)] = &[
     // ---- vibração e calor (B194)
@@ -76,6 +76,41 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Barra de 100 × 10 × 10 mm, 50 W/(m·K), de 100 °C a 20 °C: kAΔT/L.", "Bar of 100 × 10 × 10 mm, 50 W/(m·K), from 100 °C to 20 °C: kAΔT/L."),
     ("Parede de 20 mm, 15 W/(m·K), 100 °C de um lado e ar a 20 °C com 25 W/(m²·K) do outro: resistências em série.", "Wall of 20 mm, 15 W/(m·K), 100 °C on one side and air at 20 °C with 25 W/(m²·K) on the other: resistances in series."),
     ("Barra presa nas duas pontas e aquecida 100 °C, com 12 µm/(m·K): EαΔT.", "Bar held at both ends and heated by 100 °C, with 12 µm/(m·K): EαΔT."),
+    // ---- metas, domínio de fluido (B196)
+    ("aresta(s) livre(s): a superfície da peça não fecha. Confira a peça em Reparo.", "free edge(s): the part surface is not closed. Check the part in Repair."),
+    ("Abertura", "Opening"),
+    ("a borda não é um contorno plano e fechado, e não dá para tampar. Deixe a boca reta, num dos lados da peça.", "the rim is not a flat closed outline and cannot be capped. Make the mouth flat, on one side of the part."),
+    ("há uma peça no meio da boca. Esta versão só tampa boca livre.", "there is a body in the middle of the mouth. This version only caps a clear mouth."),
+    ("O fluido escapa por uma abertura que a grade não achou. Use uma grade mais fina ou feche o furo.", "The fluid escapes through an opening the grid did not find. Use a finer grid or close the hole."),
+    ("Não achei um ponto dentro do fluido. A passagem é fina demais.", "No point found inside the fluid. The passage is too thin."),
+    ("Escolha a entrada e a saída no passo 2.", "Choose the inlet and the outlet in step 2."),
+    ("Limites que o resultado precisa respeitar. Depois de calcular, cada meta diz se foi atendida.", "Limits the result must respect. After solving, each goal says whether it was met."),
+    ("O que a meta mede.", "What the goal measures."),
+    ("no máximo", "at most"),
+    ("O valor não pode passar do limite.", "The value cannot go past the limit."),
+    ("no mínimo", "at least"),
+    ("O valor precisa chegar ao limite.", "The value must reach the limit."),
+    ("O limite da meta. Exemplo: queda de no máximo 500 Pa.", "The goal limit. Example: a drop of at most 500 Pa."),
+    ("Tirar a meta", "Remove the goal"),
+    ("Calcule para saber.", "Solve to find out."),
+    ("Sem resposta: o resultado tem aviso, ou esta medida não existe neste caminho.", "No answer: the result has a warning, or this measure does not exist on this path."),
+    ("Atende", "Met"),
+    ("Não atende", "Not met"),
+    ("+ Meta", "+ Goal"),
+    ("Acrescenta um limite de pressão, vazão, força ou velocidade.", "Adds a limit on pressure, flow rate, force or speed."),
+    ("Metas", "Goals"),
+    ("Domínio de fluido", "Fluid domain"),
+    ("O espaço que o fluido ocupa, fechado com tampas nas bocas.", "The space the fluid fills, closed with caps on the mouths."),
+    ("Superfície estanque: nenhuma aresta livre.", "Watertight surface: no free edge."),
+    ("Espere a grade do passo 3.", "Wait for the grid of step 3."),
+    ("Volume do fluido", "Fluid volume"),
+    ("Medido na superfície da peça e nas tampas, não na grade.", "Measured on the part surface and the caps, not on the grid."),
+    ("entrada", "inlet"),
+    ("saída(s)", "outlet(s)"),
+    ("tampa(s)", "cap(s)"),
+    ("Gravar domínio (STL)", "Write domain (STL)"),
+    ("Grava a superfície do fluido em metros, com um nome para cada parte: entrada, saídas, tampas e parede.", "Writes the fluid surface in meters, with a name for each portion: inlet, outlets, caps and wall."),
+    ("fluido", "fluid"),
 ];
 
 #[cfg(test)]
@@ -91,11 +126,11 @@ mod testes {
         assert_eq!(v.len(), n);
     }
 
-    /// Todo texto fixo da tela tem inglês: frases entre aspas com espaço ou acento.
+    /// Todo texto fixo das duas telas tem inglês: frases entre aspas com espaço ou acento.
     #[test]
     fn textos_das_telas_tem_traducao() {
         let mut faltam = vec![];
-        for f in [include_str!("simulacao_fisica_ui.rs")] {
+        for f in [include_str!("simulacao_fisica_ui.rs"), include_str!("escoamento_dominio_ui.rs")] {
             let f = f.split("#[cfg(test)]").next().unwrap();
             for t in f.split("tr(\"").skip(1).filter_map(|x| x.split('"').next()) {
                 if !crate::i18n::tem_traducao(t) {
@@ -103,7 +138,7 @@ mod testes {
                 }
             }
         }
-        for t in ["+ Temperatura", "+ Calor", "+ Ar ou líquido", "Faces numa temperatura conhecida. Selecione as faces no 3D antes.", "Calor que entra, em watts. Selecione as faces no 3D antes.", "Faces que trocam calor com um fluido. Selecione as faces no 3D antes."] {
+        for t in ["+ Temperatura", "+ Calor", "+ Ar ou líquido", "Queda de pressão", "Vazão", "Força na peça", "Maior velocidade", "Faces numa temperatura conhecida. Selecione as faces no 3D antes.", "Calor que entra, em watts. Selecione as faces no 3D antes.", "Faces que trocam calor com um fluido. Selecione as faces no 3D antes."] {
             if !crate::i18n::tem_traducao(t) {
                 faltam.push(t.into());
             }
