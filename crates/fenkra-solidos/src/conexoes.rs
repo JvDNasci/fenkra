@@ -397,6 +397,7 @@ fn parametro(m: Medida) -> Option<&'static str> {
 
 fn revolver(m: &mut Montador, nome: &str, sketch: Id, angulo: &str) {
     let id = m.doc.add_feature(FeatureKind::Revolve(Revolve {
+        end: None,
         sketch,
         axis: AxisRef::Origin(OriginAxis::Y),
         angle: angulo.into(),

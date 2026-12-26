@@ -120,7 +120,7 @@ fn amostras_feature() -> Vec<FeatureKind> {
     let mut v = super::tests::comandos_com_inverter();
     let sf = || SurfRef::Ref(Id(1));
     v.extend([
-        FeatureKind::Revolve(Revolve { sketch: Id(1), axis: Z, angle: s("90"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }),
+        FeatureKind::Revolve(Revolve { end: None, sketch: Id(1), axis: Z, angle: s("90"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }),
         FeatureKind::Hole(Hole { sketch: Id(1), kind: HoleKind::Simples, diameter: s("6"), depth: Extent::ThroughAll, thread: None, thread_modeled: false, standard: None, points: vec![], dir: None, reverse: false, tip: None, taper: s("0"), left_hand: false, extra: Default::default() }),
         casca(false),
         saida(),
