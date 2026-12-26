@@ -154,3 +154,47 @@ fn presenca_mostra_o_outro_usuario_no_mesmo_documento() {
     assert_eq!(outros[0]["quem"], "ana");
     let _ = std::fs::remove_dir_all(dados);
 }
+
+fn certificado(nome: &str) -> PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/certificados").join(nome)
+}
+
+fn ligar_com(nome: &str, ajustar: impl FnOnce(&mut Config)) -> (PathBuf, SocketAddr) {
+    let dados = std::env::temp_dir().join(format!("fenkra-servidor-{nome}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dados);
+    usuarios::definir(&dados, "ana", SENHA, Papel::Admin, None, CUSTO).unwrap();
+    let mut config = Config::new(&dados);
+    config.endereco.set_port(0);
+    config.custo = CUSTO;
+    ajustar(&mut config);
+    let s = Servidor::abrir(config).unwrap();
+    let e = s.endereco().unwrap();
+    std::thread::spawn(move || s.servir());
+    (dados, e)
+}
+
+#[test]
+fn com_tls_o_cliente_confere_o_certificado() {
+    let (dados, e) = ligar_com("tls", |c| c.tls = Some((certificado("servidor.pem"), certificado("servidor-chave.pem"))));
+    let endereco = e.to_string();
+    let mut c = Cliente::conectar_com(&endereco, Some(&certificado("autoridade.pem"))).unwrap();
+    c.entrar("ana", SENHA).unwrap();
+    assert_eq!(c.pedir(&Pedido::Projetos).unwrap(), json!([]));
+    let erro = Cliente::conectar_com(&endereco, Some(&certificado("outra.pem"))).err().unwrap();
+    assert!(erro.contains("certificado"), "{erro}");
+    // quem fala sem TLS com um servidor com TLS não passa
+    assert!(Cliente::conectar(&endereco).unwrap().entrar("ana", SENHA).is_err());
+    let _ = std::fs::remove_dir_all(dados);
+}
+
+#[test]
+fn quem_conecta_e_nao_entra_e_desligado_pelo_tempo() {
+    let (dados, e) = ligar_com("tempo", |c| c.tempo_anonimo = Duration::from_millis(300));
+    let mut c = TcpStream::connect(e).unwrap();
+    c.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    let inicio = std::time::Instant::now();
+    let mut b = [0u8; 8];
+    assert_eq!(std::io::Read::read(&mut c, &mut b).unwrap(), 0, "o servidor fecha sozinho");
+    assert!(inicio.elapsed() < Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(dados);
+}

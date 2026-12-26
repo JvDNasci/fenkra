@@ -4,6 +4,7 @@
 use crate::nomes::{nome_valido, relativo_seguro, versao_valida};
 use crate::protocolo::{escrever, ler, Pedido, Resposta};
 use crate::senha::{self, Custo};
+use crate::tls::{self, Canal, Prazo};
 use crate::usuarios::{self, Limite, Papel, Usuario};
 use crate::{PORTA, SEM_CIFRA};
 use fenkra_core::Document;
@@ -11,7 +12,9 @@ use fenkra_project::colaboracao::Publicacao;
 use fenkra_project::trava::Trava;
 use fenkra_project::{Project, INDEX};
 use serde_json::{json, Value};
-use std::net::{Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use rustls::{ServerConfig, ServerConnection, StreamOwned};
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -32,6 +35,15 @@ pub struct Config {
     pub bloqueio: Duration,
     /// custo do hash de comparação para usuário que não existe
     pub custo: Custo,
+    /// certificado e chave em PEM; sem eles só vale o próprio computador
+    pub tls: Option<(PathBuf, PathBuf)>,
+    /// tempo para entrar com a senha, contado desde a conexão
+    pub tempo_anonimo: Duration,
+    /// tempo parado depois de entrar
+    pub tempo: Duration,
+    /// conexões simultâneas e senhas erradas por endereço de rede
+    pub por_endereco: usize,
+    pub tentativas_endereco: u32,
 }
 
 impl Config {
@@ -45,6 +57,11 @@ impl Config {
             tentativas: 5,
             bloqueio: Duration::from_secs(300),
             custo: Custo::default(),
+            tls: None,
+            tempo_anonimo: Duration::from_secs(30),
+            tempo: Duration::from_secs(120),
+            por_endereco: 4,
+            tentativas_endereco: 20,
         }
     }
 }
@@ -52,6 +69,9 @@ impl Config {
 struct Estado {
     config: Config,
     limite: Mutex<Limite>,
+    limite_endereco: Mutex<Limite>,
+    enderecos: Mutex<HashMap<IpAddr, usize>>,
+    tls: Option<Arc<ServerConfig>>,
     /// uma conferência de senha por vez: limita memória e processador gastos por quem tenta adivinhar
     conferencia: Mutex<String>,
     abertas: AtomicUsize,
@@ -64,9 +84,10 @@ pub struct Servidor {
 
 impl Servidor {
     pub fn abrir(config: Config) -> Result<Servidor, String> {
-        if !config.endereco.ip().is_loopback() {
+        if !config.endereco.ip().is_loopback() && config.tls.is_none() {
             return Err(SEM_CIFRA.into());
         }
+        let tls = config.tls.as_ref().map(|(c, k)| tls::servidor(c, k)).transpose()?;
         std::fs::create_dir_all(config.dados.join(PASTA_PROJETOS)).map_err(|e| format!("não consegui usar a pasta de dados: {e}"))?;
         if usuarios::ler(&config.dados)?.is_empty() {
             return Err("nenhum usuário cadastrado: crie o primeiro com `fenkra-servidor usuario <dados> <nome> admin`".into());
@@ -74,7 +95,16 @@ impl Servidor {
         let listener = TcpListener::bind(config.endereco).map_err(|e| format!("não consegui escutar em {}: {e}", config.endereco))?;
         let falso = senha::gerar("senha que ninguem usa", config.custo)?;
         let limite = Limite::new(config.tentativas, config.bloqueio);
-        let estado = Estado { config, limite: Mutex::new(limite), conferencia: Mutex::new(falso), abertas: AtomicUsize::new(0) };
+        let limite_endereco = Limite::new(config.tentativas_endereco, config.bloqueio);
+        let estado = Estado {
+            config,
+            limite: Mutex::new(limite),
+            limite_endereco: Mutex::new(limite_endereco),
+            enderecos: Mutex::default(),
+            tls,
+            conferencia: Mutex::new(falso),
+            abertas: AtomicUsize::new(0),
+        };
         Ok(Servidor { listener, estado: Arc::new(estado) })
     }
 
@@ -85,18 +115,44 @@ impl Servidor {
     /// Atende até o programa ser encerrado.
     pub fn servir(self) {
         for conexao in self.listener.incoming() {
-            let Ok(mut c) = conexao else { continue };
+            let Ok(c) = conexao else { continue };
+            let Ok(origem) = c.peer_addr().map(|a| a.ip()) else { continue };
             let estado = self.estado.clone();
-            if estado.abertas.fetch_add(1, Ordering::SeqCst) >= estado.config.conexoes {
+            if estado.abertas.fetch_add(1, Ordering::SeqCst) >= estado.config.conexoes || !estado.ocupar(origem) {
                 estado.abertas.fetch_sub(1, Ordering::SeqCst);
-                let _ = c.set_write_timeout(Some(Duration::from_secs(2)));
-                let _ = escrever(&mut c, &erro("servidor cheio; tente de novo em instantes"));
                 continue;
             }
             std::thread::spawn(move || {
-                atender(&estado, c);
+                atender_conexao(&estado, c, origem);
+                estado.liberar(origem);
                 estado.abertas.fetch_sub(1, Ordering::SeqCst);
             });
+        }
+    }
+}
+
+impl Estado {
+    /// Conta a conexão do endereço de rede; o próprio computador só tem o limite geral.
+    fn ocupar(&self, ip: IpAddr) -> bool {
+        if ip.is_loopback() {
+            return true;
+        }
+        let mut m = self.enderecos.lock().unwrap_or_else(|e| e.into_inner());
+        let n = m.entry(ip).or_insert(0);
+        if *n >= self.config.por_endereco {
+            return false;
+        }
+        *n += 1;
+        true
+    }
+
+    fn liberar(&self, ip: IpAddr) {
+        let mut m = self.enderecos.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(n) = m.get_mut(&ip) {
+            *n -= 1;
+            if *n == 0 {
+                m.remove(&ip);
+            }
         }
     }
 }
@@ -105,15 +161,28 @@ fn erro(mensagem: impl Into<String>) -> Resposta {
     Resposta { ok: false, dados: Value::Null, erro: mensagem.into() }
 }
 
-fn atender(estado: &Estado, mut c: TcpStream) {
-    let prazo = Duration::from_secs(60);
-    if c.set_read_timeout(Some(prazo)).is_err() || c.set_write_timeout(Some(prazo)).is_err() {
-        return;
+fn atender_conexao(estado: &Estado, c: TcpStream, origem: IpAddr) {
+    let canal = Prazo::new(c, estado.config.tempo_anonimo);
+    match &estado.tls {
+        None => atender(estado, canal, origem),
+        Some(config) => {
+            if let Ok(conexao) = ServerConnection::new(config.clone()) {
+                atender(estado, StreamOwned::new(conexao, canal), origem);
+            }
+        }
     }
+}
+
+fn atender(estado: &Estado, mut c: impl Canal, origem: IpAddr) {
+    let prazo = estado.config.tempo;
     let mut quem: Option<Usuario> = None;
     let mut erradas = 0;
     loop {
         let maximo = if quem.is_some() { estado.config.maximo } else { estado.config.maximo_anonimo };
+        // sem entrar, o prazo corre desde a conexão; depois, renova a cada pedido
+        if quem.is_some() {
+            c.renovar(prazo);
+        }
         let corpo = match ler(&mut c, maximo, prazo) {
             Ok(b) => b,
             Err(e) => {
@@ -129,7 +198,7 @@ fn atender(estado: &Estado, mut c: TcpStream) {
             return;
         };
         let resposta = match pedido {
-            Pedido::Entrar { usuario, senha } => match entrar(estado, &usuario, &senha) {
+            Pedido::Entrar { usuario, senha } => match entrar(estado, &usuario, &senha, origem) {
                 Ok(u) => {
                     let dados = json!({ "usuario": u.nome });
                     quem = Some(u);
@@ -146,6 +215,7 @@ fn atender(estado: &Estado, mut c: TcpStream) {
                 Some(u) => atender_pedido(&estado.config.dados, u, p),
             },
         };
+        c.renovar(prazo);
         if escrever(&mut c, &resposta).is_err() || erradas >= 3 {
             return;
         }
@@ -164,7 +234,11 @@ fn atender_pedido(dados: &Path, u: &Usuario, p: Pedido) -> Resposta {
     }
 }
 
-fn entrar(estado: &Estado, nome: &str, senha_dada: &str) -> Result<Usuario, String> {
+fn entrar(estado: &Estado, nome: &str, senha_dada: &str, origem: IpAddr) -> Result<Usuario, String> {
+    let endereco = origem.to_string();
+    if !origem.is_loopback() && !estado.limite_endereco.lock().unwrap_or_else(|e| e.into_inner()).permitido(&endereco) {
+        return Err("muitas tentativas erradas; espere alguns minutos".into());
+    }
     let falso = estado.conferencia.lock().unwrap_or_else(|e| e.into_inner());
     let dados = &estado.config.dados;
     let usuario = usuarios::ler(dados)?.into_iter().find(|u| u.nome.to_lowercase() == nome.to_lowercase());
@@ -182,6 +256,9 @@ fn entrar(estado: &Estado, nome: &str, senha_dada: &str) -> Result<Usuario, Stri
         }
         _ => {
             limite.falhou(&chave);
+            if !origem.is_loopback() {
+                estado.limite_endereco.lock().unwrap_or_else(|e| e.into_inner()).falhou(&endereco);
+            }
             Err("usuário ou senha incorretos".to_string())
         }
     };

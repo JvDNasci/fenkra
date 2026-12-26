@@ -16,14 +16,13 @@ servidor alugado pelo cliente e, depois, numa hospedagem paga nossa.
    partida e reserva opcional por documento. Vale para o aplicativo e para o servidor.
 3. **Servidor `fenkra-servidor`**, só com a biblioteca padrão para rede: mensagens com tamanho na
    frente e JSON, sessão presa à conexão (não há token para vazar).
-4. **Sem cifra própria.** Nenhuma biblioteca de TLS está entre as dependências e não vamos escrever
-   criptografia de transporte. Por isso o servidor e o cliente só aceitam endereço do próprio
-   computador e recusam os outros com explicação. Fora do computador, túnel SSH.
+4. **TLS com rustls** (provedor `ring`). Sem certificado, servidor e cliente só aceitam o próprio
+   computador; o cliente sempre confere o certificado contra a autoridade informada.
 5. **Senha** com Argon2id (crate `argon2`), sal do sistema e custo gravados junto do hash.
 
 ## Consequências
 
-- A pessoa precisa de um túnel para usar pela rede; sem ele, sobra a pasta de rede.
+- Pela rede, a pessoa cria o certificado (ou usa um túnel SSH).
 - Convites, ramos pelo servidor, conexão direta entre máquinas e retransmissão ficam para depois.
 
 ## Fontes

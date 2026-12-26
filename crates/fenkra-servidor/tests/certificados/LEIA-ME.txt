@@ -1,0 +1,1 @@
+Certificados só para os testes, gerados com o OpenSSL. A chave vale apenas para localhost e 127.0.0.1 e a chave da autoridade foi apagada. Não use em servidor nenhum.
