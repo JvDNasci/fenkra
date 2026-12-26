@@ -70,7 +70,7 @@ pub(crate) fn secao_do_membro(kind: SectionKind, g: &MemberGeom) -> Option<Secao
     })
 }
 
-fn membro(doc: &Document, id: Id, g: &MemberGeom, no: [f64; 3], para_dentro: [f64; 3]) -> Option<Membro> {
+pub(crate) fn membro(doc: &Document, id: Id, g: &MemberGeom, no: [f64; 3], para_dentro: [f64; 3]) -> Option<Membro> {
     let FeatureKind::StructMember(m) = &doc.feature(id)?.kind else { return None };
     Some(Membro {
         // B176: diâmetro e parede reais do lote, quando anotados

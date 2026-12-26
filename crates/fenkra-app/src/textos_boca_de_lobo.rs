@@ -30,9 +30,10 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Medidos na curva de corte contra o tubo que recebe. Vão e interferência vêm da normal dele; a espessura da borda é a parede inteira no corte normal.", "Measured on the cut curve against the receiving tube. Gap and interference come from its normal; the edge thickness is the full wall in the normal cut."),
     ("Corte normal à parede: o vão acima da tolerância pede chanfro na solda (a tolerância é o orçamento ou a parede, o que for maior).", "Cut normal to the wall: a gap above the tolerance calls for a weld bevel (the tolerance is the budget or the wall, whichever is larger)."),
     ("Gabaritos de encaixe…", "Cope templates…"),
-    ("Grava, numa pasta, um DXF por tubo com o gabarito planificado da boca de lobo (curva de corte desenrolada na pele externa, em milímetros).", "Writes, to a folder, one DXF per tube with the flat template of the fish mouth (cut curve unrolled on the outer skin, in millimetres)."),
+    ("Grava, numa pasta, um DXF por tubo com o gabarito planificado da boca de lobo (curva de corte desenrolada na pele externa, em milímetros). Junto vão os moldes em tamanho real de cada ponta e de cada rasgo, com aba de colagem, para imprimir, enrolar no tubo e riscar.", "Writes, to a folder, one DXF per tube with the flat template of the fish mouth (cut curve unrolled on the outer skin, in millimetres). It also writes full-size wrap templates of each end and each slot, with a glue tab, to print, wrap on the tube and mark."),
     ("Gabaritos gravados", "Templates written"),
     ("arquivos", "files"),
-    ("Nenhum encaixe com corte normal à parede neste modelo", "No cope with a cut normal to the wall in this model"),
+    ("Nenhum encaixe nem rasgo de tubo neste modelo", "No tube cope or slot in this model"),
+    ("Nem todos os arquivos foram gravados", "Not all files were written"),
     ("Sem protótipo: o corte normal e o vão aceito vêm de hipótese de trabalho; confira em peça real.", "No prototype: the normal cut and the accepted gap are working assumptions; check on a real part."),
 ];
