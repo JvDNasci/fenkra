@@ -279,6 +279,8 @@ mod st_dobra_ui;
 mod st_dobra_corte_ui;
 mod st_cantos_ui;
 mod st_acesso_ui;
+mod tubulacao_ui;
+mod textos_tubulacao;
 mod st_tocha_ui;
 mod st_corte_tubo_ui;
 mod st_portico_ui;

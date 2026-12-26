@@ -183,6 +183,12 @@ pub mod st_ifc;
 pub mod st_acesso;
 pub mod st_dstv;
 pub mod st_tocha;
+pub mod rota_tubo;
+pub mod conexoes;
+mod folha_rotulos;
+pub mod isometrico;
+pub mod chicote;
+pub mod st_molde;
 pub use st_solda::{weld_beads, CaminhoCordao, CordaoCalculado, TrechoCordao};
 
 pub use engrenagens::{calculo as calculo_engrenagem, engrenagem_documento, CalculoEngrenagem, ParamEngrenagem, TipoEngrenagem};

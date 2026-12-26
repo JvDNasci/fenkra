@@ -527,6 +527,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("st_membro", "Membro", "Membro estrutural", "Perfil ao longo das linhas selecionadas (arame 3D): família, medida, ancoragem, rotação, deslocamentos e cantos.", Cmd(C::StMember))),
             One(it("st_biblioteca", "Biblioteca", "Biblioteca de perfis", "Cadastre famílias de perfis padronizados (tamanhos, ancoragem e rotação padrão).", Cmd(C::StLibrary))),
             One(it("st_escada", "Escada", "Escada e guarda-corpo", "Gera escada de degraus, descansos e guarda-corpo de plataforma por parâmetros e confere os itens do Anexo III da NR-12.", Cmd(C::StAcesso))),
+            One(it("st_tubulacao", "Tubulação", "Tubulação e chicote", "Rota de tubo dobrado por pontos com tabela de dobras, conexões, isométrico em folha, chicote com prancha achatada e molde de rasgo para a oficina.", Cmd(C::Tubulacao))),
         ],
         Group::StLigacoes => vec![
             One(it("st_assistente", "Ligações", "Assistente de ligações", "Placa de base com chumbadores, emenda, placa de topo, cantoneira ou dobradiça, presas aos membros, com parafusos, porcas, arruelas e solda.", Cmd(C::StLigacao))),

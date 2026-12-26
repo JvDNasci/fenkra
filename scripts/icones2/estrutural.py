@@ -50,6 +50,13 @@ def desenhar(p, g):
     c.linha([(28, 17, 0), (0, 17, 20)], "B")
     p.peca("st_escada", c)
 
+    # tubulação: tubo deitado, joelho (o que o comando faz) e tubo em pé com flange
+    c = tubo(Cena(), 0, 16, "B")
+    c.caixa(16, -1.5, -1.5, 29, 11.5, 11.5, "R")
+    c.caixa(17.5, 0, 11.5, 27.5, 10, 25, "B")
+    c.caixa(14, -3.5, 25, 31, 13.5, 28.5, "R")
+    p.peca("st_tubulacao", c)
+
     c = Cena()
     barra = 3.4
     c.caixa(0, 0, 0, barra, barra, 26, "B")

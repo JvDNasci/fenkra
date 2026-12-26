@@ -83,6 +83,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_dobra_tubo::TEXTOS,
             crate::textos_tubo_dobrado::TEXTOS,
             crate::textos_boca_de_lobo::TEXTOS,
+            crate::textos_tubulacao::TEXTOS,
             crate::textos_encaixe::TEXTOS,
             crate::textos_conjunto::TEXTOS,
             crate::textos_montagem::TEXTOS,

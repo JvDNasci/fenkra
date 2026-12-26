@@ -1,0 +1,10 @@
+{
+  "descricao": "B127, B128, B138 e B574. Rodar uma vez por aba, com FENKRA_DEMO_TUBULACAO=rota, conexoes, isometrico, chicote e molde. Em rota: arrastar o X do P2 e ver o eixo mudar no 3D antes de Atualizar rota; pôr Raio mínimo 60 e ver dois avisos em laranja; Raio do P2 em 500 tem de dar erro e travar o botão; Atualizar rota, Ctrl+Z e Ctrl+Y. Em conexoes: trocar a família, pôr na rota, tirar, Ctrl+Z. Em isometrico: zoom e gravar PDF. Em chicote: acrescentar trecho entre A e C (malha) e ver a prancha recusada com o motivo; renomear X1 e ver os fios acompanharem. Em molde: trocar de molde e gravar DXF. Concluir fecha o painel e apaga as linhas do 3D. Os passos abaixo só fotografam; os cliques dependem da posição na captura.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "tubulacao",
+      "esperar": 6
+    }
+  ]
+}
