@@ -180,6 +180,9 @@ pub mod st_acesso;
 pub mod st_dstv;
 pub mod st_tocha;
 pub mod rota_tubo;
+pub mod conexoes;
+mod folha_rotulos;
+pub mod isometrico;
 pub mod st_molde;
 pub use st_solda::{weld_beads, CaminhoCordao, CordaoCalculado, TrechoCordao};
 
