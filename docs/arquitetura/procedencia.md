@@ -495,3 +495,11 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 ## Máquinas e ferramentas (B171, ADR 0143), 26/12/2026
 - Nenhuma página externa aberta. As medidas de fábrica (dobradeira, punção, matriz, tocha, soquete e chave) são
   **sugestões sem fonte**, em números redondos, sem marca. A tela diz isso em cada item.
+
+## Corpo para impressão (B164, B165, B166, B172, B120, B177, ADR 0142), 26/12/2026
+- **3MF Beam Lattice 1.2.0**, 3MF Consortium: https://github.com/3MFConsortium/spec_beamlattice. Usados o espaço de
+  nomes, `beamlattice`, `beam`, o raio, `clippingmode` e a ordem da malha de recorte. Nenhum texto copiado.
+- **Fórmulas conhecidas, sem página consultada:** aproximações trigonométricas do giroide, do Schwarz-P e do diamante;
+  marcha por tetraedros; área da gota, deduzida no teste.
+- **Sugestões sem fonte:** parede, furo, pino, vão e balanço por processo; pino 6 x 16 com 0,3 de folga; célula de 10 mm
+  a 25 % com casca de 1,6. São pontos de partida, e a tela diz isso.

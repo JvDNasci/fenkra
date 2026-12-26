@@ -320,7 +320,7 @@ fn vigas_na_peca(m: &Malha, o: &OpcoesMiolo) -> Result<Vec<[V3; 2]>, Erro> {
     Ok(v)
 }
 
-/// Troca o macico por casca e miolo. `m` deve estar fechada.
+/// Troca o maciço por casca e miolo. `m` deve estar fechada.
 pub fn preencher(m: &Malha, o: &OpcoesMiolo, andamento: &Andamento) -> Result<Miolo, Erro> {
     let pedir = |t: &str| Erro::Operacao(t.into());
     if !(0.02..=0.95).contains(&o.fracao) {

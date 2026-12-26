@@ -1,0 +1,40 @@
+{
+  "descricao": "B164 a B177: abrir com FENKRA_DEMO_EXEMPLO=2 e FENKRA_DEMO_IMPRESSAO=analise. Clica em Parede fina (a vista vai ao lugar e só ele fica pintado), clica de novo (volta tudo), abre Dividir em partes, Corte em X, desfaz e fecha; na última foto a peça do projeto volta sem mapa nem mesa. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 330,
+      "nome": "parede_fina",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 330,
+      "nome": "parede_solta",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 600,
+      "nome": "dividir",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1420,
+      "y": 640,
+      "nome": "corte_x",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 900,
+      "nome": "fechar",
+      "esperar": 1
+    }
+  ]
+}
