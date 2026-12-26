@@ -4319,9 +4319,6 @@ pub fn fasteners_handles(app: &mut App, ui: &mut egui::Ui, rect: egui::Rect, cam
             let v = ui.visuals();
             crate::alca_cota::desenhar(&p, h, c, *atual, serie, crate::theme::accent(v), v.window_fill().gamma_multiply(0.85), format!("L {}", fmt(*atual)));
         }
-        if resp.hovered() || resp.dragged() {
-            p.text(c + egui::vec2(12., -12.), egui::Align2::LEFT_BOTTOM, format!("L {}", fmt(*atual)), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), cor);
-        }
         if resp.drag_started() {
             ctx.data_mut(|d| d.insert_temp(id, *atual));
         }
