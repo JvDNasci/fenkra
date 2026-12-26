@@ -1016,22 +1016,6 @@ mod imp {
             let c = b::split_regions(&self.0, &tool.0, extend).map_err(err)?;
             (0..b::child_count(&c)).map(|i| b::nth_child(&c, i).map(Shape).map_err(err)).collect()
         }
-        /// Os sólidos da forma, um a um (compostos dentro de compostos são abertos).
-        pub fn solidos(&self) -> KResult<Vec<Shape>> {
-            let mut out = vec![];
-            let mut pilha = vec![self.clone()];
-            while let Some(s) = pilha.pop().filter(|s| s.is_solid()) {
-                let filhos = (0..b::child_count(&s.0)).map(|i| b::nth_child(&s.0, i).map(Shape).map_err(err)).collect::<KResult<Vec<_>>>()?;
-                let com_solido: Vec<Shape> = filhos.into_iter().filter(|f| f.is_solid()).collect();
-                // sólido só tem cascas dentro: sem filho que contenha sólido, ele é o próprio sólido
-                if com_solido.is_empty() {
-                    out.push(s);
-                } else {
-                    pilha.extend(com_solido.into_iter().rev());
-                }
-            }
-            Ok(out)
-        }
         pub fn nth_face(&self, i: u32) -> KResult<Shape> {
             b::nth_face(&self.0, i).map(Shape).map_err(err)
         }
@@ -1805,9 +1789,6 @@ mod imp {
             no()
         }
         pub fn regions(&self, _: &Shape, _: bool) -> KResult<Vec<Shape>> {
-            no()
-        }
-        pub fn solidos(&self) -> KResult<Vec<Shape>> {
             no()
         }
         pub fn nth_face(&self, _: u32) -> KResult<Shape> {

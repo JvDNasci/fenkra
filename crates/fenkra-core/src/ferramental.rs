@@ -146,11 +146,11 @@ pub struct Medida<'a> {
     pub valor: &'a mut f64,
 }
 
-fn mm(nome: &'static str, min: f64, max: f64, valor: &mut f64) -> Medida<'_> {
+fn mm<'a>(nome: &'static str, min: f64, max: f64, valor: &'a mut f64) -> Medida<'a> {
     Medida { nome, unidade: "mm", min, max, valor }
 }
 
-fn graus(nome: &'static str, min: f64, max: f64, valor: &mut f64) -> Medida<'_> {
+fn graus<'a>(nome: &'static str, min: f64, max: f64, valor: &'a mut f64) -> Medida<'a> {
     Medida { nome, unidade: "°", min, max, valor }
 }
 
