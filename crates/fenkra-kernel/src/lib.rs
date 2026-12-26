@@ -1299,7 +1299,8 @@ mod imp {
         }
         /// ADR 0156: esfera de raio `r` que rola entre duas faces, também quando elas não dividem aresta.
         /// `lado`: 0 automático, 1 só o que soma material, 2 só o que tira. O último valor diz o caminho:
-        /// 1 = tirou as faces do meio e arredondou, 2 = seção exata varrida.
+        /// 1 = tirou as faces do meio e arredondou, 2 = seção exata varrida, 3 = idem, em volta inteira e
+        /// aparada na borda da peça.
         pub fn filete_faces_tagged(&self, a: [f64; 3], c: [f64; 3], r: f64, lado: u8, tags: &[i32]) -> KResult<(Shape, Vec<i32>, i32)> {
             let (mut out, mut como) = (vec![], vec![]);
             let s = b::filete_faces_t(&self.0, a[0], a[1], a[2], c[0], c[1], c[2], r, lado, tags, &mut out, &mut como).map_err(err)?;
@@ -1311,6 +1312,22 @@ mod imp {
             let mut out = vec![];
             let s = b::filete_preparar_t(&self.0, minima, tags, &mut out).map_err(err)?;
             Ok((Shape(s), out))
+        }
+        /// Une só as faces divididas (mesma superfície dos dois lados de uma aresta) no caminho do filete
+        /// das arestas `mids`; o resto da peça fica como está. Erro quando não há emenda ali.
+        pub fn filete_unir_emendas_tagged(&self, mids: &[[f64; 3]], tol: f64, tags: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+            let flat: Vec<f64> = mids.iter().flatten().copied().collect();
+            let mut out = vec![];
+            let s = b::filete_unir_emendas_t(&self.0, &flat, tol, tags, &mut out).map_err(err)?;
+            Ok((Shape(s), out))
+        }
+        /// ADR 0165: confere `depois` como filete de raio `r0` a `r1` nas arestas `mids` desta peça. 0 = bom;
+        /// 1 aberto, 2 face inválida, 3 nada mudou, 4 volume fora da conta, 5 superfície sem o raio pedido,
+        /// 6 sem tangência, 7 material fora da face. `mids` vazio dispensa a conta de volume; `livre` aceita
+        /// remendo de canto em qualquer lugar.
+        pub fn filete_conferir(&self, depois: &Shape, r0: f64, r1: f64, mids: &[[f64; 3]], tol: f64, livre: bool) -> KResult<i32> {
+            let flat: Vec<f64> = mids.iter().flatten().copied().collect();
+            b::filete_conferir_t(&self.0, &depois.0, r0, r1, &flat, tol, livre).map_err(err)
         }
 
         pub fn mesh(&self, deflection: f64) -> KResult<Mesh> {
@@ -1922,6 +1939,12 @@ mod imp {
             no()
         }
         pub fn filete_preparar_tagged(&self, _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+            no()
+        }
+        pub fn filete_unir_emendas_tagged(&self, _: &[[f64; 3]], _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>)> {
+            no()
+        }
+        pub fn filete_conferir(&self, _: &Shape, _: f64, _: f64, _: &[[f64; 3]], _: f64, _: bool) -> KResult<i32> {
             no()
         }
         pub fn mesh(&self, _: f64) -> KResult<Mesh> {

@@ -148,5 +148,5 @@ fn trocar_raio(b: &Shape, pts: &[[f64; 3]], r: f64, tags: &[i32]) -> Result<(Sha
     }
     let (mid, _) = melhor.ok_or("não achei a aresta que o filete arredondava: o corpo curado não tem canto ali")?;
     let tol = cil.radius.max(r).max(0.5) * 0.5;
-    curado.edges_tagged(r, &[mid], tol, false, &ctags).map_err(k)
+    filete_camadas::sem_aviso(&curado, r, &[mid], tol, &ctags).map_err(k)
 }
