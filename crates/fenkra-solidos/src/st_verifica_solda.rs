@@ -407,7 +407,7 @@ fn na_face(o: &Peca, redondo: bool, linhas: &[Linha], c: V3) -> Option<NaFace> {
 fn tensao_do_banzo(origem: &[(Id, usize)], r: &Resultado, o: &MemberSolid, banzo: Banzo, fy: f64) -> f64 {
     let (mut n, mut m) = (0f64, 0f64);
     for (k, rb) in r.barras.iter().enumerate() {
-        if origem[k] == (o.feature, o.index) {
+        if origem.get(k) == Some(&(o.feature, o.index)) {
             for i in [0, 6] {
                 n = n.max(rb.pontas[i].abs());
                 m = m.max(rb.pontas[i + 4].hypot(rb.pontas[i + 5]));
