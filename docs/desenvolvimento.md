@@ -147,6 +147,7 @@ preferências do usuário.
 | `FENKRA_DEMO_SECOES=1` | (B130, B305) com `FENKRA_DEMO_PROJETO=1`, abre já expandidas as seções Ramos e mesclagem, Detalhes da qualidade e Regras do perfil do painel do projeto |
 | `FENKRA_DEMO_COMPARAR=1` | (B237) abre Comparar com um alvo usando como alvo a mesma peça com o primeiro parâmetro 5% maior: medidas, furos por diâmetro, mapa de distância e marcas |
 | `FENKRA_DEMO_ACESSO=1` ou `gerada` | (B136) comando Escada e guarda-corpo aberto ao lado de uma plataforma, com a prévia das linhas no 3D; `gerada` já põe a escada de dois lances (4,4 m) na peça, sem o painel |
+| `FENKRA_DEMO_TUBULACAO=<rota\|conexoes\|isometrico\|chicote\|molde>` | (B127, B128, B138, B574) peça com rota de tubo, rasgo e chicote, e o comando Tubulação e chicote aberto na aba pedida |
 | `FENKRA_DEMO_FOTO=<arquivo.png>` | grava a janela depois de 9 s e fecha o programa |
 | `FENKRA_DEMO_PROXIMO=1` | (B441) com uma peça aberta, mostra na barra de baixo os próximos comandos sugeridos, como se o último item tivesse acabado de sair do comando Sketch |
 | `FENKRA_DEMO_ARVORE=solta` | (B447) árvore solta e deslocada para a direita e para baixo: ela é cortada pela borda da coluna, sem desenhar sobre a área 3D |

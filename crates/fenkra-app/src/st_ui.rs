@@ -279,6 +279,7 @@ pub fn windows(app: &mut App, ctx: &egui::Context) {
     crate::st_cantos_ui::window(app, ctx);
     crate::st_montagem_ui::window(app, ctx);
     crate::st_acesso_ui::window(app, ctx);
+    crate::tubulacao_ui::window(app, ctx);
     crate::st_corte_tubo_ui::window(app, ctx);
     crate::st_portico_ui::window(app, ctx);
 }

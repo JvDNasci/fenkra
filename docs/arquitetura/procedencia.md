@@ -390,3 +390,14 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Tubulação, chicote, moldes e NC1 de rasgos (B127, B128, B138, B176, B574, 26/12)
+- Interseção de dois cilindros desenrolada, tangente de dobra `R·tan(θ/2)`, projeção isométrica, volume por Pappus e
+  sólido de Steinmetz: geometria de domínio público, deduzida e conferida nos testes.
+- Número de traço igual ao diâmetro externo do tubo em dezesseis avos de polegada: resumo de busca pública de
+  26/12 que cita a tabela aberta em chasebays.com/pages/an-plumbing-info-and-thread-chart; a página não foi aberta.
+  Nenhuma medida de rosca, cone ou porca foi usada.
+- Proporções de partida das conexões, ocupação de 0,7 do feixe e sobra de 25 mm: escolhas nossas, sem norma, ditas
+  na tela como sugestão ou estimativa.
+- Bloco IK do NC1: a sintaxe segue a do AK já registrada acima. O **sentido horário não foi confirmado**: as duas
+  buscas não acharam a especificação e a página de ajuda que confirma o AK recusou o acesso. O arquivo gravado avisa.
