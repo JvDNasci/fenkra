@@ -42,7 +42,7 @@ pub struct Flambagem {
 pub fn resolver_flambagem(m: &Modelo, apoios: &[Apoio], quantos: usize, ctl: &Controle) -> Result<Flambagem, ErroSim> {
     let mut modos = vec![];
     let mut contas = 0;
-    let estatico = Interno.com_passo(m, apoios, ctl, &mut |s| {
+    let estatico = Interno.com_passo(m, apoios, None, ctl, &mut |s| {
         let nos = s.mt.pos_livres.len();
         if nos > MAX_NOS_FLAMBAGEM {
             return Err(ErroSim::MalhaGrande { nos, maximo: MAX_NOS_FLAMBAGEM });

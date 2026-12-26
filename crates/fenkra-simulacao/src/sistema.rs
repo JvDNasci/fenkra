@@ -126,6 +126,7 @@ fn inversa3(m: &[f64; 9]) -> [f64; 9] {
     [c[0], m[2] * m[7] - m[1] * m[8], m[1] * m[5] - m[2] * m[4], c[1], m[0] * m[8] - m[2] * m[6], m[2] * m[3] - m[0] * m[5], c[2], m[1] * m[6] - m[0] * m[7], m[0] * m[4] - m[1] * m[3]].map(|v| v / d)
 }
 
+/// Precondicionador pronto: quem resolve várias vezes com a mesma matriz (modos, flambagem) monta uma vez só.
 pub(crate) struct Precond {
     diag: Vec<[f64; 9]>,
     grupo: Vec<u32>,
@@ -265,6 +266,10 @@ pub struct Solucao {
 
 /// Resolve `A x = b` até o resíduo relativo `tol`.
 pub fn resolver(a: &Matriz, b: &[V3], pos: &[V3], tol: f64, c: &Controle) -> Result<Solucao, ErroSim> {
+    // sem carga não há o que resolver: nem monta o precondicionador
+    if escalar(b, b) == 0. {
+        return Ok(Solucao { x: vec![[0.; 3]; b.len()], passos: 0, residuo: 0. });
+    }
     resolver_com(a, b, &Precond::novo(a, pos), tol, c)
 }
 

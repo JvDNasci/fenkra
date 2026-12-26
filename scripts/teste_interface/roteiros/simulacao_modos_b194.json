@@ -1,0 +1,8 @@
+{
+  "descricao": "B194: rode com FENKRA_DEMO_SIMULACAO=modos, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: seis frequências em ordem crescente, a peça balança no 3D e o clique na frequência ligada volta à peça parada.",
+  "passos": [
+    {"acao": "rolar", "x": 1230, "y": 600, "ticks": -20, "nome": "secao_vibracao"},
+    {"acao": "clicar", "x": 1230, "y": 520, "nome": "segundo_modo"},
+    {"acao": "clicar", "x": 1230, "y": 520, "nome": "modo_desligado"}
+  ]
+}

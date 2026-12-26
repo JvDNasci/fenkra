@@ -125,6 +125,12 @@ pub struct Estudo {
     /// parte do volume que fica na otimização topológica (B133); `None` = a sugerida pela tela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub volume_alvo: Option<f64>,
+    /// quantos modos de vibração calcular (B194); `None` = o sugerido pela tela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modos: Option<u8>,
+    /// calor em regime parado (B194)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termico: Option<crate::estudo_fisica::EstudoTermico>,
 }
 
 /// Por onde o fluido passa (B603).
@@ -157,6 +163,9 @@ pub struct EstudoEscoamento {
     /// `Valor` não é usado aqui: a grade tem três níveis
     #[serde(default)]
     pub grade: TamanhoElemento,
+    /// limites que o resultado precisa respeitar (B196)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub metas: Vec<crate::estudo_fisica::MetaEscoamento>,
 }
 
 #[cfg(test)]
@@ -219,6 +228,7 @@ mod tests {
             caminho: CaminhoFluido::Dentro,
             aberturas: vec![[0., 1., 2.], [9., 1., 2.]],
             grade: TamanhoElemento::Fino,
+            metas: vec![crate::estudo_fisica::MetaEscoamento { grandeza: crate::estudo_fisica::GrandezaMeta::Queda, limite: 500., maximo: true }],
         });
         let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         assert_eq!(volta.escoamento, d.escoamento);

@@ -71,7 +71,7 @@ pub fn otimizar(m: &Modelo, apoios: &[Apoio], pedido: &Pedido, ctl: &Controle) -
         return Err(ErroSim::Incompleto("volume final entre 5 % e 95 %".into()));
     }
     let mut saida: Option<Topologia> = None;
-    let inteira = Interno.com_passo(m, apoios, ctl, &mut |s| {
+    let inteira = Interno.com_passo(m, apoios, None, ctl, &mut |s| {
         let (sol, t) = rodar(s, apoios, pedido)?;
         saida = Some(t);
         Ok(sol)

@@ -11,12 +11,16 @@
 //! Unidades de entrada e saída: mm, m/s, Pa, N.
 
 mod calculo;
+pub mod dominio;
 pub mod fluidos;
 pub mod geometria;
 mod linhas;
+pub mod metas;
 pub mod nucleo;
+pub mod openfoam;
 
 pub use calculo::{estabilizar, Dominio, Fim, Grade, Parar, Pedido, Resultado, Ressalva, CELULAS_MAX, CELULAS_NA_BOCA, CELULAS_NA_FRENTE, RE_MAX_DENTRO, RE_MAX_FORA, RE_MIN_FORA};
+pub use dominio::{arestas_livres, dominio_fluido, DominioFluido, ErroDominio, Papel, Regiao};
 pub use fluidos::{Fluido, FLUIDOS};
 pub use geometria::{Abertura, Superficie, V3};
 pub use linhas::Linha;

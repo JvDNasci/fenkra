@@ -23,6 +23,12 @@ pub enum Caso {
     EulerBalanco,
     EulerApoiada,
     TiraQueDescola,
+    /// B194
+    BalancoFrequencia,
+    BiapoiadaFrequencia,
+    BarraCalor,
+    ParedeConveccao,
+    BarraTermica,
 }
 
 /// O que um caso deu.
@@ -37,7 +43,22 @@ pub struct Medido {
 }
 
 impl Caso {
-    pub const TODOS: [Caso; 9] = [Caso::BarraPuxada, Caso::BalancoFlecha, Caso::BalancoTensao, Caso::BiapoiadaFlecha, Caso::BiapoiadaTensao, Caso::PlacaComFuro, Caso::EulerBalanco, Caso::EulerApoiada, Caso::TiraQueDescola];
+    pub const TODOS: [Caso; 14] = [
+        Caso::BarraPuxada,
+        Caso::BalancoFlecha,
+        Caso::BalancoTensao,
+        Caso::BiapoiadaFlecha,
+        Caso::BiapoiadaTensao,
+        Caso::PlacaComFuro,
+        Caso::EulerBalanco,
+        Caso::EulerApoiada,
+        Caso::TiraQueDescola,
+        Caso::BalancoFrequencia,
+        Caso::BiapoiadaFrequencia,
+        Caso::BarraCalor,
+        Caso::ParedeConveccao,
+        Caso::BarraTermica,
+    ];
 
     pub fn nome(self) -> &'static str {
         match self {
@@ -50,6 +71,11 @@ impl Caso {
             Caso::EulerBalanco => "Coluna em balanço: carga de flambagem",
             Caso::EulerApoiada => "Coluna engastada e apoiada: carga de flambagem",
             Caso::TiraQueDescola => "Tira que descola da base: flecha",
+            Caso::BalancoFrequencia => "Viga em balanço: frequência",
+            Caso::BiapoiadaFrequencia => "Viga biapoiada: frequência",
+            Caso::BarraCalor => "Barra: calor que passa",
+            Caso::ParedeConveccao => "Parede com ar: temperatura",
+            Caso::BarraTermica => "Barra presa e aquecida: tensão",
         }
     }
 
@@ -65,6 +91,11 @@ impl Caso {
             Caso::EulerBalanco => "Coluna de 200 mm, seção 10 × 20 mm, livre na ponta: π²EI/4L², menos o cortante.",
             Caso::EulerApoiada => "Coluna de 400 mm, seção 10 × 20 mm, ponta que gira sem sair do lugar: 20,19 EI/L², menos o cortante.",
             Caso::TiraQueDescola => "Tira de 200 × 10 × 5 mm apertada contra a base com 0,5 N/mm e erguida na ponta com 30 N: solta 2P/q = 120 mm e sobe qs⁴/24EI.",
+            Caso::BalancoFrequencia => "Viga de 200 mm, seção 10 × 20 mm, presa numa ponta: 1,8751²/2π · √(EI/ρAL⁴), no lado fino.",
+            Caso::BiapoiadaFrequencia => "Vão de 400 mm, seção 10 × 20 mm: π/2 · √(EI/ρAL⁴), no lado fino.",
+            Caso::BarraCalor => "Barra de 100 × 10 × 10 mm, 50 W/(m·K), de 100 °C a 20 °C: kAΔT/L.",
+            Caso::ParedeConveccao => "Parede de 20 mm, 15 W/(m·K), 100 °C de um lado e ar a 20 °C com 25 W/(m²·K) do outro: resistências em série.",
+            Caso::BarraTermica => "Barra presa nas duas pontas e aquecida 100 °C, com 12 µm/(m·K): EαΔT.",
         }
     }
 
@@ -72,7 +103,10 @@ impl Caso {
         match self {
             Caso::BarraPuxada | Caso::BalancoFlecha | Caso::BiapoiadaFlecha | Caso::TiraQueDescola => "mm",
             Caso::EulerBalanco | Caso::EulerApoiada => "N",
-            _ => "MPa",
+            Caso::BalancoFrequencia | Caso::BiapoiadaFrequencia => "Hz",
+            Caso::BarraCalor => "W",
+            Caso::ParedeConveccao => "°C",
+            Caso::BalancoTensao | Caso::BiapoiadaTensao | Caso::PlacaComFuro | Caso::BarraTermica => "MPa",
         }
     }
 
@@ -80,6 +114,8 @@ impl Caso {
         // I = 10·20³/12 = 6666,67 mm⁴; κGA = 5/6 · 76923,08 · 200 = 1,28205e7 N
         const I: f64 = 10. * 8000. / 12.;
         const FRACO: f64 = 20. * 1000. / 12.;
+        const ONDA: f64 = 5_047_544.7;
+        const GIRO: f64 = 2.886_751_345_9;
         const KGA: f64 = 5. / 6. * (200_000. / 2.6) * 200.;
         match self {
             // 1e4·100/(100·2e5) = 0,05
@@ -102,13 +138,25 @@ impl Caso {
             // Ps³/3EI − qs⁴/8EI = qs⁴/24EI = 0,5·120⁴/(24·2e5·104,167) = 0,20736. O cortante se anula:
             // Ps − qs²/2 = 0
             Caso::TiraQueDescola => 0.5 * 120f64.powi(4) / (24. * 2e5 * (10. * 125. / 12.)),
+            // √(E/ρ) = √(2e5/7,85e-9) = 5,04755e6 mm/s; raio de giração 10/√12 = 2,88675 mm
+            // 1,875104²/2π · 5,04755e6 · 2,88675/200² = 203,85
+            Caso::BalancoFrequencia => 1.875_104f64.powi(2) / std::f64::consts::TAU * ONDA * GIRO / 40_000.,
+            // π/2 · 5,04755e6 · 2,88675/400² = 143,05
+            Caso::BiapoiadaFrequencia => std::f64::consts::FRAC_PI_2 * ONDA * GIRO / 160_000.,
+            // 50 · 1e-4 · 80/0,1 = 4
+            Caso::BarraCalor => 50. * 1e-4 * 80. / 0.1,
+            // q = 80/(0,02/15 + 1/25) = 1935,48 W/m²; 20 + 1935,48/25 = 97,419
+            Caso::ParedeConveccao => 20. + 80. / (0.02 / 15. + 1. / 25.) / 25.,
+            // 2e5 · 1,2e-5 · 100 = 240
+            Caso::BarraTermica => 2e5 * 1.2e-5 * 100.,
         }
     }
 
     /// Erro aceito, em fração.
     pub fn limite(self) -> f64 {
         match self {
-            Caso::BarraPuxada | Caso::BalancoFlecha | Caso::BiapoiadaFlecha => 0.01,
+            Caso::BarraPuxada | Caso::BalancoFlecha | Caso::BiapoiadaFlecha | Caso::BalancoFrequencia | Caso::BiapoiadaFrequencia => 0.01,
+            Caso::BarraCalor | Caso::ParedeConveccao | Caso::BarraTermica => 0.005,
             Caso::BalancoTensao | Caso::BiapoiadaTensao => 0.02,
             Caso::EulerBalanco | Caso::EulerApoiada => 0.03,
             Caso::PlacaComFuro | Caso::TiraQueDescola => 0.05,
@@ -158,6 +206,10 @@ impl Caso {
                 let v = media(&r, |p| p[0] > 199.99, |i| r.desloc[i][2] as f64);
                 (r, v)
             }
+            Caso::BalancoFrequencia | Caso::BiapoiadaFrequencia | Caso::BarraCalor | Caso::ParedeConveccao | Caso::BarraTermica => {
+                let (v, segundos) = crate::validacao_fisica::rodar(self, ctl)?;
+                (Resultado { segundos, ..Default::default() }, v)
+            }
         };
         let erro = calculado / self.referencia() - 1.;
         Ok(Medido { calculado, erro, aceito: erro.abs() <= self.limite(), segundos: r.segundos })
@@ -170,7 +222,7 @@ fn com_cortante(p: f64, kga: f64) -> f64 {
 }
 
 /// Média de um valor nos pontos escolhidos; NaN se não há nenhum, e aí o caso não é aceito.
-fn media(r: &Resultado, onde: impl Fn(&[f32; 3]) -> bool, valor: impl Fn(usize) -> f64) -> f64 {
+pub(crate) fn media(r: &Resultado, onde: impl Fn(&[f32; 3]) -> bool, valor: impl Fn(usize) -> f64) -> f64 {
     let v: Vec<f64> = (0..r.pos.len()).filter(|i| onde(&r.pos[*i])).map(valor).collect();
     v.iter().sum::<f64>() / v.len() as f64
 }

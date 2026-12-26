@@ -30,7 +30,7 @@ struct Ponto {
 
 pub fn resolver_contato(m: &Modelo, apoios: &[Apoio], encostos: &[u32], ctl: &Controle) -> Result<Contato, ErroSim> {
     let (mut forca, mut encostada, mut rodadas) = ([0.; 3], 0., 0);
-    let resultado = Interno.com_passo(m, apoios, ctl, &mut |s| {
+    let resultado = Interno.com_passo(m, apoios, None, ctl, &mut |s| {
         let mut por_el: HashMap<u32, Vec<Ponto>> = HashMap::new();
         for p in &s.g.pecas {
             let face = s.malha.face[p.tri as usize];

@@ -24,6 +24,7 @@ pub mod edicao_direta;
 pub mod chapa_materiais;
 pub mod estilo_chapa;
 pub mod estudo;
+pub mod estudo_fisica;
 pub mod expr;
 pub mod formato;
 pub mod ligacao;

@@ -91,7 +91,7 @@ pub(crate) fn pagina(r: &Relatorio) -> String {
         *s += "</table>";
     };
     let _ = write!(s, "<p>{} · {} {:016x}</p>", html(&r.estudo), t("identidade do modelo"), r.identidade);
-    let _ = write!(s, "<p class=\"aviso\"><b>{}</b> {}</p>", t("Estimativa para orientar o projeto. Não substitui a análise e a responsabilidade de um engenheiro."), t("Vale para uma peça só, com deformação pequena e carga parada. O fator de segurança não vê fadiga nem flambagem: confira em Análises extras. Não há impacto, contato entre peças, solda nem temperatura."));
+    let _ = write!(s, "<p class=\"aviso\"><b>{}</b> {}</p>", t("Estimativa para orientar o projeto. Não substitui a análise e a responsabilidade de um engenheiro."), t("Vale para uma peça só, com deformação pequena e carga parada. O fator de segurança não conta vibração, calor, flambagem nem fadiga: confira cada um na seção dele. Não há impacto, contato entre peças nem solda."));
     let _ = write!(s, "<h2>{} {}</h2><p>{}</p>", t("Fator de segurança"), html(&r.fator), html(&r.veredito));
     for a in &r.avisos {
         let _ = write!(s, "<p class=\"aviso\">{}</p>", html(a));

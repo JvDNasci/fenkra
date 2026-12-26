@@ -20,6 +20,18 @@ pub mod externo;
 pub mod flambagem;
 pub mod topologia;
 
+// filhos deste módulo: usam a grade ligada e a montagem daqui sem abri-las para fora do crate
+#[path = "comum.rs"]
+mod comum;
+#[path = "modal.rs"]
+pub mod modal;
+#[path = "termica.rs"]
+pub mod termica;
+
+/// Forças por elemento que vêm de outra física (a dilatação), calculadas na grade desta conta. Têm de se
+/// equilibrar sozinhas: não entram na soma das cargas.
+type ForcaExtra<'a> = &'a mut dyn FnMut(&Grade, &Montado, &MalhaFechada) -> Result<HashMap<u32, [V3; 20]>, ErroSim>;
+
 /// Nós que o motor aceita: cerca de 5 KB por nó na matriz.
 pub const MAX_NOS: usize = 160_000;
 /// Fração de material a partir da qual a célula se sustenta sozinha.
@@ -359,16 +371,22 @@ fn calado(c: &Controle) -> Controle {
 impl Interno {
     /// Como [`Resolvedor::resolver`], com apoios que seguram só algumas direções além das faces fixas.
     pub fn com_apoios(&self, m: &Modelo, apoios: &[Apoio], ctl: &Controle) -> Result<Resultado, ErroSim> {
-        self.com_passo(m, apoios, ctl, &mut |s| resolver(s.a, s.b, &s.mt.pos_livres, 1e-9, s.ctl))
+        self.com_extra(m, apoios, None, ctl)
     }
 
-    /// Monta o sistema, chama `passo` para resolver e lê a solução que ele devolve.
-    fn com_passo(&self, m: &Modelo, apoios: &[Apoio], ctl: &Controle, passo: &mut dyn FnMut(&mut Sistema) -> Result<Solucao, ErroSim>) -> Result<Resultado, ErroSim> {
+    /// Como [`Interno::com_apoios`], com forças de outra física somadas às cargas.
+    fn com_extra(&self, m: &Modelo, apoios: &[Apoio], extra: Option<ForcaExtra<'_>>, ctl: &Controle) -> Result<Resultado, ErroSim> {
+        self.com_passo(m, apoios, extra, ctl, &mut |s| resolver(s.a, s.b, &s.mt.pos_livres, 1e-9, s.ctl))
+    }
+
+    /// O caminho de toda conta estática: monta o sistema com as cargas e a força `extra`, chama `passo` para
+    /// resolver e lê a solução que ele devolve.
+    fn com_passo(&self, m: &Modelo, apoios: &[Apoio], extra: Option<ForcaExtra<'_>>, ctl: &Controle, passo: &mut dyn FnMut(&mut Sistema) -> Result<Solucao, ErroSim>) -> Result<Resultado, ErroSim> {
         let inicio = Instant::now();
         let (Some(e), Some(_)) = (m.material.e.filter(|e| *e > 0.), Some(m.tamanho).filter(|t| *t > 0.)) else {
             return Err(ErroSim::Incompleto("material ou tamanho do elemento".into()));
         };
-        if m.fixas.is_empty() && apoios.is_empty() || m.cargas.is_empty() {
+        if m.fixas.is_empty() && apoios.is_empty() || m.cargas.is_empty() && extra.is_none() {
             return Err(ErroSim::Incompleto("fixação ou carga".into()));
         }
         let mut malha = m.malha.clone();
@@ -472,7 +490,18 @@ impl Interno {
                 }
             }
         }
-        if mola.is_empty() || soma_abs == 0. {
+        let tem_extra = extra.is_some();
+        if let Some(f) = extra {
+            for (el, v) in f(&g, &mt, &malha)? {
+                let soma = fe.entry(el).or_insert([[0.; 3]; 20]);
+                for (s, x) in soma.iter_mut().zip(v) {
+                    *s = [0, 1, 2].map(|k| s[k] + x[k]);
+                    soma_abs += norma(x);
+                }
+            }
+        }
+        // peça na temperatura de referência: força nenhuma é a resposta certa
+        if mola.is_empty() || soma_abs == 0. && !tem_extra {
             return Err(ErroSim::Incompleto("fixação ou carga com área".into()));
         }
         if !partes_presas(&mt, &mola.keys().copied().collect()) {
@@ -567,7 +596,7 @@ impl Interno {
         let mut r = Resultado {
             carga_total: g.rot.volta(carga),
             reacao_total: g.rot.volta(reacao),
-            desequilibrio: (falta(carga, reacao) / soma_abs).max(falta(momento, mom_r) / (soma_abs * tam)),
+            desequilibrio: (falta(carga, reacao) / soma_abs.max(1e-300)).max(falta(momento, mom_r) / (soma_abs.max(1e-300) * tam)),
             lado_max,
             lado_min,
             elementos: ne,

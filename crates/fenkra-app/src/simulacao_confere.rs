@@ -62,7 +62,7 @@ impl Conferencia {
         self.recolher();
         let abrir = std::mem::take(&mut self.abrir).then_some(true);
         egui::CollapsingHeader::new(tr("Quanto este cálculo erra?")).id_salt("sim_confere").open(abrir).show(ui, |ui| {
-            fraco(ui, tr("Nove casos com resposta conhecida, resolvidos agora pelo mesmo cálculo da sua peça. O erro é a diferença para a conta à mão."));
+            fraco(ui, tr("Casos com resposta conhecida, resolvidos agora pelo mesmo cálculo da sua peça. O erro é a diferença para a conta à mão."));
             egui::Grid::new("sim_confere_t").num_columns(4).spacing([8., 2.]).striped(true).show(ui, |ui| {
                 for t in ["Caso", "Conta à mão", "Calculado", "Erro"] {
                     fraco(ui, tr(t));
@@ -96,7 +96,7 @@ impl Conferencia {
             if self.linhas.iter().flatten().any(|l| matches!(l, Ok(m) if !m.aceito) || matches!(l, Err(e) if *e != ErroSim::Cancelado)) {
                 ui.label(RichText::new(tr("Um caso saiu do limite: não confie nos resultados deste computador e avise o projeto.")).small().color(crate::theme::st_err()));
             }
-            fraco(ui, tr("Limite aceito: 1 % no deslocamento, 2 % na tensão de viga e 5 % no pico do furo, com elemento de até metade do raio; 3 % na flambagem e 5 % na tira que descola. Na sua peça o erro pode ser maior: diminua o elemento e veja se a resposta muda."));
+            fraco(ui, tr("Limite aceito: 1 % no deslocamento e na frequência, 2 % na tensão de viga, 3 % na flambagem e 0,5 % no calor; 5 % na tira que descola e no pico do furo, com elemento de até metade do raio. Na sua peça o erro pode ser maior: diminua o elemento e veja se a resposta muda."));
             ui.horizontal(|ui| match &self.rodando {
                 Some((ctl, _)) => {
                     ui.spinner();
@@ -105,7 +105,7 @@ impl Conferencia {
                     }
                 }
                 None => {
-                    if ui.button(tr("Conferir agora")).on_hover_text(tr("Resolve os nove casos. Você pode continuar trabalhando.")).clicked() {
+                    if ui.button(tr("Conferir agora")).on_hover_text(tr("Resolve todos os casos. Você pode continuar trabalhando.")).clicked() {
                         let ctx = ui.ctx().clone();
                         self.iniciar(&ctx);
                     }
