@@ -2111,7 +2111,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // a solução escolhida pelo número ganha âncora no primeiro cálculo
                 let anchor = notes.get(&r.id).and_then(|x| x.anchor);
                 match (&mut r.kind, anchor) {
-                    (RefKind::CurveIntersect { near, .. }, Some(p)) if near.is_none() => *near = Some(p),
+                    (RefKind::CurveIntersect { near, .. } | RefKind::CurveCombine { near, .. }, Some(p)) if near.is_none() => *near = Some(p),
                     (RefKind::CurveBoundary { near, prop, .. }, Some(p)) if near.is_none() => {
                         *near = Some(p);
                         *prop = Propagation::Ponto;

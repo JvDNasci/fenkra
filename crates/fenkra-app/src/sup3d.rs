@@ -557,7 +557,7 @@ pub fn escolher_solucao(doc: &mut Document, id: Id, k: usize, p: [f64; 3]) {
     match &mut rf.kind {
         RefKind::PointTangent { which, .. } | RefKind::PointCurvePlane { which, .. } => *which = k,
         RefKind::SurfSweepX { solution, .. } => *solution = k,
-        RefKind::CurveIntersect { which, near, .. } => {
+        RefKind::CurveIntersect { which, near, .. } | RefKind::CurveCombine { which, near, .. } => {
             *which = k;
             *near = Some(p);
         }
@@ -985,6 +985,12 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<crate::previa::DemoPrevia>
             let cil = doc.add_geometry(RefKind::SurfCylinder { point: PointRef::Fixed([0., 0., -30.]), dir: AxisRef::Origin(OriginAxis::Z), radius: t("30"), end: t("60"), start: t("0") });
             let p = doc.add_offset_plane(PlaneRef::Origin(OriginPlane::YZ), "10");
             Ref(RefKind::CurveIntersect { a: SurfRef::Ref(cil), b: SurfRef::Plane(PlaneRef::Datum(p)), which: 0, near: None })
+        }
+        // vista de cima: círculo; vista de lado: reta inclinada
+        "sup_curva_combinada" => {
+            let a = doc.add_geometry(RefKind::Circle { center: PointRef::Fixed([0.; 3]), plane: PlaneRef::Origin(OriginPlane::XY), radius: t("30"), start: t("0"), end: t("360") });
+            let b = doc.add_geometry(RefKind::Circle3 { a: PointRef::Fixed([-40., 0., 20.]), b: PointRef::Fixed([0., 0., 40.]), c: PointRef::Fixed([40., 0., 20.]), full: false });
+            Ref(RefKind::CurveCombine { a: CurveRef::Ref(a), b: CurveRef::Ref(b), which: 0, near: None })
         }
         "sup_varredura" => {
             let g1 = reta(doc, [0., 0., 0.], [0., 0., 80.]);

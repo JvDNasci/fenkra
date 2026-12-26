@@ -652,6 +652,7 @@ fn declaradas_ref(k: &RefKind) -> Vec<Entrada> {
                 }
                 v
             }
+            RefKind::CurveCombine { a, b, .. } => vec![curva1("g_a", "Curva 1", a), curva1("g_b", "Curva 2", b)],
             RefKind::CurveParallel { curve, support, .. } => vec![curva1("g_c", "Curva", curve), sup("g_apoio", "Apoio", support)],
             RefKind::SurfExtrude { curve, dir, mais, .. } => vec![perfil("g_pf", "Perfil", curve, mais), Entrada::nova("g_d", "Direção", T::Eixo, Cardinalidade::Um, n_eixo(dir))],
             RefKind::SurfRevolve { curve, axis, mais, .. } => vec![perfil("g_pf", "Perfil", curve, mais), Entrada::nova("g_ax", "Eixo", T::Eixo, Cardinalidade::Um, n_eixo(axis))],
@@ -937,6 +938,7 @@ mod tests {
             RefKind::SurfHeal { surface: s(), tol: "0.1".into(), suavizar: false },
             RefKind::SurfLoft { sections: vec![], guide: Some(c()), ruled: false, closed: false, opts: Default::default() },
             RefKind::CurveProjectSurf { curve: c(), surface: s(), dir: None },
+            RefKind::CurveCombine { a: c(), b: c(), which: 0, near: None },
             RefKind::CurveCopy { curve: c(), mais: vec![] },
         ]
     }

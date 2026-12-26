@@ -284,6 +284,7 @@ mod textos_conjunto;
 mod textos_fileira;
 mod textos_l3_modelagem;
 mod termino_giro_ui;
+mod pontos_csv;
 mod textos_l2_montagem;
 mod asm_demo_pecas;
 mod st_montagem_ui;

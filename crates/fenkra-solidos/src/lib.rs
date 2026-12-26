@@ -102,6 +102,7 @@ pub mod chapa;
 pub mod massa;
 pub mod termino;
 mod termino_giro;
+mod curva_combinada;
 mod edicao_direta;
 pub mod reconhece;
 pub mod esquema_pmi;
@@ -3187,6 +3188,7 @@ impl Ctx<'_> {
                 let closed = c.len() > 2 && dist(c[0], c[c.len() - 1]) < 1e-4;
                 Geo::Curve(Curve3::poly(c, closed)?)
             }
+            CurveCombine { a, b, which, near } => Geo::Curve(self.curva_combinada(id, a, b, *which, *near, d)?),
             CurveProjectSurf { curve, surface, dir } => {
                 let c = self.curve(curve, d)?;
                 let along = match dir {

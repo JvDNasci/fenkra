@@ -1087,6 +1087,16 @@ pub enum RefKind {
         #[serde(default)]
         near: Option<[f64; 3]>,
     },
+    /// Curva 3D que, vista de frente para cada esboço, repete a curva dele: o encontro das duas curvas
+    /// extrudadas, cada uma na normal do próprio plano.
+    CurveCombine {
+        a: CurveRef,
+        b: CurveRef,
+        which: usize,
+        /// âncora espacial, como na interseção
+        #[serde(default)]
+        near: Option<[f64; 3]>,
+    },
     /// Curva projetada (na normal) sobre uma superfície.
     CurveProjectSurf {
         curve: CurveRef,
@@ -1339,7 +1349,7 @@ impl RefKind {
                 curve.walk(ids);
                 plane.walk(ids)
             }
-            PointCurveCurve { a, b } => {
+            PointCurveCurve { a, b } | CurveCombine { a, b, .. } => {
                 a.walk(ids);
                 b.walk(ids)
             }

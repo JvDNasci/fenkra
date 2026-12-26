@@ -19,7 +19,7 @@ mover e girar: xf_mover, xf_girar, sk_mover, sk_copiar, edit_mover_face
 operações entre corpos: bool_unir, bool_subtrair, bool_intersecao, malha_booleana, hib_costurar, op_juntar
 aparar: op_aparar, op_desaparar, hib_dividir, sk_aparar, sk_estender, op_extrapolar
 extrair e projetar: extrair, op_multi_extrair, curva_extraida, sup_extraida, sk_projetar, op_contorno
-interseções: curva_intersecao, ponto_intersecao, sk_intersecao
+interseções: curva_intersecao, curva_combinada, ponto_intersecao, sk_intersecao
 preencher e unir superfícies: sup_preenchida, sup_concordancia, sup_conectar, sup_regrada, conexao
 cotas: pmi_linear, sk_cota, des_cota_inteligente
 notas e símbolos: pmi_nota, des_nota, pmi_baloes, des_balao, des_baloes_auto

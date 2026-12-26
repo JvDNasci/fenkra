@@ -18,4 +18,17 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Termina numa superfície ou face", "Ends at a surface or face"),
     ("Até o vértice", "Up to vertex"),
     ("Para no meio plano que passa pelo eixo e pelo ponto", "Stops at the half plane through the axis and the point"),
+    // curva combinada e pontos por arquivo
+    ("Combinada", "Combined"),
+    ("Curva combinada de dois esboços", "Curve combined from two sketches"),
+    ("A curva 3D que tem a forma de um esboço vista de um lado e a do outro vista do outro: muda junto com eles.", "The 3D curve with the shape of one sketch seen from one side and of the other seen from the other: it changes with them."),
+    ("Uma curva de cada esboço, em planos diferentes.", "One curve from each sketch, on different planes."),
+    ("Pontos de arquivo…", "Points from file…"),
+    ("Troca os pontos da curva pelos de um arquivo de texto ou CSV com colunas x, y e z. Aceita vírgula ou ponto decimal.", "Replaces the curve points with those of a text or CSV file with x, y and z columns. Accepts a decimal comma or point."),
+    ("Tabela de pontos", "Point table"),
+    ("pontos carregados", "points loaded"),
+    ("não consegui ler o arquivo", "could not read the file"),
+    ("a linha não tem números em x, y e z", "the line has no numbers in x, y and z"),
+    ("o arquivo precisa de pelo menos 2 pontos diferentes", "the file needs at least 2 different points"),
+    ("o arquivo tem pontos demais (use até 500)", "the file has too many points (use up to 500)"),
 ];

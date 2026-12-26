@@ -5,6 +5,7 @@
 mod common;
 
 use common::*;
+use fenkra_core::sketch::Curve;
 use fenkra_core::*;
 use fenkra_solidos::{recompute, RecomputeResult, Status};
 
@@ -138,6 +139,57 @@ fn ranhura_ate_o_plano_corta_um_quarto() {
         x => panic!("{x:?}"),
     }
     assert!(erro(&recompute(&d), g).contains("simétrico"));
+}
+
+// ------------------------------------------------------------------ curva combinada
+
+fn so_curva(d: &Document, sk: Id) -> CurveRef {
+    match &d.feature(sk).unwrap().kind {
+        FeatureKind::Sketch(s) => CurveRef::SketchCurve { sketch: sk, curve: s.data.curves[0].id },
+        x => panic!("{x:?}"),
+    }
+}
+
+fn sk_reta(d: &mut Document, plane: PlaneRef, a: [f64; 2], b: [f64; 2]) -> Id {
+    let mut data = SketchData::default();
+    let mut al = || d.alloc();
+    let (p, q) = (data.add_point(&mut al, a[0], a[1]), data.add_point(&mut al, b[0], b[1]));
+    data.add_curve(&mut al, Curve::Line { a: p, b: q }, false);
+    d.add_feature(FeatureKind::Sketch(Sketch { plane, data }))
+}
+
+#[test]
+fn curva_combinada_tem_as_duas_vistas() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("curva combinada");
+    // de cima, círculo de raio 30; de frente, a reta z = x/2: a curva é a elipse do cilindro cortado pelo plano
+    let c = sk_circulos(&mut d, XY, &[([0., 0.], 30.)]);
+    let l = sk_reta(&mut d, PlaneRef::Origin(OriginPlane::XZ), [-40., -20.], [40., 20.]);
+    let (a, b) = (so_curva(&d, c), so_curva(&d, l));
+    let id = d.add_geometry(RefKind::CurveCombine { a: a.clone(), b, which: 0, near: None });
+    let r = recompute(&d);
+    ok(&d, &r, id);
+    let pts = &r.curves.iter().find(|x| x.id == id).unwrap().pts;
+    for p in pts {
+        assert!((p[0].hypot(p[1]) - 30.).abs() < 1e-3 && (p[2] - p[0] / 2.).abs() < 1e-3, "{p:?}");
+    }
+    // vai de x = -30 a 30, então z de -15 a 15
+    let z = pts.iter().map(|p| p[2]).fold(f64::MIN, f64::max);
+    assert!((z - 15.).abs() < 0.05, "{z}");
+    assert_eq!(Document::from_json(&d.to_json()).expect("reabre"), d);
+    // a mesma vista duas vezes não define curva
+    let par = sk_circulos(&mut d, XY, &[([5., 0.], 30.)]);
+    let b = so_curva(&d, par);
+    let ruim = d.add_geometry(RefKind::CurveCombine { a: a.clone(), b, which: 0, near: None });
+    // e curvas que não cobrem o mesmo trecho não se encontram
+    let longe = sk_reta(&mut d, PlaneRef::Origin(OriginPlane::XZ), [50., 0.], [90., 10.]);
+    let b = so_curva(&d, longe);
+    let fora = d.add_geometry(RefKind::CurveCombine { a, b, which: 0, near: None });
+    let r = recompute(&d);
+    assert!(erro(&r, ruim).contains("planos paralelos"));
+    assert!(erro(&r, fora).contains("não se encontram"), "{}", erro(&r, fora));
 }
 
 // ------------------------------------------------------------------ padrão ao longo de curva
