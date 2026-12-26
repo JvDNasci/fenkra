@@ -224,6 +224,8 @@ mod textos_corte3d;
 mod asm_instrucoes;
 mod textos_instrucoes;
 mod comparar_ui;
+mod reversa_ui;
+mod textos_reversa;
 mod forma_progresso;
 mod ajuda_cmd;
 mod roda;

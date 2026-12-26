@@ -47,9 +47,7 @@ pub fn nova_op(a: AcaoMalha, d: &Document) -> Result<MeshOpKind, &'static str> {
 /// Lê um arquivo para a peça aberta como corpo de malha. Coletor ocupado ganha um vizinho, para a malha
 /// não se misturar com o sólido.
 pub fn importar_para_doc(d: &mut Document, p: &Path) -> Result<Id, String> {
-    let cena = fenkra_malha::ler_arquivo(p).map_err(|e| e.to_string())?;
-    let partes = cena.no_lugar();
-    let malha = fenkra_malha::juntar(&partes).soldada();
+    let malha = fenkra_malha::nuvem::ler_malha_ou_nuvem(p).map_err(|e| e.to_string())?;
     let ativo = d.active_collector;
     if d.features.iter().any(|f| f.target == ativo && !matches!(f.kind, FeatureKind::Sketch(_))) {
         let nome = p.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| crate::i18n::tr("Malha").into());
@@ -137,16 +135,59 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut MeshOp, vars: &
             expr(ui, "Ângulo da malha", angulo, vars, "°");
             dica(ui, "Ângulo máximo entre triângulos vizinhos numa superfície curva.");
         }
+        MeshOpKind::Nuvem(n) => {
+            section(ui, "Limpar nuvem");
+            check(ui, &mut n.limpar, "tirar pontos soltos");
+            if n.limpar {
+                expr(ui, "Vizinhos", &mut n.vizinhos, vars, "");
+                expr(ui, "Desvios padrão", &mut n.sigma, vars, "");
+                dica(ui, "Sai o ponto que está bem mais longe dos vizinhos do que a média. Número menor tira mais.");
+            }
+            check(ui, &mut n.reduzir, "reduzir a quantidade");
+            if n.reduzir {
+                expr(ui, "Espaçamento", &mut n.passo, vars, "mm");
+                dica(ui, "Fica um ponto a cada cubo deste tamanho.");
+            }
+            return;
+        }
+        MeshOpKind::Mover { m, nota } => {
+            section(ui, "Alinhar malha");
+            ui.label(RichText::new(nota.as_str()).small());
+            let giro = ((m[0] + m[5] + m[10] - 1.) / 2.).clamp(-1., 1.).acos().to_degrees();
+            ui.label(RichText::new(format!("{}: {:.3}°", tr("Giro"), giro)).small());
+            dica(ui, "Suprima ou apague este comando para voltar à posição de origem.");
+            return;
+        }
     }
     conferir(ui, doc, me);
 }
 
 /// Painel do corpo de malha importado.
 pub fn painel_importar(ui: &mut egui::Ui, doc: &Document, me: Id, m: &MeshImport) {
-    section(ui, "Corpo de malha");
+    let nuvem = triangulos_importados(doc, me).is_some_and(|n| n == 0);
+    section(ui, if nuvem { "Nuvem de pontos" } else { "Corpo de malha" });
     ui.label(RichText::new(&m.path).small());
+    if nuvem {
+        dica(ui, "Use a Engenharia reversa para limpar a nuvem e tirar superfícies dela.");
+        return;
+    }
     dica(ui, "A malha fica guardada no documento, sem teto de triângulos: o arquivo pode sair do lugar.");
     conferir(ui, doc, me);
+}
+
+/// Triângulos do arquivo que o comando importou. Só olha o texto guardado uma vez por comando.
+fn triangulos_importados(doc: &Document, me: Id) -> Option<usize> {
+    thread_local! {
+        static VISTOS: std::cell::RefCell<HashMap<String, usize>> = std::cell::RefCell::new(HashMap::new());
+    }
+    let f = doc.features.iter().find(|f| f.id == me)?;
+    let FeatureKind::MeshImport(m) = &f.kind else { return None };
+    if let Some(n) = VISTOS.with(|v| v.borrow().get(&m.dados).copied()) {
+        return Some(n);
+    }
+    let n = fenkra_malha::embutir::de_texto(&doc.malhas.get(&m.dados)?.0).ok()?.tris.len();
+    VISTOS.with(|v| v.borrow_mut().insert(m.dados.clone(), n));
+    Some(n)
 }
 
 /// Texto do diagnóstico do corpo de um coletor.

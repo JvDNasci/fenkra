@@ -632,6 +632,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 it("solido_malha", "Sólido para malha", "Sólido para malha", "Transforma o corpo B-rep do coletor em corpo de malha.", Cmd(C::Malha(crate::malha_ui::AcaoMalha::DeBrep))),
                 it("impressao_mesa", "Impressão", "Preparar impressão", "Põe os corpos na mesa, confere se imprimem e grava 3MF ou STL.", Cmd(C::Impressao)),
             ]),
+            One(it("reversa", "Engenharia reversa", "Tirar formas de uma peça medida", "Importa nuvem ou malha, limpa, alinha e separa em regiões. Cada região vira plano, cilindro, cone, esfera ou superfície livre, com o desvio medido.", Cmd(C::Reversa))),
             One(it("importar_arquivo", TEXTO_IMPORTAR.0, TEXTO_IMPORTAR.1, TEXTO_IMPORTAR.2, Cmd(C::ImportarArquivo))),
         ],
         Group::Analise => vec![

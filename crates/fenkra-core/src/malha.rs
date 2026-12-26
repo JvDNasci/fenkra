@@ -92,6 +92,27 @@ pub enum ModoBrep {
     Primitivas,
 }
 
+/// Limpeza e redução de uma nuvem de pontos (B158). As duas partes são independentes.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct MeshCloud {
+    #[serde(default = "verdade")]
+    pub limpar: bool,
+    /// quantos vizinhos dizem se um ponto está solto
+    pub vizinhos: String,
+    /// quantos desvios padrão acima da distância média um ponto pode ficar
+    pub sigma: String,
+    #[serde(default)]
+    pub reduzir: bool,
+    /// lado do cubo que fica com um ponto só, em mm
+    pub passo: String,
+}
+
+impl Default for MeshCloud {
+    fn default() -> Self {
+        MeshCloud { limpar: true, vizinhos: "12".into(), sigma: "2".into(), reduzir: false, passo: "1".into() }
+    }
+}
+
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub enum MeshOpKind {
     Reparar(MeshRepair),
@@ -108,6 +129,15 @@ pub enum MeshOpKind {
     },
     /// o corpo B-rep do coletor vira corpo de malha
     DeBrep { desvio: String, angulo: String },
+    /// limpa e reduz a nuvem de pontos do coletor
+    Nuvem(MeshCloud),
+    /// muda a malha ou a nuvem de lugar pela matriz 3x4 (por linhas) que o alinhamento calculou
+    Mover {
+        m: [f64; 12],
+        /// como a matriz saiu, para mostrar na árvore
+        #[serde(default)]
+        nota: String,
+    },
 }
 
 impl MeshOpKind {
@@ -118,6 +148,8 @@ impl MeshOpKind {
             MeshOpKind::Booleana(_) => "Booleana de malha",
             MeshOpKind::ParaBrep { .. } => "Malha para sólido",
             MeshOpKind::DeBrep { .. } => "Sólido para malha",
+            MeshOpKind::Nuvem(_) => "Limpar nuvem",
+            MeshOpKind::Mover { .. } => "Alinhar malha",
         }
     }
 
@@ -141,6 +173,12 @@ impl MeshOpKind {
                 exprs(desvio);
                 exprs(angulo);
             }
+            MeshOpKind::Nuvem(n) => {
+                exprs(&mut n.vizinhos);
+                exprs(&mut n.sigma);
+                exprs(&mut n.passo);
+            }
+            MeshOpKind::Mover { .. } => {}
         }
     }
 }
@@ -160,6 +198,14 @@ mod testes {
         let j = serde_json::to_string(&m).unwrap();
         assert_eq!(serde_json::from_str::<MalhaEmbutida>(&j).unwrap(), m);
         assert_eq!(format!("{m:?}"), "MalhaEmbutida(30 bytes)");
+    }
+
+    #[test]
+    fn nuvem_e_alinhamento_gravam_e_voltam() {
+        for k in [MeshOpKind::Nuvem(MeshCloud::default()), MeshOpKind::Mover { m: [0.5; 12], nota: "encaixe".into() }] {
+            let j = serde_json::to_string(&k).unwrap();
+            assert_eq!(serde_json::from_str::<MeshOpKind>(&j).unwrap(), k);
+        }
     }
 
     #[test]
