@@ -5,7 +5,7 @@
 //! página; ele só serve depois que a pasta estiver publicada no endereço informado.
 
 use crate::i18n::tr;
-use egui::{Color32, Rect, RichText};
+use eframe::egui::{self, Color32, Rect, RichText};
 use fenkra_pacote::qr::{self, Qr};
 use fenkra_pacote::ra::{self, Aviso, Pedido, Saida};
 use std::path::{Path, PathBuf};
