@@ -38,6 +38,8 @@ mod setas_ui;
 mod simbolos;
 mod soltas_ui;
 mod saidas_ui;
+mod soltar_2d;
+pub(crate) use soltar_2d::soltar_2d;
 mod tabelas_ui;
 #[cfg(test)]
 mod testes_centros_tabelas;

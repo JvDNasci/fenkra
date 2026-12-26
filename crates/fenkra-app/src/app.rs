@@ -43,6 +43,7 @@ mod painel_peca;
 mod demo_pmi;
 mod demo_estrutural;
 mod demo_folha2d;
+mod soltar;
 mod estado_doc;
 mod corte3d_app;
 mod exportar;
@@ -278,6 +279,8 @@ pub struct App {
     importacao_pendente: Option<importar::Pendente>,
     /// painel de importação, aberto só enquanto a pessoa decide
     importar_dialogo: Option<importar::Dialogo>,
+    /// DXF/DWG solto sobre a folha, esperando a pessoa dizer o que é
+    solto_na_folha: Option<PathBuf>,
     /// relatório da última importação, até a pessoa fechar
     importar_relatorio: Option<fenkra_conversor::Relatorio>,
     /// defeito do relatório realçado na viewport
@@ -538,6 +541,7 @@ impl App {
             salvar: Default::default(),
             importacao_pendente: None,
             importar_dialogo: None,
+            solto_na_folha: None,
             importar_relatorio: None,
             importar_defeito: None,
             features: None,
@@ -9125,6 +9129,7 @@ impl eframe::App for App {
         crate::medir_quadros::quadro(frame.info().cpu_usage);
         let ctx = &root.ctx().clone();
         crate::i18n::set_english(self.settings.english);
+        self.soltar_arquivos(ctx);
         // camadas de configuração (B100): projeto aberto, travas, opções do documento e avisos
         crate::desempenho::marca("pre_inicio");
         crate::config_camadas::definir_projeto(self.project.as_ref().map(|p| p.root.as_path()));
