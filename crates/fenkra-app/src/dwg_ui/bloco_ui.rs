@@ -252,7 +252,8 @@ pub(super) fn painel(ui: &mut egui::Ui, st: &mut DwgState) -> bool {
         ui.text_edit_singleline(&mut m.nome).on_hover_text(tr("Nome do modelo na biblioteca e na lista de modelos de folha"));
         ui.end_row();
         ui.label(tr("Formato"));
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             egui::ComboBox::from_id_salt("bloco_formato").selected_text(m.formato.label()).show_ui(ui, |ui| {
                 for f in Format::ALL {
                     ui.selectable_value(&mut m.formato, f, f.label());

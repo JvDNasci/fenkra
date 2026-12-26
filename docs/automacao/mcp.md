@@ -8,6 +8,15 @@ que você usa, e por isso o aceite abaixo existe.
 
 ## Como ligar
 
+O jeito mais curto: no terminal, na pasta do Fenkra, rode o comando abaixo e cole o resultado na configuração de
+servidores MCP do seu programa de IA. Ele só mostra o texto, não grava nada.
+
+```bash
+fenkra-mcp --configuracao --pasta C:/projetos/minha-peca
+```
+
+A pasta precisa existir. É a única que a IA consegue ler e gravar.
+
 O cliente MCP inicia o servidor. Na configuração dele, informe o programa e os argumentos:
 
 ```json

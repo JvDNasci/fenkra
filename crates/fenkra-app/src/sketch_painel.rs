@@ -132,7 +132,7 @@ const MODOS_CHANFRO: [(ModoChanfro, &str, &str); 3] = [
 
 /// Campo de número do canto: com foco guarda o texto da pessoa; sem foco, mostra o valor em vigor.
 fn campo_canto(ui: &mut egui::Ui, id: &str, nome: &str, dica: &str, texto: &mut String, atual: Option<f64>, vars: &std::collections::HashMap<String, f64>) -> Option<Option<f64>> {
-    ui.label(tr(nome)).on_hover_text(tr(dica));
+    ui.add(egui::Label::new(tr(nome)).extend()).on_hover_text(tr(dica));
     let id = ui.make_persistent_id(id);
     if !ui.memory(|m| m.has_focus(id)) {
         *texto = atual.map(fmt).unwrap_or_default();
@@ -219,7 +219,7 @@ pub fn comando(app: &mut App, ui: &mut egui::Ui) {
     let mut foco_saiu = false;
     egui::Grid::new("sk_parametros").num_columns(2).show(ui, |ui| {
         for rotulo in rotulos {
-            ui.label(tr(rotulo)).on_hover_text(tr(dica_campo(rotulo)));
+            ui.add(egui::Label::new(tr(rotulo)).extend()).on_hover_text(tr(dica_campo(rotulo)));
             match edit.campos.iter().position(|c| c.label == *rotulo) {
                 Some(i) => {
                     let c = &edit.campos[i];

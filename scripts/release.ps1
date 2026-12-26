@@ -7,7 +7,10 @@
 
 param(
     [string]$OcctRoot = $(if ($env:OCCT_ROOT) { $env:OCCT_ROOT } else { "C:\dev\vcpkg\installed\x64-windows-release" }),
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$SemAtalho,
+    # o msilib, que monta o instalador, só existe até o Python 3.12
+    [string]$Python312 = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -126,9 +129,16 @@ $zip = Join-Path $dist "$name.zip"
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path "$out\*" -DestinationPath $zip
 
-# SHA256SUMS do zip
+# instalador .msi (por usuário, sem administrador)
+$msi = Join-Path $dist "$name.msi"
+if (-not (Test-Path $Python312)) { throw "Python 3.12 não encontrado: $Python312 (use -Python312 <caminho>)" }
+& $Python312 -W ignore (Join-Path $PSScriptRoot "instalador.py") $out $version $msi
+if ($LASTEXITCODE -ne 0) { throw "falha ao gerar o instalador" }
+
+# SHA256SUMS do zip e do instalador
 $hash = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
-"$hash  $name.zip" | Set-Content -Path (Join-Path $dist "SHA256SUMS") -Encoding ascii
+$hashMsi = (Get-FileHash -Algorithm SHA256 $msi).Hash.ToLower()
+@("$hash  $name.zip", "$hashMsi  $name.msi") | Set-Content -Path (Join-Path $dist "SHA256SUMS") -Encoding ascii
 
 $size = [math]::Round(((Get-ChildItem $out | Measure-Object Length -Sum).Sum / 1MB), 1)
 $zsize = [math]::Round(((Get-Item $zip).Length / 1MB), 1)
@@ -136,6 +146,8 @@ Write-Host "DLLs incluídas: $($needed.Count)"
 Write-Host "Pasta: $out ($size MB)"
 Write-Host "Zip:   $zip ($zsize MB)"
 Write-Host "SHA256: $hash"
+Write-Host "Instalador: $msi"
+Write-Host "SHA256: $hashMsi"
 
 # atualiza o atalho da área de trabalho
-& (Join-Path $PSScriptRoot "atalho.ps1")
+if (-not $SemAtalho) { & (Join-Path $PSScriptRoot "atalho.ps1") }
