@@ -3602,13 +3602,10 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             if fora && primary_click {
                 toast = Some((crate::sketch_fluxo::FORA_DA_SELECAO.to_string(), true));
             }
-            if let Some(h) = hover {
-                let (hint, col) = match (fora, recusa) {
-                    (true, _) => (tr(crate::sketch_fluxo::FORA_DA_SELECAO).to_string(), tinta.erro),
-                    (_, Some(m)) => (tr(m).to_string(), tinta.erro),
-                    _ => (edit.dica_passo(), tinta.livre),
-                };
-                dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint, col);
+            // o passo já está no painel; junto do cursor, por cima da curva a cortar, só a recusa
+            let porque = if fora { Some(crate::sketch_fluxo::FORA_DA_SELECAO) } else { recusa };
+            if let (Some(h), Some(m)) = (hover, porque) {
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), tr(m).to_string(), tinta.erro);
             }
         }
 

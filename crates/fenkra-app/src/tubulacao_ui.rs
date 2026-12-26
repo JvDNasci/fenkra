@@ -572,6 +572,10 @@ fn aba_chicote(ui: &mut egui::Ui, e: &mut Estado, doc: &Document) -> Option<Pedi
         egui::CollapsingHeader::new(tr("Nós")).id_salt("tub_nos").default_open(true).show(ui, |ui| {
             let mut tirar = None;
             egui::Grid::new("tub_nos_g").num_columns(5).show(ui, |ui| {
+                for h in [tr("Nome"), "X", "Y", "Z"] {
+                    ui.label(RichText::new(h).small().strong());
+                }
+                ui.end_row();
                 for (k, n) in c.nos.iter_mut().enumerate() {
                     texto(ui, &mut n.nome, 50., "Nome do nó: conector ou derivação.");
                     ponto3(ui, &mut n.pos, "Posição do nó na peça, em mm.");

@@ -442,9 +442,15 @@ fn painel_regioes(ui: &mut egui::Ui, st: &mut Estado) {
             if fora {
                 texto = texto.color(crate::theme::st_warn());
             }
-            if ui.selectable_label(st.sel == Some(i), texto).clicked() {
-                novo = Some(i);
-            }
+            ui.horizontal(|ui| {
+                // a amostra liga a linha à mancha no 3D
+                let cor = if st.sel == Some(i) { crate::theme::accent(ui.visuals()) } else { crate::theme::cor_da_escala(tom(&paradas(ui.visuals()), i as u32)) };
+                let (rc, _) = ui.allocate_exact_size(egui::vec2(10., 10.), egui::Sense::hover());
+                ui.painter().rect_filled(rc, 2., cor);
+                if ui.selectable_label(st.sel == Some(i), texto).clicked() {
+                    novo = Some(i);
+                }
+            });
         }
     });
     if let Some(i) = novo {
@@ -857,6 +863,11 @@ pub fn decorar(v: &egui::Visuals, s: &mut Scene) {
     });
 }
 
+/// Tom da região `q`: espalhado pela escala do tema, para vizinhas não saírem iguais.
+fn tom(pal: &[[f32; 3]; 4], q: u32) -> [f32; 3] {
+    rampa(pal, (q as f32 * 0.618_034).fract())
+}
+
 fn pintar(st: &Estado, m: &Malha, pal: &[[f32; 3]; 4], destaque: [f32; 4], folga: f64, s: &mut Scene) {
     let max = escala(st).unwrap_or(0.).max(1e-9);
     // cor de um vértice `k` do item `i`; `None` não pinta
@@ -867,9 +878,8 @@ fn pintar(st: &Estado, m: &Malha, pal: &[[f32; 3]; 4], destaque: [f32; 4], folga
             Mapa::Regioes => match reg? {
                 SEM_REGIAO => None,
                 _ if escolhida => Some([destaque[0], destaque[1], destaque[2], 0.9]),
-                // tons espalhados pela escala do tema, para vizinhas não saírem iguais
                 q => {
-                    let c = rampa(pal, (q as f32 * 0.618_034).fract());
+                    let c = tom(pal, q);
                     Some([c[0], c[1], c[2], 0.35])
                 }
             },

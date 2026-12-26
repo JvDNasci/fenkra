@@ -227,6 +227,13 @@ impl Painel {
                     Some(v) => format!("{}: {}", tr(i.tipo.nome()), medida(i.tipo, v)),
                     None => tr(i.tipo.nome()).to_string(),
                 };
+                // o estado não depende só da cor
+                let simbolo = match i.nivel {
+                    Nivel::Bom => "✔",
+                    Nivel::Atencao => "⚠",
+                    Nivel::Ruim => "✖",
+                };
+                let texto = format!("{simbolo} {texto}");
                 let aqui = *item == Some((k, i.tipo));
                 let r = ui.selectable_label(aqui, RichText::new(texto).color(cor(i.nivel))).on_hover_text(if i.nivel == Nivel::Bom { tr("Passou.") } else { tr(i.tipo.correcao()) });
                 if r.clicked() {
@@ -581,6 +588,8 @@ pub fn na_cena(p: Option<&Painel>, s: &mut Scene) {
     for (k, c) in plano.corpos.iter().enumerate() {
         // um fio para fora da peça, para a mancha não brigar com a face
         let sobe = c.unida.diagonal() * 3e-4;
+        // a cruz marca o lugar sem atravessar a peça: no máximo 2% da diagonal para cada lado
+        let teto = (c.unida.diagonal() * 0.02).max(sobe * 10.);
         for i in c.analise.itens.iter().filter(|i| i.nivel != Nivel::Bom && p.item.is_none_or(|x| x == (k, i.tipo))) {
             let col = rgba(cor(i.nivel), 0.55);
             for t in i.tris.iter().take(cabem) {
@@ -591,7 +600,7 @@ pub fn na_cena(p: Option<&Painel>, s: &mut Scene) {
             cabem = cabem.saturating_sub(i.tris.len());
             // cruz em cada lugar: item sem triângulos também aparece
             for l in &i.lugares {
-                let r = (l.raio * 0.5).max(sobe * 10.);
+                let r = (l.raio * 0.5).max(sobe * 10.).min(teto);
                 for e in 0..3 {
                     for lado in [-r, r] {
                         let mut q = l.ponto;

@@ -57,6 +57,8 @@ pub fn painel(ui: &mut egui::Ui, salt: &str, graus: &[Grau], lim: &mut Limites, 
     for g in graus {
         ui.label(RichText::new(tr(g.label())).strong());
         egui::Grid::new((salt, g.label())).num_columns(2).spacing([8., 2.]).show(ui, |ui| {
+            // na coluna estreita a grade quebrava o nome do limite letra a letra
+            ui.style_mut().wrap_mode = Some(egui::TextWrapMode::Extend);
             let f = lim.faixa_mut(*g);
             let (lo, hi) = g.padrao();
             extremo(ui, "Mínimo", "Até onde a junta vai para o lado negativo", &mut f.min, g.unidade(), lo);

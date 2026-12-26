@@ -582,14 +582,18 @@ pub fn profile_options(ui: &mut egui::Ui, doc: &Document, before: usize, s: &mut
 /// Linha de opções com ícone + nome (uma variação = um ícone). Devolve o índice clicado.
 pub fn icon_choice(ui: &mut egui::Ui, opts: &[(&str, &str, &str, bool)]) -> Option<usize> {
     let mut hit = None;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.;
-        for (i, (icon, name, tip, sel)) in opts.iter().enumerate() {
-            if crate::icons::tool_button(ui, icon, name, 26., true, *sel, tip, "").clicked() {
-                hit = Some(i);
+    // cinco opções não cabem na coluna: 3 em cima e 2 embaixo, em vez de uma sobrar sozinha
+    let por_linha = if opts.len() == 5 { 3 } else { opts.len().max(1) };
+    for (linha, grupo) in opts.chunks(por_linha).enumerate() {
+        ui.horizontal_wrapped(|ui| {
+            ui.spacing_mut().item_spacing.x = 2.;
+            for (i, (icon, name, tip, sel)) in grupo.iter().enumerate() {
+                if crate::icons::tool_button(ui, icon, name, 26., true, *sel, tip, "").clicked() {
+                    hit = Some(linha * por_linha + i);
+                }
             }
-        }
-    });
+        });
+    }
     hit
 }
 
@@ -1811,8 +1815,12 @@ fn feature_ui(
             // ponto novo fica sem chave (o recompute a calcula); "Todas" não usa chaves
             match &o.edges {
                 EdgeSel::Edges(m) => {
-                    o.keys = carry_keys(&before, &o.keys, m);
-                    o.extra.carry_flips(&before, m);
+                    // sem aresta nova ou tirada não regrava: `[]` viraria `[None]` e o painel aberto
+                    // contaria como uma edição a mais no desfazer
+                    if before != *m {
+                        o.keys = carry_keys(&before, &o.keys, m);
+                        o.extra.carry_flips(&before, m);
+                    }
                 }
                 _ => {
                     o.keys.clear();

@@ -52,6 +52,10 @@ pub fn painel(ui: &mut egui::Ui, doc: &fenkra_core::Document, me: fenkra_core::I
         preparar(e);
     }
     section(ui, "Valores");
+    // Substituir pede primeiro as faces e depois o destino: as caixas seguem essa ordem, de cima para baixo
+    if e.op == OpDireta::Substituir {
+        lista_de_faces(ui, doc, e, picked);
+    }
     match e.op {
         OpDireta::Mover => {
             expr(ui, "Deslocamento X", &mut e.delta[0], vars, "mm");
@@ -68,10 +72,18 @@ pub fn painel(ui: &mut egui::Ui, doc: &fenkra_core::Document, me: fenkra_core::I
         }
     }
     ui.label(RichText::new(tr(dica(e.op))).weak().small());
+    if e.op != OpDireta::Substituir {
+        lista_de_faces(ui, doc, e, picked);
+    }
+}
+
+fn lista_de_faces(ui: &mut egui::Ui, doc: &fenkra_core::Document, e: &mut DirectEdit, picked: &[[f64; 3]]) {
     crate::selecao_regras::regra_faces_ui(ui, doc, &mut e.regras, &e.faces, &e.face_keys);
     let before = e.faces.clone();
     crate::feat_ui::faces_ui(ui, doc, &mut e.faces, &e.face_keys, picked);
-    e.face_keys = carry_keys(&before, &e.face_keys, &e.faces);
+    if before != e.faces {
+        e.face_keys = carry_keys(&before, &e.face_keys, &e.faces);
+    }
     crate::selecao_regras::acompanhar_sementes(&mut e.regras, &before, &e.faces);
 }
 

@@ -572,6 +572,10 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::rend
     }
     rotulos(app, ui, rect, cam, s.id);
     let Some(a) = aviso(app.status_of(s.id), app.calculando()) else { return };
+    // o aviso de recurso experimental já está no painel, junto das opções dele: uma vez só
+    if matches!(&a, Aviso::Atencao(w) if w.starts_with("Experimental")) {
+        return;
+    }
     use crate::faixa_instrucao::Prioridade;
     let (texto, cor, p) = match &a {
         Aviso::Erro(e) => (format!("{}: {e}", crate::i18n::tr("Prévia inválida")), crate::theme::st_err(), Prioridade::Erro),
