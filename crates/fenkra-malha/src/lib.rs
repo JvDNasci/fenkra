@@ -13,6 +13,7 @@ pub mod booleana;
 pub mod bvh;
 pub mod cena;
 pub mod cilindros;
+pub mod compensar;
 pub mod decimar;
 pub mod desvio;
 pub mod diagnostico;
