@@ -6,6 +6,7 @@
 //! os apoios e as cargas. A verificação pela NBR 8800 (B115) usa os mesmos esforços, e a das soldas (B631)
 //! também: uma linha por cordão, com a cor do aproveitamento no 3D.
 
+use fenkra_solidos::st_verifica_ligacao::{verificar_ligacoes, LigacaoVerificada};
 use crate::app::App;
 use crate::i18n::tr;
 use crate::render::Camera;
@@ -58,13 +59,15 @@ struct Estado {
     fw: f64,
     ver_soldas: bool,
     soldas: Option<Arc<OnceLock<Vec<SoldaVerificada>>>>,
+    /// as ligações (placa de base, topo, emenda, cantoneira), no mesmo fio das soldas
+    ligacoes: Option<Arc<OnceLock<Vec<LigacaoVerificada>>>>,
     chave_soldas: Option<(u64, CasoPortico, u64, u64)>,
     solda: Option<usize>,
 }
 
 impl Default for Estado {
     fn default() -> Self {
-        Estado { aberta: false, diagrama: Diagrama::Momento, no: 0, linha: 0, fy: 250., k: 1., verificar: true, analise: None, verif: None, chave: None, fw: 485., ver_soldas: true, soldas: None, chave_soldas: None, solda: None }
+        Estado { aberta: false, diagrama: Diagrama::Momento, no: 0, linha: 0, fy: 250., k: 1., verificar: true, analise: None, verif: None, chave: None, fw: 485., ver_soldas: true, soldas: None, ligacoes: None, chave_soldas: None, solda: None }
     }
 }
 
@@ -318,6 +321,35 @@ fn soldas_ui(ui: &mut egui::Ui, e: &mut Estado) {
     ui.label(RichText::new(tr("Pré-dimensionamento com as cargas digitadas, sem majorar: quem aprova é o engenheiro.")).weak().small());
 }
 
+fn ligacoes_ui(ui: &mut egui::Ui, e: &Estado) {
+    let Some(v) = e.ligacoes.as_ref().and_then(|s| s.get()) else {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(RichText::new(tr("Verificando as ligações…")).weak());
+        });
+        return;
+    };
+    if v.is_empty() {
+        ui.label(RichText::new(tr("A peça não tem ligação.")).weak());
+        return;
+    }
+    egui::ScrollArea::vertical().id_salt("portico_ligacoes_rol").max_height(160.).show(ui, |ui| {
+        for l in v {
+            let (texto, cor) = match (&l.estado, l.aproveitamento) {
+                (vs::Estado::NaoVerificada(m), _) => (format!("{}: {} — {m}", l.nome, tr("NÃO VERIFICADA")), crate::theme::st_warn()),
+                (estado, u) => (
+                    format!("{}: {:.0} %", l.nome, (100. * u.unwrap_or(0.)).ceil()),
+                    if *estado == vs::Estado::Reprovada { crate::theme::st_err() } else { crate::theme::st_ok() },
+                ),
+            };
+            ui.label(RichText::new(texto).color(cor).small()).on_hover_text(l.contas.join("\n"));
+            for a in &l.avisos {
+                ui.label(RichText::new(format!("⚠ {a}")).small().color(crate::theme::st_warn()));
+            }
+        }
+    });
+}
+
 pub fn window(app: &mut App, ctx: &egui::Context) {
     let mut e: Estado = ctx.data(|d| d.get_temp(id())).unwrap_or_default();
     // desenvolvimento: FENKRA_DEMO_PORTICO=<n|v|m|d> abre o pórtico de exemplo com a janela e esse diagrama
@@ -351,11 +383,15 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         // a sondagem dos sólidos demora em estrutura grande: vai em fio próprio
         let pronto = Arc::new(OnceLock::new());
         let (doc, op, saida, c) = (app.doc().clone(), vs::Opcoes { fw: e.fw, fy: e.fy }, pronto.clone(), ctx.clone());
+        let ligs = Arc::new(OnceLock::new());
+        let saida_ligs = ligs.clone();
         std::thread::spawn(move || {
+            let _ = saida_ligs.set(verificar_ligacoes(&doc));
             let _ = saida.set(vs::verificar_documento(&doc, &op));
             c.request_repaint();
         });
         e.soldas = Some(pronto);
+        e.ligacoes = Some(ligs);
         e.chave_soldas = Some(chave);
         e.solda = None;
     }
@@ -520,6 +556,8 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             }
         });
         egui::CollapsingHeader::new(tr("Verificação das soldas")).id_salt("portico_soldas").default_open(true).show(ui, |ui| soldas_ui(ui, &mut e));
+        egui::CollapsingHeader::new(tr("Verificação das ligações")).id_salt("portico_ligacoes").default_open(true).show(ui, |ui| ligacoes_ui(ui, &e));
+        ui.label(RichText::new(tr("Cargas de guarda-corpo, degraus e plataforma não são consideradas nesta tela: só as digitadas acima.")).color(crate::theme::st_warn()).small());
         ui.label(RichText::new(tr("Análise linear de barras (Euler-Bernoulli); não substitui o cálculo de um engenheiro.")).weak().small());
         ui.label(RichText::new(tr("Pré-dimensionamento: quem aprova é o engenheiro.")).weak().small());
     });
