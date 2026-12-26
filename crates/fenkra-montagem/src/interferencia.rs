@@ -332,6 +332,14 @@ fn unidades(a: &Assembly, dir: Option<&Path>, cache: &mut PartCache, sub_unico: 
     v
 }
 
+/// Formas no mundo de cada peça ou subconjunto visível, sem abrir o subconjunto.
+pub(crate) fn formas_por_no(a: &Assembly, dir: Option<&Path>, cache: &mut PartCache) -> Vec<(Lado, Vec<Shape>)> {
+    let so_forma = std::mem::replace(&mut cache.so_forma, true);
+    let us = unidades(a, dir, cache, true);
+    cache.so_forma = so_forma;
+    us.into_iter().map(|u| (u.lado, u.formas)).collect()
+}
+
 fn no_escopo(op: &OpcoesInterf, a: Id, b: Id) -> bool {
     let (ea, eb) = (op.escolhidas.contains(&a), op.escolhidas.contains(&b));
     match op.escopo {

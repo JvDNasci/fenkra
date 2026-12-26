@@ -101,11 +101,24 @@ pub fn direcao(eixo: u8, inverte: bool) -> [f32; 3] {
     d
 }
 
+/// Posição de `incl_eixo` que usa a direção digitada (B129).
+pub const DIGITADA: u8 = 3;
+
+/// Direção de abertura em uso, unitária. Digitada e zero não é direção: vale Z até a pessoa corrigir
+/// (o painel avisa).
+pub fn direcao_em_uso(s: &crate::settings::Settings) -> [f32; 3] {
+    if s.incl_eixo != DIGITADA {
+        return direcao(s.incl_eixo, s.incl_inverte);
+    }
+    let d = glam::Vec3::from(s.incl_dir).try_normalize().unwrap_or(glam::Vec3::Z);
+    (if s.incl_inverte { -d } else { d }).to_array()
+}
+
 /// Escala em uso: curvatura, inclinação ou nenhuma.
 pub fn escala_do_mapa(s: &crate::settings::Settings, v: &egui::Visuals) -> Option<EscalaMapa> {
     match s.display {
         crate::render::DisplayMode::Curvatura => crate::sup_analise::escala_da_tela(s, v).map(Into::into),
-        crate::render::DisplayMode::Inclinacao => Some(EscalaMapa::Inclinacao(EscalaInclinacao { dir: direcao(s.incl_eixo, s.incl_inverte), minimo: s.incl_min.max(0.1), paradas: paradas(v) })),
+        crate::render::DisplayMode::Inclinacao => Some(EscalaMapa::Inclinacao(EscalaInclinacao { dir: direcao_em_uso(s), minimo: s.incl_min.max(0.1), paradas: paradas(v) })),
         _ => None,
     }
 }
@@ -118,15 +131,28 @@ pub fn painel_inclinacao(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
     let cfg = Painel { nome: "escala_inclinacao".into(), titulo: tr("Mapa de inclinação").to_string(), padrao: paineis::abaixo_do_cubo(area, 240.), largura: 240., redimensiona: false };
     let p = paradas(&ctx.global_style().visuals);
+    let nomes: Vec<(fenkra_core::Id, String)> = app.open.doc.collectors.iter().map(|c| (c.id, c.name.clone())).collect();
+    let mut pedido = crate::saida_faces::Pedido::default();
     crate::analise_janela::janela(ctx, area, &cfg, &mut app.settings, |ui, s| {
         ui.label(RichText::new(tr("Direção de abertura")).small());
         ui.horizontal(|ui| {
             for (i, n) in ["X", "Y", "Z"].iter().enumerate() {
                 ui.selectable_value(&mut s.incl_eixo, i as u8, *n);
             }
+            ui.selectable_value(&mut s.incl_eixo, DIGITADA, tr("Digitada")).on_hover_text(tr("Escreva a direção em X, Y e Z; não precisa ter comprimento 1."));
             ui.checkbox(&mut s.incl_inverte, tr("Inverter")).on_hover_text(tr("Troca o sentido da abertura: cavidade e núcleo trocam de lado."));
         });
-        ui.add(crate::ui_ext::slider(&mut s.incl_min, 0.5..=10.).suffix("°").text(tr("Saída mínima"))).on_hover_text(tr("Ângulo de saída abaixo do qual a face fica em erro. O molde costuma pedir de 1° a 3°."));
+        if s.incl_eixo == DIGITADA {
+            ui.horizontal(|ui| {
+                for (v, n) in s.incl_dir.iter_mut().zip(["X ", "Y ", "Z "]) {
+                    ui.add(crate::ui_ext::dv(v).speed(0.01).prefix(n).dica(tr("Direção em que o molde abre.")));
+                }
+            });
+            if glam::Vec3::from(s.incl_dir).try_normalize().is_none() {
+                ui.label(RichText::new(tr("A direção é zero: digite um valor em X, Y ou Z.")).small().color(crate::theme::st_err()));
+            }
+        }
+        ui.add(crate::ui_ext::slider(&mut s.incl_min, 0.1..=45.).suffix("°").text(tr("Saída mínima"))).on_hover_text(tr("Ângulo de saída abaixo do qual a face fica em erro. O molde costuma pedir de 1° a 3°."));
         let m = s.incl_min;
         let faixas = [(p[3], format!("< {}°", crate::app::fmt(m as f64)), "Sem saída suficiente"), (p[2], format!("{}° a {}°", crate::app::fmt(m as f64), crate::app::fmt(2. * m as f64)), "Saída justa"), (p[1], format!("{}° a {}°", crate::app::fmt(2. * m as f64), TAMPA_GRAUS as i32), "Saída suficiente"), (p[0], format!("> {}°", TAMPA_GRAUS as i32), "Perpendicular à abertura")];
         for (cor, faixa, nome) in faixas {
@@ -137,9 +163,16 @@ pub fn painel_inclinacao(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(tr(nome)).small().weak());
             });
         }
-        crate::saida_faces::secao(ui);
+        pedido = crate::saida_faces::secao(ui, &nomes);
         crate::sup_qualidade::controles_do_corte(ui, &mut s.analise_sup);
     });
+    if pedido.mudou {
+        app.scene_dirty = true;
+        ctx.request_repaint();
+    }
+    if let Some(caixa) = pedido.enquadrar {
+        app.enquadrar_caixa(caixa);
+    }
 }
 
 #[cfg(test)]
@@ -180,5 +213,16 @@ mod tests {
         let n = [0.3, 0.2, 0.93];
         assert_eq!(a.cor(n), b.cor(n));
         assert_eq!(direcao(0, true), [-1., 0., 0.]);
+    }
+
+    #[test]
+    fn direcao_digitada_vira_unitaria_e_zero_nao_quebra() {
+        let mut s = crate::settings::Settings { incl_eixo: DIGITADA, incl_dir: [0., 3., 4.], ..Default::default() };
+        let d = direcao_em_uso(&s);
+        assert!((d[1] - 0.6).abs() < 1e-6 && (d[2] - 0.8).abs() < 1e-6);
+        s.incl_inverte = true;
+        assert!((direcao_em_uso(&s)[2] + 0.8).abs() < 1e-6);
+        s.incl_dir = [0.; 3];
+        assert_eq!(direcao_em_uso(&s), [0., 0., -1.]);
     }
 }

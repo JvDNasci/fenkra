@@ -1161,7 +1161,7 @@ pub(crate) mod testes {
     /// outra janela. Chave nova precisa entrar na lista de opções ou aqui.
     const FORA: &[&str] = &[
         "cliente", "arvore_solta", "arvore_minimizada", "arvore_fechada", "coluna_largura", "arvore_desloc", "arvore_largura", "layout_versao", "layout_anterior", "impressao", "fatiador", "calculix",
-        "opcoes_importar", "opcoes_exportar", "curv_tipo", "curv_raio", "incl_eixo", "incl_inverte", "mostrar_deformacao", "incl_min", "analise_sup", "filter", "docks", "families",
+        "opcoes_importar", "opcoes_exportar", "curv_tipo", "curv_raio", "incl_eixo", "incl_inverte", "incl_dir", "mostrar_deformacao", "incl_min", "analise_sup", "filter", "docks", "families",
         "recent", "recent_files", "show_start", "perfis", "perfil_atual", "aba_propria", "user_profiles", "bench", "editor_left", "box_mode", "regras_cor", "user_colors", "pmi_style",
         "flanged_holes", "macro_src", "leve_anterior",
         // ligada e desligada pelo modo leve; nunca teve controle próprio

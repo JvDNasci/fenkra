@@ -224,6 +224,15 @@ pub static CAMPOS: &[(&str, &str, &str)] = &[
     ("Número de nervuras", "Quantas nervuras radiais apoiam o boss, igualmente espaçadas. Inteiro de 0 a 16; o usual é 3 ou 4.", "How many radial ribs support the boss, evenly spaced. Integer from 0 to 16; usually 3 or 4."),
     ("Espessura da nervura", "Espessura de cada nervura. Segue a nervura da regra plástica, uma fração da parede para não chupar a face.", "Thickness of each rib. Follows the plastic rule rib, a fraction of the wall so the face does not sink."),
     ("Largura da nervura", "Quanto a nervura avança além da base do boss, no piso. Maior que zero; vazio usa meio diâmetro.", "How far the rib reaches beyond the boss base, on the floor. Above zero; empty uses half the diameter."),
+    ("Direção X", "Parte X da direção em que o molde abre. As três partes não precisam ter comprimento 1.", "X part of the direction in which the mold opens. The three parts do not need length 1."),
+    ("Direção Y", "Parte Y da direção em que o molde abre. As três partes não precisam ter comprimento 1.", "Y part of the direction in which the mold opens. The three parts do not need length 1."),
+    ("Direção Z", "Parte Z da direção em que o molde abre. As três partes não precisam ter comprimento 1.", "Z part of the direction in which the mold opens. The three parts do not need length 1."),
+    ("Altura da partição", "Altura do plano que divide o molde, medida da origem ao longo da direção de abertura. Precisa ficar dentro da peça.", "Height of the plane that splits the mold, measured from the origin along the opening direction. It must lie within the part."),
+    ("Contração do material", "Quanto o material encolhe ao esfriar, de 0 a menos de 20. A peça no molde fica maior por 1 / (1 - contração).", "How much the material shrinks as it cools, from 0 to less than 20. The part in the mold grows by 1 / (1 - shrinkage)."),
+    ("Margem em volta", "Sobra do bloco em volta da peça, nos quatro lados. Maior que zero.", "Block allowance around the part, on all four sides. Above zero."),
+    ("Bloco da cavidade", "Sobra do bloco depois da peça, do lado para onde a direção aponta. Maior que zero.", "Block allowance beyond the part, on the side the direction points to. Above zero."),
+    ("Bloco do macho", "Sobra do bloco depois da peça, do lado contrário ao da direção. Maior que zero.", "Block allowance beyond the part, on the side opposite to the direction. Above zero."),
+    ("Afastar as metades", "Distância extra entre a cavidade e o macho, só para ver dentro. Os volumes não mudam.", "Extra distance between cavity and core, only to see inside. The volumes do not change."),
     ("Altura da nervura", "Altura da nervura junto ao boss. Maior que zero e até a altura dele; vazio usa 70% da altura.", "Rib height next to the boss. Above zero and up to its height; empty uses 70% of the height."),
 ];
 

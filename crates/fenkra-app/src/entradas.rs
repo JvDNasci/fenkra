@@ -86,6 +86,11 @@ pub fn corpo_clicado(k: &mut FeatureKind, alvo: Id, collector: Id) -> bool {
             c.tool = collector;
             true
         }
+        // B129: o corpo clicado vira a peça a moldar; as metades não servem
+        FeatureKind::Molde(m) if ![alvo, m.macho, m.peca].contains(&collector) => {
+            m.peca = collector;
+            true
+        }
         _ => false,
     }
 }

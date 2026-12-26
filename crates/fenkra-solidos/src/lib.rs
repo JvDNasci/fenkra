@@ -35,6 +35,8 @@ pub mod analise;
 pub mod loft;
 pub mod importacao;
 pub mod corpo_malha;
+/// A malha triangular, para quem depende só deste crate (a Montagem)
+pub use fenkra_malha;
 pub mod malha_primitivas;
 #[cfg(test)]
 mod malha_primitivas_tests;
@@ -125,6 +127,7 @@ pub mod dfm_geo;
 pub mod dfm_saida;
 pub mod plastico;
 pub mod plastico_rec;
+pub mod molde;
 pub mod padrao;
 pub mod padrao_curva;
 pub mod furo_norma;
@@ -7569,6 +7572,7 @@ impl Ctx<'_> {
             FeatureKind::StructWeld(w) => self.struct_weld(f, w),
             FeatureKind::StructLigacao(l) => self.struct_ligacao(f, l),
             FeatureKind::Plastico(p) => self.plastico_rec(f, p),
+            FeatureKind::Molde(m) => self.molde(f, m),
             FeatureKind::MoveBody(m) => {
                 let (b, owners, roles) = self.body_owned(f.target).ok_or("não há corpo para mover")?;
                 let rigid = match &m.xf {

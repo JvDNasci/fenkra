@@ -2074,6 +2074,8 @@ pub enum FeatureKind {
     StructLigacao(crate::ligacao::Ligacao),
     /// B148: recurso de plástico (boss, snap-fit, grelha, lip) seguindo a regra plástica da peça.
     Plastico(crate::recurso_plastico::RecursoPlastico),
+    /// B129: separa a peça de outro coletor em cavidade e macho.
+    Molde(crate::molde::Molde),
 }
 
 fn niveis_padrao() -> u8 {
@@ -3478,6 +3480,7 @@ impl FeatureKind {
             Scale(_) => "Escala",
             Stiffener(_) => "Reforço",
             Plastico(p) => p.nome(),
+            Molde(_) => "Molde",
             Thread(_) => "Rosca",
             Combine(c) => match c.op {
                 BoolOp::Add => "Unir",
@@ -3554,6 +3557,7 @@ impl FeatureKind {
             Scale(_) => "⤢",
             Stiffener(_) => "┃",
             Plastico(p) => p.simbolo(),
+            Molde(_) => "⊟",
             Thread(_) => "⌇",
             Combine(_) => "⊕",
             SplitBody(_) => "⫽",
@@ -3779,6 +3783,7 @@ impl FeatureKind {
                 exprs(&mut st.depth)
             }
             Plastico(p) => p.walk(ids, exprs),
+            Molde(m) => m.walk(ids, exprs),
             Thread(t) => {
                 exprs(&mut t.length);
                 exprs(&mut t.start);

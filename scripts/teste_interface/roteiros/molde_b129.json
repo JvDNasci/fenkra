@@ -1,0 +1,6 @@
+{
+  "descricao": "B129. (1) FENKRA_DEMO_PREVIA=molde: conferir pote, cavidade e macho afastados; Inverter direção troca as metades de lado; apagar a margem mostra o erro no comando; Concluir e Ctrl+Z tiram as duas metades e os dois coletores. (2) FENKRA_EXIBIR=inclinacao e FENKRA_DEMO_SAIDA=particao com uma peça de furo lateral aberta: a lista Contra-saídas aparece, clicar numa linha contorna a face e enquadra, clicar de novo solta; Digitada mostra X, Y e Z e o mapa muda. Os passos abaixo são do caso 1, sem clique; os outros dependem da posição na captura.",
+  "passos": [
+    {"acao": "foto", "nome": "b129_molde", "esperar": 6}
+  ]
+}

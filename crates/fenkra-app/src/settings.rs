@@ -567,6 +567,9 @@ pub struct Settings {
     pub incl_eixo: u8,
     #[serde(default)]
     pub incl_inverte: bool,
+    /// B129: direção digitada, usada quando `incl_eixo` é 3
+    #[serde(default = "direcao_da_inclinacao")]
+    pub incl_dir: [f32; 3],
     /// B579: pinta a aba de linha de dobra curva pela deformação da borda livre
     #[serde(default)]
     pub mostrar_deformacao: bool,
@@ -785,6 +788,7 @@ impl Default for Settings {
             curv_raio: raio_da_curvatura(),
             incl_eixo: eixo_da_inclinacao(),
             incl_inverte: false,
+            incl_dir: direcao_da_inclinacao(),
             mostrar_deformacao: false,
             incl_min: minimo_da_inclinacao(),
             analise_sup: Default::default(),
@@ -892,6 +896,10 @@ fn raio_da_curvatura() -> f32 {
 
 fn eixo_da_inclinacao() -> u8 {
     2
+}
+
+fn direcao_da_inclinacao() -> [f32; 3] {
+    [0., 0., 1.]
 }
 
 fn minimo_da_inclinacao() -> f32 {

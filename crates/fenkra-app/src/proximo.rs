@@ -105,12 +105,13 @@ pub fn falta(a: Act, c: &Contexto) -> Option<Falta> {
         {
             sketch_ou_corpo(c)
         }
+        Molde if c.corpos == 0 => sketch_ou_corpo(c),
         Combine(_) if c.corpos < 2 => f("A booleana combina dois corpos, e a peça tem menos de dois.", Collector, "Novo corpo"),
         // estrutural: membros nascem de linhas; ligações, cantos e saídas, de membros
         StMember if c.sketches == 0 && c.linhas_ref == 0 => f("O membro segue linhas: desenhe o arame 3D ou um sketch com as linhas da estrutura.", Geo(crate::geo_ui::GeoKind::LinePts), "Linha"),
         StPlate | StGusset | StLigacao | StWeld | StCorners | StCutList | StAssembly if c.membros == 0 => f("Ainda não há membros estruturais: placas, reforços, soldas, cantos e a lista de corte partem deles.", StMember, "Membro"),
         // montagem: restrições e juntas ligam duas peças
-        AsmMate(_) | AsmRigid | AsmInterf | AsmJoint(_) | AsmAutoJoints | AsmSimulate | AsmFeat(_) | AsmChaveta | AsmFasteners if c.pecas < 2 => {
+        AsmMate(_) | AsmRigid | AsmInterf | AsmJoint(_) | AsmAutoJoints | AsmSimulate | AsmVarrido | AsmFeat(_) | AsmChaveta | AsmFasteners if c.pecas < 2 => {
             f("Restrições, juntas e recursos de montagem ligam duas peças, e a montagem tem menos de duas.", AsmInsert, "Inserir peça")
         }
         AsmFix | AsmNumber | AsmBom | AsmReplace | AsmPattern | AsmMirror | AsmReuse | AsmDeferred | AsmSolve if c.pecas == 0 => f("A montagem ainda não tem peças.", AsmInsert, "Inserir peça"),

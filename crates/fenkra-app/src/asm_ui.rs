@@ -270,6 +270,8 @@ pub struct AsmState {
     pub interf: Option<crate::asm_interf::Estado>,
     /// peças à mostra sozinhas, travadas até sair do isolamento
     pub isolar: crate::asm_isolar::Isolamento,
+    /// painel Folga e envelope aberto (B122)
+    pub varrido: Option<crate::asm_varrido::Estado>,
     /// mover respeitando as restrições (resolve ao soltar)
     pub respect: bool,
     /// parar o movimento no primeiro contato entre sólidos
@@ -439,6 +441,7 @@ impl AsmState {
             modified: false,
             interf: None,
             isolar: Default::default(),
+            varrido: None,
             respect: true,
             stop_collision: false,
             editing_part: None,
@@ -926,7 +929,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
         _ => {
             let is_asm = matches!(
                 c,
-                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
+                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmVarrido | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
                     | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
             );
             let Some(st) = app.asm.as_mut() else {
@@ -1183,6 +1186,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                     }
                 }
                 Cmd::AsmInterf => crate::asm_interf::abrir(st),
+                Cmd::AsmVarrido => crate::asm_varrido::abrir(st),
                 _ => return false,
             }
         }
