@@ -2861,14 +2861,13 @@ fn serie_ui(ui: &mut egui::Ui, s: &mut SerieFuros, alvos: &mut Vec<Id>, names: &
     crate::editor::expr(ui, "Profundidade", &mut s.depth, vars, "mm");
     ui.label(RichText::new(tr("profundidade vazia = passante")).weak().small());
 
-    crate::editor::section(ui, "Peças do escopo");
-    let mut tirar = None;
-    for (k, t) in alvos.iter().enumerate() {
+    // B561: a caixa de seleção comum; tirar a peça tira o furo dela
+    let nome = |t: &Id| names.get(t).cloned().unwrap_or_default();
+    let sairam = crate::campo_unico::so_tirar(ui, "serie_escopo", "Peças do escopo", alvos, &nome);
+    s.pecas.retain(|p| !sairam.contains(&p.comp));
+    for t in alvos.iter() {
         ui.horizontal(|ui| {
-            ui.label(format!("🧩 {}", names.get(t).cloned().unwrap_or_default()));
-            if ui.small_button("✖").on_hover_text(tr("Tira a peça do escopo; o furo sai dela.")).clicked() {
-                tirar = Some(k);
-            }
+            ui.label(format!("🧩 {}", nome(t)));
             if s.gravar && s.gravados.iter().any(|g| g.comp == *t) && ui.small_button(tr("Isolar")).on_hover_text(tr("Corta o link: o furo vira comum na peça e sai da série.")).clicked() {
                 acao = Some(AcaoSerie::Isolar(*t));
             }
@@ -2889,10 +2888,6 @@ fn serie_ui(ui: &mut egui::Ui, s: &mut SerieFuros, alvos: &mut Vec<Id>, names: &
                 (p.dia, p.rosca, p.prof) = (dia, rosca, prof);
             }
         }
-    }
-    if let Some(k) = tirar {
-        let c = alvos.remove(k);
-        s.pecas.retain(|p| p.comp != c);
     }
     if ui.button(tr("⟳ Escopo pelo eixo")).on_hover_text(tr("Acrescenta as peças que o eixo cruza agora.")).clicked() {
         acao = Some(AcaoSerie::Reescopar);
@@ -3189,19 +3184,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                 let serie = matches!(f.kind, AsmFeatKind::Serie(_));
                 let fid = f.id;
                 if !serie {
-                    crate::editor::section(ui, "Peças afetadas");
-                }
-                let mut del = None;
-                for (k, t) in f.targets.iter().enumerate().filter(|_| !serie) {
-                    ui.horizontal(|ui| {
-                        ui.label(format!("🧩 {}", names.get(t).cloned().unwrap_or_default()));
-                        if ui.small_button("✖").clicked() {
-                            del = Some(k);
-                        }
-                    });
-                }
-                if let Some(k) = del {
-                    f.targets.remove(k);
+                    crate::campo_unico::so_tirar(ui, "asm_afetadas", "Peças afetadas", &mut f.targets, &|t: &Id| names.get(t).cloned().unwrap_or_default());
                 }
                 let add: Vec<Id> = picked_comps.iter().copied().filter(|c| !f.targets.contains(c) && !matches!(f.kind, AsmFeatKind::Cut { tool, .. } if tool == *c)).collect();
                 if ui.add_enabled(!add.is_empty(), egui::Button::new(format!("{} ({})", tr("+ peças clicadas na viewport"), add.len()))).clicked() {

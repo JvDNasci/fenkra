@@ -14,6 +14,8 @@ const PAINEIS: &[(&str, &str)] = &[
     ("feat_ui.rs", include_str!("feat_ui.rs")),
     ("geo_ui.rs", include_str!("geo_ui.rs")),
     ("plastico_rec_ui.rs", include_str!("plastico_rec_ui.rs")),
+    ("st_ligacao_ui.rs", include_str!("st_ligacao_ui.rs")),
+    ("st_coletor_ui.rs", include_str!("st_coletor_ui.rs")),
     ("st_placas_ui.rs", include_str!("st_placas_ui.rs")),
     ("st_solda_ui.rs", include_str!("st_solda_ui.rs")),
 ];
@@ -42,6 +44,9 @@ const LISTAS_PERMITIDAS: &[(&str, &[&str])] = &[
         ],
     ),
     ("geo_ui.rs", &["from_id_salt(salt)", "from_id_salt(\"g_swk\")"]),
+    // a lista no ✎ da ponta do membro e o modelo da dobradiça; o tipo de canto na edição de vários
+    ("st_ligacao_ui.rs", &["from_id_salt(id)", "from_id_salt(\"lig_modelo\")"]),
+    ("st_coletor_ui.rs", &["from_id_salt(\"st_varios_canto\")"]),
     ("feat_ui.rs", &["from_id_salt((\"secoes\", i))", "from_id_salt(\"th_spec\")", "from_id_salt(\"smb_pos\")", "from_id_salt(\"sms_tipo\")", "from_id_salt(\"smf_tab\")"]),
 ];
 
@@ -138,4 +143,26 @@ fn a_caixa_de_um_elemento_troca_no_clique_e_esvazia_no_del() {
     let del = egui::Event::Key { key: egui::Key::Delete, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
     quadro(&ctx, 2, vec![del], |ui| desenha(&mut p, vec![], ui));
     assert_eq!(p, crate::slots::plane(), "Del esvazia o campo de um elemento");
+}
+
+/// B561: listas da montagem na mesma caixa: marcar e Del tira, e o clique do 3D não entra aqui.
+#[test]
+fn lista_da_montagem_marca_e_tira_na_caixa_comum() {
+    use eframe::egui;
+    let ctx = egui::Context::default();
+    let mut pecas = vec![fenkra_core::Id(1), fenkra_core::Id(2), fenkra_core::Id(3)];
+    let nome = |x: &fenkra_core::Id| format!("Peça {}", x.0);
+    let mut sairam = vec![];
+    quadro(&ctx, 1, vec![], |ui| sairam = crate::campo_unico::so_tirar(ui, "b561_pecas", "Peças afetadas", &mut pecas, &nome));
+    assert!(sairam.is_empty() && pecas.len() == 3);
+    assert!(crate::campo_unico::vistas(&ctx).iter().any(|x| x == "b561_pecas"));
+    let mut m = crate::caixa_selecao::Marcas::default();
+    m.clicar(0, false, false);
+    m.clicar(2, true, false);
+    crate::caixa_selecao::guardar_marcas(&ctx, "b561_pecas", m);
+    // o mouse sobre a caixa: o Del é dela
+    let del = egui::Event::Key { key: egui::Key::Delete, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    quadro(&ctx, 1, vec![egui::Event::PointerMoved(egui::pos2(60., 60.)), del], |ui| sairam = crate::campo_unico::so_tirar(ui, "b561_pecas", "Peças afetadas", &mut pecas, &nome));
+    assert_eq!(pecas, vec![fenkra_core::Id(2)]);
+    assert_eq!(sairam, vec![fenkra_core::Id(1), fenkra_core::Id(3)]);
 }

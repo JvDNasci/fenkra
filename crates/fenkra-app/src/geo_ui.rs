@@ -1019,7 +1019,7 @@ pub(crate) fn bag<T: Clone + PartialEq + Send + Sync + 'static>(
     vazio: Option<T>,
     mesmo: impl Fn(&T, &T) -> bool,
 ) {
-    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: None, dono: None, dados: None, clicados: vec![], nome: &name, origem: None, cand: None, blank: &blank, vazio, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
+    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: None, dono: None, dados: None, clicados: vec![], nome: &name, origem: None, cand: None, blank: &blank, vazio, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, so_tirar: false, menu: None, espera: None };
     crate::caixa_arvore::caixa(ui, c, items, picked, &mut edit);
 }
 
@@ -1047,7 +1047,7 @@ pub(crate) fn bag_contrato<T: Clone + PartialEq + Send + Sync + 'static>(
 ) {
     let entrada = crate::contrato::entrada_do_doc(doc, dono, salt);
     let dados = entrada.as_ref().and_then(|e| doc.dados_campo(dono, e.id));
-    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: entrada.as_ref(), dono: Some(dono), dados, clicados: crate::contrato::tipos_clicados(seed), nome: &name, origem, cand, blank: &blank, vazio, mesmo: &mesmo, navegar: Some(doc), unico: false, sem_lista: false, menu: None, espera: None };
+    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: entrada.as_ref(), dono: Some(dono), dados, clicados: crate::contrato::tipos_clicados(seed), nome: &name, origem, cand, blank: &blank, vazio, mesmo: &mesmo, navegar: Some(doc), unico: false, sem_lista: false, so_tirar: false, menu: None, espera: None };
     crate::caixa_arvore::caixa(ui, c, items, picked, &mut edit);
 }
 

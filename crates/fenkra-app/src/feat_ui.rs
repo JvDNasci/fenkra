@@ -497,7 +497,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::StructPlate(p) => {
             crate::st_placas_ui::placa_panel(ui, doc, me, p, vars, seed);
         }
-        FeatureKind::StructLigacao(l) => crate::st_ligacao_ui::painel(ui, doc, l, seed),
+        FeatureKind::StructLigacao(l) => crate::st_ligacao_ui::painel(ui, doc, l, picked_faces),
         FeatureKind::StructGusset(g) => {
             crate::st_placas_ui::reforco_panel(ui, doc, me, g, vars, seed);
         }

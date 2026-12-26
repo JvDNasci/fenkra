@@ -16,6 +16,9 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Lado da chapa", "Side of the sheet"),
     ("Parede para fora: mantém o volume interno.", "Wall outward: keeps the inner volume."),
     ("Parede para dentro: mantém a medida de fora.", "Wall inward: keeps the outer size."),
+    // B561: listas que só tiram
+    ("Marque os itens (Ctrl e Shift somam) e use Del ou ✖ para tirar.", "Mark the items (Ctrl and Shift add) and use Del or ✖ to remove them."),
+    ("nenhum elemento", "no elements"),
     // B625: furos em série e passagem de reforçador
     ("em série, com o diâmetro seguindo a altura da alma", "in series, with the diameter following the web height"),
     ("Margem até a borda", "Margin to the edge"),

@@ -51,6 +51,9 @@ pub struct Caixa<'a, T> {
     pub unico: bool,
     /// B561: não há lista para escolher o item sem o 3D (faces e pontos do modelo)
     pub sem_lista: bool,
+    /// B561: lista que nasce de outro lugar (peças que o furo cruza, peças do passo): aqui só se tira,
+    /// então os textos não convidam a clicar no 3D
+    pub so_tirar: bool,
     /// B561: opções a mais do botão direito do item (Extrair)
     pub menu: Option<&'a dyn Fn(&mut egui::Ui, &T)>,
     /// cor e dica do campo sem descritor
@@ -235,7 +238,8 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
         let r = if est.ativo {
             ui.add(egui::Label::new(RichText::new(format!("▶ {txt}")).strong().color(cor)).sense(egui::Sense::click())).on_hover_text(format!("{dica}{}", tr("Campo ativo: cada clique no 3D ou na árvore soma um elemento; clicar de novo num escolhido o tira.")))
         } else {
-            ui.add(egui::Label::new(txt).sense(egui::Sense::click())).on_hover_text(format!("{dica}{}", tr("Clique para escolher este campo: o próximo clique no 3D vem para cá (Tab passa ao seguinte).")))
+            let texto = if c.so_tirar { "Marque os itens (Ctrl e Shift somam) e use Del ou ✖ para tirar." } else { "Clique para escolher este campo: o próximo clique no 3D vem para cá (Tab passa ao seguinte)." };
+            ui.add(egui::Label::new(txt).sense(egui::Sense::click())).on_hover_text(format!("{dica}{}", tr(texto)))
         };
         if r.clicked() {
             crate::campos::focar(&ctx, id);
@@ -259,7 +263,7 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             if items.is_empty() {
-                ui.label(RichText::new(tr("nenhum elemento: clique no 3D ou na árvore")).weak().small());
+                ui.label(RichText::new(tr(if c.so_tirar { "nenhum elemento" } else { "nenhum elemento: clique no 3D ou na árvore" })).weak().small());
             }
             // nós por origem: os itens consecutivos da mesma origem ficam sob o mesmo nó (a ordem dos
             // dados não muda); em campo ordenado a lista é plana e numerada
@@ -444,7 +448,7 @@ mod tests {
             let origem = |x: &i32| Some(format!("Sketch {}", x / 2));
             let blank = || 0;
             let mesmo = |a: &i32, b: &i32| a == b;
-            let c = Caixa { salt: "g_rc", label: "Curvas", min: 1, entrada: Some(&e), dono: Some(Id(9)), dados: Some(&d), clicados: vec![], nome: &nome, origem: Some(&origem), cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
+            let c = Caixa { salt: "g_rc", label: "Curvas", min: 1, entrada: Some(&e), dono: Some(Id(9)), dados: Some(&d), clicados: vec![], nome: &nome, origem: Some(&origem), cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, so_tirar: false, menu: None, espera: None };
             caixa(ui, c, &mut items, &[], &mut |_, _, _| {});
             assert_eq!(items, vec![1, 2, 3, 4]);
         });
@@ -464,7 +468,7 @@ mod tests {
             let nome = |x: &i32| format!("item {x}");
             let blank = || 0;
             let mesmo = |a: &i32, b: &i32| a == b;
-            let c = Caixa { salt: "g_x", label: "Arestas", min: 0, entrada: Some(&e), dono: Some(Id(1)), dados: None, clicados: clicados.clone(), nome: &nome, origem: None, cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
+            let c = Caixa { salt: "g_x", label: "Arestas", min: 0, entrada: Some(&e), dono: Some(Id(1)), dados: None, clicados: clicados.clone(), nome: &nome, origem: None, cand: None, blank: &blank, vazio: None, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, so_tirar: false, menu: None, espera: None };
             caixa(&mut ui, c, items, &[], &mut |_, _, _| {});
             crate::campos::fim(ui.ctx());
         });

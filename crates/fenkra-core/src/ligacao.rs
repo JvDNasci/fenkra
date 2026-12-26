@@ -101,9 +101,6 @@ pub struct Ligacao {
     /// clique no 3D ainda por resolver pelo painel (não é gravado)
     #[serde(skip)]
     pub clique: Option<[f64; 3]>,
-    /// o próximo clique escolhe o segundo membro
-    #[serde(skip)]
-    pub escolher_b: bool,
 }
 
 impl Ligacao {
