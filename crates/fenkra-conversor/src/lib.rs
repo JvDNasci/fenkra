@@ -21,6 +21,7 @@ mod matriz;
 mod modelo;
 mod occt;
 mod opcoes;
+pub mod placa;
 mod plano;
 pub mod processo;
 mod pmi_grafico;
@@ -39,6 +40,7 @@ pub use opcoes::{Destino, EsquemaSaida, Estrutura, ModoIges, OpcoesExportar, Opc
 pub use malha::{Cena, OpcoesMalha, ProvedorMalha};
 pub use matriz::{Capacidades, LinhaMatriz};
 pub use pmi_step::{anotacoes_com_modo, anotacoes_do_documento, face_do_alvo, ModoPmi, SaidaPmi, NOTAS_PMI};
+pub use placa::ProvedorPlaca;
 pub use provedor::{Provedor, Registro};
 pub use tresdm::Provedor3dm;
 pub use relatorio::{Contagem, Defeito, LinhaReparo, Nota, Relatorio, TipoDefeito, NOTAS};

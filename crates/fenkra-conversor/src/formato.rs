@@ -46,6 +46,10 @@ pub enum Formato {
     Tresds,
     /// desenho 2D na linguagem de pena das plotters: vira sketches, como o DXF
     Plt,
+    /// placa eletrônica em texto; só leitura, com a biblioteca de componentes ao lado
+    Idf,
+    /// placa eletrônica em XML; só leitura, experimental
+    Idx,
 }
 
 impl Formato {
@@ -53,7 +57,7 @@ impl Formato {
     pub const MALHA: [Formato; 16] = [Formato::Stl, Formato::Obj, Formato::Ply, Formato::Tmf, Formato::Amf, Formato::Gltf, Formato::Glb, Formato::Vrml, Formato::X3d, Formato::Collada, Formato::Usda, Formato::Usdz, Formato::Ifc, Formato::Fbx, Formato::Off, Formato::Tresds];
 
     /// Todos os formatos que o conversor conhece, na ordem da tela.
-    pub const TODOS: [Formato; 25] = [
+    pub const TODOS: [Formato; 27] = [
         Formato::Step,
         Formato::Iges,
         Formato::Brep,
@@ -79,10 +83,17 @@ impl Formato {
         Formato::Fbx,
         Formato::Off,
         Formato::Tresds,
+        Formato::Idf,
+        Formato::Idx,
     ];
 
     pub fn e_malha(self) -> bool {
         Self::MALHA.contains(&self)
+    }
+
+    /// Placa eletrônica: vira uma chapa com furos e os componentes em bloco.
+    pub fn e_placa(self) -> bool {
+        matches!(self, Formato::Idf | Formato::Idx)
     }
 
     /// Formato de desenho plano, que vive de esboços e não de sólidos.
@@ -117,6 +128,8 @@ impl Formato {
             Formato::Off => "OFF",
             Formato::Tresds => "3DS",
             Formato::Plt => "PLT",
+            Formato::Idf => "IDF",
+            Formato::Idx => "IDX",
         }
     }
 
@@ -147,6 +160,8 @@ impl Formato {
             Formato::Off => &["off"],
             Formato::Tresds => &["3ds"],
             Formato::Plt => &["plt", "hpgl"],
+            Formato::Idf => &["emn", "idb", "bdf", "idf"],
+            Formato::Idx => &["idx"],
         }
     }
 
@@ -164,6 +179,8 @@ impl Formato {
             Some(Formato::Brep)
         } else if texto.starts_with('{') && tem_marca_da_arvore(conteudo) {
             Some(Formato::Arvore)
+        } else if crate::placa::parece_idf(texto) {
+            Some(Formato::Idf)
         } else if e_3dm(conteudo) {
             Some(Formato::Tresdm)
         } else if crate::dwg::e_dwg(conteudo) {
@@ -238,6 +255,7 @@ fn por_conteudo_de_malha(conteudo: &[u8]) -> Option<Formato> {
         Some("amf") => return Some(Formato::Amf),
         Some("X3D") => return Some(Formato::X3d),
         Some("COLLADA") => return Some(Formato::Collada),
+        Some(e) if crate::placa::raiz_e_idx(e) => return Some(Formato::Idx),
         _ => {}
     }
     let texto = String::from_utf8_lossy(&conteudo[..conteudo.len().min(4096)]);
@@ -296,7 +314,7 @@ pub fn e_3dm(conteudo: &[u8]) -> bool {
 pub fn detectar(caminho: &Path, conteudo: &[u8]) -> Result<(Formato, bool), ErroConv> {
     let Some(f) = Formato::por_conteudo(conteudo) else {
         return Err(ErroConv::Formato(format!(
-            "'{}' não parece um formato que o Fenkra leia (STEP, IGES, BREP, DXF, árvore paramétrica ou malha aberta): exporte STEP AP214 ou AP242 no programa de origem",
+            "'{}' não parece um formato que o Fenkra leia (STEP, IGES, BREP, DXF, árvore paramétrica, placa eletrônica ou malha aberta): exporte STEP AP214 ou AP242 no programa de origem",
             caminho.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default()
         )));
     };
@@ -324,7 +342,7 @@ mod testes {
 
     #[test]
     fn malhas_sao_reconhecidas_pelo_conteudo() {
-        let casos: [(&[u8], Formato); 14] = [
+        let casos: [(&[u8], Formato); 16] = [
             (b"ply\nformat ascii 1.0\n", Formato::Ply),
             (b"#VRML V2.0 utf8\n", Formato::Vrml),
             (b"#usda 1.0\n", Formato::Usda),
@@ -338,6 +356,8 @@ mod testes {
             (b"COFF\n3 1 0\n", Formato::Off),
             (b"MM\x10\0\0\0\x02\0\x0a\0\0\0\x03\0\0\0", Formato::Tresds),
             (b"PXR-USDC\0\x08", Formato::Usda),
+            (b".HEADER\nBOARD_FILE 3.0 \"a\" b 1\n", Formato::Idf),
+            (b"<?xml version=\"1.0\"?><f:EDMDDataSet xmlns:f=\"u\"/>", Formato::Idx),
             (b"IN;SP1;PU0,0;PD400,0;", Formato::Plt),
         ];
         for (conteudo, f) in casos {

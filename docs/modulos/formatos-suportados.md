@@ -30,3 +30,5 @@
 | FBX | fbx | sim | – | – | sim | sim | – | sim | – | – | sim | Fenkra |
 | OFF | off | sim | sim | – | sim | sim | – | – | – | – | – | Fenkra |
 | 3DS | 3ds | sim | sim | – | sim | sim | – | – | – | – | – | Fenkra |
+| IDF | emn, idb, bdf, idf | sim | – | sim | – | – | – | sim | – | – | sim | Fenkra |
+| IDX | idx | sim | – | sim | – | – | – | sim | – | – | sim | Fenkra |

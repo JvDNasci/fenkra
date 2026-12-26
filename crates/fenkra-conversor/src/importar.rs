@@ -3,6 +3,7 @@
 //! a miniatura. Roda dentro do processo filho; o resultado é só dado.
 
 use crate::relatorio::*;
+use crate::documento::montar_sobre;
 use crate::{detectar, montar_documento, texto_do_caminho, Contagem, Defeito, Destino, ErroConv, Formato, LinhaReparo, ModeloNeutro, OpcoesImportar, Registro, Relatorio, TipoDefeito};
 use fenkra_core::{Document, SeloOrigem};
 use fenkra_kernel::{version, InfoReparo, Xform};
@@ -81,6 +82,10 @@ pub(crate) fn declarada_em_mm(unidades: &str) -> f64 {
     let u = unidades.to_uppercase();
     if u.contains("INCH") || u == "IN" {
         25.4
+    } else if u == "THOU" {
+        0.0254
+    } else if u == "TNM" {
+        1e-5
     } else if u.contains("FOOT") || u.contains("FEET") {
         304.8
     } else if u.contains("MICRO") {
@@ -226,7 +231,7 @@ pub(crate) fn o_que_fica_fora(modelo: &ModeloNeutro, conjunto: bool, r: &mut Rel
     if modelo.tem_montagem() && !conjunto {
         r.nao_carrega.push(Nota::nova(FORA_MONTAGEM, &[]));
     }
-    if modelo.formato.e_malha() {
+    if modelo.formato.e_malha() || modelo.formato.e_placa() {
         for item in &xde.ignoradas {
             let (oque, n) = item.split_once('\t').unwrap_or((item, "1"));
             r.nao_carrega.push(Nota::nova(FORA_MALHA_ITENS, &[oque.to_string(), n.to_string()]));
@@ -359,6 +364,9 @@ impl Registro {
                 r.avisos.push(Nota::nova(AV_ESCALA, &[format!("{}", r.escala)]));
             }
         }
+        if formato == Formato::Idx {
+            r.avisos.push(Nota::nova(AV_EXPERIMENTAL_IDX, &[]));
+        }
         reparar(&mut modelo, o, &mut r)?;
         listar_defeitos(&modelo, &mut r)?;
         medir(&modelo, &mut r)?;
@@ -382,14 +390,33 @@ impl Registro {
             derivado_de: None,
             relatorio: None,
         };
+        // a placa eletrônica entra com a receita: esboço da borda e dos furos, e extrusão pela espessura
+        let placa = if formato.e_placa() {
+            let mut p = crate::placa::Placa::ler(formato, caminho, &bytes)?;
+            p.escalar(r.escala);
+            Some(p.documento()?)
+        } else {
+            None
+        };
         // o documento antes da miniatura: a malha fica na forma e iria junto para o B-rep
         let (mut doc, mut pecas) = if conjunto {
-            let (c, corpos) = modelo.para_conjunto(&nome_doc, texto, &selo)?;
+            let (mut c, corpos) = modelo.para_conjunto(&nome_doc, texto, &selo)?;
             r.corpos = corpos;
+            // a placa é a primeira ocorrência, e por isso a primeira peça
+            if let (Some(mut d), Some((_, primeira))) = (placa, c.pecas.first_mut()) {
+                d.origem = Some(selo);
+                *primeira = d;
+            }
             let primeira = c.pecas.first().map(|(_, d)| d.clone()).ok_or_else(|| ErroConv::Leitura("arquivo sem peças".into()))?;
             (primeira, Some(c))
         } else {
-            let (d, corpos) = montar_documento(&modelo, &nome_doc, texto, selo)?;
+            let (d, corpos) = match placa {
+                Some(mut base) => {
+                    base.name.clone_from(&nome_doc);
+                    montar_sobre(base, Some(0), &modelo, texto, selo)?
+                }
+                None => montar_documento(&modelo, &nome_doc, texto, selo)?,
+            };
             r.corpos = corpos;
             (d, None)
         };

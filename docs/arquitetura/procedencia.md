@@ -396,3 +396,11 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   bits), das palavras do USD em texto e dos comandos da linguagem de pena (duas letras, 0,025 mm por passo): escritas
   de memória, a partir do conhecimento geral desses formatos. Nenhuma especificação foi aberta nesta leva e nenhum
   código foi copiado. Os testes gravam e leem com o próprio Fenkra; falta conferir com arquivos de outros programas.
+
+## Placa eletrônica em IDF e IDX (B142, 25/12)
+- **IDF**: ordem dos campos, unidades (THOU, MM, TNM), sentido do ângulo e regra do componente embaixo conferidos no
+  leitor do KiCad (software livre, `utils/idftools`, https://gitlab.com/kicad/code/kicad) e na documentação do pacote
+  `idf-parser` (https://docs.rs/idf-parser). Só o entendimento do formato; nenhum código copiado. A placa de prova foi
+  escrita aqui.
+- **IDX (EDMD)**: **sem fonte conferida.** Nem o esquema nem um arquivo de exemplo público foram achados; as etiquetas
+  vêm de memória. Por isso a leitura aparece como Experimental no relatório da importação.

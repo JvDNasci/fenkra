@@ -400,7 +400,8 @@ fn relatorio_ui(ui: &mut egui::Ui, rel: &Relatorio, realce: Option<usize>) -> Sa
 impl App {
     pub(super) fn importar_arquivo(&mut self) {
         let malhas: Vec<&str> = fenkra_conversor::Formato::MALHA.iter().filter(|f| Registro::default().capacidades(**f).ler).flat_map(|f| f.extensoes().iter().copied()).collect();
-        let dialogo = crate::dialogo_dono::novo().add_filter(tr("Todos os formatos"), &Registro::default().extensoes_de_leitura()).add_filter("STEP, IGES, BREP, DXF, DWG", &["step", "stp", "igs", "iges", "brep", "dxf", "dwg"]).add_filter(tr("Malha"), &malhas).add_filter(tr("Árvore paramétrica"), &["fkx"]).add_filter(tr("Todos os arquivos"), &["*"]);
+        let placas: Vec<&str> = fenkra_conversor::Formato::TODOS.iter().filter(|f| f.e_placa()).flat_map(|f| f.extensoes().iter().copied()).collect();
+        let dialogo = crate::dialogo_dono::novo().add_filter(tr("Todos os formatos"), &Registro::default().extensoes_de_leitura()).add_filter("STEP, IGES, BREP, DXF, DWG", &["step", "stp", "igs", "iges", "brep", "dxf", "dwg"]).add_filter(tr("Malha"), &malhas).add_filter(tr("Placa eletrônica"), &placas).add_filter(tr("Árvore paramétrica"), &["fkx"]).add_filter(tr("Todos os arquivos"), &["*"]);
         let Some(caminho) = dialogo.pick_file() else { return };
         self.abrir_painel_importar(caminho);
     }

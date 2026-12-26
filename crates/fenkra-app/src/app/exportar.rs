@@ -302,7 +302,7 @@ mod testes {
 
     #[test]
     fn termos_do_relatorio_de_malha_tem_traducao() {
-        for t in fenkra_conversor::malha::ITENS_FORA {
+        for t in fenkra_conversor::malha::ITENS_FORA.iter().chain(fenkra_conversor::placa::ITENS_FORA) {
             assert!(crate::i18n::tem_traducao(t), "sem tradução: {t}");
         }
     }
