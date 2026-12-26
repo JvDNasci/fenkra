@@ -328,6 +328,8 @@ mod chapa_deformacao;
 mod chapa_unif_ui;
 mod chapa_b35_ui;
 mod chapa_fab_ui;
+mod ferramental_ui;
+mod textos_manufatura;
 mod chapa_anim_ui;
 mod textos_chapa_fab;
 mod chapa_alivio_ui;

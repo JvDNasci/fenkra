@@ -29,6 +29,7 @@ pub mod estilo_chapa;
 pub mod estudo;
 pub mod estudo_fisica;
 pub mod expr;
+pub mod ferramental;
 pub mod formato;
 pub mod ligacao;
 pub mod macros;

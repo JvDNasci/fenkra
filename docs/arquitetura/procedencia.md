@@ -483,3 +483,6 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - **Critério do Fenkra, sem fonte:** faixas de verde, amarelo e vermelho; tolerâncias de 5° e 10° para dizer que uma
   parte está torta ou girada; três quartos do limite como fim de curso; índice de conforto; grossura dos membros; passo
   de 600 mm, 1 m/s e balanço da caminhada.
+## Máquinas e ferramentas (B171, ADR 0143), 26/12/2026
+- Nenhuma página externa aberta. As medidas de fábrica (dobradeira, punção, matriz, tocha, soquete e chave) são
+  **sugestões sem fonte**, em números redondos, sem marca. A tela diz isso em cada item.

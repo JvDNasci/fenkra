@@ -1,0 +1,43 @@
+{
+  "esquema": 1,
+  "versao": "2026.12-1",
+  "revisao": 0,
+  "nota": "Exemplos para começar. São sugestões sem fonte: troque pelas medidas das suas máquinas e ferramentas.",
+  "dobradeiras": [
+    { "nome": "Dobradeira de exemplo 1,2 m", "comprimento": 1200, "altura_livre": 300, "avental_espessura": 60, "avental_altura": 300, "mesa_largura": 80, "mesa_altura": 300, "sugestao": true },
+    { "nome": "Dobradeira de exemplo 3 m", "comprimento": 3000, "altura_livre": 400, "avental_espessura": 100, "avental_altura": 400, "mesa_largura": 120, "mesa_altura": 400, "sugestao": true }
+  ],
+  "puncoes": [
+    { "nome": "Punção 88° curto", "angulo": 88, "raio_ponta": 1, "altura": 65, "largura_corpo": 20, "sugestao": true },
+    { "nome": "Punção 88° alto", "angulo": 88, "raio_ponta": 1, "altura": 120, "largura_corpo": 20, "sugestao": true },
+    { "nome": "Punção agudo 30°", "angulo": 30, "raio_ponta": 1, "altura": 100, "largura_corpo": 20, "sugestao": true }
+  ],
+  "matrizes": [
+    { "nome": "Matriz V8", "abertura_v": 8, "angulo_v": 88, "altura": 60, "ombro": 8, "sugestao": true },
+    { "nome": "Matriz V16", "abertura_v": 16, "angulo_v": 88, "altura": 60, "ombro": 10, "sugestao": true },
+    { "nome": "Matriz V24", "abertura_v": 24, "angulo_v": 88, "altura": 80, "ombro": 12, "sugestao": true },
+    { "nome": "Matriz V16 aguda", "abertura_v": 16, "angulo_v": 30, "altura": 80, "ombro": 12, "sugestao": true }
+  ],
+  "tochas": [
+    { "nome": "Tocha MIG/MAG de exemplo", "processo": "MIG/MAG", "raio_bocal": 10, "afastamento": 15, "comprimento": 200, "faixa_trabalho": 30, "faixa_deslocamento": 30, "sugestao": true },
+    { "nome": "Tocha TIG de exemplo", "processo": "TIG", "raio_bocal": 7, "afastamento": 8, "comprimento": 150, "faixa_trabalho": 30, "faixa_deslocamento": 30, "sugestao": true }
+  ],
+  "soquetes": [
+    { "nome": "Soquete 8", "abertura": 8, "interno": false, "diametro": 13, "comprimento": 25, "extensao_diametro": 25, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Soquete 10", "abertura": 10, "interno": false, "diametro": 16, "comprimento": 25, "extensao_diametro": 25, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Soquete 13", "abertura": 13, "interno": false, "diametro": 20, "comprimento": 32, "extensao_diametro": 30, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Soquete 16", "abertura": 16, "interno": false, "diametro": 24, "comprimento": 38, "extensao_diametro": 30, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Soquete 18", "abertura": 18, "interno": false, "diametro": 26, "comprimento": 38, "extensao_diametro": 30, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Soquete 24", "abertura": 24, "interno": false, "diametro": 34, "comprimento": 42, "extensao_diametro": 34, "extensao_comprimento": 120, "sugestao": true },
+    { "nome": "Ponta sextavada 4", "abertura": 4, "interno": true, "diametro": 6, "comprimento": 30, "extensao_diametro": 25, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Ponta sextavada 5", "abertura": 5, "interno": true, "diametro": 7, "comprimento": 30, "extensao_diametro": 25, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Ponta sextavada 6", "abertura": 6, "interno": true, "diametro": 8, "comprimento": 30, "extensao_diametro": 25, "extensao_comprimento": 100, "sugestao": true },
+    { "nome": "Ponta sextavada 8", "abertura": 8, "interno": true, "diametro": 10, "comprimento": 40, "extensao_diametro": 30, "extensao_comprimento": 100, "sugestao": true }
+  ],
+  "chaves": [
+    { "nome": "Chave fixa 10", "abertura": 10, "cabeca_diametro": 24, "espessura": 6, "cabo_largura": 12, "comprimento": 140, "giro_minimo": 60, "sugestao": true },
+    { "nome": "Chave fixa 13", "abertura": 13, "cabeca_diametro": 30, "espessura": 7, "cabo_largura": 14, "comprimento": 170, "giro_minimo": 60, "sugestao": true },
+    { "nome": "Chave fixa 16", "abertura": 16, "cabeca_diametro": 36, "espessura": 8, "cabo_largura": 16, "comprimento": 200, "giro_minimo": 60, "sugestao": true },
+    { "nome": "Chave fixa 18", "abertura": 18, "cabeca_diametro": 40, "espessura": 9, "cabo_largura": 18, "comprimento": 220, "giro_minimo": 60, "sugestao": true }
+  ]
+}
