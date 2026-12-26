@@ -129,6 +129,16 @@ pub const MAPAS: &[Mapa] = &[
         ],
     },
     Mapa {
+        bancada: Bench::Ergonomia,
+        resumo: "Da pessoa parada na frente do posto ao relatório da postura.",
+        etapas: &[
+            e("erg_corpo_aula", "Pôr o manequim no lugar e escolher o tamanho da pessoa.", &["erg_manequim", "erg_postura"]),
+            e("erg_alcance_aula", "Prender as mãos na peça e ver se elas chegam.", &["erg_alcance"]),
+            e("erg_notas_aula", "Ver o conforto no corpo e as notas dos métodos.", &["erg_conforto", "erg_avaliar"]),
+            e("erg_saida_aula", "Montar a sequência no tempo e gravar o relatório.", &["erg_animar", "erg_relatorio"]),
+        ],
+    },
+    Mapa {
         bancada: Bench::Desenho,
         resumo: "Da folha em branco ao desenho exportado, com vistas ligadas ao modelo.",
         etapas: &[
@@ -167,6 +177,7 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
         Bench::FormaLivre => "Forma livre",
         Bench::Cam => "Usinagem",
         Bench::Compositos => "Compósitos",
+        Bench::Ergonomia => "Ergonomia",
         Bench::Montagem => "Montagem",
         Bench::Chapa => "Chapa metálica",
         Bench::Estrutural => "Estrutural",
@@ -175,7 +186,7 @@ pub fn nome_da_bancada(b: Bench) -> &'static str {
     }
 }
 
-pub const BANCADAS: [Bench; 10] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Desenho];
+pub const BANCADAS: [Bench; 11] = [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Ergonomia, Bench::Desenho];
 
 #[cfg(test)]
 mod testes {

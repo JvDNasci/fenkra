@@ -89,10 +89,14 @@ pub enum Group {
     LamCamadas,
     LamConferir,
     LamSaida,
+    /// B152: manequim na montagem
+    ErgManequim,
+    ErgAvaliar,
+    ErgSaida,
 }
 
 impl Group {
-    pub const ALL: [Group; 54] = [
+    pub const ALL: [Group; 57] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -147,6 +151,9 @@ impl Group {
         Group::LamCamadas,
         Group::LamConferir,
         Group::LamSaida,
+        Group::ErgManequim,
+        Group::ErgAvaliar,
+        Group::ErgSaida,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -232,6 +239,9 @@ impl Group {
             Group::LamCamadas => tr("Molde e camadas"),
             Group::LamConferir => tr("Corte e fibras"),
             Group::LamSaida => tr("Livro e sólido"),
+            Group::ErgManequim => tr("Manequim e alcance"),
+            Group::ErgAvaliar => tr("Conforto e notas"),
+            Group::ErgSaida => tr("Sequência e relatório"),
         }
     }
 }
@@ -255,6 +265,8 @@ pub enum Bench {
     Cam,
     /// laminados de fibra sobre um molde (B622)
     Compositos,
+    /// manequim e avaliação de postura sobre a montagem (B152)
+    Ergonomia,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação

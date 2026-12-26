@@ -390,3 +390,27 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Ergonomia (B152, B178, B208, B209, ADR 0135), 26/12/2026
+- **Só números e regras de pontuação**, escritos com nossas palavras. Nenhum texto, figura ou planilha copiado.
+- Medidas do corpo: ANSUR II, Gordon e outros, *2012 Anthropometric Survey of U.S. Army Personnel*, NATICK/TR-15/007,
+  2014, distribuição livre (https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf). Percentis 5, 50 e 95 de
+  homens e mulheres. São militares dos Estados Unidos: valor sugerido e editável.
+- Limites das juntas: estudo de amplitude articular do CDC (Soucie e outros, 2010,
+  https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom), homens de 20 a 44 anos; e, para o que ele não mede, Luttgens e
+  Hamilton, 1997, pela tabela em https://wikem.org/wiki/Joint_ROM_(Table). A flexão do tronco de 90° é sugestão, sem fonte.
+- RULA: McAtamney e Corlett, 1993. Tabelas A, B e C e regras pela planilha pública
+  https://ergo-plus.com/wp-content/uploads/RULA.pdf; regras conferidas em
+  https://www.ergonautas.upv.es/metodos/rula. **Os números das três tabelas foram lidos numa fonte só.**
+- REBA: Hignett e McAtamney, 2000. Tabelas pela planilha pública https://ergo-plus.com/wp-content/uploads/REBA.pdf,
+  iguais às do código aberto https://github.com/rs9000/ergonomics; regra das pernas conferida em
+  https://www.ergonautas.upv.es/metodos/reba/reba-ayuda.php.
+- OWAS: Karhu, Kansi e Kuorinka, 1977. As 252 combinações por
+  https://www.ergonautas.upv.es/metodos/owas/owas-ayuda.php, iguais às de um artigo do IJPTE, vol. 2, n. 1, 2023,
+  p. 103-112. Um instrutivo universitário diverge em cerca de 13 células e foi descartado.
+- NIOSH: equação revisada de 1991. Multiplicadores e tabela de frequência iguais em
+  https://www.ergonautas.upv.es/metodos/niosh/niosh-ayuda.php e no manual técnico da OSHA, seção VII, capítulo 1. O
+  exemplo do teste (limite de 8,60 kg, índice 1,48) é de https://ergo-plus.com/niosh-lifting-equation-single-task/.
+- **Critério do Fenkra, sem fonte:** faixas de verde, amarelo e vermelho; tolerâncias de 5° e 10° para dizer que uma
+  parte está torta ou girada; três quartos do limite como fim de curso; índice de conforto; grossura dos membros; passo
+  de 600 mm, 1 m/s e balanço da caminhada.

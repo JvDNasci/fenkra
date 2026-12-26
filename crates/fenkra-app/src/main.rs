@@ -201,6 +201,8 @@ mod escoamento_ui;
 mod compositos;
 mod compositos_ui;
 mod textos_compositos;
+mod ergonomia_ui;
+mod textos_ergonomia;
 mod textos_escoamento;
 mod simulacao_ui;
 mod simulacao_confere;

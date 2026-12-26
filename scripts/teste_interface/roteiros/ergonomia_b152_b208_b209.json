@@ -1,0 +1,13 @@
+{
+  "descricao": "B152, B208 e B209: rode com FENKRA_DEMO_ERGONOMIA=alcance, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: as duas mãos começam na mesa; passar o mouse na bolinha da mão a acende; arrastar a mão dobra o braço e o passo 3 diz se alcança; o mapa de conforto pinta o corpo; tocar a sequência mexe o manequim e o traço do gráfico; Ctrl+Z desfaz o arraste num passo só; fechar o painel tira cores, bolinhas e arcos.",
+  "passos": [
+    { "acao": "foto", "nome": "maos_na_mesa" },
+    { "acao": "mover", "x": 610, "y": 430, "nome": "mao_pairando" },
+    { "acao": "arrastar", "x0": 610, "y0": 430, "x1": 560, "y1": 330, "passos": 25, "segurando": "mao_no_caminho", "nome": "mao_arrastada" },
+    { "acao": "tecla", "tecla": "ctrl+z", "nome": "desfeito" },
+    { "acao": "rolar", "x": 1230, "y": 600, "ticks": -8, "nome": "conforto_e_notas" },
+    { "acao": "clicar", "x": 1100, "y": 300, "nome": "mapa_ligado" },
+    { "acao": "rolar", "x": 1230, "y": 600, "ticks": -20, "nome": "sequencia" },
+    { "acao": "clicar", "x": 1110, "y": 430, "nome": "tocando" }
+  ]
+}

@@ -165,6 +165,9 @@ impl App {
                 } else if let Some(arq) = crate::curso_exemplos::gravar_composto(&nome) {
                     // montagem ou desenho de exemplo (B297): arquivos numa pasta temporária
                     self.open_path(&arq);
+                    if nome == crate::curso_exemplos::POSTO && self.asm.is_some() {
+                        self.settings.bench = crate::settings::Bench::Ergonomia;
+                    }
                     if nome == crate::curso_exemplos::FOLHA {
                         if let Some(d) = self.dwg.as_mut() {
                             d.source = Some(crate::curso_exemplos::fonte_da_folha());

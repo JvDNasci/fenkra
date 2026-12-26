@@ -4052,7 +4052,7 @@ pub fn contexto_window(app: &mut App, ctx: &egui::Context) {
     if st.editing_part.as_ref().is_some_and(|(_, f)| app.open.file.as_ref() != Some(f)) {
         soltar_peca(app);
     }
-    let montagem = app.settings.bench == crate::settings::Bench::Montagem;
+    let montagem = crate::ergonomia_ui::na_montagem(app.settings.bench);
     let Some(st) = app.asm.as_mut() else { return };
     // a aba Montagem com uma peça ativa é um pedido de volta. A bancada fica na peça até a decisão:
     // a montagem não pode aparecer com a peça ainda aberta por trás

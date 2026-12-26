@@ -421,14 +421,21 @@ do comando ainda não foi mapeado (só os comandos de sólidos têm).
 | LamConferir | Fibras | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 | LamSaida | Livro de camadas | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
 | LamSaida | Sólido do laminado | ok | ok | ok | a conferir | a conferir | a conferir | a conferir |  |
+| ErgManequim | Manequim | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ErgManequim | Postura | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ErgManequim | Alcance | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ErgAvaliar | Mapa de conforto | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ErgAvaliar | Avaliar postura | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ErgSaida | Sequência | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
+| ErgSaida | Relatório de ergonomia | ok | ok | parcial | a conferir | a conferir | a conferir | a conferir | sem GIF |
 
 - Comandos de sólidos com ok em tudo o que se mede: 62 de 62.
-- Ícone: 407 ok, 0 parcial, 0 falta, 0 n/a, 0 a conferir.
-- Tooltip: 397 ok, 0 parcial, 10 falta, 0 n/a, 0 a conferir.
-- GIF: 93 ok, 314 parcial, 0 falta, 0 n/a, 0 a conferir.
-- Manipulação 3D: 62 ok, 0 parcial, 0 falta, 0 n/a, 345 a conferir.
-- Aplicar e continuar: 21 ok, 0 parcial, 0 falta, 41 n/a, 345 a conferir.
-- Enter/Esc: 62 ok, 0 parcial, 0 falta, 0 n/a, 345 a conferir.
-- Estados da alça: 56 ok, 0 parcial, 0 falta, 6 n/a, 345 a conferir.
+- Ícone: 414 ok, 0 parcial, 0 falta, 0 n/a, 0 a conferir.
+- Tooltip: 404 ok, 0 parcial, 10 falta, 0 n/a, 0 a conferir.
+- GIF: 93 ok, 321 parcial, 0 falta, 0 n/a, 0 a conferir.
+- Manipulação 3D: 62 ok, 0 parcial, 0 falta, 0 n/a, 352 a conferir.
+- Aplicar e continuar: 21 ok, 0 parcial, 0 falta, 41 n/a, 352 a conferir.
+- Enter/Esc: 62 ok, 0 parcial, 0 falta, 0 n/a, 352 a conferir.
+- Estados da alça: 56 ok, 0 parcial, 0 falta, 6 n/a, 352 a conferir.
 
 Alças de sólidos que ainda não usam `EstadoAlca` (só podem encolher): `handles.rs::tag`, `handles.rs::contour_overlay`, `handles.rs::inverter_plano`, `handles/aresta.rs::inverter`, `handles/padrao.rs::pontos`.

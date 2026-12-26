@@ -257,7 +257,7 @@ impl DocAberto {
 
 fn tipo_de(bench: Bench, asm: bool, dwg: bool) -> Tipo {
     match bench {
-        Bench::Montagem if asm => Tipo::Montagem,
+        Bench::Montagem | Bench::Ergonomia if asm => Tipo::Montagem,
         Bench::Desenho if dwg => Tipo::Desenho,
         _ => Tipo::Peca,
     }
@@ -607,10 +607,12 @@ impl App {
     pub(super) fn mostrar_arquivo(&mut self, p: &Path) {
         let ativo = |f: Option<&PathBuf>| f.is_some_and(|f| mesmo_arquivo(f, p));
         if ativo(self.asm.as_ref().and_then(|s| s.file.as_ref())) {
-            self.settings.bench = Bench::Montagem;
+            if self.settings.bench != Bench::Ergonomia {
+                self.settings.bench = Bench::Montagem;
+            }
         } else if ativo(self.dwg.as_ref().and_then(|s| s.path.as_ref())) {
             self.settings.bench = Bench::Desenho;
-        } else if ativo(self.open.file.as_ref()) && matches!(self.settings.bench, Bench::Montagem | Bench::Desenho) {
+        } else if ativo(self.open.file.as_ref()) && matches!(self.settings.bench, Bench::Montagem | Bench::Ergonomia | Bench::Desenho) {
             self.settings.bench = crate::abertura::bancada_do_conteudo(&self.open.doc);
         }
     }
