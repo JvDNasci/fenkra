@@ -2516,7 +2516,7 @@ static TABLE: &[(&str, &str)] = &[
     ("Cada elemento pode ter estilo próprio: botão direito → Exibição → Propriedades gráficas.", "Each element can have its own style: right-click → Display → Graphic properties."),
     ("Campos automáticos", "Automatic fields"),
     ("Centro de furo no sketch", "Hole center in the sketch"),
-    ("Clique em arestas, vértices, linhas ou curvas do modelo: viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha.", "Click edges, vertices, lines or curves of the model: they become fixed sketch geometry, projected on the plane and linked to the source — if the 3D changes, the sketch follows."),
+    ("Clique em faces, arestas, vértices ou curvas do modelo: a face traz todas as bordas dela. Viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha.", "Click faces, edges, vertices or curves of the model: a face brings all its edges. They become fixed sketch geometry, projected on the plane and linked to the source — if the 3D changes, the sketch follows."),
     ("Clique numa face do corpo, superfície ou aresta: a curva (ou ponto) onde ela corta o plano do sketch entra como geometria fixa e associativa.", "Click a body face, surface or edge: the curve (or point) where it cuts the sketch plane comes in as fixed, associative geometry."),
     ("Converter", "Convert"),
     ("Faces lisas", "Smooth faces"),

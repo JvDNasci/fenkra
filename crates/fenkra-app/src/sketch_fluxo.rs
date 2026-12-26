@@ -75,7 +75,7 @@ pub fn passos(t: Tool) -> Vec<&'static str> {
         Tool::Fillet | Tool::Chamfer => vec![edit_hint(t, false, true, 0)],
         Tool::Trim => vec!["clique no trecho a remover, ou arraste sobre vários; Shift estende; clique no vazio encerra"],
         Tool::Extend => vec!["clique perto da ponta a estender; Shift apara; clique no vazio encerra"],
-        Tool::Convert => vec!["clique numa aresta, vértice ou curva do modelo"],
+        Tool::Convert => vec!["clique numa face, aresta, vértice ou curva do modelo"],
         Tool::Intersect => vec!["clique numa face, superfície ou aresta que corta o plano"],
         Tool::Dimension => vec!["clique num elemento", "clique no vazio para posicionar a cota"],
         Tool::DimH | Tool::DimV => vec!["clique num ponto ou linha", "clique no vazio para posicionar a cota"],

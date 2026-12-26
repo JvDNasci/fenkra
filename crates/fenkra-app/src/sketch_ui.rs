@@ -135,7 +135,7 @@ impl Tool {
             Tool::Spline => ("sk_spline", "Spline", "Spline por pontos", "Cada clique adiciona um ponto por onde a curva passa. Enter, duplo clique ou botão direito termina. Os pontos continuam editáveis e podem receber cotas e restrições."),
             Tool::Trim => ("sk_aparar", "Aparar", "Aparar", "Pare o cursor no trecho: ele fica vermelho tracejado e os cortes aparecem. Clique para remover. Corte rápido: arraste o cursor sobre vários trechos e todos saem ao soltar, num só desfazer. Vale para linha, arco, círculo, elipse e spline. Shift estende; clique no vazio, botão direito ou Esc encerra."),
             Tool::Extend => ("sk_estender", "Estender", "Estender", "Pare o cursor perto da ponta de uma linha, arco, arco de elipse ou spline: a prévia vai até a próxima curva no caminho. Clique para estender. Shift apara; clique no vazio, botão direito ou Esc encerra."),
-            Tool::Convert => ("sk_projetar", "Converter", "Converter / projetar 3D", "Clique em arestas, vértices, linhas ou curvas do modelo: viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha."),
+            Tool::Convert => ("sk_projetar", "Converter", "Converter / projetar 3D", "Clique em faces, arestas, vértices ou curvas do modelo: a face traz todas as bordas dela. Viram geometria fixa do sketch, projetada no plano e ligada à origem — se o 3D mudar, o sketch acompanha."),
             Tool::Intersect => ("sk_intersecao", "Interseção", "Interseção com o plano", "Clique numa face do corpo, superfície ou aresta: a curva (ou ponto) onde ela corta o plano do sketch entra como geometria fixa e associativa."),
             Tool::Dimension => ("sk_cota", "Cota", "Cotagem inteligente  (D)", "Clique num elemento: a cota fica em prévia seguindo o mouse (acima/abaixo = horizontal, ao lado = vertical, na diagonal = alinhada) e o próximo clique no vazio a posiciona. Clique num segundo elemento para cotar entre os dois (distância, ângulo, centro a centro). Botão direito: todas as cotas e restrições possíveis. O valor aceita expressões e parâmetros (ex.: L/2)."),
             Tool::Constr(k) => match k {
@@ -2402,6 +2402,11 @@ fn janela_em_curso(edit: &mut SketchEdit, painter: &egui::Painter, resp: &egui::
     }
 }
 
+/// As curvas da seleção.
+pub(crate) fn curvas_de(sel: &[Ent]) -> Vec<Id> {
+    sel.iter().filter_map(|e| if let Ent::Cv(c) = e { Some(*c) } else { None }).collect()
+}
+
 /// Clique que não pegou curva nem ponto. `uv` só vem quando há sombra visível para clicar: a curva que
 /// a tela esconde continua fora da seleção, mesmo fazendo parte do contorno.
 fn clique_fora_das_curvas(edit: &mut SketchEdit, sk: &SketchData, uv: Option<[f64; 2]>, ocultas: &HashSet<Id>, shift: bool, ctrl: bool) {
@@ -3356,16 +3361,23 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
         Tool::Convert | Tool::Intersect => {
             let intersect = tool == Tool::Intersect;
-            if let (Some(r), Some(h)) = (app.result.as_ref(), resp.hover_pos()) {
-                let filt = crate::picking::Filter { faces: intersect, edges: true, vertices: !intersect, planes: true, hidden_env: false, exclude_sketch: Some(edit.feature), fantasma: None, planos_origem: app.settings.filter.planos_origem, planos_ref: app.settings.filter.planos_ref };
+            if let (Some(r), Some(h)) = (app.result.as_ref(), hover) {
+                let filt = crate::picking::Filter { faces: true, edges: true, vertices: !intersect, planes: true, hidden_env: false, exclude_sketch: Some(edit.feature), fantasma: None, planos_origem: app.settings.filter.planos_origem, planos_ref: app.settings.filter.planos_ref };
                 if let Some(p) = crate::picking::pick(r, &app.open.doc, &v.cam, rect, h, &filt) {
                     crate::picking::draw(&painter, r, &v.cam, rect, &p, false);
-                    let made = crate::sketch_ext::world(&app.open.doc, r, &p, intersect, &v.f, edit.secao_corpo);
-                    // a dica diz a forma exata que vai nascer
-                    let forma = made.as_ref().and_then(|x| x.forma(&v.f)).map_or(String::new(), |n| format!(" → {}", tr(n)));
+                    let made = match p {
+                        crate::picking::Pick::Face { body, face, .. } if !intersect => crate::sketch_face::bordas(r, &sk, body, face, &v.f),
+                        _ => crate::sketch_ext::world(&app.open.doc, r, &p, intersect, &v.f, edit.secao_corpo).map(|x| vec![x]).ok_or(if intersect { "Isso não corta o plano do sketch" } else { "Nada para converter aqui" }),
+                    };
+                    // a dica diz a forma exata que vai nascer; na face, quantas bordas
+                    let forma = match made.as_deref() {
+                        Ok([x]) => x.forma(&v.f).map_or(String::new(), |n| format!(" → {}", tr(n))),
+                        Ok(v) => format!(" → {} {}", v.len(), tr("bordas")),
+                        Err(_) => String::new(),
+                    };
                     painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, format!("{}{forma}", p.label(&app.open.doc)), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), FREE);
                     // fantasma do que vai nascer no plano, não só da origem
-                    if let Some(x) = &made {
+                    for x in made.iter().flatten() {
                         let uv = crate::sketch_ext::to_uv(&v.f, &x.pts);
                         if x.isolated {
                             uv.iter().for_each(|q| draw_ghost_uv(&painter, &v, &[*q], false));
@@ -3375,12 +3387,13 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     }
                     if primary_click {
                         match made {
-                            Some(x) => {
-                                if x.add_to(&mut sk, &mut al, &v.f, intersect, edit.construction).is_some() {
-                                    edit.report = sk.solve(&vars, &[]);
+                            Ok(xs) => {
+                                for x in xs {
+                                    x.add_to(&mut sk, &mut al, &v.f, intersect, edit.construction);
                                 }
+                                edit.report = sk.solve(&vars, &[]);
                             }
-                            None => toast = Some((if intersect { "Isso não corta o plano do sketch" } else { "Nada para converter aqui" }.to_string(), true)),
+                            Err(m) => toast = Some((m.to_string(), true)),
                         }
                     }
                 }
@@ -4108,11 +4121,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 edit.sel.clear();
             }
             MenuAct::Construction => {
-                // os eixos (B437) são sempre construção
-                let eixos = sk.eixos;
-                for c in sk.curves.iter_mut().filter(|c| msel.contains(&Ent::Cv(c.id)) && !eixos.is_some_and(|e| e.h == c.id || e.v == c.id)) {
-                    c.construction = !c.construction;
-                }
+                sk.alterna_construcao(&curvas_de(&msel));
             }
             MenuAct::Delete => {
                 delete_selection(&mut sk, &msel);

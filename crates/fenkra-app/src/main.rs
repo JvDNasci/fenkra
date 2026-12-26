@@ -406,6 +406,7 @@ mod sketch_cota;
 mod sketch_relimita;
 mod sketch_elipse_corta;
 mod sketch_canto_arco;
+mod sketch_face;
 mod sketch_imagem_arquivo;
 mod sketch_imagem_ui;
 mod sketch_arraste;

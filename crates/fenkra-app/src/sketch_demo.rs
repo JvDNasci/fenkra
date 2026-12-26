@@ -8,6 +8,7 @@
 //! `vinculo_pontos`, `vinculo_quebrado`. Origem e eixos (B437): `origem`, `origem_escolha`, `origem_mouse`.
 //! Padrões, elipse, cota de sobra e domínios (B613, B617, B578): `padrao6`, `padrao8`, `padrao_linear`,
 //! `elipse`, `cota_sobra` e `dominios` (sketch fechado, com a subárvore aberta).
+//! Converter com a face inteira: `converter_face`.
 //! Imagem de referência (ADR 0154): `imagem` (alças à mostra) e `imagem_medida` (campo da distância).
 //! `FENKRA_DEMO_SKETCH_CURSOR=x,y` troca o lugar do cursor.
 
@@ -97,6 +98,10 @@ pub fn preparar(doc: &mut Document) -> Option<Id> {
     }
     if let Some(id) = onda1(&caso, doc) {
         return id;
+    }
+    if caso == "converter_face" {
+        corpo_com_furo(doc);
+        return Some(doc.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data: s })));
     }
     if caso.starts_with("vinculo") {
         corpo_com_furo(doc);
@@ -346,6 +351,10 @@ pub fn aplicar(e: &mut SketchEdit, sk: &SketchData) {
         "aparar_elipse" => {
             e.set_tool(Tool::Trim);
             e.demo_cursor = Some([50., 0.]);
+        }
+        "converter_face" => {
+            e.set_tool(Tool::Convert);
+            e.demo_cursor = Some([28., 14.]);
         }
         "imagem_medida" => e.imagem.calibra = Some(crate::sketch_imagem_ui::Calibra { pontos: vec![[-60., -45.], [60., -45.]], texto: "240".into() }),
         "estender" => {

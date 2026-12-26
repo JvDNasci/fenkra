@@ -1,0 +1,8 @@
+{
+  "descricao": "B97 Converter com a face inteira. Abra o programa com FENKRA_DEMO_SKETCH=converter_face: chapa com furo, Converter ligado e o cursor sobre a face. Esperado: a prévia mostra 5 bordas; o clique traz as cinco; o segundo clique avisa que elas já estão no esboço; no painel, Geometria externa lista cinco arestas com a caixa Construção.",
+  "passos": [
+    {"acao": "mover", "x": 300, "y": 900, "esperar": 1, "nome": "previa_da_face"},
+    {"acao": "clicar", "x": 1160, "y": 470, "nome": "cinco_bordas"},
+    {"acao": "clicar", "x": 1160, "y": 470, "nome": "ja_estao"}
+  ]
+}

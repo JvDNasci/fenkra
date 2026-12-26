@@ -262,6 +262,31 @@ impl SketchData {
         }
     }
 
+    /// Troca as curvas entre perfil e construção. Os eixos do sketch são sempre construção.
+    pub fn alterna_construcao(&mut self, curvas: &[Id]) {
+        let eixos = self.eixos;
+        for c in self.curves.iter_mut().filter(|c| curvas.contains(&c.id) && !eixos.is_some_and(|e| e.h == c.id || e.v == c.id)) {
+            c.construction = !c.construction;
+        }
+    }
+
+    /// A geometria do vínculo é toda de construção? `None` se o vínculo não existe ou só tem pontos sem
+    /// curva.
+    pub fn link_construcao(&self, link: Id) -> Option<bool> {
+        let curvas = self.curvas_do_link(&self.links.iter().find(|l| l.id == link)?.shape);
+        (!curvas.is_empty()).then(|| curvas.iter().all(|c| self.curve(*c).is_some_and(|c| c.construction)))
+    }
+
+    /// Põe a geometria inteira do vínculo como construção ou como perfil. Ela continua ligada à origem,
+    /// e o recálculo que refaz a forma mantém a escolha.
+    pub fn set_link_construcao(&mut self, link: Id, construcao: bool) {
+        let Some(shape) = self.links.iter().find(|l| l.id == link).map(|l| l.shape.clone()) else { return };
+        let curvas = self.curvas_do_link(&shape);
+        for c in self.curves.iter_mut().filter(|c| curvas.contains(&c.id)) {
+            c.construction = construcao;
+        }
+    }
+
     /// Alguma restrição se apoia nesta geometria externa?
     fn link_tem_dependentes(&self, shape: &LinkShape) -> bool {
         let meus: HashSet<Id> = pontos_do_link(shape).into_iter().chain(self.curvas_do_link(shape)).collect();
@@ -655,6 +680,34 @@ mod testes {
         let uv = vec![[0., 0.], [40., 0.], [40., 10.], [20., 15.], [0., 10.], [0., 0.]];
         let ef = sk.aplica_vinculo(&OpVinculo::Polilinha(l, uv));
         assert_eq!((ef.refeito, pontos_dele(&sk).len()), (false, 4));
+    }
+
+    #[test]
+    fn construcao_do_vinculo_vai_e_volta_e_sobrevive_a_troca_de_forma() {
+        let mut al = ids();
+        let (mut sk, l) = com_reta(&mut al);
+        assert_eq!(sk.link_construcao(l), Some(false));
+        sk.set_link_construcao(l, true);
+        assert_eq!(sk.link_construcao(l), Some(true));
+        // a origem deixou de ser reta: a forma nova continua de construção e ligada
+        sk.aplica_vinculo(&OpVinculo::Polilinha(l, vec![[0., 0.], [5., 3.], [10., 0.]]));
+        assert_eq!((sk.link_construcao(l), sk.links.len()), (Some(true), 1));
+        sk.set_link_construcao(l, false);
+        assert!(sk.curves.iter().all(|c| !c.construction));
+        assert_eq!(sk.link_construcao(Id(987_654)), None);
+    }
+
+    #[test]
+    fn alternar_construcao_nao_mexe_nos_eixos() {
+        let mut al = ids();
+        let mut sk = SketchData::default();
+        let e = sk.garantir_eixos(&mut al);
+        let (a, b) = (sk.add_point(&mut al, 0., 5.), sk.add_point(&mut al, 9., 5.));
+        let l = sk.add_curve(&mut al, Curve::Line { a, b }, false);
+        sk.alterna_construcao(&[e.h, l]);
+        assert!(sk.curve(e.h).unwrap().construction && sk.curve(l).unwrap().construction);
+        sk.alterna_construcao(&[e.h, l]);
+        assert!(sk.curve(e.h).unwrap().construction && !sk.curve(l).unwrap().construction);
     }
 
     #[test]

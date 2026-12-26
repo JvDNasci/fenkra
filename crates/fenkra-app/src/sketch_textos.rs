@@ -187,6 +187,12 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Construção ⇄ normal", "Construction ⇄ normal"),
     ("encontro(s) de 3 ou mais curvas", "meeting point(s) of 3 or more curves"),
     ("ponto(s) sobreposto(s)", "overlapping point(s)"),
+    // converter: face inteira e construção por vínculo
+    ("Esta face está de pé em relação ao plano do sketch e viraria só uma linha: use Interseção, ou converta as arestas", "This face stands upright to the sketch plane and would become just a line: use Intersection, or convert the edges"),
+    ("Esta face não tem borda para converter: use Interseção", "This face has no edge to convert: use Intersection"),
+    ("bordas", "edges"),
+    ("As bordas desta face já estão no sketch", "The edges of this face are already in the sketch"),
+    ("Marcada, a geometria só serve de apoio; desmarcada, faz parte do perfil. O vínculo continua.", "Checked, the geometry is only a guide; unchecked, it is part of the profile. The link stays."),
     // imagem de referência (ADR 0154)
     ("Imagem de referência", "Reference image"),
     ("Inserir imagem…", "Insert image…"),
