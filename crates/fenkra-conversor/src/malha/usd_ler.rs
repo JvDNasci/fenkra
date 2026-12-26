@@ -95,6 +95,17 @@ impl<'a> Texto<'a> {
         std::str::from_utf8(&self.b[inicio..self.i]).unwrap_or("")
     }
 
+    /// Número ou palavra solta dentro de um valor. Sem os colchetes de [`Texto::palavra`]: em `[0, 1, 2]` o
+    /// último sinal fecha a lista e não faz parte do 2.
+    fn atomo(&mut self) -> &'a str {
+        self.pular();
+        let inicio = self.i;
+        while self.b.get(self.i).is_some_and(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b':' | b'.' | b'-' | b'+') || *c >= 0x80) {
+            self.i += 1;
+        }
+        std::str::from_utf8(&self.b[inicio..self.i]).unwrap_or("")
+    }
+
     /// Texto entre aspas simples ou duplas, uma ou três.
     fn citado(&mut self) -> Result<String, ErroConv> {
         self.pular();
@@ -196,7 +207,7 @@ impl<'a> Texto<'a> {
                 }
                 Some(_) => {
                     let antes = self.i;
-                    let w = self.palavra();
+                    let w = self.atomo();
                     if self.i == antes {
                         return Err(ruim(format!("valor inválido na linha {}", self.linha())));
                     }
