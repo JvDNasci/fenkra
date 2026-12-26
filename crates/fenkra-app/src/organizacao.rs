@@ -6,16 +6,20 @@
 //! organização dos comandos (cofre, Conhecimento/Interface), a partir da documentação pública de
 //! softwares de modelagem CAD avançados:
 //!
-//! - Sólidos: recursos de sketch, acabamento, superfície, transformações, booleanas e referências;
+//! - Sólidos: sketch e referências, recursos de sketch, booleanas, superfície, transformações e acabamento;
 //! - Chapa: paredes (com os parâmetros da chapa primeiro), dobras, corte e estampagem, transformações;
 //! - Estrutural: referências (o arame 3D de apoio), membros, ligações, solda e saídas;
-//! - Montagem: estrutura do produto, recursos, restrições e a Biblioteca (fixadores, engrenagens e
+//! - Montagem: estrutura do produto, restrições, recursos e a Biblioteca (fixadores, engrenagens e
 //!   cálculo, que saíram da barra da montagem);
 //! - Simulação: estudo e fixação, cargas, cálculo e resultado, na ordem em que a pessoa trabalha;
 //! - Usinagem: preparação, operações de corte e simulação com G-code;
 //! - Compósitos: molde e camadas, corte e fibras, livro e sólido, com o sketch para o contorno de reforço;
 //! - Ergonomia: manequim e alcance, conforto e notas, sequência e relatório;
 //! - Desenho: vistas, gerar cotas, cotas, anotações, folha e tabelas.
+//!
+//! ADR 0158: a ordem é a do trabalho, igual em toda bancada: esboço, base, detalhe, acabamento, conferir
+//! e folha. Quem já tinha movido ou fechado barras numa bancada continua com a ordem de antes nela
+//! (`ordem_antiga`, marcada em `LayoutBarras` pela migração).
 //!
 //! `ordem` dá todos os grupos da bancada (os do contexto primeiro, na ordem da barra); `no_contexto` dá
 //! os que ficam à vista na barra da direita. O resto vai para o botão "Mais", um clique adiante: nenhum
@@ -28,9 +32,9 @@ use Group as G;
 /// Grupos à vista na barra da direita, na ordem da barra.
 pub fn no_contexto(b: Bench) -> &'static [Group] {
     match b {
-        Bench::Solidos => &[G::Sketch, G::Solidos, G::Acabamento, G::Hibrido, G::Padroes, G::Booleanas, G::Referencias],
+        Bench::Solidos => &[G::Sketch, G::Referencias, G::Solidos, G::Booleanas, G::Hibrido, G::Padroes, G::Acabamento],
         Bench::Superficies => &[G::Sketch, G::Wireframe, G::Superficies, G::Operacoes],
-        Bench::Montagem => &[G::Montagem, G::AsmRecursos, G::Restricoes, G::Biblioteca],
+        Bench::Montagem => &[G::Montagem, G::Restricoes, G::AsmRecursos, G::Biblioteca],
         Bench::Chapa => &[G::Sketch, G::Chapa, G::ChDobras, G::ChCorte, G::ChTransformar],
         Bench::Estrutural => &[G::Sketch, G::Referencias, G::Estrutural, G::StLigacoes, G::StSolda, G::StSaidas],
         Bench::FormaLivre => &[G::FormaLivre],
@@ -62,6 +66,16 @@ fn no_mais(b: Bench) -> &'static [Group] {
 /// Todos os grupos da bancada: os do contexto, na ordem da barra, e depois os do "Mais".
 pub fn ordem(b: Bench) -> Vec<Group> {
     no_contexto(b).iter().chain(no_mais(b)).copied().collect()
+}
+
+/// A ordem de antes do ADR 0158, para quem já tinha arrumado as barras da bancada.
+pub fn ordem_antiga(b: Bench) -> Vec<Group> {
+    let contexto: &[Group] = match b {
+        Bench::Solidos => &[G::Sketch, G::Solidos, G::Acabamento, G::Hibrido, G::Padroes, G::Booleanas, G::Referencias],
+        Bench::Montagem => &[G::Montagem, G::AsmRecursos, G::Restricoes, G::Biblioteca],
+        _ => no_contexto(b),
+    };
+    contexto.iter().chain(no_mais(b)).copied().collect()
 }
 
 /// Grupos do modo sketch, na ordem da barra: perfil, operação, cotas, restrições (menu pequeno) e
@@ -143,10 +157,10 @@ mod tests {
     #[test]
     fn ordem_dos_grupos_por_bancada() {
         let rotulos = |b: Bench| no_contexto(b).iter().map(|g| g.label()).collect::<Vec<_>>();
-        assert_eq!(rotulos(Bench::Solidos), ["Sketch", "Recursos de sketch", "Acabamento", "Superfície e volume", "Transformações", "Booleanas", "Elementos de construção"]);
+        assert_eq!(rotulos(Bench::Solidos), ["Sketch", "Elementos de construção", "Recursos de sketch", "Booleanas", "Superfície e volume", "Transformações", "Acabamento"]);
         assert_eq!(rotulos(Bench::Chapa), ["Sketch", "Paredes", "Dobras", "Corte e estampagem", "Transformações da chapa"]);
         assert_eq!(rotulos(Bench::Estrutural), ["Sketch", "Elementos de construção", "Membros", "Ligações", "Solda", "Saídas"]);
-        assert_eq!(rotulos(Bench::Montagem), ["Estrutura do produto", "Recursos de montagem", "Restrições e movimento", "Biblioteca"]);
+        assert_eq!(rotulos(Bench::Montagem), ["Estrutura do produto", "Restrições e movimento", "Recursos de montagem", "Biblioteca"]);
         assert_eq!(rotulos(Bench::Desenho), ["Vistas", "Gerar cotas", "Cotas", "Anotações e símbolos", "Folha", "Tabelas"]);
         // parâmetros da chapa é o primeiro botão da chapa
         assert_eq!(toolbar::entry_title(&toolbar::entries(Group::Chapa)[0]).0, "sm_parametros");
@@ -157,6 +171,33 @@ mod tests {
                 assert!(!o[i + 1..].contains(g), "{b:?}: {g:?} repetido");
             }
         }
+    }
+
+    /// ADR 0158: a ordem nova só vale onde a pessoa não tinha arrumado nada; a bancada arrumada fica
+    /// idêntica, e Restaurar traz a nova.
+    #[test]
+    fn quem_arrumou_as_barras_nao_ve_a_ordem_mudar() {
+        use crate::barras_layout::Barra;
+        for b in TODAS {
+            let (mut n, mut a) = (ordem(b), ordem_antiga(b));
+            n.sort_by_key(|g| format!("{g:?}"));
+            a.sort_by_key(|g| format!("{g:?}"));
+            assert_eq!(n, a, "{b:?}: os mesmos grupos nas duas ordens");
+        }
+        let mut s = Settings { layout_versao: 3, bench: Bench::Solidos, ..Default::default() };
+        s.mover_barra(Barra::Grupo(Group::Padroes), Dock::Topo);
+        let mut s = s.migrar_layout();
+        assert_eq!(s.ordem_da_bancada(Bench::Solidos), ordem_antiga(Bench::Solidos));
+        assert_eq!(s.dock(Group::Padroes), Dock::Topo, "a barra movida continua onde estava");
+        assert_eq!(s.ordem_da_bancada(Bench::Montagem), ordem(Bench::Montagem), "bancada nunca arrumada: ordem nova");
+        // vai e volta do arquivo
+        let volta: Settings = serde_json::from_str(&serde_json::to_string(&s).unwrap()).unwrap();
+        assert_eq!(volta.ordem_da_bancada(Bench::Solidos), ordem_antiga(Bench::Solidos));
+        s.restaurar_barras();
+        assert_eq!(s.ordem_da_bancada(Bench::Solidos), ordem(Bench::Solidos));
+        // quem arruma depois da ordem nova fica com a nova
+        s.mover_barra(Barra::Grupo(Group::Padroes), Dock::Topo);
+        assert_eq!(s.migrar_layout().ordem_da_bancada(Bench::Solidos), ordem(Bench::Solidos));
     }
 
     /// B436: fixadores, engrenagens, chaveta e cálculo saíram da estrutura do produto e estão na

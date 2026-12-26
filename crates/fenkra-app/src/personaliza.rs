@@ -318,7 +318,8 @@ impl Settings {
     pub fn grupos_da_aba(&self, id: &IdAba) -> Vec<ChaveBarra> {
         match id {
             IdAba::Minha(n) => self.minha_aba(n).map(|m| m.grupos.clone()).unwrap_or_default(),
-            IdAba::Bancada(b) => crate::organizacao::ordem(*b)
+            IdAba::Bancada(b) => self
+                .ordem_da_bancada(*b)
                 .into_iter()
                 .filter(|g| !g.de_navegacao())
                 .map(ChaveBarra::Grupo)

@@ -491,7 +491,8 @@ impl Graficos {
 /// Versão atual do layout da tela. 1: coluna da esquerda e painéis só na direita ou na base (B433).
 /// 2: barras de recursos à direita, só com ícones, e navegação embaixo (B434).
 /// 3: barras soltas e encaixáveis, com o layout guardado por bancada (B502, ADR 0104).
-pub const LAYOUT_VERSAO: u8 = 3;
+/// 4: grupos na ordem do trabalho; a bancada já arrumada guarda a ordem de antes (ADR 0158).
+pub const LAYOUT_VERSAO: u8 = 4;
 
 /// O que a pessoa tinha arrumado antes de uma migração de layout. Fica no arquivo de preferências,
 /// para nada se perder e para a disposição antiga poder ser consultada (ADR 0094).
@@ -1002,6 +1003,11 @@ impl Settings {
                 if *d != Dock::Oculta {
                     *d = Dock::Direita;
                 }
+            }
+        }
+        if self.layout_versao < 4 {
+            for l in self.barras.iter_mut().filter(|l| !l.barras.is_empty()) {
+                l.ordem_antiga = true;
             }
         }
         self.layout_versao = LAYOUT_VERSAO;

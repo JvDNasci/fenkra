@@ -120,6 +120,9 @@ pub struct LayoutBarras {
     pub bancada: Bench,
     pub barras: Vec<PosBarra>,
     pub tamanhos: TamPaineis,
+    /// ADR 0158: a pessoa já tinha arrumado esta bancada, então os grupos seguem na ordem de antes
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub ordem_antiga: bool,
 }
 
 /// Lugar padrão: navegação (vista e seleção) embaixo, o resto à direita (ADR 0094 e 0104).
@@ -301,6 +304,15 @@ impl Settings {
         self.barras_da_bancada(sketching).into_iter().filter(|b| self.doca_da_barra(*b) == d).collect()
     }
 
+    /// Os grupos da bancada na ordem do trabalho, ou na de antes para quem já a tinha arrumado.
+    pub fn ordem_da_bancada(&self, b: Bench) -> Vec<Group> {
+        if self.barras.iter().any(|l| l.bancada == b && l.ordem_antiga) {
+            crate::organizacao::ordem_antiga(b)
+        } else {
+            crate::organizacao::ordem(b)
+        }
+    }
+
     /// Todas as barras da bancada (abertas e fechadas): o que o menu Janela lista.
     pub fn barras_da_bancada(&self, sketching: bool) -> Vec<Barra> {
         // B597: a aba própria mostra só os grupos e as caixas escolhidos
@@ -308,7 +320,7 @@ impl Settings {
         let comandos = match propria {
             _ if sketching => crate::organizacao::DO_SKETCH.to_vec(),
             Some(m) => m.grupos.iter().filter_map(|k| if let ChaveBarra::Grupo(g) = k { Some(*g) } else { None }).collect(),
-            None => crate::organizacao::ordem(self.bench),
+            None => self.ordem_da_bancada(self.bench),
         };
         // B547: a barra de propriedades gráficas fica também no sketch (lá ela pinta item a item)
         let navegacao = [Group::Vista, Group::Selecao, Group::Propriedades].into_iter().filter(|g| match g {

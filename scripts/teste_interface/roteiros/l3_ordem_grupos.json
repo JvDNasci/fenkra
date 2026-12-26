@@ -1,0 +1,10 @@
+{
+  "descricao": "ADR 0158: grupos de Sólidos e Montagem na ordem do trabalho",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "l3_ordem_grupos",
+      "esperar": 6
+    }
+  ]
+}
