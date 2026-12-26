@@ -1058,6 +1058,7 @@ impl Settings {
 
     pub fn style(&self) -> ViewStyle {
         ViewStyle {
+            sem_contato: false,
             mode: self.display,
             // o estilo de linhas pode trocar o fundo (o de alto contraste usa branco)
             bg_top: self.linhas.fundo_topo.unwrap_or(self.bg_top),

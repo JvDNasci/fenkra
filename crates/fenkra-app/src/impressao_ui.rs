@@ -110,6 +110,18 @@ fn cor(n: Nivel) -> egui::Color32 {
     }
 }
 
+/// Faixas da parede fina, pela fração do limite: (até quanto, cor, opacidade no mapa).
+fn faixas_de_parede() -> [(f64, egui::Color32, f32); 3] {
+    let (erro, aviso) = (crate::theme::st_err(), crate::theme::st_warn());
+    [(0.5, erro, 0.7), (0.8, erro.lerp_to_gamma(aviso, 0.5), 0.55), (1.0, aviso, 0.45)]
+}
+
+fn faixa_da_parede(espessura: f64, limite: f64) -> (egui::Color32, f32) {
+    let f = faixas_de_parede();
+    let (_, c, a) = f.iter().copied().find(|x| espessura < x.0 * limite).unwrap_or(f[2]);
+    (c, a)
+}
+
 /// Caixa das partes no lugar do modelo.
 fn caixa_das_partes(p: &PlanoImpressao) -> Option<([f64; 3], [f64; 3])> {
     p.corpos.iter().filter_map(|c| c.unida.caixa()).reduce(|a, b| ([0, 1, 2].map(|i| a.0[i].min(b.0[i])), [0, 1, 2].map(|i| a.1[i].max(b.1[i]))))
@@ -241,6 +253,18 @@ impl Painel {
                     if let Some(l) = i.lugares.first().filter(|_| !aqui) {
                         *acao = Acao::Enquadrar(*l);
                     }
+                }
+                if i.tipo == Tipo::Parede && i.nivel != Nivel::Bom {
+                    let limite = self.preparo.limites.parede;
+                    ui.horizontal_wrapped(|ui| {
+                        let mut de = 0.;
+                        for (ate, cor, _) in faixas_de_parede() {
+                            let (r, _) = ui.allocate_exact_size(egui::vec2(10., 10.), egui::Sense::hover());
+                            ui.painter().rect_filled(r, 2., cor);
+                            ui.label(RichText::new(format!("{}–{} mm", mm(de * limite), mm(ate * limite))).small());
+                            de = ate;
+                        }
+                    });
                 }
                 if aqui && i.nivel != Nivel::Bom {
                     fraco(ui, i.tipo.correcao());
@@ -592,7 +616,15 @@ pub fn na_cena(p: Option<&Painel>, s: &mut Scene) {
         let teto = (c.unida.diagonal() * 0.02).max(sobe * 10.);
         for i in c.analise.itens.iter().filter(|i| i.nivel != Nivel::Bom && p.item.is_none_or(|x| x == (k, i.tipo))) {
             let col = rgba(cor(i.nivel), 0.55);
-            for t in i.tris.iter().take(cabem) {
+            for (pos, t) in i.tris.iter().enumerate().take(cabem) {
+                // parede: a cor diz o quanto falta para o limite
+                let col = match c.analise.espessuras.get(pos) {
+                    Some(e) if i.tipo == Tipo::Parede => {
+                        let (cor, alfa) = faixa_da_parede(*e, p.preparo.limites.parede);
+                        rgba(cor, alfa)
+                    }
+                    _ => col,
+                };
                 let t = c.unida.tris[*t as usize].map(|j| c.unida.pos[j as usize]);
                 let n = normal(t);
                 s.ghost.extend(t.map(|q| MeshVertex { pos: f32s([0, 1, 2].map(|e| q[e] + n[e] * sobe)), nrm: f32s(n), col, mat: [1., 0., 1., 0.] }));
@@ -601,10 +633,14 @@ pub fn na_cena(p: Option<&Painel>, s: &mut Scene) {
             // cruz em cada lugar: item sem triângulos também aparece
             for l in &i.lugares {
                 let r = (l.raio * 0.5).max(sobe * 10.).min(teto);
+                // contorno claro em volta da cruz, para ela não sumir sobre a mancha da mesma cor
+                let claro = crate::theme::current().map_or(p.acento, |d| crate::theme::cor_de(if d.dark { d.text } else { d.window }));
                 for e in 0..3 {
                     for lado in [-r, r] {
                         let mut q = l.ponto;
                         q[e] += lado;
+                        crate::render::push_wide(&mut s.wide, &[f32s(l.ponto), f32s(q)], rgba(claro, 1.), 5., 0);
+                        s.overlay.push(LineVertex { pos: f32s(l.ponto), col: rgba(cor(i.nivel), 1.) });
                         s.overlay.push(LineVertex { pos: f32s(q), col: rgba(cor(i.nivel), 1.) });
                     }
                 }

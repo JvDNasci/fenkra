@@ -421,7 +421,12 @@ fn mostrar(ui: &mut egui::Ui, d: &Desenho, zoom: &mut f32) {
         ui.label(tr("Zoom"));
         ui.add(crate::ui_ext::slider(zoom, 1.0..=6.0).show_value(false)).on_hover_text(tr("Aproxima o desenho dentro do painel; não muda o arquivo gravado."));
     });
-    let (lo, hi) = d.caixa();
+    let (lo, mut hi) = d.caixa();
+    // a caixa do desenho não conta a letra, que sobe e anda para a direita do ponto: o título saía cortado
+    for t in &d.rotulos {
+        hi[0] = hi[0].max(t.pos[0] + t.altura * 0.75 * t.texto.chars().count() as f64);
+        hi[1] = hi[1].max(t.pos[1] + t.altura * 1.8);
+    }
     let (w, h) = (((hi[0] - lo[0]) as f32).max(1.), ((hi[1] - lo[1]) as f32).max(1.));
     let largura = ui.available_width().max(100.) - 8.;
     let k = (largura / w).min(300. / h) * *zoom;
@@ -453,7 +458,7 @@ fn mostrar(ui: &mut egui::Ui, d: &Desenho, zoom: &mut f32) {
             // letra menor que isso vira borrão: o zoom mostra
             let px = t.altura as f32 * k * 1.35;
             if px >= 5. {
-                p.text(tela(&t.pos), Align2::LEFT_BOTTOM, &t.texto, FontId::proportional(px), cor(t.camada));
+                p.text(tela(&t.pos), Align2::LEFT_BOTTOM, &t.texto, FontId::proportional(px.max(8.)), cor(t.camada));
             }
         }
     });
