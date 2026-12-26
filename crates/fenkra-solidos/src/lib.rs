@@ -17,6 +17,7 @@ pub mod texto_perfil;
 mod filete_manter;
 pub mod copias;
 pub mod verificar;
+pub mod corte_secoes;
 pub mod forma_brep;
 pub mod forma_cache;
 pub mod forma_brep_cache;
@@ -5989,26 +5990,37 @@ impl Ctx<'_> {
                 let pontas = [intensidade(&l.inicio)?, intensidade(&l.fim)?];
                 let faces: Vec<Shape> = secoes.iter().map(|(frame, lacos)| Shape::face(frame, std::slice::from_ref(lacos))).collect::<Result<_, _>>().map_err(k)?;
                 let (primeira, ultima) = (faces.first().cloned(), faces.last().cloned());
-                let tool = if n >= 2 && pontas.iter().any(|f| *f > 1e-9) {
+                let tool: Result<Shape, String> = if n >= 2 && pontas.iter().any(|f| *f > 1e-9) {
                     // B513: condição Normal com derivada presa nas pontas. Antes uma cópia da seção,
                     // afastada na normal, entrava como seção a mais; o kernel só passa pelas seções, sem
                     // controlar a derivada, e a superfície estufava para fora e saía inclinada (5° com
                     // intensidade 1, 16° com 3), deixando quina onde o loft devia encostar liso.
-                    self.loft_normal(&secoes, pontas).map_err(|e| format!("loft com ponta normal: {e}"))?
+                    self.loft_normal(&secoes, pontas).map_err(|e| format!("loft com ponta normal: {e}"))
                 } else {
                     let mut comp = Shape::empty();
-                    for face in faces {
-                        comp = if comp.is_null() { face } else { comp.compound(&face) };
+                    for face in &faces {
+                        comp = if comp.is_null() { face.clone() } else { comp.compound(face) };
                     }
-                    comp.loft(l.ruled, l.closed, !l.torcao.iter().any(|t| *t != 0)).map_err(k)?
+                    comp.loft(l.ruled, l.closed, !l.torcao.iter().any(|t| *t != 0)).map_err(k)
                 };
                 // B15: tampa inicial na primeira seção, final na última, laterais pelas arestas da primeira
-                let papeis = match (&primeira, &ultima) {
-                    (Some(a), Some(b)) if !l.closed => papeis::por_perfil(&tool, a, papeis::Fim::Perfil(b)).filter(|r| r.len() == tool.face_count() as usize),
+                let papeis = |tool: &Shape| match (&primeira, &ultima) {
+                    (Some(a), Some(b)) if !l.closed => papeis::por_perfil(tool, a, papeis::Fim::Perfil(b)).filter(|r| r.len() == tool.face_count() as usize),
                     _ => None,
                 };
-                self.apply_roles(f.target, tool, l.op, f.id, papeis)?;
-                Ok((!dropped.is_empty()).then(|| format!("contornos descartados: {}", dropped.join("; "))))
+                let mut avisos: Vec<String> = vec![];
+                if !dropped.is_empty() {
+                    avisos.push(format!("contornos descartados: {}", dropped.join("; ")));
+                }
+                if l.op == BoolOp::Cut {
+                    // corte que não tira nada: diz a causa e tenta outro caminho (ver `corte_secoes.rs`)
+                    avisos.extend(self.corta_loft(f, l, tool, &faces, &papeis)?);
+                } else {
+                    let tool = tool?;
+                    let p = papeis(&tool);
+                    self.apply_roles(f.target, tool, l.op, f.id, p)?;
+                }
+                Ok((!avisos.is_empty()).then(|| avisos.join("; ")))
             }
             FeatureKind::Primitive(pr) => {
                 let fr = self.plane(&pr.plane, 0)?;
