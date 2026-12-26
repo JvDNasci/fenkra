@@ -494,9 +494,9 @@ impl Ctx<'_> {
         Ok(())
     }
 
-    /// Pontos do desenho de um sketch já avaliado, no espaço (sem kernel).
+    /// Pontos do desenho de um sketch já avaliado, ou da referência no lugar dele, no espaço.
     fn pontos_do_sketch(&self, id: Id) -> Option<Vec<V3>> {
-        let (fr, es) = self.sketches.get(&id)?;
+        let (fr, es) = &self.sketch(id).ok()?;
         Some(es.viz.iter().filter(|(cons, _)| !cons).flat_map(|(_, l)| l.iter().map(|q| fr.point(q[0], q[1]))).collect())
     }
 
