@@ -43,6 +43,7 @@ pub mod modelo_folha;
 pub mod novo;
 pub mod nuvem;
 pub mod marca_dagua;
+pub mod saidas;
 pub mod ocupacao;
 pub mod opcoes;
 pub mod fundo;
@@ -921,6 +922,9 @@ pub struct Drawing {
     /// marca d'água enquanto o desenho não está liberado no projeto
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub marca_dagua: bool,
+    /// conjuntos de saída salvos
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub saidas: Vec<saidas::ConjuntoSaida>,
 }
 
 fn is_default_inspecao(o: &inspecao::OpcoesInspecao) -> bool {
@@ -961,6 +965,7 @@ impl Drawing {
             nuvens: vec![],
             nuvens_so_correntes: false,
             marca_dagua: false,
+            saidas: vec![],
         };
         d.add_sheet(format);
         d

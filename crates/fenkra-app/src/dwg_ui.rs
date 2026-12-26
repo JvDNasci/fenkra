@@ -37,6 +37,7 @@ mod options;
 mod setas_ui;
 mod simbolos;
 mod soltas_ui;
+mod saidas_ui;
 mod tabelas_ui;
 #[cfg(test)]
 mod testes_centros_tabelas;
@@ -158,6 +159,8 @@ pub struct DwgState {
     /// cotas e anotações sem referência em todas as folhas, e a que a faixa vai centralizar
     soltas: Vec<fenkra_desenho::soltas::Solta>,
     ir_para: Option<Id>,
+    /// resultado do último conjunto de saída gerado (texto, houve falha)
+    aviso_saida: Option<(String, bool)>,
     /// o clique em andamento não pegou nenhum vértice (a âncora não dá para conferir depois)
     loose: bool,
     /// caixa de edição da cota (duplo clique)
@@ -270,6 +273,7 @@ impl DwgState {
             reassign: None,
             soltas: vec![],
             ir_para: None,
+            aviso_saida: None,
             loose: false,
             dim_edit: None,
             scale_auto: true,
@@ -2613,6 +2617,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     });
     crate::editor::check(ui, &mut st.d.marca_dagua, "Marca d'água enquanto não liberado").on_hover_text(tr("Lê o estado do desenho no projeto; some quando ele é liberado"));
     tabelas_prontas_ui::prontas(ui, st);
+    saidas_ui::secao(ui, st);
     camadas_ui::gerenciador(ui, st);
     selecao_ui::lote(ui, st);
     inspecao_ui::props(ui, st);
