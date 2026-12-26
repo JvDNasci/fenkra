@@ -890,7 +890,7 @@ fn demo_b290(nome: &str, doc: &mut Document) -> crate::previa::DemoPrevia {
         return Ref(RefKind::SurfConnect { a: SurfRef::Ref(a), b: SurfRef::Ref(b), cont: Continuity::G1, tension: t("1"), tension2: Some(t("0.6")), near: [None; 2] });
     }
     let borda = |x: f64, z: f64| CurveRef::Edge(vec![[x, 0., z], [x, 50., z]]);
-    Ref(RefKind::SurfBlend { a: borda(-20., 0.), sa: Some(SurfRef::Ref(a)), b: borda(20., 25.), sb: Some(SurfRef::Ref(b)), cont: Continuity::G2, tension: t("1"), tension2: None })
+    Ref(RefKind::SurfBlend { a: borda(-20., 0.), sa: Some(SurfRef::Ref(a)), b: borda(20., 25.), sb: Some(SurfRef::Ref(b)), cont: Continuity::G2, tension: t("1"), tension2: None, mais: Default::default() })
 }
 
 /// Casos do B34: multi-seções com guias, regrada e as análises.
@@ -993,6 +993,12 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<crate::previa::DemoPrevia>
         }
         "sup_conectores" | "sup_concordancia" | "sup_conectar" => return Some(demo_b290(nome, doc)),
         "sup_guias" | "sup_regrada" | "sup_conexao" | "sup_desvio" | "sup_pente" => return Some(demo_b34(nome, doc)),
+        // B535: folha em tiras planas, para o Curar refazer como uma face lisa
+        "op_curar" => {
+            let c = doc.add_geometry(RefKind::Polyline { points: [[-40., 0., 0.], [-20., 0., 3.], [0., 0., 4.], [20., 0., 3.], [40., 0., 0.]].map(PointRef::Fixed).to_vec(), closed: false });
+            let f = doc.add_geometry(RefKind::SurfExtrude { curve: CurveRef::Ref(c), dir: AxisRef::Origin(OriginAxis::Y), length: t("50"), length2: t("0"), until: None, until2: None, mais: vec![] });
+            Ref(RefKind::SurfHeal { surface: SurfRef::Ref(f), tol: t("1"), suavizar: true })
+        }
         "sup_engrossar" => {
             let f = folha(doc, [-40., 0., 0.], [40., 0., 0.]);
             Comando(FeatureKind::ThickSurface(ThickSurface { surface: f, t1: t("6"), t2: t("0"), op: BoolOp::Add, simetrico: false, dir: None }))

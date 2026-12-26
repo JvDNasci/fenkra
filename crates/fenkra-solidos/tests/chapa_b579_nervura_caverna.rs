@@ -416,12 +416,10 @@ fn nervura_na_asa_enflechada_suporte_loft() {
     }
 }
 
-/// Asa enflechada dobrada (suporte = loft): a web é a seção do loft (interseção de superfícies B-spline), as arestas
-/// costuradas ficam com tolerância acima da flecha e a malha delas não é estável (`volume_estavel` recusa), então a união
-/// segue pela booleana geral: medido em 437 s e −4,09 % do volume da aba. Fica de fora da bateria comum; roda com
-/// `--ignored`.
+/// B589: asa enflechada dobrada (suporte = loft). A web é a seção do loft, e a borda dela e o caminho da dobra se
+/// afastam até 0,08 mm: a costura com essa folga era recusada e a união caía na booleana geral (209 s, −4,09 % do
+/// volume da aba). A chapa refeita com as arestas da própria aba divide a mesma aresta com ela.
 #[test]
-#[ignore = "lento: a união da aba dobrada de um suporte loft é a booleana geral, de minutos"]
 fn nervura_na_asa_enflechada_dobrada_suporte_loft() {
     if !kernel_disponivel() {
         return;
@@ -433,7 +431,8 @@ fn nervura_na_asa_enflechada_dobrada_suporte_loft() {
     let mut k = caso("asa enflechada 2000 -> 1500, estação 1500", estacao, 1.5, 15., Via::Superficie, false, false);
     k.z0 = 1500.;
     k.suporte = Suporte::Loft { a, b: b.iter().map(|p| [p[0] + 600., p[1]]).collect(), z1: 4000. };
-    confere(&k, &cont, 0.08);
+    let m = confere(&k, &cont, 0.01);
+    assert!(m.segundos < 20., "a dobra levou {:.1} s", m.segundos);
 }
 
 /// Fuselagem por loft com a aba para baixo (flip): a mesma união pela booleana geral da fuselagem com a aba para

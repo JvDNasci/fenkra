@@ -538,6 +538,27 @@ mod imp {
             b::boolean(&self.0, &other.0, op as u8).map(Shape).map_err(err)
         }
 
+        /// Une a lista numa operação só (B590): cada par de peças se cruza uma vez. Unir de uma em uma cruza
+        /// de novo, a cada passo, tudo o que já estava unido. Só para sólidos, que podem se sobrepor.
+        pub fn unir(partes: &[Shape]) -> KResult<Shape> {
+            match partes {
+                [] => Ok(Shape::empty()),
+                [um] => Ok(um.clone()),
+                [primeira, resto @ ..] => {
+                    let ferramentas = resto.iter().skip(1).fold(resto[0].clone(), |a, b| a.compound(b));
+                    primeira.boolean(&ferramentas, Bool::Fuse)
+                }
+            }
+        }
+
+        /// O que está dentro e o que está fora de `ferramenta`, com uma interseção só (B590). As duas
+        /// partes são as mesmas de `boolean` com `Common` e com `Cut`.
+        pub fn dividir(&self, ferramenta: &Shape) -> KResult<(Shape, Shape)> {
+            let par = b::dividir(&self.0, &ferramenta.0).map_err(err)?;
+            let parte = |i: u32| b::parte_do_par(&par, i).map(Shape).map_err(err);
+            Ok((parte(0)?, parte(1)?))
+        }
+
         /// Interseção para medir interferência (B394): sem unificar as faces (o volume e a malha não
         /// mudam, e a unificação custava quase metade da análise) e sem mexer nas entradas.
         pub fn comum_medida(&self, other: &Shape) -> KResult<Shape> {
@@ -635,9 +656,9 @@ mod imp {
         /// B579: une `other` (a aba, que só encosta nesta chapa) por costura das arestas livres, sem booleana
         /// geral: a lateral da chapa e a face de ligação da aba saem e o casco fecha pelas bordas de cima e de baixo.
         /// `tol` é a folga máxima entre as bordas costuradas. Etiquetas como em `boolean_tagged_src`.
-        pub fn costura_tagged_src(&self, other: &Shape, tol: f64, tags: &[i32]) -> KResult<(Shape, Vec<i32>, Vec<i32>)> {
+        pub fn costura_tagged_src(&self, other: &Shape, tol: f64, refaz: bool, tags: &[i32]) -> KResult<(Shape, Vec<i32>, Vec<i32>)> {
             let (mut out, mut out_b) = (vec![], vec![]);
-            let s = b::costura_t(&self.0, &other.0, tol, tags, &mut out, &mut out_b).map_err(err)?;
+            let s = b::costura_t(&self.0, &other.0, tol, refaz, tags, &mut out, &mut out_b).map_err(err)?;
             Ok((Shape(s), out, out_b))
         }
         /// Filete (`chamfer = false`) ou chanfro nas arestas mais próximas dos pontos médios dados.
@@ -845,6 +866,11 @@ mod imp {
         /// Remendos bicúbicos soltos: 48 números por remendo (16 polos).
         pub fn bezier_faces(poles: &[f64]) -> KResult<Shape> {
             b::bezier_faces(poles).map(Shape).map_err(err)
+        }
+        /// Face B-spline inteira. `polos` vai com o índice de u por fora; os nós, com repetição.
+        pub fn bspline_face(polos: &[[f64; 3]], n: [usize; 2], grau: [usize; 2], nos_u: &[f64], nos_v: &[f64]) -> KResult<Shape> {
+            let p: Vec<f64> = polos.iter().flatten().copied().collect();
+            b::bspline_face(&p, n[0] as u32, n[1] as u32, grau[0] as u32, grau[1] as u32, nos_u, nos_v).map(Shape).map_err(err)
         }
         /// Curva solta como forma (fio).
         pub fn curve_shape(pts: &[[f64; 3]]) -> KResult<Shape> {
@@ -1436,7 +1462,7 @@ mod imp {
         pub fn boolean_tagged_src(&self, _: &Shape, _: Bool, _: &[i32]) -> KResult<(Shape, Vec<i32>, Vec<i32>)> {
             no()
         }
-        pub fn costura_tagged_src(&self, _: &Shape, _: f64, _: &[i32]) -> KResult<(Shape, Vec<i32>, Vec<i32>)> {
+        pub fn costura_tagged_src(&self, _: &Shape, _: f64, _: bool, _: &[i32]) -> KResult<(Shape, Vec<i32>, Vec<i32>)> {
             no()
         }
         pub fn topology(&self) -> KResult<Topology> {
@@ -1449,6 +1475,12 @@ mod imp {
             no()
         }
         pub fn boolean(&self, _: &Shape, _: Bool) -> KResult<Shape> {
+            no()
+        }
+        pub fn unir(_: &[Shape]) -> KResult<Shape> {
+            no()
+        }
+        pub fn dividir(&self, _: &Shape) -> KResult<(Shape, Shape)> {
             no()
         }
         pub fn comum_medida(&self, _: &Shape) -> KResult<Shape> {
@@ -1643,6 +1675,9 @@ mod imp {
             no()
         }
         pub fn bezier_faces(_: &[f64]) -> KResult<Shape> {
+            no()
+        }
+        pub fn bspline_face(_: &[[f64; 3]], _: [usize; 2], _: [usize; 2], _: &[f64], _: &[f64]) -> KResult<Shape> {
             no()
         }
         pub fn curve_shape(_: &[[f64; 3]]) -> KResult<Shape> {

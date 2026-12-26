@@ -1,0 +1,34 @@
+{
+  "descricao": "B521: abrir com FENKRA_DEMO_FORMA=1. Aperta Fechar bordas na barra, desfaz com Ctrl+Z e aperta Engrossar: a forma conclui e o Engrossar abre com ela no campo. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 900,
+      "y": 600,
+      "esperar": 2,
+      "nome": "barra_da_forma"
+    },
+    {
+      "acao": "clicar",
+      "x": 1100,
+      "y": 120,
+      "nome": "bordas_fechadas"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "ctrl+z",
+      "nome": "desfeito"
+    },
+    {
+      "acao": "clicar",
+      "x": 900,
+      "y": 120,
+      "nome": "engrossar_com_a_forma"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "fechado_sem_nada_aceso"
+    }
+  ]
+}

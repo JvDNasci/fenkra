@@ -9,6 +9,7 @@
 //! editar altera o objeto no lugar e as referências apontam para o `Id`, nunca para posições.
 
 pub mod aba_unif;
+pub mod bspline_grade;
 pub mod cam;
 pub mod campo_dados;
 pub mod arvore_nivel;
@@ -66,6 +67,8 @@ pub mod sketch_transforma;
 pub mod subd;
 pub mod subd_ops;
 pub mod subd_brep;
+pub mod subd_blocos;
+pub mod subd_fechar;
 pub mod subd_sel;
 pub mod subd_vinculo;
 pub mod trabalho;

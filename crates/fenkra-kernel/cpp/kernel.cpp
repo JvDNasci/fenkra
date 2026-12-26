@@ -39,6 +39,7 @@
 #include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepTools_WireExplorer.hxx>
 #include <BOPAlgo_MakerVolume.hxx>
+#include <BOPAlgo_PaveFiller.hxx>
 #include <GeomConvert.hxx>
 #include <Geom_Line.hxx>
 #include <GeomLib.hxx>
@@ -696,6 +697,58 @@ std::unique_ptr<Shape> boolean(const Shape& a, const Shape& b, uint8_t op) {
         const TopoDS_Shape u = unify(m.Shape());
         recusar_invalido(m, a.s, u);
         return wrap(u);
+    });
+}
+
+// B590: comum e corte do mesmo par. O caro da booleana é achar as interseções (`BOPAlgo_PaveFiller`); as
+// duas operações só escolhem pedaços diferentes do mesmo resultado, então dividem uma interseção só. Cada
+// parte sai igual à de `boolean`, com as faces na mesma ordem.
+std::unique_ptr<Shape> dividir(const Shape& a, const Shape& b) {
+    return guard("booleana", [&] {
+        TopTools_ListOfShape args, todos, tools = ferramentas(b.s);
+        args.Append(a.s);
+        todos.Append(a.s);
+        for (const TopoDS_Shape& t : tools) todos.Append(t);
+        std::shared_lock<std::shared_mutex> trava;
+        const bool paralela = parallel_boolean();
+        if (paralela) trava = enter_mesher();
+        BOPAlgo_PaveFiller pf;
+        pf.SetArguments(todos);
+        pf.SetRunParallel(paralela);
+        pf.Perform(faixa_cancelavel());
+        falhar_se_cancelado();
+        if (pf.HasErrors()) throw std::runtime_error("a operação booleana falhou");
+        TopoDS_Compound par;
+        BRep_Builder bb;
+        bb.MakeCompound(par);
+        auto parte = [&](BRepAlgoAPI_BooleanOperation& m) {
+            m.SetArguments(args);
+            m.SetTools(tools);
+            m.SetRunParallel(paralela);
+            m.Build(faixa_cancelavel());
+            falhar_se_cancelado();
+            if (m.HasErrors() || m.Shape().IsNull()) throw std::runtime_error("a operação booleana falhou");
+            TopoDS_Shape r = unify(m.Shape());
+            if (r.IsNull()) {
+                TopoDS_Compound vazio;
+                bb.MakeCompound(vazio);
+                r = vazio;
+            }
+            bb.Add(par, r);
+        };
+        BRepAlgoAPI_Common dentro(pf);
+        parte(dentro);
+        BRepAlgoAPI_Cut fora(pf);
+        parte(fora);
+        return wrap(par);
+    });
+}
+
+std::unique_ptr<Shape> parte_do_par(const Shape& par, uint32_t i) {
+    return guard("booleana", [&] {
+        for (TopoDS_Iterator it(par.s); it.More(); it.Next())
+            if (i-- == 0) return wrap(it.Value());
+        throw std::runtime_error("o par não tem essa parte");
     });
 }
 

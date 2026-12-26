@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 /// Sobe quando a conversão muda o resultado: invalida o que foi guardado antes.
-const VERSAO: &str = "forma-brep-1";
+const VERSAO: &str = "forma-brep-2";
 const NA_MEMORIA: usize = 8;
 const NO_DISCO: usize = 32;
 
@@ -87,11 +87,11 @@ impl From<&RelatorioSalvo> for RelatorioForma {
 static MEMORIA: Mutex<Vec<(String, Guardado)>> = Mutex::new(Vec::new());
 
 /// Impressão digital da entrada da conversão.
-pub fn chave(g: &Gaiola, continuidade: u8, tol: f64) -> String {
+pub fn chave(g: &Gaiola, continuidade: u8, tol: f64, unir: bool) -> String {
     let mut h = blake3::Hasher::new();
     h.update(VERSAO.as_bytes());
     h.update(serde_json::to_string(g).unwrap_or_default().as_bytes());
-    h.update(&[continuidade]);
+    h.update(&[continuidade, unir as u8]);
     h.update(&tol.to_le_bytes());
     h.finalize().to_hex()[..32].to_string()
 }
@@ -178,8 +178,8 @@ pub fn ultima_origem() -> Option<Origem> {
 
 /// [`forma_brep::converter`] com o resultado guardado. O relatório devolvido do cache traz o tempo
 /// da conversão original; `tempo_ms` não mede a leitura.
-pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i32>, RelatorioForma), String> {
-    let k = chave(g, continuidade, tol);
+pub fn converter(g: &Gaiola, continuidade: u8, tol: f64, unir: bool) -> Result<(Shape, Vec<i32>, RelatorioForma), String> {
+    let k = chave(g, continuidade, tol, unir);
     let marcar = |o| {
         if let Ok(mut u) = ULTIMA.lock() {
             *u = Some(o);
@@ -196,7 +196,7 @@ pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i
             return Ok(r);
         }
     }
-    let (s, nomes, rel) = forma_brep::converter(g, continuidade, tol)?;
+    let (s, nomes, rel) = forma_brep::converter(g, continuidade, tol, unir)?;
     if let Ok(brep) = s.to_brep() {
         let gd = Guardado { brep, nomes: nomes.clone(), rel: RelatorioSalvo::from(&rel) };
         lembrar(&k, &gd);

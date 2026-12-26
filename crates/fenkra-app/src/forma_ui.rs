@@ -3,7 +3,7 @@
 //! se desenha e se lê o mouse; as regras estão em `forma_edit.rs`. Toda tecla tem botão na barra do 3D,
 //! e as cores vêm do tema.
 
-use crate::app::{fmt, App};
+use crate::app::{fmt, App, Cmd};
 use crate::editor::section;
 use crate::forma_edit::{self as fe, Elem, Espaco, Ferramenta, ModoVista, Tela};
 use crate::forma_vinculo_ui as fv;
@@ -182,8 +182,8 @@ fn converter(app: &mut App, id: Id, continuidade: u8) {
     app.forma.sel.clear();
     app.forma.ferramenta = Ferramenta::Selecionar;
     if let Some(f) = forma_mut(app, id) {
-        let tol = f.conversao.as_ref().map_or_else(|| "0.01".to_string(), |c| c.tol.clone());
-        f.conversao = Some(ConversaoForma { continuidade, tol, pausada: false });
+        let (tol, faces_lisas) = f.conversao.as_ref().map_or_else(|| ("0.01".to_string(), true), |c| (c.tol.clone(), c.faces_lisas));
+        f.conversao = Some(ConversaoForma { continuidade, tol, pausada: false, faces_lisas });
     }
     app.scene_dirty = true;
 }
@@ -225,11 +225,30 @@ pub fn ao_concluir(app: &mut App, id: Id) {
     }
     let tempo = fe::custo_da_conversao(&f.gaiola, 1).2;
     if tempo <= fe::SEGUNDOS_DE_ALERTA {
-        f.conversao = Some(ConversaoForma { continuidade: 1, tol: "0.01".into(), pausada: false });
+        f.conversao = Some(ConversaoForma { continuidade: 1, tol: "0.01".into(), pausada: false, faces_lisas: true });
         app.scene_dirty = true;
     } else {
         app.toast(format!("{} ({} s)", tr("Forma grande: converta pelo botão Converter para usá-la nas outras bancadas"), fmt(tempo)), false);
     }
+}
+
+/// Acima disto o relatório avisa: cada comando seguinte carrega todas as faces e arestas.
+const FACES_DEMAIS: u32 = 100;
+
+/// Liga ou desliga a união dos remendos e converte de novo.
+fn trocar_faces_lisas(app: &mut App, id: Id) {
+    if let Some(c) = forma_mut(app, id).and_then(|f| f.conversao.as_mut()) {
+        c.faces_lisas = !c.faces_lisas;
+    }
+    app.scene_dirty = true;
+}
+
+/// B521: Engrossar, Deslocada e Fechar pedidos logo depois de concluir a forma já a encontram no campo.
+/// Só vale sem nada escolhido, para nunca passar por cima da seleção da pessoa.
+pub fn pre_escolher(doc: &Document, recem: Option<Id>, c: Cmd) -> Option<Id> {
+    let usa = matches!(c, Cmd::ThickSurface | Cmd::CloseSurface | Cmd::Geo(crate::geo_ui::GeoKind::SurfOffset));
+    let id = recem.filter(|_| usa)?;
+    matches!(&doc.feature(id)?.kind, FeatureKind::Forma(f) if f.e_superficie()).then_some(id)
 }
 
 /// Aplica a mudança e avisa o erro sem perder o que havia.
@@ -537,7 +556,8 @@ fn mapa_de_desvio(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id
 fn barra_do_relatorio(app: &mut App, ui: &mut egui::Ui, rect: Rect, id: Id) {
     let mut acao: Option<Box<dyn FnOnce(&mut App)>> = None;
     let rel = relatorio(app, id).cloned();
-    let pedida = forma(app, id).and_then(|f| f.conversao.as_ref()).map_or(1, |c| c.continuidade);
+    let (pedida, lisas) = forma(app, id).and_then(|f| f.conversao.as_ref()).map_or((1, true), |c| (c.continuidade, c.faces_lisas));
+    let superficie = forma(app, id).is_some_and(Forma::e_superficie);
     let status = app.result.as_ref().and_then(|r| r.status.get(&id)).cloned();
     let perdidos = rel.as_ref().map_or(0, |r| fe::nomes_perdidos(&app.forma.nomes_antes, &r.nomes));
     let area = egui::Area::new(egui::Id::unique("forma_barra")).order(egui::Order::Middle).fixed_pos(rect.center_bottom() - egui::vec2(0., 34.)).pivot(egui::Align2::CENTER_BOTTOM);
@@ -550,6 +570,9 @@ fn barra_do_relatorio(app: &mut App, ui: &mut egui::Ui, rect: Rect, id: Id) {
             if let Some(r) = &rel {
                 let tipo = if r.solido { tr("sólido") } else { tr("superfície aberta") };
                 ui.label(format!("{} {} mm · {} {} ({} {}) · {} {} · {tipo} · {:.1} s", tr("Desvio máximo"), fmt(r.desvio_max), r.faces, tr("faces"), r.exatos, tr("remendos exatos"), r.regioes.len(), tr("regiões"), r.tempo_ms / 1000.));
+                if r.faces > FACES_DEMAIS && !lisas {
+                    ui.label(RichText::new(tr("Muitas faces deixam os próximos comandos lentos: ligue Faces lisas.")).color(crate::theme::st_warn()));
+                }
                 if perdidos > 0 {
                     ui.label(RichText::new(format!("{perdidos} {}", tr("faces nomeadas mudaram: confira o que apontava para elas"))).color(crate::theme::st_warn()));
                 }
@@ -562,6 +585,26 @@ fn barra_do_relatorio(app: &mut App, ui: &mut egui::Ui, rect: Rect, id: Id) {
                 ] {
                     if chip(ui, pedida == k, None, nome, dica) && pedida != k {
                         acao = Some(Box::new(move |a: &mut App| converter(a, id, k)));
+                    }
+                }
+                ui.separator();
+                if chip(ui, lisas, None, "Faces lisas", "Junta os remendos vizinhos numa face só, sem as arestas internas. Desligado, sai uma face por remendo") {
+                    acao = Some(Box::new(move |a: &mut App| trocar_faces_lisas(a, id)));
+                }
+                if superficie {
+                    ui.separator();
+                    for (icone, nome, dica, c) in [
+                        ("hib_engrossar", "Engrossar", "Conclui a forma e abre o Engrossar com ela no campo", Cmd::ThickSurface),
+                        ("sup_deslocada", "Deslocada", "Conclui a forma e abre a superfície Deslocada com ela no campo", Cmd::Geo(crate::geo_ui::GeoKind::SurfOffset)),
+                        ("hib_fechar", "Fechar", "Conclui a forma e abre o Fechar com ela no campo", Cmd::CloseSurface),
+                    ] {
+                        if chip(ui, false, Some(icone), nome, dica) {
+                            acao = Some(Box::new(move |a: &mut App| {
+                                a.conclude_session();
+                                a.sel = crate::app::Sel::Feature(id);
+                                a.command(c);
+                            }));
+                        }
                     }
                 }
                 ui.separator();
@@ -1027,6 +1070,7 @@ fn barra(app: &mut App, ui: &mut egui::Ui, rect: Rect, id: Id, so_leitura: bool)
     let tipo = fe::tipo_da_selecao(g, &sel);
     let gaiola_custo = fe::custo_da_conversao(g, st.alerta.unwrap_or(1));
     let simetria = g.simetria;
+    let com_borda = g.inteira().tem_borda();
     let (fusao, pedido) = (st.fusao, st.pedido.clone());
     let caminho = fe::caminho_da_selecao(g, &sel).ok();
     let tem_no = !fe::nos_de(g, &sel).is_empty();
@@ -1071,6 +1115,9 @@ fn barra(app: &mut App, ui: &mut egui::Ui, rect: Rect, id: Id, so_leitura: bool)
                             editar(a, id, |g| fe::alternar_simetria(g, 0));
                             a.forma.sel.clear();
                         }));
+                    }
+                    if com_borda && chip(ui, false, None, "Fechar bordas", "Põe uma face em cada borda aberta: a forma passa a ser um sólido") {
+                        acao = Some(Box::new(move |a: &mut App| editar(a, id, |g| g.fechar_bordas().map(|_| ()))));
                     }
                     ui.separator();
                     if chip(ui, false, Some("forma_converter"), "Converter", "Vira B-rep: mostra o desvio e os nós irregulares antes de aceitar") {

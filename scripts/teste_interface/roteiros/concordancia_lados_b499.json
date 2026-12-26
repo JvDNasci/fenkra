@@ -1,0 +1,41 @@
+{
+  "descricao": "B499: abrir com FENKRA_DEMO_PREVIA=sup_concordancia. Troca a continuidade do lado 1 para G0 e do lado 2 para G1, aperta Inverter no Fechamento e desfaz, e conclui. O rótulo no 3D muda só no lado clicado. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 900,
+      "y": 600,
+      "esperar": 2,
+      "nome": "painel_aberto"
+    },
+    {
+      "acao": "clicar",
+      "x": 130,
+      "y": 330,
+      "nome": "lado1_g0"
+    },
+    {
+      "acao": "clicar",
+      "x": 170,
+      "y": 480,
+      "nome": "lado2_g1"
+    },
+    {
+      "acao": "clicar",
+      "x": 130,
+      "y": 620,
+      "nome": "invertido"
+    },
+    {
+      "acao": "clicar",
+      "x": 130,
+      "y": 620,
+      "nome": "de_volta"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluido_sem_nada_aceso"
+    }
+  ]
+}

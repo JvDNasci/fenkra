@@ -195,6 +195,9 @@ pub mod bridge {
         ) -> Result<UniquePtr<Shape>>;
         /// op: 0 = unir, 1 = subtrair, 2 = interseção
         fn boolean(a: &Shape, b: &Shape, op: u8) -> Result<UniquePtr<Shape>>;
+        /// B590: comum e corte do mesmo par com uma interseção só, num composto de dois (`parte_do_par`).
+        fn dividir(a: &Shape, b: &Shape) -> Result<UniquePtr<Shape>>;
+        fn parte_do_par(par: &Shape, i: u32) -> Result<UniquePtr<Shape>>;
         /// Interseção sem unificar as faces e sem mexer nas entradas; `copiar` trabalha numa cópia
         /// profunda das duas, para rodar em threads (B394).
         fn comum_medida(a: &Shape, b: &Shape, copiar: bool) -> Result<UniquePtr<Shape>>;
@@ -213,7 +216,7 @@ pub mod bridge {
         /// `out_b` = índice da face da ferramenta `b` de onde vem cada face do resultado (-1 = nenhuma).
         fn boolean_t(a: &Shape, b: &Shape, op: u8, tags: &[i32], out: &mut Vec<i32>, out_b: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         /// B579: une a aba que contorna a chapa por costura das arestas, sem booleana (`boolean_t` com as mesmas etiquetas).
-        fn costura_t(a: &Shape, b: &Shape, tol: f64, tags: &[i32], out: &mut Vec<i32>, out_b: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
+        fn costura_t(a: &Shape, b: &Shape, tol: f64, refaz: bool, tags: &[i32], out: &mut Vec<i32>, out_b: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         fn fillet_all_t(s: &Shape, r: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         fn fillet_sel_t(s: &Shape, r: f64, mids: &[f64], tol: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
         fn chamfer_sel_t(s: &Shape, d: f64, mids: &[f64], tol: f64, tags: &[i32], out: &mut Vec<i32>) -> Result<UniquePtr<Shape>>;
@@ -278,6 +281,8 @@ pub mod bridge {
         fn fill_surface_x(flat: &[f64], ends: &[u32], orders: &[i32], weights: &[f64], support: &Shape, pts: &[f64], errs: &mut Vec<f64>) -> Result<UniquePtr<Shape>>;
         fn curve_shape(pts: &[f64]) -> Result<UniquePtr<Shape>>;
         fn bezier_faces(poles: &[f64]) -> Result<UniquePtr<Shape>>;
+        /// Face B-spline: polos com u por fora e nós com repetição (`n + grau + 1` em cada direção).
+        fn bspline_face(poles: &[f64], nu: u32, nv: u32, gu: u32, gv: u32, ku: &[f64], kv: &[f64]) -> Result<UniquePtr<Shape>>;
         fn sew_report(s: &Shape) -> Result<Vec<f64>>;
         fn clip_surface(s: &Shape, cutter: &Shape, px: f64, py: f64, pz: f64, extend: bool) -> Result<UniquePtr<Shape>>;
         fn edge_pts_at(s: &Shape, px: f64, py: f64, pz: f64) -> Result<Vec<f64>>;

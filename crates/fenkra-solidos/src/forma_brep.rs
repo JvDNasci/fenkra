@@ -79,7 +79,7 @@ fn polos_planos(lista: &[&Remendo]) -> Vec<f64> {
 }
 
 /// No máximo `n` pontos, espalhados pela lista: passar muitos deixa o preenchimento lento e rígido.
-fn poucos(pts: &[V3], n: usize) -> Vec<V3> {
+pub(crate) fn poucos(pts: &[V3], n: usize) -> Vec<V3> {
     let passo = (pts.len() / n.max(1)).max(1);
     pts.iter().step_by(passo).copied().collect()
 }
@@ -124,7 +124,7 @@ fn dist_tri(p: V3, a: V3, b: V3, c: V3) -> f64 {
     dist(p, em(em(a, ab, vb * den), ac, vc * den))
 }
 
-fn dist_malha(m: &fenkra_kernel::Mesh, p: V3) -> f64 {
+pub(crate) fn dist_malha(m: &fenkra_kernel::Mesh, p: V3) -> f64 {
     let v = |i: u32| [m.positions[3 * i as usize] as f64, m.positions[3 * i as usize + 1] as f64, m.positions[3 * i as usize + 2] as f64];
     m.indices.chunks_exact(3).map(|t| dist_tri(p, v(t[0]), v(t[1]), v(t[2]))).fold(f64::MAX, f64::min)
 }
@@ -175,8 +175,51 @@ fn nomes_das_faces(s: &Shape, d: &Decomposicao, centros: &[(V3, i32)]) -> Result
     Ok(out)
 }
 
-/// Converte a gaiola. Devolve a forma, o nome de cada face e o relatório.
-pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i32>, RelatorioForma), String> {
+/// Nomes quando os remendos foram unidos (B521): cada centro procura a face cuja malha passa por ele. O
+/// centro da malha não serve aqui, porque numa faixa comprida ele cai mais perto do vizinho.
+fn nomes_por_centro(s: &Shape, d: &Decomposicao, centros: &[(V3, i32)]) -> Result<Vec<i32>, String> {
+    let m = s.mesh(d.escala * 0.002).map_err(|e| e.0)?;
+    let v = |i: u32| [0, 1, 2].map(|k| m.positions[3 * i as usize + k] as f64);
+    let faixa = |i: usize| m.face_ranges[i] as usize..m.face_ranges.get(i + 1).map_or(m.indices.len(), |x| *x as usize);
+    let mut out = vec![-1; m.face_ranges.len()];
+    for (c, nome) in centros {
+        let longe = |i: usize| m.indices[faixa(i)].chunks_exact(3).map(|t| dist_tri(*c, v(t[0]), v(t[1]), v(t[2]))).fold(f64::MAX, f64::min);
+        let perto = (0..out.len()).map(|i| (i, longe(i))).min_by(|a, b| a.1.total_cmp(&b.1));
+        if let Some((i, _)) = perto.filter(|(i, _)| out[*i] < 0) {
+            out[i] = *nome;
+        }
+    }
+    Ok(out)
+}
+
+/// Remendos vizinhos numa face só: a face, um ponto dentro dela, o nome e quais remendos ela cobre.
+struct Unida {
+    face: Shape,
+    centro: V3,
+    nome: i32,
+    cobre: Vec<usize>,
+}
+
+/// Une os blocos lisos (B521, B535). O nome é o do remendo de menor número: o corte em laço mantém o
+/// número da face que já existia, então a face unida continua com o mesmo nome.
+fn unir_blocos(d: &Decomposicao) -> Result<Vec<Unida>, String> {
+    let mut out = vec![];
+    for b in &d.blocos {
+        let Some(f) = b.fundir(&d.remendos, d.escala * 1e-7) else { continue };
+        let face = Shape::bspline_face(&f.polos, f.n, f.grau, &f.nos[0], &f.nos[1]).map_err(|e| e.0)?;
+        let meio = &b.celulas[b.celulas.len() / 2];
+        let centro = d.remendos[meio[meio.len() / 2].0].centro;
+        let cobre: Vec<usize> = b.remendos().collect();
+        let nome = cobre.iter().map(|r| nome_do_remendo(&d.remendos[*r])).min().unwrap_or(-1);
+        out.push(Unida { face, centro, nome, cobre });
+    }
+    out.sort_by_key(|u| u.nome);
+    Ok(out)
+}
+
+/// Converte a gaiola. Devolve a forma, o nome de cada face e o relatório. Com `unir`, os remendos lisos
+/// vizinhos saem numa face só; sem isto, um por face, como nos arquivos antigos.
+pub fn converter(g: &Gaiola, continuidade: u8, tol: f64, unir: bool) -> Result<(Shape, Vec<i32>, RelatorioForma), String> {
     let t0 = std::time::Instant::now();
     let d = decompor(g)?;
     // progresso para a interface (B426): costura do apoio, cada região e a costura final
@@ -199,12 +242,27 @@ pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i
             r.quads.iter().for_each(|q| fora[*q] = true);
         }
     }
+    let unidas = if unir { unir_blocos(&d)? } else { vec![] };
+    for u in &unidas {
+        u.cobre.iter().for_each(|r| fora[*r] = true);
+    }
     let base: Vec<&Remendo> = d.remendos.iter().zip(&fora).filter(|(_, f)| !**f).map(|(r, _)| r).collect();
-    let apoio = Shape::bezier_faces(&polos_planos(&base)).map_err(|e| e.0)?;
-    let apoio = apoio.sewn(tol).map_err(|e| format!("não deu para costurar os remendos: {}", e.0))?;
+    let mut apoio: Option<Shape> = None;
+    for u in &unidas {
+        apoio = Some(apoio.map_or_else(|| u.face.clone(), |a| a.compound(&u.face)));
+    }
+    if !base.is_empty() {
+        let soltas = Shape::bezier_faces(&polos_planos(&base)).map_err(|e| e.0)?;
+        apoio = Some(apoio.map_or_else(|| soltas.clone(), |a| a.compound(&soltas)));
+    }
+    // sobrar nada para apoiar só acontece quando toda a forma é região de nó irregular
+    let mut apoio = apoio.unwrap_or_else(Shape::empty);
+    if unidas.len() + base.len() > 1 {
+        apoio = apoio.sewn(tol).map_err(|e| format!("não deu para costurar os remendos: {}", e.0))?;
+    }
     andamento::passo();
     let mut tudo = apoio.clone();
-    let mut centros: Vec<(V3, i32)> = base.iter().map(|r| (r.centro, nome_do_remendo(r))).collect();
+    let mut centros: Vec<(V3, i32)> = unidas.iter().map(|u| (u.centro, u.nome)).chain(base.iter().map(|r| (r.centro, nome_do_remendo(r)))).collect();
     for (k, r) in d.regioes.iter().enumerate() {
         let mut item = RegiaoRelatorio { no: r.no, ponto: r.ponto, valencia: r.valencia, continuidade: 0, desvio: 0., erro_g0: 0., erro_g1: 0., erro_g2: 0., motivo: None };
         let mut cai_para_g0 = !preenche[k];
@@ -214,7 +272,7 @@ pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i
         if preenche[k] {
             match preencher(r, &apoio, continuidade, d.escala * 1e-4) {
                 Ok((face, [g0, g1, g2], desvio, medidas)) => {
-                    tudo = tudo.compound(&face);
+                    tudo = if tudo.is_null() { face } else { tudo.compound(&face) };
                     centros.push((r.ponto, nome_da_regiao(r, k)));
                     item.continuidade = continuidade;
                     item.desvio = desvio;
@@ -232,7 +290,8 @@ pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i
         if cai_para_g0 {
             let lista: Vec<&Remendo> = r.quads.iter().map(|q| &d.remendos[*q]).collect();
             if preenche[k] {
-                tudo = tudo.compound(&Shape::bezier_faces(&polos_planos(&lista)).map_err(|e| e.0)?);
+                let quads = Shape::bezier_faces(&polos_planos(&lista)).map_err(|e| e.0)?;
+                tudo = if tudo.is_null() { quads } else { tudo.compound(&quads) };
                 centros.extend(lista.iter().map(|x| (x.centro, nome_do_remendo(x))));
             }
             item.desvio = lista.iter().map(|x| x.residuo).fold(0., f64::max);
@@ -242,7 +301,8 @@ pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i
         rel.regioes.push(item);
         andamento::passo();
     }
-    let casca = tudo.sewn(tol.max(1e-3)).map_err(|e| format!("não deu para costurar: {}", e.0))?;
+    // uma face sozinha já é a casca: a costura só tem o que fazer entre duas
+    let casca = if tudo.face_count() == 1 { tudo } else { tudo.sewn(tol.max(1e-3)).map_err(|e| format!("não deu para costurar: {}", e.0))? };
     let mut s = casca.clone();
     if d.fechada {
         s = casca.closed_solid(tol.max(1e-3)).map_err(|e| {
@@ -253,7 +313,7 @@ pub fn converter(g: &Gaiola, continuidade: u8, tol: f64) -> Result<(Shape, Vec<i
     }
     rel.solido = s.is_solid();
     rel.faces = s.face_count();
-    let nomes = nomes_das_faces(&s, &d, &centros)?;
+    let nomes = if unidas.is_empty() { nomes_das_faces(&s, &d, &centros)? } else { nomes_por_centro(&s, &d, &centros)? };
     rel.nomes = nomes.clone();
     rel.nomes.sort_unstable();
     rel.nomes.dedup();
@@ -280,7 +340,7 @@ mod testes {
 
     fn doc_com(g: Gaiola, continuidade: u8) -> (Document, Id) {
         let mut d = Document::new("forma");
-        let id = d.add_feature(FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: Some(ConversaoForma { continuidade, tol: "0.01".into(), pausada: false }), vinculos: Default::default() }));
+        let id = d.add_feature(FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: Some(ConversaoForma { continuidade, tol: "0.01".into(), pausada: false, faces_lisas: false }), vinculos: Default::default() }));
         (d, id)
     }
 

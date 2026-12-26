@@ -44,7 +44,7 @@ fn folha() -> Gaiola {
 }
 
 fn forma(g: Gaiola) -> FeatureKind {
-    FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: Some(ConversaoForma { continuidade: 1, tol: s("0.01"), pausada: false }), vinculos: Default::default() })
+    FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: Some(ConversaoForma { continuidade: 1, tol: s("0.01"), pausada: false, faces_lisas: false }), vinculos: Default::default() })
 }
 
 #[test]

@@ -8,6 +8,7 @@ pub mod erro;
 pub mod erro_acionavel;
 mod erro_corpo;
 mod dominio_viz;
+mod concordancia;
 mod secao_corpo;
 pub mod validade;
 pub mod sentido_corte;
@@ -20,6 +21,7 @@ pub mod forma_cache;
 pub mod forma_brep_cache;
 pub mod forma_vinculo;
 pub mod polimento;
+mod suavizar;
 pub mod geo3d;
 pub mod varredura_guias;
 #[cfg(test)]
@@ -1978,66 +1980,6 @@ impl Ctx<'_> {
         })
     }
 
-    /// Concordância entre duas bordas: seções de Hermite (G1 cúbica, G2 quíntica com curvatura
-    /// nula nas pontas) que saem tangentes às superfícies de apoio; G0 liga em linha reta.
-    #[allow(clippy::too_many_arguments)]
-    fn blend(&self, id: Id, a: &CurveRef, sa: Option<&SurfRef>, b: &CurveRef, sb: Option<&SurfRef>, cont: Continuity, tensoes: [f64; 2], d: u32) -> Result<Shape, String> {
-        use geo3d::*;
-        const N: usize = 24;
-        let (ca, cb) = (self.curve(a, d)?, self.curve(b, d)?);
-        let pa = resample(&ca, N);
-        let mut pb = resample(&cb, N);
-        // mesmo sentido nas duas bordas
-        if dist(pa[0], pb[0]) + dist(pa[N - 1], pb[N - 1]) > dist(pa[0], pb[N - 1]) + dist(pa[N - 1], pb[0]) {
-            pb.reverse();
-        }
-        let sha = match sa {
-            Some(s) => Some(self.cut_shape(s, d)?),
-            None => None,
-        };
-        let shb = match sb {
-            Some(s) => Some(self.cut_shape(s, d)?),
-            None => None,
-        };
-        let tan = |v: &[V3], i: usize| unit(sub(v[(i + 1).min(N - 1)], v[i.saturating_sub(1)])).unwrap_or([1., 0., 0.]);
-        // direção que sai da borda, no plano tangente da superfície, apontando para o outro lado
-        let out = |sh: &Option<Shape>, v: &[V3], i: usize, toward: V3| -> Result<Option<V3>, String> {
-            let Some(sh) = sh else { return Ok(None) };
-            let (_, n) = sh.surface_near(v[i]).map_err(|x| x.0)?;
-            let mut w = unit(cross(n, tan(v, i))).ok_or("borda tangente à normal")?;
-            if dot(w, sub(toward, v[i])) < 0. {
-                w = mul(w, -1.);
-            }
-            Ok(Some(w))
-        };
-        let mut sections = vec![];
-        for i in 0..N {
-            let chord = dist(pa[i], pb[i]);
-            if chord < 1e-6 {
-                return Err("as bordas se tocam — a concordância precisa de afastamento".into());
-            }
-            let sec = if cont == Continuity::G0 {
-                // sem seta, mas a etiqueta de continuidade precisa saber onde fica a ponte
-                if i == N / 2 {
-                    let d = unit(sub(pb[i], pa[i])).unwrap_or([1., 0., 0.]);
-                    self.notes.borrow_mut().entry(id).or_default().tensoes = vec![(pa[i], d, chord), (pb[i], mul(d, -1.), chord)];
-                }
-                vec![pa[i], pb[i]]
-            } else {
-                let da = out(&sha, &pa, i, pb[i])?.unwrap_or_else(|| unit(sub(pb[i], pa[i])).unwrap());
-                let db = out(&shb, &pb, i, pa[i])?.unwrap_or_else(|| unit(sub(pa[i], pb[i])).unwrap());
-                if i == N / 2 {
-                    self.notes.borrow_mut().entry(id).or_default().tensoes = vec![(pa[i], da, chord), (pb[i], db, chord)];
-                }
-                let pts = hermite(pa[i], mul(da, chord * tensoes[0]), [0.; 3], pb[i], mul(db, -chord * tensoes[1]), [0.; 3], matches!(cont, Continuity::G2 | Continuity::G3));
-                pts.into_iter().step_by(4).chain(std::iter::once(pb[i])).collect::<Vec<_>>()
-            };
-            sections.push(sec);
-        }
-        // as seções vão de uma borda à outra; o loft liga uma seção à seguinte
-        Shape::loft_surface(&sections, cont == Continuity::G0, false, None).map_err(|x| x.0)
-    }
-
     /// Prolonga a borda em `p` com uma faixa regrada na normal à borda, no plano tangente da superfície.
     fn extend_normal(&self, sh: &Shape, p: V3, len: f64) -> Result<Shape, String> {
         use geo3d::*;
@@ -2822,7 +2764,7 @@ impl Ctx<'_> {
                 }
                 let t1 = e(tension, "tensão")?;
                 let t2 = tension2.as_ref().map_or(Ok(t1), |t| e(t, "tensão 2"))?;
-                Geo::Surface(self.blend(id, &CurveRef::Edge(ea), Some(a), &CurveRef::Edge(eb), Some(b), *cont, [t1, t2], d)?)
+                Geo::Surface(self.blend(id, &CurveRef::Edge(ea), Some(a), &CurveRef::Edge(eb), Some(b), *cont, &Default::default(), [t1, t2], d)?)
             }
             SurfSweepX { kind, spine, solution, smooth, sections } => {
                 let n = e(sections, "seções")?.round().clamp(4., 200.) as usize;
@@ -3093,10 +3035,10 @@ impl Ctx<'_> {
                 nota.text = texto;
                 Geo::Point(pior)
             }
-            SurfBlend { a, sa, b, sb, cont, tension, tension2 } => {
+            SurfBlend { a, sa, b, sb, cont, tension, tension2, mais } => {
                 let t1 = e(tension, "tensão")?;
                 let t2 = tension2.as_ref().map_or(Ok(t1), |t| e(t, "tensão 2"))?;
-                Geo::Surface(self.blend(id, a, sa.as_ref(), b, sb.as_ref(), *cont, [t1, t2], d)?)
+                Geo::Surface(self.blend(id, a, sa.as_ref(), b, sb.as_ref(), *cont, mais, [t1, t2], d)?)
             }
             SurfJoin { items, tol, curves } => {
                 let t = e(tol, "tolerância")?;
@@ -3123,7 +3065,10 @@ impl Ctx<'_> {
                 self.notes.borrow_mut().insert(id, RefNote { join: Some(rep), ..Default::default() });
                 Geo::Surface(acc)
             }
-            SurfHeal { surface, tol } => Geo::Surface(self.cut_shape(surface, d)?.healed(e(tol, "tolerância")?).map_err(|x| x.0)?),
+            SurfHeal { surface, tol, suavizar } => {
+                let (sh, t) = (self.cut_shape(surface, d)?, e(tol, "tolerância")?);
+                Geo::Surface(if *suavizar { suavizar::suavizar(&sh, t)? } else { sh.healed(t).map_err(|x| x.0)? })
+            }
             SurfSplit { surface, tool, flip, more, curve, more_flip } => {
                 let mut sh = self.cut_shape(surface, d)?;
                 let mut cut_any = false;
@@ -4100,7 +4045,7 @@ impl Ctx<'_> {
         let m = tesselar(b, &self.qualidade).map_err(k)?;
         let nseg = m.edges.len() / 6;
         let r = 3. * v + 0.5;
-        let mut tubes = Shape::empty();
+        let mut tubos = vec![];
         for q in mids {
             // aresta da malha com o ponto médio mais perto
             let best = (0..m.edge_mids.len() / 3)
@@ -4128,17 +4073,18 @@ impl Ctx<'_> {
             let face = Shape::face(&fr, &[vec![fenkra_kernel::Seg2::Circle([0., 0.], r)]]).map_err(k)?;
             let straight = pts.len() == 2;
             let tube = if straight { face.extrude(z, geo3d::dist(pts[0], pts[1]), 0.).map_err(k)? } else { self.varrer(&face, &pts, 0)? };
-            tubes = if tubes.is_null() { tube } else { tubes.boolean(&tube, Bool::Fuse).map_err(k)? };
+            tubos.push(tube);
         }
-        if tubes.is_null() {
+        if tubos.is_empty() {
             return Ok((s.clone(), own_s.to_vec(), role_s.to_vec()));
         }
+        // B590: os tubos numa união só, e o que está dentro e fora do filete com uma interseção só
+        let (dentro, remove) = Shape::unir(&tubos).map_err(k)?.dividir(s).map_err(k)?;
         // tira o material que o filete removeria só dentro dos tubos
-        let remove = tubes.boolean(s, Bool::Cut).map_err(k)?;
         let (r1, out1) = b.boolean_tagged(&remove, Bool::Cut, &tags_for(owners)).map_err(k)?;
         let (r1, own1, role1) = remap_body(r1, owners, roles, &out1, fid);
         // e põe o que ele acrescentaria (cantos côncavos), se houver
-        let add = tubes.boolean(s, Bool::Common).map_err(k)?.boolean(&r1, Bool::Cut).map_err(k)?;
+        let add = dentro.boolean(&r1, Bool::Cut).map_err(k)?;
         if add.is_null() || add.mass().volume < 1e-6 * size * size * size {
             return Ok((r1, own1, role1));
         }
@@ -4465,7 +4411,7 @@ impl Ctx<'_> {
         let (axis_p, axis_d) = if down { (geo3d::sub(p0, geo3d::mul(n, t + r)), fenkra_kernel::cross(n, side)) } else { (geo3d::add(p0, geo3d::mul(n, r)), fenkra_kernel::cross(side, n)) };
         let bend = section.revolve(axis_p, axis_d, ang, 0.).map_err(k)?;
         let moved = moving.transformed(Xform::Translate(geo3d::mul(side, -ba))).map_err(k)?.transformed(Xform::Rotate(axis_p, axis_d, ang)).map_err(k)?;
-        let out = fixed.boolean(&bend, fenkra_kernel::Bool::Fuse).map_err(k)?.boolean(&moved, fenkra_kernel::Bool::Fuse).map_err(k)?;
+        let out = Shape::unir(&[fixed, bend, moved]).map_err(k)?;
         Ok((Some(out), map))
     }
 
@@ -5130,10 +5076,17 @@ impl Ctx<'_> {
                         }
                         chapa_fechada::volume_estavel(s).is_some_and(|v| v > base_vol + 0.8 * tv && v < base_vol + 1.2 * tv)
                     };
-                    match self.apply_aceita_x(f.target, t, BoolOp::Add, f.id, None, Some(&aceita), Some(tol)) {
-                        Ok(None) => feito = true,
-                        Ok(Some(s)) => ultimo = format!("a costura da aba com a chapa saiu inválida ou incompleta (volume {:.1}, chapa {:.1}, aba {:.1})", vol(&s), base_vol, tv),
-                        Err(e) => ultimo = e,
+                    // B589: primeiro com a chapa refeita sobre as arestas da aba (a mesma aresta nas duas, sem folga); a
+                    // costura com folga fica para quando isso não se aplica (borda trocada só em parte)
+                    for refaz in [true, false] {
+                        match self.apply_aceita_x(f.target, t.clone(), BoolOp::Add, f.id, None, Some(&aceita), Some((tol, refaz))) {
+                            Ok(None) => {
+                                feito = true;
+                                break;
+                            }
+                            Ok(Some(s)) => ultimo = format!("a costura da aba com a chapa saiu inválida ou incompleta (volume {:.1}, chapa {:.1}, aba {:.1})", vol(&s), base_vol, tv),
+                            Err(e) => ultimo = e,
+                        }
                     }
                 }
                 Err(e) => ultimo = e.0,
@@ -5337,9 +5290,10 @@ impl Ctx<'_> {
     }
 
     /// `apply_aceita` com a união por costura (B579): `costura = Some(tol)` une a ferramenta (só soma) à chapa
-    /// pela costura das arestas livres, sem booleana geral; `tol` é a folga máxima entre as bordas.
+    /// pela costura das arestas livres, sem booleana geral; `tol` é a folga máxima entre as bordas. O segundo valor
+    /// (B589) refaz a borda da chapa com as arestas da aba, em vez de costurar as duas com folga.
     #[allow(clippy::too_many_arguments)]
-    fn apply_aceita_x(&mut self, target: Id, tool: Shape, op: BoolOp, fid: Id, tool_roles: Option<Vec<i32>>, aceita: Option<&dyn Fn(&Shape) -> bool>, costura: Option<f64>) -> Result<Option<Shape>, String> {
+    fn apply_aceita_x(&mut self, target: Id, tool: Shape, op: BoolOp, fid: Id, tool_roles: Option<Vec<i32>>, aceita: Option<&dyn Fn(&Shape) -> bool>, costura: Option<(f64, bool)>) -> Result<Option<Shape>, String> {
         // a ferramenta levada entre o dobrado e o planificado perde a correspondência com os papéis
         let mismatch = self.sheet_mismatch(fid);
         let (tool, tool_roles) = match mismatch {
@@ -5368,7 +5322,7 @@ impl Ctx<'_> {
                     BoolOp::Intersect => Bool::Common,
                 };
                 let junta = match costura.filter(|_| op == BoolOp::Add) {
-                    Some(tol) => b.costura_tagged_src(&tool, tol, &tags_for(owners)),
+                    Some((tol, refaz)) => b.costura_tagged_src(&tool, tol, refaz, &tags_for(owners)),
                     None => b.boolean_tagged_src(&tool, kop, &tags_for(owners)),
                 };
                 let (s, out, src) = match junta {
@@ -6261,7 +6215,7 @@ impl Ctx<'_> {
                 };
                 let beyond = corner(0.).map_err(k)?;
                 let far = corner(run).map_err(k)?;
-                let part = b.boolean(&beyond, fenkra_kernel::Bool::Common).map_err(k)?;
+                let (part, rest) = b.dividir(&beyond).map_err(k)?;
                 let far_part = part.boolean(&far, fenkra_kernel::Bool::Common).map_err(k)?;
                 // compensação: a rampa gasta material; a parte deslocada volta o que sobra
                 let extra = if j.keep_length { (run * run + depth * depth).sqrt() - run } else { 0. };
@@ -6289,12 +6243,11 @@ impl Ctx<'_> {
                 }
                 if sp.flat {
                     // planificada: a chapa fica plana; sem manter o comprimento, a rampa acrescenta material
-                    let rest = b.boolean(&beyond, fenkra_kernel::Bool::Cut).map_err(k)?;
                     let longe = far_part.transformed(Xform::Translate(geo3d::mul(side, estica))).map_err(k)?;
                     let fundo = geo3d::mul(n, -sp.t);
                     let faixa = [top, geo3d::add(top, fundo), geo3d::add(geo3d::add(top, fundo), geo3d::mul(side, run + estica)), geo3d::add(top, geo3d::mul(side, run + estica))];
                     let ponte = Shape::poly_prism(&faixa, fim_rampa).map_err(k)?;
-                    let plana = rest.boolean(&longe, fenkra_kernel::Bool::Fuse).map_err(k)?.boolean(&ponte, fenkra_kernel::Bool::Fuse).map_err(k)?;
+                    let plana = Shape::unir(&[rest, longe, ponte]).map_err(k)?;
                     self.bodies.insert(f.target, fresh_body(plana, f.id));
                     return Ok(Some("planificada: joggle desfeito".into()));
                 }
@@ -6306,8 +6259,7 @@ impl Ctx<'_> {
                 ];
                 let ramp = Shape::poly_prism(&pts, geo3d::mul(e, e1 - e0)).map_err(k)?;
                 let n_own = b.face_count() as usize;
-                let rest = b.boolean(&beyond, fenkra_kernel::Bool::Cut).map_err(k)?;
-                let r = rest.boolean(&moved, fenkra_kernel::Bool::Fuse).map_err(k)?.boolean(&ramp, fenkra_kernel::Bool::Fuse).map_err(k)?;
+                let r = Shape::unir(&[rest, moved, ramp]).map_err(k)?;
                 let _ = n_own;
                 self.bodies.insert(f.target, fresh_body(r, f.id));
                 Ok(None)
@@ -7714,7 +7666,7 @@ impl Ctx<'_> {
                 }
                 let Some(c) = fm.conversao.as_ref().filter(|c| !c.pausada) else { return Ok(aviso_vinculo) };
                 let tol = ev(&c.tol, &self.vars, "tolerância")?;
-                let (sh, nomes, rel) = forma_brep_cache::converter(&gaiola, c.continuidade, tol)?;
+                let (sh, nomes, rel) = forma_brep_cache::converter(&gaiola, c.continuidade, tol, c.faces_lisas)?;
                 let aviso = [aviso_vinculo, forma_brep::resumo(&rel)].into_iter().flatten().reduce(|a, b| format!("{a}; {b}"));
                 self.relatorios_forma.push((f.id, rel));
                 if sh.is_solid() {
@@ -11681,6 +11633,7 @@ mod tests {
             cont: Continuity::G1,
             tension: s("1"),
             tension2: None,
+            mais: Default::default(),
         });
         let join = d.add_geometry(RefKind::SurfJoin { items: vec![SurfRef::Ref(fa), SurfRef::Ref(blend), SurfRef::Ref(fb)], tol: s("0.01"), curves: vec![] });
         let bounds = d.add_geometry(RefKind::CurveBoundary { surface: SurfRef::Ref(join), which: 0, prop: Propagation::Nenhuma, near: None, expected: None });

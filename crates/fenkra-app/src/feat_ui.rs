@@ -224,6 +224,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             if let Some(c) = &mut fm.conversao {
                 section(ui, "Conversão");
                 expr(ui, "Tolerância", &mut c.tol, vars, "mm");
+                ui.checkbox(&mut c.faces_lisas, tr("Faces lisas")).on_hover_text(tr("Junta os remendos vizinhos numa face só, sem as arestas internas. Desligado, sai uma face por remendo"));
             }
         }
         FeatureKind::Sweep(w) => {

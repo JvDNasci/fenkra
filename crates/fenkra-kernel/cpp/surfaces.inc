@@ -417,6 +417,40 @@ std::unique_ptr<Shape> bezier_faces(rust::Slice<const double> poles) {
     });
 }
 
+// Face B-spline inteira a partir dos polos (índice de u por fora) e dos nós com repetição. A junção de
+// remendos da forma livre e a concordância chegam aqui já calculadas; o kernel só monta a face.
+std::unique_ptr<Shape> bspline_face(rust::Slice<const double> poles, uint32_t nu, uint32_t nv, uint32_t gu, uint32_t gv, rust::Slice<const double> ku, rust::Slice<const double> kv) {
+    return guard("face B-spline", [&] {
+        if (gu < 1 || gv < 1 || nu < gu + 1 || nv < gv + 1 || poles.size() != size_t(nu) * nv * 3 || ku.size() != size_t(nu) + gu + 1 || kv.size() != size_t(nv) + gv + 1)
+            throw std::runtime_error("polos e nós não combinam");
+        TColgp_Array2OfPnt p(1, int(nu), 1, int(nv));
+        for (uint32_t i = 0; i < nu; ++i)
+            for (uint32_t j = 0; j < nv; ++j) {
+                const double* q = poles.data() + 3 * (size_t(i) * nv + j);
+                p(int(i) + 1, int(j) + 1) = gp_Pnt(q[0], q[1], q[2]);
+            }
+        auto separar = [](rust::Slice<const double> todos, std::vector<double>& nos, std::vector<int>& mult) {
+            for (double x : todos) {
+                if (!nos.empty() && std::abs(x - nos.back()) < 1e-12) ++mult.back();
+                else nos.push_back(x), mult.push_back(1);
+            }
+            if (nos.size() < 2) throw std::runtime_error("nós sem nenhum vão");
+        };
+        std::vector<double> nos_u, nos_v;
+        std::vector<int> mult_u, mult_v;
+        separar(ku, nos_u, mult_u);
+        separar(kv, nos_v, mult_v);
+        TColStd_Array1OfReal knu(1, int(nos_u.size())), knv(1, int(nos_v.size()));
+        TColStd_Array1OfInteger muu(1, int(nos_u.size())), muv(1, int(nos_v.size()));
+        for (size_t i = 0; i < nos_u.size(); ++i) knu(int(i) + 1) = nos_u[i], muu(int(i) + 1) = mult_u[i];
+        for (size_t i = 0; i < nos_v.size(); ++i) knv(int(i) + 1) = nos_v[i], muv(int(i) + 1) = mult_v[i];
+        Handle(Geom_BSplineSurface) s = new Geom_BSplineSurface(p, knu, knv, muu, muv, int(gu), int(gv));
+        BRepBuilderAPI_MakeFace mk(s, 1e-7);
+        if (!mk.IsDone()) throw std::runtime_error("a face saiu degenerada");
+        return wrap(mk.Face());
+    });
+}
+
 // Curva solta como forma (entra numa junção com faces).
 std::unique_ptr<Shape> curve_shape(rust::Slice<const double> pts) {
     return guard("curva", [&] { return wrap(curve_wire(pts)); });

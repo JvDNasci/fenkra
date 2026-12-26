@@ -13,7 +13,7 @@ use fenkra_solidos::{recompute, Status};
 
 fn doc_com(g: Gaiola) -> (Document, Id) {
     let mut d = Document::new("forma");
-    let id = d.add_feature(FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: Some(ConversaoForma { continuidade: 1, tol: "0.01".into(), pausada: false }), vinculos: Default::default() }));
+    let id = d.add_feature(FeatureKind::Forma(Forma { gaiola: g, niveis: 3, congelada: false, conversao: Some(ConversaoForma { continuidade: 1, tol: "0.01".into(), pausada: false, faces_lisas: false }), vinculos: Default::default() }));
     (d, id)
 }
 

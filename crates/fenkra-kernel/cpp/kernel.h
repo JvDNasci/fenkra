@@ -47,6 +47,8 @@ std::unique_ptr<Shape> extrude(const Shape& face, double dx, double dy, double d
 std::unique_ptr<Shape> revolve(const Shape& face, double ox, double oy, double oz, double dx, double dy, double dz,
                                double angle_deg, double start_deg, rust::Vec<int32_t>& roles);
 std::unique_ptr<Shape> boolean(const Shape& a, const Shape& b, uint8_t op);
+std::unique_ptr<Shape> dividir(const Shape& a, const Shape& b);
+std::unique_ptr<Shape> parte_do_par(const Shape& par, uint32_t i);
 std::unique_ptr<Shape> comum_medida(const Shape& a, const Shape& b, bool copiar);
 std::unique_ptr<Shape> copia_profunda(const Shape& s);
 std::unique_ptr<Shape> hole_tool(double ox, double oy, double oz, double dx, double dy, double dz,
@@ -56,7 +58,7 @@ std::unique_ptr<Shape> chamfer_all(const Shape& s, double dist);
 std::unique_ptr<Shape> compound(const Shape& a, const Shape& b);
 std::unique_ptr<Shape> boolean_t(const Shape& a, const Shape& b, uint8_t op, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
                                  rust::Vec<int32_t>& out_b);
-std::unique_ptr<Shape> costura_t(const Shape& a, const Shape& b, double tol, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
+std::unique_ptr<Shape> costura_t(const Shape& a, const Shape& b, double tol, bool refaz, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out,
                                  rust::Vec<int32_t>& out_b);
 std::unique_ptr<Shape> fillet_all_t(const Shape& s, double r, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
 std::unique_ptr<Shape> fillet_sel_t(const Shape& s, double r, rust::Slice<const double> mids, double tol, rust::Slice<const int32_t> tags, rust::Vec<int32_t>& out);
@@ -102,6 +104,7 @@ std::unique_ptr<Shape> fill_surface_x(rust::Slice<const double> flat, rust::Slic
                                       const Shape& support, rust::Slice<const double> pts, rust::Vec<double>& errs);
 std::unique_ptr<Shape> curve_shape(rust::Slice<const double> pts);
 std::unique_ptr<Shape> bezier_faces(rust::Slice<const double> poles);
+std::unique_ptr<Shape> bspline_face(rust::Slice<const double> poles, uint32_t nu, uint32_t nv, uint32_t gu, uint32_t gv, rust::Slice<const double> ku, rust::Slice<const double> kv);
 rust::Vec<double> sew_report(const Shape& s);
 std::unique_ptr<Shape> clip_surface(const Shape& s, const Shape& cutter, double px, double py, double pz, bool extend);
 rust::Vec<double> edge_pts_at(const Shape& s, double px, double py, double pz);

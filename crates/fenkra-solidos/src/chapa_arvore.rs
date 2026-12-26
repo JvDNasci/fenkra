@@ -240,11 +240,10 @@ impl Ctx<'_> {
                         let outside = rest.boolean(&m.slab(0., m.ba, Some(1e4))?, Bool::Cut).map_err(k)?;
                         // as fatias se sobrepõem de propósito (sem frestas na face externa): funde tudo
                         // numa peça só, senão a ferramenta teria sólidos que se cruzam
-                        let mut zone = moved[0].clone();
-                        for p in moved.iter().skip(1).chain(viva(&outside).then_some(&outside)) {
-                            zone = zone.boolean(p, Bool::Fuse).map_err(k)?;
+                        if viva(&outside) {
+                            moved.push(outside);
                         }
-                        rest = zone;
+                        rest = Shape::unir(&moved).map_err(k)?;
                     }
                 }
                 if let Some(p) = perna {

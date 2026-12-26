@@ -790,7 +790,7 @@ impl App {
             let lb = d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([70., 0., 20.]), b: PointRef::Fixed([70., 40., 20.]), start: s("0"), end: s("0") });
             let fa = d.add_geometry(RefKind::SurfExtrude { curve: CurveRef::Ref(la), dir: AxisRef::Origin(OriginAxis::X), length: s("-20"), length2: "0".into(), until: None, until2: None, mais: vec![] });
             let fb = d.add_geometry(RefKind::SurfExtrude { curve: CurveRef::Ref(lb), dir: AxisRef::Origin(OriginAxis::X), length: s("20"), length2: "0".into(), until: None, until2: None, mais: vec![] });
-            d.add_geometry(RefKind::SurfBlend { a: CurveRef::Ref(la), sa: Some(SurfRef::Ref(fa)), b: CurveRef::Ref(lb), sb: Some(SurfRef::Ref(fb)), cont: Continuity::G2, tension: s("1"), tension2: None });
+            d.add_geometry(RefKind::SurfBlend { a: CurveRef::Ref(la), sa: Some(SurfRef::Ref(fa)), b: CurveRef::Ref(lb), sb: Some(SurfRef::Ref(fb)), cont: Continuity::G2, tension: s("1"), tension2: None, mais: Default::default() });
             d.add_geometry(RefKind::SurfCylinder { point: PointRef::Fixed([-40., 0., 0.]), dir: AxisRef::Origin(OriginAxis::Z), radius: s("12"), start: s("0"), end: s("50") });
             app.started = true;
         }
@@ -2592,7 +2592,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         None
     }
 
-    fn command(&mut self, c: Cmd) {
+    pub(crate) fn command(&mut self, c: Cmd) {
         // B554: escolher um comando (inclusive o mesmo ícone de novo) solta o preso; só a reabertura mantém
         if !self.reabrindo {
             self.preso.soltar();
@@ -2623,6 +2623,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
         self.medir = None;
         self.sair_da_sessao();
+        if self.sel == Sel::None && self.picks.is_empty() {
+            if let Some(id) = crate::forma_ui::pre_escolher(&self.open.doc, self.recem, c) {
+                self.sel = Sel::Feature(id);
+            }
+        }
         let snapshot = self.open.doc.clone();
         let sel_now = self.sel;
         let s = |v: &str| v.to_string();

@@ -223,7 +223,7 @@ impl GeoKind {
             SurfLoft => ("sup_multisecoes", "Multi-seções", "Superfície por seções", "Transição suave entre duas ou mais curvas; com guia, as seções seguem a guia."),
             SurfBlend => ("sup_concordancia", "Concordância", "Concordância entre bordas (blend)", "Liga duas bordas com continuidade G0 (reta), G1 (tangente) ou G2 (curvatura) às superfícies de apoio."),
             OpJoin => ("op_juntar", "Juntar", "Juntar superfícies (join)", "Costura superfícies que se tocam numa só: bordas comuns viram uma."),
-            OpHeal => ("op_curar", "Curar", "Curar superfície (heal)", "Fecha frestas até a tolerância e une faces do mesmo suporte."),
+            OpHeal => ("op_curar", "Curar", "Curar superfície (heal)", "Fecha frestas até a tolerância e une faces do mesmo suporte, ou refaz tudo como uma face lisa."),
             OpSplit => ("op_dividir", "Dividir", "Dividir superfície (split)", "Corta a superfície por outra superfície ou plano e mantém um lado."),
             OpCut => ("op_aparar", "Aparar e dividir", "Aparar e dividir por região", "Corta a superfície por ferramentas, ou duas superfícies uma pela outra, e você clica nos pedaços que ficam ou saem. A escolha sobrevive quando o modelo muda."),
             OpTrim => ("op_aparar", "Aparar", "Aparar duas superfícies (trim)", "Corta uma pela outra e junta os lados escolhidos de cada uma."),
@@ -442,7 +442,7 @@ impl GeoKind {
             SurfTube => R::SurfSweep { profile: SweepProfile::Circle(t("5")), spine: c(0), mode: SweepMode::Corrigido, mais: vec![] },
             SurfLoft => R::SurfLoft { sections: if s.curves.len() >= 2 { s.curves.clone() } else { vec![c(0), c(1)] }, guide: None, ruled: false, closed: false, opts: Default::default() },
             SurfBlend => {
-                let mut k = R::SurfBlend { a: c(0), sa: None, b: c(1), sb: None, cont: Continuity::G1, tension: t("1"), tension2: None };
+                let mut k = R::SurfBlend { a: c(0), sa: None, b: c(1), sb: None, cont: Continuity::G1, tension: t("1"), tension2: None, mais: Default::default() };
                 crate::sup_loft::aplicar_apoios(&mut k, s);
                 k
             }
@@ -457,7 +457,7 @@ impl GeoKind {
             // só curvas: a junção é uma curva; com faces, as curvas entram ao lado delas
             OpJoin if s.surface.is_none() && !s.curves.is_empty() => R::CurveJoin { curves: s.curves.clone() },
             OpJoin => R::SurfJoin { items: vec![sf], tol: t("0.01"), curves: s.curves.clone() },
-            OpHeal => R::SurfHeal { surface: sf, tol: t("0.1") },
+            OpHeal => R::SurfHeal { surface: sf, tol: t("0.1"), suavizar: false },
             OpSplit => R::SurfSplit { surface: sf, tool: crate::slots::surf(), flip: false, more: vec![], curve: None, more_flip: vec![] },
             OpTrim => R::SurfTrim { a: sf, b: crate::slots::surf(), flip_a: false, flip_b: false },
             OpCut => R::SurfRegions { surface: sf, tools: vec![crate::slots::surf()], curve: None, mutual: false, remove: true, extend: false, marks: vec![] },
@@ -2128,7 +2128,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             }
             crate::sup_analise::resumo(ui, note.and_then(|n| n.analise.as_ref()));
         }
-        R::SurfBlend { a, sa, b, sb, cont, tension, tension2 } => {
+        R::SurfBlend { a, sa, b, sb, cont, tension, tension2, mais } => {
             let antes = (a.clone(), b.clone());
             curva_contrato(ui, "g_borda1", doc, me, a, seed);
             opt_surf(ui, "g_apoio1", "Apoio 1", doc, me, sa, seed);
@@ -2142,16 +2142,40 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             if *b != antes.1 {
                 *sb = apoio(b).or(*sb);
             }
-            let opts = [
-                ("cont_g0", "G0", "Posição: liga em linha reta", *cont == Continuity::G0),
-                ("cont_g1", "G1", "Tangente às superfícies de apoio", *cont == Continuity::G1),
-                ("cont_g2", "G2", "Curvatura contínua (aprox.: curvatura nula na borda)", *cont == Continuity::G2),
-            ];
-            if let Some(i) = crate::editor::icon_choice(ui, &opts) {
-                *cont = [Continuity::G0, Continuity::G1, Continuity::G2][i];
+            // B499: cada lado tem a sua continuidade e a sua tensão
+            let mut c = [*cont, mais.cont2.unwrap_or(*cont)];
+            let mut t = [tension.clone(), tension2.clone().unwrap_or_else(|| tension.clone())];
+            let (c0, t0) = (c, t.clone());
+            for k in 0..2 {
+                section(ui, ["Lado 1", "Lado 2"][k]);
+                let opts = [
+                    ("cont_g0", "G0", "Posição: encosta na borda, sem seguir o apoio", c[k] == Continuity::G0),
+                    ("cont_g1", "G1", "Tangente à superfície de apoio deste lado", c[k] == Continuity::G1),
+                    ("cont_g2", "G2", "Tangente e com a mesma curvatura do apoio deste lado", c[k] == Continuity::G2),
+                ];
+                if let Some(i) = ui.push_id(("conc_lado", k), |ui| crate::editor::icon_choice(ui, &opts)).inner {
+                    c[k] = [Continuity::G0, Continuity::G1, Continuity::G2][i];
+                }
+                if c[k] != Continuity::G0 {
+                    expr(ui, ["Tensão 1", "Tensão 2"][k], &mut t[k], vars, "");
+                }
             }
-            if *cont != Continuity::G0 {
-                tensoes(ui, tension, tension2, vars);
+            if c != c0 {
+                *cont = c[0];
+                mais.cont2 = (c[1] != c[0]).then_some(c[1]);
+            }
+            if t != t0 {
+                let [t1, t2] = t;
+                *tension2 = (tension2.is_some() || t2 != t1).then_some(t2);
+                *tension = t1;
+            }
+            section(ui, "Fechamento");
+            ui.push_id("conc_inv", |ui| crate::inverter::botao(ui, &mut mais.inverter));
+            ui.label(RichText::new(tr("Inverta quando a face sair torcida.")).weak().small());
+            let mut ini = if mais.inicio2.is_empty() { "0".to_string() } else { mais.inicio2.clone() };
+            expr(ui, "Início da borda 2", &mut ini, vars, "%");
+            if ini.trim() != "0" || !mais.inicio2.is_empty() {
+                mais.inicio2 = if ini.trim() == "0" { String::new() } else { ini };
             }
             ui.label(RichText::new(tr("Clique nas arestas no 3D: o apoio vem junto. Puxe as setas para a tensão de cada lado.")).weak().small());
         }
@@ -2161,10 +2185,15 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             expr(ui, "Tolerância", tol, vars, "mm");
             ui.label(RichText::new(tr("As superfícies de entrada ficam ocultas quando o resultado sai; mostre-as de novo pela árvore.")).weak().small());
         }
-        R::SurfHeal { surface, tol } => {
+        R::SurfHeal { surface, tol, suavizar } => {
             surf_slot(ui, "g_s", "Superfície", doc, me, surface, seed);
+            row(ui, "Resultado", |ui| {
+                ui.radio_value(suavizar, false, tr("fechar frestas"));
+                ui.radio_value(suavizar, true, tr("uma face lisa")).on_hover_text(tr("Refaz a superfície como uma face só, sem as arestas internas."));
+            });
             expr(ui, "Tolerância", tol, vars, "mm");
-            ui.label(RichText::new(tr("Frestas menores que a tolerância são fechadas.")).weak().small());
+            let dica = if *suavizar { "A face lisa se afasta da original no máximo a tolerância; passando disso, o comando avisa quanto falta." } else { "Frestas menores que a tolerância são fechadas." };
+            ui.label(RichText::new(tr(dica)).weak().small());
         }
         R::SurfSplit { surface, tool, flip, more, curve, more_flip } => {
             more_flip.resize(more.len(), *flip);

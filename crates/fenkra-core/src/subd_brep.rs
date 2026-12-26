@@ -58,6 +58,8 @@ pub struct Regiao {
 pub struct Decomposicao {
     pub remendos: Vec<Remendo>,
     pub regioes: Vec<Regiao>,
+    /// remendos exatos agrupados em retângulos que podem virar uma face só (B521)
+    pub blocos: Vec<crate::subd_blocos::Bloco>,
     pub niveis: u32,
     /// diagonal da caixa da forma
     pub escala: f64,
@@ -71,7 +73,7 @@ impl Decomposicao {
 }
 
 /// Resolve o sistema quadrado por eliminação com pivô.
-fn resolver(mut a: Vec<Vec<f64>>, mut b: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
+pub(crate) fn resolver(mut a: Vec<Vec<f64>>, mut b: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
     let n = a.len();
     for c in 0..n {
         let p = (c..n).max_by(|x, y| a[*x][c].abs().total_cmp(&a[*y][c].abs())).unwrap_or(c);
@@ -341,7 +343,8 @@ pub fn decompor(g: &Gaiola) -> Result<Decomposicao, String> {
         regioes.push(regiao(&n, &t, &grades, &remendos, quads, &lim));
     }
     let fechada = t.gemea.iter().all(|x| *x != u32::MAX);
-    Ok(Decomposicao { remendos, regioes, niveis, escala, fechada })
+    let blocos = crate::subd_blocos::blocos(&n, &t, &remendos);
+    Ok(Decomposicao { remendos, regioes, blocos, niveis, escala, fechada })
 }
 
 fn regiao(n: &Nivel, t: &Topo, grades: &[Vec<Vec<V3>>], remendos: &[Remendo], quads: &[usize], lim_fundo: &[V3]) -> Regiao {

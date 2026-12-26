@@ -151,6 +151,8 @@ pub fn proximos(b: Bench, ultimo: Cmd) -> Vec<Act> {
         (Bench::Desenho, Dwg(20..=26)) => &[Dwg(26), Dwg(36), Dwg(30)],
         (Bench::Desenho, Dwg(30..=37)) => &[Dwg(40), Dwg(3), Dwg(30)],
         (Bench::Desenho, Dwg(40..=45)) => &[Dwg(31), Dwg(3)],
+        // B521: a forma aberta concluída vai para Engrossar, Deslocada ou Fechar
+        (_, Forma(_)) => &[ThickSurface, Geo(crate::geo_ui::GeoKind::SurfOffset), CloseSurface],
         (_, Sketch) => &[Extrude, Revolve, Cut],
         (_, Extrude | ExtrudeMid | ExtrudeUpTo | ExtrudeDraftFillet | Prim(_)) => &[Sketch, Fillet, Hole],
         (_, Cut | CutBlind | CutUpTo) => &[Fillet, Chamfer, Sketch],

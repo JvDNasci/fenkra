@@ -326,6 +326,26 @@ pub enum ConicKind {
     Hiperbole,
 }
 
+/// Opções por lado da concordância (B499).
+#[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
+pub struct ConcordanciaMais {
+    /// continuidade do lado 2; sem ela, vale a mesma do lado 1
+    #[serde(default)]
+    pub cont2: Option<Continuity>,
+    /// percorre a borda 2 no outro sentido (desfaz a torção)
+    #[serde(default)]
+    pub inverter: bool,
+    /// bordas fechadas: quanto o começo da borda 2 anda ao longo dela, em % do comprimento
+    #[serde(default)]
+    pub inicio2: String,
+}
+
+impl ConcordanciaMais {
+    pub fn vazio(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum Continuity {
     G0,
@@ -933,6 +953,9 @@ pub enum RefKind {
         /// tensão do lado `b`; sem ela, vale a mesma de `a`
         #[serde(default)]
         tension2: Option<String>,
+        /// B499: continuidade do lado `b` e fechamento das bordas
+        #[serde(default, skip_serializing_if = "ConcordanciaMais::vazio")]
+        mais: ConcordanciaMais,
     },
     /// Juntar superfícies (costura) numa só.
     SurfJoin {
@@ -943,7 +966,13 @@ pub enum RefKind {
         curves: Vec<CurveRef>,
     },
     /// Curar: fecha frestas até a tolerância e une faces do mesmo suporte.
-    SurfHeal { surface: SurfRef, tol: String },
+    SurfHeal {
+        surface: SurfRef,
+        tol: String,
+        /// B535: troca as faces por uma face lisa só, afastada da original no máximo a tolerância
+        #[serde(default)]
+        suavizar: bool,
+    },
     /// Dividir uma superfície por outra (ou plano) e ficar com um lado.
     SurfSplit {
         surface: SurfRef,
@@ -1480,7 +1509,7 @@ impl RefKind {
                 exprs(samples);
                 exprs(scale)
             }
-            SurfBlend { a, sa, b, sb, tension, tension2, .. } => {
+            SurfBlend { a, sa, b, sb, tension, tension2, mais, .. } => {
                 a.walk(ids);
                 b.walk(ids);
                 for s in [sa, sb].into_iter().flatten() {
@@ -1488,6 +1517,9 @@ impl RefKind {
                 }
                 exprs(tension);
                 tension2.iter_mut().for_each(&mut *exprs);
+                if !mais.inicio2.is_empty() {
+                    exprs(&mut mais.inicio2);
+                }
             }
             SurfJoin { items, tol, curves } => {
                 for s in items {
@@ -1498,7 +1530,7 @@ impl RefKind {
                 }
                 exprs(tol)
             }
-            SurfHeal { surface, tol } => {
+            SurfHeal { surface, tol, .. } => {
                 surface.walk(ids);
                 exprs(tol)
             }
@@ -2048,6 +2080,10 @@ pub struct ConversaoForma {
     /// gaiola aberta para editar: não converte e o cálculo para aqui até voltar
     #[serde(default)]
     pub pausada: bool,
+    /// B521: remendos lisos vizinhos viram uma face só, sem arestas internas. Arquivo antigo abre com um
+    /// remendo por face, porque os comandos dele apontam para essas faces.
+    #[serde(default)]
+    pub faces_lisas: bool,
 }
 
 /// Tipo de seção de perfil estrutural.
