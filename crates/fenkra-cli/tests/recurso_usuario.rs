@@ -65,7 +65,8 @@ fn definir_rebaixo(s: &mut Sessao, h: f64, sobrescrever: bool) -> Value {
         "restricoes": [{ "tipo": "diametro", "entidades": ["c"], "valor": "d" }],
         "posicao": { "origem": [30, 30] },
     }));
-    let r = faz(s, "extrudar", json!({ "id": "corte", "esboco": "furo", "operacao": "cortar", "termino": { "tipo": "cego", "distancia": "h" } }));
+    // o corte entra contra a normal do plano; o bloco está a favor dela, então o sentido é invertido
+    let r = faz(s, "extrudar", json!({ "id": "corte", "esboco": "furo", "operacao": "cortar", "inverter": true, "termino": { "tipo": "cego", "distancia": "h" } }));
     // na peça de origem: π × 5² × h
     perto(&r["volume"], BLOCO - PI * 25. * h);
     faz(s, "salvar_recurso", json!({
