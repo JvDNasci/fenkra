@@ -23,4 +23,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     // medida rápida
     ("Distância: use o Medir", "Distance: use Measure"),
     ("Medida do que está selecionado. Clique para copiar.", "Measure of the selection. Click to copy."),
+    // selecionar outro em lista
+    ("Selecionar outro…", "Select another…"),
+    ("Sob o cursor, do mais próximo ao mais distante", "Under the cursor, from nearest to farthest"),
 ];

@@ -1,0 +1,10 @@
+{
+  "descricao": "Selecionar outro em lista. FENKRA_DEMO_OUTRO=1 abre a lista no meio da vista. Conferir: passar o mouse realça cada item, inclusive a face de trás; clicar escolhe e fecha; Esc fecha e mantém a seleção; Ctrl+clique soma. Repetir na montagem pelo botão direito.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "selecionar_outro",
+      "esperar": 6
+    }
+  ]
+}

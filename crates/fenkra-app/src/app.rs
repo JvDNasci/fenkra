@@ -297,6 +297,8 @@ pub struct App {
     diag: diag::Estado,
     /// "Selecionar outro": ciclo de candidatos sob o ponteiro com Alt + roda (B95)
     selecao_ciclo: crate::selecao::Estado,
+    /// "Selecionar outro" em lista, pelo botão direito
+    pub(crate) outro: crate::selecionar_outro::Outro,
     /// laço, espelho do conjunto na cena e avanço pelo menu (B95)
     selecao_extra: crate::selecao::Extra,
     /// mouse 3D (B322): estado do aparelho; vazio e inerte sem aparelho
@@ -555,6 +557,7 @@ impl App {
             diag: Default::default(),
             selecao_ciclo: Default::default(),
             selecao_extra: Default::default(),
+            outro: Default::default(),
             mouse3d: Default::default(),
             last_edit: -10.,
             toasts: vec![],
@@ -6427,7 +6430,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             TreeAction::OpenPublications => self.pub_open = true,
             TreeAction::SelRegra(p, regra) => self.selecionar_por_regra(p, regra),
-            TreeAction::SelOutro => self.selecao_extra.avancar += 1,
+            // com um comando aberto o clique é dele: vale o ciclo, que deixa o item em foco para clicar
+            TreeAction::SelOutro if self.session.is_some() => self.selecao_extra.avancar += 1,
+            TreeAction::SelOutro => self.outro.pedir(),
             TreeAction::SelLaco => {
                 self.selecao_extra.laco_ligado = !self.selecao_extra.laco_ligado;
                 self.selecao_extra.laco.clear();
@@ -8252,6 +8257,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // botão direito (sem arrastar) no 3D: menu do elemento sob o mouse
                 if resp.secondary_clicked() {
                     self.ctx_pick = self.hover_pick;
+                    self.outro.ponto = resp.interact_pointer_pos();
                 }
                 // (na montagem a cena é a composição das peças: o menu do 3D é o da montagem)
                 if !self.in_asm() {
@@ -8273,6 +8279,10 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     if let (Some(x), Some(st)) = (act, self.asm.as_mut()) {
                         st.ctx_act = Some(x);
                     }
+                }
+                if let Some(p) = self.outro.mostrar(ui, r, &self.open.doc, &cam, rect, &filt, self.gen_done) {
+                    let (ctrl, shift) = ctx.input(|i| (i.modifiers.command, i.modifiers.shift));
+                    Self::clique_no_3d(&mut self.picks, &mut self.sel, &self.multi, self.session.is_none() && self.sketch.is_none(), Some(p), ctrl, ctrl || shift);
                 }
                 let painter = ui.painter_at(rect);
                 for p in &self.picks {
@@ -9282,6 +9292,7 @@ impl eframe::App for App {
         self.roda_passo(ctx, typing);
         crate::desempenho::marca("pre_roda");
         self.vistas.esc(ctx);
+        self.outro.esc(ctx);
         let (save, undo, redo) = (km.pressed(ctx, K::Save), !typing && km.pressed(ctx, K::Undo), !typing && km.pressed(ctx, K::Redo));
         // B555: com itens marcados numa caixa de seleção, o Del é da caixa e não apaga o comando
         let del = km.pressed(ctx, K::Delete) && !crate::caixa_selecao::ha_marcados(ctx);

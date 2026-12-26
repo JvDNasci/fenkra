@@ -107,6 +107,8 @@ pub enum AsmCtx {
     Select(Id),
     Delete(Id),
     SubFromSel,
+    /// lista do que está sob o ponto clicado
+    Outro,
     /// restrição que tira um grau livre do componente (B498)
     Grau(Id, u8),
 }
@@ -3732,6 +3734,10 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
             out = Some(AsmCtx::Edit(c));
             ui.close();
         }
+        if ui.button(tr("Selecionar outro…")).clicked() {
+            out = Some(AsmCtx::Outro);
+            ui.close();
+        }
         if ui.button(tr("☑ Selecionar na árvore")).clicked() {
             out = Some(AsmCtx::Select(c));
             ui.close();
@@ -3778,6 +3784,7 @@ fn apply_ctx(app: &mut App, act: AsmCtx) {
         AsmCtx::Fix(id) => node_action(app, id, 5),
         AsmCtx::Hide(id) => node_action(app, id, 1),
         AsmCtx::Grau(id, k) => node_action(app, id, k),
+        AsmCtx::Outro => app.outro.pedir(),
         AsmCtx::Isolate(id) => node_action(app, id, 10),
         AsmCtx::Edit(id) => edit_part(app, id),
         AsmCtx::Delete(id) => node_action(app, id, 0),
