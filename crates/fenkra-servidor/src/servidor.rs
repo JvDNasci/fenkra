@@ -179,10 +179,7 @@ fn atender(estado: &Estado, mut c: impl Canal, origem: IpAddr) {
     let mut erradas = 0;
     loop {
         let maximo = if quem.is_some() { estado.config.maximo } else { estado.config.maximo_anonimo };
-        // sem entrar, o prazo corre desde a conexão; depois, renova a cada pedido
-        if quem.is_some() {
-            c.renovar(prazo);
-        }
+        // sem entrar, o prazo corre desde a conexão; depois de entrar, renova a cada pedido
         let corpo = match ler(&mut c, maximo, prazo) {
             Ok(b) => b,
             Err(e) => {
@@ -215,7 +212,9 @@ fn atender(estado: &Estado, mut c: impl Canal, origem: IpAddr) {
                 Some(u) => atender_pedido(&estado.config.dados, u, p),
             },
         };
-        c.renovar(prazo);
+        if quem.is_some() {
+            c.renovar(prazo);
+        }
         if escrever(&mut c, &resposta).is_err() || erradas >= 3 {
             return;
         }
