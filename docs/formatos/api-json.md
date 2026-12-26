@@ -60,8 +60,8 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `desenho`, `exportar_desenho`, `salvar_desenho` | `arquivo`, `sobrescrever` | estado da folha; grava (`.fkd` é o desenho editável) |
 | `ajuda` | `comando` | campos, exemplo e próximo passo |
 | `arvore` | | o arquivo `.fkx` inteiro |
-| `parametros` | | `parametros`: `nome`, `expressao`, `valor`, `grandeza`, `comentario` |
-| `definir_parametro` | `nome`, `expressao`, `grandeza` | `nome`, `expressao`, `valor` |
+| `parametros` | | `parametros`: `nome`, `expressao`, `valor`, `grandeza`, `comentario`, `publicado` |
+| `definir_parametro` | `nome`, `expressao`, `grandeza`, `publicado` | `nome`, `expressao`, `valor` |
 | `criar_plano` | `deslocamento`, `base`, `id`, `nome` | `id` |
 | `criar_esboco` | campos de `esboco` no [`.fkx`](arvore.md), `id`, `nome` | `id`, `status`, `graus_de_liberdade`, `convergiu`, `volume` |
 | `extrudar`, `furar`, `filetar`, `chanfrar` | campos do comando no `.fkx`, `id`, `nome` | `id`, `status`, `mensagem`, `volume` |
@@ -88,6 +88,16 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `montagem` | | `componentes` (posição, graus de liberdade, volume, caixa), `restricoes`, `solucao`, `volume`, `caixa` |
 | `bom` | `nivel` (`topo`, `pecas`, `estruturada`) | `linhas` (`item`, `nome`, `quantidade`, `arquivo`, `pn`, `volume_unitario`), `itens`, `pecas` |
 | `salvar_montagem` | `arquivo` (`.fka`, `.fkx`), `sobrescrever` | `arquivo`, `fora` |
+| `abrir_montagem` | `arquivo` (`.fka` na raiz da pasta) | o mesmo de `montagem` |
+| `criar_junta` | `tipo` (`revolucao`, `prismatica`, `cilindrica`, `parafuso`, `esferica`, `planar`, `rigida`), `a`, `b`, `limites`, `passo`, `id`, `nome` | `id`, `valores`, `limites`, `no_batente` e o relatório do solucionador |
+| `limitar_junta` | `junta`, `limites` (`giro`, `curso`, `curso_x`, `curso_y`, `inclinacao`: `[mínimo, máximo]`, com `null` no extremo aberto) | o mesmo de `criar_junta` |
+| `mover_junta` | `junta`, `valor`, `grau` | `pedido`, `alcancado`, `no_batente`; `status` é `aviso` quando não chegou |
+| `acoplar_juntas` | `tipo` (`engrenagem`, `pinhao_cremalheira`, `cabo`), `a`, `b`, `razao`, `id` | `id`, `razao` |
+| `conferir_interferencia` | `tolerancia`, `contato`, `varrer` (`junta`, `grau`, `de`, `ate`, `posicoes`) | `livre`, `pares` (`a`, `b`, `tipo`, `volume`, `caixa`); com `varrer`, `posicoes` e `primeira_interferencia_em` |
+| `colorir` | `cor` (`[r, g, b]`, `"#rrggbb"` ou `null`), `item`, `componente` | a cor aplicada |
+| `publicacoes` | `arquivo` | `publicacoes` (`nome`, `tipo`, `valor`) |
+| `vincular` | `de`, `publicacao`, `para`, `parametro`, `sobrescrever` | `parametro`, `valor` |
+| `atualizar_vinculos` | `sobrescrever` | `vinculos_atualizados`, `sem_origem`, `pecas_regravadas`, `parametros_da_montagem` |
 
 ## Topologia
 

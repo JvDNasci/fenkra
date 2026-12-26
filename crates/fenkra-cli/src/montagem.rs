@@ -17,6 +17,8 @@ use fenkra_montagem::{unit, Assembly, Geom, MateKind, MateRef, NodeKind, Placeme
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+mod juntas;
+
 /// A montagem em edição e os nomes que o agente deu a componentes e restrições.
 #[derive(Clone)]
 pub(crate) struct Montagem {
@@ -82,7 +84,7 @@ fn rotacao(v: &Value) -> Result<[[f64; 3]; 3], ErroApi> {
     Ok(r)
 }
 
-fn relatorio_solucao(m: &Montagem, r: &SolveReport) -> Value {
+pub(crate) fn relatorio_solucao(m: &Montagem, r: &SolveReport) -> Value {
     let falhas: Vec<String> = r.failed.iter().map(|id| m.nome_de(*id)).collect();
     json!({ "convergiu": r.converged, "residuo": r6(r.residual), "graus_de_liberdade": r.dof, "falhas": falhas })
 }
@@ -302,7 +304,7 @@ impl Montagem {
             .filter_map(|n| {
                 let NodeKind::Part { path } = &n.kind else { return None };
                 let posta = formas.0.get(path).and_then(|s| posicionado(s.clone(), &n.placement));
-                let mut c = json!({ "id": self.nome_de(n.id), "nome": n.name, "arquivo": path, "fixo": n.fixed, "origem": r6v(n.placement.origin), "rotacao": n.placement.rot.map(r6v), "graus_de_liberdade": dof.get(&n.id).copied().unwrap_or(0) });
+                let mut c = json!({ "id": self.nome_de(n.id), "nome": n.name, "arquivo": path, "fixo": n.fixed, "cor": n.color, "origem": r6v(n.placement.origin), "rotacao": n.placement.rot.map(r6v), "graus_de_liberdade": dof.get(&n.id).copied().unwrap_or(0) });
                 if let Some(s) = posta {
                     let v = s.mass().volume;
                     volume += v;
@@ -324,6 +326,16 @@ impl Montagem {
             .map(|m| json!({ "id": self.nome_de(m.id), "tipo": m.kind.label(), "a": self.nome_de(m.a.comp), "b": self.nome_de(m.b.comp), "ok": !r.failed.contains(&m.id) }))
             .collect();
         let mut v = json!({ "nome": a.name, "componentes": comps, "restricoes": restricoes, "solucao": relatorio_solucao(self, &r), "volume": r6(volume) });
+        let (juntas, acoplamentos) = self.juntas_json();
+        if !juntas.is_empty() {
+            v["juntas"] = json!(juntas);
+            v["acoplamentos"] = json!(acoplamentos);
+        }
+        if !a.params.is_empty() {
+            let vars = a.vars();
+            let lista: Vec<Value> = a.params.iter().map(|p| json!({ "nome": p.name, "expressao": p.expr, "valor": vars.get(&p.name).map(|x| r6(*x)), "de": a.parametro_ligado(&p.name).map(|l| format!("{}:{}", l.arquivo, l.publicacao)) })).collect();
+            v["parametros"] = json!(lista);
+        }
         if lo[0] <= hi[0] {
             v["caixa"] = json!({ "min": r6v(lo), "max": r6v(hi) });
         }

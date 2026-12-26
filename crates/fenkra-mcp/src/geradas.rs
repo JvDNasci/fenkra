@@ -15,7 +15,7 @@ use std::sync::OnceLock;
 const A_MAO: [&str; 5] = ["esboco", "extrusao", "furo", "filete", "chanfro"];
 
 /// (tipo, nome da ferramenta, título, descrição). Tipo fora desta tabela ganha `adicionar_<tipo>`.
-const TEXTOS: [(&str, &str, &str, &str); 15] = [
+const TEXTOS: [(&str, &str, &str, &str); 17] = [
     ("ligacao", "criar_ligacao", "Ligação estrutural", "Estrutural: ligação pronta presa à ponta de um membro, com chapas, furos, parafusos ou chumbadores e solda. `ligacao` é placa_de_base, emenda, placa_de_topo, cantoneira ou dobradica; `membro` é o id do item membro, `trecho` o trecho dele e `fim` a ponta final da linha; `outro`, `trecho_outro` e `fim_outro` dão o segundo membro (todas menos placa_de_base). `soldado` troca parafuso por solda. `opcoes` aceita parafuso, espessura, largura, altura, linhas, colunas, borda, passo, perna, embutimento, nervuras, posicao, modelo, n, v e m; o que faltar é sugerido pelo perfil. Pré-dimensionamento, não substitui o projeto."),
     ("solda", "soldar", "Cordão de solda", "Estrutural: cordão de filete onde dois conjuntos de faces se encontram. `faces1` e `faces2` são um ponto sobre cada face (use selecionar); `perna` em mm; `formato` plano, convexo ou concavo. Intermitente: `comprimento` de cada trecho e `passo` (ou `vao`), `alternado` entre os lados. As faces se tocam ou têm folga até `folga_max` (mm, padrão 1); a folga sai na lista de solda."),
     ("parede_chapa", "criar_parede_chapa", "Parede de chapa", "Chapa metálica: parede base com a espessura da peça a partir de um esboço fechado. Ligue a chapa antes com definir_chapa. `inverter` cresce para o outro lado do plano; `meio` divide a espessura pelos dois lados."),
@@ -30,6 +30,8 @@ const TEXTOS: [(&str, &str, &str, &str); 15] = [
     ("casca", "criar_casca", "Casca", "Esvazia o sólido deixando parede de `espessura`. `faces` é um ponto sobre cada face que fica aberta: use selecionar com alvo faces para achar esses pontos."),
     ("primitiva", "criar_primitiva", "Primitiva", "Caixa, cilindro, esfera, cone, toro, cunha ou prisma num plano, sem esboço. a, b, c e d são as medidas da forma (caixa: comprimento, largura, altura; cilindro: raio, altura)."),
     ("padrao", "criar_padrao", "Padrão", "Repete itens da árvore: linear (direção, quantidade, espaçamento, e opcionalmente uma segunda direção) ou circular (eixo, quantidade, ângulo). `fontes` são os ids a repetir; sem `fontes`, repete o corpo. `pular` tira cópias pelo índice [i, j]."),
+    ("transicao", "criar_transicao", "Transição entre seções", "Sólido que passa por dois ou mais esboços fechados, na ordem de `secoes`: une, corta ou intersecta. Faça cada esboço num plano de criar_plano. `regrada` liga as seções com faces retas; `fechada` volta da última à primeira; `inicio` e `fim` com `condicao` normal saem perpendiculares à seção, com `intensidade` de 0 a 3; `torcao` avança o ponto de partida de cada seção, em vértices, quando o sólido torce."),
+    ("varredura", "varrer", "Varredura", "Leva um esboço fechado ao longo de `caminho`: uma curva de outro esboço ({esboco, curva}), uma referência ou {pontos}. O perfil fica num plano normal ao começo da curva. `modo`: corrigido (sem torcer), fixo (mantém a orientação) ou frenet; `fina` faz tubo com essa parede."),
     ("espelho", "espelhar", "Espelhar", "Espelha itens da árvore (ou o corpo inteiro, sem `fontes`) por um plano XY, XZ, YZ ou de referência."),
 ];
 

@@ -70,7 +70,8 @@
         "nome": { "type": "string", "minLength": 1 },
         "expressao": { "$ref": "#/$defs/expressao" },
         "grandeza": { "enum": ["comprimento", "angulo", "numero"] },
-        "comentario": { "type": "string" }
+        "comentario": { "type": "string" },
+        "publicado": { "type": "boolean" }
       }
     },
     "corpo": {
@@ -476,8 +477,42 @@
             "quantidade": { "type": "string" },
             "espacamento": { "type": "string" }
           }
+        },
+        {
+          "type": "object",
+          "required": ["tipo", "secoes", "operacao"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "transicao" },
+            "secoes": { "type": "array", "minItems": 2, "items": { "$ref": "#/$defs/id" } },
+            "operacao": { "$ref": "#/$defs/operacao" },
+            "regrada": { "type": "boolean" },
+            "fechada": { "type": "boolean" },
+            "torcao": { "type": "array", "items": { "type": "integer" } },
+            "inicio": { "$ref": "#/$defs/ponta_transicao" },
+            "fim": { "$ref": "#/$defs/ponta_transicao" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["tipo", "esboco", "caminho", "operacao"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "varredura" },
+            "esboco": { "$ref": "#/$defs/id" },
+            "caminho": { "$ref": "#/$defs/curva" },
+            "operacao": { "$ref": "#/$defs/operacao" },
+            "modo": { "enum": ["corrigido", "fixo", "frenet"] },
+            "fina": { "$ref": "#/$defs/expressao" }
+          }
         }
       ]
+    },
+    "ponta_transicao": {
+      "type": "object",
+      "required": ["condicao"],
+      "additionalProperties": false,
+      "properties": { "condicao": { "enum": ["livre", "normal"] }, "intensidade": { "$ref": "#/$defs/expressao" } }
     },
     "esboco": {
       "type": "object",

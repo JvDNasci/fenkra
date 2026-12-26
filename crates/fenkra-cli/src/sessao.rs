@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 60] = [
+pub const COMANDOS: [&str; 70] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -79,10 +79,20 @@ pub const COMANDOS: [&str; 60] = [
     "salvar_desenho",
     "pacote_fabrica",
     "custos",
+    "colorir",
+    "criar_junta",
+    "limitar_junta",
+    "mover_junta",
+    "acoplar_juntas",
+    "conferir_interferencia",
+    "vincular",
+    "atualizar_vinculos",
+    "abrir_montagem",
+    "publicacoes",
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
-pub const COMANDOS_DE_MODELO: [&str; 21] = [
+pub const COMANDOS_DE_MODELO: [&str; 29] = [
     "editar_membros",
     "escada_guarda",
     "soldar_juntas",
@@ -104,6 +114,14 @@ pub const COMANDOS_DE_MODELO: [&str; 21] = [
     "restringir",
     "mover_componente",
     "inserir_da_biblioteca",
+    "colorir",
+    "criar_junta",
+    "limitar_junta",
+    "mover_junta",
+    "acoplar_juntas",
+    "vincular",
+    "atualizar_vinculos",
+    "abrir_montagem",
 ];
 
 const LEITURA_PECA: [&str; 2] = ["fkx", "fkp"];
@@ -119,6 +137,7 @@ pub enum Isolamento {
 }
 
 mod estrutural;
+mod projeto;
 
 /// A peça é uma árvore enquanto couber no formato aberto. Um `.fkp` com comando fora dele continua
 /// medindo e exportando, mas não recebe item novo: gravar pela árvore perderia o que ficou de fora.
@@ -324,6 +343,35 @@ impl Sessao {
                 }
             }
             "salvar_montagem" => self.salvar_montagem(args),
+            "abrir_montagem" => self.abrir_montagem(args),
+            "criar_junta" => {
+                campos(args, &["tipo", "a", "b", "limites", "passo", "id", "nome"])?;
+                self.mudar_montagem(|m, f| m.criar_junta(f, args))
+            }
+            "limitar_junta" => {
+                campos(args, &["junta", "limites"])?;
+                self.mudar_montagem(|m, _| m.limitar_junta(args))
+            }
+            "mover_junta" => {
+                campos(args, &["junta", "grau", "valor"])?;
+                self.mudar_montagem(|m, _| m.mover_junta(args))
+            }
+            "acoplar_juntas" => {
+                campos(args, &["tipo", "a", "b", "razao", "id"])?;
+                self.mudar_montagem(|m, _| m.acoplar(args))
+            }
+            "conferir_interferencia" => {
+                campos(args, &["tolerancia", "contato", "varrer"])?;
+                let raiz = self.pasta.raiz().to_path_buf();
+                match &self.montagem {
+                    Some(m) => m.conferir_interferencia(&raiz, &self.formas, args),
+                    None => Err(ErroApi::novo("sem_montagem", "nenhuma montagem em edição; use `nova_montagem`. Dentro de uma peça estrutural, use `interferencias`")),
+                }
+            }
+            "colorir" => self.colorir(args),
+            "vincular" => self.vincular(args),
+            "atualizar_vinculos" => self.atualizar_vinculos(args),
+            "publicacoes" => self.publicacoes(args),
             "lista_de_corte" => self.lista_de_corte(),
             "inserir_da_biblioteca" => self.inserir_da_biblioteca(args),
             "criar_esboco" => self.adicionar("esboco", "esboco", "Esboço", args),
@@ -885,7 +933,7 @@ impl Sessao {
                 Unit::Angulo => "angulo",
                 Unit::Numero => "numero",
             };
-            json!({ "nome": p.name, "expressao": p.expr, "valor": c.r.params.get(&p.name).map(|v| r6(*v)), "grandeza": grandeza, "comentario": p.comment })
+            json!({ "nome": p.name, "expressao": p.expr, "valor": c.r.params.get(&p.name).map(|v| r6(*v)), "grandeza": grandeza, "comentario": p.comment, "publicado": p.published })
         }).collect();
         Ok(json!({ "parametros": lista }))
     }
@@ -898,6 +946,11 @@ impl Sessao {
             g => serde_json::from_value(g.clone())
                 .map_err(|_| ErroApi::argumento("`grandeza` é comprimento, angulo ou numero"))?,
         };
+        let publicado = match &args["publicado"] {
+            Value::Null => None,
+            Value::Bool(b) => Some(*b),
+            _ => return Err(ErroApi::argumento("`publicado` é true ou false")),
+        };
         let novo = match self.modelo.clone() {
             Some(Modelo::Documento(mut d)) => {
                 let p = d
@@ -908,6 +961,7 @@ impl Sessao {
                         ErroApi::argumento(format!("parâmetro '{nome}' não existe nesta peça"))
                     })?;
                 p.expr = valor.clone();
+                p.published = publicado.unwrap_or(p.published);
                 d.eval_params()
                     .map_err(|e| ErroApi::novo("parametro", e.to_string()))?;
                 Modelo::Documento(d)
@@ -915,12 +969,16 @@ impl Sessao {
             _ => {
                 let mut peca = self.peca()?.clone();
                 match peca.parametros.iter_mut().find(|p| p.nome == nome) {
-                    Some(p) => p.expressao = valor.clone(),
+                    Some(p) => {
+                        p.expressao = valor.clone();
+                        p.publicado = publicado.unwrap_or(p.publicado);
+                    }
                     None => peca.parametros.push(Parametro {
                         nome: nome.clone(),
                         expressao: valor.clone(),
                         grandeza,
                         comentario: String::new(),
+                        publicado: publicado.unwrap_or(false),
                     }),
                 }
                 let v = serde_json::to_value(arquivo_de(&peca))
@@ -1577,6 +1635,7 @@ fn rotulo_do_tipo(tipo: &str) -> String {
         "reforco" => "Reforço".into(),
         "esboco" => "Esboço".into(),
         "extrusao" => "Extrusão".into(),
+        "transicao" => "Transição".into(),
         _ => {
             let mut c = tipo.chars();
             c.next().map(|p| p.to_uppercase().chain(c).collect()).unwrap_or_default()

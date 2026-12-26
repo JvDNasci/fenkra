@@ -281,7 +281,7 @@ fn e_abrir() -> Value {
 
 fn e_parametro() -> Value {
     objeto(
-        json!({ "nome": { "type": "string" }, "expressao": valor("número ou expressão"), "grandeza": { "enum": ["comprimento", "angulo", "numero"] } }),
+        json!({ "nome": { "type": "string" }, "expressao": valor("número ou expressão"), "grandeza": { "enum": ["comprimento", "angulo", "numero"] }, "publicado": { "type": "boolean", "description": "true deixa outras peças e a montagem seguirem este valor (vincular)" } }),
         &["nome", "expressao"],
     )
 }
@@ -604,6 +604,96 @@ fn componente_ref(descricao: &str) -> Value {
     })
 }
 
+fn e_abrir_montagem() -> Value {
+    objeto(json!({ "arquivo": { "type": "string", "description": "montagem .fka na raiz da pasta do projeto" } }), &["arquivo"])
+}
+
+/// Faixa de cada grau de liberdade de uma junta.
+fn limites() -> Value {
+    let faixa = |d: &str| json!({ "type": ["array", "null"], "items": { "type": ["number", "null"] }, "minItems": 2, "maxItems": 2, "description": d });
+    json!({
+        "type": "object", "additionalProperties": false, "description": "só os graus que a junta tem",
+        "properties": { "giro": faixa("[mínimo, máximo] em graus"), "curso": faixa("[mínimo, máximo] em mm"), "curso_x": faixa("planar, mm"), "curso_y": faixa("planar, mm"), "inclinacao": faixa("esférica, graus"), "trajeto": faixa("mm sobre a curva") },
+    })
+}
+
+fn e_criar_junta() -> Value {
+    objeto(
+        json!({
+            "id": { "type": "string" }, "nome": { "type": "string" },
+            "tipo": { "enum": ["revolucao", "prismatica", "cilindrica", "parafuso", "esferica", "planar", "rigida"] },
+            "a": componente_ref("elemento do primeiro componente: a face cilíndrica do furo ou um eixo dá o eixo da junta"), "b": componente_ref("elemento do segundo componente, o que se move"),
+            "passo": valor("parafuso: avanço em mm por volta"),
+            "limites": limites(),
+        }),
+        &["tipo", "a", "b"],
+    )
+}
+
+fn e_limitar_junta() -> Value {
+    objeto(json!({ "junta": { "type": "string", "description": "id da junta" }, "limites": limites() }), &["junta", "limites"])
+}
+
+fn grau() -> Value {
+    json!({ "enum": ["giro", "curso", "curso_x", "curso_y", "trajeto"], "description": "ausente, o primeiro grau da junta" })
+}
+
+fn e_mover_junta() -> Value {
+    objeto(json!({ "junta": { "type": "string" }, "grau": grau(), "valor": valor("graus ou mm, a partir da posição em que a junta foi criada") }), &["junta", "valor"])
+}
+
+fn e_acoplar() -> Value {
+    objeto(
+        json!({ "id": { "type": "string" }, "tipo": { "enum": ["engrenagem", "pinhao_cremalheira", "cabo"] }, "a": { "type": "string", "description": "junta motora" }, "b": { "type": "string", "description": "junta movida" }, "razao": valor("engrenagem: -z1/z2; pinhão: mm por volta; cabo: curso de b por curso de a") }),
+        &["tipo", "a", "b", "razao"],
+    )
+}
+
+fn e_conferir_interferencia() -> Value {
+    objeto(
+        json!({
+            "tolerancia": { "type": "number", "description": "volume comum mínimo em mm³; padrão 0,01" },
+            "contato": { "type": "boolean", "description": "lista também as peças só encostadas" },
+            "varrer": {
+                "type": "object", "description": "confere em várias posições de uma junta",
+                "properties": { "junta": { "type": "string" }, "grau": grau(), "de": { "type": "number" }, "ate": { "type": "number" }, "posicoes": { "type": "integer", "minimum": 2, "maximum": 200, "description": "padrão 10" } },
+                "required": ["junta", "de", "ate"],
+            },
+        }),
+        &[],
+    )
+}
+
+fn e_colorir() -> Value {
+    objeto(
+        json!({
+            "cor": { "type": ["array", "string", "null"], "items": { "type": "integer" }, "description": "[r, g, b] de 0 a 255, \"#rrggbb\" ou null" },
+            "item": { "type": "string", "description": "id de um item da árvore" }, "componente": { "type": "string", "description": "id de um componente da montagem" },
+        }),
+        &["cor"],
+    )
+}
+
+fn e_publicacoes() -> Value {
+    objeto(json!({ "arquivo": { "type": "string", "description": "peça .fkp da pasta" } }), &["arquivo"])
+}
+
+fn e_vincular() -> Value {
+    objeto(
+        json!({
+            "de": { "type": "string", "description": "peça .fkp que publica" }, "publicacao": { "type": "string", "description": "nome do valor, de ver_publicacoes" },
+            "para": { "type": "string", "description": "peça .fkp que recebe; ausente, a montagem em edição" },
+            "parametro": { "type": "string", "description": "parâmetro que passa a seguir o valor; se não existe, é criado" },
+            "sobrescrever": { "type": "boolean" },
+        }),
+        &["de", "publicacao"],
+    )
+}
+
+fn e_atualizar_vinculos() -> Value {
+    objeto(json!({ "sobrescrever": { "type": "boolean", "description": "aceite para regravar as peças com vínculo" } }), &["sobrescrever"])
+}
+
 fn matriz() -> Value {
     json!({ "type": "array", "description": "rotação 3 × 3, linha a linha: as linhas são os eixos X, Y e Z da peça no mundo" })
 }
@@ -682,7 +772,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 54] = [
+pub const FERRAMENTAS: [Ferramenta; 64] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -737,4 +827,14 @@ pub const FERRAMENTAS: [Ferramenta; 54] = [
     leitura("lista_de_corte", "Lista de corte", "Estrutural: lista de corte dos membros da peça, um item por perfil, comprimento e corte de ponta iguais, com quantidade, barras de matéria-prima, material, ângulo de cada ponta (0 reto, 45 meia-esquadria) e o comprimento total.", "lista_de_corte", sem_args, igual),
     edicao("inserir_da_biblioteca", "Inserir peça da biblioteca", "Gera uma peça normalizada da biblioteca (parafuso, porca, arruela, rolamento, rebite, guia) pela família e tamanho, grava o .fkp na pasta e, com montagem em edição, insere como componente na posição dada. Sem montagem, só grava. Arquivo igual que já existe é reusado.", "inserir_da_biblioteca", e_inserir_biblioteca, igual),
     edicao("salvar_montagem", "Salvar montagem", "Grava a montagem em .fka, que o aplicativo abre com as restrições, ou em .fkx. Nunca troca um arquivo que existe sem `sobrescrever`.", "salvar_montagem", e_salvar_montagem, igual),
+    edicao("abrir_montagem", "Abrir montagem", "Reabre uma montagem .fka da raiz da pasta, com restrições, juntas e acoplamentos. Devolve o estado e os ids para usar nas outras ferramentas.", "abrir_montagem", e_abrir_montagem, igual),
+    edicao("criar_junta", "Criar junta", "Junta com movimento entre dois componentes, medida a partir da posição de agora: revolucao (gira no eixo), prismatica (desliza na direção de `a`), cilindrica, parafuso (`passo` em mm por volta), esferica, planar ou rigida. Revolução, cilíndrica e parafuso alinham os dois eixos; prismática e rígida prendem as peças como estão, e `b` só diz o componente. `limites` já pode vir junto.", "criar_junta", e_criar_junta, igual),
+    edicao("limitar_junta", "Limitar junta", "Muda a faixa de movimento de cada grau da junta, em graus ou mm a partir da posição em que ela foi criada. null abre um extremo ou, no lugar da faixa, tira o limite.", "limitar_junta", e_limitar_junta, igual),
+    edicao("mover_junta", "Mover junta", "Leva a junta ao valor pedido e as peças presas a ela vão junto. O limite segura: compare `pedido` com `alcancado`.", "mover_junta", e_mover_junta, igual),
+    edicao("acoplar_juntas", "Acoplar juntas", "Liga o movimento de duas juntas: engrenagem (razão −z1/z2 entre dois giros), pinhao_cremalheira (mm por volta, giro em `a` e curso em `b`) ou cabo (curso de `b` por curso de `a`).", "acoplar_juntas", e_acoplar, igual),
+    leitura("conferir_interferencia", "Conferir interferência", "Volume comum entre as peças da montagem, na posição de agora ou, com `varrer`, ao longo do movimento de uma junta (diz em que valor começa). Não muda a montagem. Para sólidos dentro de uma peça estrutural, use interferencias.", "conferir_interferencia", e_conferir_interferencia, igual),
+    edicao("colorir", "Colorir", "Cor da peça inteira, de um item da árvore (`item`) ou de um componente da montagem (`componente`). null tira a cor própria.", "colorir", e_colorir, igual),
+    leitura("ver_publicacoes", "Ver publicações", "O que uma peça .fkp da pasta oferece às outras: valores e geometria publicados.", "publicacoes", e_publicacoes, igual),
+    edicao("vincular", "Vincular valor entre peças", "Faz um parâmetro seguir o valor publicado por outra peça .fkp. Com `para`, grava o vínculo nessa peça (pede `sobrescrever`); sem `para`, cria um parâmetro na montagem em edição, para usar em restringir. Publique antes com definir_parametro e salve.", "vincular", e_vincular, igual),
+    edicao("atualizar_vinculos", "Atualizar vínculos", "Depois de mudar e salvar a peça de origem, leva os valores publicados às outras peças e à montagem e resolve de novo. Regrava os .fkp que têm vínculo, por isso pede `sobrescrever`.", "atualizar_vinculos", e_atualizar_vinculos, igual),
 ];

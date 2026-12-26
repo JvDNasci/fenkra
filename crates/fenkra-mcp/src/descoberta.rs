@@ -13,7 +13,7 @@ pub const NOME: &str = "listar_comandos";
 /// O que ainda não passa pelo servidor: fica no aplicativo. Montagem, chapa e estrutural entraram
 /// (B420); daqui só sai o que falta dentro de cada uma.
 const FORA: [(&str, &str); 3] = [
-    ("juntas e mecanismos", "juntas com movimento, engrenagens, subconjuntos e repetição de componentes: a montagem daqui tem peças, restrições de posição, movimento e lista de peças"),
+    ("mecanismos: came, trajetória e subconjuntos", "came, ponto em curva, movimento no tempo, subconjuntos e repetição de componentes: daqui saem as juntas com limites, os acoplamentos por engrenagem, cremalheira e cabo e a conferência de interferência"),
     ("chapa: comandos avançados", "aba por perfil ou por superfície, recorte, estampo, veneziana, furo flangeado, fechamento e alívio de canto, desdobrar parcial: daqui saem parede, aba, bainha, dobra por linha e planificação"),
     ("estrutural: solda e regras de canto", "cordão de solda, dobra de tubo no nó e regra própria por canto: daqui saem membro (com os cortes de canto: meia-esquadria, aparar, encaixe), placa de extremidade, reforço e lista de corte"),
 ];

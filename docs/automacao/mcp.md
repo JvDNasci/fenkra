@@ -76,7 +76,14 @@ do cliente.
 | `restringir`, `mover_componente` | Coincidente, contato, distância, ângulo, paralela e perpendicular entre faces (ponto sobre elas no mundo), planos ou eixos da origem da peça; mover reaplica as restrições |
 | `ver_montagem`, `lista_de_pecas` | Posição, graus de liberdade, volume e caixa de cada componente e do conjunto; lista de peças por nível |
 | `salvar_montagem` | Grava `.fka`, que o aplicativo abre com as restrições, ou `.fkx` (componentes e posições) |
-| `listar_comandos` | Descoberta: filtra as ferramentas por palavra e diz o que ainda não passa pelo servidor (juntas e mecanismos, comandos avançados de chapa, solda e regras de canto do estrutural) |
+| `abrir_montagem` | Reabre um `.fka` da raiz da pasta, com restrições, juntas e acoplamentos |
+| `criar_junta`, `limitar_junta`, `mover_junta` | Junta com movimento, faixa de cada grau e posição; o limite segura, e a resposta traz o valor pedido e o alcançado |
+| `acoplar_juntas` | Engrenagem, pinhão e cremalheira ou cabo entre duas juntas |
+| `conferir_interferencia` | Volume comum entre as peças, parado ou ao longo de uma junta |
+| `colorir` | Cor da peça, de um item ou de um componente |
+| `ver_publicacoes`, `vincular`, `atualizar_vinculos` | Valor publicado por uma peça e seguido por outra ou pela montagem. Gravar numa peça pede `sobrescrever` |
+| `criar_transicao`, `varrer` | Geradas do esquema: sólido por seções e perfil ao longo de uma curva |
+| `listar_comandos` | Descoberta: filtra as ferramentas por palavra e diz o que ainda não passa pelo servidor (came, trajetória e subconjuntos, comandos avançados de chapa, solda e regras de canto do estrutural) |
 
 Os campos seguem o [formato da árvore](../formatos/arvore.md), e as respostas seguem o
 [contrato JSON](../formatos/api-json.md).
