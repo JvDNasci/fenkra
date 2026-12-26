@@ -9,9 +9,9 @@ use crate::IDENTIDADE;
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-const TIPOS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+pub(crate) const TIPOS: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/><Default Extension="png" ContentType="image/png"/></Types>"#;
-const RELACOES: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
+pub(crate) const RELACOES: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>"#;
 const RELACOES_COM_MINIATURA: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/><Relationship Target="/Metadata/thumbnail.png" Id="rel1" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail"/></Relationships>"#;
@@ -26,7 +26,7 @@ pub struct OpcoesTmf {
 }
 
 /// A matriz do 3MF multiplica vetor linha: a rotação sai transposta e o deslocamento na última linha.
-fn transformacao(m: &[f64; 12], mm: f64) -> String {
+pub(crate) fn transformacao(m: &[f64; 12], mm: f64) -> String {
     format!("{} {} {} {} {} {} {} {} {} {} {} {}", m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10], m[3] / mm, m[7] / mm, m[11] / mm)
 }
 

@@ -30,6 +30,7 @@ pub mod secao;
 pub mod solda;
 pub mod stl;
 pub mod tmf;
+pub mod tmf_vigas;
 pub mod varrido;
 pub mod zip;
 
