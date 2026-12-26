@@ -306,7 +306,7 @@ impl Conexao {
             Familia::Luva => {
                 m.prim("Corpo", cil, base, ["(de+folga)/2+parede", "2*encaixe+batente", "0", "0"], BoolOp::Add)?;
                 let abaixo = m.plano("Plano_passagem", "-1")?;
-                m.prim("Passagem", cil, abaixo.clone(), ["de/2-parede", "2*encaixe+batente+2", "0", "0"], BoolOp::Cut)?;
+                m.prim("Passagem", cil, abaixo, ["de/2-parede", "2*encaixe+batente+2", "0", "0"], BoolOp::Cut)?;
                 m.prim("Encaixe_1", cil, abaixo, ["(de+folga)/2", "encaixe+1", "0", "0"], BoolOp::Cut)?;
                 let cima = m.plano("Plano_encaixe_2", "encaixe+batente")?;
                 m.prim("Encaixe_2", cil, cima, ["(de+folga)/2", "encaixe+1", "0", "0"], BoolOp::Cut)?;
@@ -320,7 +320,7 @@ impl Conexao {
                 let lado = PlaneRef::Origin(OriginPlane::YZ);
                 let inicio = m.plano("Plano_ponta", "-centro")?;
                 m.prim("Principal", cil, inicio, ["de/2", "2*centro", "0", "0"], BoolOp::Add)?;
-                m.prim("Saida", cil, lado.clone(), ["de2/2", "centro", "0", "0"], BoolOp::Add)?;
+                m.prim("Saida", cil, lado, ["de2/2", "centro", "0", "0"], BoolOp::Add)?;
                 let antes = m.plano("Plano_furo", "-centro-1")?;
                 m.prim("Furo_principal", cil, antes, ["de/2-parede", "2*centro+2", "0", "0"], BoolOp::Cut)?;
                 m.prim("Furo_saida", cil, lado, ["de2/2-parede", "centro+1", "0", "0"], BoolOp::Cut)?;
@@ -329,8 +329,8 @@ impl Conexao {
                 let (p1, p2) = (m.plano("Plano_cone", "reto")?, m.plano("Plano_saida", "reto+cone")?);
                 let abaixo = m.plano("Plano_furo", "-1")?;
                 m.prim("Entrada", cil, base, ["de/2", "reto", "0", "0"], BoolOp::Add)?;
-                m.prim("Cone", PrimKind::Cone, p1.clone(), ["de/2", "de2/2", "cone", "0"], BoolOp::Add)?;
-                m.prim("Saida", cil, p2.clone(), ["de2/2", "reto", "0", "0"], BoolOp::Add)?;
+                m.prim("Cone", PrimKind::Cone, p1, ["de/2", "de2/2", "cone", "0"], BoolOp::Add)?;
+                m.prim("Saida", cil, p2, ["de2/2", "reto", "0", "0"], BoolOp::Add)?;
                 m.prim("Furo_entrada", cil, abaixo, ["de/2-parede", "reto+1", "0", "0"], BoolOp::Cut)?;
                 m.prim("Furo_cone", PrimKind::Cone, p1, ["de/2-parede", "de2/2-parede", "cone", "0"], BoolOp::Cut)?;
                 m.prim("Furo_saida", cil, p2, ["de2/2-parede", "reto+1", "0", "0"], BoolOp::Cut)?;
@@ -351,7 +351,7 @@ impl Conexao {
             Familia::Flange => {
                 m.prim("Disco", cil, base, ["flange/2", "espessura", "0", "0"], BoolOp::Add)?;
                 let abaixo = m.plano("Plano_furos", "-1")?;
-                m.prim("Furo_do_tubo", cil, abaixo.clone(), ["(de+folga)/2", "espessura+2", "0", "0"], BoolOp::Cut)?;
+                m.prim("Furo_do_tubo", cil, abaixo, ["(de+folga)/2", "espessura+2", "0", "0"], BoolOp::Cut)?;
                 if self.furos > 0 {
                     let mut data = SketchData::default();
                     let mut al = || m.doc.alloc();
