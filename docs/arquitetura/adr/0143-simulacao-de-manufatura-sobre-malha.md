@@ -1,6 +1,7 @@
 # ADR 0143: simulação de manufatura: biblioteca em JSON e colisão sobre malha, por amostragem
 
-Data: 2026-12-26. Estado: decisões 1 e 2 em código (B171); 3 a 7 são o plano do B167 e do B168, ainda não escritos.
+Data: 2026-12-26. Estado: decisões 1 e 2 em código (B171); 3 a 5 em código para a dobra e a tocha
+(B167, Experimental); 6 e 7 são o plano do B168, ainda não escritos.
 
 ## Contexto
 

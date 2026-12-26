@@ -81,13 +81,13 @@ pub fn abrir(ctx: &egui::Context) {
     ctx.data_mut(|m| m.get_temp_mut_or_default::<Est>(egui::Id::new(ID)).aberta = true);
 }
 
-/// Estado de demonstração para capturas (`FENKRA_DEMO_FAB=nesting|dobra`). Os valores de ferramenta
+/// Estado de demonstração para capturas (`FENKRA_DEMO_FAB=nesting|dobra|dobra3d`). Os valores de ferramenta
 /// são de exemplo, só para a captura; o programa não traz tabela de ferramentas.
 pub fn demo(ctx: &egui::Context, doc: &Document, modo: &str) {
     ctx.data_mut(|m| {
         let e = m.get_temp_mut_or_default::<Est>(egui::Id::new(ID));
         e.aberta = true;
-        e.aba = u8::from(modo == "dobra" || modo == "inviavel");
+        e.aba = u8::from(matches!(modo, "dobra" | "dobra3d" | "inviavel"));
         e.puncoes = vec![["Punção exemplo".into(), "88".into(), "1".into(), "100".into(), "30".into()]];
         e.matrizes = vec![["Matriz exemplo".into(), "8*espessura".into(), "88".into(), "60".into(), "20".into()]];
         e.altura_livre = "300".into();
@@ -112,8 +112,11 @@ pub fn demo(ctx: &egui::Context, doc: &Document, modo: &str) {
             e.matrizes[0][1] = "40".into();
             e.sequencia = e.plana.as_ref().map(ordem_do_usuario).unwrap_or_default();
             simular(e);
-        } else if modo == "dobra" {
+        } else if modo.starts_with("dobra") {
             sugerir(e, doc);
+            if modo == "dobra3d" {
+                crate::chapa_dobra_vista::demo();
+            }
         } else {
             rodar_nesting(e);
         }
@@ -381,7 +384,7 @@ fn preenche(p: &[egui::Pos2], cor: egui::Color32) -> egui::Mesh {
 }
 
 fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
-    ui.label(RichText::new(tr("Os valores de punção, matriz, máquina e material são seus: o Fenkra não traz tabela de ferramentas. Fórmulas podem citar espessura (ex.: 8*espessura).")).small().weak());
+    ui.label(RichText::new(tr("Punção, matriz, máquina e material são os seus: digite, ou traga da biblioteca de máquinas e ferramentas. Fórmulas podem citar espessura (ex.: 8*espessura).")).small().weak());
     crate::editor::section(ui, "Punções");
     egui::Grid::new("fab_punc").num_columns(5).show(ui, |ui| {
         for h in ["Nome", "Ângulo", "Raio da ponta", "Altura", "Largura do corpo"] {
@@ -398,6 +401,13 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
     if ui.small_button(tr("+ punção")).on_hover_text(tr("Acrescenta uma linha para cadastrar um punção do seu ferramental.")).clicked() {
         e.puncoes.push(["punção".into(), String::new(), String::new(), String::new(), String::new()]);
     }
+    let bib = crate::ferramental_ui::em_uso();
+    ui.horizontal(|ui| {
+        ui.label(tr("Da biblioteca"));
+        if let Some(p) = crate::ferramental_ui::escolher(ui, "fab_bib_punc", "", &bib.puncoes, crate::ferramental_ui::Categoria::Puncao) {
+            por_na_lista(&mut e.puncoes, [p.nome.clone(), p.angulo.to_string(), p.raio_ponta.to_string(), p.altura.to_string(), p.largura_corpo.to_string()]);
+        }
+    });
     crate::editor::section(ui, "Matrizes");
     egui::Grid::new("fab_mat").num_columns(5).show(ui, |ui| {
         for h in ["Nome", "Abertura do V", "Ângulo do V", "Altura", "Ombro"] {
@@ -414,8 +424,19 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
     if ui.small_button(tr("+ matriz")).on_hover_text(tr("Acrescenta uma linha para cadastrar uma matriz do seu ferramental.")).clicked() {
         e.matrizes.push(["matriz".into(), String::new(), String::new(), String::new(), String::new()]);
     }
+    ui.horizontal(|ui| {
+        ui.label(tr("Da biblioteca"));
+        if let Some(m) = crate::ferramental_ui::escolher(ui, "fab_bib_mat", "", &bib.matrizes, crate::ferramental_ui::Categoria::Matriz) {
+            por_na_lista(&mut e.matrizes, [m.nome.clone(), m.abertura_v.to_string(), m.angulo_v.to_string(), m.altura.to_string(), m.ombro.to_string()]);
+        }
+    });
     crate::editor::section(ui, "Máquina e material");
     egui::Grid::new("fab_maq").num_columns(2).show(ui, |ui| {
+        ui.label(tr("Dobradeira"));
+        if let Some(m) = crate::chapa_dobra_vista::escolher_maquina(ui) {
+            e.altura_livre = if m.altura_livre > 0. { m.altura_livre.to_string() } else { String::new() };
+        }
+        ui.end_row();
         ui.label(tr("Altura livre da máquina"));
         ui.add(egui::TextEdit::singleline(&mut e.altura_livre).desired_width(90.)).on_hover_text(tr("Altura acima dos ombros da matriz, com o punção embaixo, em mm. Vazio ignora este teste."));
         ui.end_row();
@@ -465,6 +486,20 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
         e.sequencia.swap(n, n - 1);
         simular(e);
     }
+    if let (Some(p), Some(s)) = (&e.plana, &e.sim) {
+        match ferramental(e, p.espessura) {
+            Ok((f, _)) => crate::chapa_dobra_vista::secao(ui, p, s, &f),
+            Err(er) => drop(ui.label(RichText::new(er).small().color(crate::theme::st_warn()))),
+        }
+    }
+}
+
+/// Ferramenta da biblioteca na lista: troca a de mesmo nome ou entra no fim.
+fn por_na_lista(v: &mut Vec<[String; 5]>, l: [String; 5]) {
+    match v.iter_mut().find(|x| x[0] == l[0]) {
+        Some(x) => *x = l,
+        None => v.push(l),
+    }
 }
 
 /// Dobra inviável marcada no 3D: `indice` acha a linha de dobra, `ordem` é o número que o usuário
@@ -494,7 +529,8 @@ pub fn marcas_inviaveis(s: &sim::Simulacao) -> Vec<MarcaInviavel> {
 /// ou planificada, como a linha de dobra engrossada na cor de erro do tema e o motivo ao lado.
 pub fn overlay_inviaveis(ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::render::Camera, r: &fenkra_solidos::RecomputeResult) {
     let e: Option<Est> = ui.ctx().data(|m| m.get_temp(egui::Id::new(ID)));
-    let Some(s) = e.filter(|e| e.aberta && e.aba == 1).and_then(|e| e.sim) else { return };
+    // com a dobradeira na cena, a peça não está lá para receber a marca
+    let Some(s) = e.filter(|e| e.aberta && e.aba == 1 && !crate::chapa_dobra_vista::ligada()).and_then(|e| e.sim) else { return };
     let painter = ui.painter_at(rect);
     let cor = crate::theme::st_err();
     let v = |p: [f64; 3]| glam::Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);

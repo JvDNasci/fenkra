@@ -495,3 +495,8 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 ## Máquinas e ferramentas (B171, ADR 0143), 26/12/2026
 - Nenhuma página externa aberta. As medidas de fábrica (dobradeira, punção, matriz, tocha, soquete e chave) são
   **sugestões sem fonte**, em números redondos, sem marca. A tela diz isso em cada item.
+
+## Sequência de dobra em 3D e acesso da tocha (B167, ADR 0143), 26/12/2026
+- Nenhuma página externa aberta. A posição da chapa sai de geometria própria: cada aba gira metade do ângulo de cada
+  lado do punção, e a linha desce `(V/2)·tan(ângulo/2)`, a altura em que a chapa sem raio encosta nos dois ombros. O
+  passo de 1° é critério do Fenkra.

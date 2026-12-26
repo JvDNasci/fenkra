@@ -49,47 +49,7 @@ fn area2(p: &[[f64; 2]]) -> f64 {
     (0..p.len()).map(|i| p[i][0] * p[(i + 1) % p.len()][1] - p[(i + 1) % p.len()][0] * p[i][1]).sum()
 }
 
-/// Triangulação por corte de orelhas de um polígono simples (côncavo serve: perfis I, U, T e L).
-pub fn triangular(poly: &[[f64; 2]]) -> Vec<[usize; 3]> {
-    let n = poly.len();
-    if n < 3 {
-        return vec![];
-    }
-    let mut idx: Vec<usize> = (0..n).collect();
-    if area2(poly) < 0. {
-        idx.reverse();
-    }
-    let cross = |a: [f64; 2], b: [f64; 2], c: [f64; 2]| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    let dentro = |p: [f64; 2], a: [f64; 2], b: [f64; 2], c: [f64; 2]| cross(a, b, p) >= -1e-12 && cross(b, c, p) >= -1e-12 && cross(c, a, p) >= -1e-12;
-    let mut out = vec![];
-    let mut guarda = 0;
-    while idx.len() > 3 && guarda < n * n {
-        guarda += 1;
-        let m = idx.len();
-        let mut cortou = false;
-        for i in 0..m {
-            let (ia, ib, ic) = (idx[(i + m - 1) % m], idx[i], idx[(i + 1) % m]);
-            let (a, b, c) = (poly[ia], poly[ib], poly[ic]);
-            if cross(a, b, c) <= 1e-12 {
-                continue;
-            }
-            if idx.iter().any(|&k| k != ia && k != ib && k != ic && dentro(poly[k], a, b, c)) {
-                continue;
-            }
-            out.push([ia, ib, ic]);
-            idx.remove(i);
-            cortou = true;
-            break;
-        }
-        if !cortou {
-            break;
-        }
-    }
-    if idx.len() == 3 {
-        out.push([idx[0], idx[1], idx[2]]);
-    }
-    out
-}
+pub use fenkra_solidos::chapa_dobra_3d::triangular;
 
 /// Área do preenchimento (laços de fora menos furos), para conferir o desenho contra a seção.
 pub fn area_desenhada(loops: &[Loop2]) -> f64 {

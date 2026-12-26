@@ -15,6 +15,7 @@
 //! (a tesselação de trabalho), e o cordão já depositado não conta como obstáculo.
 
 use super::*;
+use fenkra_core::trabalho::Controle;
 use fenkra_malha::bvh::Bvh;
 use fenkra_malha::cena::Malha;
 use st_solda::CordaoCalculado;
@@ -148,6 +149,12 @@ fn amostrar(pts: &[V3], passo: f64) -> Vec<(V3, usize)> {
 
 /// Acessibilidade de todos os caminhos de um cordão.
 pub fn acessibilidade(cordao: &CordaoCalculado, obs: &Obstaculos, o: &OpcoesTocha) -> Vec<PontoTocha> {
+    acessibilidade_com(cordao, obs, o, &Controle::novo()).unwrap_or_default()
+}
+
+/// O mesmo, com progresso por ponto e cancelamento (B167). `None` quando cancelado.
+pub fn acessibilidade_com(cordao: &CordaoCalculado, obs: &Obstaculos, o: &OpcoesTocha, ctl: &Controle) -> Option<Vec<PontoTocha>> {
+    ctl.definir_total(cordao.caminhos.iter().map(|c| amostrar(&c.pts, o.passo).len() as u32).sum());
     let mut out = vec![];
     let passo = o.passo_angulo.max(1.);
     let faixa = |f: f64| -> Vec<f64> {
@@ -157,6 +164,10 @@ pub fn acessibilidade(cordao: &CordaoCalculado, obs: &Obstaculos, o: &OpcoesToch
     let (trab, desl) = (faixa(o.faixa_trabalho), faixa(o.faixa_deslocamento));
     for c in &cordao.caminhos {
         for (p, i) in amostrar(&c.pts, o.passo) {
+            if ctl.cancelado() {
+                return None;
+            }
+            ctl.avancar();
             let Some(&(ua, ub)) = c.pernas.get(i) else { continue };
             let Some(t) = geo3d::unit(geo3d::sub(c.pts[i + 1], c.pts[i])) else { continue };
             let Some(r) = geo3d::unit(geo3d::add(ua, ub)) else { continue };
@@ -180,7 +191,7 @@ pub fn acessibilidade(cordao: &CordaoCalculado, obs: &Obstaculos, o: &OpcoesToch
             out.push(PontoTocha { p, referencia: r, direcoes, melhor, bloqueios });
         }
     }
-    out
+    Some(out)
 }
 
 /// Resumo e sugestões de um cordão (texto para o painel).

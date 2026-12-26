@@ -185,6 +185,7 @@ pub mod motores;
 pub mod nesting;
 pub mod cam_geo;
 pub mod chapa_dobra_sim;
+pub mod chapa_dobra_3d;
 pub use chapa_flat::{passos_planificados, PassoPlanificado};
 pub mod st_frames;
 pub mod st_portico;
