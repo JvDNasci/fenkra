@@ -124,8 +124,7 @@ impl Caneta<'_> {
             return l.to_vec();
         }
         let (mut andou, mut i) = (0., 0);
-        // na rampa vale o menor dos avanços
-        let f = self.op.corte.avanco.min(self.op.corte.avanco_z.max(0.25 * self.op.corte.avanco));
+        let f = avanco_de_rampa(self.op);
         let per = geo::perimetro(l);
         while total - andou > 1e-9 && i < 200_000 {
             let (a, b) = (l[i % l.len()], l[(i + 1) % l.len()]);
@@ -140,6 +139,44 @@ impl Caneta<'_> {
         self.pos[2] = z;
         geo::comecar_em(l, total.rem_euclid(per))
     }
+    /// Desce de `pos.z` até `z` em rampa dentro do trecho aberto `t` (a ferramenta está em `t[0]`), indo
+    /// e voltando se ele for curto, e termina em `t[0]` já no fundo: o trecho inteiro ainda é cortado
+    /// depois, sem sobrar a cunha da rampa nem passar por cima da ponte.
+    fn rampa_no_trecho(&mut self, t: &[P2], z: f64) {
+        let (z0, inc, f) = (self.pos[2], inclinacao(self.op), avanco_de_rampa(self.op));
+        let total = (z0 - z) / inc;
+        if total <= 1e-9 {
+            return;
+        }
+        // `i`: último vértice alcançado; `antes`: vértice logo atrás de onde a rampa parou
+        let (mut andou, mut i, mut ida, mut antes, mut passos) = (0., 0, true, 0, 0);
+        while total - andou > 1e-9 && passos < 200_000 {
+            let j = if ida { i + 1 } else { i - 1 };
+            let (a, b) = (self.xy(), t[j]);
+            let d = geo::dist(a, b);
+            let k = if d > 0. { ((total - andou) / d).min(1.) } else { 1. };
+            andou += d * k;
+            let zk = if total - andou > 1e-9 { z0 - andou * inc } else { z };
+            self.pos = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, zk];
+            self.movs.push(Mov::Reta { p: self.pos, f });
+            passos += 1;
+            if k < 1. {
+                antes = i.min(j);
+                break;
+            }
+            (i, antes) = (j, j);
+            ida = i == 0 || (ida && i + 1 < t.len());
+        }
+        self.pos[2] = z;
+        for p in t[..=antes].iter().rev() {
+            self.reta(*p);
+        }
+    }
+}
+
+/// Na rampa vale o menor dos avanços.
+fn avanco_de_rampa(op: &Operacao) -> f64 {
+    op.corte.avanco.min(op.corte.avanco_z.max(0.25 * op.corte.avanco))
 }
 
 fn inclinacao(op: &Operacao) -> f64 {
@@ -521,9 +558,38 @@ fn passes_no_laco(c: &mut Caneta, l: &[P2], topo: f64, fundo: f64, amb: &Ambient
             l = c.rampa(&l, z_entrada);
         }
         if com_ponte {
-            for (p, na_ponte) in trechos_com_pontes(&l, &centros, vao_da_ponte(c.op) / 2.) {
-                c.mergulhar(if na_ponte { z_ponte } else { z });
-                c.reta(p);
+            let trechos = trechos_com_pontes(&l, &centros, vao_da_ponte(c.op) / 2.);
+            let mut i = 0;
+            while i < trechos.len() {
+                let (p, na_ponte) = trechos[i];
+                if na_ponte {
+                    // só sobe (ou fica): a entrada do passe já parou na altura da ponte
+                    c.mergulhar(z_ponte);
+                    c.reta(p);
+                    i += 1;
+                    continue;
+                }
+                // o trecho inteiro até a próxima ponte, a partir de onde a ferramenta está
+                let mut t = vec![c.xy()];
+                t.extend(trechos[i..].iter().take_while(|x| !x.1).map(|x| x.0));
+                i += t.len() - 1;
+                if c.pos[2] - z > 1e-9 {
+                    let curto = geo::comprimento(&t) < 0.5 * c.op.ferramenta.diametro;
+                    if mergulha(c.op) || curto {
+                        if !c.op.ferramenta.corta_centro {
+                            let aviso = Problema::aviso(Codigo::Ajuste, Some(c.op.id), "Há trecho curto demais entre pontes para a rampa: a fresa desce reto ali e precisa cortar no centro.", &[]);
+                            if !e.contains(&aviso) {
+                                e.push(aviso);
+                            }
+                        }
+                        c.mergulhar(z);
+                    } else {
+                        c.rampa_no_trecho(&t, z);
+                    }
+                }
+                for p in &t[1..] {
+                    c.reta(*p);
+                }
             }
         } else {
             c.volta(&l, arco_tol(amb));

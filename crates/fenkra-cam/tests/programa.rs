@@ -565,3 +565,23 @@ fn lombada_com_a_face_em_malha_grossa_e_acabada_ate_a_beira() {
         }
     }
 }
+
+#[test]
+fn depois_da_ponte_a_fresa_desce_em_rampa_e_nao_em_pe() {
+    // placa 60 × 40 × 10 contornada por fora, 4 pontes de 5 × 3
+    let tris = degraus(&[0., 60.], &[0., 40.], |_, _| 10.);
+    let mut o = Operacao::nova(1, "Contorno 1", TipoOp::Contorno { lado: Lado::Fora, aneis: Aneis::Externo }, fresa(6.));
+    o.entrada = Entrada::Rampa;
+    (o.pontes, o.ponte_largura, o.ponte_altura) = (4, 5., 3.);
+    let p = caso(tris, [60., 40., 10.], vec![(o, vec![face(10., &[ret(0., 0., 60., 40.)])])]).roda();
+    assert_eq!(p.graves().count(), 0, "{:?}", p.problemas);
+    let l = interprete::ler(&p.gcode.texto, false);
+    for m in l.movs.iter().filter(|m| !m.rapido && m.a[2] < 10. - 1e-6 && m.a[2] < m.de[2] - 1e-6) {
+        assert!((m.a[0] - m.de[0]).hypot(m.a[1] - m.de[1]) > 1e-3, "desce em pé na linha {}: {:?} {:?}", m.linha, m.de, m.a);
+    }
+    // no fundo sobra só o vão das 4 pontes (5 + 6 = 11 cada) no caminho do centro da fresa
+    let fundo = l.movs.iter().filter(|m| !m.rapido).map(|m| m.a[2]).fold(f64::MAX, f64::min);
+    let cortes = varrida(&p, fundo, 0.05);
+    let caminho = 2. * (60. + 40.) + 2. * PI * 3.;
+    assert!((area(&cortes) / 0.1 - (caminho - 44.)).abs() < 2., "{}", area(&cortes) / 0.1);
+}
