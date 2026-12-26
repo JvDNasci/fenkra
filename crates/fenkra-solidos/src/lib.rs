@@ -7977,7 +7977,12 @@ impl Ctx<'_> {
                         }
                     }
                 }
-                let (s, out) = match run(v, v2) {
+                // ADR 0156: o filete comum falhou; outros caminhos antes de desistir
+                let outro = |e: KernelError| match (&picked, &o.mode) {
+                    (Some(mids), EdgeMode::Constant) if !chamfer => filete_camadas::insistir(b, v, mids, tol, &tags).ok_or(e),
+                    _ => Err(e),
+                };
+                let (s, out, aviso) = match run(v, v2).map(|(s, out)| (s, out, None)).or_else(|e| outro(e).map(|(s, out, a)| (s, out, Some(a)))) {
                     Ok(x) => x,
                     Err(e) => {
                         // a medida de apoio acompanha a tentada (menos o ângulo, que não escala)
@@ -8007,7 +8012,7 @@ impl Ctx<'_> {
                     role = role2;
                 }
                 self.bodies.insert(f.target, (s, own, role));
-                Ok(None)
+                Ok(aviso)
             }
         }
     }
