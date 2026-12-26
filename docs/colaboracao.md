@@ -86,6 +86,15 @@ Arquivo > **Equipe…**: informe o servidor, o usuário e a senha (e o arquivo d
 TLS). Dá para ver os projetos, receber um documento, enviar a peça aberta, reservar e ver quem está
 em quê. A senha não é gravada.
 
+## Sessão ao vivo
+
+Na janela Equipe, com um projeto escolhido, **Transmitir esta peça** mostra um código (vale uma vez,
+por 10 minutos). Quem digitar o código ainda precisa que você aceite, e precisa ter acesso ao projeto.
+Quem assiste recebe a câmera e a peça (não a tela), só para leitura, e a peça sai da tela dele ao
+sair ou quando você encerra. O aviso de sessão fica sempre visível. Nada fica gravado no servidor.
+Salvar como e exportar não são bloqueados no computador de quem assiste: convide só quem poderia
+receber o arquivo.
+
 ## Cópia, volta e mudança de lugar
 
 ```bash

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Traduções da janela Equipe (B215, B216).
+//! Traduções da janela Equipe e da sessão ao vivo (B215 a B217).
 
 pub static TEXTOS: &[(&str, &str)] = &[
     ("Equipe", "Team"),
@@ -30,4 +30,24 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Enviado ao servidor.", "Sent to the server."),
     ("O servidor não mandou o arquivo.", "The server did not send the file."),
     ("Recebido em", "Received in"),
+    ("Sessão ao vivo", "Live session"),
+    ("Transmitir esta peça", "Broadcast this part"),
+    ("Quem você aceitar vê a câmera e a peça enquanto você modela. Nada é gravado no computador de quem assiste.", "Whoever you accept sees the camera and the part while you model. Nothing is written on the viewer's computer."),
+    ("Código do convite", "Invite code"),
+    ("Pedir para assistir", "Ask to watch"),
+    ("Abra uma peça de trabalho para transmitir.", "Open a working part to broadcast."),
+    ("Salve a peça aberta antes de assistir: ela sai da tela.", "Save the open part before watching: it leaves the screen."),
+    ("AO VIVO em pausa: outra peça na tela", "LIVE paused: another part on screen"),
+    ("AO VIVO: transmitindo esta peça", "LIVE: broadcasting this part"),
+    ("Encerrar", "End"),
+    ("Código usado.", "Code used."),
+    ("Novo código", "New code"),
+    ("Cada código vale uma vez, por 10 minutos.", "Each code works once, for 10 minutes."),
+    ("quer assistir", "wants to watch"),
+    ("Aceitar", "Accept"),
+    ("está assistindo", "is watching"),
+    ("Esperando o aceite de", "Waiting to be accepted by"),
+    ("Assistindo ao vivo a", "Watching live:"),
+    ("Sair da sessão", "Leave session"),
+    ("Seguir a câmera", "Follow camera"),
 ];

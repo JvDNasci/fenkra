@@ -7,6 +7,7 @@
 //! Segurança: sem certificado, o servidor só escuta e o cliente só conecta neste computador. Para a
 //! rede é preciso TLS (ou um túnel cifrado).
 
+pub mod ao_vivo;
 pub mod cliente;
 pub mod copia;
 pub mod nomes;

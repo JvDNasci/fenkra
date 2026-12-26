@@ -22,6 +22,11 @@ pub(crate) enum Acao {
     Reserva,
     Baixar { projeto: String, id: u64, arquivo: PathBuf },
     Enviar { projeto: String, arquivo: PathBuf },
+    VivoCriada,
+    VivoPedida,
+    VivoCodigo,
+    VivoVisao,
+    VivoFeito,
 }
 
 struct Conexao {
@@ -94,10 +99,19 @@ pub(crate) struct Equipe {
     proxima_consulta: f64,
     proxima_marca: f64,
     mensagem: Option<(String, bool)>,
+    pub(super) vivo: super::ao_vivo::Vivo,
 }
 
 impl Equipe {
-    fn pedir(&mut self, acao: Acao, pedido: Pedido) {
+    pub(super) fn aviso(&mut self, texto: &str, erro: bool) {
+        self.mensagem = Some((texto.into(), erro));
+    }
+
+    pub(super) fn projeto_aberto(&self) -> Option<String> {
+        self.projeto.clone()
+    }
+
+    pub(super) fn pedir(&mut self, acao: Acao, pedido: Pedido) {
         if let Some(c) = &self.con {
             if c.envia.send((acao, pedido)).is_err() {
                 self.sair();
@@ -108,6 +122,7 @@ impl Equipe {
 
     fn sair(&mut self) {
         self.con = None;
+        self.vivo.encerrar_local();
         self.entrou = false;
         self.projetos.clear();
         self.projeto = None;
@@ -146,6 +161,7 @@ enum Clique {
 impl App {
     pub(super) fn janela_equipe(&mut self, ctx: &egui::Context) {
         self.respostas_da_equipe();
+        self.quadro_ao_vivo(ctx);
         let agora = ctx.input(|i| i.time);
         self.consultas_da_equipe(agora);
         if self.equipe.con.is_some() {
@@ -160,6 +176,7 @@ impl App {
         let pode_enviar = !self.sem_peca_em_edicao() && self.open.frozen.is_none() && self.open.file.is_some();
         let mut aberta = true;
         let mut clique = None;
+        let mut ao_vivo = None;
         let eq = &mut self.equipe;
         egui::Window::new(tr("Equipe")).open(&mut aberta).default_pos([360., 120.]).default_width(520.).show(ctx, |ui| {
             if let Some((m, erro)) = &eq.mensagem {
@@ -195,6 +212,7 @@ impl App {
                 }
                 return;
             }
+            ao_vivo = App::secao_ao_vivo(ui, &mut eq.vivo, eq.projeto.is_some());
             ui.horizontal(|ui| {
                 egui::ComboBox::from_id_salt("equipe_projeto").selected_text(eq.projeto.clone().unwrap_or_else(|| tr("Escolha um projeto").into())).show_ui(ui, |ui| {
                     for p in &eq.projetos {
@@ -265,6 +283,9 @@ impl App {
         self.equipe.aberta = aberta;
         if let Some(c) = clique {
             self.clique_da_equipe(ctx, c);
+        }
+        if let Some(transmitir) = ao_vivo {
+            self.comecar_ao_vivo(transmitir);
         }
     }
 
@@ -368,6 +389,10 @@ impl App {
                     self.equipe.sair();
                     self.equipe.mensagem = Some((e, true));
                 }
+                (Acao::VivoVisao, Err(e)) => {
+                    self.equipe.vivo.encerrar_local();
+                    self.equipe.mensagem = Some((e, true));
+                }
                 (_, Err(e)) => self.equipe.mensagem = Some((e, true)),
                 (Acao::Entrou, Ok(_)) => {
                     self.equipe.entrou = true;
@@ -417,7 +442,11 @@ impl App {
                     });
                     self.equipe.atualizar();
                 }
-                (Acao::Caiu, Ok(_)) => {}
+                (Acao::Caiu, Ok(_)) | (Acao::VivoFeito, Ok(_)) => {}
+                (Acao::VivoCriada, Ok(v)) => self.ao_vivo_criada(&v),
+                (Acao::VivoPedida, Ok(v)) => self.ao_vivo_pedida(&v),
+                (Acao::VivoCodigo, Ok(v)) => self.ao_vivo_codigo(&v),
+                (Acao::VivoVisao, Ok(v)) => self.ao_vivo_visao(&v),
             }
         }
     }

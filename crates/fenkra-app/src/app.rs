@@ -89,6 +89,7 @@ mod polir;
 mod projeto;
 mod ramos_ui;
 mod equipe;
+mod ao_vivo;
 mod salvar;
 use salvar::Acao;
 

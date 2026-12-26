@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! O servidor: aceita conexões deste computador, confere a senha e opera as pastas de projeto.
 
+use crate::ao_vivo::AoVivo;
 use crate::nomes::{nome_valido, relativo_seguro, versao_valida};
 use crate::protocolo::{escrever, ler, Pedido, Resposta};
 use crate::senha::{self, Custo};
@@ -18,7 +19,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const PASTA_PROJETOS: &str = "projetos";
 
@@ -75,6 +76,8 @@ struct Estado {
     /// uma conferência de senha por vez: limita memória e processador gastos por quem tenta adivinhar
     conferencia: Mutex<String>,
     abertas: AtomicUsize,
+    ao_vivo: Mutex<AoVivo>,
+    codigos: Mutex<Limite>,
 }
 
 pub struct Servidor {
@@ -96,6 +99,7 @@ impl Servidor {
         let falso = senha::gerar("senha que ninguem usa", config.custo)?;
         let limite = Limite::new(config.tentativas, config.bloqueio);
         let limite_endereco = Limite::new(config.tentativas_endereco, config.bloqueio);
+        let codigos = Limite::new(config.tentativas, config.bloqueio);
         let estado = Estado {
             config,
             limite: Mutex::new(limite),
@@ -104,6 +108,8 @@ impl Servidor {
             tls,
             conferencia: Mutex::new(falso),
             abertas: AtomicUsize::new(0),
+            ao_vivo: Mutex::default(),
+            codigos: Mutex::new(codigos),
         };
         Ok(Servidor { listener, estado: Arc::new(estado) })
     }
@@ -209,7 +215,7 @@ fn atender(estado: &Estado, mut c: impl Canal, origem: IpAddr) {
             },
             p => match &quem {
                 None => erro("entre com usuário e senha primeiro"),
-                Some(u) => atender_pedido(&estado.config.dados, u, p),
+                Some(u) => atender_pedido(estado, u, p),
             },
         };
         if quem.is_some() {
@@ -221,15 +227,73 @@ fn atender(estado: &Estado, mut c: impl Canal, origem: IpAddr) {
     }
 }
 
-fn atender_pedido(dados: &Path, u: &Usuario, p: Pedido) -> Resposta {
+fn atender_pedido(estado: &Estado, u: &Usuario, p: Pedido) -> Resposta {
+    let dados = &estado.config.dados;
     let (operacao, alvo) = descrever(&p);
-    let r = executar(dados, u, p);
-    if let Err(e) = usuarios::auditar(dados, &u.nome, operacao, &alvo, r.is_ok()) {
-        eprintln!("aviso: não consegui gravar a auditoria: {e}");
+    // o acompanhamento da sessão ao vivo repete várias vezes por segundo: não enche a auditoria
+    let repetido = matches!(p, Pedido::AoVivoVer { .. } | Pedido::AoVivoPublicar { .. });
+    let r = match p {
+        p @ (Pedido::AoVivoCriar { .. }
+        | Pedido::AoVivoConvidar { .. }
+        | Pedido::AoVivoPedir { .. }
+        | Pedido::AoVivoResponder { .. }
+        | Pedido::AoVivoPublicar { .. }
+        | Pedido::AoVivoVer { .. }
+        | Pedido::AoVivoSair { .. }) => sessao_ao_vivo(estado, u, p),
+        p => executar(dados, u, p),
+    };
+    if !repetido || r.is_err() {
+        if let Err(e) = usuarios::auditar(dados, &u.nome, operacao, &alvo, r.is_ok()) {
+            eprintln!("aviso: não consegui gravar a auditoria: {e}");
+        }
     }
     match r {
         Ok(dados) => Resposta { ok: true, dados, erro: String::new() },
         Err(e) => erro(e),
+    }
+}
+
+fn sessao_ao_vivo(estado: &Estado, u: &Usuario, pedido: Pedido) -> Result<Value, String> {
+    let agora = Instant::now();
+    let mut v = estado.ao_vivo.lock().unwrap_or_else(|e| e.into_inner());
+    match pedido {
+        Pedido::AoVivoCriar { projeto } => {
+            pode_escrever(u)?;
+            abrir(&estado.config.dados, u, &projeto)?;
+            let (sessao, codigo) = v.criar(&u.nome, &projeto, agora)?;
+            Ok(json!({ "sessao": sessao, "codigo": codigo }))
+        }
+        Pedido::AoVivoConvidar { sessao } => Ok(json!({ "codigo": v.convidar(&sessao, &u.nome, agora)? })),
+        Pedido::AoVivoPedir { codigo } => {
+            let mut limite = estado.codigos.lock().unwrap_or_else(|e| e.into_inner());
+            if !limite.permitido(&u.nome) {
+                return Err("muitos códigos errados; espere alguns minutos".into());
+            }
+            match v.pedir(&codigo, &u.nome, |p| u.pode_ver(p), agora) {
+                Ok((sessao, anfitriao)) => {
+                    limite.acertou(&u.nome);
+                    Ok(json!({ "sessao": sessao, "anfitriao": anfitriao }))
+                }
+                Err(e) => {
+                    limite.falhou(&u.nome);
+                    Err(e)
+                }
+            }
+        }
+        Pedido::AoVivoResponder { sessao, usuario, aceitar } => {
+            v.responder(&sessao, &u.nome, &usuario, aceitar, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoPublicar { sessao, camera, versao, documento } => {
+            v.publicar(&sessao, &u.nome, camera, versao, documento, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoVer { sessao, tenho } => v.ver(&sessao, &u.nome, tenho, agora),
+        Pedido::AoVivoSair { sessao } => {
+            v.sair(&sessao, &u.nome, agora);
+            Ok(Value::Null)
+        }
+        _ => Err("pedido inválido".into()),
     }
 }
 
@@ -283,6 +347,14 @@ fn descrever(p: &Pedido) -> (&'static str, String) {
         Liberar { projeto, id, .. } => ("liberar", format!("{projeto}/{id}")),
         Presenca { projeto, .. } => ("presenca", projeto.clone()),
         SairPresenca { projeto, .. } => ("sair_presenca", projeto.clone()),
+        AoVivoCriar { projeto } => ("ao_vivo_criar", projeto.clone()),
+        AoVivoConvidar { .. } => ("ao_vivo_convidar", String::new()),
+        // o código não vai para a auditoria
+        AoVivoPedir { .. } => ("ao_vivo_pedir", String::new()),
+        AoVivoResponder { usuario, aceitar, .. } => (if *aceitar { "ao_vivo_aceitar" } else { "ao_vivo_recusar" }, usuario.chars().take(64).collect()),
+        AoVivoPublicar { .. } => ("ao_vivo_publicar", String::new()),
+        AoVivoVer { .. } => ("ao_vivo_ver", String::new()),
+        AoVivoSair { .. } => ("ao_vivo_sair", String::new()),
     }
 }
 
@@ -440,5 +512,12 @@ fn executar(dados: &Path, u: &Usuario, pedido: Pedido) -> Result<Value, String> 
             abrir(dados, u, &projeto)?.sair_presenca(&estacao).map_err(texto)?;
             Ok(Value::Null)
         }
+        Pedido::AoVivoCriar { .. }
+        | Pedido::AoVivoConvidar { .. }
+        | Pedido::AoVivoPedir { .. }
+        | Pedido::AoVivoResponder { .. }
+        | Pedido::AoVivoPublicar { .. }
+        | Pedido::AoVivoVer { .. }
+        | Pedido::AoVivoSair { .. } => Err("pedido inválido".into()),
     }
 }
