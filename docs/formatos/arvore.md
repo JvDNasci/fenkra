@@ -40,7 +40,7 @@ migração do programa, a mesma dos outros arquivos do Fenkra.
 
 ## Peça
 
-`id`, `nome`, `arvore` (obrigatórios), `parametros`, `corpos`, `referencias`, `ativos` e `chapa`.
+`id`, `nome`, `arvore` (obrigatórios), `parametros`, `corpos`, `referencias`, `ativos`, `chapa` e `recursos`.
 
 - **`parametros`:** `nome`, `expressao`, `grandeza` (`comprimento`, `angulo`, `numero`), `comentario` e
   `publicado` (outras peças e a montagem podem seguir o valor). O nome
@@ -52,6 +52,22 @@ migração do programa, a mesma dos outros arquivos do Fenkra.
   `tolerancia`, as duas últimas a 90° com o valor em `compensacao`), `alivio` e `alivio_forma` (`retangular`,
   `redondo`, `rasgo`) padrão das abas, e `canto`, o alívio de canto padrão. Quem grava leva os valores já
   resolvidos: estilo de chapa não vai para o arquivo.
+- **`recursos`:** os recursos de usuário postos na peça. Cada um tem `id`, `recurso` (arquivo `.fku`),
+  `definicao` (impressão da definição usada), `entradas`, `valores`, `escritos` e os nomes do que criou em
+  `itens`, `referencias` e `parametros`. Os itens são itens comuns da árvore; esta lista só serve para refazê-los.
+
+## Recurso de usuário (`.fku`)
+
+JSON com `formato` (`"fenkra-recurso"`), `format_version` (`1`), `nome`, `descricao` e:
+
+| Campo | O que é |
+|---|---|
+| `peca` | Uma peça deste mesmo formato, só com os itens, as referências e os parâmetros do recurso |
+| `entradas` | O que cada uso informa: `nome`, `tipo` (`plano`, `eixo`, `esboco`, `caminho`, `arestas`, `aresta`, `faces`, `posicao`), `descricao` e `onde`, os ponteiros JSON dentro de `peca` que ela preenche |
+| `publicados` | Os parâmetros que quem insere pode mudar: `nome`, `descricao`, `minimo`, `maximo` |
+
+Ao inserir com o id `r1`, o item `furo` vira `r1_furo` e o parâmetro `d` vira `r1_d`: um recurso posto várias
+vezes não se mistura, nem com a peça que o recebe.
 
 ## Planos, eixos e pontos
 

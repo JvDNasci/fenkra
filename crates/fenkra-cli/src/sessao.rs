@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 70] = [
+pub const COMANDOS: [&str; 74] = [
     "versao",
     "comandos",
     "nova_peca",
@@ -89,10 +89,14 @@ pub const COMANDOS: [&str; 70] = [
     "atualizar_vinculos",
     "abrir_montagem",
     "publicacoes",
+    "salvar_recurso",
+    "recursos",
+    "inserir_recurso",
+    "atualizar_recurso",
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
-pub const COMANDOS_DE_MODELO: [&str; 29] = [
+pub const COMANDOS_DE_MODELO: [&str; 31] = [
     "editar_membros",
     "escada_guarda",
     "soldar_juntas",
@@ -122,6 +126,8 @@ pub const COMANDOS_DE_MODELO: [&str; 29] = [
     "vincular",
     "atualizar_vinculos",
     "abrir_montagem",
+    "inserir_recurso",
+    "atualizar_recurso",
 ];
 
 const LEITURA_PECA: [&str; 2] = ["fkx", "fkp"];
@@ -138,6 +144,7 @@ pub enum Isolamento {
 
 mod estrutural;
 mod projeto;
+mod recurso;
 
 /// A peça é uma árvore enquanto couber no formato aberto. Um `.fkp` com comando fora dele continua
 /// medindo e exportando, mas não recebe item novo: gravar pela árvore perderia o que ficou de fora.
@@ -372,6 +379,10 @@ impl Sessao {
             "vincular" => self.vincular(args),
             "atualizar_vinculos" => self.atualizar_vinculos(args),
             "publicacoes" => self.publicacoes(args),
+            "salvar_recurso" => self.salvar_recurso(args),
+            "recursos" => self.recursos(args),
+            "inserir_recurso" => self.inserir_recurso(args),
+            "atualizar_recurso" => self.atualizar_recurso(args),
             "lista_de_corte" => self.lista_de_corte(),
             "inserir_da_biblioteca" => self.inserir_da_biblioteca(args),
             "criar_esboco" => self.adicionar("esboco", "esboco", "Esboço", args),
@@ -483,6 +494,7 @@ impl Sessao {
             arvore: vec![],
             ativos: None,
             chapa: None,
+            recursos: vec![],
         }));
         Ok(json!({ "nome": nome }))
     }
@@ -550,7 +562,12 @@ impl Sessao {
                 }
             }
         } else {
-            (self.calcular()?.doc.to_json(), vec![])
+            // o .fkp leva a geometria do recurso de usuário, mas não de onde ela veio (B496)
+            let ligados: Vec<String> = match &self.modelo {
+                Some(Modelo::Arvore(p)) => p.recursos.iter().map(|r| format!("vínculo do recurso '{}' com '{}': grave também em .fkx para poder atualizar", r.id, r.recurso)).collect(),
+                _ => vec![],
+            };
+            (self.calcular()?.doc.to_json(), ligados)
         };
         self.pasta
             .gravar(&arquivo, &LEITURA_PECA, sobrescrever, |p| {

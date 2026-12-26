@@ -694,6 +694,43 @@ fn e_atualizar_vinculos() -> Value {
     objeto(json!({ "sobrescrever": { "type": "boolean", "description": "aceite para regravar as peças com vínculo" } }), &["sobrescrever"])
 }
 
+fn e_salvar_recurso() -> Value {
+    objeto(
+        json!({
+            "arquivo": { "type": "string", "description": "destino .fku" },
+            "nome": { "type": "string" }, "descricao": { "type": "string" },
+            "itens": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "ids dos comandos e das referências" },
+            "entradas": { "type": "array", "items": {
+                "type": "object",
+                "properties": { "nome": { "type": "string" }, "descricao": { "type": "string" }, "onde": { "type": "array", "items": { "type": "string" }, "minItems": 1, "description": "item.campo, por exemplo esboco2.posicao" } },
+                "required": ["nome", "onde"],
+            } },
+            "publicados": { "type": "array", "items": {}, "description": "nome do parâmetro, ou {nome, descricao, minimo, maximo}" },
+            "sobrescrever": { "type": "boolean" },
+        }),
+        &["arquivo", "itens"],
+    )
+}
+
+fn e_ver_recursos() -> Value {
+    objeto(json!({ "arquivo": { "type": "string", "description": "recurso .fku da pasta" } }), &[])
+}
+
+fn entradas_e_valores() -> Value {
+    json!({
+        "entradas": { "type": "object", "description": "valor de cada entrada: plano \"XY\" ou {referencia}; posicao [u, v] em mm no plano do esboço; arestas e faces em pontos [x, y, z] sobre elas" },
+        "valores": { "type": "object", "description": "número ou expressão de cada parâmetro publicado; o que falta usa o padrão" },
+    })
+}
+
+fn e_inserir_recurso() -> Value {
+    objeto(juntar(entradas_e_valores(), json!({ "arquivo": { "type": "string" }, "id": { "type": "string", "description": "nome curto desta inserção; vira prefixo dos itens e parâmetros" } })), &["arquivo"])
+}
+
+fn e_atualizar_recurso() -> Value {
+    objeto(juntar(entradas_e_valores(), json!({ "id": { "type": "string", "description": "ausente, todos os recursos da peça" } })), &[])
+}
+
 fn matriz() -> Value {
     json!({ "type": "array", "description": "rotação 3 × 3, linha a linha: as linhas são os eixos X, Y e Z da peça no mundo" })
 }
@@ -772,7 +809,7 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 64] = [
+pub const FERRAMENTAS: [Ferramenta; 68] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
@@ -837,4 +874,8 @@ pub const FERRAMENTAS: [Ferramenta; 64] = [
     leitura("ver_publicacoes", "Ver publicações", "O que uma peça .fkp da pasta oferece às outras: valores e geometria publicados.", "publicacoes", e_publicacoes, igual),
     edicao("vincular", "Vincular valor entre peças", "Faz um parâmetro seguir o valor publicado por outra peça .fkp. Com `para`, grava o vínculo nessa peça (pede `sobrescrever`); sem `para`, cria um parâmetro na montagem em edição, para usar em restringir. Publique antes com definir_parametro e salve.", "vincular", e_vincular, igual),
     edicao("atualizar_vinculos", "Atualizar vínculos", "Depois de mudar e salvar a peça de origem, leva os valores publicados às outras peças e à montagem e resolve de novo. Regrava os .fkp que têm vínculo, por isso pede `sobrescrever`.", "atualizar_vinculos", e_atualizar_vinculos, igual),
+    edicao("salvar_recurso", "Salvar recurso de usuário", "Guarda comandos da peça num arquivo .fku para usar em outras peças. `entradas` são os campos que mudam em cada uso (plano, base, eixo, direcao, esboco, caminho, arestas, aresta, faces e posicao de esboço); `publicados` são os parâmetros que quem insere pode mudar. O que os itens usam de fora precisa estar em `itens` ou ser entrada.", "salvar_recurso", e_salvar_recurso, igual),
+    leitura("ver_recursos", "Ver recursos de usuário", "Com `arquivo`, as entradas e os parâmetros que um .fku pede. Sem ele, os recursos já postos na peça e quais estão desatualizados.", "recursos", e_ver_recursos, igual),
+    edicao("inserir_recurso", "Inserir recurso de usuário", "Põe um .fku na peça em edição. Pode ser inserido várias vezes, com entradas e valores diferentes. Veja antes com ver_recursos o que ele pede.", "inserir_recurso", e_inserir_recurso, igual),
+    edicao("atualizar_recurso", "Atualizar recurso de usuário", "Refaz na peça os recursos cuja definição mudou, guardando entradas e valores; ou troca entradas e valores de um deles (`id`).", "atualizar_recurso", e_atualizar_recurso, igual),
 ];

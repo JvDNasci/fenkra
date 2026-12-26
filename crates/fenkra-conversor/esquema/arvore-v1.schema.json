@@ -33,7 +33,24 @@
         "referencias": { "type": "array", "items": { "$ref": "#/$defs/referencia" } },
         "arvore": { "type": "array", "items": { "$ref": "#/$defs/item" } },
         "ativos": { "type": "integer", "minimum": 0 },
-        "chapa": { "$ref": "#/$defs/chapa" }
+        "chapa": { "$ref": "#/$defs/chapa" },
+        "recursos": { "type": "array", "items": { "$ref": "#/$defs/recurso_inserido" } }
+      }
+    },
+    "recurso_inserido": {
+      "type": "object",
+      "required": ["id", "recurso", "definicao"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "recurso": { "type": "string", "minLength": 1 },
+        "definicao": { "type": "string" },
+        "entradas": { "type": "object" },
+        "valores": { "type": "object" },
+        "escritos": { "type": "object" },
+        "itens": { "$ref": "#/$defs/ids" },
+        "referencias": { "$ref": "#/$defs/ids" },
+        "parametros": { "$ref": "#/$defs/ids" }
       }
     },
     "chapa": {

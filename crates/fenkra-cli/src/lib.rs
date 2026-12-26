@@ -89,6 +89,7 @@ pub fn sugestao_do_codigo(codigo: &str) -> &'static str {
         "componente" => "O componente citado não existe. Use o id devolvido por inserir_componente; a lista está em montagem.",
         "face" => "Nenhuma face do componente passa por esse ponto. Use um ponto sobre a face na posição atual do componente (montagem traz a caixa de cada um), ou plano ou eixo da origem da peça.",
         "junta" => "Confira em montagem os ids das juntas, os graus que cada uma tem e os limites; a posição de antes foi mantida.",
+        "recurso" => "Veja com recursos (arquivo) as entradas e os parâmetros que o recurso pede; a peça ficou como estava.",
         "vinculo" => "Publique o valor na peça de origem (definir_parametro com publicado = true), salve em .fkp e veja o que ela oferece com publicacoes.",
         "restricao" => "A restrição não se aplica a esse par de elementos. Ângulo, paralela e perpendicular pedem planos ou eixos; troque o elemento ou o tipo.",
         _ => "Releia a mensagem, confira os argumentos e a árvore da peça e tente de novo; se persistir, recalcule e leia o relatório.",

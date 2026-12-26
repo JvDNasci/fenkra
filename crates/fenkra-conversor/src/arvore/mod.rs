@@ -16,17 +16,20 @@ mod importar;
 mod ler;
 mod montagem;
 mod reancorar;
+mod recurso;
 
 pub use esquema::{numeros_em_texto, validar, ErroEsquema};
 pub use exportar::{exportar_peca, nome_da_secao, Exportado, Fora};
 pub use ler::{ler_peca, ler_peca_com, ler_texto, Remontada};
 pub(crate) use montagem::nome_de_arquivo;
 pub use montagem::{exportar_montagem, gravar_em_pasta, remontar, Conjunto};
+pub use recurso::{DefinicaoRecurso, Entrada, PedidoEntrada, PublicadoRecurso, TipoEntrada, FORMATO_RECURSO, VERSAO_RECURSO};
 pub use reancorar::{atualizar_pontos, reancorar, reancorar_com, Reancoragem};
 
 pub(crate) use importar::importar;
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Valor de `formato` no topo do arquivo.
 pub const NOME_FORMATO: &str = "fenkra-arvore";
@@ -79,6 +82,34 @@ pub struct Peca {
     /// parâmetros de chapa metálica: ausente, a peça não é de chapa (B420)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chapa: Option<Chapa>,
+    /// recursos de usuário postos na peça (B496): o que cada um criou, para atualizar depois
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub recursos: Vec<InstanciaRecurso>,
+}
+
+/// Uma inserção de um recurso de usuário. Os itens que ela criou são itens comuns da árvore; isto só
+/// guarda de onde vieram e com que entradas.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InstanciaRecurso {
+    pub id: String,
+    /// arquivo da definição, relativo à pasta do projeto
+    pub recurso: String,
+    /// impressão da definição usada: diferente da de agora, a inserção está desatualizada
+    pub definicao: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub entradas: BTreeMap<String, serde_json::Value>,
+    /// valores escolhidos; o que falta segue o padrão da definição
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub valores: BTreeMap<String, String>,
+    /// expressão gravada em cada parâmetro publicado: quem a mudou na peça não perde a mudança
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub escritos: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub itens: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub referencias: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub parametros: Vec<String>,
 }
 
 /// Compensação da dobra na planificação.

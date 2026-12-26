@@ -97,6 +97,10 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `colorir` | `cor` (`[r, g, b]`, `"#rrggbb"` ou `null`), `item`, `componente` | a cor aplicada |
 | `publicacoes` | `arquivo` | `publicacoes` (`nome`, `tipo`, `valor`) |
 | `vincular` | `de`, `publicacao`, `para`, `parametro`, `sobrescrever` | `parametro`, `valor` |
+| `salvar_recurso` | `arquivo` (`.fku`), `itens`, `nome`, `descricao`, `entradas` (`nome`, `descricao`, `onde`: `item.campo`), `publicados` (nome, ou `nome`, `descricao`, `minimo`, `maximo`), `sobrescrever` | `arquivo`, `entradas`, `parametros` |
+| `recursos` | `arquivo` | do arquivo: `entradas`, `parametros`; da peça: `recursos` (`id`, `recurso`, `desatualizado`, `itens`) |
+| `inserir_recurso` | `arquivo`, `id`, `entradas`, `valores` | `id`, `itens`, `parametros`, `status`, `volume` |
+| `atualizar_recurso` | `id`, `entradas`, `valores` | `atualizados`, `status`, `volume` |
 | `atualizar_vinculos` | `sobrescrever` | `vinculos_atualizados`, `sem_origem`, `pecas_regravadas`, `parametros_da_montagem` |
 
 ## Topologia

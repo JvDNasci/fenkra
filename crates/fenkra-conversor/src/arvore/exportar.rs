@@ -661,7 +661,7 @@ pub fn exportar_peca(doc: &Document) -> Exportado {
     if doc.sheet.as_ref().is_some_and(|s| !s.ordem_dobras.is_empty()) {
         fora.push(Fora { nome: "Chapa".into(), motivo: "ordem de dobra escolhida à mão não existe na versão 1; vale a ordem do mapa".into() });
     }
-    let peca = Peca { id: doc_id(doc), nome: doc.name.clone(), parametros: doc.params.iter().filter_map(parametro).collect(), corpos, referencias, arvore: arvore.into_iter().map(|(_, it)| it).collect(), ativos, chapa: chapa(doc) };
+    let peca = Peca { id: doc_id(doc), nome: doc.name.clone(), parametros: doc.params.iter().filter_map(parametro).collect(), corpos, referencias, arvore: arvore.into_iter().map(|(_, it)| it).collect(), ativos, chapa: chapa(doc), recursos: vec![] };
     Exportado { peca, fora }
 }
 
