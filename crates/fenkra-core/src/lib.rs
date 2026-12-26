@@ -61,6 +61,7 @@ pub mod sketch_controle;
 pub mod sketch_dominio;
 pub mod sketch_elipse;
 pub mod sketch_formas;
+pub mod sketch_imagem;
 pub mod sketch_origem;
 pub mod sketch_padrao;
 pub mod sketch_sobre;

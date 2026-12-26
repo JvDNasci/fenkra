@@ -313,6 +313,8 @@ pub struct SketchEdit {
     pub(crate) gesto: Option<crate::sketch_gesto::Gesto>,
     /// B437: escolha da origem e dos eixos no 3D
     pub(crate) posicao: crate::sketch_posicao_ui::Escolha,
+    /// imagem de referência: medida em andamento, alça em arraste e textura (ADR 0154)
+    pub(crate) imagem: crate::sketch_imagem_ui::Estado,
     /// B613: valores do próximo padrão e a quantidade aberta sobre o desenho
     pub(crate) padrao: crate::sketch_padrao_ui::Estado,
     /// B617: a restrição nova que não coube, com as que podem sair no lugar dela
@@ -526,6 +528,7 @@ impl SketchEdit {
             demo_janela: None,
             gesto: None,
             posicao: Default::default(),
+            imagem: Default::default(),
             padrao: Default::default(),
             conflito: None,
             ver_conflito: false,
@@ -717,6 +720,9 @@ impl SketchEdit {
         // B552: Esc solta a ferramenta presa
         self.preso.soltar();
         self.fim_pendente = false;
+        if self.imagem.cancela() {
+            return true;
+        }
         // a escolha da origem no 3D sai antes de tudo
         if self.posicao.pedido.take().is_some() {
             self.posicao.primeira = None;
@@ -789,18 +795,18 @@ pub fn frame(app: &App) -> Option<Frame> {
     Some(fenkra_solidos::profile::posiciona(base, &data(app)?.pos))
 }
 
-struct View {
+pub(crate) struct View {
     cam: Camera,
     rect: Rect,
     f: Frame,
 }
 
 impl View {
-    fn to_screen(&self, uv: [f64; 2]) -> Pos2 {
+    pub(crate) fn to_screen(&self, uv: [f64; 2]) -> Pos2 {
         let p = self.f.point(uv[0], uv[1]);
         self.cam.project(self.rect, Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32)).unwrap_or(Pos2::new(-1e4, -1e4))
     }
-    fn to_uv(&self, pos: Pos2) -> Option<[f64; 2]> {
+    pub(crate) fn to_uv(&self, pos: Pos2) -> Option<[f64; 2]> {
         let (o, d) = self.cam.ray(self.rect, pos);
         let n = Vec3::from(self.f.normal.map(|x| x as f32));
         let po = Vec3::from(self.f.origin.map(|x| x as f32));
@@ -2425,6 +2431,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     let settings = app.settings.clone();
     let mut toast: Option<(String, bool)> = None;
 
+    // imagem de referência, atrás da grade e das curvas (ADR 0154)
+    let escolheu = crate::sketch_imagem_ui::overlay(app, ui, &painter, &v, resp) || escolheu;
+
     // ---------- grade e eixos
     if settings.grid {
         let mut step = settings.grid_step.max(0.01) as f64;
@@ -3061,8 +3070,8 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
     match tool {
         Tool::Select => {
-            // arrastar
-            if resp.drag_started_by(egui::PointerButton::Primary) {
+            // arrastar (as alças da imagem de referência têm o seu)
+            if resp.drag_started_by(egui::PointerButton::Primary) && !escolheu {
                 let origin = ui.input(|i| i.pointer.press_origin()).unwrap_or_default();
                 let start = v.to_uv(origin).unwrap_or([0., 0.]);
                 match pick(origin, &sk, &edit.hits) {
@@ -4383,6 +4392,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     project_ui(app, ui);
     crate::sketch_vinculos::painel(app, ui);
     crate::sketch_posicao_ui::painel(app, ui);
+    crate::sketch_imagem_ui::painel(app, ui);
     let Some(edit) = app.sketch.as_mut() else { return };
     ui.separator();
     let sel = edit.sel.clone();

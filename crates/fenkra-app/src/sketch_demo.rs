@@ -8,6 +8,7 @@
 //! `vinculo_pontos`, `vinculo_quebrado`. Origem e eixos (B437): `origem`, `origem_escolha`, `origem_mouse`.
 //! Padrões, elipse, cota de sobra e domínios (B613, B617, B578): `padrao6`, `padrao8`, `padrao_linear`,
 //! `elipse`, `cota_sobra` e `dominios` (sketch fechado, com a subárvore aberta).
+//! Imagem de referência (ADR 0154): `imagem` (alças à mostra) e `imagem_medida` (campo da distância).
 //! `FENKRA_DEMO_SKETCH_CURSOR=x,y` troca o lugar do cursor.
 
 use crate::sketch_ui::{CKind, Ent, SketchEdit, Tool};
@@ -247,6 +248,14 @@ fn onda1(caso: &str, doc: &mut Document) -> Option<Option<Id>> {
             let [a, b] = [[25., -45.], [25., 45.]].map(|q| s.add_point(&mut al, q[0], q[1]));
             s.add_curve(&mut al, Curve::Line { a, b }, false);
         }
+        "imagem" | "imagem_medida" => {
+            s.add_rect(&mut al, [-90., -65.], [90., 65.], false);
+            let c = s.add_point(&mut al, 60., 45.);
+            s.add_curve(&mut al, Curve::Circle { c, r: 9. }, false);
+            let sk = novo(doc, s);
+            crate::sketch_imagem_ui::demo(doc, sk);
+            return Some(Some(sk));
+        }
         "cota_sobra" => {
             let (_, l) = s.add_rect(&mut al, [-40., -20.], [40., 20.], false);
             s.add_constraint(&mut al, Kind::Length(l[0], "80".into()));
@@ -338,6 +347,7 @@ pub fn aplicar(e: &mut SketchEdit, sk: &SketchData) {
             e.set_tool(Tool::Trim);
             e.demo_cursor = Some([50., 0.]);
         }
+        "imagem_medida" => e.imagem.calibra = Some(crate::sketch_imagem_ui::Calibra { pontos: vec![[-60., -45.], [60., -45.]], texto: "240".into() }),
         "estender" => {
             e.set_tool(Tool::Extend);
             e.demo_cursor = Some([17., -10.]);
