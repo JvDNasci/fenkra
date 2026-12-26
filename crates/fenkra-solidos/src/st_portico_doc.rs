@@ -241,6 +241,7 @@ pub fn secoes_aco(doc: &Document, origem: &[(Id, usize)], fy: f64) -> Result<Vec
                 TuboQuadrado => va::tubo_retangular(g(0)?, g(0)?, g(1)?, e, fy),
                 TuboRetangular => va::tubo_retangular(g(0)?, g(1)?, g(2)?, e, fy),
                 PerfilI => va::perfil_i(g(0)?, g(1)?, g(2)?, g(3)?, e, fy),
+                BarraChata => va::barra_chata(g(0)?, g(1)?),
                 k => return Err(format!("seção {} ainda não entra na verificação", crate::structural::kind_label(k))),
             })
         })

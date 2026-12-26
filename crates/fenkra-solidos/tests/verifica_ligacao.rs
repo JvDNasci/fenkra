@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! B631: chumbadores da placa de base com a reação do pórtico, contra a conta à mão.
 
+use fenkra_core::sketch::Curve;
 use fenkra_core::*;
 use fenkra_solidos::ligacoes::criar;
 use fenkra_solidos::st_portico_doc::CasoPortico;
@@ -9,8 +10,22 @@ use fenkra_solidos::st_verifica_solda::Estado;
 
 /// Pilar 150 × 150 × 5 de 2 m com placa de base (4 chumbadores M16) e uma força no topo.
 fn pilar(forca: f64) -> Document {
+    pilar_em(forca, false)
+}
+
+/// `em_sketch`: o caminho do pilar é uma linha de esboço no plano XZ, como na peça desenhada à mão.
+fn pilar_em(forca: f64, em_sketch: bool) -> Document {
     let mut d = Document::new("pilar");
-    let l = CurveRef::Ref(d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([0.; 3]), b: PointRef::Fixed([0., 0., 2000.]), start: "0".into(), end: "0".into() }));
+    let l = if em_sketch {
+        let mut data = SketchData::default();
+        let mut al = || d.alloc();
+        let (p, q) = (data.add_point(&mut al, 0., 0.), data.add_point(&mut al, 0., 2000.));
+        let c = data.add_curve(&mut al, Curve::Line { a: p, b: q }, false);
+        let sketch = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XZ), data }));
+        CurveRef::SketchCurve { sketch, curve: c }
+    } else {
+        CurveRef::Ref(d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([0.; 3]), b: PointRef::Fixed([0., 0., 2000.]), start: "0".into(), end: "0".into() }))
+    };
     let membro = d.add_feature(FeatureKind::StructMember(StructMember {
         paths: vec![l],
         family: "Perfil".into(),
@@ -59,4 +74,17 @@ fn arranque_divide_pelos_quatro_chumbadores() {
     // compressão não traciona chumbador
     let v = verificar_ligacoes(&pilar(-4000.));
     assert_eq!(v[0].por_chumbador.unwrap().0, 0., "{v:?}");
+}
+
+/// As quatro placas da plataforma saíam "não verificada: o sketch 'Esboço 31' está inativo ou com erro":
+/// a ligação era refeita sem calcular os esboços de onde saem os caminhos.
+#[test]
+fn placa_de_base_em_pilar_de_esboco_e_verificada() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let v = verificar_ligacoes(&pilar_em(4000., true));
+    assert_eq!(v.len(), 1, "{v:?}");
+    assert_eq!(v[0].estado, Estado::Verificada, "{v:?}");
+    assert!((v[0].por_chumbador.unwrap().0 - 1000.).abs() < 1., "{v:?}");
 }

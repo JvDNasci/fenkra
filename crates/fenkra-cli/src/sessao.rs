@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 76] = [
+pub const COMANDOS: [&str; 77] = [
     "versao",
     "comandos",
     "formatos",
@@ -68,6 +68,7 @@ pub const COMANDOS: [&str; 76] = [
     "analisar_estrutura",
     "interferencias",
     "verificar_soldas",
+    "verificar_rebites",
     "detalhar",
     "criar_desenho",
     "adicionar_vista",
@@ -310,6 +311,7 @@ impl Sessao {
             "analisar_estrutura" => self.analisar_estrutura(args),
             "interferencias" => self.interferencias(args),
             "verificar_soldas" => self.verificar_soldas(args),
+            "verificar_rebites" => verificar_rebites(args),
             "detalhar" => self.detalhar(args),
             "criar_desenho" => self.criar_desenho(args),
             "adicionar_vista" | "cotar" | "anotar_solda" | "balonar" | "adicionar_tabela" => self.mudar_folha(comando, args),
@@ -704,7 +706,13 @@ impl Sessao {
     fn verificar_soldas(&mut self, args: &Value) -> Result<Value, ErroApi> {
         use fenkra_solidos::st_portico_doc::CasoPortico;
         use fenkra_solidos::st_verifica_solda as vs;
-        campos(args, &["fw", "fy", "apoios", "cargas", "distribuidas", "articuladas", "peso_proprio"])?;
+        const PROPRIOS: [&str; 7] = ["fw", "fy", "apoios", "cargas", "distribuidas", "articuladas", "peso_proprio"];
+        let todos: Vec<&str> = PROPRIOS.into_iter().chain(estrutural::CAMPOS_DA_ANALISE).collect();
+        campos(args, &todos)?;
+        let envoltoria = estrutural::CAMPOS_DA_ANALISE.iter().any(|c| !args[*c].is_null());
+        if envoltoria && ["cargas", "distribuidas", "articuladas", "peso_proprio"].iter().any(|c| !args[*c].is_null()) {
+            return Err(ErroApi::argumento("com os campos da análise (piso, escada, guarda...), as cargas saem deles: tire `cargas`, `distribuidas`, `articuladas` e `peso_proprio`"));
+        }
         let mut doc = self.calcular()?.doc.clone();
         let mut op = vs::Opcoes::default();
         for (nome, v) in [("fw", &mut op.fw), ("fy", &mut op.fy)] {
@@ -731,7 +739,8 @@ impl Sessao {
         if !args["apoios"].is_null() {
             caso.apoios.clear();
         }
-        for a in lista("apoios")? {
+        // na envoltória os apoios seguem o formato de `analisar_estrutura`
+        for a in if envoltoria { vec![] } else { lista("apoios")? } {
             let g = match a["tipo"].as_str().unwrap_or("engaste") {
                 "engaste" => [true; 6],
                 "rotula" => [true, true, true, false, false, false],
@@ -786,11 +795,49 @@ impl Sessao {
         if let Some(p) = args["peso_proprio"].as_bool() {
             caso.peso_proprio = p;
         }
-        caso.gravar(&mut doc);
-        let memoria = self.cache.semear_estrutura(&doc);
-        let v = vs::verificar_documento(&doc, &op);
-        drop(memoria);
-        let ligacoes = fenkra_solidos::st_verifica_ligacao::verificar_ligacoes(&doc);
+        let mut extra = None;
+        let (v, combinacoes, ligacoes) = if envoltoria {
+            let vars = self.variaveis()?;
+            let (casos, fora, quem, avisos) = estrutural::casos_para_solda(&doc, &vars, args)?;
+            extra = Some((casos.iter().map(|c| c.0.clone()).collect::<Vec<_>>(), quem, avisos));
+            let memoria = self.cache.semear_estrutura(&doc);
+            // por cordão e por ligação, a combinação pior
+            let (mut v, mut de): (Vec<vs::SoldaVerificada>, Vec<String>) = (vec![], vec![]);
+            let mut lig: Vec<fenkra_solidos::st_verifica_ligacao::LigacaoVerificada> = vec![];
+            for (nome, p, origem, r) in &casos {
+                let novo = vs::verificar_com_chapas(&doc, p, origem, r, &op, &fora);
+                if v.is_empty() {
+                    de = vec![nome.clone(); novo.len()];
+                    v = novo;
+                } else {
+                    for (i, n) in novo.into_iter().enumerate().take(v.len()) {
+                        if pior(&n.estado, n.aproveitamento, &v[i].estado, v[i].aproveitamento) {
+                            v[i] = n;
+                            de[i] = nome.clone();
+                        }
+                    }
+                }
+                let novo = fenkra_solidos::st_verifica_ligacao::verificar_ligacoes_caso(&doc, p, origem, r);
+                if lig.is_empty() {
+                    lig = novo;
+                } else {
+                    for (i, n) in novo.into_iter().enumerate().take(lig.len()) {
+                        if pior(&n.estado, n.aproveitamento, &lig[i].estado, lig[i].aproveitamento) {
+                            lig[i] = n;
+                        }
+                    }
+                }
+            }
+            drop(memoria);
+            (v, de, lig)
+        } else {
+            caso.gravar(&mut doc);
+            let memoria = self.cache.semear_estrutura(&doc);
+            let v = vs::verificar_documento(&doc, &op);
+            let lig = fenkra_solidos::st_verifica_ligacao::verificar_ligacoes(&doc);
+            drop(memoria);
+            (v, vec![], lig)
+        };
         if v.is_empty() && ligacoes.is_empty() {
             return Err(ErroApi::novo("sem_solda", "a peça não tem cordão de solda: use soldar com um ponto em cada face (selecionar alvo=faces dá os pontos)"));
         }
@@ -798,7 +845,8 @@ impl Sessao {
         let ponto = |p: [f64; 3]| p.map(r6);
         let linhas: Vec<Value> = v
             .iter()
-            .map(|s| {
+            .enumerate()
+            .map(|(i, s)| {
                 let mut l = json!({
                     "nome": s.nome, "pecas": s.pecas, "perna": r6(s.perna), "comprimento_soldado": r6(s.comprimento),
                     "estado": match &s.estado { vs::Estado::Verificada => "verificada", vs::Estado::Reprovada => "reprovada", vs::Estado::NaoVerificada(_) => "nao_verificada" },
@@ -821,17 +869,27 @@ impl Sessao {
                     l["esforcos"] = json!({ "n": r6(s.n), "v": r6(s.v), "t": r6(s.t), "m": r6(s.m), "centro": ponto(s.centro) });
                     l["pior_ponto"] = json!({ "ponto": ponto(s.pior_ponto), "forca_por_mm": r6(s.q), "resistencia_por_mm": r6(s.q_rd) });
                     l["conta"] = json!(s.conta);
+                    if let Some(c) = combinacoes.get(i) {
+                        l["combinacao"] = json!(c);
+                    }
                 }
                 l
             })
             .collect();
-        Ok(json!({
+        let mut saida = json!({
             "verificadas": ok, "reprovadas": ruins, "nao_verificadas": sem, "linhas": linhas,
             "fw": op.fw, "fy": op.fy, "aviso": vs::AVISO,
             "memorial": vs::memorial(&v, &op) + &fenkra_solidos::st_verifica_ligacao::memorial(&ligacoes),
             "ligacoes": ligacoes.iter().map(fenkra_solidos::st_verifica_ligacao::LigacaoVerificada::json).collect::<Vec<_>>(),
             "tempos_s": vs::tempos().into_iter().map(|(e, s)| (e.to_string(), json!(r6(s)))).collect::<serde_json::Map<_, _>>(),
-        }))
+        });
+        if let Some((nomes, quem, avisos)) = extra {
+            saida["combinacoes"] = json!(nomes);
+            saida["carregados"] = quem;
+            saida["avisos"] = json!(avisos);
+            saida["cargas"] = json!("majoradas, das combinações da análise; em `combinacao` de cada cordão, a que manda");
+        }
+        Ok(saida)
     }
 
     // ------------------------------------------------------------------ desenho 2D
@@ -1699,4 +1757,66 @@ fn rotulo_do_tipo(tipo: &str) -> String {
             c.next().map(|p| p.to_uppercase().chain(c).collect()).unwrap_or_default()
         }
     }
+}
+
+/// O resultado novo é pior que o guardado? Reprovada ganha; depois o que ficou sem verificar; depois o
+/// maior aproveitamento.
+fn pior(novo: &fenkra_solidos::st_verifica_solda::Estado, a: Option<f64>, velho: &fenkra_solidos::st_verifica_solda::Estado, b: Option<f64>) -> bool {
+    use fenkra_solidos::st_verifica_solda::Estado;
+    let grau = |e: &Estado| match e {
+        Estado::Verificada => 0,
+        Estado::NaoVerificada(_) => 1,
+        Estado::Reprovada => 2,
+    };
+    (grau(novo), a.unwrap_or(0.)) > (grau(velho), b.unwrap_or(0.))
+}
+
+/// Junta rebitada em cisalhamento com a carga dada pela pessoa (`fenkra_solidos::st_rebites`).
+fn verificar_rebites(args: &Value) -> Result<Value, ErroApi> {
+    use fenkra_solidos::{biblioteca, st_rebites as rb, st_verifica_solda::Estado};
+    campos(args, &["familia", "tamanho", "rebite", "chapa", "espessura", "planos", "quantidade", "borda", "passo", "na_fila", "carga", "tracao"])?;
+    let texto = |k: &str, p: &str| -> Result<String, ErroApi> {
+        match &args[k] {
+            Value::Null if !p.is_empty() => Ok(p.to_string()),
+            v => v.as_str().map(str::to_string).ok_or_else(|| ErroApi::argumento(format!("`{k}` é obrigatório (texto)"))),
+        }
+    };
+    let num = |k: &str, p: Option<f64>| -> Result<f64, ErroApi> {
+        match &args[k] {
+            Value::Null => p.ok_or_else(|| ErroApi::argumento(format!("`{k}` é obrigatório (número)"))),
+            v => v.as_f64().ok_or_else(|| ErroApi::argumento(format!("`{k}` precisa ser um número"))),
+        }
+    };
+    let (familia, tamanho) = (texto("familia", "an470")?, texto("tamanho", "")?);
+    if !["an470", "an426"].contains(&familia.as_str()) {
+        return Err(ErroApi::argumento("`familia` é an470 (cabeça universal) ou an426 (escareada)"));
+    }
+    let t = biblioteca::familia(&familia).and_then(|f| f.tamanhos.iter().find(|t| t.designacao.eq_ignore_ascii_case(&tamanho))).ok_or_else(|| ErroApi::argumento(format!("`{tamanho}` não é um tamanho da família {familia}")))?;
+    let d = t.diametro_nominal().ok_or_else(|| ErroApi::argumento("rebite sem diâmetro"))?;
+    let j = rb::Junta {
+        d,
+        rebite: texto("rebite", "2117")?,
+        chapa: texto("chapa", "")?,
+        t: num("espessura", None)?,
+        planos: num("planos", Some(1.))? as u8,
+        n: num("quantidade", None)? as usize,
+        borda: num("borda", None)?,
+        passo: num("passo", None)?,
+        na_fila: num("na_fila", Some(0.))? as usize,
+        cabeca_escareada: if familia == "an426" { t.valor("dk") } else { None },
+        carga: num("carga", None)?,
+        tracao: num("tracao", Some(0.))?,
+    };
+    let v = rb::verificar(&j);
+    let (estado, motivo) = match &v.estado {
+        Estado::Verificada => ("verificada", None),
+        Estado::Reprovada => ("reprovada", None),
+        Estado::NaoVerificada(m) => ("nao_verificada", Some(m.clone())),
+    };
+    Ok(json!({
+        "estado": estado, "motivo": motivo, "aproveitamento": v.aproveitamento.map(r6), "manda": v.manda, "contas": v.contas,
+        "liga_rebite": j.rebite, "carga_ultima_fator": rb::FATOR_ULTIMO,
+        "fonte": "T.O. 1-1A-9 (valores nominais de chapa); carga repartida por igual, sem excentricidade",
+        "aviso": "pré-dimensionamento: quem aprova é o engenheiro",
+    }))
 }

@@ -32,7 +32,7 @@ pub struct PontaDisponivel {
 
 fn contexto(doc: &Document) -> Result<Ctx<'_>, String> {
     let vars = doc.eval_params().map_err(|e| format!("{e:?}"))?;
-    Ok(Ctx {
+    let mut cx = Ctx {
         doc,
         vars,
         qualidade: Default::default(),
@@ -59,7 +59,20 @@ fn contexto(doc: &Document) -> Result<Ctx<'_>, String> {
         miter_next: false,
         promoted: RefCell::new(None),
         aviso_cantos: RefCell::new(None),
-    })
+    };
+    // o caminho do membro sai do sketch: sem calculá-los, a ligação dizia que o sketch estava inativo.
+    // Só se algum depender de um corpo a peça inteira é calculada.
+    let todos = || doc.active_features().map(|(_, f)| f);
+    let mut falhou = false;
+    for f in todos().filter(|f| matches!(f.kind, FeatureKind::Sketch(_))) {
+        falhou |= cx.run(f).is_err();
+    }
+    if falhou {
+        for f in todos() {
+            let _ = cx.run(f);
+        }
+    }
+    Ok(cx)
 }
 
 fn ativas(doc: &Document) -> impl Iterator<Item = (Id, &Ligacao)> {

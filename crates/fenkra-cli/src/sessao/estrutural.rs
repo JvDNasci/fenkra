@@ -183,7 +183,10 @@ fn membros_por_nome(doc: &Document, lista: &[String]) -> Result<Vec<Id>, ErroApi
     let mut out = vec![];
     for n in lista {
         let antes = out.len();
-        out.extend(doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::StructMember(_)) && f.name.starts_with(n.as_str())).map(|f| f.id));
+        let membros = || doc.features.iter().filter(|f| matches!(f.kind, FeatureKind::StructMember(_)));
+        // o nome inteiro manda; sem nenhum, vale o começo do nome
+        let exato = membros().any(|f| f.name == *n);
+        out.extend(membros().filter(|f| if exato { f.name == *n } else { f.name.starts_with(n.as_str()) }).map(|f| f.id));
         if out.len() == antes {
             return Err(ErroApi::argumento(format!("nenhum membro se chama '{n}'")));
         }
@@ -192,7 +195,7 @@ fn membros_por_nome(doc: &Document, lista: &[String]) -> Result<Vec<Id>, ErroApi
 }
 
 impl Sessao {
-    fn variaveis(&mut self) -> Result<HashMap<String, f64>, ErroApi> {
+    pub(super) fn variaveis(&mut self) -> Result<HashMap<String, f64>, ErroApi> {
         let c = self.calcular()?;
         c.doc.eval_params().map_err(|e| ErroApi::novo("parametro", e.to_string()))
     }
@@ -612,70 +615,7 @@ impl Sessao {
     pub(super) fn analisar_estrutura(&mut self, args: &Value) -> Result<Value, ErroApi> {
         let doc = self.calcular()?.doc.clone();
         let vars = self.variaveis()?;
-        let n = |k: &str, p: f64| numero(&args[k], &vars, k, p);
-        let lista = |k: &str| -> Result<Vec<Id>, ErroApi> { if args[k].is_null() { Ok(vec![]) } else { membros_por_nome(&doc, &nomes(&args[k])) } };
-        // carga que a norma não dá: quem não quer aplicar diz 0
-        let carga = |k: &str| -> Result<Option<f64>, ErroApi> {
-            if args[k].is_null() {
-                return Ok(None);
-            }
-            let v = n(k, 0.)?;
-            if v >= 0. {
-                Ok(Some(v))
-            } else {
-                Err(ErroApi::argumento(format!("`{k}` não pode ser negativo")))
-            }
-        };
-        let (trav, degraus) = (lista("travessao_superior")?, lista("degraus")?);
-        let (gh, gv, gph, gpv) = (carga("guarda_horizontal")?, carga("guarda_vertical")?, carga("guarda_pontual_horizontal")?, carga("guarda_pontual_vertical")?);
-        let (dq, dp) = (carga("degrau_carga")?, carga("degrau_pontual")?);
-        let sem_norma = "a NR-12 (Anexo III, itens 5 a e 7 a) exige que resista aos esforços, mas não dá o valor";
-        if !args["guarda"].is_null() && trav.is_empty() {
-            return Err(ErroApi::argumento("com `guarda`, diga em `travessao_superior` os membros que recebem a carga"));
-        }
-        if !trav.is_empty() && ((gh.is_none() && gph.is_none()) || (gv.is_none() && gpv.is_none())) {
-            return Err(ErroApi::argumento(format!("{sem_norma}: informe a horizontal (`guarda_horizontal` em kN/m ou `guarda_pontual_horizontal` em N) e a vertical (`guarda_vertical` ou `guarda_pontual_vertical`); 0 = não aplicar. Referência: a NR-18, item 18.9.4.2 a, pede 90 kgf/m (0,88 kN/m) na horizontal para periferia de obra, que não é máquina: quem decide o valor é o engenheiro")));
-        }
-        if trav.is_empty() && [gh, gv, gph, gpv].iter().any(Option::is_some) {
-            return Err(ErroApi::argumento("diga em `travessao_superior` os membros que recebem a carga do guarda-corpo"));
-        }
-        if !degraus.is_empty() && dq.is_none() && dp.is_none() {
-            return Err(ErroApi::argumento(format!("{sem_norma}: informe `degrau_carga` (kN/m em cada degrau) ou `degrau_pontual` (N no meio de um degrau por vez); 0 = não aplicar")));
-        }
-        if degraus.is_empty() && (dq.is_some() || dp.is_some()) {
-            return Err(ErroApi::argumento("diga em `degraus` os membros que são degraus"));
-        }
-        let plataforma = carga("plataforma_horizontal")?.unwrap_or(0.);
-        let caso = Caso {
-            escada: lista("escada")?,
-            guarda: lista("guarda")?,
-            trav,
-            degraus,
-            gh: gh.unwrap_or(0.),
-            gv: gv.unwrap_or(0.),
-            gph: gph.unwrap_or(0.),
-            gpv: gpv.unwrap_or(0.),
-            dq: dq.unwrap_or(0.),
-            dp: dp.unwrap_or(0.),
-            plataforma,
-            deixar_soltas: args["deixar_soltas"].as_bool().unwrap_or(false),
-            fy: n("fy", 250.)?,
-            k: n("k", 1.)?,
-            gg: n("gama_g", 1.25)?,
-            gq: n("gama_q", 1.5)?,
-            limite: n("flecha_limite", 350.)?,
-            carga: n("carga_piso", vars.get("carga_piso").copied().unwrap_or(0.))?,
-            permanente: n("permanente", 0.)?,
-            piso: if args["piso"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["piso"]))? },
-            fora: if args["fora"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["fora"]))? },
-            apoios: match args["apoios"].as_array() {
-                Some(l) => l.iter().map(|a| apoio(a, &vars)).collect::<Result<_, _>>()?,
-                None => vec![],
-            },
-        };
-        if (caso.carga > 0. || caso.plataforma > 0.) && caso.piso.is_empty() {
-            return Err(ErroApi::argumento("informe em `piso` os membros que recebem a carga do piso"));
-        }
+        let caso = ler_caso(&doc, &vars, args)?;
         let montagem = caso.montar(&doc).map_err(|m| ErroApi::novo("analise", m))?;
         let res = caso.calcular(&montagem, &doc).map_err(|m| ErroApi::novo("analise", m))?;
         // perfil que resolve, por comando reprovado: o mais leve do catálogo que passa
@@ -747,6 +687,8 @@ impl Sessao {
             "perfil_que_resolve": sugestoes,
             "apoios_adotados": { "como": montagem.como_apoiou, "nos": montagem.adotados.iter().map(|(no, motivo)| json!({ "no": r6v(montagem.p.nos[*no].p), "motivo": motivo })).collect::<Vec<_>>() },
             "aviso": "pré-dimensionamento: quem aprova é o engenheiro",
+            "carregados": carregados(&doc, &caso).0,
+            "avisos": carregados(&doc, &caso).1,
             "limites": [
                 "análise linear de barras: sem segunda ordem, sem flambagem global do pórtico, sem vibração",
                 "emenda só pela alma entra articulada; com chapas de mesa, como contínua (a rigidez da ligação não é calculada)",
@@ -773,6 +715,114 @@ impl Sessao {
         }
         Ok(saida)
     }
+}
+
+/// Os campos do pedido de análise: os de `analisar_estrutura`, que `verificar_soldas` também aceita.
+fn ler_caso(doc: &Document, vars: &HashMap<String, f64>, args: &Value) -> Result<Caso, ErroApi> {
+    let n = |k: &str, p: f64| numero(&args[k], vars, k, p);
+    let lista = |k: &str| -> Result<Vec<Id>, ErroApi> { if args[k].is_null() { Ok(vec![]) } else { membros_por_nome(&doc, &nomes(&args[k])) } };
+    // carga que a norma não dá: quem não quer aplicar diz 0
+    let carga = |k: &str| -> Result<Option<f64>, ErroApi> {
+        if args[k].is_null() {
+            return Ok(None);
+        }
+        let v = n(k, 0.)?;
+        if v >= 0. {
+            Ok(Some(v))
+        } else {
+            Err(ErroApi::argumento(format!("`{k}` não pode ser negativo")))
+        }
+    };
+    let (trav, degraus) = (lista("travessao_superior")?, lista("degraus")?);
+    let (gh, gv, gph, gpv) = (carga("guarda_horizontal")?, carga("guarda_vertical")?, carga("guarda_pontual_horizontal")?, carga("guarda_pontual_vertical")?);
+    let (dq, dp) = (carga("degrau_carga")?, carga("degrau_pontual")?);
+    let sem_norma = "a NR-12 (Anexo III, itens 5 a e 7 a) exige que resista aos esforços, mas não dá o valor";
+    if !args["guarda"].is_null() && trav.is_empty() {
+        return Err(ErroApi::argumento("com `guarda`, diga em `travessao_superior` os membros que recebem a carga"));
+    }
+    if !trav.is_empty() && ((gh.is_none() && gph.is_none()) || (gv.is_none() && gpv.is_none())) {
+        return Err(ErroApi::argumento(format!("{sem_norma}: informe a horizontal (`guarda_horizontal` em kN/m ou `guarda_pontual_horizontal` em N) e a vertical (`guarda_vertical` ou `guarda_pontual_vertical`); 0 = não aplicar. Referência: a NR-18, item 18.9.4.2 a, pede 90 kgf/m (0,88 kN/m) na horizontal para periferia de obra, que não é máquina: quem decide o valor é o engenheiro")));
+    }
+    if trav.is_empty() && [gh, gv, gph, gpv].iter().any(Option::is_some) {
+        return Err(ErroApi::argumento("diga em `travessao_superior` os membros que recebem a carga do guarda-corpo"));
+    }
+    if !degraus.is_empty() && dq.is_none() && dp.is_none() {
+        return Err(ErroApi::argumento(format!("{sem_norma}: informe `degrau_carga` (kN/m em cada degrau) ou `degrau_pontual` (N no meio de um degrau por vez); 0 = não aplicar")));
+    }
+    if degraus.is_empty() && (dq.is_some() || dp.is_some()) {
+        return Err(ErroApi::argumento("diga em `degraus` os membros que são degraus"));
+    }
+    let plataforma = carga("plataforma_horizontal")?.unwrap_or(0.);
+    let caso = Caso {
+        escada: lista("escada")?,
+        guarda: lista("guarda")?,
+        trav,
+        degraus,
+        gh: gh.unwrap_or(0.),
+        gv: gv.unwrap_or(0.),
+        gph: gph.unwrap_or(0.),
+        gpv: gpv.unwrap_or(0.),
+        dq: dq.unwrap_or(0.),
+        dp: dp.unwrap_or(0.),
+        plataforma,
+        deixar_soltas: args["deixar_soltas"].as_bool().unwrap_or(false),
+        fy: n("fy", 250.)?,
+        k: n("k", 1.)?,
+        gg: n("gama_g", 1.25)?,
+        gq: n("gama_q", 1.5)?,
+        limite: n("flecha_limite", 350.)?,
+        carga: n("carga_piso", vars.get("carga_piso").copied().unwrap_or(0.))?,
+        permanente: n("permanente", 0.)?,
+        piso: if args["piso"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["piso"]))? },
+        fora: if args["fora"].is_null() { vec![] } else { membros_por_nome(&doc, &nomes(&args["fora"]))? },
+        apoios: match args["apoios"].as_array() {
+            Some(l) => l.iter().map(|a| apoio(a, vars)).collect::<Result<_, _>>()?,
+            None => vec![],
+        },
+    };
+    if (caso.carga > 0. || caso.plataforma > 0.) && caso.piso.is_empty() {
+        return Err(ErroApi::argumento("informe em `piso` os membros que recebem a carga do piso"));
+    }
+    Ok(caso)
+}
+
+/// Um caso de carga resolvido, já majorado: nome, pórtico, (comando, linha) das barras e resultado.
+pub(super) type CasoResolvido = (String, Portico, Vec<(Id, usize)>, Resultado);
+
+/// Campos da análise que fazem `verificar_soldas` usar a envoltória dela.
+pub(super) const CAMPOS_DA_ANALISE: [&str; 21] = ["piso", "carga_piso", "permanente", "fora", "escada", "guarda", "travessao_superior", "degraus", "guarda_horizontal", "guarda_vertical", "guarda_pontual_horizontal", "guarda_pontual_vertical", "degrau_carga", "degrau_pontual", "plataforma_horizontal", "deixar_soltas", "gama_g", "gama_q", "k", "flecha_limite", "perfil_fora"];
+
+/// Os membros que cada carga recebeu, por nome, e o aviso de quem não parece travessão.
+fn carregados(doc: &Document, caso: &Caso) -> (Value, Vec<String>) {
+    let nomes = |v: &[Id]| v.iter().map(|id| doc.name_of(*id)).collect::<Vec<_>>();
+    let estranhos: Vec<String> = nomes(&caso.trav).into_iter().filter(|n| {
+        let n = n.to_lowercase();
+        !n.contains("travess") && !n.contains("corrim")
+    }).collect();
+    let mut avisos = vec![];
+    if !estranhos.is_empty() {
+        avisos.push(format!("`travessao_superior` deu a carga do guarda-corpo também a quem não parece travessão: {}. O nome casa pelo começo: escreva o nome inteiro do travessão", estranhos.join(", ")));
+    }
+    (json!({ "piso": nomes(&caso.piso), "travessao_superior": nomes(&caso.trav), "degraus": nomes(&caso.degraus) }), avisos)
+}
+
+/// As combinações de `analisar_estrutura`, resolvidas (majoradas), os comandos deixados fora e o resumo
+/// de quem recebeu carga.
+pub(super) fn casos_para_solda(doc: &Document, vars: &HashMap<String, f64>, args: &Value) -> Result<(Vec<CasoResolvido>, Vec<Id>, Value, Vec<String>), ErroApi> {
+    let caso = ler_caso(doc, vars, args)?;
+    let mont = caso.montar(doc).map_err(|m| ErroApi::novo("analise", m))?;
+    let nome = |b: usize| mont.origem.get(b).map(|o| nome_da_linha(doc, *o)).unwrap_or_else(|| "ligação por encosto".into());
+    let sistema = Sistema::montar(&mont.p).map_err(|f| ErroApi::novo("analise", f.texto(&mont.p, nome)))?;
+    let mut casos = vec![];
+    for (n, elu, _) in caso.combinacoes(doc, &mont) {
+        let r = sistema.resolver(&elu.nos, &elu.q).map_err(|m| ErroApi::novo("analise", m))?;
+        let mut p = mont.p.clone();
+        p.barras.iter_mut().zip(&elu.q).for_each(|(b, q)| b.q = *q);
+        p.nos.iter_mut().zip(&elu.nos).for_each(|(no, f)| no.carga = *f);
+        casos.push((n, p, mont.origem.clone(), r));
+    }
+    let (quem, avisos) = carregados(doc, &caso);
+    Ok((casos, caso.fora.clone(), quem, avisos))
 }
 
 /// Leva o sólido do referencial local do membro (X, Y, Z = X, Y, eixo) para o mundo.

@@ -7,8 +7,9 @@
 //! chumbador para o engenheiro. Pré-dimensionamento. Unidades: N, mm.
 
 use crate::geo3d::{self, V3};
+use crate::st_portico::{Portico, Resultado};
 use crate::st_verifica_solda::{analisar_caso, esforco_na_ponta, Estado, AVISO};
-use fenkra_core::{Document, FeatureKind, Fixacao, Id, Ligacao, TipoLigacao};
+use fenkra_core::{Document, FeatureKind, Fixacao, Id, Ligacao, SectionKind, TipoLigacao};
 use serde_json::{json, Value};
 
 /// O que nunca é conferido aqui.
@@ -54,6 +55,16 @@ pub fn decompor(f: V3, m: V3, fora: V3) -> (f64, f64, f64) {
 
 /// Confere as placas de base e as ligações parafusadas da peça. Vazio quando não há nenhuma.
 pub fn verificar_ligacoes(doc: &Document) -> Vec<LigacaoVerificada> {
+    verificar_com(doc, analisar_caso(doc).as_ref())
+}
+
+/// Como `verificar_ligacoes`, com o pórtico já analisado por quem chama.
+pub fn verificar_ligacoes_caso(doc: &Document, p: &Portico, origem: &[(Id, usize)], r: &Resultado) -> Vec<LigacaoVerificada> {
+    let caso = (p.clone(), origem.to_vec(), r.clone());
+    verificar_com(doc, Ok(&caso))
+}
+
+fn verificar_com(doc: &Document, analise: Result<&(Portico, Vec<(Id, usize)>, Resultado), &String>) -> Vec<LigacaoVerificada> {
     let lista: Vec<(Id, &Ligacao)> = doc
         .active_features()
         .filter_map(|(_, f)| match &f.kind {
@@ -64,14 +75,13 @@ pub fn verificar_ligacoes(doc: &Document) -> Vec<LigacaoVerificada> {
     if lista.is_empty() {
         return vec![];
     }
-    let analise = analisar_caso(doc);
     lista
         .into_iter()
         .map(|(id, l)| {
             let mut s = LigacaoVerificada { feature: id, nome: doc.name_of(id), estado: Estado::Verificada, aproveitamento: None, n: 0., v: 0., m: 0., por_chumbador: None, contas: vec![], avisos: vec![] };
             let base = l.tipo == TipoLigacao::PlacaDeBase;
             let feito = (|| -> Result<(), String> {
-                let (p, origem, r) = analise.as_ref().map_err(|e| e.clone())?;
+                let (p, origem, r) = analise.map_err(|e| e.clone())?;
                 let ks: Vec<usize> = (0..origem.len()).filter(|k| origem[*k] == (l.a.membro, l.a.trecho as usize)).collect();
                 let (Some(primeiro), Some(ultimo)) = (ks.first(), ks.last()) else { return Err("a barra da ligação não entra no pórtico ou não tem caminho até um apoio".into()) };
                 let no = if l.a.fim { p.barras[*ultimo].j } else { p.barras[*primeiro].i };
@@ -80,10 +90,26 @@ pub fn verificar_ligacoes(doc: &Document) -> Vec<LigacaoVerificada> {
                     return Err("não há apoio do pórtico nesta base".into());
                 }
                 let (f, m) = esforco_na_ponta(p, r, &ks, l.a.fim, p.nos[no].p);
-                let eixo = r.barras[if l.a.fim { *ultimo } else { *primeiro }].eixos[0];
+                let eixos = r.barras[if l.a.fim { *ultimo } else { *primeiro }].eixos;
+                let eixo = eixos[0];
                 (s.n, s.v, s.m) = decompor(f, m, geo3d::mul(eixo, if l.a.fim { 1. } else { -1. }));
                 if geo3d::norm(f) < 1e-6 && geo3d::norm(m) < 1e-6 {
                     return Err("o pórtico não dá esforço nesta ponta: confira as cargas".into());
+                }
+                // a conta do plano é num plano só: momento no eixo de maior inércia da barra
+                let (torcao, fraco, forte) = (geo3d::dot(m, eixos[0]).abs(), geo3d::dot(m, eixos[1]).abs(), geo3d::dot(m, eixos[2]).abs());
+                let relevante = |x: f64| x > 1e4 && x > 0.05 * geo3d::norm(m);
+                let mut fora_do_plano = None;
+                if relevante(torcao) {
+                    fora_do_plano = Some(format!("torção de {torcao:.0} N·mm na ponta: não é calculada nos parafusos"));
+                } else if relevante(fraco) {
+                    if base && quadrada(doc, l) {
+                        // seção e placa quadradas: somar os dois momentos num plano só erra para o lado seguro
+                        s.m = fraco + forte;
+                        s.avisos.push("momento nos dois planos somado num só (seção e placa quadradas): a favor da segurança".into());
+                    } else {
+                        fora_do_plano = Some(format!("momento de {fraco:.0} N·mm no plano de menor inércia: a ligação é calculada num plano só"));
+                    }
                 }
                 let mut l = l.clone();
                 // na placa de base o plano toma a compressão como positiva; nas outras, a tração
@@ -94,8 +120,16 @@ pub fn verificar_ligacoes(doc: &Document) -> Vec<LigacaoVerificada> {
                 s.aproveitamento = plano.utilizacao;
                 s.por_chumbador = plano.por_chumbador;
                 s.contas = plano.contas;
-                s.avisos = plano.avisos;
-                Ok(())
+                s.avisos.extend(plano.avisos);
+                match plano.nao_coberto.or(fora_do_plano) {
+                    // já reprovada pela parte calculada continua reprovada
+                    Some(t) if s.aproveitamento.is_none_or(|u| u <= 1.) => Err(t),
+                    Some(t) => {
+                        s.avisos.push(t);
+                        Ok(())
+                    }
+                    None => Ok(()),
+                }
             })();
             if l.tipo == TipoLigacao::Cantoneira && (s.n.abs() > 1. || s.m.abs() > 1.) {
                 s.avisos.push("a conta da cantoneira usa só o cortante: a normal e o momento da ponta não foram verificados".into());
@@ -114,6 +148,12 @@ pub fn verificar_ligacoes(doc: &Document) -> Vec<LigacaoVerificada> {
             s
         })
         .collect()
+}
+
+/// Placa de base de um tubo quadrado ou redondo com largura e altura iguais.
+fn quadrada(doc: &Document, l: &Ligacao) -> bool {
+    let secao = matches!(doc.feature(l.a.membro).map(|f| &f.kind), Some(FeatureKind::StructMember(m)) if matches!(m.kind, SectionKind::TuboQuadrado | SectionKind::TuboRedondo | SectionKind::BarraQuadrada | SectionKind::BarraRedonda));
+    secao && l.largura.trim() == l.altura.trim() && l.linhas.trim() == l.colunas.trim()
 }
 
 /// Trecho do memorial das ligações; vazio quando não há nenhuma.
