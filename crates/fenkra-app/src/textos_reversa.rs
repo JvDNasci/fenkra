@@ -88,6 +88,17 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Cria o plano, o eixo ou o centro, para apoiar esboços e furos.", "Creates the plane, axis or center, to support sketches and holes."),
     ("Criado", "Created"),
     ("Escolha uma região com forma ajustada.", "Pick a region with a fitted shape."),
+    // ---- superfície livre
+    ("Superfície livre (NURBS)", "Free surface (NURBS)"),
+    ("Para região orgânica, sem forma simples. Sai aberta e um pouco maior que a região: apare depois.", "For an organic region with no simple shape. It comes out open and slightly larger than the region: trim it later."),
+    ("Tolerância da superfície", "Surface tolerance"),
+    ("Se nem a superfície mais detalhada couber neste desvio, ela é recusada.", "If even the most detailed surface exceeds this deviation, it is refused."),
+    ("Ajustar superfície", "Fit surface"),
+    ("Procura a superfície com menos pontos de controle que cabe na tolerância e mede o desvio.", "Finds the surface with the fewest control points within tolerance and measures the deviation."),
+    ("pontos de controle", "control points"),
+    ("Criar superfície livre", "Create free surface"),
+    ("Põe a superfície na árvore. Ela não muda mais com a malha.", "Puts the surface in the tree. It no longer changes with the mesh."),
+    ("Ajuste a superfície primeiro.", "Fit the surface first."),
     // ---- seção
     ("Seção para o esboço", "Section to sketch"),
     ("Distância do corte até o plano escolhido. O corte aparece no 3D.", "Distance from the cut to the chosen plane. The cut is shown in 3D."),

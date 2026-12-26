@@ -1,6 +1,6 @@
 # ADR 0136: engenharia reversa por regiões da malha
 
-Data: 2026-12-25. Estado: proposta (B158, primeira fatia).
+Data: 2026-12-25. Estado: proposta (B158 e B175, primeira fatia).
 
 ## Contexto
 
@@ -21,10 +21,14 @@ caminho da peça medida: nuvem ou malha com ruído, fora de posição, que preci
    mostrado conta também os descartados. No automático vence a forma mais simples que erra quase o mesmo.
 6. **O resultado é geometria comum**: plano, cilindro, cone, esfera, eixo, centro ou esboço, com números
    editáveis. Não fica preso à malha; ajustar de novo cria outro elemento.
+7. **Região orgânica vira B-spline bicúbica** lida como altura sobre um plano. A grade de polos cresce até o
+   desvio caber na tolerância; se nem a maior couber, a superfície é recusada com o menor desvio obtido.
 
 ## Consequências e limites
 
 - A nuvem não vira malha triangulada. Seção e corte pedem uma malha.
 - A posição é medida em milímetros; o arquivo não diz a unidade.
 - Toro não é ajustado. Arco com menos de 40° avisa que o raio é pouco confiável.
+- A superfície livre sai aberta, um pouco maior que a região, sem aparo e sem continuidade com a vizinha. Região
+  que dá a volta em si mesma é recusada: tem de ser dividida.
 - As contas rodam na própria janela: malha acima de 400 mil itens pede redução antes.

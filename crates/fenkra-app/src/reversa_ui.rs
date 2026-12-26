@@ -23,6 +23,7 @@ use fenkra_malha::{alinhar, nuvem, secao, Bvh, Malha};
 use fenkra_solidos::corpo_malha::{corpos_de_malha, embutir, malha_dos_solidos, CorpoDeMalha};
 use fenkra_solidos::reversa::{self, Ajuste, OpcoesRegioes, Regioes, Saida, Tipo, SEM_REGIAO};
 use fenkra_solidos::reversa_esboco::secao_para_esboco;
+use fenkra_solidos::reversa_nurbs::{self, Nurbs};
 use std::cell::RefCell;
 
 /// Acima disto a separação em regiões travaria a janela por muito tempo.
@@ -78,6 +79,8 @@ struct Estado {
     tol_secao: f64,
     /// corte mostrado no 3D e o plano que o gerou
     corte: Option<(String, Vec<Linha>)>,
+    tol_nurbs: f64,
+    nurbs: Option<(usize, Nurbs)>,
     mapa: Mapa,
     distancias: Vec<f32>,
     aviso: Option<(String, bool)>,
@@ -110,6 +113,8 @@ impl Default for Estado {
             desloca: 0.,
             tol_secao: 0.05,
             corte: None,
+            tol_nurbs: 0.05,
+            nurbs: None,
             mapa: Mapa::Regioes,
             distancias: vec![],
             aviso: None,
@@ -157,6 +162,7 @@ impl Estado {
         self.ajustes = vec![];
         self.sel = None;
         self.corte = None;
+        self.nurbs = None;
         self.distancias = vec![];
         self.mapa = Mapa::Regioes;
     }
@@ -196,6 +202,7 @@ impl Estado {
     fn escolher(&mut self, i: usize) {
         if self.sel != Some(i) {
             self.sel = Some(i);
+            self.nurbs = None;
         }
         self.tipo = None;
         self.medir();
@@ -296,6 +303,8 @@ enum Pedido {
     Encaixar,
     Criar(Saida),
     Secao,
+    Nurbs,
+    CriarNurbs,
     MapaSolidos,
 }
 
@@ -497,6 +506,26 @@ fn painel_ajuste(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>
             });
         }
     }
+    painel_nurbs(ui, st, i, pedido);
+}
+
+/// Região sem forma simples: superfície livre com desvio medido.
+fn painel_nurbs(ui: &mut egui::Ui, st: &mut Estado, i: usize, pedido: &mut Option<Pedido>) {
+    ui.separator();
+    ui.label(RichText::new(tr("Superfície livre (NURBS)")).strong());
+    fraco(ui, tr("Para região orgânica, sem forma simples. Sai aberta e um pouco maior que a região: apare depois."));
+    if ui.add(dv(&mut st.tol_nurbs).speed(0.005).range(0.0001..=100.).suffix(" mm").max_decimals(4).rotulo(tr("Tolerância da superfície")).dica(tr("Se nem a superfície mais detalhada couber neste desvio, ela é recusada."))).changed() {
+        st.nurbs = None;
+    }
+    if botao(ui, true, "Ajustar superfície", "Procura a superfície com menos pontos de controle que cabe na tolerância e mede o desvio.") {
+        *pedido = Some(Pedido::Nurbs);
+    }
+    if let Some((_, n)) = st.nurbs.as_ref().filter(|n| n.0 == i) {
+        ui.label(format!("{} × {} {} · {}: {:.4} mm · RMS {:.4} mm", n.face.n[0], n.face.n[1], tr("pontos de controle"), tr("Desvio máximo"), n.maximo, n.rms));
+        if botao(ui, true, "Criar superfície livre", "Põe a superfície na árvore. Ela não muda mais com a malha.") {
+            *pedido = Some(Pedido::CriarNurbs);
+        }
+    }
 }
 
 fn painel_secao(ui: &mut egui::Ui, app: &App, st: &mut Estado, pedido: &mut Option<Pedido>) {
@@ -645,6 +674,26 @@ fn atender(app: &mut App, st: &mut Estado, p: Pedido) {
                 })
             }
             _ => Err(tr("O plano da seção não existe mais: escolha outro.").to_string()),
+        },
+        Pedido::Nurbs => {
+            st.nurbs = None;
+            let i = st.sel.unwrap_or(0);
+            let a = st.regioes.as_ref().zip(st.malha()).and_then(|(r, m)| reversa::amostra(m, r, i));
+            match a.ok_or_else(|| tr("Separe em regiões e escolha uma.").to_string()).and_then(|a| reversa_nurbs::ajustar(&a, st.tol_nurbs)) {
+                Ok(n) => {
+                    st.nurbs = Some((i, n));
+                    st.aviso = None;
+                }
+                Err(e) => st.avisar(Err(e)),
+            }
+            return;
+        }
+        Pedido::CriarNurbs => match &st.nurbs {
+            Some((i, n)) => {
+                let nome = format!("NURBS · {} {}", tr("região"), i + 1);
+                reversa_nurbs::criar(&mut app.open.doc, n, &nome).map(|_| format!("{}: {nome} · {} {:.4} mm", tr("Criado"), tr("desvio"), n.maximo))
+            }
+            None => Err(tr("Ajuste a superfície primeiro.").to_string()),
         },
         Pedido::MapaSolidos => {
             let r = match st.malha() {
@@ -902,6 +951,9 @@ fn demo(app: &mut App, st: &mut Estado) {
         st.mapa = Mapa::Ajuste;
         st.medir();
     }
+    if q == "livre" {
+        atender(app, st, Pedido::Nurbs);
+    }
     app.scene_dirty = true;
 }
 
@@ -909,6 +961,9 @@ fn demo(app: &mut App, st: &mut Estado) {
 pub fn peca_demo(modo: &str) -> Document {
     let mut d = Document::new("Peça medida");
     let mut m = reversa::malha_de_exemplo(0.01);
+    if modo == "livre" {
+        m = reversa_nurbs::lombada_de_exemplo(0.01);
+    }
     if modo == "nuvem" {
         m.tris.clear();
         m.pos.extend([[60., 50., 40.], [-55., 0., 60.], [0., -60., 30.]]);

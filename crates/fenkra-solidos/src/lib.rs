@@ -36,6 +36,7 @@ pub mod malha_primitivas;
 mod malha_primitivas_tests;
 pub mod reversa;
 pub mod reversa_esboco;
+pub mod reversa_nurbs;
 #[cfg(test)]
 mod reversa_tests;
 pub mod mesh_io;

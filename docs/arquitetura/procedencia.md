@@ -394,4 +394,5 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Engenharia reversa (B158, 25/12)
 - Nenhuma página externa aberta e nenhum código de terceiros. São métodos de conhecimento geral, escritos aqui: rotação por quatérnio,
   encaixe iterativo ponto a plano, normal pelo plano dos vizinhos, crescimento de região e mínimos quadrados amortecidos.
+- Superfície livre (B175): B-spline por mínimos quadrados e Cholesky, também de conhecimento geral.
 - As peças de prova são geradas em código, com ruído de semente fixa. Nenhuma medida de norma.

@@ -1,10 +1,11 @@
 # Engenharia reversa
 comando: reversa
-irmaos: importar_arquivo malha_reparar malha_decimar
+irmaos: importar_arquivo, malha_reparar, malha_decimar
 decisoes: 0136
 
 ## Para que serve
 Tirar planos, cilindros, cones, esferas e seções de uma peça medida.
+Transformar região orgânica em superfície NURBS com desvio medido.
 
 ## Como pensar
 A medida tem ruído. Cada região é um grupo de triângulos ou pontos da mesma superfície, e a forma ajustada erra um pouco: o desvio máximo diz quanto. O que sai é geometria comum, que não segue mais a malha.

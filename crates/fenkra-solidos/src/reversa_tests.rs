@@ -6,6 +6,7 @@ use crate::geo3d::*;
 use crate::malha_primitivas::{Amostra, Primitiva};
 use crate::reversa::*;
 use crate::reversa_esboco::secao_para_esboco;
+use crate::reversa_nurbs;
 use crate::{origin_frame, recompute, Status};
 use fenkra_core::malha::{MeshCloud, MeshOp, MeshOpKind};
 use fenkra_core::sketch::Curve;
@@ -289,3 +290,67 @@ fn distancias_medem_o_deslocamento() {
     assert!(distancias(&m, &Malha::default()).is_err());
 }
 
+#[test]
+fn lombada_vira_nurbs_dentro_da_tolerancia_e_e_recusada_abaixo_do_ruido() {
+    let m = reversa_nurbs::lombada_de_exemplo(0.02);
+    let r = segmentar(&m, &OpcoesRegioes::default()).unwrap();
+    assert_eq!(r.itens.len(), 1);
+    let a = amostra(&m, &r, 0).unwrap();
+    let n = reversa_nurbs::ajustar(&a, 0.05).unwrap();
+    assert!(n.maximo <= 0.05 && n.rms < 0.02, "{} {}", n.maximo, n.rms);
+    // a superfície passa pela forma sem ruído: topo em (40, 0, 6)
+    let mut perto = f64::MAX;
+    for i in 0..=200 {
+        for j in 0..=200 {
+            perto = perto.min(dist(n.face.ponto(f64::from(i) / 200., f64::from(j) / 200.), [40., 0., 6.]));
+        }
+    }
+    // a grade de medida tem passo de 0,4 mm: o ponto mais perto fica a menos de 0,3
+    assert!(perto < 0.3, "{perto}");
+    // nenhuma superfície lisa chega a 0,002 mm de pontos com 0,02 de ruído
+    let e = reversa_nurbs::ajustar(&a, 0.002).unwrap_err();
+    assert!(e.contains("acima da tolerância"), "{e}");
+    // região que dá a volta não é altura sobre um plano
+    let esfera = amostrar(2000, 0., |u, v| {
+        let (s, c) = (v * std::f64::consts::PI).sin_cos();
+        let e = [s * (TAU * u).cos(), s * (TAU * u).sin(), c];
+        (mul(e, 10.), e)
+    });
+    assert!(reversa_nurbs::ajustar(&esfera, 1.).unwrap_err().contains("regiões menores"));
+}
+
+#[test]
+fn nurbs_entra_no_documento_como_superficie() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let m = reversa_nurbs::lombada_de_exemplo(0.02);
+    let r = segmentar(&m, &OpcoesRegioes::default()).unwrap();
+    let n = reversa_nurbs::ajustar(&amostra(&m, &r, 0).unwrap(), 0.05).unwrap();
+    let mut d = Document::new("nurbs");
+    let id = reversa_nurbs::criar(&mut d, &n, "Lombada").unwrap();
+    let res = recompute(&d);
+    assert_eq!(res.status[&id], Status::Ok);
+    let malha = &res.surfaces.iter().find(|s| s.id == id).unwrap().mesh;
+    // caixa de 80 x 50 com 6 de altura
+    let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+    for p in malha.positions.chunks_exact(3) {
+        for i in 0..3 {
+            lo[i] = lo[i].min(p[i]);
+            hi[i] = hi[i].max(p[i]);
+        }
+    }
+    for (i, (a, b)) in [(0., 80.), (-25., 25.), (0., 6.)].into_iter().enumerate() {
+        assert!((lo[i] - a).abs() < 0.1 && (hi[i] - b).abs() < 0.1, "{lo:?} {hi:?}");
+    }
+    // desvio medido de novo, contra a face que o kernel devolveu
+    let alvo = Malha {
+        pos: malha.positions.chunks_exact(3).map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])]).collect(),
+        tris: malha.indices.chunks_exact(3).map(|t| [t[0], t[1], t[2]]).collect(),
+        ..Default::default()
+    };
+    let maior = distancias(&m, &alvo).unwrap().into_iter().fold(0f32, f32::max);
+    assert!(maior < 0.15, "{maior}");
+    let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+    assert_eq!(recompute(&volta).status[&id], Status::Ok);
+}
