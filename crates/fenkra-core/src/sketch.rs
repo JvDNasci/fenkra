@@ -1933,17 +1933,30 @@ impl SketchData {
             eqs.push((c.id, Eq::K(c.kind.clone(), if c.kind.has_side() { v.abs() } else { v })));
         }
         let espelhados = self.arcos_espelhados();
+        // pontos que já estão à mesma distância de um centro, e pontas que já estão na elipse: os pedaços
+        // de uma curva dividida (`sketch_divide`) dividem as pontas, e repetir a equação sobraria
+        let mut raios: HashMap<Id, HashMap<Id, Id>> = HashMap::new();
+        let mut na_elipse: HashSet<(Id, Id)> = HashSet::new();
         for c in &self.curves {
             // a cópia de um arco (de padrão ou de espelho) já nasce com os dois raios iguais, porque o
             // original os tem
             if let (Curve::Arc { c: ctr, s, e }, false) = (&c.geom, der.curvas.contains_key(&c.id) || espelhados.contains(&c.id)) {
-                eqs.push((c.id, Eq::ArcRadius(*ctr, *s, *e)));
+                let iguais = raios.entry(*ctr).or_default();
+                let (rs, re) = (crate::sketch_sobre::raiz(iguais, *s), crate::sketch_sobre::raiz(iguais, *e));
+                if rs != re {
+                    iguais.insert(rs, re);
+                    eqs.push((c.id, Eq::ArcRadius(*ctr, *s, *e)));
+                }
             }
             // as pontas da elipse aparada andam sobre ela. A trazida de fora e a cópia já nascem certas
             if let Curve::Ellipse { c: ctr, s, e, .. } = &c.geom {
                 if s != ctr && self.e_elipse_propria(c.id) && !der.curvas.contains_key(&c.id) && !espelhados.contains(&c.id) {
-                    eqs.push((c.id, Eq::PontaDaElipse(c.id, *s)));
-                    eqs.push((c.id, Eq::PontaDaElipse(c.id, *e)));
+                    let eixos = self.elipse_de(c.id).map_or(c.id, |x| x.maior);
+                    for p in [*s, *e] {
+                        if na_elipse.insert((eixos, p)) {
+                            eqs.push((c.id, Eq::PontaDaElipse(c.id, p)));
+                        }
+                    }
                 }
             }
         }

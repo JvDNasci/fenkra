@@ -58,6 +58,7 @@ pub mod sketch;
 pub mod spline;
 pub mod sketch_conflito;
 pub mod sketch_controle;
+pub mod sketch_divide;
 pub mod sketch_dominio;
 pub mod sketch_elipse;
 pub mod sketch_formas;
