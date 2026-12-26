@@ -344,6 +344,8 @@ struct PontaSoldada {
     chapas: BTreeSet<usize>,
     /// barras em que esta ponta encosta
     barras: BTreeSet<usize>,
+    /// ponta soldada pelo lado numa única barra: só vale se o equilíbrio do nó permitir
+    so_de_lado: bool,
 }
 
 fn nome_da_peca(doc: &Document, m: &MemberSolid) -> String {
@@ -387,6 +389,7 @@ fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fim: bool, c:
 
 /// Verifica os cordões com o pórtico já analisado. `origem` diz de que (comando, linha) veio cada barra.
 pub fn verificar(doc: &Document, p: &Portico, origem: &[(Id, usize)], r: &Resultado, op: &Opcoes) -> Vec<SoldaVerificada> {
+    TEMPOS.with(|t| t.borrow_mut().clear());
     rodar(doc, Ok((p, origem, r)), op)
 }
 
@@ -519,6 +522,8 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
     // chapas e quem mais elas seguram: barras contínuas
     let mut apoios: BTreeMap<usize, Vec<(usize, Vec<usize>)>> = BTreeMap::new();
     let mut entre_chapas: Vec<(usize, usize)> = vec![];
+    // barra com a ponta soldada de lado em outra: (barra, é o fim) → parceiras e trechos
+    let mut de_lado: BTreeMap<(usize, bool), Vec<(usize, Vec<usize>)>> = BTreeMap::new();
     // pares barra e chapa com a barra de topo na chapa
     let mut de_topo: BTreeSet<usize> = BTreeSet::new();
     for ((a, b), idx) in &pares {
@@ -546,6 +551,13 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 }
                 if !achou {
                     idx.iter().for_each(|i| drop(motivo.insert(*i, "as duas barras estão soldadas de lado, sem ponta no cordão: o pórtico não diz que força passa".into())));
+                    // uma termina no cordão e a outra passa: a força da ponta toda vai por ele
+                    let (na, nb) = (na_ponta(*a, idx), na_ponta(*b, idx));
+                    match (na, nb) {
+                        (Some((fim, _)), None) => de_lado.entry((*a, fim)).or_default().push((*b, idx.clone())),
+                        (None, Some((fim, _))) => de_lado.entry((*b, fim)).or_default().push((*a, idx.clone())),
+                        _ => {}
+                    }
                 }
             }
             (false, false) => {
@@ -568,6 +580,19 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                 }
             }
         }
+    }
+
+    for (k, v) in de_lado {
+        // duas parceiras, ou outro cordão na mesma ponta, dividem a força: fica o motivo
+        let [(outra, idx)] = v.as_slice() else { continue };
+        if pontas.contains_key(&k) {
+            continue;
+        }
+        idx.iter().for_each(|i| drop(motivo.remove(i)));
+        let e = pontas.entry(k).or_default();
+        e.lado.extend(idx);
+        e.barras.insert(*outra);
+        e.so_de_lado = true;
     }
 
     // 3. grupos: a ponta de cada barra e, depois das chapas, o cordão que as prende na barra que segue
@@ -667,6 +692,14 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
                         return Err(format!("no pórtico a linha de {} não chega à de {}: leve a linha até o eixo da outra barra e encurte só o tubo", pecas[*peca].nome, pecas[*o].nome));
                     }
                 }
+                if pontas.get(&(*peca, *fim)).is_some_and(|e| e.so_de_lado) {
+                    let no = &p.nos[ponta_no];
+                    let de_outra = |k: usize| origem[k] != (s.feature, s.index) && !g.ate.iter().any(|o| origem[k] == (pecas[*o].m.feature, pecas[*o].m.index));
+                    let dividida = no.apoio.iter().any(|x| *x) || (0..p.barras.len()).any(|k| (p.barras[k].i == ponta_no || p.barras[k].j == ponta_no) && de_outra(k));
+                    if dividida {
+                        return Err(format!("a ponta de {} é soldada de lado, mas no nó dela há apoio ou outra barra: a força se divide e não é calculada", pecas[*peca].nome));
+                    }
+                }
                 let grau = p.barras.iter().filter(|b| b.i == ponta_no || b.j == ponta_no).count();
                 let no = &p.nos[ponta_no];
                 if g.ate.is_empty() && grau == 1 && no.apoio.iter().all(|x| !x) && no.carga.iter().all(|x| *x == 0.) {
@@ -762,11 +795,21 @@ fn rodar(doc: &Document, analise: Result<Analise, String>, op: &Opcoes) -> Vec<S
         }
         let gs: BTreeSet<usize> = idx.iter().filter_map(|i| do_grupo.get(i)).flatten().copied().collect();
         let sem = if a.is_none() || b.is_none() {
-            Some("um lado do cordão cai fora das peças: a chapa ou a cantoneira passa da borda da outra peça, ou a folga é grande".to_string())
+            // peça atrás das duas pernas: as faces estão rentes e a aresta não tem canto para filete
+            let rente = dono(soma(soma(meio, t.ua, -0.5), t.ub, -0.5)).is_some_and(|x| Some(x) != a && Some(x) != b);
+            Some(if rente {
+                "as faces das peças estão rentes nesta aresta: não há canto para filete, é solda de topo ou em chanfro, não verificada".to_string()
+            } else {
+                format!("um lado do cordão cai fora das peças em ({:.0}; {:.0}; {:.0}): a chapa ou a cantoneira passa da borda da outra peça, as faces são rentes ou a folga é grande", meio[0], meio[1], meio[2])
+            })
         } else if a == b {
             Some("o cordão une uma peça a ela mesma".to_string())
         } else if amin < 59.5 || amax > 135.5 {
-            Some(format!("ângulo de {:.0}° entre as peças, fora da faixa de 60° a 135° do filete", if amin < 59.5 { amin } else { amax }))
+            Some(if amin < 59.5 {
+                format!("ângulo de {amin:.0}° entre as peças, abaixo dos 60° do filete comum: a garganta em ângulo agudo pede a redução da raiz da norma de soldagem, que o programa não tem")
+            } else {
+                format!("ângulo de {amax:.0}° entre as peças, acima dos 135° em que o cordão ainda é filete")
+            })
         } else if let (Err(e), true) = (&analise, true) {
             Some(e.clone())
         } else {
