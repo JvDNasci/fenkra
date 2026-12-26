@@ -46,6 +46,7 @@ mod demo_folha2d;
 mod estado_doc;
 mod corte3d_app;
 mod vistas3d;
+mod sel_tamanho;
 mod exportar;
 mod visualizacao;
 mod controle_visual;
@@ -299,6 +300,7 @@ pub struct App {
     selecao_ciclo: crate::selecao::Estado,
     /// "Selecionar outro" em lista, pelo botão direito
     pub(crate) outro: crate::selecionar_outro::Outro,
+    sel_tamanho: sel_tamanho::PorTamanho,
     /// laço, espelho do conjunto na cena e avanço pelo menu (B95)
     selecao_extra: crate::selecao::Extra,
     /// mouse 3D (B322): estado do aparelho; vazio e inerte sem aparelho
@@ -558,6 +560,7 @@ impl App {
             selecao_ciclo: Default::default(),
             selecao_extra: Default::default(),
             outro: Default::default(),
+            sel_tamanho: Default::default(),
             mouse3d: Default::default(),
             last_edit: -10.,
             toasts: vec![],
@@ -3322,6 +3325,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Corte3d => self.corte3d_alternar(),
             Act::Historico(proxima) => self.vista_do_historico(proxima),
             Act::ZoomJanela => self.zoom_janela_alternar(),
+            Act::InverterSelecao => self.inverter_selecao(),
+            Act::SelTamanho => self.abrir_sel_tamanho(),
             Act::SelMode(m) => {
                 self.settings.box_mode = m;
                 let msg = ["Clique; Ctrl + arrastar faz caixa", "Arrastar faz caixa janela (inteiro dentro)", "Arrastar faz caixa cruzada (toca)", "Arrastar faz caixa: direita = janela, esquerda = cruzada"][m.min(3) as usize];
@@ -6635,6 +6640,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
                 ui.label(RichText::new(tr("Vista")).strong());
                 item(ui, "Seleção por laço", TreeAction::SelLaco, acts);
+                item(ui, "Selecionar por tamanho…", TreeAction::Act(Act::SelTamanho), acts);
+                item(ui, "Inverter a seleção", TreeAction::Act(Act::InverterSelecao), acts);
                 item(ui, "⤢ Ajustar tudo   F", TreeAction::Act(Act::Fit), acts);
                 item(ui, "Zoom por janela   Alt+Z", TreeAction::Act(Act::ZoomJanela), acts);
                 item(ui, "Vista anterior   Alt+Left", TreeAction::Act(Act::Historico(false)), acts);
@@ -9293,6 +9300,7 @@ impl eframe::App for App {
         crate::desempenho::marca("pre_roda");
         self.vistas.esc(ctx);
         self.outro.esc(ctx);
+        self.esc_sel_tamanho(ctx);
         let (save, undo, redo) = (km.pressed(ctx, K::Save), !typing && km.pressed(ctx, K::Undo), !typing && km.pressed(ctx, K::Redo));
         // B555: com itens marcados numa caixa de seleção, o Del é da caixa e não apaga o comando
         let del = km.pressed(ctx, K::Delete) && !crate::caixa_selecao::ha_marcados(ctx);
@@ -9660,6 +9668,7 @@ impl eframe::App for App {
         self.barras_flutuantes(ctx);
         self.arraste_de_barra(ctx);
         self.janela_configuracoes(ctx);
+        self.janela_sel_tamanho(ctx);
         self.about_window(ctx);
         self.curso_quadro(ctx, area);
         if let Some(a) = self.busca_cmd.ui(ctx) {

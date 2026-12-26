@@ -26,4 +26,11 @@ pub static TEXTOS: &[(&str, &str)] = &[
     // selecionar outro em lista
     ("Selecionar outro…", "Select another…"),
     ("Sob o cursor, do mais próximo ao mais distante", "Under the cursor, from nearest to farthest"),
+    // selecionar por tamanho e inverter
+    ("Selecionar por tamanho", "Select by size"),
+    ("Selecionar por tamanho…", "Select by size…"),
+    ("Inverter a seleção", "Invert selection"),
+    ("Até", "Up to"),
+    ("Maior lado da caixa que envolve a peça. Exemplo: até 10 mm pega os parafusos pequenos.", "Longest side of the box around the part. Example: up to 10 mm picks the small screws."),
+    ("Escolha antes um corpo ou uma face: inverter troca pelo que não está escolhido.", "First choose a body or a face: invert swaps it for what is not selected."),
 ];

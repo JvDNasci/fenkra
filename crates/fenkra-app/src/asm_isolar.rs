@@ -20,7 +20,7 @@ pub struct Isolamento {
 }
 
 /// O nó é um dos isolados ou está dentro de um deles?
-fn dentro(a: &Assembly, id: Id, pecas: &[Id]) -> bool {
+pub(crate) fn dentro(a: &Assembly, id: Id, pecas: &[Id]) -> bool {
     let mut cur = Some(id);
     for _ in 0..64 {
         let Some(c) = cur else { return false };

@@ -99,6 +99,14 @@ impl App {
             }
         });
         ui.separator();
+        secao(ui, "Seleção");
+        for (rotulo, a) in [("Selecionar por tamanho…", Act::SelTamanho), ("Inverter a seleção", Act::InverterSelecao)] {
+            if acao(ui, tr(rotulo), true, false).clicked() {
+                acts.push(a);
+                ui.close();
+            }
+        }
+        ui.separator();
         secao(ui, "Esconder e mostrar");
         let tem_sel = !matches!(self.sel, Sel::None | Sel::Part | Sel::Params) || self.multi.borrow().len() > 1;
         if acao(ui, tr("Esconder ou mostrar a seleção   H"), tem_sel, false).clicked() {

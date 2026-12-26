@@ -109,6 +109,8 @@ pub enum AsmCtx {
     SubFromSel,
     /// lista do que está sob o ponto clicado
     Outro,
+    Inverter,
+    PorTamanho,
     /// restrição que tira um grau livre do componente (B498)
     Grau(Id, u8),
 }
@@ -562,6 +564,14 @@ impl AsmState {
             self.aviso = Some((a.clone(), false));
         }
         self.furos_rel = rel;
+    }
+
+    /// Deixa escolhidas só estas peças, fora do que está clicado no 3D (que fica vazio).
+    pub(crate) fn escolher_pecas(&mut self, ids: Vec<Id>) {
+        self.sel = ids.last().copied();
+        self.multi = if ids.len() > 1 { ids } else { vec![] };
+        self.ultimo_pick = (None, 0);
+        self.fantasma_novo = true;
     }
 
     /// Montagem como ela aparece agora: estado de exibição e isolamento aplicados.
@@ -3770,6 +3780,14 @@ pub fn viewport_menu(app: &App, ui: &mut egui::Ui, target: Option<Pick>) -> Opti
     }
     if comp.is_none() && app.picks.len() < 2 {
         ui.label(RichText::new(tr("Clique numa peça (ou escolha dois elementos para restringir)")).weak());
+        if ui.button(tr("Selecionar por tamanho…")).clicked() {
+            out = Some(AsmCtx::PorTamanho);
+            ui.close();
+        }
+        if st.sel.is_some() && ui.button(tr("Inverter a seleção")).clicked() {
+            out = Some(AsmCtx::Inverter);
+            ui.close();
+        }
     }
     out
 }
@@ -3785,6 +3803,8 @@ fn apply_ctx(app: &mut App, act: AsmCtx) {
         AsmCtx::Hide(id) => node_action(app, id, 1),
         AsmCtx::Grau(id, k) => node_action(app, id, k),
         AsmCtx::Outro => app.outro.pedir(),
+        AsmCtx::Inverter => app.inverter_selecao(),
+        AsmCtx::PorTamanho => app.abrir_sel_tamanho(),
         AsmCtx::Isolate(id) => node_action(app, id, 10),
         AsmCtx::Edit(id) => edit_part(app, id),
         AsmCtx::Delete(id) => node_action(app, id, 0),

@@ -75,6 +75,10 @@ pub enum Act {
     ZoomSelecao,
     /// volta (`false`) ou avança (`true`) no histórico da vista
     Historico(bool),
+    /// troca a seleção pelo que não está escolhido
+    InverterSelecao,
+    /// abre a janela de selecionar por tamanho
+    SelTamanho,
     /// o próximo arrasto marca a janela a aproximar
     ZoomJanela,
     /// B506: isométrica; clique repetido gira entre as oito direções
