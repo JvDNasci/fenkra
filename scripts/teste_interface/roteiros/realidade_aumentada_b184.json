@@ -1,0 +1,6 @@
+{
+  "descricao": "B184 e B156: abra o programa com FENKRA_DEMO_VISUALIZACAO=1 e FENKRA_DEMO_VISUALIZACAO_RA=1. O painel mostra Realidade aumentada (Experimental) marcada, o endereço de exemplo e o código QR em preto no branco. Leia o código com um celular: deve dar https://exemplo.org/modelo/. Troque o endereço por um http:// e confira que o código some e a explicação aparece. Confira a captura antes de cada passo.",
+  "passos": [
+    {"acao": "foto", "nome": "ra_com_qr"}
+  ]
+}

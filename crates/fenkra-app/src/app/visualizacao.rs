@@ -30,12 +30,15 @@ pub(crate) fn abrir_no_navegador(caminho: &Path) -> std::io::Result<()> {
 enum Saida {
     Html,
     Fkv,
+    /// pasta para abrir em tamanho real no celular (B184)
+    Ra,
 }
 
 impl Saida {
     fn extensao(self) -> &'static str {
         match self {
-            Saida::Html => "html",
+            // na realidade aumentada, a página dentro da pasta
+            Saida::Html | Saida::Ra => "html",
             Saida::Fkv => "fkv",
         }
     }
@@ -49,8 +52,8 @@ struct Gravado {
 
 /// Geração do pacote numa thread (B427): o painel mostra o progresso e deixa cancelar, e a janela
 /// continua respondendo. Montagem grande leva minutos.
-/// O pacote pronto e o que ficou de fora dele.
-type Pronto = Result<(Pacote, Vec<String>), String>;
+/// O pacote pronto, o que ficou de fora dele e, na realidade aumentada, os arquivos da pasta.
+type Pronto = Result<(Pacote, Vec<String>, Option<fenkra_pacote::ra::Saida>), String>;
 
 struct Trabalho {
     rx: std::sync::mpsc::Receiver<Pronto>,
@@ -78,6 +81,7 @@ pub struct Dialogo {
     capa: OpcoesCliente,
     /// desenhos `.fkd` que vão junto na página do cliente
     desenhos: Vec<PathBuf>,
+    ra: super::visualizacao_ra::Escolha,
 }
 
 /// Quem gera o pacote do que está aberto, pronto para ir para a thread.
@@ -95,7 +99,7 @@ enum Acao {
 
 impl Dialogo {
     fn novo(simplificada: bool) -> Dialogo {
-        Dialogo { saida: Saida::Html, simplificada, avancado_aberto: false, gravado: None, trabalho: None, montagem: false, analise: None, cliente: false, capa: Default::default(), desenhos: vec![] }
+        Dialogo { saida: Saida::Html, simplificada, avancado_aberto: false, gravado: None, trabalho: None, montagem: false, analise: None, cliente: false, capa: Default::default(), desenhos: vec![], ra: Default::default() }
     }
 
     fn ui(&mut self, ui: &mut egui::Ui) -> Acao {
@@ -114,9 +118,16 @@ impl Dialogo {
         }
         ui.label(tr("O que sai"));
         ui.radio_value(&mut self.saida, Saida::Html, tr("Página web (.html)")).on_hover_text(tr("Um arquivo só, com o visualizador e o modelo dentro. Abre com duplo clique no navegador, sem internet e sem o Fenkra."));
+        if ui.radio_value(&mut self.saida, Saida::Ra, tr("Realidade aumentada (Experimental)")).on_hover_text(tr("Uma pasta para publicar no seu site: o celular mostra a peça em tamanho real pela câmera, com um código QR para abrir.")).changed() {
+            self.gravado = None;
+        }
         ui.checkbox(&mut self.simplificada, tr("Versão simplificada")).on_hover_text(tr("Reduz a malha e tira os pontos de medição exatos: protege a geometria e o arquivo fica menor."));
         self.ui_cliente(ui);
-        if self.montagem && !self.cliente {
+        if self.saida == Saida::Ra && self.ra.ui(ui) {
+            self.gravado = None;
+            self.ra.feito = None;
+        }
+        if self.montagem && !self.cliente && self.saida != Saida::Ra {
             let mut on = self.analise.unwrap_or(!self.simplificada);
             if ui.checkbox(&mut on, tr("Incluir análise de interferências e folgas")).on_hover_text(tr("Calcula as interferências e as folgas entre as peças e as grava no pacote. Numa montagem grande leva mais de um minuto; a versão simplificada sai sem ela, a menos que você marque.")).changed() {
                 self.analise = Some(on);
@@ -126,11 +137,14 @@ impl Dialogo {
             ui.radio_value(&mut self.saida, Saida::Fkv, tr("Pacote (.fkv)")).on_hover_text(tr("Só o modelo, sem a página. Abre pela página Fenkra Visualizador.html (arrastar ou escolher o arquivo), por um link ou pela associação do .fkv em Configurações."));
         });
         ui.add_space(4.);
-        egui::CollapsingHeader::new(tr("Como abrir")).id_salt("visualizacao_como").default_open(true).show(ui, |ui| {
-            ui.label(RichText::new(tr("No computador: dê duplo clique no arquivo .html. Ele abre no navegador, sem internet. Um .fkv abre arrastando-o para a página Fenkra Visualizador.html, ou por duplo clique depois de associá-lo em Configurações.")).small());
-            ui.add_space(2.);
-            ui.label(RichText::new(tr("No celular: envie o arquivo para o aparelho e toque nele. Nem todo celular abre arquivo local no navegador, e isso depende do sistema. O caminho garantido é colocar o .html num endereço seu e abrir o link.")).small());
-        });
+        // a realidade aumentada tem a explicação dela
+        if self.saida != Saida::Ra {
+            egui::CollapsingHeader::new(tr("Como abrir")).id_salt("visualizacao_como").default_open(true).show(ui, |ui| {
+                ui.label(RichText::new(tr("No computador: dê duplo clique no arquivo .html. Ele abre no navegador, sem internet. Um .fkv abre arrastando-o para a página Fenkra Visualizador.html, ou por duplo clique depois de associá-lo em Configurações.")).small());
+                ui.add_space(2.);
+                ui.label(RichText::new(tr("No celular: envie o arquivo para o aparelho e toque nele. Nem todo celular abre arquivo local no navegador, e isso depende do sistema. O caminho garantido é colocar o .html num endereço seu e abrir o link.")).small());
+            });
+        }
         ui.add_space(6.);
         if let Some(g) = &self.gravado {
             ui.label(RichText::new(format!("{}: {} ({} KB)", tr("Exportado"), g.caminho.display(), g.kb)).small());
@@ -222,6 +236,10 @@ impl Dialogo {
 
     /// A capa e se sai só a casca, quando a página é para o cliente.
     fn capa_escolhida(&self) -> Result<Option<(Capa, bool)>, String> {
+        // na realidade aumentada não há capa; simplificada leva só a casca de fora
+        if self.saida == Saida::Ra {
+            return Ok(self.simplificada.then(|| (Capa::default(), true)));
+        }
         if !self.cliente || self.saida != Saida::Html {
             return Ok(None);
         }
@@ -233,7 +251,7 @@ impl Dialogo {
 }
 
 /// Gera o pacote e, na página para o cliente, junta os desenhos e retira o que é interno.
-fn gerar_para(gerar: Gerador, o: &Opcoes, capa: &Option<(Capa, bool)>, desenhos: &[PathBuf]) -> Pronto {
+fn gerar_para(gerar: Gerador, o: &Opcoes, capa: &Option<(Capa, bool)>, desenhos: &[PathBuf]) -> Result<(Pacote, Vec<String>), String> {
     let mut p = gerar(o)?;
     let avisos = p.avisos();
     if let Some((capa, simplificada)) = capa {
@@ -279,6 +297,11 @@ impl App {
         d.cliente = d.capa != OpcoesCliente::default();
         // desenvolvimento: FENKRA_DEMO_VISUALIZACAO_CLIENTE=1 abre o painel já na página do cliente
         d.cliente |= std::env::var_os("FENKRA_DEMO_VISUALIZACAO_CLIENTE").is_some();
+        // desenvolvimento: FENKRA_DEMO_VISUALIZACAO_RA=1 abre na realidade aumentada com um endereço de exemplo
+        if std::env::var_os("FENKRA_DEMO_VISUALIZACAO_RA").is_some() {
+            d.saida = Saida::Ra;
+            d.ra.pedido.endereco = "https://exemplo.org/modelo/".into();
+        }
         self.visualizacao_dialogo = Some(d);
     }
 
@@ -320,7 +343,7 @@ impl App {
     fn abrir_gravado(&mut self, d: &Dialogo) {
         let Some(g) = &d.gravado else { return };
         let r = match d.saida {
-            Saida::Html => abrir_no_navegador(&g.caminho).map_err(|e| e.to_string()),
+            Saida::Html | Saida::Ra => abrir_no_navegador(&g.caminho).map_err(|e| e.to_string()),
             Saida::Fkv => crate::assoc_fkv::pagina_do_fkv(&g.caminho).and_then(|p| abrir_no_navegador(&p).map_err(|e| e.to_string())),
         };
         if let Err(e) = r {
@@ -333,7 +356,12 @@ impl App {
         if !self.pode_copiar() {
             return;
         }
-        let analise = !d.cliente && d.analise.unwrap_or(!d.simplificada);
+        if d.saida == Saida::Ra {
+            if let Err(e) = fenkra_pacote::ra::endereco(&d.ra.pedido.endereco) {
+                return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true);
+            }
+        }
+        let analise = !d.cliente && d.saida != Saida::Ra && d.analise.unwrap_or(!d.simplificada);
         let o = if d.simplificada { Opcoes { decimar: Some(SIMPLIFICADA), capturas: false, analise, ..Default::default() } } else { Opcoes { analise, ..Default::default() } };
         let (nome, gerar) = match self.gerador_do_que_esta_aberto() {
             Ok(x) => x,
@@ -344,7 +372,7 @@ impl App {
             Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
         };
         let desenhos = d.desenhos.clone();
-        if capa.is_some() {
+        if capa.is_some() && d.saida == Saida::Html {
             self.settings.cliente = d.capa.clone();
             self.settings.save();
         }
@@ -353,18 +381,27 @@ impl App {
         let escolhido = demo.or_else(|| match d.saida {
             Saida::Html => crate::dialogo_dono::novo().add_filter(tr("Página web"), &["html"]).set_file_name(format!("{nome}.html")).save_file(),
             Saida::Fkv => crate::dialogo_dono::novo().add_filter(tr("Pacote de visualização"), &["fkv"]).set_file_name(format!("{nome}.fkv")).save_file(),
+            Saida::Ra => crate::dialogo_dono::novo().set_title(tr("Pasta da realidade aumentada")).pick_folder(),
         });
         let Some(caminho) = escolhido else { return };
         // a extensão acompanha a escolha: arquivo sem extensão ou com a errada não abre com duplo clique
-        let caminho = caminho.with_extension(d.saida.extensao());
+        let caminho = match d.saida {
+            Saida::Ra => super::visualizacao_ra::pasta_de_saida(&caminho).join("index.html"),
+            _ => caminho.with_extension(d.saida.extensao()),
+        };
         let controle = Controle::novo();
         let o = Opcoes { controle: Some(controle.clone()), ..o };
         let (tx, rx) = std::sync::mpsc::channel();
         let acordar = ctx.clone();
         let capa_thread = capa.clone();
+        let ra = (d.saida == Saida::Ra).then(|| d.ra.pedido.clone());
         let nasceu = std::thread::Builder::new().name("gerar-visualizacao".into()).spawn(move || {
             fenkra_kernel::reduzir_prioridade_da_thread();
-            let _ = tx.send(gerar_para(gerar, &o, &capa_thread, &desenhos));
+            let pronto = gerar_para(gerar, &o, &capa_thread, &desenhos).and_then(|(p, avisos)| {
+                let pasta = ra.map(|r| fenkra_pacote::ra::gerar(&p, &r)).transpose()?;
+                Ok((p, avisos, pasta))
+            });
+            let _ = tx.send(pronto);
             acordar.request_repaint();
         });
         if let Err(e) = nasceu {
@@ -381,19 +418,34 @@ impl App {
         let Some(t) = d.trabalho.take() else { return };
         let caminho = t.caminho;
         let saida = t.saida;
-        let (pacote, avisos) = match resultado {
+        let (pacote, avisos, ra) = match resultado {
             Ok(p) => p,
             Err(e) if e == fenkra_pacote::CANCELADO => return self.toast(tr("Exportação cancelada: nada foi gravado.").to_string(), false),
             Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
         };
+        if let Some(s) = ra {
+            let pasta = caminho.parent().unwrap_or(Path::new(".")).to_path_buf();
+            match super::visualizacao_ra::gravar(&pasta, &s) {
+                Ok(n) => {
+                    self.toast(format!("{}: {} ({} KB)", tr("Exportado"), pasta.display(), n / 1024), false);
+                    if !avisos.is_empty() {
+                        self.toast(format!("{}: {}", tr("Faltou no pacote"), avisos.join("; ")), true);
+                    }
+                    d.ra.feito = Some((s.medida, s.avisos));
+                    d.gravado = Some(Gravado { caminho, kb: n / 1024 });
+                }
+                Err(e) => self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
+            }
+            return;
+        }
         let bytes = match pacote.bytes() {
             Ok(b) => b,
             Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
         };
         let pagina = match (saida, &t.capa) {
             (Saida::Fkv, _) => None,
-            (Saida::Html, None) => Some(pagina_html(Some(&bytes))),
-            (Saida::Html, Some((capa, simplificada))) => match cliente::pagina(&pacote, capa, *simplificada) {
+            (Saida::Html | Saida::Ra, None) => Some(pagina_html(Some(&bytes))),
+            (Saida::Html | Saida::Ra, Some((capa, simplificada))) => match cliente::pagina(&pacote, capa, *simplificada) {
                 Ok(h) => Some(h),
                 Err(e) => return self.toast(format!("{}: {e}", tr("Falha ao exportar")), true),
             },
@@ -501,8 +553,25 @@ mod testes {
     }
 
     #[test]
+    fn realidade_aumentada_troca_as_opcoes_do_painel() {
+        let mut d = Dialogo::novo(false);
+        d.montagem = true;
+        assert!(textos(&mut d).contains("Realidade aumentada (Experimental)") && !textos(&mut d).contains("Como publicar"));
+        d.saida = Saida::Ra;
+        let t = textos(&mut d);
+        assert!(t.contains("Como publicar") && t.contains("Endereço"), "{t}");
+        assert!(!t.contains("Como abrir") && !t.contains("Página para o cliente") && !t.contains("Incluir análise"), "{t}");
+        assert!(d.capa_escolhida().unwrap().is_none());
+        d.simplificada = true;
+        assert!(d.capa_escolhida().unwrap().unwrap().1, "simplificada leva só a casca");
+    }
+
+    #[test]
     fn textos_do_painel_tem_traducao() {
         for s in [
+            "Realidade aumentada (Experimental)",
+            "Uma pasta para publicar no seu site: o celular mostra a peça em tamanho real pela câmera, com um código QR para abrir.",
+            "Pasta da realidade aumentada",
             "Página para o cliente",
             "Quem envia",
             "Recado",

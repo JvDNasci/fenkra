@@ -74,6 +74,7 @@ Campos de topo:
 | `vistas` | lista | câmeras salvas |
 | `estados` | lista | estados de exibição da montagem |
 | `passos` | lista | explosões da montagem, passo a passo, já calculadas (abaixo) |
+| `instrucoes` | objeto | passos das instruções de montagem (abaixo); só quando a montagem tem passos |
 | `baloes` | lista | um balão por item da lista, na montagem montada (abaixo) |
 | `analise` | objeto | interferências e folgas da montagem já calculadas (abaixo); só em `montagem` |
 | `lista` | lista | lista de peças da montagem (item, quantidade, nome, arquivo) |
@@ -168,6 +169,17 @@ Balão: `item` (o número da `lista`), `id` (a peça da árvore, primeira ocorr�
 `ponto` (centro da peça, já com o deslocamento do passo). Em `baloes` do topo, a montagem está montada.
 A lista do passo e os balões saem das peças que se moveram: nada é digitado.
 
+### `instrucoes`
+
+`titulo` e `passos`. Cada passo: `nome`, `texto`, `novas` (componentes que entram neste passo), `antes`
+(já montados), `ocultas` (ainda não apareceram), `deslocamentos` (`id` e `d`, só das novas, pela explosão
+do passo), `camera` (ou nulo), `lista` e `baloes`, como em `passos`. A página mostra as novas em destaque.
+
+### Caminhos de arquivo
+
+O pacote não leva o caminho da máquina. Em `arquivo`, o caminho relativo fica como está e o absoluto vira
+`fora-<8 dígitos>/<nome>`, em que o código sai da pasta. Nos `avisos`, sobra só o nome do arquivo.
+
 ## Folhas (`folhas/f<N>.json`)
 
 Vetor nativo, em milímetros de papel, com Y para cima e origem no canto inferior esquerdo. Não é PDF nem
@@ -209,12 +221,20 @@ o pacote do nó (gerado se faltar) e "Comparar com a anterior" abre junto o paco
 versão de antes; na montagem, o da assinatura anterior), com a aba Comparar da página. A miniatura de cada
 nó da árvore sai do mesmo pacote (`fenkra_pacote::miniatura`).
 
+## Realidade aumentada (B184, ADR 0144), Experimental
+
+Não é um `.fkv`: é uma pasta para publicar, com `index.html`, `modelo.glb` (Android) e `modelo.usdz` (iPhone),
+em metros e Y para cima. A página abre o visualizador do próprio aparelho e traz o código QR do endereço. Precisa
+de HTTPS público; arquivo local não abre. Só sai o que está visível, sem nome de peça.
+
 ## Página para o cliente (B604)
 
 Um arquivo `.html` para quem não usa CAD: capa com o nome e o logotipo de quem envia, três gestos
 explicados (girar, aproximar, mover), botões grandes em português e inglês e fundo em degradê. Traz Peças
 (realça no 3D), Separar, Montagem (os passos de explosão ao contrário, animados), Ver por dentro, Medir,
-Desenhos e Fundo. O pacote continua o mesmo; muda a página, que recebe a chave `cliente` no JSON de
+Desenhos, Fundo e, quando existem, Instruções (passo a passo), Situações (estados de exibição), Números
+(balões) e Foto (salva a vista em PNG). Avisos, análise, anotações, capturas e propriedades próprias não
+vão. O pacote continua o mesmo; muda a página, que recebe a chave `cliente` no JSON de
 `fkv-meta` e uma política de segurança que proíbe qualquer pedido de rede.
 
 No aplicativo: Exportar visualização, "Página para o cliente". No `fenkra-cli visualizar`, a capa vem de

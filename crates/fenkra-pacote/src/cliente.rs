@@ -156,16 +156,16 @@ fn vezes(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
     r
 }
 
-struct Triangulo {
-    p: [V3; 3],
-    n: [V3; 3],
-    cor: [u8; 3],
+pub(crate) struct Triangulo {
+    pub(crate) p: [V3; 3],
+    pub(crate) n: [V3; 3],
+    pub(crate) cor: [u8; 3],
 }
 
 /// Lê os triângulos da cena, já no mundo. Nós ocultos ficam de fora.
-fn triangulos(p: &Pacote) -> Result<Vec<Triangulo>, String> {
+pub(crate) fn triangulos(p: &Pacote) -> Result<Vec<Triangulo>, String> {
     let m = &p.manifesto;
-    let cena = m["cena"].as_str().ok_or("a versão simplificada precisa de um modelo 3D; desenho não tem casca")?;
+    let cena = m["cena"].as_str().ok_or("esta saída precisa de um modelo 3D; desenho não tem casca")?;
     let cru = meshopt::descompactar(&p.arquivos.iter().find(|a| a.0 == cena).ok_or("cena ausente")?.1)?;
     let (j, _) = glb::ler_json(&cru)?;
     let tj = u32::from_le_bytes([cru[12], cru[13], cru[14], cru[15]]) as usize;
@@ -369,6 +369,37 @@ mod testes {
         m["avisos"] = json!(["'X' ficou de fora: C:/pasta-secreta/x.fkp"]);
         m["analise"] = json!({"calculada": true});
         Pacote { manifesto: m, arquivos: vec![("cena.glb".into(), g.finalizar(&topo, "PROJETO-SECRETO", false))] }
+    }
+
+    /// B184: a pasta da realidade aumentada tem o tamanho real e nada que identifique peça, pasta ou pessoa.
+    #[test]
+    fn realidade_aumentada_em_tamanho_real_e_sem_nomes() {
+        let p = exemplo();
+        let pedido = crate::ra::Pedido { titulo: String::new(), endereco: "https://exemplo.org/ra/".into() };
+        // caixa de 100 mm no centro e pino de 10 mm em x = 200: de -50 a 205 = 255 mm
+        for (pacote, cores) in [(p.clone(), 3), (preparar(&p, &Capa::default(), true).unwrap(), 2)] {
+            let s = crate::ra::gerar(&pacote, &pedido).unwrap();
+            for (a, b) in s.medida.iter().zip([0.255, 0.1, 0.1]) {
+                assert!((a - b).abs() < 1e-3, "{:?}", s.medida);
+            }
+            assert!(s.avisos.is_empty() && s.qr.is_some());
+            assert_eq!(s.arquivos.iter().map(|a| a.0).collect::<Vec<_>>(), ["index.html", "modelo.glb", "modelo.usdz"]);
+            let texto: String = s.arquivos.iter().map(|a| String::from_utf8_lossy(&a.1)).collect();
+            for proibido in ["SECRET", "pasta-secreta", "C:/", "file:", ".fkp"] {
+                assert!(!texto.contains(proibido), "vazou {proibido}");
+            }
+            assert!(!String::from_utf8_lossy(&s.arquivos[0].1).contains('@'), "a página não tem e-mail");
+            let (j, _) = glb::ler_json(&s.arquivos[1].1).unwrap();
+            assert_eq!(j["materials"].as_array().unwrap().len(), cores, "a engrenagem de dentro some na casca");
+            // o USDZ é um ZIP sem compressão com os dados em múltiplo de 64 bytes
+            let u = &s.arquivos[2].1;
+            let onde = u.windows(9).position(|w| w == b"#usda 1.0").unwrap();
+            assert_eq!(onde % 64, 0);
+        }
+        // sem endereço, avisa e não inventa código
+        let s = crate::ra::gerar(&p, &Default::default()).unwrap();
+        assert!(s.qr.is_none() && s.avisos == [crate::ra::Aviso::SemEndereco]);
+        assert!(crate::ra::gerar(&p, &crate::ra::Pedido { endereco: "http://exemplo.org".into(), ..Default::default() }).is_err());
     }
 
     fn tudo(p: &Pacote) -> String {
