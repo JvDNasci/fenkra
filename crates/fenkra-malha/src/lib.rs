@@ -19,6 +19,7 @@ pub mod desvio;
 pub mod diagnostico;
 pub mod dividir;
 pub mod embutir;
+pub mod implicito;
 pub mod impressao;
 pub mod miniatura;
 pub mod nuvem;
