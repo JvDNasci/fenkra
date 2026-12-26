@@ -7998,7 +7998,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
 
             // texto legível sobre o fundo (claro ou escuro)
             let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
-            let light_bg = lum(crate::cena_ui::fundo_da_vista(self).1) > 140.;
+            let light_bg = lum(fundo_baixo) > 140.;
             let ink = if light_bg { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(150) };
 
             // rótulos dos planos
