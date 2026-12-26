@@ -1,0 +1,29 @@
+{
+  "descricao": "B535: abrir com FENKRA_DEMO_PREVIA=op_curar. Alterna entre fechar frestas e uma face lisa e conclui: a superfície fica sem arestas internas. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 900,
+      "y": 600,
+      "esperar": 2,
+      "nome": "painel_aberto"
+    },
+    {
+      "acao": "clicar",
+      "x": 130,
+      "y": 380,
+      "nome": "fechar_frestas"
+    },
+    {
+      "acao": "clicar",
+      "x": 230,
+      "y": 380,
+      "nome": "uma_face_lisa"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluido_sem_nada_aceso"
+    }
+  ]
+}

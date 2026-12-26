@@ -814,6 +814,11 @@ dobrada 437 s (−4,09 %, dentro dos 8 % do teste, mas o maior erro de volume do
 e `nervura_na_asa_enflechada_dobrada_suporte_loft` ficam `#[ignore]` e registram o tempo e o erro. Caminho natural para elas: a borda da web com a tolerância da interseção reduzida (reajustar a aresta
 costurada à curva da dobra) ou a web e a aba construídas da mesma curva exata.
 
+*Chapa refeita com a borda da aba (B589).* As duas faces planas da web são refeitas com as próprias arestas livres da
+aba, em vez de costuradas com folga: as duas dividem a mesma aresta e não há interseção de superfícies. Vale antes da
+costura e da booleana, que seguem como reserva. `nervura_na_asa_enflechada_dobrada_suporte_loft` voltou à bateria com
+o aceite de menos de 20 s e 1 %; tempo e volume ainda por medir.
+
 **2. Mapa de deformação no 3D** (`crates/fenkra-app/src/chapa_deformacao.rs`). `curve_flange_lim_x` guarda a `Analise`
 de cada aba curva no `RecomputeResult::conformacoes` (comando, análise; também no cache por comando, como as prévias). O
 app pinta a malha da aba por vértice com a cor da faixa, em `MeshVertex::col`: o pipeline wgpu não muda (a cor por vértice
