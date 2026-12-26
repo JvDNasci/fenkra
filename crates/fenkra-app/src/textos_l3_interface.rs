@@ -65,4 +65,19 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Dois planos em pé pelo meio: tira só o canto virado para você.", "Two upright planes through the middle: removes only the corner facing you."),
     ("Só o canto entre os planos", "Only the corner between planes"),
     ("Tira apenas o que todos os planos cortam. Desligado, cada plano tira o seu lado.", "Removes only what all planes cut. Off, each plane removes its own side."),
+    // ADR 0158: o fluxo do painel de comando
+    ("Falta escolher", "Still to choose"),
+    ("Corrija o que a mensagem diz, ou cancele com Esc.", "Fix what the message says, or cancel with Esc."),
+    ("Enter conclui. Para somar mais, clique no 3D:", "Enter finishes. To add more, click in 3D:"),
+    ("Confira a prévia. Enter conclui, Esc cancela.", "Check the preview. Enter finishes, Esc cancels."),
+    ("Falta escolher a peça.", "Choose the part."),
+    ("Falta escolher o plano.", "Choose the plane."),
+    ("Falta escolher a direção ou o eixo.", "Choose the direction or axis."),
+    ("Falta escolher ao menos um furo.", "Choose at least one hole."),
+    ("Faltam escolhas, ou a prévia não coube. Veja as caixas abaixo.", "Something is still to choose, or the preview did not fit. See the boxes below."),
+    // ADR 0158: próximo passo
+    ("Fazer a aula", "Take the lesson"),
+    ("Sugerir o próximo passo", "Suggest the next step"),
+    ("Na barra de baixo, depois de cada comando e em arquivo vazio.", "In the bottom bar, after each command and in an empty file."),
+    ("Próximos comandos mais prováveis no fluxo da bancada. Desligue em Configurações, Aparência, Dicas.", "Most likely next commands in the workbench flow. Turn off in Settings, Appearance, Tips."),
 ];

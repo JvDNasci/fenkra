@@ -171,10 +171,10 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let cfg = Painel { nome: PAINEL.into(), titulo: tr("Reusar padrão de furos").to_string(), padrao: paineis::ao_lado_da_arvore(area), largura: 300., redimensiona: false };
     let posicao = app.settings.painel(PAINEL, Encaixe::Esquerda);
     let (mut ok, mut nao, mut mudou) = (false, false, false);
-    let pronto = !e.escolhidos().is_empty();
+    let motivo = e.escolhidos().is_empty().then_some("Falta escolher ao menos um furo.");
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
         ui.horizontal(|ui| {
-            ok = ui.add_enabled_ui(pronto, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Concluir").to_string(), 100.)).inner.clicked();
+            ok = crate::barra_comando::concluir(ui, motivo.map(tr), tr("Enter"));
             nao = crate::barra_comando::discreto(ui, tr("✖ Cancelar").to_string(), 88.).clicked();
         });
         ui.separator();

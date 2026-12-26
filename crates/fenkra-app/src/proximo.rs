@@ -13,6 +13,11 @@
 //!   contam itens da peça), a barra de baixo mostra "Próximo:" com até três ícones do fluxo da
 //!   bancada. Começar outro comando troca a sugestão.
 //!
+//! - **Primeiro passo** (`primeiro_passo`, ADR 0158): em arquivo vazio a mesma linha diz por onde
+//!   começar e oferece a aula da bancada.
+//!
+//! A pessoa desliga tudo isto em Configurações (`acabamento.proximo`). Nada acende na peça.
+//!
 //! O estado do documento chega pronto em `Contexto`, para as regras serem testadas sem a janela.
 
 use crate::app::Cmd;
@@ -253,6 +258,39 @@ pub fn clique(ui: &egui::Ui, r: &egui::Response, act: Act, ctx: &Contexto, acts:
     });
 }
 
+/// Por onde começar quando o arquivo ainda está vazio. As bancadas que já abrem com um painel de
+/// primeiro passo (simulação, usinagem, compósitos e ergonomia) não repetem.
+pub fn primeiro_passo(c: &Contexto) -> Option<&'static str> {
+    let sem_nada = c.itens == 0 && c.linhas_ref == 0;
+    if c.ocupado {
+        return None;
+    }
+    match c.bench {
+        Bench::Montagem if c.pecas == 0 => Some("insira uma peça e restrinja: clique em duas faces ou arestas"),
+        Bench::Desenho if c.vistas == 0 => Some("adicione uma vista da peça, depois cotas, tabelas e o carimbo"),
+        Bench::Chapa if sem_nada => Some("defina a espessura nos parâmetros e crie a Parede base"),
+        Bench::Estrutural if sem_nada => Some("desenhe o esqueleto em linhas 3D e aplique um Membro"),
+        Bench::Superficies if sem_nada => Some("crie as curvas de referência e gere a superfície"),
+        Bench::FormaLivre if sem_nada => Some("escolha uma primitiva e arraste no plano"),
+        Bench::Solidos if sem_nada => Some("crie um Sketch num plano da Origem"),
+        _ => None,
+    }
+}
+
+/// A primeira aula da trilha da bancada que a pessoa ainda não terminou.
+pub fn aula_da_vez(b: Bench, e: &crate::curso::EstadoCurso) -> Option<&'static crate::curso::Aula> {
+    crate::curso::aulas_da_trilha(crate::curso::trilha_da_bancada(b)).into_iter().find(|a| !e.resolvida(a))
+}
+
+/// Linha do arquivo vazio, com o botão da aula. Devolve a aula pedida.
+pub fn comeco(ui: &mut egui::Ui, ctx: &Contexto, e: &crate::curso::EstadoCurso) -> Option<&'static crate::curso::Aula> {
+    let t = primeiro_passo(ctx)?;
+    ui.separator();
+    ui.label(egui::RichText::new(format!("{} {}", tr("Próximo:"), tr(t))).small().weak());
+    let a = aula_da_vez(ctx.bench, e)?;
+    ui.small_button(tr("Fazer a aula")).on_hover_text(tr(a.titulo)).clicked().then_some(a)
+}
+
 /// "Próximo:" na barra de baixo, com os ícones dos comandos mais prováveis depois do último.
 pub fn na_barra(ui: &mut egui::Ui, ctx: &Contexto) -> Vec<Act> {
     let mut out = vec![];
@@ -267,7 +305,7 @@ pub fn na_barra(ui: &mut egui::Ui, ctx: &Contexto) -> Vec<Act> {
         return out;
     }
     ui.separator();
-    ui.label(egui::RichText::new(tr("Próximo:")).small().weak()).on_hover_text(tr("Próximos comandos mais prováveis no fluxo da bancada"));
+    ui.label(egui::RichText::new(tr("Próximo:")).small().weak()).on_hover_text(tr("Próximos comandos mais prováveis no fluxo da bancada. Desligue em Configurações, Aparência, Dicas."));
     for a in v {
         let Some(i) = item_de(a) else { continue };
         let r = crate::icons::tool_button(ui, i.icon, i.name, crate::toolbar::TAMANHO_NA_LINHA, false, false, i.brief, i.advanced);
@@ -369,6 +407,26 @@ mod tests {
         assert_eq!(falta(Act::Cmd(Cmd::Dwg(10)), &Contexto { desenho_aberto: true, ..d }), None);
         // ações que não são comando (vista, ajustes) nunca ficam presas
         assert_eq!(falta(Act::Fit, &s), None);
+    }
+
+    /// ADR 0158: arquivo vazio diz por onde começar; com algo feito, ou comando aberto, a linha some.
+    #[test]
+    fn arquivo_vazio_diz_o_primeiro_passo_e_a_aula() {
+        let curso = crate::curso::EstadoCurso::default();
+        for b in crate::mapa_macro::BANCADAS {
+            if let Some(t) = primeiro_passo(&ctx(b)) {
+                assert!(crate::i18n::tem_traducao(t), "sem tradução: {t}");
+                let aula = aula_da_vez(b, &curso).expect("trilha com aula por fazer");
+                assert_eq!(aula.id, crate::curso::trilha_da_bancada(b).aulas[0], "{b:?}");
+            }
+            assert_eq!(primeiro_passo(&Contexto { ocupado: true, ..ctx(b) }), None);
+        }
+        assert!(primeiro_passo(&ctx(Bench::Solidos)).unwrap().contains("Sketch"));
+        assert_eq!(primeiro_passo(&Contexto { itens: 1, ..ctx(Bench::Solidos) }), None);
+        assert_eq!(primeiro_passo(&Contexto { pecas: 1, ..ctx(Bench::Montagem) }), None);
+        for t in ["Fazer a aula", "Sugerir o próximo passo", "Na barra de baixo, depois de cada comando e em arquivo vazio.", "Próximos comandos mais prováveis no fluxo da bancada. Desligue em Configurações, Aparência, Dicas."] {
+            assert!(crate::i18n::tem_traducao(t), "{t}");
+        }
     }
 
     /// B441: depois de cada comando, os próximos do fluxo; só quando o comando terminou e deixou algo.

@@ -1,0 +1,10 @@
+{
+  "descricao": "ADR 0158: \"Próximo:\" na barra de baixo e primeiro passo em arquivo vazio",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "l3_proximo_passo",
+      "esperar": 6
+    }
+  ]
+}

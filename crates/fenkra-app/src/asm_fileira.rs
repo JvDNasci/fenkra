@@ -636,8 +636,13 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let original = e.regra.clone();
     let (mut ok, mut nao, mut releu, mut assistente) = (false, false, false, false);
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
+        let motivo = (!e.pode_concluir(&st.asm)).then(|| match (e.erro(&st.asm), e.face) {
+            (Some(m), _) => tr(m).to_string(),
+            (None, true) => tr("Falta a guia: clique numa aresta da face.").to_string(),
+            (None, false) => tr("Falta a face de apoio: clique nela na vista.").to_string(),
+        });
         ui.horizontal(|ui| {
-            ok = ui.add_enabled_ui(e.pode_concluir(&st.asm), |ui| crate::barra_comando::botao_principal(ui, tr("✔ Concluir").to_string(), 100.)).inner.on_hover_text(tr("Grava os furos nas peças. Atalho: Enter.")).clicked();
+            ok = crate::barra_comando::concluir(ui, motivo.as_deref(), tr("Grava os furos nas peças. Atalho: Enter."));
             nao = crate::barra_comando::discreto(ui, tr("✖ Cancelar").to_string(), 88.).on_hover_text(tr("Desfaz tudo o que mudou desde que a caixa abriu.")).clicked();
         });
         resumo(ui, st, &e);

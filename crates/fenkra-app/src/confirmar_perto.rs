@@ -34,7 +34,9 @@ pub fn mostrar(app: &mut App, ui: &mut egui::Ui, rect: Rect, viewport: egui::Id)
     let (f, t) = crate::barra_comando::principal([d.r(), d.g(), d.b()]);
     let cor = crate::theme::cor_de;
     let botao = egui::Button::new(egui::RichText::new("✔").strong().color(cor(t))).fill(cor(f));
-    if ui.put(onde, botao).on_hover_text(tr("Concluir")).clicked() {
+    let motivo = app.andamento_do_comando(&crate::campos::caixas(&ctx, id)).0;
+    let r = ui.add_enabled_ui(motivo.is_none(), |ui| ui.put(onde, botao)).inner;
+    if r.on_hover_text(tr("Concluir")).on_disabled_hover_text(motivo.unwrap_or_default()).clicked() {
         app.confirmar_sessao();
     }
 }

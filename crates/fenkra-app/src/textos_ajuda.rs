@@ -7,7 +7,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     // busca de comandos e próximo passo (B60)
     ("Buscar comando (ex.: extrude, filete, cota)", "Search command (e.g. extrude, fillet, dimension)"),
     ("Nenhum comando encontrado.", "No command found."),
-    ("Próximo passo", "Next step"),
     ("Unidade", "Unit"),
     ("Roda de comandos", "Command wheel"),
     ("Editar a roda de comandos…", "Edit the command wheel…"),
@@ -30,9 +29,6 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Importar…", "Import…"),
     ("contextos importados", "contexts imported"),
     ("crie um Sketch num plano da Origem", "create a Sketch on an Origin plane"),
-    ("transforme o sketch em sólido: Extrusão ou Revolução", "turn the sketch into a solid: Extrude or Revolve"),
-    ("escolha um comando para a seleção (Ctrl+K busca)", "pick a command for the selection (Ctrl+K searches)"),
-    ("selecione uma face ou aresta, ou use Ctrl+K para buscar um comando", "select a face or edge, or press Ctrl+K to search for a command"),
     ("(mantenha o mouse para ver o passo a passo)", "(keep the mouse still to see the steps)"),
     // fluxo comum das ferramentas de sketch (B239)
     ("clique ou arraste para selecionar; Shift soma", "click or drag to select; Shift adds"),

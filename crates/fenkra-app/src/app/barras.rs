@@ -361,7 +361,12 @@ impl App {
                     ui.label(RichText::new(format!("Parâmetros: {e}")).small().color(crate::theme::st_err()));
                 }
                 // B441: próximos comandos do fluxo, depois do comando que acabou
-                acts.extend(crate::proximo::na_barra(ui, &prox));
+                if self.settings.acabamento.proximo {
+                    acts.extend(crate::proximo::na_barra(ui, &prox));
+                    if let Some(a) = crate::proximo::comeco(ui, &prox, &self.settings.curso) {
+                        self.curso_ui.abrir_aula(a, &mut self.settings);
+                    }
+                }
                 // B363: os documentos abertos, a mesma lista da barra de abas
                 self.documentos_no_rodape(ui);
                 ui.separator();

@@ -1,0 +1,10 @@
+{
+  "descricao": "ADR 0158: caixas numeradas, linha do que fazer agora e Concluir desligado com o motivo na dica",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "l3_fluxo_painel",
+      "esperar": 6
+    }
+  ]
+}

@@ -440,7 +440,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     let completo = pen.c.completo();
     let pode = completo && pen.previa().is_some_and(|p| !p.falhou());
     ui.horizontal_wrapped(|ui| {
-        if ui.add_enabled_ui(pode, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Criar e continuar").to_string(), 96.)).inner.on_hover_text(tr("Enter: grava e continua no comando")).clicked() {
+        if ui.add_enabled_ui(pode, |ui| crate::barra_comando::botao_principal(ui, tr("✔ Criar e continuar").to_string(), 96.)).inner.on_hover_text(tr("Enter: grava e continua no comando")).on_disabled_hover_text(tr("Faltam escolhas, ou a prévia não coube. Veja as caixas abaixo.")).clicked() {
             acao = Some(0);
         }
         if crate::barra_comando::discreto(ui, tr(if pode { "✔ Criar e fechar" } else { "Fechar" }).to_string(), 90.).on_hover_text(tr("Grava o que estiver pronto e fecha o comando")).clicked() {

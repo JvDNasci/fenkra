@@ -384,20 +384,6 @@ pub fn definir_projeto(pasta: Option<&Path>) {
     e.ultima = None;
 }
 
-/// Repõe os valores travados em `s`. Devolve as chaves que a pessoa tinha mudado.
-pub fn reforcar(s: &mut Settings) -> Vec<String> {
-    let e = estado();
-    if e.base.travadas.is_empty() {
-        return vec![];
-    }
-    let mut m = mapa_de(s);
-    let mexidas = config::reforcar_travas(&mut m, &e.base);
-    if !mexidas.is_empty() {
-        *s = settings_de(m);
-    }
-    mexidas
-}
-
 /// Quem travou o quê, para a página de configurações.
 pub fn travadas() -> Vec<(String, String)> {
     estado().base.travadas.iter().map(|(k, o)| (k.clone(), o.rotulo().to_string())).collect()

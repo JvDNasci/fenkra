@@ -227,13 +227,17 @@ pub fn caixa<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c:
     marcas.ajustar(items.len());
     let reais = items.iter().filter(|x| !e_vazio(x)).count();
     let tipo_cor = c.entrada.map(|e| e.tipo.espera()).or(c.espera).unwrap_or(crate::entradas::Espera::Superficie);
-    let cor = if est.ativo { tipo_cor.cor() } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
+    let cor = if est.ativo { tipo_cor.cor_da_caixa(ui.visuals()) } else { ui.visuals().widgets.noninteractive.bg_stroke.color };
     // pendências das ondas 1 e 2 (ADR 0107): o rótulo e a dica do campo declarado saem do descritor
     let rotulo = c.entrada.map_or(c.label, |e| e.rotulo);
     let dica = c.entrada.map(|e| e.dica).filter(|d| !d.is_empty()).map(|d| format!("{}
 
 ", tr(d))).unwrap_or_default();
+    crate::campos::rotular(&ctx, id, tr(rotulo));
     ui.horizontal(|ui| {
+        if let Some(n) = est.numero {
+            crate::fluxo_cmd::selo(ui, n, est.ativo);
+        }
         let txt = format!("{} ({reais})", tr(rotulo));
         let r = if est.ativo {
             ui.add(egui::Label::new(RichText::new(format!("▶ {txt}")).strong().color(cor)).sense(egui::Sense::click())).on_hover_text(format!("{dica}{}", tr("Campo ativo: cada clique no 3D ou na árvore soma um elemento; clicar de novo num escolhido o tira.")))

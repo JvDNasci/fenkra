@@ -34,15 +34,13 @@ impl App {
     }
 
     fn confirmar(&mut self, depois: Depois) {
-        let Some((id, novo)) = self.session.as_ref().filter(|s| s.confirmando.is_none()).map(|s| (s.id, s.is_new)) else { return };
-        // membro sem nenhuma linha é descartado sem calcular (B79)
-        if novo && crate::st_ui::membro_sem_linhas(&self.open.doc, id) {
-            self.fechar_confirmado(depois);
-            return;
-        }
+        let Some(id) = self.session.as_ref().filter(|s| s.confirmando.is_none()).map(|s| s.id) else { return };
         let em_dia = !self.calculando() && !self.needs_recompute();
         if em_dia && self.falha_do_comando(id).is_some() {
             self.avisar_falha();
+            return;
+        }
+        if em_dia && self.avisar_falta() {
             return;
         }
         if em_dia && (!self.tem_previa_leve(id) || self.leve_da_sessao().is_none()) {
@@ -78,7 +76,7 @@ impl App {
             }
             self.scene_dirty = true;
             self.avisar_falha();
-        } else {
+        } else if !self.avisar_falta() {
             self.fechar_confirmado(depois);
         }
     }
@@ -93,6 +91,31 @@ impl App {
 
     fn avisar_falha(&mut self) {
         self.toast(tr("O comando não fechou. Veja a mensagem no painel."), true);
+    }
+
+    /// ADR 0158: com uma entrada por escolher o comando não fecha; a mensagem diz qual é.
+    fn avisar_falta(&mut self) -> bool {
+        let (Some(m), _) = self.andamento_do_comando(&[]) else { return false };
+        self.toast(m, true);
+        true
+    }
+
+    /// O motivo que mantém o Concluir desligado e a linha do que fazer agora. `caixas` são as do painel.
+    pub fn andamento_do_comando(&self, caixas: &[crate::fluxo_cmd::CaixaVista]) -> (Option<String>, String) {
+        let Some(id) = self.session.as_ref().map(|s| s.id) else { return (None, String::new()) };
+        let em_dia = !self.calculando() && !self.needs_recompute();
+        let spec = crate::contrato::spec_do(&self.open.doc, id);
+        let falha = self.falha_do_comando(id).filter(|_| em_dia);
+        // aviso não basta: "escolha as faces, até lá nada é aplicado" também chega como aviso
+        let valeu = em_dia && matches!(self.status_of(id), Some(Status::Ok));
+        let s = crate::fluxo_cmd::Situacao { spec: spec.as_ref(), caixas, valeu, falha: falha.as_deref() };
+        (crate::fluxo_cmd::impedimento(&s), crate::fluxo_cmd::agora(&s))
+    }
+
+    /// A mesma linha na faixa da vista, para quem olha a peça e não o painel.
+    pub(super) fn linha_do_comando(&self, ctx: &egui::Context) -> String {
+        let caixas = self.session.as_ref().map(|s| crate::campos::caixas(ctx, s.id.0)).unwrap_or_default();
+        self.andamento_do_comando(&caixas).1
     }
 
     /// Desiste de esperar e volta à edição, com o painel e os valores como estavam.
@@ -371,6 +394,40 @@ mod testes {
             c.app.confirmar_sessao();
             assert!(!c.app.confirmando() && c.app.session.is_some());
         }
+    }
+
+    /// ADR 0158: sem aresta ou face escolhida o comando não fecha e diz o que falta; a casca toda
+    /// fechada não pede face; escolhida a aresta, o mesmo comando conclui.
+    #[test]
+    fn sem_a_entrada_o_concluir_nao_fecha_e_diz_o_que_falta() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let _g = SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut vazio = filete("3");
+        if let FeatureKind::Fillet(o) = &mut vazio {
+            o.edges = EdgeSel::Edges(vec![]);
+        }
+        let (mut c, id) = abrir(vazio);
+        assert_eq!(c.app.andamento_do_comando(&[]).0.as_deref(), Some("Falta escolher: Arestas"));
+        c.app.confirmar_sessao();
+        esperar(&mut c);
+        assert!(c.app.session.is_some(), "continua aberto");
+        c.app.open.doc.feature_mut(id).unwrap().kind = filete("3");
+        esperar(&mut c);
+        assert_eq!(c.app.andamento_do_comando(&[]).0, None);
+        c.app.confirmar_sessao();
+        esperar(&mut c);
+        assert!(c.app.session.is_none());
+        // (1 - π/4) · 3² · 40 mm a menos
+        let esperado = 24000. - (1. - std::f64::consts::FRAC_PI_4) * 9. * 40.;
+        assert!((volume(&c) - esperado).abs() < 1., "{}", volume(&c));
+
+        let FeatureKind::Shell(mut s) = casca("2") else { unreachable!() };
+        s.faces.clear();
+        assert!(crate::contrato::incompleto(crate::contrato::Alvo::Feature(&FeatureKind::Shell(s.clone()))));
+        s.closed = true;
+        assert!(!crate::contrato::incompleto(crate::contrato::Alvo::Feature(&FeatureKind::Shell(s))));
     }
 
     #[test]

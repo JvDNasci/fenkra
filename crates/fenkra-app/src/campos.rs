@@ -73,6 +73,8 @@ struct Quadro {
     ordem: Vec<&'static str>,
     /// nome (`salt`) de cada widget de seleção, para ligar o campo do descritor ao widget
     nomes: Vec<(egui::Id, String)>,
+    /// rótulo traduzido de cada widget de seleção (ADR 0158)
+    rotulos: Vec<(egui::Id, String)>,
     /// publicados no fim do quadro, para o `App` ler no quadro seguinte
     consome: bool,
     enter: bool,
@@ -101,6 +103,38 @@ fn girar(q: &mut Quadro, passo: u64) {
     q.consumiu = false;
     q.avancou = false;
     q.enter_do_painel = false;
+}
+
+/// ADR 0158: a ordem de uso. As caixas que o comando declara trocam de lugar entre si para seguir a
+/// ordem declarada; os números e as caixas sem descritor ficam onde o painel as desenhou.
+fn em_ordem(l: &mut [(egui::Id, Tipo)], ordem: &[&'static str], nomes: &[(egui::Id, String)]) {
+    let posto = |id: egui::Id| nomes.iter().find(|x| x.0 == id).and_then(|(_, salt)| ordem.iter().position(|c| crate::contrato::salt_bate(salt, c)));
+    let lugares: Vec<usize> = (0..l.len()).filter(|i| selecao(l[*i].1) && posto(l[*i].0).is_some()).collect();
+    let mut itens: Vec<(egui::Id, Tipo)> = lugares.iter().map(|i| l[*i]).collect();
+    itens.sort_by_key(|x| posto(x.0));
+    for (i, x) in lugares.into_iter().zip(itens) {
+        l[i] = x;
+    }
+}
+
+/// Número da caixa `id` (começa em 1) entre as caixas de seleção da lista.
+fn numero_em(l: &[(egui::Id, Tipo)], id: egui::Id) -> Option<usize> {
+    l.iter().filter(|x| selecao(x.1)).position(|x| x.0 == id).map(|i| i + 1)
+}
+
+/// As caixas de seleção do comando `dono`, na ordem de uso. Vazio se o painel aberto é de outro.
+pub fn caixas(ctx: &egui::Context, dono: u64) -> Vec<crate::fluxo_cmd::CaixaVista> {
+    let passo = ctx.cumulative_pass_nr();
+    let Some(mut q) = ctx.data(|d| d.get_temp::<Quadro>(chave())) else { return vec![] };
+    if q.dono != dono || passo > q.passo + 2 {
+        return vec![];
+    }
+    // cópia do quadro: a escolha que acabou de entrar já conta para a caixa ativa
+    q.anterior = q.atual.clone();
+    let ativo = ativo_em(&q.atual, q.foco, preferido(&q)).map(|i| q.atual[i].0);
+    let texto = |l: &[(egui::Id, String)], id: egui::Id| l.iter().find(|x| x.0 == id).map(|x| x.1.clone()).unwrap_or_default();
+    let so_caixas = q.atual.iter().filter(|x| selecao(x.1)).enumerate();
+    so_caixas.map(|(i, (id, t))| crate::fluxo_cmd::CaixaVista { numero: i + 1, salt: texto(&q.nomes, *id), rotulo: texto(&q.rotulos, *id), vazia: vazio(*t), varios: lista(*t), ativa: ativo == Some(*id) }).collect()
 }
 
 fn vazio(t: Tipo) -> bool {
@@ -219,7 +253,8 @@ pub fn fim(ctx: &egui::Context) -> bool {
             mover(q, de, 1);
             q.avancou = true;
         }
-        // decisões do próximo quadro, com a lista completa deste
+        // decisões do próximo quadro, com a lista completa deste, já na ordem de uso
+        em_ordem(&mut q.atual, &q.ordem, &q.nomes);
         let pref = preferido(q);
         let l = &q.atual;
         let i = ativo_em(l, q.foco, pref);
@@ -251,6 +286,8 @@ pub struct Estado {
     pub ativo: bool,
     /// há clique novo para ele consumir (só quando o `App` deixou o clique para o painel)
     pub novo: bool,
+    /// ADR 0158: o número da caixa, na ordem de uso (`None` fora do painel de um comando)
+    pub numero: Option<usize>,
 }
 
 /// Registra um campo de seleção. `vazio` = ainda sem elemento; `varios` = lista que acumula.
@@ -286,8 +323,10 @@ pub fn selecao_campo(ctx: &egui::Context, id: egui::Id, vazio_agora: bool, vario
                 }
             }
         };
+        // caixa que acabou de aparecer ainda não está na lista de referência: entra depois das já desenhadas
+        let numero = q.sessao.then(|| numero_em(&q.anterior, id).unwrap_or_else(|| q.atual.iter().filter(|x| selecao(x.1)).count() + 1));
         q.atual.push((id, tipo));
-        Estado { ativo, novo: ativo && q.novos && q.sessao && !q.consumiu }
+        Estado { ativo, novo: ativo && q.novos && q.sessao && !q.consumiu, numero }
     })
 }
 
@@ -309,6 +348,15 @@ pub fn nomear(ctx: &egui::Context, id: egui::Id, salt: &str) {
         if !q.nomes.iter().any(|x| x.0 == id) {
             q.nomes.push((id, salt.to_string()));
         }
+    });
+}
+
+/// O rótulo que a caixa `id` mostra, já traduzido: a linha do que fazer agora fala dele.
+pub fn rotular(ctx: &egui::Context, id: egui::Id, rotulo: &str) {
+    com(ctx, |q| match q.rotulos.iter_mut().find(|x| x.0 == id) {
+        Some(x) if x.1 == rotulo => {}
+        Some(x) => x.1 = rotulo.to_string(),
+        None => q.rotulos.push((id, rotulo.to_string())),
     });
 }
 
