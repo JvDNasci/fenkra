@@ -314,6 +314,7 @@ mod st_solda_ui;
 mod st_ligacao_ui;
 mod textos_ligacoes;
 mod textos_restos;
+mod chapa_painel_ui;
 mod biblioteca_ui;
 mod reparo_ui;
 #[cfg(test)]

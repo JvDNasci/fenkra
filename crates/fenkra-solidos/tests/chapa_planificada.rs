@@ -66,7 +66,7 @@ fn planificada_exata_com_aba_furo_e_dxf_em_camadas() {
     aba(&mut d, [100., 25., 2.], "20", "90");
     let top = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "2");
     let sk = sk_circulos(&mut d, PlaneRef::Datum(top), &[([30., 25.], 5.)]);
-    d.add_feature(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: s(""), draft: s("0"), height: s("0"), flip: true, normal_face: false }));
+    d.add_feature(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: s(""), draft: s("0"), height: s("0"), flip: true, normal_face: false, passagem: None }));
 
     let p = planificar(&d).expect("planificação");
     assert!(p.valida(), "{:?}", p.problemas());

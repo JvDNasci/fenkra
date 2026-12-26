@@ -27,7 +27,7 @@ pub(super) fn pai(maps: &[SheetMap], i: usize) -> Option<usize> {
 }
 
 /// A dobra e as de baixo dela, da filha para a raiz.
-fn cadeia(maps: &[SheetMap], i: usize) -> Vec<usize> {
+pub(super) fn cadeia(maps: &[SheetMap], i: usize) -> Vec<usize> {
     let mut c = vec![i];
     while let Some(p) = pai(maps, c[c.len() - 1]) {
         c.push(p);

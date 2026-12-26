@@ -760,6 +760,10 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             } else {
                 sketch_pick(ui, "smf_sk", "Centros", doc, idx, &mut h.sketch);
             }
+            if !by_points && crate::chapa_painel_ui::serie(ui, h, vars) {
+                crate::inverter::botao(ui, &mut h.flip);
+                return true;
+            }
             // tabela de série + linhas cadastradas pelo usuário
             let user = user_holes();
             let cur = if h.standard.is_empty() { tr("medidas à mão").to_string() } else { h.standard.clone() };
@@ -798,10 +802,16 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             section(ui, "Recorte na chapa");
             sketch_pick(ui, "smc_sk", "Perfil", doc, idx, &mut c.sketch);
             ui.horizontal_wrapped(|ui| {
-                for (k, n) in [(0u8, "normal"), (1, "com saída"), (2, "flangeado")] {
+                for (k, n) in [(0u8, "normal"), (1, "com saída"), (2, "flangeado"), (crate::chapa_painel_ui::PASSAGEM, "passagem de reforçador")] {
                     ui.selectable_value(&mut c.mode, k, tr(n));
                 }
             });
+            crate::chapa_painel_ui::acerta_modo(c);
+            if c.passagem.is_some() {
+                crate::chapa_painel_ui::passagem(ui, c, vars);
+                expr(ui, "Folga (offset)", &mut c.offset, vars, "mm");
+                return true;
+            }
             expr(ui, "Folga (offset)", &mut c.offset, vars, "mm");
             match c.mode {
                 1 => expr(ui, "Ângulo de saída", &mut c.draft, vars, "°"),

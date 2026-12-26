@@ -72,7 +72,7 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
         chapa(d);
         d.add_feature(FeatureKind::SmFlange(SmFlange { edge: [100., 25., 2.], length: t("20"), angle: t("90"), radius: None, off1: t("0"), off2: t("0"), flip: false, relief: None, relief_kind: 0, side: 0, miter: false, min_gap: true, edge_key: None }));
         let sk = retangulo(d, PlaneRef::Origin(OriginPlane::XY), [95., 15.], [108., 35.]);
-        return Some(DemoPrevia::Comando(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: String::new(), draft: t("5"), height: t("4"), flip: false, normal_face: false })));
+        return Some(DemoPrevia::Comando(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: String::new(), draft: t("5"), height: t("4"), flip: false, normal_face: false, passagem: None })));
     }
     if nome == "sup_loft_solido" {
         let a = retangulo(d, PlaneRef::Origin(OriginPlane::XY), [-30., -20.], [30., 20.]);

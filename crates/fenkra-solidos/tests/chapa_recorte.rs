@@ -34,7 +34,7 @@ fn tudo_ok(d: &Document, r: &RecomputeResult, rotulo: &str) {
 
 fn recorte(d: &mut Document, a: [f64; 2], b: [f64; 2], normal_face: bool) {
     let sk = sk_rect(d, PlaneRef::Origin(OriginPlane::XY), a, b);
-    d.add_feature(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: String::new(), draft: s("0"), height: s("0"), flip: true, normal_face }));
+    d.add_feature(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: String::new(), draft: s("0"), height: s("0"), flip: true, normal_face, passagem: None }));
 }
 
 /// Retângulo desenhado na chapa planificada que atravessa a dobra (x de 98 a 104, y de 10 a 20): no

@@ -428,7 +428,9 @@ impl Ctx<'_> {
                 if p.is_empty() {
                     p = esboco(self, x.sketch);
                 }
-                (p, (self.num(&x.diameter) / 2.).max(self.num(&x.height)).max(t))
+                // em série o furo cresce com a altura da alma: a zona é larga
+                let raio = if x.serie.is_some() { 500. } else { self.num(&x.diameter) / 2. };
+                (p, raio.max(self.num(&x.height)).max(t))
             }
             K::SmProfileFlange(x) => (esboco(self, x.sketch), aba(self.num(&x.l1).max(self.num(&x.l2)), &x.radius)),
             K::SmFlangeLoop(x) => (self.arestas_inteiras(f.target, &x.edges), aba(self.num(&x.length), &x.radius)),

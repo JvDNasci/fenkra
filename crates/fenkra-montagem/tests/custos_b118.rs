@@ -38,7 +38,7 @@ fn chapa() -> Document {
         data.add_curve(&mut al, fenkra_core::sketch::Curve::Circle { c, r: 5. }, false);
     }
     let sk = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Datum(topo), data }));
-    d.add_feature(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: s(""), draft: s("0"), height: s("0"), flip: true, normal_face: false }));
+    d.add_feature(FeatureKind::SmCut(SmCut { sketch: sk, mode: 0, offset: s(""), draft: s("0"), height: s("0"), flip: true, normal_face: false, passagem: None }));
     d
 }
 

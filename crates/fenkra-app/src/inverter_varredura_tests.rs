@@ -133,7 +133,7 @@ fn amostras_feature() -> Vec<FeatureKind> {
         mover(),
         FeatureKind::MoveBody(MoveBody { xf: BodyXf::Rotate { axis: Z, angle: s("30") } }),
         estampo(Id(1), 0),
-        FeatureKind::SmFlangedHole(SmFlangedHole { sketch: Id(1), diameter: s("8"), height: s("4"), flip: false, points: vec![], standard: String::new() }),
+        FeatureKind::SmFlangedHole(SmFlangedHole { sketch: Id(1), diameter: s("8"), height: s("4"), flip: false, points: vec![], standard: String::new(), serie: None }),
         recorte(Id(1)),
         FeatureKind::SmLoftFlange(SmLoftFlange { a: Id(1), b: Id(2), ruled: false, flip: false }),
         FeatureKind::StructLigacao(Ligacao::nova(TipoLigacao::Dobradica, PontaRef::default(), Some(PontaRef::default()))),
@@ -161,7 +161,7 @@ fn estampo(sketch: Id, kind: u8) -> FeatureKind {
     FeatureKind::SmStamp(SmStamp { sketch, depth: s("3"), flip: false, kind, width: String::new(), punch: None })
 }
 fn recorte(sketch: Id) -> FeatureKind {
-    FeatureKind::SmCut(SmCut { sketch, mode: 0, offset: String::new(), draft: s("5"), height: s("4"), flip: false, normal_face: false })
+    FeatureKind::SmCut(SmCut { sketch, mode: 0, offset: String::new(), draft: s("5"), height: s("4"), flip: false, normal_face: false, passagem: None })
 }
 
 fn amostras_ref() -> Vec<RefKind> {

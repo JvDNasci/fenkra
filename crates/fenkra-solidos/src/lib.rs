@@ -142,6 +142,7 @@ mod st_cantos_b491_tests;
 #[cfg(test)]
 mod tangencia_b513_tests;
 pub mod chapa_canto;
+mod chapa_painel;
 pub mod chapa_desdobra;
 pub mod chapa_converte;
 mod chapa_converte_mapa;
@@ -5191,6 +5192,8 @@ impl Ctx<'_> {
                 | FeatureKind::SmProfileFlange(_)
                 | FeatureKind::SmCurveFlange(_)
         );
+        // a passagem de reforçador nasce na chapa plana e ela mesma segue as dobras (`chapa_painel`)
+        let own = own || matches!(&f.kind, FeatureKind::SmCut(c) if c.passagem.is_some());
         // recorte "normal à face" não acompanha a chapa pelas dobras: corta reto do plano do sketch
         let normal = matches!(&f.kind, FeatureKind::SmCut(c) if c.normal_face);
         (!own && !normal && f.flat_space != sh.flat && !self.sheet_maps.is_empty()).then_some((f.flat_space, sh.flat))
@@ -6579,6 +6582,9 @@ impl Ctx<'_> {
                 }
             }
             FeatureKind::SmFlangedHole(h) => {
+                if let Some(s) = &h.serie {
+                    return self.furos_em_serie(f, h, s);
+                }
                 let sp = self.sheet()?;
                 // tabela de furos flangeados: diâmetro e altura da linha escolhida
                 let row = fenkra_core::FLANGED_HOLES.iter().find(|r| r.0 == h.standard);
@@ -6627,6 +6633,9 @@ impl Ctx<'_> {
                 Ok(None)
             }
             FeatureKind::SmCut(c) => {
+                if let Some(p) = &c.passagem {
+                    return self.passagens(f, c, p);
+                }
                 let sp = self.sheet()?;
                 let (frame, sk) = &self.sketch(c.sketch)?;
                 if sk.loops.is_empty() {
@@ -11272,7 +11281,7 @@ mod tests {
         let p0 = data.add_point(&mut al, 50., 25.);
         data.add_curve(&mut al, fenkra_core::sketch::Curve::Point { p: p0 }, false);
         let sp = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Datum(top), data }));
-        d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: sp, diameter: s("10"), height: s("6"), flip: false, points: vec![], standard: String::new() }));
+        d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: sp, diameter: s("10"), height: s("6"), flip: false, points: vec![], standard: String::new(), serie: None }));
         let r = check(&d);
         assert!(near(r.bodies[0].mass.volume, 10000. + PI * 24. * 6. - PI * 25. * 2., 1e-3), "furo flangeado {}", r.bodies[0].mass.volume);
         // aba recuada 10 mm de cada lado com alívio de 3 mm
@@ -11316,7 +11325,7 @@ mod tests {
         let mut d = base();
         let top = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "2");
         let sq = sk_rect(&mut d, PlaneRef::Datum(top), [20., 20.], [40., 30.]);
-        let cut = d.add_feature(FeatureKind::SmCut(SmCut { sketch: sq, mode: 0, offset: String::new(), draft: s("0"), height: s("0"), flip: false, normal_face: false }));
+        let cut = d.add_feature(FeatureKind::SmCut(SmCut { sketch: sq, mode: 0, offset: String::new(), draft: s("0"), height: s("0"), flip: false, normal_face: false, passagem: None }));
         let r = check(&d);
         assert!(near(vol(&r), 10000. - 400., 1e-3), "recorte {}", vol(&r));
         // folga de 1 mm: 22×12

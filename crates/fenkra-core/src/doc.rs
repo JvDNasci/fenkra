@@ -2768,6 +2768,31 @@ pub struct SmFlangedHole {
     /// linha da tabela de furos flangeados (vazio = medidas à mão)
     #[serde(default)]
     pub standard: String,
+    /// furos em série ao longo da linha do sketch, com o diâmetro seguindo a altura da alma (B625)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub serie: Option<SerieFlangeada>,
+}
+
+/// Série de furos flangeados: o diâmetro de cada um é a altura da alma ali menos duas margens.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct SerieFlangeada {
+    pub quantidade: String,
+    /// chapa que sobra entre a borda do furo e a borda da alma, em cada lado
+    pub margem: String,
+    /// limite do diâmetro (vazio = sem limite)
+    #[serde(default)]
+    pub maximo: String,
+}
+
+/// Passagem de reforçador: rebaixo na borda da alma que atravessa a dobra e a aba.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PassagemReforcador {
+    pub largura: String,
+    /// quanto entra na alma, a partir da borda
+    pub altura: String,
+    /// diâmetro do alívio nos dois cantos de dentro (vazio ou 0 = canto vivo)
+    #[serde(default)]
+    pub alivio: String,
 }
 
 /// Recorte na chapa pelo perfil de um sketch, normal à chapa (dobrado ou planificado).
@@ -2788,6 +2813,9 @@ pub struct SmCut {
     /// (dobrado ou planificado) é levado ao estado atual, inclusive pelo raio da dobra.
     #[serde(default)]
     pub normal_face: bool,
+    /// modo 3: passagem de reforçador em cada ponto do sketch (B625)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passagem: Option<PassagemReforcador>,
 }
 
 /// Aba por perfil (aba complexa): cadeia aberta de um sketch, com cantos no raio da chapa, puxada
@@ -3763,13 +3791,23 @@ impl FeatureKind {
             SmFlangedHole(h) => {
                 ids(&mut h.sketch);
                 exprs(&mut h.diameter);
-                exprs(&mut h.height)
+                exprs(&mut h.height);
+                if let Some(s) = &mut h.serie {
+                    for e in [&mut s.quantidade, &mut s.margem, &mut s.maximo] {
+                        exprs(e)
+                    }
+                }
             }
             SmCut(s) => {
                 ids(&mut s.sketch);
                 exprs(&mut s.offset);
                 exprs(&mut s.draft);
-                exprs(&mut s.height)
+                exprs(&mut s.height);
+                if let Some(p) = &mut s.passagem {
+                    for e in [&mut p.largura, &mut p.altura, &mut p.alivio] {
+                        exprs(e)
+                    }
+                }
             }
             SmProfileFlange(p) => {
                 ids(&mut p.sketch);

@@ -16,4 +16,15 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Lado da chapa", "Side of the sheet"),
     ("Parede para fora: mantém o volume interno.", "Wall outward: keeps the inner volume."),
     ("Parede para dentro: mantém a medida de fora.", "Wall inward: keeps the outer size."),
+    // B625: furos em série e passagem de reforçador
+    ("em série, com o diâmetro seguindo a altura da alma", "in series, with the diameter following the web height"),
+    ("Margem até a borda", "Margin to the edge"),
+    ("limitar o diâmetro", "limit the diameter"),
+    ("Diâmetro máximo", "Maximum diameter"),
+    ("Desenhe uma linha ao longo da alma. Cada furo fica no meio da altura; o diâmetro é a altura ali menos duas margens. Na planificada sai o pré-furo, estimado por volume constante.", "Draw a line along the web. Each hole sits at mid height; its diameter is the height there minus two margins. The flat pattern shows the pilot hole, estimated by constant volume."),
+    ("passagem de reforçador", "stiffener cutout"),
+    ("Largura da passagem", "Cutout width"),
+    ("Altura na alma", "Height into the web"),
+    ("Alívio dos cantos", "Corner relief"),
+    ("Um ponto do esboço para cada reforçador, perto da borda da alma. O rebaixo atravessa a dobra e a aba e vale na dobrada e na planificada.", "One sketch point per stiffener, near the web edge. The cutout goes through the bend and the flange, folded and flat."),
 ];

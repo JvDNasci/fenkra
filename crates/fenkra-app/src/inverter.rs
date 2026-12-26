@@ -123,7 +123,8 @@ pub fn bool_de_feature(k: &mut FeatureKind, campo: u8) -> Option<&mut bool> {
         // o reforço (3) fica no canto da dobra e o punção (4) segue o corpo dele: não têm lado
         FeatureKind::SmStamp(x) if x.kind <= 2 => &mut x.flip,
         FeatureKind::SmFlangedHole(x) => &mut x.flip,
-        FeatureKind::SmCut(x) => &mut x.flip,
+        // a passagem de reforçador atravessa a chapa: não tem lado
+        FeatureKind::SmCut(x) if x.passagem.is_none() => &mut x.flip,
         FeatureKind::Plastico(x) => crate::inverter_resto::reverso_do_plastico(x),
         // só a dobradiça tem face a escolher; as outras ligações ficam onde os membros se encontram
         FeatureKind::StructLigacao(x) if x.tipo == TipoLigacao::Dobradica => &mut x.inverter,
