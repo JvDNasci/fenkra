@@ -12,7 +12,7 @@ use fenkra_solidos::CutRow;
 pub fn secao(app: &mut App, ui: &mut egui::Ui, linhas: &[CutRow]) {
     egui::CollapsingHeader::new(tr("Plano de corte das barras")).id_salt("st_plano_corte").show(ui, |ui| {
         let id = egui::Id::new("st_plano_ajustes");
-        let padrao = app.open.doc.props.stock_length.trim().parse::<f64>().ok().filter(|v| *v > 0.).unwrap_or(6000.);
+        let padrao = app.doc().props.stock_length.trim().parse::<f64>().ok().filter(|v| *v > 0.).unwrap_or(6000.);
         let mut aj = ui.data(|d| d.get_temp::<Ajustes>(id)).unwrap_or(Ajustes { barra: padrao, serra: 3., sobra_minima: 300. });
         ui.horizontal(|ui| {
             ui.label(tr("Barra"));
@@ -88,13 +88,13 @@ pub fn resumo_de_solda(app: &App, ui: &mut egui::Ui) {
             ui.add(crate::ui_ext::dv(&mut taxa).speed(0.05).range(0.01..=50.0).suffix(" kg/h").dica(tr("Quanto metal o processo deposita por hora de arco aberto. Digite o valor do seu processo; 1,5 é só um ponto de partida.")));
         });
         ui.data_mut(|d| d.insert_temp(id_taxa, taxa));
-        let guardado = ui.data(|d| d.get_temp::<Cordoes>(id_cache)).filter(|c| c.0 == app.open.doc);
+        let guardado = ui.data(|d| d.get_temp::<Cordoes>(id_cache)).filter(|c| &c.0 == app.doc());
         let cordoes = guardado.unwrap_or_else(|| {
-            let novo = std::sync::Arc::new((app.open.doc.clone(), fenkra_solidos::weld_beads(&app.open.doc)));
+            let novo = std::sync::Arc::new((app.doc().clone(), fenkra_solidos::weld_beads(app.doc())));
             ui.data_mut(|d| d.insert_temp(id_cache, novo.clone()));
             novo
         });
-        let densidade = fenkra_core::materiais::densidade(&app.open.doc.props.material);
+        let densidade = fenkra_core::materiais::densidade(&app.doc().props.material);
         let linhas = fenkra_solidos::st_resumo_solda::resumo(&cordoes.1, densidade, taxa);
         if linhas.is_empty() {
             ui.label(RichText::new(tr("Nenhum cordão de solda na peça.")).weak());
@@ -136,11 +136,11 @@ type Conferencia = std::sync::Arc<(fenkra_core::Document, Result<Vec<fenkra_soli
 pub fn conferencia_de_pares(app: &App, ui: &mut egui::Ui) {
     let id = egui::Id::new("st_conferencia_pares");
     if ui.button(tr("Conferir interferência nos nós")).on_hover_text(tr("Mede, par a par, o volume que um membro invade do outro, inclusive entre os que não têm canto definido entre si.")).clicked() {
-        let r = fenkra_solidos::st_pares::conferir(&fenkra_solidos::structural_members(&app.open.doc));
-        ui.data_mut(|d| d.insert_temp(id, Conferencia::new((app.open.doc.clone(), r))));
+        let r = fenkra_solidos::st_pares::conferir(&fenkra_solidos::structural_members(app.doc()));
+        ui.data_mut(|d| d.insert_temp(id, Conferencia::new((app.doc().clone(), r))));
     }
     // resultado de antes de uma mudança na peça não vale mais
-    let Some(c) = ui.data(|d| d.get_temp::<Conferencia>(id)).filter(|c| c.0 == app.open.doc) else { return };
+    let Some(c) = ui.data(|d| d.get_temp::<Conferencia>(id)).filter(|c| &c.0 == app.doc()) else { return };
     match &c.1 {
         Ok(p) if p.is_empty() => {
             ui.label(tr("Nenhum membro invade outro."));
