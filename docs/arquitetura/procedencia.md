@@ -527,3 +527,20 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
   marcha por tetraedros; área da gota, deduzida no teste.
 - **Sugestões sem fonte:** parede, furo, pino, vão e balanço por processo; pino 6 x 16 com 0,3 de folga; célula de 10 mm
   a 25 % com casca de 1,6. São pontos de partida, e a tela diz isso.
+
+## Parede do tubo e ligações com o pórtico (B631, ADR 0161), consulta em 26/12/2026
+- **BNBC 2012, parte 6, capítulo 10** (texto público que reproduz o capítulo K da AISC 360-10):
+  https://law.resource.org/pub/bd/bnbc.2012/gov.bd.bnbc.2012.06.10.2.pdf, itens 10.11.2.2, 10.11.2.3 e
+  10.11.3.2, p. 6-554 a 6-566. Usados: Qf, plastificação, puncionamento, largura efetiva, momentos em
+  tubo redondo e os limites de validade.
+- **Steel Tube Institute, J. A. Packer**, momentos no plano e fora dele em tubo retangular (mar. 2019,
+  p. 2 a 5): https://steeltubeinstitute.org/wp-content/uploads/2020/09/HSS_Article_SteppedHSS_T-Cross-Connections_0319_060120.pdf
+- **Idem**, chapa atravessada (jan. 2015, p. 2 a 4):
+  https://steeltubeinstitute.org/wp-content/uploads/2020/09/HSS_Article_Transverse_PlateToSquareRectangular_0115_060120.pdf
+- **Steel Tube Institute**, exemplo resolvido (jan. 2023, p. 3, 7, 9 e 10), usado nos testes (largura
+  efetiva, momento, esmagamento, rasgamento) e na soma linear das solicitações:
+  https://steeltubeinstitute.org/wp-content/uploads/2023/02/HSS_Article_Round-HSS-HSS-Connection-Examples-011323.pdf
+- **Uma fonte só:** as fórmulas de tubo redondo (BNBC). **Sem conferência nova:** as de parafuso,
+  chumbador e placa de base são as do B135 (NBR 8800, registradas acima como escritas de memória);
+  só o esmagamento e o rasgamento foram comparados, na forma nominal, com o exemplo publicado.
+- Fórmulas reescritas com nossas palavras. É pré-dimensionamento.
