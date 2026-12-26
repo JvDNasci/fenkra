@@ -1,0 +1,10 @@
+{
+  "descricao": "Dobra por linha sem esboço (ADR 0157). Chapa de exemplo aberta, comando Dobra por linha com 'linha de esboço, aresta, curva ou interseção' marcado, janela 1400 x 850. À mão: abrir Criar aqui, Plano com face, clicar um plano e a face de cima, Criar. Critério: o campo mostra a curva criada, a prévia da dobra aparece na linha, o elemento novo entra em Geometria e concluir não deixa nada aceso. Repetir clicando uma aresta e depois outra: fica uma curva só na árvore. Um Ctrl+Z desfaz a criação e a escolha juntas.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "entrada_criar_aqui",
+      "esperar": 6
+    }
+  ]
+}

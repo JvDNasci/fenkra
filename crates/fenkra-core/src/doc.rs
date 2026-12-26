@@ -3831,6 +3831,9 @@ impl FeatureKind {
                 exprs(&mut j.run)
             }
             SmBend(b) => {
+                if let Some(x) = &mut b.sketch {
+                    ids(x)
+                }
                 exprs(&mut b.angle);
                 if let Some(r) = &mut b.radius {
                     exprs(r)

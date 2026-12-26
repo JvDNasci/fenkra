@@ -8,6 +8,7 @@ pub mod erro;
 pub mod erro_acionavel;
 mod erro_corpo;
 mod dominio_viz;
+mod entrada_perfil;
 mod concordancia;
 mod polos;
 mod secao_corpo;
@@ -3386,7 +3387,7 @@ impl Ctx<'_> {
         })
     }
 
-    /// Perfil de um comando: sketch, ou curva fechada e plana do wireframe (o plano sai da curva).
+    /// Entrada de perfil, linha ou ponto de um comando: sketch, domínio ou qualquer referência (ADR 0157).
     fn sketch(&self, id: Id) -> Result<(Frame, Arc<EvalSketch>), String> {
         if let Some(s) = self.sketches.get(&id) {
             return Ok(s.clone());
@@ -3400,79 +3401,12 @@ impl Ctx<'_> {
             };
         }
         if self.doc.feature(id).is_none() && (self.doc.reference(id).is_some() || self.doc.external.iter().any(|e| e.id == id)) {
-            return self.wire_profile(id);
+            return self.perfil_de_referencia(id);
         }
         Err(match self.doc.feature(id) {
             Some(f) => format!("o sketch '{}' está inativo ou com erro", f.name),
             None => format!("referência perdida: sketch #{} não existe — reedite ou substitua a referência", id.0),
         })
-    }
-
-    /// Curva do wireframe como perfil: precisa ser fechada e plana; círculo vira círculo exato e
-    /// curvas suaves (spline, cônica…) viram spline, cantos ficam retos.
-    fn wire_profile(&self, id: Id) -> Result<(Frame, Arc<EvalSketch>), String> {
-        use fenkra_kernel::Seg2;
-        let name = self.doc.name_of(id);
-        let c = match self.geo(id, 1)? {
-            Geo::Curve(c) => c,
-            _ => return Err(format!("'{name}' não é um sketch nem uma curva: escolha um sketch ou uma curva fechada do wireframe")),
-        };
-        let fr = c.plane().map_err(|e| format!("'{name}' não serve de perfil: {e} — escolha um sketch ou uma curva plana"))?;
-        let uv = |p: V3| {
-            let d = geo3d::sub(p, fr.origin);
-            [geo3d::dot(d, fr.x), geo3d::dot(d, fr.y())]
-        };
-        let mut pts: Vec<V3> = c.pts.clone();
-        let closed = c.closed || (pts.len() > 2 && geo3d::dist(pts[0], *pts.last().unwrap()) < 1e-6);
-        if !closed {
-            return Err(format!("'{name}' é aberta: o perfil de um sólido precisa de contorno fechado (feche a curva ou junte as curvas com 'Juntar')"));
-        }
-        if pts.len() > 2 && geo3d::dist(pts[0], *pts.last().unwrap()) < 1e-6 {
-            pts.pop();
-        }
-        pts.dedup_by(|a, b| geo3d::dist(*a, *b) < 1e-9);
-        // B559: com a curva exata, cada trecho vira o segmento exato do perfil
-        let exato = c.exata.as_ref().and_then(|e| {
-            let no_plano = |n: V3| geo3d::dot(geo3d::unit(n).unwrap_or([0.; 3]), fr.normal) > 1. - 1e-9;
-            let fora = |p: V3| geo3d::dot(geo3d::sub(p, fr.origin), fr.normal).abs() > 1e-6;
-            e.0.iter()
-                .map(|t| match t {
-                    geo3d::Trecho3::Reta(a, b) if !fora(*a) && !fora(*b) => Some(Seg2::Line(uv(*a), uv(*b))),
-                    geo3d::Trecho3::Arco(a, m, b) if ![a, m, b].iter().any(|p| fora(**p)) => Some(Seg2::Arc(uv(*a), uv(*m), uv(*b))),
-                    geo3d::Trecho3::Circulo { centro, normal, raio, .. } if !fora(*centro) && geo3d::dot(*normal, fr.normal).abs() > 1. - 1e-9 => Some(Seg2::Circle(uv(*centro), *raio)),
-                    geo3d::Trecho3::Interpolada { pts, fechada: false } if !pts.iter().any(|p| fora(*p)) => Some(Seg2::Spline(pts.iter().map(|p| uv(*p)).collect())),
-                    geo3d::Trecho3::Elipse { centro, normal, maior, menor, t0, t1 } if !fora(*centro) && no_plano(*normal) => {
-                        Some(Seg2::Ellipse(uv(*centro), [geo3d::dot(*maior, fr.x), geo3d::dot(*maior, fr.y())], *menor, *t0, *t1))
-                    }
-                    _ => None,
-                })
-                .collect::<Option<Vec<Seg2>>>()
-        });
-        let lp: Vec<Seg2> = if let Some(segs) = exato {
-            segs
-        } else if let Some((ctr, _, r)) = c.circle.filter(|_| c.closed) {
-            vec![Seg2::Circle(uv(ctr), r)]
-        } else {
-            let p: Vec<[f64; 2]> = pts.iter().map(|q| uv(*q)).collect();
-            let n = p.len();
-            if n < 3 {
-                return Err(format!("'{name}' tem pontos de menos para um perfil"));
-            }
-            // trechos suaves viram spline (sem facetar); cantos vivos ficam retos
-            let mut segs = vec![];
-            for run in fenkra_core::sketch::smooth_runs(&p, true) {
-                if run.len() >= 4 {
-                    segs.push(Seg2::Spline(run.iter().map(|i| p[*i]).collect()));
-                } else {
-                    for w in run.windows(2) {
-                        segs.push(Seg2::Line(p[w[0]], p[w[1]]));
-                    }
-                }
-            }
-            segs
-        };
-        let es = EvalSketch { loops: vec![lp], ..Default::default() };
-        Ok((fr, Arc::new(es)))
     }
 
     /// Polilinha 3D da geometria externa de um sketch, no estado atual do modelo.

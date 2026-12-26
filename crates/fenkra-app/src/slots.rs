@@ -44,7 +44,7 @@ pub fn label(id: Id) -> Option<String> {
         x if x == UNSET_PLANE => "um plano, face plana, sketch ou curva plana",
         x if x == UNSET_SURF => "uma face ou superfície",
         x if x == UNSET_AXIS => "uma aresta, linha, eixo, face plana (normal) ou cilíndrica (eixo)",
-        x if x == UNSET_SKETCH => "um sketch ou curva fechada do wireframe",
+        x if x == UNSET_SKETCH => "um sketch, aresta ou curva",
         _ => return None,
     };
     Some(format!("⊙ {} {}", crate::i18n::tr("selecione"), crate::i18n::tr(what)))

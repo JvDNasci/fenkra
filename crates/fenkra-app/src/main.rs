@@ -104,6 +104,7 @@ mod sketch_posicao_ui;
 mod geo_ui;
 mod caixa_arvore;
 mod campo_unico;
+mod entrada_ui;
 #[cfg(test)]
 mod campos_universais_testes;
 mod caixa_selecao;

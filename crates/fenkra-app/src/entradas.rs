@@ -43,7 +43,7 @@ impl Espera {
     /// Frase do que clicar, para quem olha o painel.
     pub fn dica(self) -> &'static str {
         match self {
-            Espera::Perfil => "clique num sketch ou curva fechada no 3D ou na árvore",
+            Espera::Perfil => "clique num sketch, aresta ou curva no 3D ou na árvore",
             Espera::Eixo => "clique numa aresta reta, eixo, face plana ou cilíndrica",
             Espera::Face => "clique numa face da peça",
             Espera::Aresta => "clique numa aresta da peça",
