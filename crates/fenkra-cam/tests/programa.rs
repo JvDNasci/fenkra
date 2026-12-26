@@ -534,3 +534,34 @@ fn superficie_com_dado_errado_bloqueia() {
     let baixo = AlvoGeo::Malha(cunha().iter().map(|t| [t[0], t[2], t[1]]).collect());
     caso(cunha(), [40., 20., 15.], vec![(superficie(0.02), vec![baixo])]).bloqueia(Codigo::Alvo);
 }
+
+/// Bloco de 60 × 40 com o topo em arco de raio 50, de Z 10 nas pontas a 20 no meio, em `n` cordas.
+fn lombada(n: usize) -> Vec<[P3; 3]> {
+    let a = 0.6_f64.asin();
+    let q: Vec<P2> = (0..=n).map(|k| -a + 2. * a * k as f64 / n as f64).map(|t| [30. + 50. * t.sin(), 50. * t.cos() - 30.]).collect();
+    q.windows(2).flat_map(|w| {
+        let p = |i: usize, y: f64| [w[i][0], y, w[i][1]];
+        [[p(0, 0.), p(1, 0.), p(1, 40.)], [p(0, 0.), p(1, 40.), p(0, 40.)]]
+    }).collect()
+}
+
+/// No programa a face escolhida vem da malha de exibição e a peça da malha fina: as duas não coincidem.
+#[test]
+fn lombada_com_a_face_em_malha_grossa_e_acabada_ate_a_beira() {
+    // 32 cordas na peça (flecha 0,01) e 8 na face escolhida: 50·(1 − cos 4,61°) = 0,16 mm de flecha
+    for por_y in [false, true] {
+        for n in [8, 32] {
+            let mut op = superficie(0.05);
+            op.tipo = TipoOp::Superficie { crista: 0.05, ao_longo_de_y: por_y, camadas: true };
+            let mut c = caso(lombada(32), [60., 40., 20.], vec![(op, vec![AlvoGeo::Malha(lombada(n))])]);
+            c.s.cam.preparo.sobra = [5., 5., 5., 5., 0., 1.];
+            let p = c.roda();
+            assert_eq!(p.graves().count(), 0, "{:?}", p.problemas);
+            assert_eq!(p.comparacao.invasao, 0.);
+            // a esfera encosta na beira com a normal da última corda: 3·sen(36,87° − 1,15°) = 1,751 para fora
+            let x = p.simulacao.passos.iter().filter(|q| !q.rapido).map(|q| q.b[0]).fold(f64::MAX, f64::min);
+            assert!((x + 1.751).abs() < 5e-3, "{por_y} {n}: {x}");
+            assert!(p.comparacao.sobra_max < 0.06, "{por_y} {n}: {}", p.comparacao.sobra_max);
+        }
+    }
+}
