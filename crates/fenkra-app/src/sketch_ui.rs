@@ -2076,7 +2076,7 @@ fn draw_fields(painter: &egui::Painter, at: Pos2, entry: &ValueEntry, fields: &[
         painter.rect_filled(row, 3., vis.extreme_bg_color);
         painter.rect_stroke(row, 3., if focus { vis.selection.stroke } else { vis.widgets.noninteractive.bg_stroke }, egui::StrokeKind::Inside);
         painter.text(row.left_center() + egui::vec2(6., 0.), egui::Align2::LEFT_CENTER, tr(f.label), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), vis.weak_text_color());
-        painter.text(row.right_center() - egui::vec2(22., 0.), egui::Align2::RIGHT_CENTER, value, font.clone(), if valid { vis.text_color() } else { BAD });
+        painter.text(row.right_center() - egui::vec2(22., 0.), egui::Align2::RIGHT_CENTER, value, font.clone(), if valid { vis.text_color() } else { crate::theme::st_err() });
         if lock.is_some() {
             draw_lock(painter, row.right_center() - egui::vec2(11., 0.), vis.selection.stroke.color);
         }
@@ -2207,7 +2207,8 @@ pub(crate) fn changed_curves(before: &SketchData, after: &SketchData) -> Vec<(Ve
 }
 
 fn ghost_stroke() -> Stroke {
-    Stroke::new(1.5, FREE.gamma_multiply(0.7))
+    let tinta = crate::sketch_cores::atuais();
+    Stroke::new(1.5, tinta.livre.gamma_multiply(0.7))
 }
 
 /// Desenha uma polilinha da prévia; um ponto só vira uma marca.
@@ -2254,20 +2255,21 @@ fn destaca(painter: &egui::Painter, v: &View, sk: &SketchData, sel: &[Ent], cor:
 /// Resultado da restrição antes de aplicar: fantasma resolvido, vermelho se conflitar; em sketch
 /// grande, só o destaque dos elementos.
 fn draw_previa(painter: &egui::Painter, v: &View, sk: &SketchData, sel: &[Ent], previa: &crate::sketch_barra::Previa, junto: Pos2, dark: bool) {
+    let tinta = crate::sketch_cores::atuais();
     use crate::sketch_barra::Previa;
     match previa {
         Previa::Fantasma { depois, conflito } => {
-            let cor = if *conflito { BAD } else { FREE };
+            let cor = if *conflito { tinta.erro } else { tinta.livre };
             for (uv, _) in changed_curves(sk, depois) {
                 painter.add(egui::Shape::line(uv.into_iter().map(|q| v.to_screen(q)).collect(), Stroke::new(2., cor.gamma_multiply(0.85))));
             }
             if *conflito {
-                destaca(painter, v, sk, sel, BAD);
+                destaca(painter, v, sk, sel, tinta.erro);
                 draw_tag(painter, junto, tr("conflita com as restrições do sketch").to_string(), dark);
             }
         }
         Previa::Destaque => {
-            destaca(painter, v, sk, sel, SEL);
+            destaca(painter, v, sk, sel, tinta.escolhido);
             draw_tag(painter, junto, tr("sketch grande: a prévia só destaca").to_string(), dark);
         }
     }
@@ -2289,10 +2291,11 @@ fn caixa_da_selecao(sk: &SketchData, v: &View, sel: &[Ent]) -> Option<Rect> {
 
 /// Rótulo de medida preso à prévia.
 fn draw_tag(painter: &egui::Painter, pos: Pos2, text: String, dark: bool) {
-    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), FREE);
+    let tinta = crate::sketch_cores::atuais();
+    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), tinta.livre);
     let r = Rect::from_center_size(pos, galley.size() + egui::vec2(6., 2.));
     painter.rect_filled(r, 3., if dark { Color32::from_black_alpha(170) } else { Color32::from_white_alpha(220) });
-    painter.galley(r.min + egui::vec2(3., 1.), galley, FREE);
+    painter.galley(r.min + egui::vec2(3., 1.), galley, tinta.livre);
 }
 
 /// Dica junto ao cursor. Tem fundo porque passa por cima da sombra do perfil, que é da cor dela.
@@ -2308,11 +2311,6 @@ fn measure_text(m: &Measure) -> String {
 }
 
 // ---------------------------------------------------------------- desenho e interação
-
-const FREE: Color32 = Color32::from_rgb(80, 170, 255);
-const SEL: Color32 = Color32::from_rgb(255, 205, 60);
-const BAD: Color32 = Color32::from_rgb(255, 90, 80);
-const CONSTR: Color32 = Color32::from_rgb(230, 160, 70);
 
 fn glyph(k: &Kind) -> &'static str {
     match k {
@@ -2335,14 +2333,15 @@ fn glyph(k: &Kind) -> &'static str {
 
 /// Estado do solver em palavras, com a cor que o acompanha.
 fn status_line(st: &SolveReport) -> (String, Color32) {
+    let tinta = crate::sketch_cores::atuais();
     if !st.converged {
-        (format!("⚠ {}: {}", tr("Conflito entre restrições"), st.failing.len()), BAD)
+        (format!("⚠ {}: {}", tr("Conflito entre restrições"), st.failing.len()), crate::theme::st_err())
     } else if st.redundant > 0 {
-        (format!("{}: {}", tr("Redundante"), st.redundant), SEL)
+        (format!("{}: {}", tr("Redundante"), st.redundant), crate::theme::st_warn())
     } else if st.dof == 0 {
-        (format!("✔ {}", tr("Totalmente restrito")), Color32::from_rgb(120, 210, 130))
+        (format!("✔ {}", tr("Totalmente restrito")), crate::theme::st_ok())
     } else {
-        (format!("{} · {} {}", tr("Sub-restrito"), st.dof, tr("grau(s) de liberdade")), FREE)
+        (format!("{} · {} {}", tr("Sub-restrito"), st.dof, tr("grau(s) de liberdade")), tinta.livre)
     }
 }
 
@@ -2362,6 +2361,7 @@ fn norm_ponto(e: Ent, sk: &SketchData) -> Ent {
 /// ela toca. Ao soltar, entra na seleção o que a tela mostra.
 #[allow(clippy::too_many_arguments)]
 fn janela_em_curso(edit: &mut SketchEdit, painter: &egui::Painter, resp: &egui::Response, sk: &SketchData, tela: &dyn Fn([f64; 2]) -> Pos2, ocultas: (&HashSet<Id>, &HashSet<Id>), fim: Option<Pos2>, shift: bool) {
+    let tinta = crate::sketch_cores::atuais();
     let (Some(ini), Some(fim)) = (edit.janela, fim) else {
         if resp.drag_stopped() {
             edit.janela = None;
@@ -2370,12 +2370,12 @@ fn janela_em_curso(edit: &mut SketchEdit, painter: &egui::Painter, resp: &egui::
     };
     let r = Rect::from_two_pos(ini, fim);
     let cruzada = crate::sketch_cadeia::e_cruzada(ini, fim);
-    painter.rect_filled(r, 0., SEL.gamma_multiply(0.08));
+    painter.rect_filled(r, 0., tinta.escolhido.gamma_multiply(0.08));
     let borda: Vec<Pos2> = vec![r.left_top(), r.right_top(), r.right_bottom(), r.left_bottom(), r.left_top()];
     if cruzada {
-        painter.extend(egui::Shape::dashed_line(&borda, Stroke::new(1., SEL), 6., 4.));
+        painter.extend(egui::Shape::dashed_line(&borda, Stroke::new(1., tinta.escolhido), 6., 4.));
     } else {
-        painter.add(egui::Shape::line(borda, Stroke::new(1., SEL)));
+        painter.add(egui::Shape::line(borda, Stroke::new(1., tinta.escolhido)));
     }
     if resp.drag_stopped() {
         let achados = crate::sketch_cadeia::na_janela(sk, tela, r, cruzada);
@@ -2408,6 +2408,7 @@ fn clique_fora_das_curvas(edit: &mut SketchEdit, sk: &SketchData, uv: Option<[f6
 }
 
 pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Response, cam: Camera) {
+    let tinta = crate::sketch_cores::atuais();
     let Some(f) = frame(app) else { return };
     // B437: prévia e escolha da origem e dos eixos no 3D, antes de copiar o sketch (ela muda a posição)
     let escolheu = crate::sketch_posicao_ui::overlay(app, ui, &ui.painter_at(rect), &cam, rect, &f, resp);
@@ -2418,7 +2419,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     let v = View { cam, rect, f };
     let vars = app.vars();
     let dark = !app.light_background();
-    let defined = if dark { Color32::from_rgb(235, 238, 242) } else { Color32::from_rgb(20, 24, 30) };
+    let defined = tinta.definido;
     let painter = ui.painter_at(rect);
     let ppm = v.ppm();
     let original = sk.clone();
@@ -2490,33 +2491,33 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     }
 
     // ---------- curvas
-    let pt_color = |id: Id| if report.fixed_points.contains(&id) { defined } else { FREE };
+    let pt_color = |id: Id| if report.fixed_points.contains(&id) { defined } else { tinta.livre };
     // B437: eixos H e V do sketch, sempre à mostra e atravessando a vista
     for (eixo, eixo_v) in sk.eixos.map(|e| [(e.h, false), (e.v, true)]).into_iter().flatten() {
         if let Some((a, b)) = line_ends(&sk, eixo) {
             let (pa, pb) = crate::sketch_posicao_ui::perto_do_meio(sk.pos(a), sk.pos(b));
-            let destaque = selected(Ent::Cv(eixo), edit).then_some(SEL);
+            let destaque = selected(Ent::Cv(eixo), edit).then_some(tinta.escolhido);
             crate::sketch_posicao_ui::desenha_eixo(&painter, rect, v.to_screen(pa), v.to_screen(pb), eixo_v, destaque);
         }
     }
     for c in sk.curves.iter().filter(|c| !curvas_ocultas.contains(&c.id) && !sk.e_eixo(c.id)) {
         let bad = failing.iter().any(|f| sk.constraints.iter().any(|k| k.id == *f && k.kind.refs().contains(&c.id)));
         let all_fixed = SketchData::curve_points(&c.geom).iter().all(|p| report.fixed_points.contains(p));
-        let mut col = if c.construction { CONSTR } else if all_fixed { defined } else { FREE };
+        let mut col = if c.construction { tinta.construcao } else if all_fixed { defined } else { tinta.livre };
         // B547: a cor própria do item (escolhida na barra, dentro do sketch) troca a do estado; erro e
         // seleção continuam por cima, para não sumirem
         if let Some(k) = app.open.doc.cor_sketch(c.id) {
-            col = Color32::from_rgb(k[0], k[1], k[2]);
+            col = crate::theme::cor_do_dado(k);
         }
         if bad {
-            col = BAD;
+            col = tinta.erro;
         }
         if selected(Ent::Cv(c.id), edit) {
-            col = SEL;
+            col = tinta.escolhido;
         }
         // estilo próprio da curva (espessura e tipo de linha), se houver
         let own = app.open.doc.line_style(c.id);
-        let w = own.map(|x| x.width).unwrap_or(if c.construction { 1.2 } else { 2.0 });
+        let w = own.map(|x| x.width).unwrap_or(if c.construction { 1.2 } else { 2.0 }) + if selected(Ent::Cv(c.id), edit) { 1. } else { 0. };
         let pts: Vec<Pos2> = if matches!(c.geom, Curve::Point { .. }) { vec![] } else { curve_uv(&sk, c).into_iter().map(|q| v.to_screen(q)).collect() };
         if c.construction || own.is_some_and(|x| x.dash > 0) {
             for w2 in pts.windows(2) {
@@ -2531,10 +2532,10 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         let s = v.to_screen([p.x, p.y]);
         let mut col = pt_color(p.id);
         if let Some(k) = app.open.doc.cor_sketch(p.id) {
-            col = Color32::from_rgb(k[0], k[1], k[2]);
+            col = crate::theme::cor_do_dado(k);
         }
         if selected(Ent::Pt(p.id), edit) {
-            col = SEL;
+            col = tinta.escolhido;
         }
         let is_hole = sk.curves.iter().any(|c| matches!(c.geom, Curve::Point { p: q } if q == p.id) && !c.construction);
         if is_hole {
@@ -2610,7 +2611,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             let r = Rect::from_center_size(pos, egui::vec2(13., 13.));
             // símbolo discreto; destaca quando o elemento ou a restrição está selecionado
             let related = refs.iter().any(|x| edit.sel.contains(&Ent::Cv(*x)) || edit.sel.contains(&Ent::Pt(*x)));
-            let col = if bad { BAD } else if sel || related { SEL } else if dark { Color32::from_white_alpha(120) } else { Color32::from_black_alpha(120) };
+            let col = if bad { tinta.erro } else if sel || related { tinta.escolhido } else if dark { Color32::from_white_alpha(120) } else { Color32::from_black_alpha(120) };
             if sel || related || bad {
                 painter.circle_stroke(pos, 7., Stroke::new(1., col));
             }
@@ -2620,16 +2621,14 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         }
         // ---- cotas
         let col = if bad {
-            BAD
+            tinta.erro
         } else if sel {
-            SEL
+            tinta.escolhido
         } else if c.reference {
             // referência em cinza: informa, não comanda
             if dark { Color32::from_white_alpha(120) } else { Color32::from_black_alpha(120) }
-        } else if dark {
-            Color32::from_rgb(255, 215, 120)
         } else {
-            Color32::from_rgb(150, 70, 0)
+            defined
         };
         if let Some(r) = draw_dim(&painter, &v, &sk, &c.kind, c.label, col, dark, c.reference) {
             edit.hits.push((r, Ent::Cs(c.id)));
@@ -2797,7 +2796,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             cursor_uv = Some(q);
             let motivo = if e == fenkra_core::sketch::EixoHv::H { crate::sketch_snap::Motivo::Horizontal } else { crate::sketch_snap::Motivo::Vertical };
             let inf = crate::sketch_snap::Inferencia { uv: q, linhas: vec![crate::sketch_snap::Linha { de: a, ate: q, motivo }], direcao: None };
-            crate::sketch_snap::desenha_inferencia(&painter, &|x| v.to_screen(x), &inf, SEL);
+            crate::sketch_snap::desenha_inferencia(&painter, &|x| v.to_screen(x), &inf, tinta.escolhido);
             true
         }
         _ => false,
@@ -2808,7 +2807,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             let anterior = edit.chain_last.filter(|_| tool == Tool::Line).and_then(|p| if let [l] = lines_at(&sk, p)[..] { Some(l.0) } else { None });
             let inf = crate::sketch_snap::inferir(&sk, uv, ancora, anterior, 6. / ppm as f64, &[]);
             if !inf.linhas.is_empty() {
-                crate::sketch_snap::desenha_inferencia(&painter, &|q| v.to_screen(q), &inf, FREE);
+                crate::sketch_snap::desenha_inferencia(&painter, &|q| v.to_screen(q), &inf, tinta.livre);
                 cur_snap = Some(Snap::livre(inf.uv));
                 cursor_uv = Some(inf.uv);
                 direcao_inferida = inf.direcao;
@@ -2818,7 +2817,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
 
     // glifo do snap, antes do clique e também ao arrastar com Selecionar; corpo de curva não usa snap
     if let (Some(s), true) = (cur_snap, desenha || matches!(tool, Tool::Move | Tool::Copy | Tool::Rotate | Tool::Scale | Tool::PatLinear | Tool::PatCircular) || edit.drag.as_ref().is_some_and(|d| d.corpo.is_none())) {
-        crate::sketch_snap::desenha_glifo(&painter, v.to_screen(s.uv), s.tipo, SEL);
+        crate::sketch_snap::desenha_glifo(&painter, v.to_screen(s.uv), s.tipo, tinta.escolhido);
     }
 
     // ---------- spline: pontos de inflexão e alças de tangência (Bézier)
@@ -2828,7 +2827,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             for q in fenkra_core::sketch::inflections(&s) {
                 let p = v.to_screen(q);
                 let dia = vec![p + egui::vec2(0., -6.), p + egui::vec2(6., 0.), p + egui::vec2(0., 6.), p + egui::vec2(-6., 0.)];
-                painter.add(egui::Shape::convex_polygon(dia, Color32::from_rgb(255, 150, 40), Stroke::new(1., Color32::BLACK)));
+                painter.add(egui::Shape::convex_polygon(dia, tinta.escolhido, Stroke::new(1., defined)));
             }
         }
     }
@@ -2842,11 +2841,11 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 for side in [1f64, -1.] {
                     let h = [p[i][0] + side * m[i][0] / 3., p[i][1] + side * m[i][1] / 3.];
                     let (hs, ps) = (v.to_screen(h), v.to_screen(p[i]));
-                    let own_col = if own.get(i).is_some_and(|x| x.is_some()) { Color32::from_rgb(255, 150, 40) } else { Color32::from_rgb(120, 170, 230) };
+                    let own_col = if own.get(i).is_some_and(|x| x.is_some()) { defined } else { tinta.livre };
                     painter.line_segment([ps, hs], Stroke::new(1.2, own_col.gamma_multiply(0.8)));
                     let r = ui.interact(Rect::from_center_size(hs, egui::vec2(14., 14.)), egui::Id::unique(("alca_spline", cid.0, i, side > 0.)), egui::Sense::drag());
                     let hot = r.hovered() || r.dragged();
-                    painter.rect_filled(Rect::from_center_size(hs, egui::vec2(8., 8.)), 1.5, if hot { SEL } else { own_col });
+                    painter.rect_filled(Rect::from_center_size(hs, egui::vec2(8., 8.)), 1.5, if hot { tinta.escolhido } else { own_col });
                     if r.dragged() {
                         if let Some(mp) = r.interact_pointer_pos().and_then(|x| v.to_uv(x)) {
                             let d = [3. * (mp[0] - p[i][0]) * side, 3. * (mp[1] - p[i][1]) * side];
@@ -2855,7 +2854,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                         }
                     }
                     if r.hovered() {
-                        painter.text(hs + egui::vec2(10., -10.), egui::Align2::LEFT_BOTTOM, tr("arraste: tangente e intensidade neste ponto"), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), SEL);
+                        painter.text(hs + egui::vec2(10., -10.), egui::Align2::LEFT_BOTTOM, tr("arraste: tangente e intensidade neste ponto"), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), tinta.escolhido);
                     }
                 }
             }
@@ -2877,10 +2876,10 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         let r = ui.interact(Rect::from_center_size(at, egui::vec2(18., 18.)), egui::Id::unique(("pega_cota", pega.cota.0)), if pega.trancada { egui::Sense::hover() } else { egui::Sense::drag() });
         let quente = r.hovered() || r.dragged();
         if pega.trancada {
-            draw_lock(&painter, at, FREE);
+            draw_lock(&painter, at, tinta.livre);
         } else {
-            painter.circle_filled(at, if quente { 7. } else { 5.5 }, if quente { SEL } else { FREE });
-            painter.circle_stroke(at, 8., Stroke::new(1., FREE));
+            painter.circle_filled(at, if quente { 7. } else { 5.5 }, if quente { tinta.escolhido } else { tinta.livre });
+            painter.circle_stroke(at, 8., Stroke::new(1., tinta.livre));
         }
         if r.dragged() {
             if let Some(q) = r.interact_pointer_pos().and_then(|x| v.to_uv(x)) {
@@ -2922,7 +2921,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     if tool == Tool::Select && edit.drag.is_none() && edit.janela.is_none() {
         if let Some(e) = hover.and_then(|p| pick(p, &sk, &edit.hits)).map(|e| norm_ponto(e, &sk)) {
             for s in crate::sketch_arraste::setas(&sk, &report.liberdade, e, cursor_uv) {
-                crate::sketch_arraste::desenha_seta(&painter, &|q| v.to_screen(q), s, FREE);
+                crate::sketch_arraste::desenha_seta(&painter, &|q| v.to_screen(q), s, tinta.livre);
             }
         }
     }
@@ -3268,7 +3267,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 painter.add(egui::Shape::line(pv, ghost_stroke()));
             }
             for c in &edit.clicks {
-                painter.circle_filled(v.to_screen(c.uv), 3., FREE);
+                painter.circle_filled(v.to_screen(c.uv), 3., tinta.livre);
             }
             let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             if secondary_click || double || enter {
@@ -3289,7 +3288,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
             if let Some(h) = hover {
                 let hint = if edit.clicks.len() < 2 { tr("clique nos pontos da spline") } else { tr("Enter / duplo clique / botão direito termina") };
-                dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint.to_string(), FREE);
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint.to_string(), tinta.livre);
             }
         }
 
@@ -3341,7 +3340,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 }
             }
             if let Some(h) = hover {
-                painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, edit.dica_passo(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), FREE);
+                painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, edit.dica_passo(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), tinta.livre);
             }
         }
 
@@ -3354,7 +3353,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     let made = crate::sketch_ext::world(&app.open.doc, r, &p, intersect, &v.f, edit.secao_corpo);
                     // a dica diz a forma exata que vai nascer
                     let forma = made.as_ref().and_then(|x| x.forma(&v.f)).map_or(String::new(), |n| format!(" → {}", tr(n)));
-                    painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, format!("{}{forma}", p.label(&app.open.doc)), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), FREE);
+                    painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, format!("{}{forma}", p.label(&app.open.doc)), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), tinta.livre);
                     // fantasma do que vai nascer no plano, não só da origem
                     if let Some(x) = &made {
                         let uv = crate::sketch_ext::to_uv(&v.f, &x.pts);
@@ -3407,12 +3406,12 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                     if let Some(plano) = rl::plano_aparar(&sk, c, uv) {
                         // o que sai, tracejado em vermelho; os cortes da curva, e cheios os que limitam
                         let linha: Vec<Pos2> = plano.sai.iter().map(|q| v.to_screen(*q)).collect();
-                        painter.extend(egui::Shape::dashed_line(&linha, Stroke::new(2.5, BAD), 6., 4.));
+                        painter.extend(egui::Shape::dashed_line(&linha, Stroke::new(2.5, tinta.erro), 6., 4.));
                         for q in &plano.cortes {
-                            painter.circle_stroke(v.to_screen(*q), 5., Stroke::new(1.5, BAD));
+                            painter.circle_stroke(v.to_screen(*q), 5., Stroke::new(1.5, tinta.erro));
                         }
                         for k in &plano.limites {
-                            painter.circle_filled(v.to_screen(k.p), 3.5, BAD);
+                            painter.circle_filled(v.to_screen(k.p), 3.5, tinta.erro);
                         }
                     } else {
                         recusa = Some("esse elemento não tem trecho para aparar");
@@ -3422,8 +3421,8 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                         Ok(plano) => {
                             // tracejada: da mesma cor, cheia ela se confundiria com a curva que já existe
                             draw_ghost_uv(&painter, &v, &plano.novo, true);
-                            painter.circle_stroke(v.to_screen(plano.destino), 5., Stroke::new(1.5, FREE));
-                            painter.circle_filled(v.to_screen(sk.pos(plano.ponta)), 3.5, FREE);
+                            painter.circle_stroke(v.to_screen(plano.destino), 5., Stroke::new(1.5, tinta.livre));
+                            painter.circle_filled(v.to_screen(sk.pos(plano.ponta)), 3.5, tinta.livre);
                         }
                         Err(m) => recusa = Some(m),
                     }
@@ -3451,7 +3450,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 }
                 for m in &edit.pincel {
                     let linha: Vec<Pos2> = m.sai.iter().map(|q| v.to_screen(*q)).collect();
-                    painter.extend(egui::Shape::dashed_line(&linha, Stroke::new(3., BAD), 6., 4.));
+                    painter.extend(egui::Shape::dashed_line(&linha, Stroke::new(3., tinta.erro), 6., 4.));
                 }
                 if resp.drag_stopped() {
                     edit.pincel_ultimo = None;
@@ -3485,9 +3484,9 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
             if let Some(h) = hover {
                 let (hint, col) = match (fora, recusa) {
-                    (true, _) => (tr(crate::sketch_fluxo::FORA_DA_SELECAO).to_string(), BAD),
-                    (_, Some(m)) => (tr(m).to_string(), BAD),
-                    _ => (crate::sketch_fluxo::dica(modo, 0, None, false, !edit.sel.is_empty()), FREE),
+                    (true, _) => (tr(crate::sketch_fluxo::FORA_DA_SELECAO).to_string(), tinta.erro),
+                    (_, Some(m)) => (tr(m).to_string(), tinta.erro),
+                    _ => (crate::sketch_fluxo::dica(modo, 0, None, false, !edit.sel.is_empty()), tinta.livre),
                 };
                 dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint, col);
             }
@@ -3699,8 +3698,8 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
             if let Some(h) = hover {
                 let (hint, col) = match refusal {
-                    Some(m) => (m, BAD),
-                    None => (edit_hint(tool, sel_curves.is_empty(), edit.sel.is_empty(), edit.clicks.len()), FREE),
+                    Some(m) => (m, tinta.erro),
+                    None => (edit_hint(tool, sel_curves.is_empty(), edit.sel.is_empty(), edit.clicks.len()), tinta.livre),
                 };
                 let texto = if refusal.is_some() { tr(hint).to_string() } else { crate::sketch_fluxo::dica(tool, edit.indice_passo(), Some(hint), edit.em_passo(), !edit.sel.is_empty()) };
                 painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, texto, egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), col);
@@ -3784,7 +3783,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             }
             if let Some(h) = hover {
                 let texto = edit_hint(tool, sel_curves.is_empty(), edit.sel.is_empty(), edit.clicks.len());
-                dica_no_cursor(&painter, h + egui::vec2(14., 14.), crate::sketch_fluxo::dica(tool, edit.indice_passo(), Some(texto), edit.em_passo(), !edit.sel.is_empty()), FREE);
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), crate::sketch_fluxo::dica(tool, edit.indice_passo(), Some(texto), edit.em_passo(), !edit.sel.is_empty()), tinta.livre);
             }
         }
 
@@ -3799,7 +3798,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             // prévia seguindo o mouse
             if let (Some(k), Some(uv)) = (&chosen, cursor_uv) {
                 if let Some(a) = dim_anchor(&sk, k) {
-                    draw_dim(&painter, &v, &sk, k, Some([uv[0] - a[0], uv[1] - a[1]]), FREE, dark, false);
+                    draw_dim(&painter, &v, &sk, k, Some([uv[0] - a[0], uv[1] - a[1]]), tinta.livre, dark, false);
                 }
             }
             if primary_click {
@@ -3865,7 +3864,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 } else {
                     tr("clique numa linha, círculo, arco ou ponto")
                 };
-                dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint.to_string(), FREE);
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint.to_string(), tinta.livre);
             }
         }
 
@@ -3904,7 +3903,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 edit.sel.clear();
             }
             if let Some(h) = hover {
-                painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, edit.dica_passo(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), FREE);
+                painter.text(h + egui::vec2(14., 14.), egui::Align2::LEFT_TOP, edit.dica_passo(), egui::FontId::proportional(crate::acessibilidade::fonte_3d(11.)), tinta.livre);
             }
         }
     }
@@ -4193,7 +4192,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
                 r.request_focus();
                 let ok = text.trim().is_empty() || fenkra_core::expr::eval_str(text, &vars).is_ok();
                 if !ok {
-                    ui.label(RichText::new(tr("expressão inválida")).small().color(BAD));
+                    ui.label(RichText::new(tr("expressão inválida")).small().color(tinta.erro));
                 }
                 let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
                 if enter && ok {
@@ -4236,7 +4235,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     // ---------- padrões: a quantidade sobre o desenho, e as cópias de acordo com ela
     if !sk.padroes.is_empty() {
         if let Err(m) = sk.sincronizar_padroes(&mut al, &vars) {
-            crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr(&m).to_string(), Some(BAD));
+            crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr(&m).to_string(), Some(tinta.erro));
         } else if sk.curves.len() != original.curves.len() {
             edit.report = sk.solve(&vars, &[]);
         }
@@ -4452,13 +4451,13 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             ui.horizontal(|ui| {
                 let g = glyph(&c.kind);
                 let label = format!("{} {}", if g.is_empty() { "↔" } else { g }, c.kind.label());
-                ui.label(if bad { RichText::new(label).color(BAD) } else { RichText::new(label) });
+                ui.label(if bad { RichText::new(label).color(crate::theme::st_err()) } else { RichText::new(label) });
                 let driving = !c.reference;
                 if let Some(v) = c.kind.value_mut() {
                     let ok = !driving || fenkra_core::expr::eval_str(v, &vars).is_ok();
                     let mut te = egui::TextEdit::singleline(v).desired_width(80.);
                     if !ok {
-                        te = te.text_color(BAD);
+                        te = te.text_color(crate::theme::st_err());
                     }
                     let rv = ui.add_enabled(driving, te);
                     if driving {
@@ -4479,7 +4478,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             for c in &mut d.constraints {
                 let bad = failing.contains(&c.id);
                 ui.horizontal(|ui| {
-                    let label = if bad { RichText::new(c.kind.label()).color(BAD) } else { RichText::new(c.kind.label()) };
+                    let label = if bad { RichText::new(c.kind.label()).color(crate::theme::st_err()) } else { RichText::new(c.kind.label()) };
                     if ui.selectable_label(sel.contains(&Ent::Cs(c.id)), label).clicked() {
                         new_sel = Some(vec![Ent::Cs(c.id)]);
                     }

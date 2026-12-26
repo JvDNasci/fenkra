@@ -2,7 +2,8 @@
 //! Furos de alívio em série na alma (B582, ADR 0151). Recebe o contorno da face da alma e devolve centro e
 //! diâmetro de cada furo:
 //!
-//! 1. o eixo da alma é a direção em que ela é mais comprida (eixo principal da área do contorno de fora);
+//! 1. o eixo da alma é a direção em que ela é mais comprida (eixo principal da área do contorno de fora), ou
+//!    a linha de um sketch, que diz também onde a série começa e acaba (B625);
 //! 2. os lugares se repartem no comprimento, por quantidade ou por passo;
 //! 3. em cada lugar o centro é o meio da altura, e o diâmetro é a proporção pedida dela;
 //! 4. o diâmetro diminui até o colar deixar a margem livre até a borda e até os furos que já existem.
@@ -29,9 +30,6 @@ impl Ctx<'_> {
     #[allow(clippy::type_complexity)]
     pub(super) fn furos_em_serie(&self, f: &Feature, h: &SmFlangedHole, regra: &SerieAlivio, sp: &SheetValues) -> Result<(Vec<(V3, V3, f64)>, Option<String>), String> {
         let k = |e: KernelError| e.0;
-        if h.points.is_empty() {
-            return Err("clique na alma da nervura: a série de furos se distribui na face clicada".into());
-        }
         let b = self.body(f.target).ok_or("o furo flangeado precisa de uma chapa")?.clone();
         let (furos, sem) = if f.flat_space == sp.flat { self.conta_serie(&b, f, h, regra, sp)? } else { self.serie_no_outro_estado(f)? };
         let mut v = vec![];
@@ -49,7 +47,9 @@ impl Ctx<'_> {
         let k = |e: KernelError| e.0;
         let num = |s: &str, nome: &str| ev(s, &self.vars, nome);
         let divisao = if r.por_passo { Divisao::Passo(num(&r.passo, "passo dos furos")?) } else { Divisao::Quantidade(num(&r.n, "quantidade de furos")?.round().max(0.) as usize) };
+        let linha = if h.points.is_empty() { Some(self.linha_da_serie(h)?) } else { None };
         let m = Medidas {
+            linha: linha.map(|(a, b, _)| (a, b)),
             divisao,
             proporcao: num(&r.proporcao, "proporção do furo pela altura")?,
             margem: num(&r.margem, "margem dos furos")?,
@@ -59,9 +59,23 @@ impl Ctx<'_> {
         };
         let (mut v, mut sem) = (vec![], 0);
         let mut faces = vec![];
+        let mut cliques = vec![];
         for (i, q) in h.points.iter().enumerate() {
-            let q = self.ponto_na_face("furo flangeado", f, &format!("points.{i}"), *q, sp.flat)?;
+            cliques.push(self.ponto_na_face("furo flangeado", f, &format!("points.{i}"), *q, sp.flat)?);
+        }
+        if let Some((a, b, normal)) = linha {
+            // a face da alma do lado da normal do sketch: o colar sai contra ela, como no furo flangeado por pontos
+            cliques.push(geo3d::add(geo3d::mul(geo3d::add(a, b), 0.5), geo3d::mul(normal, 2. * sp.t)));
+        }
+        for q in cliques {
             let (on, n) = b.surface_near(q).map_err(k)?;
+            if let Some((_, _, normal)) = linha {
+                let d = geo3d::sub(q, on);
+                let de_lado = geo3d::sub(d, geo3d::mul(normal, geo3d::dot(d, normal)));
+                if geo3d::dot(n, normal) < 0.9999 || geo3d::dot(de_lado, de_lado).sqrt() > 0.01 {
+                    return Err("a linha da série precisa ficar sobre a alma, num sketch paralelo a ela".into());
+                }
+            }
             // dois cliques na mesma alma valem um
             let face = b.face_index(on, 1e-3).map_err(k)?;
             if face.is_some() && faces.contains(&face) {
@@ -77,6 +91,18 @@ impl Ctx<'_> {
             sem += s;
         }
         Ok((v, sem))
+    }
+
+    /// As pontas da linha do sketch que guia a série e a normal dele.
+    fn linha_da_serie(&self, h: &SmFlangedHole) -> Result<(V3, V3, V3), String> {
+        if self.doc.feature(h.sketch).is_none() {
+            return Err("clique na alma da nervura, ou escolha um sketch com uma linha ao longo dela".into());
+        }
+        let (fr, sk) = &self.sketch(h.sketch)?;
+        match sk.open.as_slice() {
+            [c] if c.len() == 2 => Ok((fr.point(c[0][0], c[0][1]), fr.point(c[1][0], c[1][1]), fr.normal)),
+            _ => Err("o sketch da série precisa de uma linha reta só, ao longo da alma".into()),
+        }
     }
 
     fn serie_no_outro_estado(&self, f: &Feature) -> Result<(Vec<(V3, f64)>, usize), String> {
@@ -105,6 +131,8 @@ impl Ctx<'_> {
 /// Medidas já calculadas.
 #[derive(Clone, Copy, Debug)]
 pub struct Medidas {
+    /// linha que guia a série; sem ela, o eixo da alma no comprimento todo
+    pub linha: Option<(V3, V3)>,
     /// quantidade, ou passo em mm
     pub divisao: Divisao,
     pub proporcao: f64,
@@ -204,15 +232,26 @@ pub fn serie(contorno: &[Vec<V3>], n: V3, m: &Medidas) -> Result<(Vec<(V3, f64)>
 
     let (x, y) = plano(0.);
     let l = fora(lacos(&em(x, y))).filter(|l| area(l).abs() > 1e-6).ok_or("a face da alma não tem contorno fechado")?;
-    let (mut x, mut y) = plano(eixo(&l));
+    let (mut x, mut y) = match m.linha {
+        Some((p, q)) => {
+            let d = geo3d::sub(q, p);
+            let x = geo3d::unit(geo3d::sub(d, geo3d::mul(n, geo3d::dot(d, n)))).ok_or("a linha da série tem comprimento zero")?;
+            (x, fenkra_kernel::cross(n, x))
+        }
+        None => plano(eixo(&l)),
+    };
     // sentido fixo, para a numeração não virar sozinha
     let maior = (0..3).max_by(|a, b| x[*a].abs().total_cmp(&x[*b].abs())).unwrap_or(0);
-    if x[maior] < 0. {
+    if m.linha.is_none() && x[maior] < 0. {
         (x, y) = (geo3d::mul(x, -1.), geo3d::mul(y, -1.));
     }
     let trechos = em(x, y);
     let l = fora(lacos(&trechos)).ok_or("a face da alma não tem contorno fechado")?;
-    let (a, b) = l.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0])));
+    let na_linha = |p: V3, e: V3| geo3d::dot(geo3d::sub(p, origem), e);
+    let (a, b) = match m.linha {
+        Some((p, q)) => (na_linha(p, x), na_linha(q, x)),
+        None => l.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[0]), b.max(p[0]))),
+    };
     let comprimento = b - a;
     let lugares: Vec<f64> = match m.divisao {
         Divisao::Quantidade(q) if !(1..=MAXIMO).contains(&q) => return Err(format!("a quantidade de furos precisa ficar entre 1 e {MAXIMO}")),
@@ -237,7 +276,15 @@ pub fn serie(contorno: &[Vec<V3>], n: V3, m: &Medidas) -> Result<(Vec<(V3, f64)>
             .map(|(p, q)| p[1] + (q[1] - p[1]) * (s - p[0]) / (q[0] - p[0]))
             .collect();
         ys.sort_by(f64::total_cmp);
-        let Some(v) = ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))) else {
+        let vao = match m.linha {
+            // o vão que a linha atravessa
+            Some((p, _)) => {
+                let y0 = na_linha(p, y);
+                Some(ys.chunks_exact(2).find(|v| v[0] <= y0 && y0 <= v[1]).ok_or("a linha da série sai da alma: encurte a linha ou traga para dentro")?)
+            }
+            None => ys.chunks_exact(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0]))),
+        };
+        let Some(v) = vao else {
             sem += 1;
             continue;
         };
@@ -280,7 +327,7 @@ mod tests {
     }
 
     fn medidas(divisao: Divisao) -> Medidas {
-        Medidas { divisao, proporcao: 0.5, margem: 10., d_min: 10., d_max: None, t: 1. }
+        Medidas { linha: None, divisao, proporcao: 0.5, margem: 10., d_min: 10., d_max: None, t: 1. }
     }
 
     fn confere(v: &[(V3, f64)], quer: &[(f64, f64)]) {
@@ -302,6 +349,29 @@ mod tests {
         // teto de 35 mm
         let (v, _) = serie(&alma(), [0., 0., 1.], &Medidas { d_max: Some(35.), ..medidas(Divisao::Quantidade(3)) }).unwrap();
         confere(&v, &[(50., 35.), (150., 35.), (250., 33.)]);
+    }
+
+    /// B625: alma de base reta, de 100 a 60 em 300. O eixo principal dela é torto; a linha manda. Cinco furos
+    /// em x = 30, 90, 150, 210 e 270: alturas 96, 88, 80, 72 e 64, e o diâmetro é a metade.
+    #[test]
+    fn linha_do_sketch_guia_a_serie() {
+        let p = [[0., 0., 1.], [300., 0., 1.], [300., 60., 1.], [0., 100., 1.]];
+        let c: Vec<Vec<V3>> = (0..4).map(|i| vec![p[i], p[(i + 1) % 4]]).collect();
+        // a linha pode estar na outra face da chapa
+        let m = Medidas { linha: Some(([0., 30., 0.], [300., 30., 0.])), ..medidas(Divisao::Quantidade(5)) };
+        let confere = |v: Vec<(V3, f64)>, quer: [(f64, f64, f64); 5]| {
+            assert_eq!(v.len(), 5);
+            for ((c, d), (x, y, dq)) in v.iter().zip(quer) {
+                assert!((c[0] - x).abs() < 1e-6 && (c[1] - y).abs() < 1e-6 && (c[2] - 1.).abs() < 1e-9 && (d - dq).abs() < 1e-9, "{c:?} {d}");
+            }
+        };
+        let (v, sem) = serie(&c, [0., 0., 1.], &m).unwrap();
+        assert_eq!(sem, 0);
+        confere(v, [(30., 48., 48.), (90., 44., 44.), (150., 40., 40.), (210., 36., 36.), (270., 32., 32.)]);
+        let (v, _) = serie(&c, [0., 0., 1.], &Medidas { d_max: Some(40.), ..m }).unwrap();
+        confere(v, [(30., 48., 40.), (90., 44., 40.), (150., 40., 40.), (210., 36., 36.), (270., 32., 32.)]);
+        let e = serie(&c, [0., 0., 1.], &Medidas { linha: Some(([0., 30., 0.], [600., 30., 0.])), ..m }).unwrap_err();
+        assert!(e.contains("sai da alma"), "{e}");
     }
 
     #[test]

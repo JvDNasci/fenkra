@@ -4,7 +4,6 @@
 //! o próprio comando recalculado. Campo vazio = valor sugerido pelo perfil.
 
 use crate::editor::section;
-use crate::geo_ui::Seed;
 use crate::i18n::tr;
 use eframe::egui::{self, RichText};
 use fenkra_core::*;
@@ -47,15 +46,20 @@ fn outra_ponta(todas: &[PontaDisponivel], a: PontaRef) -> Option<PontaRef> {
     todas.iter().filter(|x| (x.ponta.membro, x.ponta.trecho) != (a.membro, a.trecho)).min_by(|a, b| d(a.posicao).total_cmp(&d(b.posicao))).map(|x| x.ponta)
 }
 
-fn lista(ui: &mut egui::Ui, id: &str, rotulo: &str, todas: &[PontaDisponivel], atual: &mut PontaRef, dica: &str) {
-    ui.label(tr(rotulo)).on_hover_text(tr(dica));
-    let texto = todas.iter().find(|x| x.ponta == *atual).map(|x| x.nome.clone()).unwrap_or_else(|| tr("(escolha)").into());
-    let largura = crate::ui_ext::largura_lista(ui, 240.);
-    egui::ComboBox::from_id_salt(id).width(largura).truncate().selected_text(texto).show_ui(ui, |ui| {
-        for x in todas {
-            ui.selectable_value(atual, x.ponta, &x.nome);
-        }
-    });
+/// B561: a ponta do membro na caixa de seleção comum: a face clicada troca, o ✎ abre a lista.
+fn lista(ui: &mut egui::Ui, id: &str, rotulo: &str, todas: &[PontaDisponivel], atual: &mut PontaRef, picked: &[PontaRef], dica: &str) {
+    let nome = |p: &PontaRef| todas.iter().find(|x| x.ponta == *p).map(|x| x.nome.clone()).unwrap_or_else(|| tr("(escolha)").into());
+    let vazio = Some(PontaRef { membro: Id(0), trecho: 0, fim: false });
+    let c = crate::campo_unico::Unico { salt: id, label: rotulo, espera: crate::entradas::Espera::Face, vazio, nome: &nome, menu: None, so_3d: false, doc: None };
+    crate::campo_unico::um(ui, c, atual, picked, &mut |ui, v| {
+        let largura = crate::ui_ext::largura_lista(ui, 240.);
+        egui::ComboBox::from_id_salt(id).width(largura).truncate().selected_text(nome(v)).show_ui(ui, |ui| {
+            for x in todas {
+                ui.selectable_value(v, x.ponta, &x.nome);
+            }
+        });
+    })
+    .on_hover_text(tr(dica));
 }
 
 /// Campo que aceita vazio (automático) ou uma expressão.
@@ -68,15 +72,11 @@ fn campo(ui: &mut egui::Ui, rotulo: &str, valor: &mut String, unidade: &str, dic
     });
 }
 
-pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, _seed: &Seed) {
+pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, picked_faces: &[[f64; 3]]) {
     let todas = ligacoes::pontas(doc);
     if let Some(p) = l.clique.take() {
         if let Some(q) = ligacoes::ponta_mais_perto(doc, p) {
-            if l.escolher_b && l.tipo.precisa_de_dois() {
-                l.b = Some(q);
-            } else {
-                l.a = q;
-            }
+            l.a = q;
         }
     }
     section(ui, "Assistente de ligações");
@@ -101,18 +101,13 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, _seed: &Seed) 
         TipoLigacao::Cantoneira => ("Ponta da viga", "Apoio"),
         TipoLigacao::Dobradica => ("Montante fixo", "Montante da porta"),
     };
-    lista(ui, "lig_a", ra, &todas, &mut l.a, "Membro e ponta onde a ligação nasce.");
+    let picked: Vec<PontaRef> = picked_faces.iter().filter_map(|p| ligacoes::ponta_mais_perto(doc, *p)).collect();
+    lista(ui, "lig_a", ra, &todas, &mut l.a, &picked, "Membro e ponta onde a ligação nasce.");
     if l.tipo.precisa_de_dois() {
-        let mut b = l.b.unwrap_or_default();
-        lista(ui, "lig_b", rb, &todas, &mut b, "O outro membro da ligação.");
-        if b.membro != Id(0) {
-            l.b = Some(b);
-        }
-        ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new(tr("Clique numa face escolhe:")).weak().small());
-            ui.selectable_value(&mut l.escolher_b, false, tr(ra));
-            ui.selectable_value(&mut l.escolher_b, true, tr(rb));
-        });
+        let vazio = PontaRef { membro: Id(0), trecho: 0, fim: false };
+        let mut b = l.b.unwrap_or(vazio);
+        lista(ui, "lig_b", rb, &todas, &mut b, &picked, "O outro membro da ligação.");
+        l.b = (b.membro != Id(0)).then_some(b);
     } else {
         ui.add(egui::Label::new(RichText::new(tr("Ou clique a face da ponta no 3D.")).weak().small()).wrap());
     }
@@ -141,7 +136,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, _seed: &Seed) 
         campo(ui, "Largura aberta", &mut l.largura, "mm", "Soma das duas folhas. Ex.: 80.");
         campo(ui, "Espessura", &mut l.espessura, "mm", "Espessura da folha. Ex.: 3.");
         campo(ui, "Furos por folha", &mut l.linhas, "", "Quantos parafusos em cada folha. Ex.: 3.");
-        crate::editor::check(ui, &mut l.inverter, "Inverter o lado");
+        crate::inverter::botao(ui, &mut l.inverter);
     } else {
         campo(ui, "Espessura", &mut l.espessura, "mm", "Espessura da chapa. Ex.: 12.5.");
         if matches!(l.tipo, TipoLigacao::PlacaDeBase | TipoLigacao::PlacaDeTopo) {

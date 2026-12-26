@@ -35,11 +35,15 @@ pub fn painel(ui: &mut egui::Ui, h: &mut SmFlangedHole, vars: &Vars) -> bool {
         expr(ui, "Maior diâmetro", d, vars, "mm");
     }
     expr(ui, "Altura do colar", &mut h.height, vars, "mm");
+    if h.points.is_empty() {
+        ui.label(RichText::new(tr("Pelo sketch: uma linha reta ao longo da alma diz onde a série começa e acaba.")).weak().small());
+    }
     ui.label(RichText::new(tr("O furo diminui até o colar deixar a margem livre até a borda, a dobra e os outros furos. Os valores de partida são sugestões, não norma.")).weak().small());
     true
 }
 
 pub static TEXTOS: &[(&str, &str)] = &[
+    ("Pelo sketch: uma linha reta ao longo da alma diz onde a série começa e acaba.", "From the sketch: a straight line along the web sets where the series starts and ends."),
     ("Clique uma vez na alma da nervura: os furos se repartem no comprimento dela, no meio da altura, e cada um tem o diâmetro proporcional à altura naquele lugar.", "Click the rib web once: the holes are spread along its length, at mid height, and each one gets a diameter proportional to the height at that place."),
     ("Distribuir na alma pela altura", "Distribute on the web by height"),
     ("Cada furo fica no meio da sua parte do comprimento.", "Each hole sits in the middle of its share of the length."),

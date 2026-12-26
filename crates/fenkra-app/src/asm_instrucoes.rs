@@ -109,7 +109,8 @@ enum Acao {
     Mover(usize, usize),
     Apagar(usize),
     PorSelecao,
-    TirarPeca(usize),
+    /// as peças que ficam no passo
+    Pecas(Vec<PecaPasso>),
     TirarSumidas,
     GuardarVista,
     TirarVista,
@@ -155,16 +156,14 @@ fn passo_ui(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado, selecao: &[Id]
         return;
     }
     egui::CollapsingHeader::new(format!("{} ({})", tr("Peças do passo"), p.pecas.len())).id_salt("instr_pecas").default_open(false).show(ui, |ui| {
-        for (k, x) in p.pecas.iter().enumerate() {
-            ui.horizontal(|ui| {
-                if ui.small_button("✕").on_hover_text(tr("Tirar a peça deste passo")).clicked() {
-                    *acao = Some(Acao::TirarPeca(k));
-                }
-                match st.asm.node(x.comp) {
-                    Some(n) => ui.label(&n.name),
-                    None => ui.label(RichText::new(format!("{} ({})", x.nome, tr("não está mais na montagem"))).color(crate::theme::st_warn())),
-                };
-            });
+        let mut pecas = p.pecas.clone();
+        let nome = |x: &PecaPasso| match st.asm.node(x.comp) {
+            Some(n) => n.name.clone(),
+            None => format!("⚠ {} ({})", x.nome, tr("não está mais na montagem")),
+        };
+        // B561: a caixa de seleção comum
+        if !crate::campo_unico::so_tirar(ui, &format!("instr_pecas_{i}"), "Peças do passo", &mut pecas, &nome).is_empty() {
+            *acao = Some(Acao::Pecas(pecas));
         }
     });
     if e.lista.as_ref().is_none_or(|(k, pecas, _)| *k != i || *pecas != p.pecas) {
@@ -236,7 +235,7 @@ fn aplicar(st: &mut AsmState, e: &mut Estado, a: Acao, selecao: &[Id], cam: Opti
                     passos.remove(k);
                     e.passo = i.min(passos.len().saturating_sub(1));
                 }
-                Acao::TirarPeca(k) => drop(passos[i].pecas.remove(k)),
+                Acao::Pecas(ficam) => passos[i].pecas = ficam,
                 Acao::GuardarVista => passos[i].camera = cam,
                 Acao::TirarVista => passos[i].camera = None,
                 Acao::Explosao(n) => passos[i].explosao = n,

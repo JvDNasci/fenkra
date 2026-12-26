@@ -269,7 +269,8 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         }
         FeatureKind::Shell(s) => {
             crate::plastico_ui::campo(ui, doc.plastico.as_ref(), "Espessura", &mut s.thickness, fenkra_core::regra_plastica::Grandeza::Parede, vars, "mm");
-            crate::editor::check(ui, &mut s.outward, "parede para fora (mantém o volume interno)");
+            crate::inverter::botao(ui, &mut s.outward);
+            ui.label(RichText::new(tr(if s.outward { "Parede para fora: mantém o volume interno." } else { "Parede para dentro: mantém a medida de fora." })).weak().small());
             crate::editor::check(ui, &mut s.closed, "esvaziar sem abrir faces (cavidade fechada)");
             if s.closed {
                 ui.label(RichText::new(tr("Sem face aberta: o corpo vira uma casca com a cavidade fechada por dentro.")).weak().small());
@@ -496,7 +497,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
         FeatureKind::StructPlate(p) => {
             crate::st_placas_ui::placa_panel(ui, doc, me, p, vars, seed);
         }
-        FeatureKind::StructLigacao(l) => crate::st_ligacao_ui::painel(ui, doc, l, seed),
+        FeatureKind::StructLigacao(l) => crate::st_ligacao_ui::painel(ui, doc, l, picked_faces),
         FeatureKind::StructGusset(g) => {
             crate::st_placas_ui::reforco_panel(ui, doc, me, g, vars, seed);
         }
@@ -664,8 +665,8 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             if let Some(r) = &mut b.radius {
                 expr(ui, "Raio interno", r, vars, "mm");
             }
-            crate::inverter::botao(ui, &mut b.flip);
-            crate::editor::check(ui, &mut b.down, "dobrar para o outro lado");
+            crate::inverter::botao_com_rotulo(ui, "Lado que se move", &mut b.flip);
+            crate::inverter::botao_com_rotulo(ui, "Lado da dobra", &mut b.down);
             let mut cega = b.cega.is_some();
             if crate::editor::check(ui, &mut cega, "dobra cega (só a faixa entre as pontas da linha gira)").changed() {
                 b.cega = cega.then(|| fenkra_core::DobraCega { relief: String::new() });
@@ -703,8 +704,8 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             ui.label(RichText::new(tr("Clique na face fixa e desenhe a linha na face, direto no 3D: a rampa sai do lado oposto ao da face fixa.")).weak().small());
             expr(ui, "Largura da rampa", &mut l.width, vars, "mm");
             expr(ui, "Altura da abertura", &mut l.height, vars, "mm");
-            crate::inverter::botao(ui, &mut l.flip);
-            crate::editor::check(ui, &mut l.down, "levantar para o outro lado da chapa");
+            crate::inverter::botao_com_rotulo(ui, "Lado da rampa", &mut l.flip);
+            crate::inverter::botao_com_rotulo(ui, "Lado da chapa", &mut l.down);
         }
         FeatureKind::SmStamp(s) => {
             section(ui, "Estampo");
@@ -736,7 +737,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 expr(ui, if s.kind == 2 { "Diâmetro" } else { "Largura" }, &mut s.width, vars, "mm");
                 ui.label(RichText::new(tr("0 = proporcional à espessura")).weak().small());
             }
-            if s.kind != 3 {
+            if s.kind <= 2 {
                 crate::inverter::botao(ui, &mut s.flip);
             }
             ui.label(RichText::new(tr(match s.kind {
@@ -759,7 +760,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             } else {
                 sketch_pick(ui, "smf_sk", "Centros", doc, idx, &mut h.sketch);
             }
-            if by_points && crate::chapa_alivio_ui::painel(ui, h, vars) {
+            if crate::chapa_alivio_ui::painel(ui, h, vars) {
                 crate::inverter::botao(ui, &mut h.flip);
                 return true;
             }
@@ -801,10 +802,16 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             section(ui, "Recorte na chapa");
             sketch_pick(ui, "smc_sk", "Perfil", doc, idx, &mut c.sketch);
             ui.horizontal_wrapped(|ui| {
-                for (k, n) in [(0u8, "normal"), (1, "com saída"), (2, "flangeado")] {
+                for (k, n) in [(0u8, "normal"), (1, "com saída"), (2, "flangeado"), (crate::chapa_painel_ui::PASSAGEM, "passagem de reforçador")] {
                     ui.selectable_value(&mut c.mode, k, tr(n));
                 }
             });
+            crate::chapa_painel_ui::acerta_modo(c);
+            if c.passagem.is_some() {
+                crate::chapa_painel_ui::passagem(ui, c, vars);
+                expr(ui, "Folga (offset)", &mut c.offset, vars, "mm");
+                return true;
+            }
             expr(ui, "Folga (offset)", &mut c.offset, vars, "mm");
             match c.mode {
                 1 => expr(ui, "Ângulo de saída", &mut c.draft, vars, "°"),
@@ -972,10 +979,12 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
                 BodyXf::Translate { dir, dist } => {
                     geo_ui::axis_slot(ui, "mv_d", "Direção", doc, me, dir, seed);
                     expr(ui, "Distância", dist, vars, "mm");
+                    crate::inverter::botao_do_sinal(ui, dist, None);
                 }
                 BodyXf::Rotate { axis, angle } => {
                     geo_ui::axis_slot(ui, "mv_a", "Eixo", doc, me, axis, seed);
                     expr(ui, "Ângulo", angle, vars, "°");
+                    crate::inverter::botao_do_sinal(ui, angle, None);
                 }
                 BodyXf::Symmetry { plane } => {
                     plane_combo(ui, "mv_pl", "Plano", doc, plane, None, Some(crate::slots::plane()));

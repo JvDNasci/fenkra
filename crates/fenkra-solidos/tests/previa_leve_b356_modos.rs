@@ -237,6 +237,6 @@ fn dobra_por_linha_leve_nao_gira_a_chapa_e_guarda_a_linha() {
 
 #[test]
 fn recorte_de_chapa_continua_completo() {
-    let k = FeatureKind::SmCut(SmCut { sketch: Id(1), mode: 0, offset: String::new(), draft: String::new(), height: String::new(), flip: false, normal_face: false });
+    let k = FeatureKind::SmCut(SmCut { sketch: Id(1), mode: 0, offset: String::new(), draft: String::new(), height: String::new(), flip: false, normal_face: false, passagem: None });
     assert!(!fenkra_solidos::previa_leve::cobre(&k), "o recorte mostra o contorno nos dois estados, que só o cálculo real dá");
 }

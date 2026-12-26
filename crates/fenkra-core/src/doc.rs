@@ -2127,6 +2127,9 @@ pub enum SectionKind {
     PerfilUe,
     /// Z enrijecido dobrado a frio (NBR 6355), com as mesmas cotas do Ue
     PerfilZe,
+    /// alumínio extrudado com uma ranhura em T em cada face (B150): lado, abertura, lábio, largura interna,
+    /// profundidade e furo central
+    PerfilRanhurado,
 }
 
 /// Tratamento dos cantos onde dois membros se encontram.
@@ -2809,9 +2812,21 @@ pub struct SmFlangedHole {
     /// linha da tabela de furos flangeados (vazio = medidas à mão)
     #[serde(default)]
     pub standard: String,
-    /// furos de alívio em série na alma clicada (B582): centros e diâmetros saem da altura dela
+    /// furos de alívio em série na alma (B582): centros e diâmetros saem da altura dela. Com `points`, no
+    /// comprimento da alma clicada; sem eles, ao longo da linha de `sketch` (B625)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub serie: Option<crate::alivio_serie::SerieAlivio>,
+}
+
+/// Passagem de reforçador: rebaixo na borda da alma que atravessa a dobra e a aba.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct PassagemReforcador {
+    pub largura: String,
+    /// quanto entra na alma, a partir da borda
+    pub altura: String,
+    /// diâmetro do alívio nos dois cantos de dentro (vazio ou 0 = canto vivo)
+    #[serde(default)]
+    pub alivio: String,
 }
 
 /// Recorte na chapa pelo perfil de um sketch, normal à chapa (dobrado ou planificado).
@@ -2832,6 +2847,9 @@ pub struct SmCut {
     /// (dobrado ou planificado) é levado ao estado atual, inclusive pelo raio da dobra.
     #[serde(default)]
     pub normal_face: bool,
+    /// modo 3: passagem de reforçador em cada ponto do sketch (B625)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passagem: Option<PassagemReforcador>,
 }
 
 /// Aba por perfil (aba complexa): cadeia aberta de um sketch, com cantos no raio da chapa, puxada
@@ -3818,7 +3836,12 @@ impl FeatureKind {
                 ids(&mut s.sketch);
                 exprs(&mut s.offset);
                 exprs(&mut s.draft);
-                exprs(&mut s.height)
+                exprs(&mut s.height);
+                if let Some(p) = &mut s.passagem {
+                    for e in [&mut p.largura, &mut p.altura, &mut p.alivio] {
+                        exprs(e)
+                    }
+                }
             }
             SmProfileFlange(p) => {
                 ids(&mut p.sketch);

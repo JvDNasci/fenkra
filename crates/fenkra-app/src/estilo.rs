@@ -56,7 +56,7 @@ pub fn hsv(c: Rgb) -> (f32, f32, f32) {
     (h, if max > 0. { d / max } else { 0. }, max)
 }
 
-fn de_hsv(h: f32, s: f32, v: f32) -> Rgb {
+pub(crate) fn de_hsv(h: f32, s: f32, v: f32) -> Rgb {
     let h = h.rem_euclid(360.) / 60.;
     let c = v * s;
     let x = c * (1. - (h % 2. - 1.).abs());
@@ -79,7 +79,7 @@ pub fn e_quente(c: Rgb) -> bool {
 
 /// O destaque do tema, ou um tom frio com o mesmo peso quando ele é quente (o vermelho alaranjado
 /// também: no véu volta a parecer laranja).
-fn tom_base(def: &ThemeDef) -> Rgb {
+pub(crate) fn tom_base(def: &ThemeDef) -> Rgb {
     let (h, s, v) = hsv(def.accent);
     if s > 0.25 && h > 8. && h <= QUENTE.1 + 1. {
         de_hsv(200., s, v)
@@ -99,7 +99,7 @@ pub struct Traco {
 }
 
 /// Ajusta a luminosidade (mistura com branco ou preto) até ler sobre todas as superfícies.
-fn ajustado(base: Rgb, sobre: &[Rgb]) -> Traco {
+pub(crate) fn ajustado(base: Rgb, sobre: &[Rgb]) -> Traco {
     let pior = |c: Rgb| sobre.iter().map(|s| contraste(c, *s)).fold(f32::MAX, f32::min);
     let mut melhor = (pior(base), base);
     'busca: for passo in 0..=20 {
@@ -267,7 +267,7 @@ pub fn etiqueta(def: &ThemeDef, papel: Rgb) -> Etiqueta {
     Etiqueta { fundo: c(def.field, 242), texto: c(texto, 255), borda: c(mistura(def.field, papel, 0.6), 255) }
 }
 
-fn tema_atual() -> ThemeDef {
+pub(crate) fn tema_atual() -> ThemeDef {
     crate::theme::current().unwrap_or_else(crate::theme::default_def)
 }
 
@@ -291,11 +291,17 @@ pub fn definir_cena(fundo_alto: Rgb, fundo_baixo: Rgb, peca: Rgb, intensidade: f
     }
 }
 
+/// O fundo, a peça e a intensidade em uso; antes do primeiro quadro, os do tema.
+pub(crate) fn cena_atual() -> Cena {
+    CENA.read().ok().and_then(|g| *g).unwrap_or_else(|| {
+        let def = tema_atual();
+        Cena { fundo_alto: def.bg_top, fundo_baixo: def.bg_bottom, peca: def.peca.unwrap_or(crate::theme::PECA_PADRAO), intensidade: 1. }
+    })
+}
+
 /// A paleta do tema em uso sobre a cena em uso.
 pub fn atual() -> Paleta {
-    let def = tema_atual();
-    let cena = CENA.read().ok().and_then(|g| *g).unwrap_or(Cena { fundo_alto: def.bg_top, fundo_baixo: def.bg_bottom, peca: def.peca.unwrap_or(crate::theme::PECA_PADRAO), intensidade: 1. });
-    paleta(&def, &cena)
+    paleta(&tema_atual(), &cena_atual())
 }
 
 pub fn cor32(c: Rgb) -> Color32 {

@@ -1023,7 +1023,7 @@ pub(crate) fn bag<T: Clone + PartialEq + Send + Sync + 'static>(
     vazio: Option<T>,
     mesmo: impl Fn(&T, &T) -> bool,
 ) {
-    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: None, dono: None, dados: None, clicados: vec![], nome: &name, origem: None, cand: None, blank: &blank, vazio, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, menu: None, espera: None };
+    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: None, dono: None, dados: None, clicados: vec![], nome: &name, origem: None, cand: None, blank: &blank, vazio, mesmo: &mesmo, navegar: None, unico: false, sem_lista: false, so_tirar: false, menu: None, espera: None };
     crate::caixa_arvore::caixa(ui, c, items, picked, &mut edit);
 }
 
@@ -1051,7 +1051,7 @@ pub(crate) fn bag_contrato<T: Clone + PartialEq + Send + Sync + 'static>(
 ) {
     let entrada = crate::contrato::entrada_do_doc(doc, dono, salt);
     let dados = entrada.as_ref().and_then(|e| doc.dados_campo(dono, e.id));
-    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: entrada.as_ref(), dono: Some(dono), dados, clicados: crate::contrato::tipos_clicados(seed), nome: &name, origem, cand, blank: &blank, vazio, mesmo: &mesmo, navegar: Some(doc), unico: false, sem_lista: false, menu: None, espera: None };
+    let c = crate::caixa_arvore::Caixa { salt, label, min, entrada: entrada.as_ref(), dono: Some(dono), dados, clicados: crate::contrato::tipos_clicados(seed), nome: &name, origem, cand, blank: &blank, vazio, mesmo: &mesmo, navegar: Some(doc), unico: false, sem_lista: false, so_tirar: false, menu: None, espera: None };
     crate::caixa_arvore::caixa(ui, c, items, picked, &mut edit);
 }
 
@@ -1301,7 +1301,7 @@ fn tensoes(ui: &mut egui::Ui, t1: &mut String, t2: &mut Option<String>, vars: &H
     }
 }
 
-fn on_curve(ui: &mut egui::Ui, at: &mut OnCurve, reverse: &mut bool, vars: &HashMap<String, f64>) {
+fn on_curve(ui: &mut egui::Ui, at: &mut OnCurve, vars: &HashMap<String, f64>) {
     row(ui, "Posição", |ui| {
         let is_ratio = matches!(at, OnCurve::Ratio(_));
         if ui.selectable_label(is_ratio, tr("proporção")).clicked() && !is_ratio {
@@ -1325,10 +1325,7 @@ fn on_curve(ui: &mut egui::Ui, at: &mut OnCurve, reverse: &mut bool, vars: &Hash
         }
         OnCurve::Distance(e) => expr(ui, "Distância", e, vars, "mm"),
     }
-    ui.horizontal(|ui| {
-        ui.add_space(100.);
-        ui.checkbox(reverse, tr("medir a partir do fim"));
-    });
+    // a ponta de onde se mede troca pelo "⇄ Inverter direção" do fim do painel (`inverter::botoes_ref`)
 }
 
 /// Painel de um elemento de geometria de referência.
@@ -1501,7 +1498,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             curve_slot(ui, "g_l", "Linha", doc, me, line, seed);
         }
         R::PlaneCurve { curve } => curve_slot(ui, "g_c", "Curva planar", doc, me, curve, seed),
-        R::PlaneNormalCurve { curve, at, reverse, point, project } => {
+        R::PlaneNormalCurve { curve, at, point, project, .. } => {
             curve_slot(ui, "g_c", "Curva", doc, me, curve, seed);
             let mut by_point = point.is_some();
             if ui.checkbox(&mut by_point, tr("Por um ponto")).changed() {
@@ -1515,7 +1512,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
                         ui.radio_value(project, true, tr("projetado"));
                     });
                 }
-                None => on_curve(ui, at, reverse, vars),
+                None => on_curve(ui, at, vars),
             }
         }
         R::AxisLine { axis, length } => {
@@ -1562,9 +1559,9 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             expr(ui, ly, y, vars, "mm");
             expr(ui, lz, z, vars, "mm");
         }
-        R::PointOnCurve { curve, at, reverse } => {
+        R::PointOnCurve { curve, at, .. } => {
             curve_slot(ui, "g_c", "Curva", doc, me, curve, seed);
-            on_curve(ui, at, reverse, vars);
+            on_curve(ui, at, vars);
         }
         R::PointOnPlane { plane, u, v } => {
             plane_slot(ui, "g_pl", "Plano", doc, me, plane, seed);

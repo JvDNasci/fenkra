@@ -92,6 +92,7 @@ pub fn um<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, c: Un
         navegar: c.doc,
         unico: true,
         sem_lista: c.so_3d,
+        so_tirar: false,
         menu: c.menu,
         espera: Some(c.espera),
     };
@@ -140,6 +141,7 @@ pub(crate) fn varios<T: Clone + PartialEq + Send + Sync + 'static>(
         navegar: doc,
         unico: false,
         sem_lista: branco.is_none(),
+        so_tirar: false,
         menu: None,
         espera: None,
     };
@@ -160,6 +162,43 @@ pub fn faces(ui: &mut egui::Ui, salt: &str, rotulo: &'static str, doc: &Document
 /// Lista de pontos que só vêm do 3D (centros dos furos flangeados, células excluídas).
 pub fn pontos<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, salt: &str, rotulo: &'static str, itens: &mut Vec<T>, picked: &[T], nome: &dyn Fn(&T) -> String) {
     varios(ui, salt, rotulo, TipoEntrada::Ponto, itens, picked, nome, None, None, false, &mut |_, _, _| {});
+}
+
+/// Lista que nasce fora do painel (peças que o furo cruza, peças do passo): a mesma caixa, com marcação,
+/// Del, ✖ e Limpar, sem disputar o clique do 3D com os campos do comando. Devolve o que saiu.
+pub fn so_tirar<T: Clone + PartialEq + Send + Sync + 'static>(ui: &mut egui::Ui, salt: &str, rotulo: &'static str, itens: &mut Vec<T>, nome: &dyn Fn(&T) -> String) -> Vec<T> {
+    let antes = itens.clone();
+    let primeiro = antes.first().cloned();
+    // sem botão de acrescentar, o "branco" nunca é chamado
+    let reserva = move || primeiro.clone().expect("lista sem opção de acrescentar");
+    let mesmo = |a: &T, b: &T| a == b;
+    let cx = Caixa {
+        salt,
+        label: rotulo,
+        min: 0,
+        entrada: None,
+        dono: None,
+        dados: None,
+        clicados: vec![],
+        nome,
+        origem: None,
+        cand: None,
+        blank: &reserva,
+        vazio: None,
+        mesmo: &mesmo,
+        navegar: None,
+        unico: false,
+        sem_lista: true,
+        so_tirar: true,
+        menu: None,
+        espera: Some(Espera::Corpo),
+    };
+    let ctx = ui.ctx().clone();
+    let ja = crate::campos::suspenso(&ctx);
+    crate::campos::suspender(&ctx, true);
+    caixa(ui, cx, itens, &[], &mut |_, _, _| {});
+    crate::campos::suspender(&ctx, ja);
+    antes.into_iter().filter(|x| !itens.contains(x)).collect()
 }
 
 /// Face, aresta, ponto ou linha do modelo que o clique no 3D grava direto no comando: a caixa mostra o

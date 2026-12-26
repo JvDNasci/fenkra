@@ -395,6 +395,15 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 - Hash de senha: documentação das crates `argon2` e `password-hash`.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
 
+## Perfil de alumínio com ranhura T (B150, 26/12)
+- Nenhuma fonte externa: os quatro tamanhos de fábrica são sugestões editáveis, nas faixas usuais do comércio, e o
+  grupo na lista se chama "medidas sugeridas". A forma da ranhura (lábio, largura interna, fundo a 45°) é desenho
+  próprio. Antes de usar para comprar ou fabricar, conferir com a extrusão do fornecedor.
+
+## Passagem de reforçador (B625, 26/12)
+- Sem fonte externa: largura, altura e alívio que o painel propõe são valores de partida editáveis, não são medida de
+  norma.
+
 ## Vibração, calor e domínio de fluido (B194, B196, B161, ADR 0133), 26/12/2026
 
 Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou código copiado. As páginas foram lidas pelo

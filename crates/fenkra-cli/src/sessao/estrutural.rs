@@ -79,6 +79,7 @@ fn secao_do_formato(k: SectionKind) -> &'static str {
         PerfilT => "perfil_t",
         PerfilUe => "perfil_ue",
         PerfilZe => "perfil_ze",
+        PerfilRanhurado => "perfil_ranhurado",
     }
 }
 

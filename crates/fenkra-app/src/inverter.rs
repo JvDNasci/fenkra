@@ -41,7 +41,8 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
             RefKind::SurfRevolve { angle, .. } if !volta_inteira(angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
             // dos dois lados: não há lado a trocar
             RefKind::SurfOffset { both: false, .. } => vec![Controle { campo: 0, rotulo: "Lado do deslocamento" }],
-            _ => vec![],
+            // sentido pelo sinal de um valor ou pela troca das duas pontas
+            _ => crate::inverter_resto::controles_ref(k),
         },
         Alvo::Feature(k) => match k {
             // simétrico com um ângulo só, ou volta inteira: inverter não muda nada
@@ -65,6 +66,13 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
             // controle declarado aqui; a aba por superfície tem dois (a direção da aba e o lado da
             // superfície em que a chapa fica)
             FeatureKind::SmSurfFlange(_) => vec![Controle { campo: 0, rotulo: "Direção da aba" }, Controle { campo: 1, rotulo: "Lado da superfície" }],
+            FeatureKind::SmBend(_) => vec![Controle { campo: 0, rotulo: "Lado que se move" }, Controle { campo: 1, rotulo: "Lado da dobra" }],
+            FeatureKind::SmLouver(_) => vec![Controle { campo: 0, rotulo: "Lado da rampa" }, Controle { campo: 1, rotulo: "Lado da chapa" }],
+            FeatureKind::MoveBody(m) => match &m.xf {
+                BodyXf::Translate { .. } => vec![Controle { campo: 0, rotulo: "Sentido do deslocamento" }],
+                BodyXf::Rotate { .. } => vec![Controle { campo: 0, rotulo: "Sentido do giro" }],
+                _ => vec![],
+            },
             _ if bool_de_feature(&mut k.clone(), 0).is_some() => vec![Controle { campo: 0, rotulo: "Inverter direção" }],
             _ => vec![],
         },
@@ -93,10 +101,33 @@ pub fn bool_de_feature(k: &mut FeatureKind, campo: u8) -> Option<&mut bool> {
             }
         }
         FeatureKind::SmHem(x) => &mut x.flip,
-        FeatureKind::SmBend(x) => &mut x.flip,
+        FeatureKind::SmBend(x) => {
+            if campo == 0 {
+                &mut x.flip
+            } else {
+                &mut x.down
+            }
+        }
         FeatureKind::SmJoggle(x) => &mut x.flip,
-        FeatureKind::SmLouver(x) => &mut x.flip,
+        FeatureKind::SmLouver(x) => {
+            if campo == 0 {
+                &mut x.flip
+            } else {
+                &mut x.down
+            }
+        }
         FeatureKind::SmLoftFlange(x) => &mut x.flip,
+        FeatureKind::Draft(x) => &mut x.reverse,
+        FeatureKind::Shell(x) => &mut x.outward,
+        FeatureKind::Stiffener(x) => &mut x.reverse,
+        // o reforço (3) fica no canto da dobra e o punção (4) segue o corpo dele: não têm lado
+        FeatureKind::SmStamp(x) if x.kind <= 2 => &mut x.flip,
+        FeatureKind::SmFlangedHole(x) => &mut x.flip,
+        // a passagem de reforçador atravessa a chapa: não tem lado
+        FeatureKind::SmCut(x) if x.passagem.is_none() => &mut x.flip,
+        FeatureKind::Plastico(x) => crate::inverter_resto::reverso_do_plastico(x),
+        // só a dobradiça tem face a escolher; as outras ligações ficam onde os membros se encontram
+        FeatureKind::StructLigacao(x) if x.tipo == TipoLigacao::Dobradica => &mut x.inverter,
         _ => return None,
     })
 }
@@ -120,7 +151,7 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
             RefKind::SurfExtrude { length, .. } => extrusao_invertida(length),
             RefKind::SurfRevolve { angle, .. } => fenkra_core::expr::sinal_negativo(angle),
             RefKind::SurfOffset { dist, .. } => fenkra_core::expr::sinal_negativo(dist),
-            _ => false,
+            _ => crate::inverter_resto::estado_ref(k),
         },
         Alvo::Feature(k) => match k {
             FeatureKind::Revolve(r) => fenkra_core::expr::sinal_negativo(&r.angle),
@@ -129,6 +160,7 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
                 PatternKind::Circular { angle, .. } => fenkra_core::expr::sinal_negativo(angle),
                 _ => false,
             },
+            FeatureKind::MoveBody(m) => crate::inverter_resto::mover_invertido(m),
             FeatureKind::SplitBody(x) => x.flip,
             FeatureKind::SewSurface(x) => x.flip,
             // o engrossar inverte trocando as duas espessuras: está invertido quando toda a espessura
@@ -163,7 +195,7 @@ pub fn alternar_ref(k: &mut RefKind, campo: u8) {
         RefKind::SurfExtrude { length, length2, .. } => alternar_extrusao(length, length2),
         RefKind::SurfRevolve { angle, angle2, .. } => alternar_extrusao(angle, angle2),
         RefKind::SurfOffset { dist, .. } => *dist = fenkra_core::expr::negar(dist),
-        _ => {}
+        _ => crate::inverter_resto::alternar_ref(k),
     }
 }
 
@@ -200,6 +232,7 @@ pub fn alternar_feature(k: &mut FeatureKind, campo: u8) {
             PatternKind::Circular { angle, .. } => *angle = fenkra_core::expr::negar(angle),
             _ => {}
         },
+        FeatureKind::MoveBody(m) => crate::inverter_resto::alternar_mover(m),
         FeatureKind::SplitBody(x) => x.flip = !x.flip,
         FeatureKind::SewSurface(x) => x.flip = !x.flip,
         FeatureKind::ThickSurface(t) if !t.simetrico => alternar_engrossar(t),
@@ -260,6 +293,15 @@ fn botao_de(ui: &mut egui::Ui, ligado: bool, rotulo: Option<&str>) -> bool {
         }
         clicou = crate::chapa_unif_ui::inverter(ui, &mut copia).clicked();
     });
+    clicou
+}
+
+/// O botão padrão com o nome do lado na frente, para comando com mais de um inversor.
+pub fn botao_com_rotulo(ui: &mut egui::Ui, rotulo: &str, flip: &mut bool) -> bool {
+    let clicou = botao_de(ui, *flip, Some(rotulo));
+    if clicou {
+        *flip = !*flip;
+    }
     clicou
 }
 
@@ -418,7 +460,7 @@ mod tests {
         }
     }
 
-    fn comandos_com_inverter() -> Vec<FeatureKind> {
+    pub(super) fn comandos_com_inverter() -> Vec<FeatureKind> {
         let s = |x: &str| x.to_string();
         vec![
             FeatureKind::Extrude(Extrude { thin_side: 0, sketch: Id(1), op: BoolOp::Add, extent: Extent::Blind(s("10")), reverse: false, taper: s("0"), thin: None, dir: None, ends: Default::default() }),
@@ -492,6 +534,10 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "inverter_varredura_tests.rs"]
+mod inverter_varredura_tests;
 
 #[cfg(test)]
 #[path = "chapa_paridade_tests.rs"]

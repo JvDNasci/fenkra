@@ -338,7 +338,7 @@ pub fn setas_de_lado(doc: &Document, r: &RecomputeResult, id: Id) -> Vec<SetaDeL
                     out.push(SetaDeLado { campo: 0, base: b, dir: n, rotulo: "Sentido da extrusão" });
                 }
             }
-            _ => {}
+            k => out.extend(crate::inverter_resto::setas_ref(doc, r, id, k)),
         }
         return out;
     }
@@ -498,10 +498,19 @@ pub(crate) fn setas_de_feature(doc: &Document, r: &RecomputeResult, id: Id) -> V
             }
             return v;
         }
-        FeatureKind::SmBend(x) => return linha(x.a, x.b, x.flip).and_then(|(m, d)| seta(0, m, Some(d))).into_iter().collect(),
+        FeatureKind::SmBend(x) => {
+            let Some((m, d)) = linha(x.a, x.b, x.flip) else { return vec![] };
+            // o lado para onde a dobra sobe: a normal do eixo dela
+            return seta(0, m, Some(d)).into_iter().chain(dobra(Some(m)).and_then(|(b, n)| seta(1, b, Some(n)))).collect();
+        }
         FeatureKind::SmJoggle(x) => return linha(x.a, x.b, x.flip).and_then(|(m, d)| seta(0, m, Some(d))).into_iter().collect(),
-        FeatureKind::SmLouver(x) => return linha(x.a, x.b, x.flip).and_then(|(m, d)| seta(0, m, Some(d))).into_iter().collect(),
-        _ => {}
+        FeatureKind::SmLouver(x) => {
+            let Some((m, d)) = linha(x.a, x.b, x.flip) else { return vec![] };
+            // a rampa sobe na perpendicular da chapa: o sentido sai das faces criadas
+            let n = d.cross(v3(x.b) - v3(x.a)).try_normalize();
+            return seta(0, m, Some(d)).into_iter().chain(n.and_then(|n| seta(1, m, pelo_resultado(m, Some(n))))).collect();
+        }
+        _ => return crate::inverter_resto::seta_feature(doc, r, f).and_then(|(b, d)| seta(0, b, Some(d))).into_iter().collect(),
     }
     vec![]
 }

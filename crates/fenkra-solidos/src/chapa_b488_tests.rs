@@ -123,3 +123,104 @@ fn aba_na_lateral_de_aba_dobra_e_planifica() {
     let v = 10_000. + 2. * 50. * (ba + 20.) + 2. * 20. * (ba + 10.);
     confere(&d, v, [0., -(ba + 10.), 0.], [100. + ba + 20., 50., 2.]);
 }
+
+fn aba_com_recuo(d: &mut Document, edge: [f64; 3], comprimento: &str, recuo: &str) {
+    d.add_feature(FeatureKind::SmFlange(SmFlange { edge, length: s(comprimento), angle: s("90"), radius: None, off1: s(recuo), off2: s(recuo), flip: false, relief: None, relief_kind: 0, side: 0, miter: false, min_gap: true, edge_key: None }));
+}
+
+/// Base com quatro abas de 20 e os quatro cantos com alívio de 4 mm (redondo = 1, quadrado = 2).
+fn caixa_de_quatro_abas(alivio: u8) -> Document {
+    let mut d = base();
+    for e in [[100., 25., 2.], [50., 50., 2.], [0., 25., 2.], [50., 0., 2.]] {
+        aba(&mut d, e, "20");
+    }
+    d.add_feature(FeatureKind::SmCornerClose(SmCornerClose { at: [100., 50., 2.], kind: 3, gap: s("0.5"), ratio: s("1"), narrow: false, propagate: true, invert: false, relief_kind: alivio, relief_size: s("4") }));
+    d
+}
+
+/// Volume a menos de `tol` mm³ (mais apertado que `confere`: os alívios somam só uns 80 mm³).
+fn volume_justo(r: &RecomputeResult, volume: f64, tol: f64) {
+    let v = r.bodies[0].mass.volume;
+    assert!((v - volume).abs() < tol, "volume {v}, esperado {volume}");
+}
+
+/// Aceite do B488: caixa de quatro abas com alívio nos quatro cantos, dobrada e planificada.
+///
+/// À mão, com alívio de lado ou diâmetro 4 centrado no vértice: três dos quatro quadrantes têm chapa
+/// (a base e a tira de cada aba). Área de um quadrante `q`: redondo π·2²/4 = 3,1416; quadrado 2·2 = 4.
+/// Planificada tira `3·q·2` por canto. Dobrada, a parte que cai na dobra acompanha o arco: cada mm²
+/// da tira vale `(π/4·12) / ba` mm³ (volume da dobra por mm de largura sobre o desenvolvido).
+#[test]
+fn caixa_de_quatro_abas_com_alivio_nos_cantos_dobra_e_planifica() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let ba = chapa::compensacao(2., 2., 90., 0.44).ba;
+    // ba = π/2 · (2 + 0,44·2) = 4,5239
+    assert!((ba - 4.5239).abs() < 1e-3);
+    for (alivio, q) in [(1u8, PI), (2, 4.)] {
+        let mut d = caixa_de_quatro_abas(alivio);
+        let na_dobra = PI / 4. * 12. / ba;
+        let canto = q * 2. + 2. * q * na_dobra;
+        let v = 10_000. + vol_aba(20., 300.) - 4. * canto;
+        let r = confere(&d, v, [-4., -4., 0.], [104., 54., 24.]);
+        volume_justo(&r, v, 4.);
+        assert_eq!(r.bend_lines.len(), 4, "uma linha de dobra por aba");
+
+        planificada(&mut d);
+        let p = ba + 20.;
+        let v = 10_000. + 2. * p * 300. - 4. * 3. * q * 2.;
+        let r = confere(&d, v, [-p, -p, 0.], [100. + p, 50. + p, 2.]);
+        volume_justo(&r, v, 0.5);
+    }
+}
+
+/// Nove paredes na mesma peça: a base, quatro abas e um retorno de 10 para dentro em cada uma, com
+/// recuo de 15 nas pontas para não se encontrarem.
+#[test]
+fn caixa_com_retornos_nas_quatro_abas_dobra_e_planifica() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let mut d = caixa_de_quatro_abas(2);
+    for e in [[102., 25., 24.], [50., 52., 24.], [-2., 25., 24.], [50., -2., 24.]] {
+        aba_com_recuo(&mut d, e, "10", "15");
+    }
+    let ba = chapa::compensacao(2., 2., 90., 0.44).ba;
+    let na_dobra = PI / 4. * 12. / ba;
+    // larguras dos retornos: 20 + 70 + 20 + 70 = 180
+    let v = 10_000. + vol_aba(20., 300.) + vol_aba(10., 180.) - 4. * (8. + 8. * na_dobra);
+    let r = confere(&d, v, [-4., -4., 0.], [104., 54., 28.]);
+    assert_eq!(r.bend_lines.len(), 8);
+    planificada(&mut d);
+    let p = 2. * ba + 30.;
+    let v = 10_000. + 2. * (ba + 20.) * 300. + 2. * (ba + 10.) * 180. - 96.;
+    confere(&d, v, [-p, -p, 0.], [100. + p, 50. + p, 2.]);
+}
+
+/// Fechar o canto com alívio junto, nos dois estados: um corpo só, válido, e o alívio aparece.
+#[test]
+fn canto_fechado_com_alivio_continua_um_corpo_nos_dois_estados() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    for plana in [false, true] {
+        let mut volumes = vec![];
+        for alivio in [0u8, 1] {
+            let mut d = caixa_de_quatro_abas(1);
+            if let FeatureKind::SmCornerClose(c) = &mut d.features.last_mut().unwrap().kind {
+                (c.kind, c.relief_kind) = (0, alivio);
+            }
+            d.sheet.as_mut().unwrap().flat = plana;
+            let r = recompute(&d);
+            let id = d.features.last().unwrap().id;
+            assert!(matches!(r.status.get(&id), Some(Status::Ok)), "plana {plana}: {:?}", r.status.get(&id));
+            assert_eq!(r.bodies.len(), 1);
+            assert!(final_shape(&d).unwrap().is_valid());
+            volumes.push(r.bodies[0].mass.volume);
+        }
+        // quatro cantos de três quadrantes: perto de 75 mm³ em qualquer estado
+        let tirou = volumes[0] - volumes[1];
+        assert!((tirou - 76.).abs() < 6., "plana {plana}: o alívio tirou {tirou}");
+    }
+}

@@ -267,6 +267,11 @@ mod tests {
                     // círculos viram polígonos de 48 lados: perde menos de 0,2 % da área
                     SectionKind::TuboRedondo => std::f64::consts::PI * ((d[0] / 2.).powi(2) - (d[0] / 2. - d[1]).powi(2)),
                     SectionKind::BarraRedonda => std::f64::consts::PI * (d[0] / 2.).powi(2),
+                    // caixa menos quatro ranhuras (abertura no lábio e trapézio a 45°) menos o furo
+                    SectionKind::PerfilRanhurado => {
+                        let fecha = d[4] - d[2];
+                        d[0] * d[0] - 4. * (d[1] * d[2] + (d[3] - fecha) * fecha) - std::f64::consts::PI * (d[5] / 2.).powi(2)
+                    }
                     // dobrados: pela linha de esqueleto, com dobras de raio interno = t
                     SectionKind::PerfilUe | SectionKind::PerfilZe => {
                         let (h, b, c, t) = (d[0], d[1], d[2], d[3]);
