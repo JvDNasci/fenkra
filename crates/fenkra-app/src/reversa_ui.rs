@@ -127,6 +127,11 @@ thread_local! {
 }
 
 /// Abre o painel.
+/// O painel de reconstrução está aberto?
+pub fn aberto() -> bool {
+    ST.with(|s| s.borrow().aberto)
+}
+
 pub fn abrir() {
     ST.with(|s| s.borrow_mut().aberto = true);
 }

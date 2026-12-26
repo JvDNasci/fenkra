@@ -401,7 +401,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         // B571: uma cor só, do tema; discretos fora de edição
         let col = crate::origem3d::cor(if p.id.is_some() { 0.6 } else { 0.35 });
         // B601: com um comando aberto, os planos da origem recuam para não disputar com a prévia
-        let col = if o.fantasma.is_some() && p.id.is_none() { [col[0], col[1], col[2], 0.14] } else { col };
+        let col = if (o.fantasma.is_some() || crate::origem3d::recuar()) && p.id.is_none() { [col[0], col[1], col[2], 0.14] } else { col };
         let f = &p.frame;
         let (o3, x, yv) = (
             Vec3::from(f.origin.map(|v| v as f32)),
@@ -540,7 +540,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
 
     // eixos da Origem
     if o.filter.eixos && shows(!doc.origin_visible, env) {
-        let col = crate::origem3d::cor(1.);
+        let col = crate::origem3d::cor(if o.fantasma.is_some() || crate::origem3d::recuar() { 0.35 } else { 1. });
         let h = crate::origem3d::meia_atual(size * 0.5) * 0.55;
         for ax in [Vec3::X, Vec3::Y, Vec3::Z] {
             s.overlay.push(lv([0.; 3], col));

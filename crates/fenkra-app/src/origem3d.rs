@@ -4,10 +4,21 @@
 
 use crate::render::Camera;
 use eframe::egui::{self, Pos2, Rect};
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// Meio lado mínimo de um plano da origem na tela.
 pub const PX_MINIMO: f32 = 90.;
+static RECUAR: AtomicBool = AtomicBool::new(false);
+
+/// Com um comando aberto os planos e eixos da origem recuam para não disputar com a prévia.
+pub fn definir_recuo(sim: bool) {
+    RECUAR.store(sim, Ordering::Relaxed);
+}
+
+pub fn recuar() -> bool {
+    RECUAR.load(Ordering::Relaxed)
+}
+
 /// Degrau do tamanho mínimo: a cena só é refeita quando o zoom anda isso tudo.
 const DEGRAU: f32 = 1.25;
 

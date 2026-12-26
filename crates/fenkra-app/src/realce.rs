@@ -76,11 +76,14 @@ pub fn face_escolhida(s: &mut Scene, m: &Mesh, fi: usize, erro: Option<[u8; 3]>)
         laco = crate::realce_face::contorno_da_malha(m, fi);
     }
     let col = estilo::linear(cor, 1.);
+    // o traço cheio vai na linha grossa, com profundidade; o sempre visível fica bem fraco, para o
+    // trecho escondido não atravessar o sólido como se estivesse na frente
+    let escondido = estilo::linear(cor, if erro.is_some() { 0.45 } else { 0.18 });
     let largura = pal.largura(Estado::Referencia, Entidade::Face);
     for pol in &laco {
         for w in pol.windows(2) {
-            s.overlay.push(LineVertex { pos: w[0], col });
-            s.overlay.push(LineVertex { pos: w[1], col });
+            s.overlay.push(LineVertex { pos: w[0], col: escondido });
+            s.overlay.push(LineVertex { pos: w[1], col: escondido });
         }
         crate::render::push_wide(&mut s.wide, pol, col, largura, 0);
     }

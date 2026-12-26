@@ -10064,6 +10064,12 @@ impl eframe::App for App {
                     filtro.sketches = false;
                     filtro.planos_origem = false;
                 }
+                // análise e segmentação: os planos da origem só atravessam as cores
+                if self.settings.display.e_analise() || self.impressao.is_some() || crate::reversa_ui::aberto() {
+                    filtro.planos_origem = false;
+                    filtro.eixos = false;
+                }
+                crate::origem3d::definir_recuo(self.session.is_some());
                 let lum = |c: [u8; 3]| 0.3 * c[0] as f32 + 0.59 * c[1] as f32 + 0.11 * c[2] as f32;
                 let opts = scene::SceneOpts {
                     editing: self.sketch.as_ref().map(|e| e.feature),
