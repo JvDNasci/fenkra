@@ -8,10 +8,51 @@ use crate::st_verifica_ligacao::{verificar_ligacoes_caso, LigacaoVerificada};
 use crate::st_verifica_solda as vs;
 use crate::structural::kind_label;
 use fenkra_core::{Document, FeatureKind, Id};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 
 /// Erro devolvido quando quem pediu a conta desistiu dela.
 pub const CANCELADO: &str = "cancelado";
+
+/// Campos de carga, com os nomes do pedido da linha de comando e na ordem da tela.
+pub const CAMPOS_DAS_CARGAS: [&str; 9] = ["carga_piso", "permanente", "guarda_horizontal", "guarda_vertical", "guarda_pontual_horizontal", "guarda_pontual_vertical", "degrau_carga", "degrau_pontual", "plataforma_horizontal"];
+/// Listas de membros, com os nomes do pedido.
+pub const CAMPOS_DOS_MEMBROS: [&str; 5] = ["piso", "escada", "guarda", "travessao_superior", "degraus"];
+/// Coeficientes que a tela deixa editar.
+pub const CAMPOS_DOS_COEFICIENTES: [&str; 3] = ["gama_g", "gama_q", "flecha_limite"];
+
+const GRAVADA: &str = "Pórtico · envoltória";
+
+/// O que a pessoa preencheu, guardado nas propriedades personalizadas da peça (como os apoios do
+/// pórtico). Vazio não grava nada: a peça sem esses dados salva como antes.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Gravada {
+    /// cargas e coeficientes como foram digitados, pelo nome do campo
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub valores: BTreeMap<String, String>,
+    /// membros escolhidos (`Id` do comando), pelo nome do campo
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub membros: BTreeMap<String, Vec<u64>>,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub deixar_soltas: bool,
+}
+
+impl Gravada {
+    pub fn ler(doc: &Document) -> Option<Gravada> {
+        let t = &doc.props.custom.iter().find(|(k, _)| k == GRAVADA)?.1;
+        serde_json::from_str(t).ok()
+    }
+
+    pub fn gravar(&self, doc: &mut Document) {
+        doc.props.custom.retain(|(k, _)| k != GRAVADA);
+        if *self != Gravada::default() {
+            if let Ok(t) = serde_json::to_string(self) {
+                doc.props.custom.push((GRAVADA.to_string(), t));
+            }
+        }
+    }
+}
 
 /// Um caso de carga resolvido, já majorado: nome, pórtico, (comando, linha) das barras e resultado.
 pub type CasoResolvido = (String, Portico, Vec<(Id, usize)>, Resultado);

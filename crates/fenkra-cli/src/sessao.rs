@@ -184,6 +184,8 @@ pub struct Sessao {
     folha: Option<Folha>,
     /// B627: pedidos que se refazem quando um parâmetro muda
     geradores: Vec<estrutural::Gerador>,
+    /// B636: envoltória e apoios gravados no arquivo aberto
+    envoltoria: Option<estrutural::Lembrada>,
     /// B627: resultados por comando entre um cálculo e outro (só o que mudou é refeito)
     cache: fenkra_solidos::Cache,
 }
@@ -258,6 +260,7 @@ impl Sessao {
             formas: Formas::default(),
             folha: None,
             geradores: vec![],
+            envoltoria: None,
             cache: Default::default(),
         }
     }
@@ -502,6 +505,7 @@ impl Sessao {
     fn nova_peca(&mut self, args: &Value) -> Result<Value, ErroApi> {
         self.geradores.clear();
         self.cache = Default::default();
+        self.envoltoria = None;
         let nome = args["nome"].as_str().unwrap_or("Peça").to_string();
         self.trocar(Modelo::Arvore(Peca {
             id: "peca".into(),
@@ -520,6 +524,7 @@ impl Sessao {
     fn abrir(&mut self, args: &Value) -> Result<Value, ErroApi> {
         self.geradores.clear();
         self.cache = Default::default();
+        self.envoltoria = None;
         let arquivo = texto(args, "arquivo")?;
         let conteudo = self.pasta.ler_texto(&arquivo, &LEITURA_PECA)?;
         let (modelo, fora) = if arquivo.to_ascii_lowercase().ends_with(".fkx") {
@@ -538,6 +543,7 @@ impl Sessao {
                     "o arquivo veio de um Fenkra mais novo",
                 ));
             }
+            self.envoltoria = estrutural::Lembrada::de(&doc);
             let e = arvore::exportar_peca(&doc);
             if e.fora.is_empty() {
                 (Modelo::Arvore(e.peca), vec![])
@@ -585,7 +591,11 @@ impl Sessao {
                 Some(Modelo::Arvore(p)) => p.recursos.iter().map(|r| format!("vínculo do recurso '{}' com '{}': grave também em .fkx para poder atualizar", r.id, r.recurso)).collect(),
                 _ => vec![],
             };
-            (self.calcular()?.doc.to_json(), ligados)
+            let mut doc = self.calcular()?.doc.clone();
+            if let (Some(Modelo::Arvore(_)), Some(l)) = (&self.modelo, &self.envoltoria) {
+                l.repor(&mut doc);
+            }
+            (doc.to_json(), ligados)
         };
         self.pasta
             .gravar(&arquivo, &LEITURA_PECA, sobrescrever, |p| {
@@ -798,7 +808,7 @@ impl Sessao {
         let mut extra = None;
         let (v, combinacoes, ligacoes) = if envoltoria {
             let vars = self.variaveis()?;
-            let (casos, fora, quem, avisos) = estrutural::casos_para_solda(&doc, &vars, args)?;
+            let (casos, fora, quem, avisos) = estrutural::casos_para_solda(&doc, &vars, args, self.envoltoria.as_ref())?;
             extra = Some((casos.iter().map(|c| c.0.clone()).collect::<Vec<_>>(), quem, avisos));
             let memoria = self.cache.semear_estrutura(&doc);
             let (v, de, lig) = fenkra_solidos::st_envoltoria::verificar_envoltoria(&doc, &casos, &op, &fora, &|| false).map_err(|m| ErroApi::novo("analise", m))?;
