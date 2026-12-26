@@ -74,6 +74,7 @@ pub fn desfazer_no_nome(ctx: &egui::Context, st: &mut AsmState, atalho: Option<&
     st.nome_na_criacao = None;
     ctx.data_mut(|m| m.remove::<String>(chave));
     ctx.memory_mut(|m| m.stop_text_input());
+    crate::asm_varrido::antes_de_salvar(st);
     let Some(antes) = st.undo.pop() else { return false };
     st.redo.push(std::mem::replace(&mut st.asm, antes));
     if st.sel.is_some_and(|s| st.asm.node(s).is_none()) {

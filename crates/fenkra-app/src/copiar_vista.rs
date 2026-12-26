@@ -20,7 +20,7 @@ fn pixel(p: [u8; 4]) -> Color32 {
     }
     let a = p[3] as f32 / 255.;
     let c = |b: u8| (mostrado(b) / a * 255.).round().clamp(0., 255.) as u8;
-    Color32::from_rgba_unmultiplied(c(p[0]), c(p[1]), c(p[2]), p[3])
+    crate::theme::cor_com_alfa([c(p[0]), c(p[1]), c(p[2])], p[3])
 }
 
 /// Tira o enchimento de cada linha (a placa exige linhas múltiplas de 256 bytes).

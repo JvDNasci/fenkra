@@ -31,6 +31,8 @@ fn caso(familia: &str) -> (Document, FeatureKind) {
         "filete" => FeatureKind::Fillet(aresta),
         "chapa" => {
             let mut c = Document::new("chapa");
+            // sem a chapa definida a parede dá erro e o Concluir mantém o painel aberto (B568)
+            c.sheet = Some(fenkra_core::SheetParams::default());
             let mut dados = fenkra_core::SketchData::default();
             let mut al = || c.alloc();
             dados.add_rect(&mut al, [-40., -30.], [40., 30.], false);
@@ -267,6 +269,10 @@ fn sem_a_correcao_o_chanfro_ficava_aceso_depois_de_concluir() {
     let mut c = Cena::nova();
     let id = abrir(&mut c, "chanfro");
     let p = botao(&mut c, "Concluir");
+    // com o resultado inteiro já pronto (B487) o clique fecha no mesmo quadro, o caminho do defeito;
+    // esperando o cálculo (B568) o fecho vem no começo do quadro e o conjunto já nasce certo
+    let pronto = c.app.open.doc.clone();
+    c.app.session.as_mut().expect("aberto").inteiro = Some(pronto);
     SEM_CORRECAO_B608.store(true, std::sync::atomic::Ordering::Relaxed);
     c.passo(vec![egui::Event::PointerMoved(p)]);
     for pressed in [true, false] {

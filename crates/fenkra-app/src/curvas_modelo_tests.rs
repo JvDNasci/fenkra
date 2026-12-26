@@ -107,13 +107,13 @@ fn painel_marca_o_campo_ativo_e_cabe_na_coluna() {
     let (mut d, id) = doc_varredura();
     let seed = Seed::default();
     let (t, usada, largura) = desenha(&d, id, &seed);
-    assert!(t.iter().any(|x| x == "▶ Guia 1"), "{t:?}");
+    assert!(t.iter().any(|x| x.starts_with("▶ Guia 1 (")), "{t:?}");
     assert!(!t.iter().any(|x| x.starts_with("▶ Guia 2") || x.starts_with("▶ Guia do")), "um só campo ativo: {t:?}");
     assert!(usada <= largura + 0.5, "o painel usou {usada} de {largura}");
     clica(&mut d, id, aresta(0.));
     let (t, _, _) = desenha(&d, id, &seed);
-    assert!(t.iter().any(|x| x == "▶ Guia 2"), "a marca avança: {t:?}");
-    assert!(!t.iter().any(|x| x == "▶ Guia 1"), "{t:?}");
+    assert!(t.iter().any(|x| x.starts_with("▶ Guia 2 (")), "a marca avança: {t:?}");
+    assert!(!t.iter().any(|x| x.starts_with("▶ Guia 1 (")), "{t:?}");
     clica(&mut d, id, aresta(1.));
     let (t, usada, _) = desenha(&d, id, &seed);
     assert!(t.iter().any(|x| x.starts_with("▶ Guia do")), "{t:?}");

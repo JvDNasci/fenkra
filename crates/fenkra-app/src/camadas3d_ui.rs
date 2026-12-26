@@ -6,7 +6,7 @@
 use crate::app::{App, Sel};
 use crate::i18n::tr;
 use crate::paineis::{self, Encaixe, Painel};
-use eframe::egui::{self, Color32, Rect, RichText, Vec2};
+use eframe::egui::{self, Rect, RichText, Vec2};
 use fenkra_core::camadas3d::{Camadas3d, Mudanca3d};
 use fenkra_core::{Document, FeatureKind, Id};
 use std::cell::RefCell;
@@ -73,7 +73,7 @@ fn amostra(ui: &mut egui::Ui, cor: Option<[u8; 3]>, sentido: egui::Sense) -> egu
     let traco = egui::Stroke::new(1., ui.visuals().weak_text_color());
     match cor {
         Some([a, b, c]) => {
-            ui.painter().rect_filled(r.shrink(2.), 2., Color32::from_rgb(a, b, c));
+            ui.painter().rect_filled(r.shrink(2.), 2., crate::theme::cor_do_dado([a, b, c]));
         }
         None => {
             ui.painter().line_segment([r.shrink(4.).left_bottom(), r.shrink(4.).right_top()], traco);

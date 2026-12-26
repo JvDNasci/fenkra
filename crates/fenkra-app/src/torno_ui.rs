@@ -488,7 +488,7 @@ fn simulacao(ui: &mut egui::Ui, e: &mut Estado) -> bool {
     let mut m = false;
     let fim = p.simulacao.duracao();
     ui.spacing_mut().slider_width = (ui.available_width() - 12.).max(80.);
-    if ui.add(egui::Slider::new(&mut e.t, 0.0..=fim.max(1e-6)).show_value(false)).on_hover_text(tr("Arraste para ir a um instante do corte.")).changed() {
+    if ui.add(crate::ui_ext::slider(&mut e.t, 0.0..=fim.max(1e-6)).show_value(false)).on_hover_text(tr("Arraste para ir a um instante do corte.")).changed() {
         (e.tocando, m) = (false, true);
     }
     ui.horizontal(|ui| {
