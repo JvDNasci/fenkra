@@ -104,6 +104,8 @@ pub struct Item {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Analise {
     pub itens: Vec<Item>,
+    /// espessura em cada triângulo de parede fina, na mesma ordem de `tris` do item Parede
+    pub espessuras: Vec<f64>,
 }
 
 impl Analise {
@@ -211,7 +213,7 @@ pub fn analisar(m: &Malha, l: &Limites, conferencia: &Conferencia, andamento: &A
     itens.push(Item { tipo: Tipo::Fechada, nivel: if aberta { Nivel::Ruim } else if cruza { Nivel::Atencao } else { Nivel::Bom }, lugares: bordas, tris: vec![], medida: None });
     itens.push(Item { tipo: Tipo::Cabe, nivel: if tem(&[Achado::ForaDaMesa]) { Nivel::Ruim } else { Nivel::Bom }, lugares: vec![], tris: vec![], medida: None });
     if m.tris.is_empty() {
-        return Ok(Analise { itens });
+        return Ok(Analise { itens, espessuras: vec![] });
     }
     let perto = m.diagonal() * 0.08;
 
@@ -226,7 +228,7 @@ pub fn analisar(m: &Malha, l: &Limites, conferencia: &Conferencia, andamento: &A
 
     // dentro e fora só fazem sentido numa casca fechada
     if aberta {
-        return Ok(Analise { itens });
+        return Ok(Analise { itens, espessuras: vec![] });
     }
     andamento.etapa("Medindo as paredes");
     let bvh = Bvh::nova(m);
@@ -279,7 +281,7 @@ pub fn analisar(m: &Malha, l: &Limites, conferencia: &Conferencia, andamento: &A
         lugares: vazios.into_iter().take(TETO_LUGARES).collect(),
         tris: vec![],
     });
-    Ok(Analise { itens })
+    Ok(Analise { itens, espessuras: finas.iter().map(|f| f.0).collect() })
 }
 
 /// Um jeito de apoiar a peça na mesa.
