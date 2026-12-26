@@ -12,6 +12,7 @@
 mod por_teste;
 mod acabamento;
 mod acabamento_ui;
+mod fundo_mouse;
 mod etiquetas3d;
 mod origem3d;
 mod seta3d;

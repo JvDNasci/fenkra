@@ -38,6 +38,8 @@ struct U {
     chao2: vec4<f32>,      // x = ligado, y = reflexo, z = sombra no chão, w = faces refletem a imagem
     contato: vec4<f32>,    // B609: sombra de contato (centro xy, meias medidas)
     contato2: vec4<f32>,   // x = altura, y = largura da borda
+    foco: vec4<f32>,       // B605: clarão do fundo: xy = ponto (px), z = força (0 = desligado)
+    foco_cor: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var tex: texture_2d_array<f32>;
@@ -222,6 +224,10 @@ struct BOut { @builtin(position) clip: vec4<f32>, @location(0) y: f32, @location
     }
     var c = u.bg_bottom.rgb;
     if (u.bg_bottom.w > 0.5) { c = mix(u.bg_bottom.rgb, u.bg_top.rgb, clamp(i.y, 0.0, 1.0)); }
+    if (u.foco.z > 0.0) {
+        let d = (i.clip.xy - u.foco.xy) / max(u.params.z, 1.0);
+        c = mix(c, u.foco_cor.rgb, u.foco.z * exp(-9.0 * dot(d, d)));
+    }
     return vec4<f32>(pontilhar(c, i.clip.xy), 1.0);
 }
 
@@ -703,6 +709,8 @@ pub struct ViewStyle {
     pub linhas: fenkra_core::linhas_cfg::EstiloLinhas,
     /// pixels da tela por pixel lógico (escala do Windows)
     pub ppp: f32,
+    /// clarão do fundo que acompanha o mouse (B605)
+    pub foco: Option<crate::fundo_mouse::Foco>,
 }
 
 /// O que o shader precisa para pintar o mapa de curvatura ou de inclinação por pixel.
@@ -792,6 +800,8 @@ struct Uniforms {
     chao2: [f32; 4],
     contato: [f32; 4],
     contato2: [f32; 4],
+    foco: [f32; 4],
+    foco_cor: [f32; 4],
 }
 
 /// Camadas do array de texturas (cada imagem é reduzida para TEX × TEX).
@@ -1628,6 +1638,11 @@ impl Viewport {
         self.last = None;
     }
 
+    /// Índices da malha na placa: o tamanho da cena, para o que só vale em cena leve.
+    pub fn indices(&self) -> u32 {
+        self.vb.as_ref().map_or(0, |v| v.2)
+    }
+
     /// Renderiza (se necessário) e devolve a textura para exibir.
     pub fn render(&mut self, rs: &egui_wgpu::RenderState, size: [u32; 2], style: ViewStyle) -> egui::TextureId {
         let size = [size[0].clamp(1, 8192), size[1].clamp(1, 8192)];
@@ -1666,6 +1681,7 @@ impl Viewport {
         let acabado = crate::acabamento::ligado(&style);
         // o chão da cena já dá a sombra: a de contato fica de fora
         let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !cq.chao && style.secao.is_none());
+        let [foco, foco_cor] = crate::fundo_mouse::Foco::uniforme(style.foco, size);
         let u = Uniforms {
             view_proj: vp.to_cols_array_2d(),
             eye: [e.x, e.y, e.z, 1.],
@@ -1692,6 +1708,8 @@ impl Viewport {
             chao2: uc.chao2,
             contato: contato.map_or([0.; 4], |c| c.0),
             contato2: contato.map_or([0.; 4], |c| c.1),
+            foco,
+            foco_cor,
         };
         rs.queue.write_buffer(&self.ubuf, 0, bytemuck::bytes_of(&u));
         // contorno das faces: tom escuro, ou claro no arame sobre fundo escuro

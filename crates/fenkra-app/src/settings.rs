@@ -1039,6 +1039,7 @@ impl Settings {
             cena: Default::default(),
             linhas: self.linhas,
             ppp: 1.,
+            foco: None,
         }
     }
 
