@@ -525,6 +525,9 @@ pub struct Settings {
     /// programa do fatiador externo
     #[serde(default)]
     pub fatiador: String,
+    /// programa CalculiX (ccx) ou a pasta dele (B132); vazio: procura no PATH
+    #[serde(default)]
+    pub calculix: String,
     /// pasta do LibreDWG (dwg2dxf e dxf2dwg), programa externo do DWG (B211); vazia: procura no PATH
     #[serde(default)]
     pub libredwg: String,
@@ -751,6 +754,7 @@ impl Default for Settings {
             layout_anterior: None,
             impressao: Default::default(),
             fatiador: String::new(),
+            calculix: String::new(),
             libredwg: String::new(),
             opcoes_importar: Default::default(),
             opcoes_exportar: Default::default(),

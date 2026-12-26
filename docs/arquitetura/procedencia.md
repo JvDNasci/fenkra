@@ -390,3 +390,10 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Simulação: análises extras (B160, B133, B132, 25/12)
+- Flambagem de Euler, regra de Miner, correção de Goodman e método SIMP com critério de ótimo: teoria de domínio público, escrita
+  de conhecimento geral. Nenhuma curva de material nem fator de norma.
+- Formato dos arquivos do CalculiX: manual público do programa, versão 2.7, em web.mit.edu (`*NODE OUTPUT`, `*NODE PRINT`, C3D20 e
+  formato do `.frd`). A ordem dos nós do C3D20, a sintaxe de `*PLASTIC`, `*STATIC` e `*CLOAD` e a frase da soma de forças no `.dat`
+  vieram de conhecimento geral e ainda não foram conferidas com o programa. Nenhum código do CalculiX foi copiado.

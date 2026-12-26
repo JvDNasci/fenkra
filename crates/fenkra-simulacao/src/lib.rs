@@ -14,13 +14,14 @@ pub mod elemento;
 pub mod grade;
 pub mod leitura;
 mod calculo;
+pub mod fadiga;
 pub mod materiais;
 pub mod medidas;
 pub mod sistema;
 pub mod validacao;
 pub mod verificar;
 
-pub use calculo::{externo, topologia, Apoio, Interno};
+pub use calculo::{contato, externo, flambagem, topologia, Apoio, Interno};
 pub use materiais::{mecanica, Mecanica};
 pub use verificar::{verificar, Aviso, Problema};
 

@@ -1,5 +1,5 @@
 {
-  "descricao": "B195: rode com FENKRA_DEMO_SIMULACAO=validacao, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: os seis casos terminam com ✔, o erro tem sinal e a dica do erro mostra o limite.",
+  "descricao": "B195: rode com FENKRA_DEMO_SIMULACAO=validacao, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: os nove casos terminam com ✔, o erro tem sinal e a dica do erro mostra o limite.",
   "passos": [
     {"acao": "rolar", "x": 1230, "y": 600, "ticks": -30, "nome": "secao_aberta"},
     {"acao": "mover", "x": 1360, "y": 560, "nome": "dica_do_limite"},
