@@ -115,6 +115,7 @@ pub const MAPAS: &[Mapa] = &[
             e("cam_preparo", "Dizer de que lado a ferramenta entra, o tamanho do bloco, o zero e a máquina.", &["cam_preparo"]),
             e("cam_operacoes", "Escolher faces e furos e criar o que a ferramenta faz em cada um.", &["cam_facear", "cam_contorno", "cam_bolsao", "cam_furar", "cam_corte2d", "cam_superficie", "cam_tornear"]),
             e("cam_curvas", "Acabar as faces curvas com faixas juntas, até a superfície ficar lisa.", &["cam_superficie"]),
+            e("cam_torno", "Tornear um eixo: a peça gira presa na castanha e a ferramenta segue o contorno.", &["cam_tornear"]),
             e("cam_simular", "Ver a ferramenta tirar o material e comparar o que sobrou com a peça.", &["cam_simular"]),
             e("cam_gcode", "Conferir os avisos e gravar o arquivo que a máquina lê.", &["cam_gcode"]),
         ],

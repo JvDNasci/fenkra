@@ -341,6 +341,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Dizer de que lado a ferramenta entra, o tamanho do bloco, o zero e a máquina.", "Say which side the tool comes from, the stock size, the zero and the machine."),
     ("Escolher faces e furos e criar o que a ferramenta faz em cada um.", "Pick faces and holes and create what the tool does on each one."),
     ("Acabar as faces curvas com faixas juntas, até a superfície ficar lisa.", "Finish curved faces with close passes until the surface is smooth."),
+    ("Tornear um eixo: a peça gira presa na castanha e a ferramenta segue o contorno.", "Turn a shaft: the part spins in the chuck and the tool follows the contour."),
     ("Ver a ferramenta tirar o material e comparar o que sobrou com a peça.", "Watch the tool remove the material and compare what is left with the part."),
     ("Conferir os avisos e gravar o arquivo que a máquina lê.", "Check the warnings and save the file the machine reads."),
     ("A máquina precisa saber o tamanho do bloco e de onde medir.", "The machine needs to know the stock size and where to measure from."),
