@@ -388,5 +388,5 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   de elementos de máquinas. Nenhuma medida de norma: o passo é digitado pela pessoa.
 
 ## Servidor de projetos (B215, B216, B593, 25/12)
-- Hash de senha "Balloon" (Boneh, Corrigan-Gibbs e Schechter, 2016) escrito a partir da descrição do algoritmo, sobre BLAKE3.
+- Hash de senha: documentação das crates `argon2` e `password-hash`.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.

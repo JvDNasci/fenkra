@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 const SENHA: &str = "cavalo-bateria-grampo";
-const CUSTO: Custo = Custo { blocos: 64, voltas: 1 };
+const CUSTO: Custo = Custo { memoria_kib: 64, voltas: 1 };
 
 fn ligar(nome: &str) -> (PathBuf, SocketAddr) {
     let dados = std::env::temp_dir().join(format!("fenkra-servidor-{nome}-{}", std::process::id()));
