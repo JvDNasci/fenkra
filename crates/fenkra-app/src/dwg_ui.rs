@@ -858,7 +858,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
         }
         // navegação: roda = zoom no cursor; botão do meio/direito = arrastar
         let hover = resp.hover_pos();
-        let scroll = ui.ctx().input(|i| i.smooth_scroll_delta.y);
+        let scroll = crate::zoom_roda::ler(ui.ctx(), &app.settings);
         if let (Some(m), true) = (hover, scroll != 0.) {
             let f = (scroll * 0.0025).exp();
             let o = st.origin.unwrap();

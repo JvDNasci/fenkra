@@ -1,7 +1,7 @@
 # Critério de lançamento
 
 Decisão de 25/12/2026: fechar o essencial, deixar todas as bancadas e comandos disponíveis no programa,
-testar todos e só então lançar. BIM fica fora desta versão. Não há data marcada: o que libera é o critério.
+testar todos e só então lançar. BIM fica fora desta versão. Meta definida em 26/12/2026: lançar em janeiro de 2027. O que libera continua sendo o critério.
 
 ## 1. Essencial fechado
 

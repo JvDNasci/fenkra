@@ -429,6 +429,7 @@ mod textos_proximo;
 mod textos_opcoes;
 mod textos_docs;
 mod nav_perfil;
+mod zoom_roda;
 mod textos_sketch_origem;
 mod textos_arvore_soltura;
 mod dfm_ui;

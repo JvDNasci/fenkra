@@ -7733,8 +7733,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             };
 
             // navegação
-            let (shift, ctrl, scroll, ppp, right_down, left_down) = ctx.input(|i| {
-                (i.modifiers.shift, i.modifiers.command, i.smooth_scroll_delta.y, i.pixels_per_point, i.pointer.secondary_down(), i.pointer.primary_down())
+            let scroll = crate::zoom_roda::ler(&ctx, &self.settings);
+            let (shift, ctrl, ppp, right_down, left_down) = ctx.input(|i| {
+                (i.modifiers.shift, i.modifiers.command, i.pixels_per_point, i.pointer.secondary_down(), i.pointer.primary_down())
             });
             // roda de comandos aberta: a câmera fica parada, a rolagem e o mouse são dela
             let roda_aberta = self.roda.aberta();
@@ -7773,12 +7774,13 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             if pan {
                 let (r, u) = vp.camera.basis();
-                let k = vp.camera.dist * 0.0012;
+                let k = vp.camera.dist * 0.0012 * crate::zoom_roda::fator(self.settings.mover_velocidade);
                 vp.camera.target += (-r * delta.x + u * delta.y) * k;
             } else if zoom_drag {
                 vp.camera.dist = (vp.camera.dist * (delta.y * 0.01).exp()).clamp(0.5, 1e6);
             } else if orbit {
-                vp.camera.girar(delta.x, delta.y, !self.settings.orbita_limitada);
+                let k = crate::zoom_roda::fator(self.settings.girar_velocidade);
+                vp.camera.girar(delta.x * k, delta.y * k, !self.settings.orbita_limitada);
             }
             // B321: sem nada em foco, setas giram, Shift+setas movem e Page Up/Down aproximam a vista
             // B449: com a árvore em foco, ↑ e ↓ são dela (← e → continuam girando a vista)

@@ -600,6 +600,12 @@ pub struct Settings {
     pub orbita_limitada: bool,
     /// a roda dá zoom em direção ao ponto sob o cursor (desligado: o alvo da câmera fica parado)
     pub zoom_no_cursor: bool,
+    /// a roda chega à vista espalhada por alguns quadros (desligado: o zoom responde na hora)
+    pub zoom_suave: bool,
+    /// velocidade do zoom, do giro e do movimento com o mouse (1 = padrão)
+    pub zoom_velocidade: f32,
+    pub girar_velocidade: f32,
+    pub mover_velocidade: f32,
     /// filtro de seleção na viewport
     pub sel_faces: bool,
     pub sel_edges: bool,
@@ -805,6 +811,10 @@ impl Default for Settings {
             invert_zoom: false,
             orbita_limitada: false,
             zoom_no_cursor: true,
+            zoom_suave: false,
+            zoom_velocidade: 1.0,
+            girar_velocidade: 1.0,
+            mover_velocidade: 1.0,
             sel_faces: true,
             sel_edges: true,
             sel_vertices: true,
