@@ -981,6 +981,18 @@ mod imp {
         pub fn split_side(&self, tool: &Shape, keep_pos: bool, extend: bool) -> KResult<Shape> {
             b::split_side(&self.0, &tool.0, keep_pos, extend).map(Shape).map_err(err)
         }
+        /// Apara as duas uma pela outra e costura a junta (B538). `lados`: de cada uma fica o lado da normal da outra
+        /// (`true`) ou o oposto. A que não atravessa a outra inteira corta prolongada em tangência.
+        pub fn aparada_com(&self, outra: &Shape, lados: [bool; 2]) -> KResult<Shape> {
+            let (a, b) = (self.split_side(outra, lados[0], false), outra.split_side(self, lados[1], false));
+            // as duas se atravessam: se a junta não costura, fica o resultado de sempre, com as partes soltas
+            if let (Ok(a), Ok(b)) = (&a, &b) {
+                return b::costura_da_junta(&a.0, &b.0).map(Shape).map_err(err).or_else(|_| a.compound(b).sewn(1e-3));
+            }
+            let a = a.or_else(|_| b::corta_estendida(&self.0, &outra.0, lados[0], 1).map(Shape).map_err(err))?;
+            let b = b.or_else(|_| b::corta_estendida(&outra.0, &self.0, lados[1], 2).map(Shape).map_err(err))?;
+            b::costura_da_junta(&a.0, &b.0).map(Shape).map_err(err)
+        }
         /// Pedaços depois do corte por `tool`: faces ligadas por arestas fora do corte são um pedaço só.
         pub fn regions(&self, tool: &Shape, extend: bool) -> KResult<Vec<Shape>> {
             let c = b::split_regions(&self.0, &tool.0, extend).map_err(err)?;
@@ -1735,6 +1747,9 @@ mod imp {
             no()
         }
         pub fn split_side(&self, _: &Shape, _: bool, _: bool) -> KResult<Shape> {
+            no()
+        }
+        pub fn aparada_com(&self, _: &Shape, _: [bool; 2]) -> KResult<Shape> {
             no()
         }
         pub fn regions(&self, _: &Shape, _: bool) -> KResult<Vec<Shape>> {

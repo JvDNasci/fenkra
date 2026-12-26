@@ -9197,6 +9197,10 @@ impl eframe::App for App {
                                 for rf in self.open.doc.references.iter_mut().filter(|x| novas.contains(&x.id)) {
                                     rf.visible = false;
                                 }
+                                // B538: a forma livre é comando, não elemento de referência
+                                for f in self.open.doc.features.iter_mut().filter(|x| novas.contains(&x.id)) {
+                                    f.hidden = true;
+                                }
                                 self.entradas_ocultas.insert(id, ent);
                                 self.scene_dirty = true;
                             }

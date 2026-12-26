@@ -3103,9 +3103,7 @@ impl Ctx<'_> {
             }
             SurfTrim { a, b, flip_a, flip_b } => {
                 let (sa, sb) = (self.cut_shape(a, d)?, self.cut_shape(b, d)?);
-                let pa = sa.split_side(&sb, !*flip_a, false).map_err(|x| x.0)?;
-                let pb = sb.split_side(&sa, !*flip_b, false).map_err(|x| x.0)?;
-                Geo::Surface(pa.compound(&pb).sewn(1e-3).map_err(|x| x.0)?)
+                Geo::Surface(sa.aparada_com(&sb, [!*flip_a, !*flip_b]).map_err(|x| x.0)?)
             }
             SurfRegions { surface, tools, curve, mutual, remove, extend, marks } => {
                 let corte = regioes::Corte { surface, tools, curve: curve.as_ref(), mutual: *mutual, remove: *remove, extend: *extend, marks };
