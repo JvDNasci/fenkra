@@ -6026,7 +6026,8 @@ impl Ctx<'_> {
                 }
                 let kind = PrimKind::ALL.iter().position(|x| *x == pr.kind).unwrap_or(0) as u8;
                 let tool = Shape::primitive(kind, &fr, &vals).map_err(k)?;
-                self.apply(f.target, tool, pr.op, f.id)?;
+                let papeis = papeis::da_primitiva(&tool, &fr, pr.kind, &vals);
+                self.apply_roles(f.target, tool, pr.op, f.id, papeis)?;
                 Ok(None)
             }
             FeatureKind::Shell(sh) if sh.faces.is_empty() && !sh.closed => Ok(Some("escolha na viewport as faces a remover — até lá a casca não é aplicada".into())),
@@ -6700,12 +6701,14 @@ impl Ctx<'_> {
                         let inner = exit.extrude(dir, ht + 1., 0.).map_err(k)?;
                         let ring = outer.boolean(&inner, Bool::Cut).map_err(k)?;
                         self.apply(f.target, ring, BoolOp::Add, f.id)?;
-                        let tool = face.extrude(dir, big, big).map_err(k)?;
-                        self.apply(f.target, tool, BoolOp::Cut, f.id)?;
+                        // com papel nas paredes do recorte, a borda dele ganha chave e serve de referência
+                        let (tool, papeis) = face.extrude_roles(dir, big, big).map_err(k)?;
+                        self.apply_roles(f.target, tool, BoolOp::Cut, f.id, Some(papeis))?;
                     }
                     _ => {
-                        let tool = face.extrude(dir, big, big).map_err(k)?;
-                        self.apply(f.target, tool, BoolOp::Cut, f.id)?;
+                        // com papel nas paredes do recorte, a borda dele ganha chave e serve de referência
+                        let (tool, papeis) = face.extrude_roles(dir, big, big).map_err(k)?;
+                        self.apply_roles(f.target, tool, BoolOp::Cut, f.id, Some(papeis))?;
                     }
                 }
                 Ok(None)
@@ -8343,7 +8346,9 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
                 };
                 // B459: campo ainda "a escolher" (comando recém-aberto, sem perfil) não é referência
                 // perdida: o comando espera a seleção, inativo e sem erro
-                let st = if matches!(st, Status::Error(_)) && Document::refs_of(&f.kind).iter().any(|x| x.a_escolher()) { Status::Inactive } else { st };
+                // (o furo flangeado com pontos escolhidos na face não usa o sketch: o erro dele é de verdade)
+                let sem_sketch = matches!(&f.kind, FeatureKind::SmFlangedHole(h) if !h.points.is_empty());
+                let st = if matches!(st, Status::Error(_)) && !sem_sketch && Document::refs_of(&f.kind).iter().any(|x| x.a_escolher()) { Status::Inactive } else { st };
                 // B477: face ou aresta por posição em (0,0,0) é o "ainda não escolhi" de Rosca, Casca,
                 // Saída etc. (mesma convenção do painel): espera a seleção, sem "referência perdida"
                 let st = match st {
@@ -11244,14 +11249,17 @@ mod tests {
         let e = ext(&mut d, j, "5");
         let v = vol(&d, e);
         assert!((v - 500.).abs() < 1e-3, "juntar: {v}");
-        // curva aberta: erro que explica o que falta
+        // curva aberta: parede fina de 1 mm com aviso, como num esboço aberto (ADR 0157). Dois lados de
+        // 10, com a parede para um lado só da linha: 20 ± 1 mm² × 5
         let mut d = Document::new("wf4");
         let a = ln(&mut d, [0., 0., 0.], [10., 0., 0.]);
         let b = ln(&mut d, [10., 0., 0.], [10., 10., 0.]);
         let j = d.add_geometry(RefKind::CurveJoin { curves: vec![CurveRef::Ref(a), CurveRef::Ref(b)] });
         let e = ext(&mut d, j, "5");
         let r = recompute(&d);
-        assert!(matches!(&r.status[&e], Status::Error(m) if m.contains("aberta")), "{:?}", r.status[&e]);
+        assert!(matches!(&r.status[&e], Status::Warning(m) if m.contains("perfil aberto")), "{:?}", r.status[&e]);
+        let v = vol(&d, e);
+        assert!((v - 95.).abs() < 1e-3 || (v - 105.).abs() < 1e-3, "parede fina: {v}");
     }
 
     #[test]

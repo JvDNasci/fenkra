@@ -44,10 +44,16 @@ pub(super) fn suavizar(sh: &Shape, tol: f64) -> Result<Shape, String> {
     if tol.is_nan() || tol <= 0. {
         return Err("a tolerância precisa ser maior que zero: é o quanto a face lisa pode se afastar da original".into());
     }
-    let contornos = sh.boundary().map_err(|x| x.0)?;
+    // casco fechado não tem contorno, e o kernel responde com erro em vez de lista vazia
+    let contornos = sh.boundary().map_err(|x| {
+        if x.0.contains("é fechada") {
+            "suavizar pede uma superfície aberta, e esta é fechada: extraia antes as faces que devem virar uma só".into()
+        } else {
+            x.0
+        }
+    })?;
     match contornos.len() {
         1 => {}
-        0 => return Err("suavizar pede uma superfície aberta, e esta é fechada: extraia antes as faces que devem virar uma só".into()),
         n => return Err(format!("suavizar pede uma superfície com um contorno só, e esta tem {n}: feche os furos com Preencher ou extraia as faces antes")),
     }
     let mut curvas = bordas_livres(sh)?;
