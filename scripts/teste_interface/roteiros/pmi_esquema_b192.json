@@ -1,0 +1,9 @@
+{
+  "descricao": "B192: abrir com FENKRA_DEMO_PMI_ESQUEMA=mm. Mostra a conferência do painel, desliga Furos (falta cotar, com ? no 3D), religa e aplica. Coordenadas NAO conferidas: ajustar pela primeira foto.",
+  "passos": [
+    { "acao": "foto", "nome": "cotas_determinam" },
+    { "acao": "clicar", "x": 330, "y": 330, "nome": "furos_desligados_falta_cotar" },
+    { "acao": "clicar", "x": 330, "y": 330, "nome": "furos_religados" },
+    { "acao": "clicar", "x": 340, "y": 560, "nome": "aplicado_sem_nada_aceso" }
+  ]
+}
