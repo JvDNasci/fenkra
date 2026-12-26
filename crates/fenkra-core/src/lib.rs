@@ -11,6 +11,7 @@
 pub mod aba_unif;
 pub mod bspline_grade;
 pub mod cam;
+pub mod camadas3d;
 pub mod torno;
 pub mod campo_dados;
 pub mod arvore_nivel;

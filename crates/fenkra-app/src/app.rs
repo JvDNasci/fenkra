@@ -9592,6 +9592,7 @@ impl eframe::App for App {
         crate::cam_ui::painel(self, ctx, area);
         crate::render_ui::painel(self, ctx, area);
         crate::linhas_ui::painel(self, ctx, area);
+        crate::camadas3d_ui::painel(self, ctx, area);
         self.painel_lote(ctx, area);
         crate::pmi_baloes_ui::janela(self, ctx, area);
         if let Some(id) = ctx.data(|m| m.get_temp::<Id>(egui::Id::unique("fenkra_props"))) {

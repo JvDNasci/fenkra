@@ -580,9 +580,9 @@ impl Document {
             _ => None,
         })
     }
-    /// B547: cor do sketch inteiro (a aparência do comando), se tiver.
+    /// B547: cor do sketch inteiro (a da camada ou a aparência do comando), se tiver.
     pub fn cor_do_sketch(&self, sketch: Id) -> Option<[u8; 3]> {
-        self.feature(sketch).filter(|f| matches!(f.kind, FeatureKind::Sketch(_))).and_then(|f| f.appearance).map(|a| a.color)
+        self.feature(sketch).filter(|f| matches!(f.kind, FeatureKind::Sketch(_))).and_then(|f| self.cor_da_camada(f.id).or(f.appearance.map(|a| a.color)))
     }
     /// B547: cor em vigor de um elemento do sketch: a própria vence a do sketch inteiro; `None` é a
     /// cor do tema (a de sempre).
@@ -4849,6 +4849,9 @@ pub struct Document {
     /// B622: laminado da bancada Compósitos; ausente = a peça nunca passou por ela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub laminado: Option<crate::laminado::LaminadoDoc>,
+    /// B546: camadas do modelo (esconder, travar e colorir vários objetos); fora do arquivo quando não há
+    #[serde(default, skip_serializing_if = "crate::camadas3d::Camadas3d::vazia")]
+    pub camadas3d: crate::camadas3d::Camadas3d,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -4921,6 +4924,7 @@ impl Document {
             campos: vec![],
             cam: None,
             laminado: None,
+            camadas3d: Default::default(),
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);
@@ -5132,7 +5136,7 @@ impl Document {
 
     /// Elemento de referência aparece de fato: o seu estado e o das pastas acima (B16).
     pub fn ref_shown(&self, r: &RefElement) -> bool {
-        r.visible && !self.folder_hidden(r.folder)
+        r.visible && !self.folder_hidden(r.folder) && !self.camada_esconde(r.id)
     }
 
     /// B511: a superfície `id` aparece? Vale para as de referência e para a forma livre aberta, que é
@@ -5146,16 +5150,17 @@ impl Document {
 
     /// B511: aparência da superfície `id` (de referência ou forma livre aberta).
     pub fn aparencia_da_superficie(&self, id: Id) -> Option<Appearance> {
-        match self.reference(id) {
+        let propria = match self.reference(id) {
             Some(r) => r.appearance,
             None => self.feature(id).and_then(|f| f.appearance),
-        }
+        };
+        self.com_cor_da_camada(id, propria)
     }
 
     /// Sketch oculto de fato: o seu estado, o de uma pasta acima ou, para os sketches da linha do
     /// tempo de um corpo, o do corpo (B16: o pai oculta os filhos sem mexer no estado de cada um).
     pub fn sketch_hidden(&self, f: &Feature) -> bool {
-        f.hidden || self.folder_hidden(f.folder) || (!self.is_free(f) && self.collectors.iter().any(|c| c.id == f.target && !c.visible))
+        f.hidden || self.folder_hidden(f.folder) || self.camada_esconde(f.id) || (!self.is_free(f) && self.collectors.iter().any(|c| c.id == f.target && !self.corpo_mostrado(c)))
     }
 
     /// `a` está dentro de `b` (ou é `b`)?

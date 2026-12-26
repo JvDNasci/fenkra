@@ -262,9 +262,9 @@ pub fn plane_size(r: &RecomputeResult) -> f32 {
 fn pickable<'a>(r: &'a RecomputeResult, doc: &Document, f: &Filter) -> Vec<(usize, &'a fenkra_kernel::Mesh, Option<Id>)> {
     let mut out = vec![];
     for (bi, b) in r.bodies.iter().enumerate() {
-        let vis = doc.collectors.iter().find(|c| c.id == b.collector).is_none_or(|c| c.visible);
+        let vis = doc.collectors.iter().find(|c| c.id == b.collector).is_none_or(|c| doc.corpo_mostrado(c));
         let todo_fantasma = f.fantasma.is_some_and(|id| !b.face_owner.is_empty() && b.face_owner.iter().all(|w| *w == id));
-        if vis != f.hidden_env && !todo_fantasma {
+        if vis != f.hidden_env && !todo_fantasma && !doc.camada_trava(b.collector) {
             out.push((bi, &b.mesh, None));
         }
     }
@@ -275,7 +275,7 @@ fn pickable<'a>(r: &'a RecomputeResult, doc: &Document, f: &Filter) -> Vec<(usiz
                 continue;
             }
             let vis = doc.superficie_mostrada(sf.id);
-            if vis != f.hidden_env && f.fantasma != Some(sf.id) {
+            if vis != f.hidden_env && f.fantasma != Some(sf.id) && !doc.camada_trava(sf.id) {
                 out.push((SURF_BASE + si, &sf.mesh, Some(sf.id)));
             }
         }
@@ -330,7 +330,7 @@ mod testes_caixas {
 /// O plano vale mesmo atrás da peça: ele é desenhado translúcido por cima dela.
 pub fn plano_primeiro(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: Rect, pos: Pos2, f: &Filter) -> Option<Pick> {
     let (o, d) = cam.ray(rect, pos);
-    let ref_ok = |id: Id| doc.reference(id).is_some_and(|x| doc.ref_shown(x) != f.hidden_env);
+    let ref_ok = |id: Id| doc.reference(id).is_some_and(|x| doc.ref_shown(x) != f.hidden_env && !doc.camada_trava(id));
     let size = plane_size(r);
     let mut best: Option<(f32, PlaneRef)> = None;
     for pl in &r.planes {
@@ -449,7 +449,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
     }
     let masc = mascaras(r, f);
     // referência visível agora? (o resultado traz também as ocultas)
-    let ref_ok = |id: Id| doc.reference(id).is_some_and(|x| doc.ref_shown(x) != f.hidden_env);
+    let ref_ok = |id: Id| doc.reference(id).is_some_and(|x| doc.ref_shown(x) != f.hidden_env && !doc.camada_trava(id));
 
     // faces (também dão a profundidade para esconder o que está atrás)
     let mut best_face: Option<(f32, usize, usize)> = None;
@@ -488,7 +488,7 @@ pub fn pick_com_caixas(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: 
         }
     }
     // sketches visíveis (exceto o em edição) — seus pontos e curvas são subelementos
-    let sk_ok = |id: Id| Some(id) != f.exclude_sketch && doc.feature(id).is_some_and(|x| doc.sketch_hidden(x) == f.hidden_env);
+    let sk_ok = |id: Id| Some(id) != f.exclude_sketch && doc.feature(id).is_some_and(|x| doc.sketch_hidden(x) == f.hidden_env && !doc.camada_trava(id));
     if f.planes {
         let mut best: Option<(f32, Pick)> = None;
         for c in r.curves.iter().filter(|c| ref_ok(c.id)) {
@@ -693,7 +693,7 @@ pub fn laco_select(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: Rect
 /// Núcleo comum da caixa e do laço: `dentro` diz se um ponto da tela está na região.
 fn selecionar_regiao(r: &RecomputeResult, doc: &Document, cam: &Camera, rect: Rect, dentro: &dyn Fn(Pos2) -> bool, crossing: bool, f: &Filter) -> Vec<Pick> {
     let meshes = pickable(r, doc, f);
-    let ref_ok = |id: Id| doc.reference(id).is_some_and(|x| doc.ref_shown(x) != f.hidden_env);
+    let ref_ok = |id: Id| doc.reference(id).is_some_and(|x| doc.ref_shown(x) != f.hidden_env && !doc.camada_trava(id));
     let inside = |w: Vec3| cam.project(rect, w).is_some_and(dentro);
     // todos dentro (janela) ou algum dentro (cruzada)
     let take = |pts: &mut dyn Iterator<Item = Vec3>| {
