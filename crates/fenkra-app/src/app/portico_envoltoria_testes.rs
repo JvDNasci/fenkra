@@ -122,7 +122,7 @@ fn rodape_nao_recebe_carga_de_travessao() {
 
 fn app_com_demo() -> crate::app::App {
     std::env::set_var("FENKRA_DEMO_TESTE", "1");
-    let mut app = crate::app::App::new(&eframe::CreationContext::_new_kittest(egui::Context::default()));
+    let mut app = crate::app::App::new(&eframe::CreationContext::_new_kittest(eframe::egui::Context::default()));
     app.load_doc_pub(documento_da_demo(), None);
     app
 }
