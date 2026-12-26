@@ -1,0 +1,16 @@
+{
+  "descricao": "Curva combinada. Rode com FENKRA_DEMO_PREVIA=sup_curva_combinada, janela 1400 x 850. Posições de partida: confira na primeira captura. Critério: a curva nova passa pelo círculo visto de cima e pelo arco visto de frente; concluir não deixa nada aceso.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 700,
+      "y": 420,
+      "nome": "curva_combinada"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluida"
+    }
+  ]
+}

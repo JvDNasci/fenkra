@@ -403,7 +403,7 @@ pub fn coroa_documento(p: &ParamSemFim) -> Result<Document, String> {
         let centro = data.add_point(&mut al, c.distancia_centros, c.largura_coroa / 2.);
         data.add_curve(&mut al, fenkra_core::sketch::Curve::Circle { c: centro, r: r_g }, false);
         let sk = m.sketch("Perfil_garganta", PlaneRef::Origin(OriginPlane::XZ), data);
-        let id = m.doc.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), symmetric: false, op: BoolOp::Cut, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+        let id = m.doc.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: "360".into(), symmetric: false, op: BoolOp::Cut, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
         if let Some(f) = m.doc.features.iter_mut().find(|f| f.id == id) {
             f.name = "Garganta".into();
         }

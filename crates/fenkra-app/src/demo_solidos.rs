@@ -210,6 +210,28 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
                 skip: vec![(3, 0)],
             }))
         }
+        // revolução que para na parede de um bloco: o painel mostra o término no lugar do ângulo
+        "revolucao_ate" => {
+            let sb = sketch(doc, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
+                data.add_rect(&mut &mut *al, [-10., 10.], [0., 40.], false);
+            });
+            doc.add_feature(extrude(sb, BoolOp::Add, "20"));
+            let sk = sketch(doc, PlaneRef::Origin(OriginPlane::XZ), &|data, al| {
+                data.add_rect(&mut &mut *al, [20., 5.], [30., 15.], false);
+            });
+            DemoPrevia::Comando(FeatureKind::Revolve(Revolve { end: Some(RevolveEnd::Next), sketch: sk, axis: AxisRef::Origin(OriginAxis::Z), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }))
+        }
+        // padrão ao longo de curva: o pino acompanha um arco e gira com ele, com a terceira cópia pulada
+        "padrao_curva" => {
+            let b = pino(doc, 30., [[-50., -10.], [50., 50.]]);
+            let p = |x: f64, y: f64| PointRef::Fixed([x, y, 10.]);
+            let arco = doc.add_geometry(RefKind::Circle3 { a: p(35., 5.), b: p(0., 40.), c: p(-35., 5.), full: false });
+            DemoPrevia::Comando(FeatureKind::Pattern(Pattern {
+                kind: PatternKind::Curve { curve: CurveRef::Ref(arco), count: s("5"), spacing: s("20"), equal: true, follow: true, reverse: false },
+                sources: vec![b],
+                skip: vec![(2, 0)],
+            }))
+        }
         // B91 e B275: o plano do espelho translúcido, com rótulo
         "espelho" => {
             let b = pino(doc, 8., [[-30., -8.], [30., 18.]]);
@@ -309,6 +331,35 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<DemoPrevia> {
             peca_com_relevos(doc);
             let k = 3. / 2f64.sqrt();
             edicao(OpDireta::RaioFilete, &[[17. + k, 12. + k, 10.]], "7", ["0", "0", "0"])
+        }
+        // o pino usa o dobro da altura medida do bloco: o parâmetro aparece como medido na árvore
+        "parametro_medido" => {
+            caixa_simples(doc);
+            let r = fenkra_solidos::recompute(doc);
+            let face = |z: f64| {
+                let b = r.bodies.first()?;
+                let j = b.mesh.face_info.iter().position(|f| f.kind == 0 && (f.dir[2] - z).abs() < 1e-6)?;
+                Some(RefMedida { elem: ElemMedida::Face, ponto: b.mesh.face_info[j].point, face: b.face_key(j), aresta: None })
+            };
+            let m = doc.add_medida(ModoMedida::Entre, vec![face(1.)?], vec![face(-1.)?], false);
+            doc.add_param_medido("Altura", m, "Plano a plano", "20", Unit::Comprimento).ok()?;
+            doc.active_collector = doc.add_collector("Pino");
+            let sk = sketch(doc, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
+                let c = data.add_point(&mut &mut *al, 70., 0.);
+                data.add_curve(&mut &mut *al, Curve::Circle { c, r: 6. }, false);
+            });
+            DemoPrevia::Comando(extrude(sk, BoolOp::Add, "Altura*2"))
+        }
+        // o topo do bloco vira a calota: o painel mostra a face e a superfície de destino
+        "edicao_substituir" => {
+            caixa_simples(doc);
+            let c = doc.add_geometry(RefKind::Circle3 { a: PointRef::Fixed([-40., -40., 20.]), b: PointRef::Fixed([0., -40., 40.]), c: PointRef::Fixed([40., -40., 20.]), full: false });
+            let sup = doc.add_geometry(RefKind::SurfExtrude { curve: CurveRef::Ref(c), dir: AxisRef::Origin(OriginAxis::Y), length: s("80"), length2: s("0"), until: None, until2: None, mais: vec![] });
+            let mut e = DirectEdit::novo(OpDireta::Substituir);
+            e.faces = vec![[0., 0., 20.]];
+            e.value = s("0");
+            e.alvo = Some(SurfRef::Ref(sup));
+            DemoPrevia::Comando(FeatureKind::DirectEdit(e))
         }
         "booleana_cliques" => {
             let (_, b) = dois_corpos(doc);

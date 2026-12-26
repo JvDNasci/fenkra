@@ -349,7 +349,7 @@ fn revolucao_de_perfil_retangular_vira_tubo() {
     let mut d = Document::new("tubo");
     param(&mut d, "ang", "360");
     let sk = sk_rect(&mut d, XY, [5., 0.], [10., 20.]);
-    d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("ang"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("ang"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     let tubo = PI * (100. - 25.) * 20.;
     let a = Esperado::curva(tubo, [20., 20., 20.]);
     ciclo("revolução (360)", &mut d, "ang", "180", &a, &Esperado { vol: tubo / 2., tol_vol: 2e-3, tam: [20., 20., 10.], tol_tam: 0.3, minimo: None, via_malha: true });
@@ -360,7 +360,7 @@ fn revolucao_em_torno_de_eixo_do_sketch_e_simetrica_quando_pedido() {
     precisa_kernel!();
     let mut d = Document::new("simétrica");
     let sk = sk_rect(&mut d, XY, [5., 0.], [10., 20.]);
-    d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("90"), symmetric: true, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("90"), symmetric: true, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     let r = recompute(&d);
     let v = volume_total(&r);
     assert!((v - PI * 75. * 20. / 4.).abs() < 0.01 * v, "volume {v}");
@@ -938,7 +938,7 @@ fn invalido_revolucao_de_angulo_zero() {
     precisa_kernel!();
     let mut d = Document::new("revolução nula");
     let sk = sk_rect(&mut d, XY, [5., 0.], [10., 20.]);
-    let id = d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("0"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    let id = d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("0"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     erro(&recompute(&d), id);
 }
 

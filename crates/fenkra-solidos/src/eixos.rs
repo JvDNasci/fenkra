@@ -253,7 +253,7 @@ pub fn eixo_documento(p: &ParamEixo) -> Result<Document, String> {
     }
     // perfil no XZ: x = raio, y = z
     let sk = m.sketch("Perfil_eixo", PlaneRef::Origin(OriginPlane::XZ), data);
-    let rev = m.doc.add_feature(FeatureKind::Revolve(Revolve {
+    let rev = m.doc.add_feature(FeatureKind::Revolve(Revolve { end: None,
         sketch: sk,
         axis: AxisRef::Origin(OriginAxis::Z),
         angle: "360".into(),

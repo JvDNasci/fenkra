@@ -18,7 +18,7 @@ fn aro(dir_pino: Option<AxisRef>) -> (Document, Id, Id) {
     let l = 210.;
     let h = l / 2.;
     let perfil = sk_poligono(&mut d, xy(), &[[58., -h], [68.1, -h], [68.1, -h + 5.], [63.1, -h + 8.], [63.1, h - 8.], [68.1, h - 5.], [68.1, h], [58., h]]);
-    d.add_feature(FeatureKind::Revolve(Revolve { sketch: perfil, axis: AxisRef::Origin(OriginAxis::Y), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: perfil, axis: AxisRef::Origin(OriginAxis::Y), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     let pl = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XZ), "0");
     let alma = sk_circulos(&mut d, PlaneRef::Origin(OriginPlane::XZ), &[([0., 0.], 59.), ([0., 0.], 27.)]);
     d.add_feature(FeatureKind::Extrude(Extrude { sketch: alma, op: BoolOp::Add, extent: Extent::Symmetric("8".into()), reverse: false, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() }));

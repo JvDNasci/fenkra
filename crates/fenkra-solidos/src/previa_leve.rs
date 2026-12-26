@@ -221,23 +221,7 @@ pub const ARESTAS_DA_CAIXA: [[usize; 2]; 12] = [[0, 1], [1, 2], [2, 3], [3, 0], 
 
 /// Leva um ponto pela mesma transformação que o kernel aplicaria à ferramenta.
 pub fn leva(x: &Xform, p: V3) -> V3 {
-    use crate::geo3d::{add, cross, dot, mul, sub, unit};
-    match *x {
-        Xform::Translate(t) => add(p, t),
-        Xform::Scale(c, f) => add(c, mul(sub(p, c), f)),
-        Xform::Mirror(o, n) => {
-            let n = unit(n).unwrap_or([0., 0., 1.]);
-            sub(p, mul(n, 2. * dot(sub(p, o), n)))
-        }
-        // Rodrigues
-        Xform::Rotate(o, d, graus) => {
-            let k = unit(d).unwrap_or([0., 0., 1.]);
-            let (s, c) = graus.to_radians().sin_cos();
-            let v = sub(p, o);
-            let r = add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1. - c)));
-            add(o, r)
-        }
-    }
+    crate::geo3d::xform_point(x, p)
 }
 
 impl Ctx<'_> {
@@ -585,6 +569,12 @@ impl Ctx<'_> {
                     xs.push(Xform::Translate([p[0] - b0[0], p[1] - b0[1], p[2] - b0[2]]));
                     keys.push((i as u32, 0));
                 }
+            }
+            PatternKind::Curve { curve, count, spacing, equal, follow, reverse } => {
+                let n = crate::ev(count, &self.vars, "quantidade")?.round().max(1.) as usize;
+                let passo = if *equal { None } else { Some(crate::ev(spacing, &self.vars, "espaçamento")?) };
+                xs = crate::padrao_curva::na_curva(&self.curve(curve, 0)?, n, passo, *follow, *reverse)?;
+                keys = (1..=xs.len() as u32).map(|i| (i, 0)).collect();
             }
         }
         Ok((xs, keys))

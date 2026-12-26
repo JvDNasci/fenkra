@@ -175,7 +175,7 @@ fn varredura_avisa_perfis_abertos_descartados() {
 fn revolucao(plano: PlaneRef, a: [f64; 2], b: [f64; 2], eixo: OriginAxis) -> (RecomputeResult, Id) {
     let mut d = Document::new("revolucao");
     let sk = sk_rect(&mut d, plano, a, b);
-    let id = d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(eixo), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    let id = d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(eixo), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     (recompute(&d), id)
 }
 

@@ -44,6 +44,9 @@ pub fn sem_escolha(k: &FeatureKind) -> Option<FeatureKind> {
             e.faces.clear();
             e.face_keys.clear();
             e.regras.clear();
+            if e.alvo.is_some() {
+                e.alvo = Some(crate::slots::surf());
+            }
         }
         _ => return None,
     }

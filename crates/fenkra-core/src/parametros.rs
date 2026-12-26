@@ -16,6 +16,7 @@
 
 use crate::doc::{Document, Feature, Id, Parameter, Unit};
 use crate::expr::{self, DimUnidade};
+use crate::param_medido::ProblemaMedida;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -96,6 +97,10 @@ pub enum AvisoTipo {
     ListaVazia,
     /// unidade de comprimento num parâmetro de ângulo, ou o contrário
     UnidadeIncompativel,
+    /// a medida que o parâmetro seguia foi apagada
+    MedidaApagada,
+    /// o parâmetro medido parou no último valor
+    Medida(ProblemaMedida),
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -116,6 +121,12 @@ impl AvisoParam {
             AvisoTipo::ForaDaLista => "{} não é uma das opções da lista",
             AvisoTipo::ListaVazia => "A lista {} não tem opções",
             AvisoTipo::UnidadeIncompativel => "{} usa uma unidade que não combina com o tipo dele",
+            AvisoTipo::MedidaApagada => "A medida que {} seguia foi apagada: o valor parou no último. Solte o parâmetro da medida ou crie outro.",
+            AvisoTipo::Medida(ProblemaMedida::Perdida) => "{} parou no último valor: o elemento medido não existe mais ou mudou de tipo. Meça de novo ou solte o parâmetro da medida.",
+            AvisoTipo::Medida(ProblemaMedida::DaMalha) => "{} parou no último valor: a leitura agora é aproximada. Meça raio, área, ângulo, aresta reta ou a distância entre planos ou eixos.",
+            AvisoTipo::Medida(ProblemaMedida::Circulo(_)) => "Dependência em círculo: {} segue uma medida que depende de {}, e ele usa esse parâmetro. O valor parou no último: tire o parâmetro de lá ou solte-o da medida.",
+            AvisoTipo::Medida(ProblemaMedida::CirculoChapa) => "Dependência em círculo: {} segue uma medida da chapa, e os dados da chapa usam esse parâmetro. O valor parou no último.",
+            AvisoTipo::Medida(ProblemaMedida::NaoEstabiliza) => "Dependência em círculo: {} muda a própria medida a cada cálculo. O valor parou no último: use o parâmetro num comando que não mexa no elemento medido.",
         }
     }
     pub fn args(&self) -> Vec<String> {
@@ -123,6 +134,7 @@ impl AvisoParam {
         match &self.tipo {
             AvisoTipo::AbaixoDoMinimo { valor, limite } | AvisoTipo::AcimaDoMaximo { valor, limite } => vec![n, fmt(*valor), fmt(*limite)],
             AvisoTipo::ExpressaoInvalida { motivo, .. } => vec![n, motivo.clone()],
+            AvisoTipo::Medida(ProblemaMedida::Circulo(quem)) => vec![n, quem.clone()],
             _ => vec![n],
         }
     }
@@ -194,6 +206,13 @@ impl Document {
         let mut out = vec![];
         for p in &self.params {
             let mut aviso = |tipo| out.push(AvisoParam { param: p.id, nome: p.name.clone(), tipo });
+            if let Some(l) = &p.medido {
+                if self.medida(l.medida).is_none() {
+                    aviso(AvisoTipo::MedidaApagada);
+                } else if let Some(q) = &l.problema {
+                    aviso(AvisoTipo::Medida(q.clone()));
+                }
+            }
             if p.tipo == ParamTipo::Texto {
                 continue;
             }

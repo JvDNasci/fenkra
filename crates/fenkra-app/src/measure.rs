@@ -99,10 +99,12 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
     let new = match a {
         Act::Param(label, v, unit) => {
             // o nome do parâmetro segue o idioma da interface (B510)
-            let base: String = tr(label).chars().filter(|c| c.is_alphanumeric()).collect();
-            let n = if base.is_empty() { d.nome_padrao("Medida") } else { d.unique_name(&base) };
-            let _ = d.add_param(&n, &fmt(v).replace(',', "."), unit);
-            app.toast(format!("{} {n} = {}", tr("Parâmetro criado:"), fmt(v)), false);
+            // e só aceita letra sem acento: "Área" era recusado em silêncio
+            let n = d.unique_name(&crate::param_medido::nome_de(label));
+            match d.add_param(&n, &fmt(v).replace(',', "."), unit) {
+                Ok(_) => app.toast(format!("{} {n} = {}", tr("Parâmetro criado:"), fmt(v)), false),
+                Err(e) => app.toast(e.to_string(), true),
+            }
             Sel::Params
         }
         Act::Point(p) => Sel::Ref(d.add_geometry(RefKind::PointCoords { x: fmt(p[0]).replace(',', "."), y: fmt(p[1]).replace(',', "."), z: fmt(p[2]).replace(',', "."), frame: None })),

@@ -1110,6 +1110,16 @@ pub enum RefKind {
         #[serde(default)]
         near: Option<[f64; 3]>,
     },
+    /// Curva 3D que, vista de frente para cada esboço, repete a curva dele: o encontro das duas curvas
+    /// extrudadas, cada uma na normal do próprio plano.
+    CurveCombine {
+        a: CurveRef,
+        b: CurveRef,
+        which: usize,
+        /// âncora espacial, como na interseção
+        #[serde(default)]
+        near: Option<[f64; 3]>,
+    },
     /// Curva projetada (na normal) sobre uma superfície.
     CurveProjectSurf {
         curve: CurveRef,
@@ -1362,7 +1372,7 @@ impl RefKind {
                 curve.walk(ids);
                 plane.walk(ids)
             }
-            PointCurveCurve { a, b } => {
+            PointCurveCurve { a, b } | CurveCombine { a, b, .. } => {
                 a.walk(ids);
                 b.walk(ids)
             }
@@ -1680,6 +1690,9 @@ pub struct Parameter {
     /// opções da lista (cada uma uma expressão); `expr` guarda a opção escolhida
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opcoes: Vec<String>,
+    /// segue uma medida mantida (ADR 0155): `expr` guarda o último número lido
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub medido: Option<crate::param_medido::Medido>,
 }
 
 impl Parameter {
@@ -1698,6 +1711,7 @@ impl Parameter {
             max: String::new(),
             verificacao: String::new(),
             opcoes: vec![],
+            medido: None,
         }
     }
 }
@@ -3458,6 +3472,7 @@ impl FeatureKind {
                 PatternKind::Linear { .. } => "PadrãoLinear",
                 PatternKind::Circular { .. } => "PadrãoCircular",
                 PatternKind::Points { .. } => "PadrãoPontos",
+                PatternKind::Curve { .. } => "PadrãoCurva",
             },
             Mirror(_) => "Espelho",
             Scale(_) => "Escala",
@@ -3623,6 +3638,11 @@ impl FeatureKind {
                 if let Some(a) = &mut r.angle2 {
                     exprs(a)
                 }
+                match &mut r.end {
+                    Some(RevolveEnd::Face(s)) => s.walk(ids),
+                    Some(RevolveEnd::Vertex(p)) => p.walk(ids),
+                    Some(RevolveEnd::Next) | None => {}
+                }
                 if let Some(t) = &mut r.thin {
                     exprs(t)
                 }
@@ -3707,6 +3727,9 @@ impl FeatureKind {
                 for e in d.delta.iter_mut() {
                     exprs(e)
                 }
+                if let Some(a) = &mut d.alvo {
+                    a.walk(ids)
+                }
             }
             Pattern(p) => {
                 for x in &mut p.sources {
@@ -3732,6 +3755,11 @@ impl FeatureKind {
                         for q in points {
                             q.walk(ids)
                         }
+                    }
+                    PatternKind::Curve { curve, count, spacing, .. } => {
+                        curve.walk(ids);
+                        exprs(count);
+                        exprs(spacing)
                     }
                 }
             }
@@ -4229,6 +4257,22 @@ pub enum PatternKind {
     Circular { axis: AxisRef, count: String, angle: String },
     /// Cópias nos pontos escolhidos (deslocadas do ponto base).
     Points { points: Vec<PointRef>, base: PointRef },
+    /// Ao longo de uma curva: a original vale como presa ao começo dela.
+    Curve {
+        curve: CurveRef,
+        count: String,
+        /// distância entre cópias, medida pela curva (não usada com `equal`)
+        spacing: String,
+        /// distribui por igual pela curva inteira
+        #[serde(default)]
+        equal: bool,
+        /// cada cópia gira junto com a curva; senão só se desloca
+        #[serde(default)]
+        follow: bool,
+        /// começa pela outra ponta
+        #[serde(default)]
+        reverse: bool,
+    },
 }
 
 /// Padrão: repete os comandos escolhidos (ou o corpo inteiro, se a lista estiver vazia).
@@ -4445,6 +4489,20 @@ pub struct Revolve {
     /// B493: regiões do esboço escolhidas; vazio = o perfil inteiro
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub regioes: Vec<RegiaoEsboco>,
+    /// onde o giro para, no lugar do ângulo (o sinal do ângulo continua dizendo o sentido)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<RevolveEnd>,
+}
+
+/// Término da revolução e da ranhura que não é por ângulo.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub enum RevolveEnd {
+    /// na próxima parede do corpo
+    Next,
+    /// numa face, plano ou superfície
+    Face(SurfRef),
+    /// no meio plano que passa pelo eixo e pelo ponto
+    Vertex(PointRef),
 }
 
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]

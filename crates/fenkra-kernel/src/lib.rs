@@ -76,6 +76,8 @@ pub enum Xform {
     Mirror([f64; 3], [f64; 3]),
     /// centro e fator
     Scale([f64; 3], f64),
+    /// gira `graus` em volta do eixo que passa por `de` e leva `de` a `para`
+    Rigida { de: [f64; 3], eixo: [f64; 3], graus: f64, para: [f64; 3] },
 }
 
 impl Xform {
@@ -85,6 +87,7 @@ impl Xform {
             Xform::Rotate(o, d, a) => (1, vec![o[0], o[1], o[2], d[0], d[1], d[2], a]),
             Xform::Mirror(o, n) => (2, vec![o[0], o[1], o[2], n[0], n[1], n[2]]),
             Xform::Scale(o, k) => (3, vec![o[0], o[1], o[2], k]),
+            Xform::Rigida { de, eixo, graus, para } => (4, [de.as_slice(), &eixo, &[graus], &para].concat()),
         }
     }
 }
@@ -532,6 +535,13 @@ mod imp {
             let mut roles = vec![];
             let s = b::revolve(&self.0, ox, oy, oz, dx, dy, dz, angle_deg, start_deg, &mut roles).map_err(err)?;
             Ok((Shape(s), roles))
+        }
+
+        /// Gira o perfil em volta do eixo até `alvo` e fica com o trecho que sai do perfil: `modo` 0 = superfície
+        /// (estendida quando é menor que o giro), 1 = a próxima parede do corpo, no corte, 2 = o vão até o corpo,
+        /// na soma. O giro alcança 355°.
+        pub fn revolve_until(&self, origin: [f64; 3], dir: [f64; 3], alvo: &Shape, modo: u8) -> KResult<Shape> {
+            b::revolve_until(&self.0, origin[0], origin[1], origin[2], dir[0], dir[1], dir[2], &alvo.0, modo).map(Shape).map_err(err)
         }
 
         pub fn boolean(&self, other: &Shape, op: Bool) -> KResult<Shape> {
@@ -989,6 +999,18 @@ mod imp {
         pub fn split_side(&self, tool: &Shape, keep_pos: bool, extend: bool) -> KResult<Shape> {
             b::split_side(&self.0, &tool.0, keep_pos, extend).map(Shape).map_err(err)
         }
+        /// Apara as duas uma pela outra e costura a junta (B538). `lados`: de cada uma fica o lado da normal da outra
+        /// (`true`) ou o oposto. A que não atravessa a outra inteira corta prolongada em tangência.
+        pub fn aparada_com(&self, outra: &Shape, lados: [bool; 2]) -> KResult<Shape> {
+            let (a, b) = (self.split_side(outra, lados[0], false), outra.split_side(self, lados[1], false));
+            // as duas se atravessam: se a junta não costura, fica o resultado de sempre, com as partes soltas
+            if let (Ok(a), Ok(b)) = (&a, &b) {
+                return b::costura_da_junta(&a.0, &b.0).map(Shape).map_err(err).or_else(|_| a.compound(b).sewn(1e-3));
+            }
+            let a = a.or_else(|_| b::corta_estendida(&self.0, &outra.0, lados[0], 1).map(Shape).map_err(err))?;
+            let b = b.or_else(|_| b::corta_estendida(&outra.0, &self.0, lados[1], 2).map(Shape).map_err(err))?;
+            b::costura_da_junta(&a.0, &b.0).map(Shape).map_err(err)
+        }
         /// Pedaços depois do corte por `tool`: faces ligadas por arestas fora do corte são um pedaço só.
         pub fn regions(&self, tool: &Shape, extend: bool) -> KResult<Vec<Shape>> {
             let c = b::split_regions(&self.0, &tool.0, extend).map_err(err)?;
@@ -1232,6 +1254,14 @@ mod imp {
             let flat: Vec<f64> = pts.iter().flatten().copied().collect();
             let v = b::curva_projeta(&c.codifica(), &flat).map_err(err)?;
             Ok(v.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect())
+        }
+        /// Comprimento da curva, e o ponto e a tangente unitária a cada distância `s` do começo dela. Na junção de
+        /// dois trechos vale a tangente do trecho seguinte.
+        #[allow(clippy::type_complexity)]
+        pub fn curva_ao_longo(c: &Curva3, s: &[f64]) -> KResult<(f64, Vec<([f64; 3], [f64; 3])>)> {
+            let v = b::curva_ao_longo(&c.codifica(), s).map_err(err)?;
+            let comp = v.first().copied().unwrap_or(0.);
+            Ok((comp, v.get(1..).unwrap_or_default().chunks_exact(6).map(|q| ([q[0], q[1], q[2]], [q[3], q[4], q[5]])).collect()))
         }
         /// Arestas por tipo: reta, círculo, elipse, B-spline e outras.
         pub fn edge_types(&self) -> KResult<Vec<u32>> {
@@ -1606,6 +1636,10 @@ mod imp {
         pub fn curva_projeta(_: &Curva3, _: &[[f64; 3]]) -> KResult<Vec<[f64; 3]>> {
             no()
         }
+        #[allow(clippy::type_complexity)]
+        pub fn curva_ao_longo(_: &Curva3, _: &[f64]) -> KResult<(f64, Vec<([f64; 3], [f64; 3])>)> {
+            no()
+        }
         pub fn edge_types(&self) -> KResult<Vec<u32>> {
             no()
         }
@@ -1746,6 +1780,12 @@ mod imp {
             no()
         }
         pub fn split_side(&self, _: &Shape, _: bool, _: bool) -> KResult<Shape> {
+            no()
+        }
+        pub fn aparada_com(&self, _: &Shape, _: [bool; 2]) -> KResult<Shape> {
+            no()
+        }
+        pub fn revolve_until(&self, _: [f64; 3], _: [f64; 3], _: &Shape, _: u8) -> KResult<Shape> {
             no()
         }
         pub fn regions(&self, _: &Shape, _: bool) -> KResult<Vec<Shape>> {

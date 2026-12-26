@@ -228,6 +228,7 @@ impl Tradutor {
                     texto: e.ends.texto.clone(),
                 }
             }
+            FeatureKind::Revolve(r) if r.end.is_some() => return Err("revolução com término até a face, a próxima parede ou o vértice não existe na versão 1".into()),
             FeatureKind::Revolve(r) => Comando::Revolucao {
                 esboco: self.exige(r.sketch)?,
                 eixo: self.eixo(&r.axis)?,
@@ -283,6 +284,7 @@ impl Tradutor {
                     },
                     PatternKind::Circular { axis, count, angle } => FormaPadrao::Circular { eixo: self.eixo(axis)?, quantidade: count.clone(), angulo: angle.clone() },
                     PatternKind::Points { .. } => return Err("padrão por pontos não existe na versão 1".into()),
+                    PatternKind::Curve { .. } => return Err("padrão ao longo de curva não existe na versão 1".into()),
                 };
                 Comando::Padrao(Padrao { forma, fontes: self.fontes(&p.sources)?, pular: p.skip.iter().map(|(i, j)| [*i, *j]).collect() })
             }

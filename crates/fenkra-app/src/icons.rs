@@ -216,7 +216,8 @@ modelos!(
     "arvore_localizar", "arvore_enquadrar", "arvore_recolher", "painel_restaurar", "barra_mais",
     "qualidade_modelo", "comparar_versoes",
     "sk_elipse", "sk_escalar", "sk_padrao_linear", "sk_padrao_circular", "r_colinear", "sk_dominio",
-    "sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob"
+    "sm_aba_perfis", "sm_desdobrar_parcial", "sm_redobrar_parcial", "sm_converter_chapa", "sm_aba_laco", "sm_fecha_canto", "sm_canto_topo", "sm_canto_sobreposto", "sm_canto_sob",
+    "padrao_curva", "curva_combinada", "edit_substituir_face"
 );
 
 // Lista gerada a partir de assets/icons (scripts/gerar_icones.py).

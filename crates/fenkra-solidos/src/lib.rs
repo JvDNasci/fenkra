@@ -114,6 +114,9 @@ mod fixos;
 pub mod chapa;
 pub mod massa;
 pub mod termino;
+mod termino_giro;
+mod curva_combinada;
+mod substituir_face;
 mod edicao_direta;
 pub mod reconhece;
 pub mod esquema_pmi;
@@ -123,6 +126,7 @@ pub mod dfm_saida;
 pub mod plastico;
 pub mod plastico_rec;
 pub mod padrao;
+pub mod padrao_curva;
 pub mod furo_norma;
 pub mod rosca_furo;
 pub mod previa_leve;
@@ -3139,9 +3143,7 @@ impl Ctx<'_> {
             }
             SurfTrim { a, b, flip_a, flip_b } => {
                 let (sa, sb) = (self.cut_shape(a, d)?, self.cut_shape(b, d)?);
-                let pa = sa.split_side(&sb, !*flip_a, false).map_err(|x| x.0)?;
-                let pb = sb.split_side(&sa, !*flip_b, false).map_err(|x| x.0)?;
-                Geo::Surface(pa.compound(&pb).sewn(1e-3).map_err(|x| x.0)?)
+                Geo::Surface(sa.aparada_com(&sb, [!*flip_a, !*flip_b]).map_err(|x| x.0)?)
             }
             SurfRegions { surface, tools, curve, mutual, remove, extend, marks } => {
                 let corte = regioes::Corte { surface, tools, curve: curve.as_ref(), mutual: *mutual, remove: *remove, extend: *extend, marks };
@@ -3223,6 +3225,7 @@ impl Ctx<'_> {
                 let closed = c.len() > 2 && dist(c[0], c[c.len() - 1]) < 1e-4;
                 Geo::Curve(Curve3::poly(c, closed)?)
             }
+            CurveCombine { a, b, which, near } => Geo::Curve(self.curva_combinada(id, a, b, *which, *near, d)?),
             CurveProjectSurf { curve, surface, dir } => {
                 let c = self.curve(curve, d)?;
                 let along = match dir {
@@ -5674,6 +5677,11 @@ impl Ctx<'_> {
                 let invertido = ang < 0.;
                 let dir = if invertido { geo3d::mul(dir, -1.) } else { dir };
                 let ang = ang.abs();
+                if let Some(fim) = &r.end {
+                    let (tool, roles) = self.revolucao_ate(&face, origin, dir, fim, r, f.target)?;
+                    self.apply_roles(f.target, tool, r.op, f.id, roles)?;
+                    return Ok(None);
+                }
                 // dois ângulos: o segundo vai para o outro lado do plano do sketch
                 let (ang, start) = match &r.angle2 {
                     Some(a2) => {

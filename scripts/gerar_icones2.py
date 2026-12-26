@@ -398,6 +398,7 @@ def desenhos():
     ic("spine", B=L((8, 14), (8, 34)) + L((22, 8), (26, 30)) + L((34, 18), (42, 36)), R="M4 26c8 0 14-4 20-6s12 4 20 8")
     ic("curva_extraida", B=CUBO(20, 14, 14, 7, 16), R=L((26, 8), (42, 16)) + L((6, 21), (20, 28)))
     ic("curva_intersecao", B=PATCH(6, 18) + "M16 8v32M32 8v32M16 8h16M16 40h16", R="M16 25c6-1 10 2 16 3")
+    ic("curva_combinada", B=PL(44, 4, 30, 34, 10) + "M10 8v14", b="M10 38c8-6 20 2 26-6M10 20c8-10 18-2 26-10", R="M10 30c8-12 18-2 26-14", pr=[(10, 30), (36, 16)])
     ic("curva_juntar", B="M6 36c4-12 8-14 14-14", R="M20 22c8 0 8 14 14 14s8-10 8-14", pr=[(20, 22)])
     ic("curva_paralela", B=PL(44, 4, 30, 34, 10), R="M10 34c4-12 12-16 24-18M18 38c4-10 8-14 20-16")
     ic("curva_proj_sup", B=PATCH(6, 26), b="M8 8c8-6 24 6 32-2", R="M8 31c8-6 24 6 32-2" + S(24, 9, 24, 24, 4.5))
@@ -708,6 +709,7 @@ SO_INTERFACE |= {"impressao_mesa", "malha_booleana", "malha_decimar", "malha_rep
 SO_INTERFACE |= {"reversa"}
 # B158: os pontos medidos de um lado e o cilindro exato que sai deles do outro
 ic("reversa", B=S(13, 41, 24, 41, 4.5), pb=[(5, 13), (12, 8), (19, 12), (7, 21), (15, 19), (5, 30), (13, 29), (18, 25)], R=E(34, 12, 9, 4) + L((25, 12), (25, 35)) + L((43, 12), (43, 35)) + "M25 35a9 4 0 0 0 18 0")
+SO_INTERFACE |= {"padrao_curva", "curva_combinada", "edit_substituir_face"}  # leva 3 de modelagem
 SO_INTERFACE |= {"comparar_versoes", "qualidade_modelo", "pmi_arco", "pmi_base", "pmi_cadeia", "pmi_feature", "pmi_ordenada"}
 
 

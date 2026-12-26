@@ -1,0 +1,30 @@
+{
+  "descricao": "Padrão ao longo de curva. Rode com FENKRA_DEMO_PREVIA=padrao_curva, janela 1400 x 850. Posições de partida: confira na primeira captura. Critério: cinco pontos sobre o arco, o terceiro pulado; clicar no ponto pulado traz a cópia; desligar girar com a curva deixa as cópias paralelas; Enter conclui sem nada aceso.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 700,
+      "y": 420,
+      "nome": "pontos_no_arco"
+    },
+    {
+      "acao": "clicar",
+      "x": 700,
+      "y": 300,
+      "esperar": 2,
+      "nome": "ponto_pulado_volta"
+    },
+    {
+      "acao": "clicar",
+      "x": 1180,
+      "y": 430,
+      "esperar": 2,
+      "nome": "girar_com_a_curva_desligado"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluido"
+    }
+  ]
+}

@@ -1092,7 +1092,7 @@ pub fn bocal() -> Document {
         data.add_curve(&mut al, sketch::Curve::Line { a: p[i], b: p[(i + 1) % p.len()] }, false);
     }
     let sk = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
-    let ex = d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::X), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+    let ex = d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::X), angle: "360".into(), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
     d.hide_consumed(ex);
     d
 }

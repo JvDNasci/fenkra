@@ -1453,7 +1453,7 @@ fn refazer(a: &mut Assembly, id: Id, cache: &mut PartCache, dir: Option<&Path>, 
             }
             None => {
                 let nid = a.alloc();
-                a.nodes.push(Node { id: nid, name: nome, number: 0, kind: q.kind, doc_uid: String::new(), parent: fl.grupo, placement: q.local, fixed: true, visible: true, mode: LoadMode::Editavel, color: None, simplificada: leve });
+                a.nodes.push(Node { id: nid, name: nome, number: 0, kind: q.kind, doc_uid: String::new(), parent: fl.grupo, placement: q.local, fixed: true, visible: true, mode: LoadMode::Editavel, color: None, simplificada: leve, fora_da_lista: false, comprado: None });
                 nid
             }
         };

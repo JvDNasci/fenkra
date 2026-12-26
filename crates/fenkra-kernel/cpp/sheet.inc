@@ -390,6 +390,41 @@ rust::Vec<double> curva_aparada(rust::Slice<const double> v, double ax, double a
 // além de uma ponta (sem projeção ortogonal no trecho) vai para a ponta mais perto: antes ficava onde
 // estava, fora da curva, e uma amostra da OML um pouco além do canto da web virava zigue-zague na linha de
 // dobra (a planificada da corda 10 saía com 1/4 do volume, válida e sem erro).
+// Comprimento da curva e, para cada distância `s` do começo dela, o ponto e a tangente unitária.
+rust::Vec<double> curva_ao_longo(rust::Slice<const double> v, rust::Slice<const double> s) {
+    return guard("andar pela curva", [&] {
+        const std::vector<TopoDS_Edge> es = arestas_da_curva(v);
+        if (es.empty()) throw std::runtime_error("curva vazia");
+        std::vector<double> comp;
+        double total = 0;
+        for (const TopoDS_Edge& e : es) {
+            BRepAdaptor_Curve c(e);
+            comp.push_back(GCPnts_AbscissaPoint::Length(c, 1e-7));
+            total += comp.back();
+        }
+        if (total < 1e-9) throw std::runtime_error("curva de comprimento zero");
+        rust::Vec<double> out;
+        out.push_back(total);
+        for (double x : s) {
+            size_t k = 0;
+            while (k + 1 < es.size() && x >= comp[k] - 1e-7) x -= comp[k], ++k;
+            x = std::min(std::max(x, 0.0), comp[k]);
+            BRepAdaptor_Curve c(es[k]);
+            const bool rev = es[k].Orientation() == TopAbs_REVERSED;
+            GCPnts_AbscissaPoint ap(1e-7, c, rev ? -x : x, rev ? c.LastParameter() : c.FirstParameter());
+            if (!ap.IsDone()) throw std::runtime_error("não foi possível medir a distância na curva");
+            gp_Pnt p;
+            gp_Vec d;
+            c.D1(ap.Parameter(), p, d);
+            if (d.Magnitude() < 1e-12) throw std::runtime_error("a curva não tem direção num dos pontos");
+            if (rev) d.Reverse();
+            d.Normalize();
+            for (double q : {p.X(), p.Y(), p.Z(), d.X(), d.Y(), d.Z()}) out.push_back(q);
+        }
+        return out;
+    });
+}
+
 rust::Vec<double> curva_projeta(rust::Slice<const double> v, rust::Slice<const double> pts) {
     return guard("projetar na curva", [&] {
         std::vector<TopoDS_Edge> es = arestas_da_curva(v);

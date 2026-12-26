@@ -10,6 +10,8 @@
 //!   relevo (saliência ou reentrância). O relevo é transladado e devolvido por união ou corte.
 //! - Raio do filete: apaga a face do filete (a aresta viva reaparece), acha a aresta e arredonda de
 //!   novo com o raio novo.
+//! - Substituir: a face é deslocada até passar da superfície de destino e o excesso é cortado por ela
+//!   (`substituir_face.rs`).
 //!
 //! Toda operação termina na verificação de sólido válido: volume positivo, sólido e topologia
 //! aprovada pelo kernel; senão o comando falha com mensagem e o corpo anterior fica intacto.
@@ -50,6 +52,14 @@ impl Ctx<'_> {
                     return Err("o raio do filete não pode ser negativo".into());
                 }
                 trocar_raio(b, &pts, r, &tags)?
+            }
+            OpDireta::Substituir => {
+                let alvo = d.alvo.as_ref().ok_or("escolha a superfície que toma o lugar da face")?;
+                let folga = ev(&d.value, &self.vars, "distância")?;
+                match self.substituir_face(f.target, b, &pts, alvo, folga, &tags)? {
+                    Some(x) => x,
+                    None => return Ok(Some("a face já está na superfície escolhida: nada a fazer".into())),
+                }
             }
         };
         valida(&s, vol0)?;

@@ -88,7 +88,33 @@ pub(crate) fn caixa_da_malha(m: &fenkra_kernel::Mesh) -> Option<([f64; 3], [f64;
 pub(crate) fn instancias(app: &App, id: Id) -> (Vec<InstanciaPadrao>, f32) {
     let Some(f) = app.open.doc.feature(id) else { return (vec![], 0.) };
     let Some((c, meia)) = origem(app, f.target) else { return (vec![], 0.) };
+    if let Some(curva) = fenkra_solidos::padrao_curva::curva_do_padrao(&app.open.doc, id) {
+        let pts = app.result.as_ref().and_then(|r| pontos_da_curva(r, curva)).unwrap_or_default();
+        return (fenkra_solidos::padrao_curva::instancias_no_desenho(&app.open.doc, id, &pts, c), meia[2] as f32);
+    }
     (instancias_a_partir_de(&app.open.doc, id, c), meia[2] as f32)
+}
+
+/// A polilinha de desenho da curva escolhida, tirada do último resultado.
+pub(crate) fn pontos_da_curva(r: &fenkra_solidos::RecomputeResult, c: &CurveRef) -> Option<Vec<[f64; 3]>> {
+    let do_sketch = |sketch: &Id, e: &Id| {
+        let (_, _, p) = r.sketches.iter().find(|s| s.feature == *sketch)?.ents.iter().find(|x| x.0 == *e)?;
+        Some(p.iter().map(|q| q.map(|v| v as f64)).collect())
+    };
+    match c {
+        CurveRef::Axis(a) => {
+            let d = fenkra_solidos::origin_axis(*a);
+            Some(vec![d.map(|x| -500. * x), d.map(|x| 500. * x)])
+        }
+        CurveRef::Ref(id) => r.curves.iter().find(|x| x.id == *id).map(|x| x.pts.clone()),
+        CurveRef::Edge(pts) | CurveRef::BodyEdge { pts, .. } => Some(pts.clone()),
+        CurveRef::SketchLine { sketch, entity } => do_sketch(sketch, entity),
+        CurveRef::SketchCurve { sketch, curve } => do_sketch(sketch, curve),
+        CurveRef::Segment { curve, index } => {
+            let v = &r.curves.iter().find(|x| x.id == *curve)?.verts;
+            Some(vec![*v.get(*index)?, *v.get(index + 1)?])
+        }
+    }
 }
 
 /// Setas de espaçamento: direção 1 sempre, direção 2 quando o padrão tem a segunda.
@@ -189,7 +215,7 @@ fn quantidade(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
     let Some(Feature { kind: FeatureKind::Pattern(p), .. }) = app.open.doc.feature(id) else { return };
     let (count, linear) = match &p.kind {
         PatternKind::Linear { count, spacing, total, dir, .. } => (count.clone(), Some((spacing.clone(), *total, dir.clone()))),
-        PatternKind::Circular { count, .. } => (count.clone(), None),
+        PatternKind::Circular { count, .. } | PatternKind::Curve { count, .. } => (count.clone(), None),
         // o padrão por pontos tem uma cópia por ponto: a quantidade não é um campo
         _ => return,
     };
@@ -249,7 +275,7 @@ fn quantidade(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: Id
     if let Some(v) = novo.filter(|v| *v != n) {
         if let Some(Feature { kind: FeatureKind::Pattern(p), .. }) = app.open.doc.feature_mut(id) {
             match &mut p.kind {
-                PatternKind::Linear { count, .. } | PatternKind::Circular { count, .. } => *count = v.to_string(),
+                PatternKind::Linear { count, .. } | PatternKind::Circular { count, .. } | PatternKind::Curve { count, .. } => *count = v.to_string(),
                 _ => {}
             }
         }

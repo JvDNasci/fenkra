@@ -328,6 +328,8 @@ pub mod bridge {
         /// Engrossar numa direção: prisma da superfície costurada, t1 no sentido e t2 no oposto (B536).
         fn thicken_dir(s: &Shape, dx: f64, dy: f64, dz: f64, t1: f64, t2: f64) -> Result<UniquePtr<Shape>>;
         /// Filete entre duas superfícies: corte mútuo, lados escolhidos, filete na junta (B517).
+        fn corta_estendida(s: &Shape, outra: &Shape, pos: bool, qual: u8) -> Result<UniquePtr<Shape>>;
+        fn costura_da_junta(a: &Shape, b: &Shape) -> Result<UniquePtr<Shape>>;
         fn surf_fillet(a: &Shape, b: &Shape, keep_a_pos: bool, keep_b_pos: bool, r: f64, r2: f64) -> Result<UniquePtr<Shape>>;
         fn close_surface(s: &Shape, tol: f64) -> Result<UniquePtr<Shape>>;
         fn volume_cells(s: &Shape, exclude: &[f64]) -> Result<UniquePtr<Shape>>;
@@ -367,6 +369,8 @@ pub mod bridge {
         ) -> Result<UniquePtr<Shape>>;
         fn sm_chain_sweep(face: &Shape, pts: &[f64], nx: f64, ny: f64, nz: f64) -> Result<UniquePtr<Shape>>;
         fn diag_fusao(a: &Shape, b: &Shape) -> String;
+        fn revolve_until(face: &Shape, ox: f64, oy: f64, oz: f64, dx: f64, dy: f64, dz: f64, alvo: &Shape, modo: u8) -> Result<UniquePtr<Shape>>;
+        fn curva_ao_longo(v: &[f64], s: &[f64]) -> Result<Vec<f64>>;
         fn curva_projeta(v: &[f64], pts: &[f64]) -> Result<Vec<f64>>;
         fn curva_aparada(v: &[f64], ax: f64, ay: f64, az: f64, bx: f64, by: f64, bz: f64) -> Result<Vec<f64>>;
         fn curva_deslocada(v: &[f64], nx: f64, ny: f64, nz: f64, d: f64) -> Result<Vec<f64>>;

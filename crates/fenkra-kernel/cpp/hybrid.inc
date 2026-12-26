@@ -968,8 +968,9 @@ gp_Pnt ponto_dentro(const TopoDS_Face& f) {
 // Superfície estendida para o corte do filete (B517). Os lados infinitos (plano, cilindro, extrusão)
 // ficam limitados a ±L, como em `extended_faces`; os lados finitos de uma superfície de forma livre
 // (a parede vinda de uma curva mais curta que a base) são prolongados em tangência por L. Sem isso a
-// parede não atravessava a base inteira, a base não se dividia e a junta não aparecia.
-TopoDS_Shape estendida_para_corte(const TopoDS_Shape& s, double L) {
+// parede não atravessava a base inteira, a base não se dividia e a junta não aparecia. Com `orientar` a
+// face estendida olha para o mesmo lado da original (o filete não usa, para não trocar o lado de arquivo antigo).
+TopoDS_Shape estendida_para_corte(const TopoDS_Shape& s, double L, bool orientar = false) {
     TopoDS_Compound c;
     BRep_Builder bb;
     bb.MakeCompound(c);
@@ -996,9 +997,32 @@ TopoDS_Shape estendida_para_corte(const TopoDS_Shape& s, double L) {
             }
         }
         BRepBuilderAPI_MakeFace mf(g, u1, u2, v1, v2, Precision::Confusion());
-        if (mf.IsDone()) bb.Add(c, mf.Face());
+        if (mf.IsDone()) bb.Add(c, orientar && e.Current().Orientation() == TopAbs_REVERSED ? mf.Face().Reversed() : TopoDS_Shape(mf.Face()));
     }
     return c;
+}
+
+int quantas_faces(const TopoDS_Shape& s) {
+    int n = 0;
+    for (TopExp_Explorer e(s, TopAbs_FACE); e.More(); e.Next()) ++n;
+    return n;
+}
+
+// Ferramenta de corte do filete (B538). Numa superfície de várias faces (forma livre com nó irregular)
+// estender cada face solta as emendas e as faces do meio passam a se cruzar: se ela já divide `s` do jeito
+// que está, vale sem estender.
+TopoDS_Shape ferramenta_do_filete(const TopoDS_Shape& s, const TopoDS_Shape& outra, double L) {
+    if (quantas_faces(outra) > 1) {
+        BRepAlgoAPI_Splitter sp;
+        TopTools_ListOfShape args, tools;
+        args.Append(s);
+        tools.Append(outra);
+        sp.SetArguments(args);
+        sp.SetTools(tools);
+        sp.Build();
+        if (!sp.HasErrors() && !sp.Shape().IsNull() && quantas_faces(sp.Shape()) > quantas_faces(s)) return outra;
+    }
+    return estendida_para_corte(outra, L);
 }
 
 // O lado escolhido de `s` cortada pela outra superfície estendida `outra` (`pos`: lado da normal dela).
@@ -1087,8 +1111,8 @@ std::unique_ptr<Shape> surf_fillet(const Shape& a, const Shape& b, bool keep_a_p
     return guard("filete entre superfícies", [&] {
         if (r <= 0) throw std::runtime_error("o raio precisa ser positivo");
         const double L = size_of(a.s, b.s);
-        const TopoDS_Shape pa = parte_do_lado(a.s, estendida_para_corte(b.s, L), keep_a_pos, "superfície 1");
-        const TopoDS_Shape pb = parte_do_lado(b.s, estendida_para_corte(a.s, L), keep_b_pos, "superfície 2");
+        const TopoDS_Shape pa = parte_do_lado(a.s, ferramenta_do_filete(a.s, b.s, L), keep_a_pos, "superfície 1");
+        const TopoDS_Shape pb = parte_do_lado(b.s, ferramenta_do_filete(b.s, a.s, L), keep_b_pos, "superfície 2");
         TopoDS_Compound kept;
         BRep_Builder bb;
         bb.MakeCompound(kept);
@@ -1124,6 +1148,98 @@ std::unique_ptr<Shape> surf_fillet(const Shape& a, const Shape& b, bool keep_a_p
             throw std::runtime_error(buf);
         }
         return wrap(out);
+    });
+}
+
+// Revolução que para numa superfície ou na próxima parede. O perfil gira 355° (aberto, para um corte só já
+// separar) e fica o trecho que passa por dentro da face inicial. `modo`: 0 superfície, 1 parede do corpo no
+// corte, 2 vão até o corpo na soma.
+std::unique_ptr<Shape> revolve_until(const Shape& face, double ox, double oy, double oz, double dx, double dy, double dz, const Shape& alvo, uint8_t modo) {
+    return guard("revolução até", [&] {
+        const gp_Ax1 ax(gp_Pnt(ox, oy, oz), gp_Dir(dx, dy, dz));
+        BRepPrimAPI_MakeRevol mk(face.s, ax, 355.0 * M_PI / 180.0);
+        if (!mk.IsDone()) throw std::runtime_error("falha na revolução");
+        const TopoDS_Shape giro = mk.Shape();
+        std::vector<TopoDS_Vertex> inicio;
+        for (TopExp_Explorer e(face.s, TopAbs_FACE); e.More(); e.Next())
+            inicio.push_back(BRepBuilderAPI_MakeVertex(ponto_dentro(TopoDS::Face(e.Current()))).Vertex());
+        // pedaços de `pecas` que passam pela face inicial, e quantos há ao todo
+        auto do_inicio = [&](const TopoDS_Shape& pecas, int& total, int& ficam) {
+            TopoDS_Compound c;
+            BRep_Builder bb;
+            bb.MakeCompound(c);
+            total = ficam = 0;
+            for (TopExp_Explorer e(pecas, TopAbs_SOLID); e.More(); e.Next()) {
+                ++total;
+                for (const TopoDS_Vertex& v : inicio) {
+                    BRepExtrema_DistShapeShape d(e.Current(), v);
+                    if (!d.IsDone() || d.Value() > 1e-4) continue;
+                    bb.Add(c, e.Current());
+                    ++ficam;
+                    break;
+                }
+            }
+            return c;
+        };
+        int total = 0, ficam = 0;
+        if (modo == 2) {
+            BRepAlgoAPI_Cut corte(giro, alvo.s);
+            if (!corte.IsDone()) throw std::runtime_error("não foi possível achar a próxima parede");
+            const TopoDS_Shape c = do_inicio(corte.Shape(), total, ficam);
+            if (ficam == 0) throw std::runtime_error("o perfil já está dentro do corpo: não há vão até a próxima parede");
+            GProp_GProps antes, depois;
+            BRepGProp::VolumeProperties(giro, antes);
+            BRepGProp::VolumeProperties(corte.Shape(), depois);
+            if (std::abs(antes.Mass() - depois.Mass()) < 1e-6 * std::abs(antes.Mass()))
+                throw std::runtime_error("não há parede do corpo nesse sentido do giro: inverta o sentido ou use um ângulo");
+            return wrap(c);
+        }
+        const double L = size_of(giro, alvo.s);
+        for (const bool estende : {false, true}) {
+            if (estende && modo == 1) break;
+            BRepAlgoAPI_Splitter sp;
+            TopTools_ListOfShape args, tools;
+            args.Append(giro);
+            tools.Append(estende ? extended_faces(alvo.s, L) : alvo.s);
+            sp.SetArguments(args);
+            sp.SetTools(tools);
+            sp.Build();
+            if (sp.HasErrors() || !sp.IsDone()) continue;
+            const TopoDS_Shape c = do_inicio(sp.Shape(), total, ficam);
+            if (ficam == 0 || ficam == total) continue;
+            // a superfície estendida também cruza o giro do lado oposto do eixo: só vale se o trecho chega nela
+            if (estende && BRepExtrema_DistShapeShape(c, alvo.s).Value() > 1e-3)
+                throw std::runtime_error("a face está do outro lado do eixo: inverta o sentido ou escolha uma face maior que o perfil");
+            return wrap(c);
+        }
+        throw std::runtime_error(modo == 1 ? "não há parede do corpo nesse sentido do giro: inverta o sentido ou use um ângulo"
+                                           : "o giro do perfil não encontra a face: inverta o sentido ou escolha outra");
+    });
+}
+
+// B538: o lado de `s` cortada por `outra` prolongada (aparar uma pela outra quando `outra` não atravessa `s`
+// inteira). `qual` é 1 ou 2, para a mensagem.
+std::unique_ptr<Shape> corta_estendida(const Shape& s, const Shape& outra, bool pos, uint8_t qual) {
+    return guard("aparar superfícies", [&] {
+        return wrap(parte_do_lado(s.s, estendida_para_corte(outra.s, size_of(s.s, outra.s), true), pos, qual == 1 ? "superfície 1" : "superfície 2"));
+    });
+}
+
+// B538: costura das duas partes aparadas numa superfície só. As curvas da junta saem de interseções separadas:
+// a tolerância cresce até 0,01 mm, como no filete.
+std::unique_ptr<Shape> costura_da_junta(const Shape& a, const Shape& b) {
+    return guard("aparar superfícies", [&] {
+        TopoDS_Compound c;
+        BRep_Builder bb;
+        bb.MakeCompound(c);
+        bb.Add(c, a.s);
+        bb.Add(c, b.s);
+        double tol = 1e-4;
+        int pecas = 0;
+        const TopoDS_Shape casco = casco_costurado(c, tol, pecas);
+        if (pecas != 1)
+            throw std::runtime_error("as superfícies não se encontram: prolongue uma até a outra (Extrapolar) ou mova-as até se cruzarem");
+        return wrap(casco);
     });
 }
 

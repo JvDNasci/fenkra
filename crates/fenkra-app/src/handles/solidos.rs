@@ -184,7 +184,7 @@ pub(super) fn alcas_edicao(app: &App, id: Id) -> Vec<(u8, Linear)> {
                 vec![(EDICAO_VALOR, Linear { base, dir: -n, k: 1., expr: e.value.clone(), label: "Raio novo" })]
             }
         }
-        OpDireta::Apagar => vec![],
+        OpDireta::Apagar | OpDireta::Substituir => vec![],
     }
 }
 

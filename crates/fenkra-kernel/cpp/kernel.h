@@ -141,6 +141,8 @@ rust::Vec<double> boundary_pts(const Shape& s, rust::Vec<uint32_t>& ends);
 rust::Vec<double> section_pts(const Shape& a, const Shape& b, rust::Vec<uint32_t>& ends);
 std::unique_ptr<Shape> thicken(const Shape& s, double t1, double t2);
 std::unique_ptr<Shape> thicken_dir(const Shape& s, double dx, double dy, double dz, double t1, double t2);
+std::unique_ptr<Shape> corta_estendida(const Shape& s, const Shape& outra, bool pos, uint8_t qual);
+std::unique_ptr<Shape> costura_da_junta(const Shape& a, const Shape& b);
 std::unique_ptr<Shape> surf_fillet(const Shape& a, const Shape& b, bool keep_a_pos, bool keep_b_pos, double r, double r2);
 std::unique_ptr<Shape> close_surface(const Shape& s, double tol);
 std::unique_ptr<Shape> volume_cells(const Shape& s, rust::Slice<const double> exclude);
@@ -171,6 +173,8 @@ std::unique_ptr<Shape> sm_flange(const Shape& body, double px, double py, double
                                  double off1, double off2, bool flip, bool flat, double k, rust::Vec<double>& info);
 std::unique_ptr<Shape> sm_chain_sweep(const Shape& face, rust::Slice<const double> pts, double nx, double ny, double nz);
 rust::String diag_fusao(const Shape& a, const Shape& b);
+std::unique_ptr<Shape> revolve_until(const Shape& face, double ox, double oy, double oz, double dx, double dy, double dz, const Shape& alvo, uint8_t modo);
+rust::Vec<double> curva_ao_longo(rust::Slice<const double> v, rust::Slice<const double> s);
 rust::Vec<double> curva_projeta(rust::Slice<const double> v, rust::Slice<const double> pts);
 rust::Vec<double> curva_aparada(rust::Slice<const double> v, double ax, double ay, double az, double bx, double by, double bz);
 rust::Vec<double> curva_deslocada(rust::Slice<const double> v, double nx, double ny, double nz, double d);

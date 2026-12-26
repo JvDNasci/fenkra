@@ -55,7 +55,7 @@ pub fn montar(caso: &str) -> Option<(Document, FeatureKind)> {
             let sk = sketch(&mut d, PlaneRef::Origin(OriginPlane::XY), &|data, al| {
                 data.add_rect(&mut &mut *al, [10., 0.], [26., 34.], false);
             });
-            FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("30"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] })
+            FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s("30"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] })
         }
         "casca" => {
             caixa(&mut d);

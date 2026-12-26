@@ -117,6 +117,7 @@ mod tests {
             cortes: [0.; 4],
             furos: vec![FuroDstv { face: 'v', x: 450., y: 20., diametro: 9. }, FuroDstv { face: 'v', x: 30., y: 20., diametro: 9. }],
             contornos: vec![],
+            entalhes: vec![],
             faltas: vec![],
             forma: fenkra_kernel::Shape::empty(),
             impede: None,

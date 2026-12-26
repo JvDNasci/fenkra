@@ -440,6 +440,13 @@ pub(crate) fn setas_de_feature(doc: &Document, r: &RecomputeResult, id: Id) -> V
                     let sinal = if fenkra_core::expr::sinal_negativo(angle) { -1. } else { 1. };
                     seta(0, base, d.cross(base - o).try_normalize().map(|t| t * sinal)).into_iter().collect()
                 }
+                PatternKind::Curve { curve, reverse, .. } => {
+                    let Some(pts) = crate::handles::padrao::pontos_da_curva(r, curve).filter(|p| p.len() > 1) else { return vec![] };
+                    let n = pts.len();
+                    let (a, b) = if *reverse { (pts[n - 1], pts[n - 2]) } else { (pts[0], pts[1]) };
+                    let v = |p: [f64; 3]| Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
+                    seta(0, base, (v(b) - v(a)).try_normalize()).into_iter().collect()
+                }
                 _ => vec![],
             };
         }
@@ -559,7 +566,7 @@ pub fn escolher_solucao(doc: &mut Document, id: Id, k: usize, p: [f64; 3]) {
     match &mut rf.kind {
         RefKind::PointTangent { which, .. } | RefKind::PointCurvePlane { which, .. } => *which = k,
         RefKind::SurfSweepX { solution, .. } => *solution = k,
-        RefKind::CurveIntersect { which, near, .. } => {
+        RefKind::CurveIntersect { which, near, .. } | RefKind::CurveCombine { which, near, .. } => {
             *which = k;
             *near = Some(p);
         }
@@ -987,6 +994,12 @@ pub fn demo(nome: &str, doc: &mut Document) -> Option<crate::previa::DemoPrevia>
             let cil = doc.add_geometry(RefKind::SurfCylinder { point: PointRef::Fixed([0., 0., -30.]), dir: AxisRef::Origin(OriginAxis::Z), radius: t("30"), end: t("60"), start: t("0") });
             let p = doc.add_offset_plane(PlaneRef::Origin(OriginPlane::YZ), "10");
             Ref(RefKind::CurveIntersect { a: SurfRef::Ref(cil), b: SurfRef::Plane(PlaneRef::Datum(p)), which: 0, near: None })
+        }
+        // vista de cima: círculo; vista de lado: reta inclinada
+        "sup_curva_combinada" => {
+            let a = doc.add_geometry(RefKind::Circle { center: PointRef::Fixed([0.; 3]), plane: PlaneRef::Origin(OriginPlane::XY), radius: t("30"), start: t("0"), end: t("360") });
+            let b = doc.add_geometry(RefKind::Circle3 { a: PointRef::Fixed([-40., 0., 20.]), b: PointRef::Fixed([0., 0., 40.]), c: PointRef::Fixed([40., 0., 20.]), full: false });
+            Ref(RefKind::CurveCombine { a: CurveRef::Ref(a), b: CurveRef::Ref(b), which: 0, near: None })
         }
         "sup_varredura" => {
             let g1 = reta(doc, [0., 0., 0.], [0., 0., 80.]);

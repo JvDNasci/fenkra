@@ -100,7 +100,7 @@ pub fn falta(a: Act, c: &Contexto) -> Option<Falta> {
             f("Este comando parte de um perfil num sketch, e a peça ainda não tem sketch.", Sketch, "Novo sketch")
         }
         Cut | CutBlind | CutUpTo | Groove | Slot | LoftCut if c.corpos == 0 => sketch_ou_corpo(c),
-        Fillet | FilletAll | FilletVar | FilletFaceFace | FilletFull | Chamfer | ChamferAll | ChamferTwoDist | ChamferDistAngle | Shell | Draft | Thickness | Thread | PatternLinear | PatternCircular | PatternPoints | Mirror | Scale | MoveBody(_) | DirectEdit(_) | SplitBody
+        Fillet | FilletAll | FilletVar | FilletFaceFace | FilletFull | Chamfer | ChamferAll | ChamferTwoDist | ChamferDistAngle | Shell | Draft | Thickness | Thread | PatternLinear | PatternCircular | PatternPoints | PatternCurve | Mirror | Scale | MoveBody(_) | DirectEdit(_) | SplitBody
             if c.corpos == 0 && c.bench != Bench::Chapa =>
         {
             sketch_ou_corpo(c)
@@ -163,7 +163,7 @@ pub fn proximos(b: Bench, ultimo: Cmd) -> Vec<Act> {
         (_, Chamfer | ChamferAll | ChamferTwoDist | ChamferDistAngle) => &[Fillet, Shell, Hole],
         (_, Shell | Draft | Thickness) => &[Fillet, Hole, Sketch],
         (_, Hole | HoleCounterbore | HoleCountersink | HoleTapped) => &[PatternLinear, PatternCircular, Thread],
-        (_, PatternLinear | PatternCircular | PatternPoints) => &[Mirror, Fillet, Sketch],
+        (_, PatternLinear | PatternCircular | PatternPoints | PatternCurve) => &[Mirror, Fillet, Sketch],
         (_, Mirror | Scale | MoveBody(_)) => &[Fillet, Sketch],
         (_, Combine(_)) => &[Fillet, Shell],
         _ => &[],

@@ -207,7 +207,7 @@ pub fn escolher_pedaco(solucoes: &[(usize, V3)], referencia: V3, longe: bool) ->
 /// pedaços é do kernel e muda com o modelo; a âncora não).
 pub fn fixar_pedaco(kind: &mut RefKind, num: usize, p: V3) -> bool {
     match kind {
-        RefKind::CurveIntersect { which, near, .. } => {
+        RefKind::CurveIntersect { which, near, .. } | RefKind::CurveCombine { which, near, .. } => {
             *which = num;
             *near = Some(p);
             true

@@ -40,6 +40,7 @@ const SINONIMOS: &[(&str, &str)] = &[
     ("saida", "saida draft angulo desmoldagem"),
     ("padrao_linear", "padrao linear pattern array repetir fileira"),
     ("padrao_circular", "padrao circular polar pattern repetir"),
+    ("padrao_curva", "padrao curva caminho seguir trajetoria repetir"),
     ("espelho", "espelho mirror simetria refletir"),
     ("escala", "escala scale redimensionar"),
     ("xf_mover", "mover move translate transladar"),

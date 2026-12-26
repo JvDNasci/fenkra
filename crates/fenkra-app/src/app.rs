@@ -415,6 +415,8 @@ pub struct App {
     config: config_janela::EstadoConfig,
     /// documento do último pedido de cálculo e do último resultado (para marcar o que está desatualizado)
     sent_doc: Option<Document>,
+    /// parâmetros que seguem medidas: conta as atualizações seguidas (ADR 0155)
+    pub(crate) param_medido: crate::param_medido::Controle,
     result_doc: Option<Document>,
     /// qualidade da malha enviada ao cálculo (a das configurações no último quadro)
     qualidade_malha: fenkra_core::QualidadeMalha,
@@ -621,6 +623,7 @@ impl App {
             settings_page: 0,
             config: Default::default(),
             sent_doc: None,
+            param_medido: Default::default(),
             result_doc: None,
             sweep_t0: -10.,
             wizard_open: false,
@@ -2166,7 +2169,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // a solução escolhida pelo número ganha âncora no primeiro cálculo
                 let anchor = notes.get(&r.id).and_then(|x| x.anchor);
                 match (&mut r.kind, anchor) {
-                    (RefKind::CurveIntersect { near, .. }, Some(p)) if near.is_none() => *near = Some(p),
+                    (RefKind::CurveIntersect { near, .. } | RefKind::CurveCombine { near, .. }, Some(p)) if near.is_none() => *near = Some(p),
                     (RefKind::CurveBoundary { near, prop, .. }, Some(p)) if near.is_none() => {
                         *near = Some(p);
                         *prop = Propagation::Ponto;
@@ -2701,7 +2704,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         // B95: faces escolhidas por regra (tangentes, concêntricas) gravam só a semente e a regra
         let (faces_r, keys_r, regras_f) = crate::selecao_regras::faces_com_regra(&self.picks, &faces, &face_keys);
         let seed = match c {
-            Cmd::Rib | Cmd::Slot | Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints => self.seed(true),
+            Cmd::Rib | Cmd::Slot | Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints | Cmd::PatternCurve => self.seed(true),
             Cmd::StMember | Cmd::StPlate | Cmd::StGusset | Cmd::StLigacao => self.seed(true),
             Cmd::SplitBody | Cmd::ThickSurface | Cmd::CloseSurface | Cmd::SewSurface | Cmd::BoundaryFill => self.seed(true),
             Cmd::Geo(k) => {
@@ -2764,7 +2767,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let sk = sk_or_unset;
                 let axis = self.seed(true).curves.first().map(crate::geo_ui::axis_of).unwrap_or_else(crate::slots::axis);
                 let d = &mut self.open.doc;
-                Sel::Feature(d.add_feature(FeatureKind::Revolve(Revolve { thin_side: 0,
+                Sel::Feature(d.add_feature(FeatureKind::Revolve(Revolve { end: None, thin_side: 0,
                     sketch: sk,
                     axis,
                     angle: s("360"),
@@ -3146,10 +3149,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 e.faces = faces_r.clone();
                 e.face_keys = keys_r.clone();
                 e.regras = regras_f.clone();
+                crate::edicao_direta_ui::preparar(&mut e);
                 Sel::Feature(d.add_feature(FeatureKind::DirectEdit(e)))
             }
             Cmd::Thread => Sel::Feature(d.add_feature(FeatureKind::Thread(Thread { face: faces.last().copied().unwrap_or([0.; 3]), spec: s("M10x1.5"), length: s("15"), modeled: false, end: None, start: String::new(), face_key: None }))),
-            Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints | Cmd::Mirror => {
+            Cmd::PatternLinear | Cmd::PatternCircular | Cmd::PatternPoints | Cmd::PatternCurve | Cmd::Mirror => {
                 let sources: Vec<Id> = match sel_now {
                     Sel::Feature(id) if d.feature(id).is_some_and(|f| crate::feat_ui::is_shape(&f.kind)) => vec![id],
                     _ => vec![],
@@ -3158,6 +3162,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     Cmd::PatternLinear => Some(0),
                     Cmd::PatternCircular => Some(1),
                     Cmd::PatternPoints => Some(2),
+                    Cmd::PatternCurve => Some(3),
                     _ => None,
                 };
                 Sel::Feature(d.add_feature(match kind {
@@ -5605,7 +5610,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let v = crate::param_ui::valor_texto(p, &vars).unwrap_or("⚠".into());
                 let aviso = crate::param_ui::avisos_do_param_texto(&avisos, p.id);
                 crate::tree_ui::marca(ui);
-                let mut r = self.row_label(ui, p.id, &p.name, sel == Sel::Params && self.multi.borrow().contains(&p.id), RichText::new(format!("{}{} = {v}{}", if p.published { "📤 " } else { "" }, p.name, if aviso.is_some() { " ⚠" } else { "" })), actions);
+                let mut r = self.row_label(ui, p.id, &p.name, sel == Sel::Params && self.multi.borrow().contains(&p.id), RichText::new(format!("{}{} = {v}{}{}", if p.published { "📤 " } else { "" }, p.name, if p.medido.is_some() { format!(" ({})", tr("medido")) } else { String::new() }, if aviso.is_some() { " ⚠" } else { "" })), actions);
                 r = drag_item(ui, r, p.id, self.renaming != Some(p.id));
                 // B446: parâmetro solto sobre outro vai para o lugar dele
                 crate::arvore_soltura_ui::ligar(ui, &r, doc, crate::arvore_soltura_ui::Alvo::Parametro(p.id), actions);
@@ -8628,6 +8633,7 @@ pub enum Cmd {
     PatternLinear,
     PatternCircular,
     PatternPoints,
+    PatternCurve,
     Mirror,
     Scale,
     Combine(BoolOp),
@@ -9305,6 +9311,10 @@ impl eframe::App for App {
                                 for rf in self.open.doc.references.iter_mut().filter(|x| novas.contains(&x.id)) {
                                     rf.visible = false;
                                 }
+                                // B538: a forma livre é comando, não elemento de referência
+                                for f in self.open.doc.features.iter_mut().filter(|x| novas.contains(&x.id)) {
+                                    f.hidden = true;
+                                }
                                 self.entradas_ocultas.insert(id, ent);
                                 self.scene_dirty = true;
                             }
@@ -9330,6 +9340,13 @@ impl eframe::App for App {
                 };
                 if g == self.gen_sent {
                     self.apply_counts(&r.notes);
+                }
+                // ADR 0155: parâmetro que segue medida recebe a leitura nova; se mudou, o documento fica
+                // diferente do calculado e o próximo cálculo sai sozinho
+                if novo && g == self.gen_sent && self.chapa_anim.is_none() {
+                    let calculado = self.sent_doc.take();
+                    crate::param_medido::resultado_chegou(self, &r, calculado.as_ref());
+                    self.sent_doc = calculado;
                 }
                 self.apply_extract_req(ctx);
                 // a barra de status fala do cálculo do documento, não da malha que a vista pediu

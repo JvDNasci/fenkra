@@ -991,6 +991,11 @@ impl Sessao {
                     .ok_or_else(|| {
                         ErroApi::argumento(format!("parâmetro '{nome}' não existe nesta peça"))
                     })?;
+                if p.medido.is_some() {
+                    return Err(ErroApi::argumento(format!(
+                        "o parâmetro '{nome}' segue uma medida da peça: mude a peça ou solte-o da medida na tabela de parâmetros"
+                    )));
+                }
                 p.expr = valor.clone();
                 p.published = publicado.unwrap_or(p.published);
                 d.eval_params()

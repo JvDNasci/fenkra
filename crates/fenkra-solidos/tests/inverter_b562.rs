@@ -28,7 +28,7 @@ fn revolucao_invertida_vai_para_o_outro_lado() {
     for (angulo, z) in [("90", [-10., 0.]), ("-90", [0., 10.])] {
         let mut d = Document::new("revolução invertida");
         let sk = sk_rect(&mut d, PlaneRef::Origin(OriginPlane::XY), [5., 0.], [10., 20.]);
-        d.add_feature(FeatureKind::Revolve(Revolve { sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s(angulo), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
+        d.add_feature(FeatureKind::Revolve(Revolve { end: None, sketch: sk, axis: AxisRef::Origin(OriginAxis::Y), angle: s(angulo), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] }));
         let r = recompute(&d);
         assert_eq!(problema_de_status(&d, &r), None);
         let v = volume_total(&r);

@@ -261,6 +261,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 it("padrao_linear", "Padrão linear", "Padrão retangular", "Repete os comandos escolhidos (ou o corpo) em uma ou duas direções.", Cmd(C::PatternLinear)),
                 it("padrao_circular", "Padrão circular", "Padrão circular", "Repete em volta de um eixo.", Cmd(C::PatternCircular)),
                 it("padrao_pontos", "Por pontos", "Padrão por pontos", "Repete nos pontos escolhidos.", Cmd(C::PatternPoints)),
+                it("padrao_curva", "Ao longo de curva", "Padrão ao longo de curva", "Repete ao longo de uma curva ou aresta, por quantidade e espaçamento; as cópias podem girar com ela.", Cmd(C::PatternCurve)),
             ]),
             One(it("espelho", "Espelho", "Espelhar", "Espelha os comandos escolhidos (ou o corpo) por um plano.", Cmd(C::Mirror))),
             One(it("escala", "Escala", "Escalar a peça", "Multiplica as medidas do corpo a partir de um centro.", Cmd(C::Scale))),
@@ -295,6 +296,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 it("edit_apagar_face", "Apagar face", "Apagar faces com cura (edição direta)", "Apaga as faces e as vizinhas se estendem até se encontrar.", Cmd(C::DirectEdit(1))),
                 it("edit_deslocar_face", "Deslocar face", "Deslocar faces (edição direta)", "Empurra ou puxa as faces pela normal; em cilindro e esfera muda o raio.", Cmd(C::DirectEdit(2))),
                 it("edit_raio_filete", "Raio do filete", "Trocar o raio de um filete (edição direta)", "Escolha a face curva de um filete existente e dê o raio novo; zero desfaz o filete.", Cmd(C::DirectEdit(3))),
+                it("edit_substituir_face", "Substituir face", "Substituir faces por uma superfície (edição direta)", "Troca faces planas por outra face, superfície ou plano: o corpo cresce ou recua até lá.", Cmd(C::DirectEdit(4))),
             ]),
         ],
         // B505: um botão por elemento (o tipo fica no painel) e as operações à parte

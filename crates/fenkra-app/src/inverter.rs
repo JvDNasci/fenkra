@@ -46,7 +46,7 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
         },
         Alvo::Feature(k) => match k {
             // simétrico com um ângulo só, ou volta inteira: inverter não muda nada
-            FeatureKind::Revolve(r) if !(r.symmetric && r.angle2.is_none()) && !volta_inteira(&r.angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
+            FeatureKind::Revolve(r) if r.end.is_some() || !(r.symmetric && r.angle2.is_none()) && !volta_inteira(&r.angle) => vec![Controle { campo: 0, rotulo: "Sentido da revolução" }],
             FeatureKind::Pattern(p) => match &p.kind {
                 PatternKind::Linear { dir2, .. } => {
                     let mut v = vec![Controle { campo: 0, rotulo: "Direção 1" }];
@@ -56,6 +56,7 @@ pub fn controles(alvo: Alvo) -> Vec<Controle> {
                     v
                 }
                 PatternKind::Circular { angle, .. } if !volta_inteira(angle) => vec![Controle { campo: 0, rotulo: "Sentido do giro" }],
+                PatternKind::Curve { .. } => vec![Controle { campo: 0, rotulo: "Inverter direção" }],
                 _ => vec![],
             },
             FeatureKind::SplitBody(_) => vec![Controle { campo: 0, rotulo: "Fica deste lado" }],
@@ -158,6 +159,7 @@ pub fn estado(alvo: Alvo, campo: u8) -> bool {
             FeatureKind::Pattern(p) => match &p.kind {
                 PatternKind::Linear { spacing, spacing2, .. } => fenkra_core::expr::sinal_negativo(if campo == 0 { spacing } else { spacing2 }),
                 PatternKind::Circular { angle, .. } => fenkra_core::expr::sinal_negativo(angle),
+                PatternKind::Curve { reverse, .. } => *reverse,
                 _ => false,
             },
             FeatureKind::MoveBody(m) => crate::inverter_resto::mover_invertido(m),
@@ -230,6 +232,7 @@ pub fn alternar_feature(k: &mut FeatureKind, campo: u8) {
                 *s = fenkra_core::expr::negar(s);
             }
             PatternKind::Circular { angle, .. } => *angle = fenkra_core::expr::negar(angle),
+            PatternKind::Curve { reverse, .. } => *reverse = !*reverse,
             _ => {}
         },
         FeatureKind::MoveBody(m) => crate::inverter_resto::alternar_mover(m),

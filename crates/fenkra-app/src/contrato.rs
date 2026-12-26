@@ -569,7 +569,11 @@ fn declaradas(alvo: Alvo) -> Vec<Entrada> {
             FeatureKind::Shell(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
             FeatureKind::Draft(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
             FeatureKind::Thickness(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
-            FeatureKind::DirectEdit(x) => vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()],
+            FeatureKind::DirectEdit(x) => {
+                let mut v = vec![Entrada::nova("faces", "Faces", T::Face, varios(1), x.faces.len()).contando().filtrando()];
+                v.extend(x.alvo.as_ref().map(|s| sup("ed_alvo", "Trocar por", s).tambem(T::Plano).tambem(T::Face)));
+                v
+            }
             FeatureKind::Thread(t) => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, n_ponto(&t.face)).contando().filtrando()],
             // B243: dobra por linha, joggle e veneziana pedem a face fixa enquanto não têm a linha
             FeatureKind::SmBend(x) if x.sketch.is_none() => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, usize::from(x.a != x.b))],
@@ -652,6 +656,7 @@ fn declaradas_ref(k: &RefKind) -> Vec<Entrada> {
                 }
                 v
             }
+            RefKind::CurveCombine { a, b, .. } => vec![curva1("g_a", "Curva 1", a), curva1("g_b", "Curva 2", b)],
             RefKind::CurveParallel { curve, support, .. } => vec![curva1("g_c", "Curva", curve), sup("g_apoio", "Apoio", support)],
             RefKind::SurfExtrude { curve, dir, mais, .. } => vec![perfil("g_pf", "Perfil", curve, mais), Entrada::nova("g_d", "Direção", T::Eixo, Cardinalidade::Um, n_eixo(dir))],
             RefKind::SurfRevolve { curve, axis, mais, .. } => vec![perfil("g_pf", "Perfil", curve, mais), Entrada::nova("g_ax", "Eixo", T::Eixo, Cardinalidade::Um, n_eixo(axis))],
@@ -937,6 +942,7 @@ mod tests {
             RefKind::SurfHeal { surface: s(), tol: "0.1".into(), suavizar: false },
             RefKind::SurfLoft { sections: vec![], guide: Some(c()), ruled: false, closed: false, opts: Default::default() },
             RefKind::CurveProjectSurf { curve: c(), surface: s(), dir: None },
+            RefKind::CurveCombine { a: c(), b: c(), which: 0, near: None },
             RefKind::CurveCopy { curve: c(), mais: vec![] },
         ]
     }

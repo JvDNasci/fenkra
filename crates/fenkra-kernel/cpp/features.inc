@@ -147,6 +147,15 @@ gp_Trsf trsf_of(uint8_t kind, rust::Slice<const double> p) {
             need(6);
             t.SetMirror(gp_Ax2(gp_Pnt(p[0], p[1], p[2]), gp_Dir(p[3], p[4], p[5])));
             break;
+        case 4: {
+            // gira em volta do eixo por `de` e leva `de` a `para`
+            need(10);
+            t.SetRotation(gp_Ax1(gp_Pnt(p[0], p[1], p[2]), gp_Dir(p[3], p[4], p[5])), p[6] * M_PI / 180.0);
+            gp_Trsf leva;
+            leva.SetTranslation(gp_Vec(p[7] - p[0], p[8] - p[1], p[9] - p[2]));
+            t.PreMultiply(leva);
+            break;
+        }
         default:
             need(4);
             if (std::abs(p[3]) < 1e-9) throw std::runtime_error("fator de escala não pode ser zero");

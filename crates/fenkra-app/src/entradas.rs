@@ -161,10 +161,10 @@ fn chave_plano(id: Id) -> egui::Id {
     egui::Id::new(("entradas_plano_neutro", id.0))
 }
 
-/// O clique no 3D deve escolher o plano neutro (e não mais uma face da lista)?
+/// O clique no 3D deve escolher o plano neutro, ou o destino do Substituir face (e não mais uma face da lista)?
 /// B478: com o campo ativo em Plano o clique o preenche; só quem pediu mais faces (`mais_faces`) as acrescenta.
 pub fn clique_vai_para_plano(ctx: &egui::Context, id: Id, k: &FeatureKind) -> bool {
-    destino_e_plano(k, ctx.data(|d| d.get_temp::<bool>(chave_plano(id))).unwrap_or(false))
+    crate::edicao_direta_ui::espera_destino(k) || destino_e_plano(k, ctx.data(|d| d.get_temp::<bool>(chave_plano(id))).unwrap_or(false))
 }
 
 fn destino_e_plano(k: &FeatureKind, mais_faces: bool) -> bool {
@@ -468,7 +468,7 @@ mod tests {
     /// Revolução: perfil, depois eixo; cada seleção preenche um campo e o ativo avança.
     #[test]
     fn revolucao_pede_perfil_e_depois_eixo() {
-        let mut k = FeatureKind::Revolve(Revolve { sketch: crate::slots::UNSET_SKETCH, axis: crate::slots::axis(), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] });
+        let mut k = FeatureKind::Revolve(Revolve { end: None, sketch: crate::slots::UNSET_SKETCH, axis: crate::slots::axis(), angle: s("360"), symmetric: false, op: BoolOp::Add, thin: None, thin_side: 0, angle2: None, regioes: vec![] });
         assert_eq!(campo_ativo(&k), Some(Espera::Perfil));
         assert!(fill(&mut k, &mut Cands::from_seed(&Seed::default(), Some(Id(42)))));
         assert_eq!(campo_ativo(&k), Some(Espera::Eixo));

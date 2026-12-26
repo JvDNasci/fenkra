@@ -286,6 +286,85 @@ fn forma_nos_comandos_de_solido() {
     assert!(perto(volume_total(&r), 12_500., 0.005), "fechado: {}", volume_total(&r));
 }
 
+/// Muda o lado que fica de cada superfície no aparar ou no filete.
+fn lados(d: &mut Document, id: Id, fa: bool, fb: bool) {
+    match d.references.iter_mut().find(|x| x.id == id).map(|x| &mut x.kind) {
+        Some(RefKind::SurfTrim { flip_a, flip_b, .. } | RefKind::SurfFillet { flip_a, flip_b, .. }) => (*flip_a, *flip_b) = (fa, fb),
+        x => panic!("{x:?}"),
+    }
+}
+
+/// Parede vertical em x = 0, de z = 10 a 60, contra a cúpula. Ali a cúpula é horizontal na direção x (simetria), e a
+/// junta é a curva z = 30 + 20·(2/3)·B(y/25), com ∫B(y/25) dy = 25: 333,33 mm² da parede ficam abaixo dela.
+#[test]
+fn forma_aparada_e_filetada_com_uma_parede() {
+    if !kernel_disponivel() {
+        return;
+    }
+    // parede da largura da forma, e parede mais larga, que a borda da forma não alcança (antes: "não atravessa")
+    for meia in [50., 60.] {
+        let mut d = Document::new("b538");
+        let fm = d.add_feature(forma(cupula(), true));
+        let l = d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([0., -meia, 10.]), b: PointRef::Fixed([0., meia, 10.]), start: s("0"), end: s("0") });
+        let parede = extrudada(&mut d, CurveRef::Ref(l), OriginAxis::Z, "50");
+        let (a, b) = (SurfRef::Ref(fm), SurfRef::Ref(parede));
+        let aparar = d.add_geometry(RefKind::SurfTrim { a, b, flip_a: false, flip_b: false });
+        // meia cúpula (x < 0) com a parede acima dela (30·largura − 333,33)
+        let mut certo = None;
+        for (fa, fb) in [(false, false), (true, false), (false, true), (true, true)] {
+            lados(&mut d, aparar, fa, fb);
+            let r = recompute(&d);
+            ok(&r, &d, aparar);
+            let (lo, hi) = caixa(malha(&r, aparar));
+            if hi[0] < 0.01 && lo[0] < -49. && hi[2] > 59. {
+                certo = Some((fa, fb));
+                let esperado = area(&r, fm) / 2. + 60. * meia - 333.33;
+                assert!((area(&r, aparar) - esperado).abs() < 15., "meia largura {meia}: {} e {esperado}", area(&r, aparar));
+                assert!(lo[2] > 29.9, "a parte de baixo da parede sai: {lo:?}");
+            }
+        }
+        let (fa, fb) = certo.expect("uma das combinações deixa x < 0 com a parede de cima");
+        if meia > 50. {
+            continue;
+        }
+        // filete de 4 mm na junta de pouco mais de 100 mm, em ângulo reto: (π/2 − 2)·4·100 = −172 mm²
+        let aparada = area(&{
+            lados(&mut d, aparar, fa, fb);
+            recompute(&d)
+        }, aparar);
+        let filete = d.add_geometry(RefKind::SurfFillet { a, b, flip_a: false, flip_b: false, radius: s("4"), radius2: None });
+        let mut saiu = false;
+        for (fa, fb) in [(false, false), (true, false), (false, true), (true, true)] {
+            lados(&mut d, filete, fa, fb);
+            let r = recompute(&d);
+            ok(&r, &d, filete);
+            let (lo, hi) = caixa(malha(&r, filete));
+            if hi[0] < 0.01 && lo[0] < -49. && hi[2] > 59. {
+                saiu = true;
+                let muda = area(&r, filete) - aparada;
+                assert!((muda - (PI / 2. - 2.) * 400.).abs() < 40., "o filete mudou a área em {muda}");
+            }
+        }
+        assert!(saiu, "o filete sai do lado x < 0 com a parede de cima");
+    }
+}
+
+/// Superfícies que não se tocam: o aparar diz o que fazer, em vez de entregar duas peças soltas.
+#[test]
+fn aparar_forma_com_parede_longe_e_erro() {
+    if !kernel_disponivel() {
+        return;
+    }
+    let mut d = Document::new("b538");
+    let fm = d.add_feature(forma(cupula(), true));
+    let l = d.add_geometry(RefKind::LinePoints { a: PointRef::Fixed([200., -50., 100.]), b: PointRef::Fixed([200., 50., 100.]), start: s("0"), end: s("0") });
+    let parede = extrudada(&mut d, CurveRef::Ref(l), OriginAxis::Z, "50");
+    let aparar = d.add_geometry(RefKind::SurfTrim { a: SurfRef::Ref(fm), b: SurfRef::Ref(parede), flip_a: false, flip_b: false });
+    let r = recompute(&d);
+    let e = erro(&r, aparar);
+    assert!(e.contains("não se encontram") || e.contains("nada sobra"), "{e}");
+}
+
 /// O caminho inverso: um sólido comum entra na forma fechada por união.
 #[test]
 fn solido_comum_se_une_a_forma_fechada() {

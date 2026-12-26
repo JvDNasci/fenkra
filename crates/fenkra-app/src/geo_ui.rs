@@ -120,6 +120,7 @@ pub enum GeoKind {
     XfMirror,
     XfScale,
     CurveIntersect,
+    CurveCombine,
     CurveProjSurf,
     CurveParallel,
     SurfRuled,
@@ -140,7 +141,7 @@ pub const LINES: [GeoKind; 9] = [LinePts, LineDir, LineAngle, LineTangent, LineN
 pub const CURVES: [GeoKind; 11] = [Circle, Circle3, Conic, Spline, SplineControl, Connect, Corner, Helix, Spiral, Spine, CurveParallel];
 pub const SURFACES: [GeoKind; 14] = [SurfExtrude, SurfRevolve, SurfSphere, SurfCylinder, SurfOffset, SurfSweep, SurfSweepX, SurfTube, SurfLoft, SurfRuled, SurfBlend, SurfConnect, SurfFill, SurfPolos];
 /// B505: operações à parte. O resultado pode ter vários pedaços (perto, longe ou extrair todos).
-pub const INTERSECOES: [GeoKind; 3] = [PtCurvePlane, PtCurveCurve, CurveIntersect];
+pub const INTERSECOES: [GeoKind; 4] = [PtCurvePlane, PtCurveCurve, CurveIntersect, CurveCombine];
 pub const PROJECOES: [GeoKind; 4] = [CurveProject, CurveProjSurf, PtProject, PtProjectCurve];
 pub const EXTRACOES: [GeoKind; 4] = [CurveCopy, SurfExtract, OpMulti, OpBoundary];
 pub const JUNCOES: [GeoKind; 3] = [CurveJoin, OpJoin, OpHeal];
@@ -239,6 +240,7 @@ impl GeoKind {
             XfMirror => ("xf_simetria", "Simetria", "Simetria", "Espelha o elemento por um plano."),
             XfScale => ("xf_escala", "Escala", "Escala", "Aumenta ou reduz o elemento a partir de um ponto."),
             CurveIntersect => ("curva_intersecao", "Interseção", "Curva de interseção", "Onde duas superfícies (ou uma superfície e um plano) se cruzam."),
+            CurveCombine => ("curva_combinada", "Combinada", "Curva combinada de dois esboços", "A curva 3D que tem a forma de um esboço vista de um lado e a do outro vista do outro: muda junto com eles."),
             CurveProjSurf => ("curva_proj_sup", "Projeção", "Curva projetada na superfície", "Normal (cada ponto vai para o ponto mais próximo) ou ao longo de uma direção."),
             CurveParallel => ("curva_paralela", "Paralela", "Curva paralela", "Desloca a curva sobre um plano ou superfície de apoio, com distância constante ou variando do início ao fim."),
         }
@@ -350,6 +352,7 @@ impl GeoKind {
                 GeoXform::Scale { .. } => XfScale,
             },
             R::CurveIntersect { .. } => CurveIntersect,
+            R::CurveCombine { .. } => CurveCombine,
             R::CurveProjectSurf { .. } => CurveProjSurf,
             R::CurveParallel { .. } => CurveParallel,
             R::Linked { .. } | R::Isolated { .. } => return None,
@@ -481,6 +484,7 @@ impl GeoKind {
                 R::GeoTransform { source, class, xf }
             }
             CurveIntersect => R::CurveIntersect { a: sf, b: crate::slots::surf(), which: 0, near: None },
+            CurveCombine => R::CurveCombine { a: c(0), b: c(1), which: 0, near: None },
             CurveProjSurf => R::CurveProjectSurf { curve: c(0), surface: sf, dir: None },
             CurveParallel => R::CurveParallel { curve: c(0), support: sf, d1: t("5"), d2: t("5"), flip: false, more: s.curves.iter().skip(1).cloned().collect(), both: false, d_other: String::new() },
         }
@@ -598,7 +602,7 @@ pub fn inputs_of(k: &RefKind) -> Seed {
             s.curves.push(curve.clone());
             s.planes.push(*plane)
         }
-        R::PointCurveCurve { a, b } | R::LineBisector { a, b, .. } => s.curves.extend([a.clone(), b.clone()]),
+        R::PointCurveCurve { a, b } | R::CurveCombine { a, b, .. } | R::LineBisector { a, b, .. } => s.curves.extend([a.clone(), b.clone()]),
         R::PointProject { point, surface } => {
             s.points.push(*point);
             s.surface = Some(*surface)
@@ -1631,6 +1635,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
         R::Polyline { points, closed } | R::Spline { points, closed, .. } => {
             points_list(ui, "g_pts", doc, me, points, seed, 2);
             ui.checkbox(closed, tr("fechada"));
+            crate::pontos_csv::painel(ui, me, &mut r.kind);
             crate::sup_spline::painel(ui, me, &mut r.kind, note.map_or(&[], |n| n.pontos.as_slice()));
         }
         R::Circle { center, plane, radius, start, end } => {
@@ -2387,6 +2392,13 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             if near.is_some() {
                 ui.label(RichText::new(tr("A solução fica presa à posição no espaço.")).weak().small());
             }
+        }
+        R::CurveCombine { a, b, which, near } => {
+            curve_slot(ui, "g_a", "Curva 1", doc, me, a, seed);
+            curve_slot(ui, "g_b", "Curva 2", doc, me, b, seed);
+            ui.label(RichText::new(tr("Uma curva de cada esboço, em planos diferentes.")).weak().small());
+            crate::sup3d::dica_de_solucao(ui, note);
+            crate::elementos::pedacos_ui(ui, me, note, which, Some(&mut *near));
         }
         R::CurveProjectSurf { curve, surface, dir } => {
             curve_slot(ui, "g_c", "Curva", doc, me, curve, seed);

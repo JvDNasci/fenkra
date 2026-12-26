@@ -351,6 +351,17 @@ def desenhar(p, g):
         c.no((x, y, 6), "R")
     p.peca("padrao_pontos", c)
 
+    # as cópias acompanham um arco e giram com ele
+    c = Cena()
+    pts = [(28 * math.cos(math.radians(a)), 28 * math.sin(math.radians(a)), 0) for a in range(0, 91, 6)]
+    c.linha(pts, "B")
+    for i, a in enumerate((4, 32, 60, 86)):
+        t = math.radians(a)
+        u, v = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
+        base = [(28 * u[0] + p * u[0] + q * v[0], 28 * u[1] + p * u[1] + q * v[1]) for p, q in ((-4, -3), (4, -3), (4, 3), (-4, 3))]
+        c.prisma(base, 0, 6, "B" if i == 0 else "R")
+    p.peca("padrao_curva", c)
+
     # ---------- booleanas: dois cubos deslocados na diagonal ----------
     def q(papel, pts, z=10, trac=True, c=None):
         for a, b in zip(pts, pts[1:] + pts[:1]):
@@ -470,6 +481,12 @@ def desenhar(p, g):
     c.folha([[(0, 0, 18), (20, 0, 18)], [(0, 20, 18), (20, 20, 18)]], "R")
     c.seta((23, 2, 9), (23, 2, 18), "R", dupla=True)
     p.peca("edit_deslocar_face", c)
+    # o topo plano do bloco vira a superfície curva
+    c = bloco(20, 20, 8)
+    curva = [(x, 0, 14 + 5 * math.sin(math.pi * x / 20)) for x in range(0, 21, 4)]
+    c.folha([[(x, y, z) for x, _, z in curva] for y in (0, 20)], "R")
+    c.seta((10, 10, 9), (10, 10, 16), "R")
+    p.peca("edit_substituir_face", c)
 
     # ---------- seleção e vistas: o mesmo cubo ----------
     def cubo(face=None):
