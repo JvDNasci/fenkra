@@ -223,7 +223,10 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                     continue;
                 }
                 if let (Some(f), true) = (&o.fantasma, owner.is_some() && owner == fid) {
-                    crate::previa::face_fantasma(&mut s.ghost, m, fi, f.cor_de(doc));
+                    // molde: o macho leva o outro tom, para as duas metades não se confundirem
+                    let macho = doc.feature(f.id).is_some_and(|x| matches!(&x.kind, fenkra_core::FeatureKind::Molde(m) if m.macho == collector));
+                    let tom = if macho { crate::previa::cor_de_papel_alvo() } else { f.cor_de(doc) };
+                    crate::previa::face_fantasma(&mut s.ghost, m, fi, tom);
                     crate::previa::crescer_com_face(m, fi, &mut |p| grow(&mut bounds, p));
                     continue;
                 }
