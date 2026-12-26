@@ -167,6 +167,7 @@ mod corte3d_ui;
 mod repetir;
 mod medir;
 mod medir_ui;
+mod param_medido;
 #[cfg(test)]
 mod medir_testes;
 #[cfg(test)]

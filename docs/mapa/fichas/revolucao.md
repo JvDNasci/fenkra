@@ -1,6 +1,6 @@
 # Revolução
 comando: revolucao
-conferida: campos=f1b38d motor=dd4b26 textos=f3c4ef
+conferida: campos=6bb6b7 motor=b9ebbb textos=4c7a60
 
 ## Para que serve
 Girar um perfil em torno de um eixo: eixos, polias, tampas, garrafas.

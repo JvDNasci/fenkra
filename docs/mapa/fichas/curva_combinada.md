@@ -1,5 +1,6 @@
 # Combinada
 comando: curva_combinada
+conferida: campos=18aef4 motor=61861e textos=d9e95e
 irmaos:
 decisoes: 0155
 

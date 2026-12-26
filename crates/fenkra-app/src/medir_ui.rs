@@ -377,6 +377,8 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: egui::Rect, cam: &Camera)
 enum AcaoArvore {
     Remover(Id),
     Parametro(Id),
+    /// parâmetro que segue a leitura (ADR 0155)
+    Seguir(Id, &'static str),
 }
 
 fn chave_pendentes() -> egui::Id {
@@ -406,6 +408,9 @@ pub fn no_da_arvore(app: &App, ui: &mut egui::Ui, doc: &Document) {
                     acoes.push(AcaoArvore::Parametro(m.id));
                     ui.close();
                 }
+                if let Some(leitura) = crate::param_medido::menu(ui, app.result.as_ref(), m) {
+                    acoes.push(AcaoArvore::Seguir(m.id, leitura));
+                }
                 if ui.button(tr("Apagar")).clicked() {
                     acoes.push(AcaoArvore::Remover(m.id));
                     ui.close();
@@ -425,6 +430,7 @@ fn aplicar_pendentes(app: &mut App, ctx: &egui::Context) {
             AcaoArvore::Remover(id) => {
                 app.open.doc.remover_medida(id);
             }
+            AcaoArvore::Seguir(id, leitura) => crate::param_medido::criar(app, id, leitura),
             AcaoArvore::Parametro(id) => {
                 let Some(m) = app.open.doc.medida(id).cloned() else { continue };
                 let Some(l) = app.result.as_ref().map(|r| ler(r, &m)) else { continue };
@@ -437,7 +443,7 @@ fn aplicar_pendentes(app: &mut App, ctx: &egui::Context) {
                 };
                 let d = &mut app.open.doc;
                 let n = d.unique_name(&format!("{}_", m.nome));
-                // valor fixo: o parâmetro não segue a medida (evita ciclo parâmetro → forma → medida)
+                // valor fixo: este parâmetro não segue a medida (o que segue é `Seguir`)
                 let _ = d.add_param(&n, &format!("{v}"), unidade);
                 app.toast(format!("{} {n} = {}", tr("Parâmetro criado:"), fmt(v)), false);
             }

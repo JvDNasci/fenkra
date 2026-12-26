@@ -401,6 +401,8 @@ pub struct App {
     config: config_janela::EstadoConfig,
     /// documento do último pedido de cálculo e do último resultado (para marcar o que está desatualizado)
     sent_doc: Option<Document>,
+    /// parâmetros que seguem medidas: conta as atualizações seguidas (ADR 0155)
+    pub(crate) param_medido: crate::param_medido::Controle,
     result_doc: Option<Document>,
     /// qualidade da malha enviada ao cálculo (a das configurações no último quadro)
     qualidade_malha: fenkra_core::QualidadeMalha,
@@ -599,6 +601,7 @@ impl App {
             settings_page: 0,
             config: Default::default(),
             sent_doc: None,
+            param_medido: Default::default(),
             result_doc: None,
             sweep_t0: -10.,
             wizard_open: false,
@@ -5536,7 +5539,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let v = crate::param_ui::valor_texto(p, &vars).unwrap_or("⚠".into());
                 let aviso = crate::param_ui::avisos_do_param_texto(&avisos, p.id);
                 crate::tree_ui::marca(ui);
-                let mut r = self.row_label(ui, p.id, &p.name, sel == Sel::Params && self.multi.borrow().contains(&p.id), RichText::new(format!("{}{} = {v}{}", if p.published { "📤 " } else { "" }, p.name, if aviso.is_some() { " ⚠" } else { "" })), actions);
+                let mut r = self.row_label(ui, p.id, &p.name, sel == Sel::Params && self.multi.borrow().contains(&p.id), RichText::new(format!("{}{} = {v}{}{}", if p.published { "📤 " } else { "" }, p.name, if p.medido.is_some() { format!(" ({})", tr("medido")) } else { String::new() }, if aviso.is_some() { " ⚠" } else { "" })), actions);
                 r = drag_item(ui, r, p.id, self.renaming != Some(p.id));
                 // B446: parâmetro solto sobre outro vai para o lugar dele
                 crate::arvore_soltura_ui::ligar(ui, &r, doc, crate::arvore_soltura_ui::Alvo::Parametro(p.id), actions);
@@ -9229,6 +9232,13 @@ impl eframe::App for App {
                 };
                 if g == self.gen_sent {
                     self.apply_counts(&r.notes);
+                }
+                // ADR 0155: parâmetro que segue medida recebe a leitura nova; se mudou, o documento fica
+                // diferente do calculado e o próximo cálculo sai sozinho
+                if novo && g == self.gen_sent && self.chapa_anim.is_none() {
+                    let calculado = self.sent_doc.take();
+                    crate::param_medido::resultado_chegou(self, &r, calculado.as_ref());
+                    self.sent_doc = calculado;
                 }
                 self.apply_extract_req(ctx);
                 // a barra de status fala do cálculo do documento, não da malha que a vista pediu

@@ -1667,6 +1667,9 @@ pub struct Parameter {
     /// opções da lista (cada uma uma expressão); `expr` guarda a opção escolhida
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub opcoes: Vec<String>,
+    /// segue uma medida mantida (ADR 0155): `expr` guarda o último número lido
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub medido: Option<crate::param_medido::Medido>,
 }
 
 impl Parameter {
@@ -1685,6 +1688,7 @@ impl Parameter {
             max: String::new(),
             verificacao: String::new(),
             opcoes: vec![],
+            medido: None,
         }
     }
 }

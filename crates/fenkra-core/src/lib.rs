@@ -33,6 +33,7 @@ pub mod materiais;
 pub mod laminado;
 pub mod medida;
 pub mod nomes;
+pub mod param_medido;
 pub mod parametros;
 pub mod pasta_doc;
 pub mod gdt;

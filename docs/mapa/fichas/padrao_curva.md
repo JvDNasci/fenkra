@@ -1,5 +1,6 @@
 # Ao longo de curva
 comando: padrao_curva
+conferida: campos=f99d68 motor=a0f5f8 textos=539526
 irmaos:
 decisoes: 0155
 

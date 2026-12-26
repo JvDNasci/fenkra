@@ -45,6 +45,19 @@ pub fn avisos_do_param_texto(avisos: &[AvisoParam], id: Id) -> Option<String> {
 
 /// Célula de edição da expressão, conforme o tipo do parâmetro.
 pub fn editar_expr(ui: &mut egui::Ui, p: &mut Parameter) {
+    // ADR 0155: o valor vem da medida; digitar por cima seria desfeito no próximo cálculo
+    if let Some(l) = &p.medido {
+        let leitura = tr(&l.leitura);
+        let mut soltar = false;
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(format!("{leitura} = {}", p.expr)).weak()).on_hover_text(tr("Valor lido de uma medida mantida: acompanha a peça."));
+            soltar = ui.small_button(tr("Soltar")).on_hover_text(tr("Solta o parâmetro da medida: ele fica com o valor atual e volta a aceitar digitação.")).clicked();
+        });
+        if soltar {
+            p.medido = None;
+        }
+        return;
+    }
     match p.tipo {
         ParamTipo::Lista if !p.opcoes.is_empty() => {
             let atual = p.expr.clone();

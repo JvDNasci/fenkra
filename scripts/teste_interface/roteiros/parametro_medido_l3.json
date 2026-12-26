@@ -1,0 +1,16 @@
+{
+  "descricao": "Parâmetro medido. Rode com FENKRA_DEMO_PREVIA=parametro_medido, janela 1400 x 850. Posições de partida: confira na primeira captura. Critério: o pino tem 40 mm, o dobro da altura do bloco; na árvore o parâmetro aparece como medido; o botão direito na medida mostra Criar parâmetro que segue a medida com as leituras; Enter conclui sem nada aceso.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 700,
+      "y": 420,
+      "nome": "pino_dobro_da_altura"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "enter",
+      "nome": "concluida"
+    }
+  ]
+}
