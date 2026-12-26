@@ -474,7 +474,7 @@ fn contornos_abertos(sh: &Shape, kind: SectionKind, dims: &[f64]) -> Vec<(char, 
 /// pontas, no sentido anti-horário que o DSTV pede para contorno externo: borda de baixo do início
 /// ao fim, a ponta do fim subindo, borda de cima de volta e a ponta do início descendo. A ponta sem
 /// encaixe só entra se for reta (sem corte inclinado no sólido); senão não há AK.
-fn contornos_ak(doc: &Document, g: &StructGroup, kind: SectionKind, pontas_planas: &[Option<V3>; 2]) -> Vec<(char, Vec<[f64; 2]>)> {
+fn contornos_ak(doc: &Document, g: &StructGroup, kind: SectionKind, pontas_planas: &[Option<V3>; 2], faltas: &mut Vec<String>) -> Vec<(char, Vec<[f64; 2]>)> {
     if !matches!(kind, SectionKind::TuboQuadrado | SectionKind::TuboRetangular) {
         return vec![];
     }
@@ -519,7 +519,14 @@ fn contornos_ak(doc: &Document, g: &StructGroup, kind: SectionKind, pontas_plana
     // por ponta: face -> pontos (x, y) da face
     let mut por_ponta: Vec<(f64, std::collections::BTreeMap<char, Vec<[f64; 2]>>)> = vec![];
     for p in m.pontas() {
-        let pts: Vec<V3> = p.corte.pontos.iter().map(|q| local(q.p3)).collect();
+        // o contorno segue a pele externa do sólido, como em `contornos_ak_redondo`
+        let normal = p.fit.cut == fenkra_core::FitCut::Normal && p.corte.secao.parede() > 0.;
+        if !normal && p.fit.face != fenkra_core::FitFace::Outer {
+            faltas.push("encaixe por booleana com face de referência diferente da externa: o contorno AK não é gravado".into());
+            return vec![];
+        }
+        let Some(u) = geo3d::unit(p.dir) else { return vec![] };
+        let pts: Vec<V3> = p.corte.pontos.iter().map(|q| local(geo3d::add(q.p3, geo3d::mul(u, if normal { 0. } else { q.lambda_ext - q.lambda })))).collect();
         if pts.len() < 3 {
             return vec![];
         }
@@ -781,7 +788,7 @@ pub fn pecas_nc(doc: &Document) -> Vec<PecaNc> {
             _ if pontas.iter().all(Option::is_some) => vec![],
             SectionKind::PerfilI | SectionKind::PerfilU | SectionKind::Cantoneira => contornos_abertos(&g.shape, m.kind, &dims),
             SectionKind::TuboRedondo | SectionKind::BarraRedonda => contornos_ak_redondo(doc, g, dims.first().copied().unwrap_or(0.) / 2., &pontas, &mut faltas),
-            _ => contornos_ak(doc, g, m.kind, &pontas),
+            _ => contornos_ak(doc, g, m.kind, &pontas, &mut faltas),
         };
         if pontas.iter().any(Option::is_none) && contornos.is_empty() {
             faltas.push("ponta que não é plana (encaixe ou entalhe): o contorno AK não é gravado".into());
