@@ -5,7 +5,9 @@
 
 use crate::app::App;
 use crate::i18n::tr;
+use crate::render_blender::{self, Execucao};
 use crate::render_cena::{self, Modelo};
+use crate::render_linha;
 use crate::ui_ext::slider;
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke, Vec2};
 use fenkra_core::cena::AlvoAparencia;
@@ -56,6 +58,15 @@ struct Estado {
     miniaturas: Option<Arc<Mutex<Vec<Imagem>>>>,
     tex_miniaturas: Vec<egui::TextureHandle>,
     demo_lido: bool,
+    /// B586: escolha no editor da linha do tempo
+    linha: render_linha::Edicao,
+    /// B183: Blender aberto por nós, e se a imagem dele já foi lida
+    cycles: Option<(Execucao, bool)>,
+    /// a janela ao lado mostra uma imagem que veio de fora
+    externa: bool,
+    so_processador: bool,
+    /// onde está o Blender; procurado uma vez, ao abrir a seção
+    blender: Option<Option<PathBuf>>,
     modelo: Option<(u64, Modelo)>,
 }
 
@@ -139,6 +150,14 @@ fn explosao(app: &App, m: &Modelo, fator: f32) -> Vec<(u64, Vec3)> {
     c.into_iter().map(|(k, p)| (k, (p - meio) * fator)).collect()
 }
 
+/// Câmeras guardadas na Cena da peça ou nos estados da montagem.
+fn cameras_salvas(app: &App) -> Vec<filme::Pose> {
+    match app.asm.as_ref().filter(|_| app.in_asm()) {
+        Some(s) => s.asm.display_states.iter().filter_map(|e| e.camera.as_ref()).map(|c| filme::Pose { alvo: Vec3::from(c.target.map(|v| v as f32)), giro: c.yaw as f32, inclinacao: c.pitch as f32, distancia: c.dist as f32 }).collect(),
+        None => app.open.doc.views.iter().map(|v| render_cena::pose(&crate::cena_ui::camera_de(v))).collect(),
+    }
+}
+
 /// Os quadros do filme pedido, a partir da vista de agora.
 fn quadros(app: &App, cfg: &ConfigRender, m: &Modelo) -> Result<Vec<Quadro>, String> {
     let vista = app.viewport.as_ref().ok_or("sem vista 3D")?.camera;
@@ -154,10 +173,7 @@ fn quadros(app: &App, cfg: &ConfigRender, m: &Modelo) -> Result<Vec<Quadro>, Str
             (0..n).map(|i| Quadro { camera: camera(filme::giro(base, f.graus, filme::instante(i, n, ciclo, f.suave && !ciclo))), movimentos: vec![] }).collect()
         }
         TipoFilme::Voo => {
-            let poses: Vec<filme::Pose> = match app.asm.as_ref().filter(|_| app.in_asm()) {
-                Some(s) => s.asm.display_states.iter().filter_map(|e| e.camera.as_ref()).map(|c| filme::Pose { alvo: Vec3::from(c.target.map(|v| v as f32)), giro: c.yaw as f32, inclinacao: c.pitch as f32, distancia: c.dist as f32 }).collect(),
-                None => app.open.doc.views.iter().map(|v| render_cena::pose(&crate::cena_ui::camera_de(v))).collect(),
-            };
+            let poses = cameras_salvas(app);
             if poses.len() < 2 {
                 return Err(tr("Guarde pelo menos duas câmeras (Cena, Câmeras) para o voo.").into());
             }
@@ -196,6 +212,11 @@ fn quadros(app: &App, cfg: &ConfigRender, m: &Modelo) -> Result<Vec<Quadro>, Str
                 })
                 .collect()
         }
+        TipoFilme::Linha => {
+            let afastamento = explosao(app, m, 1.);
+            let partida = render_linha::Partida { base, afastamento: &afastamento, montagem: app.asm.as_ref().filter(|_| app.in_asm()).map(|s| &s.asm) };
+            render_linha::instantes(f, &partida)?.into_iter().map(|(p, movimentos)| Quadro { camera: camera(p), movimentos }).collect()
+        }
     })
 }
 
@@ -211,27 +232,35 @@ fn assinatura(cfg: &ConfigRender, m: &Modelo, q: &[Quadro], f: Formato) -> Strin
     format!("{} {} {}x{} {} {:?} {:?} {:?} {:?} {:?} {}{}", m.assinatura, q.len(), f.largura, f.altura, f.amostras, cfg.luzes, cfg.estudio, cfg.chao, f.revelacao, cfg.filme, c(0), c(q.len() / 2))
 }
 
+/// GIF e, com o ffmpeg no computador, MP4 dos quadros prontos.
+fn montar_filme(s: &Sequencia, por_segundo: u32) -> Result<(), String> {
+    s.gif(&s.pasta.join("filme.gif"), por_segundo, 800)?;
+    match saida::achar_ffmpeg() {
+        Some(x) => s.mp4(&x, &s.pasta.join("filme.mp4"), por_segundo),
+        None => Ok(()),
+    }
+}
+
 fn gravar(app: &App, cfg: &ConfigRender, pasta: PathBuf, st: &mut Estado) -> Result<(), String> {
     let m = modelo(app, cfg, st);
     let q = quadros(app, cfg, &m)?;
     let f = formato(app, cfg);
     let base = cena_de_agora(app, cfg, &m).ok_or("sem vista 3D")?;
     let seq = Sequencia::abrir(&pasta, q.len() as u32, &assinatura(cfg, &m, &q, f))?;
-    let (fps, n, p) = (cfg.filme.quadros_por_segundo, q.len() as u32, pasta.clone());
-    let a = filme::iniciar(base, q, f, seq, move |s| {
-        s.gif(&p.join("filme.gif"), fps, 800)?;
-        match saida::achar_ffmpeg() {
-            Some(x) => s.mp4(&x, &p.join("filme.mp4"), fps),
-            None => Ok(()),
-        }
-    });
+    let (fps, n) = (cfg.filme.quadros_por_segundo, q.len() as u32);
+    let a = filme::iniciar(base, q, f, seq, move |s| montar_filme(s, fps));
     st.gravacao = Some((a, n, pasta, std::time::Instant::now()));
     Ok(())
 }
 
-fn previa_do_filme(app: &App, cfg: &ConfigRender, st: &mut Estado) -> Result<(), String> {
+/// Prévia do filme inteiro ou, com `instante` em segundos, só do quadro mais perto dele.
+fn previa_do_filme(app: &App, cfg: &ConfigRender, st: &mut Estado, instante: Option<f32>) -> Result<(), String> {
     let m = modelo(app, cfg, st);
-    let q = quadros(app, cfg, &m)?;
+    let mut q = quadros(app, cfg, &m)?;
+    if let Some(s) = instante {
+        let i = ((s / cfg.filme.duracao.max(1e-3) * q.len() as f32) as usize).min(q.len() - 1);
+        q = vec![q[i].clone()];
+    }
     let base = cena_de_agora(app, cfg, &m).ok_or("sem vista 3D")?;
     let (l, a) = render_cena::tamanho(cfg, 320, proporcao_da_vista(app));
     let rev = render_cena::revelacao(cfg);
@@ -248,9 +277,135 @@ fn previa_do_filme(app: &App, cfg: &ConfigRender, st: &mut Estado) -> Result<(),
         }
     });
     st.previa_filme = Some(p);
+    st.externa = false;
     st.trabalho = None;
     st.pronta = None;
     Ok(())
+}
+
+// ---------------------------------------------------------------- Blender (B140, B183)
+
+/// Pasta própria dentro da escolhida: nada que a pessoa tenha ali é trocado.
+const PASTA_CYCLES: &str = "fenkra_cycles";
+
+/// A cena, os quadros (nenhum para imagem) e os ajustes que vão para o script.
+fn para_fora(app: &App, cfg: &ConfigRender, st: &mut Estado) -> Result<(Cena, Vec<Quadro>, crate::render_glb::Opcoes), String> {
+    let m = modelo(app, cfg, st);
+    if m.objetos.is_empty() {
+        return Err(tr("Nenhum corpo visível para exportar.").into());
+    }
+    let cena = cena_de_agora(app, cfg, &m).ok_or("sem vista 3D")?;
+    let q = if st.filme { quadros(app, cfg, &m)? } else { vec![] };
+    let (largura, altura) = render_cena::tamanho(cfg, if st.filme { cfg.filme.lado } else { cfg.lado }, proporcao_da_vista(app));
+    let (amostras, rebatidas) = cfg.qualidade.amostras();
+    let tom = match cfg.tom {
+        Tom::Filme => "Filme",
+        Tom::Suave => "Suave",
+        Tom::Linear => "Linear",
+    };
+    let o = crate::render_glb::Opcoes { largura, altura, amostras, rebatidas, reducao_ruido: cfg.reducao_ruido, exposicao: cfg.exposicao, branco: cfg.branco, tom, usar_placa: !st.so_processador };
+    Ok((cena, q, o))
+}
+
+fn nome_do_corpo(app: &App) -> impl Fn(u64) -> String {
+    let nomes: std::collections::HashMap<u64, String> = corpos(app).into_iter().map(|(i, n)| (i.0, n)).collect();
+    move |k| nomes.get(&k).cloned().unwrap_or_else(|| format!("{} {k}", tr("Corpo")))
+}
+
+/// Grava os arquivos em `pasta/fenkra_cycles` e devolve essa pasta.
+fn gravar_arquivos(app: &App, cfg: &ConfigRender, pasta: &std::path::Path, st: &mut Estado) -> Result<(PathBuf, Vec<Quadro>, crate::render_glb::Opcoes), String> {
+    let (cena, q, o) = para_fora(app, cfg, st)?;
+    let destino = pasta.join(PASTA_CYCLES);
+    crate::render_glb::gravar(&destino, &cena, &q, &o, &nome_do_corpo(app))?;
+    Ok((destino, q, o))
+}
+
+fn renderizar_no_cycles(app: &App, cfg: &ConfigRender, blender: &std::path::Path, pasta: &std::path::Path, st: &mut Estado) -> Result<(), String> {
+    let (destino, q, o) = gravar_arquivos(app, cfg, pasta, st)?;
+    let e = if q.is_empty() {
+        // imagem de uma vez anterior não pode passar por resultado desta
+        let imagem = destino.join(crate::render_glb::ARQUIVO_IMAGEM);
+        if imagem.is_file() {
+            std::fs::remove_file(&imagem).map_err(|e| e.to_string())?;
+        }
+        Execucao::iniciar(blender, &destino, move || if imagem.is_file() { Ok(()) } else { Err("O Blender terminou sem gravar a imagem.".into()) })
+    } else {
+        let m = modelo(app, cfg, st);
+        let f = Formato { largura: o.largura, altura: o.altura, amostras: o.amostras, ajustes: Ajustes { rebatidas: o.rebatidas, ..Default::default() }, revelacao: render_cena::revelacao(cfg) };
+        // mesma assinatura do filme próprio, com a marca do Cycles: mudou algo, os quadros recomeçam
+        let seq = Sequencia::abrir(&destino, q.len() as u32, &format!("cycles {}", assinatura(cfg, &m, &q, f)))?;
+        let fps = cfg.filme.quadros_por_segundo;
+        Execucao::iniciar(blender, &destino, move || if seq.proximo() == seq.total { montar_filme(&seq, fps) } else { Err("O Blender terminou sem gravar todos os quadros.".into()) })
+    };
+    st.cycles = Some((e, !q.is_empty()));
+    Ok(())
+}
+
+/// Imagem do Cycles pronta: vai para a mesma janela da imagem própria, de onde se salva.
+fn receber_do_cycles(ctx: &egui::Context, st: &mut Estado) {
+    let Some((e, lida)) = st.cycles.as_mut() else { return };
+    if *lida || !matches!(e.fim(), Some(Ok(()))) {
+        return;
+    }
+    *lida = true;
+    match image::open(e.pasta.join(crate::render_glb::ARQUIVO_IMAGEM)) {
+        Ok(i) => {
+            let i = i.to_rgba8();
+            let i = Imagem { l: i.width(), a: i.height(), rgba: i.into_raw() };
+            st.textura = Some(textura(ctx, "render_previa", &reduzida(&i)));
+            st.pronta = Some(i);
+            st.trabalho = None;
+            st.previa_filme = None;
+            st.externa = true;
+        }
+        Err(x) => st.mensagem = Some(x.to_string()),
+    }
+}
+
+/// Imagem que cabe numa textura: acima de 2048 pontos, pula pontos.
+fn reduzida(i: &Imagem) -> Imagem {
+    let k = i.l.max(i.a).div_ceil(2048).max(1);
+    let (l, a) = (i.l.div_ceil(k), i.a.div_ceil(k));
+    let mut rgba = Vec::with_capacity((l * a * 4) as usize);
+    for y in 0..a {
+        for x in 0..l {
+            let o = ((y * k * i.l + x * k) * 4) as usize;
+            rgba.extend_from_slice(&i.rgba[o..o + 4]);
+        }
+    }
+    Imagem { l, a, rgba }
+}
+
+fn blender_secao(app: &mut App, ui: &mut egui::Ui, c: &ConfigRender, st: &mut Estado) {
+    use render_blender::Pedido;
+    let achado = st.blender.get_or_insert_with(|| render_blender::achar(&app.settings.blender)).clone();
+    let pedido = render_blender::secao(ui, achado.as_deref(), st.cycles.as_ref().map(|x| &x.0), &mut st.so_processador);
+    let r = match pedido {
+        Pedido::Nada => return,
+        Pedido::Escolher(p) => {
+            app.settings.blender = p.display().to_string();
+            st.blender = None;
+            Ok(None)
+        }
+        Pedido::Glb => match crate::dialogo_dono::novo().add_filter("GLB", &["glb"]).set_file_name("cena.glb").save_file() {
+            Some(p) => para_fora(app, c, st).and_then(|(cena, _, o)| crate::render_glb::glb(&cena, o.largura as f32 / o.altura.max(1) as f32, &nome_do_corpo(app))).and_then(|b| std::fs::write(&p, b).map_err(|e| e.to_string())).map(|()| Some(p)),
+            None => return,
+        },
+        Pedido::Arquivos => match crate::dialogo_dono::novo().pick_folder() {
+            Some(p) => gravar_arquivos(app, c, &p, st).map(|x| Some(x.0)),
+            None => return,
+        },
+        Pedido::Renderizar => match (achado, crate::dialogo_dono::novo().pick_folder()) {
+            (Some(b), Some(p)) => renderizar_no_cycles(app, c, &b, &p, st).map(|()| None),
+            _ => return,
+        },
+    };
+    st.mensagem = None;
+    match r {
+        Ok(Some(p)) => app.toast(format!("{} {}", tr("Cena gravada em"), p.display()), false),
+        Ok(None) => {}
+        Err(e) => st.mensagem = Some(tr(&e).to_string()),
+    }
 }
 
 // ---------------------------------------------------------------- painel
@@ -602,12 +757,18 @@ fn botao_calcular_imagem(app: &App, ui: &mut egui::Ui, c: &ConfigRender, st: &mu
             let (amostras, rebatidas) = c.qualidade.amostras();
             let p = Pedido { largura: l, altura: a, amostras, ajustes: Ajustes { rebatidas, ..Default::default() }, revelacao: render_cena::revelacao(c) };
             st.previa_filme = None;
+            st.externa = false;
             st.pronta = None;
             st.versao = 0;
             st.textura = None;
             st.trabalho = Some(Trabalho::iniciar(Arc::new(Preparada::nova(cena)), p));
         }
     }
+}
+
+/// Juntas que aceitam comando: (id, nome, é de giro).
+fn juntas_moveis(a: &fenkra_montagem::Assembly) -> Vec<(Id, String, bool)> {
+    a.joints.iter().filter(|j| !j.suppressed && j.kind.drives() != (false, false)).map(|j| (j.id, j.name.clone(), j.kind.drives().0)).collect()
 }
 
 fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Estado) {
@@ -617,8 +778,16 @@ fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Esta
         }
     });
     let f = &mut c.filme;
-    ui.add(slider(&mut f.duracao, 1.0..=30.0).suffix(" s").text(tr("Duração"))).on_hover_text(tr("Tempo do filme. Exemplo: 6."));
+    let mut duracao = f.duracao;
+    if ui.add(slider(&mut duracao, 1.0..=60.0).suffix(" s").text(tr("Duração"))).on_hover_text(tr("Tempo do filme. Exemplo: 6.")).changed() {
+        render_linha::mudar_duracao(f, duracao);
+    }
+    let mut ver_instante = false;
     match f.tipo {
+        TipoFilme::Linha => {
+            let contexto = render_linha::Contexto { vista: app.viewport.as_ref().map(|v| render_cena::pose(&v.camera)), cameras: &cameras_salvas(app), juntas: app.asm.as_ref().filter(|_| app.in_asm()).map(|s| juntas_moveis(&s.asm)) };
+            ver_instante = render_linha::editor(ui, f, &mut st.linha, &contexto);
+        }
         TipoFilme::Giro => {
             ui.add(slider(&mut f.graus, -360.0..=360.0).suffix("°").text(tr("Volta"))).on_hover_text(tr("360 dá a volta inteira e fecha o laço."));
         }
@@ -627,7 +796,7 @@ fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Esta
         }
         TipoFilme::Junta => match app.asm.as_ref().filter(|_| app.in_asm()) {
             Some(s) => {
-                let moveis: Vec<_> = s.asm.joints.iter().filter(|j| j.kind.drives() != (false, false)).map(|j| (j.id, j.name.clone(), j.kind.drives().0)).collect();
+                let moveis = juntas_moveis(&s.asm);
                 if moveis.is_empty() {
                     ui.label(tr("Esta montagem não tem junta de giro ou de curso."));
                 } else {
@@ -661,14 +830,16 @@ fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Esta
     egui::CollapsingHeader::new(tr("Avançado")).id_salt("render_filme_av").show(ui, |ui| {
         ui.add(slider(&mut f.quadros_por_segundo, 8..=60).text(tr("Quadros por segundo"))).on_hover_text(tr("24 é o de cinema; 30 ou 60 ficam mais lisos."));
         ui.add(slider(&mut f.lado, 320..=3840).suffix(" px").text(tr("Lado maior"))).on_hover_text(tr("Tamanho do quadro. Exemplo: 1920."));
-        ui.checkbox(&mut f.suave, tr("Começar e terminar devagar"));
+        if f.tipo != TipoFilme::Linha {
+            ui.checkbox(&mut f.suave, tr("Começar e terminar devagar"));
+        }
     });
     let n = filme::quadros(f.duracao, f.quadros_por_segundo);
     ui.label(RichText::new(format!("{n} {}", tr("quadros"))).small().weak());
     let gravando = st.gravacao.as_ref().is_some_and(|g| g.0.fim.lock().unwrap().is_none());
     ui.horizontal(|ui| {
         if ui.button(tr("Prévia")).on_hover_text(tr("Quadros pequenos, tocando em laço na janela ao lado.")).clicked() {
-            st.mensagem = previa_do_filme(app, c, st).err();
+            st.mensagem = previa_do_filme(app, c, st, None).err();
         }
         if ui.add_enabled(!gravando, egui::Button::new(RichText::new(tr("Gravar…")).strong())).on_hover_text(tr("Escolha a pasta. Saem os quadros em PNG, um GIF e, com o ffmpeg instalado, um MP4. Parou no meio? Grave de novo na mesma pasta e continua.")).clicked() {
             if let Some(p) = crate::dialogo_dono::novo().pick_folder() {
@@ -676,6 +847,10 @@ fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Esta
             }
         }
     });
+    if ver_instante {
+        let instante = st.linha.instante;
+        st.mensagem = previa_do_filme(app, c, st, Some(instante)).err();
+    }
     ui.label(RichText::new(if saida::achar_ffmpeg().is_some() { tr("ffmpeg encontrado: o filme sai também em MP4.") } else { tr("Sem ffmpeg no computador: saem PNG e GIF. Para MP4, instale o ffmpeg, deixe-o no PATH e grave de novo na mesma pasta.") }).small().weak());
     if let Some((a, total, pasta, inicio)) = &st.gravacao {
         let feitos = a.feitos.load(Ordering::Relaxed);
@@ -701,7 +876,8 @@ fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Esta
 /// Janela com a imagem que está sendo calculada ou a prévia do filme.
 fn janela_previa(app: &mut App, ctx: &egui::Context, area: Rect, c: &ConfigRender, st: &mut Estado) {
     use crate::paineis::{self, Encaixe, Painel as Cfg};
-    if st.trabalho.is_none() && st.previa_filme.is_none() {
+    receber_do_cycles(ctx, st);
+    if st.trabalho.is_none() && st.previa_filme.is_none() && !st.externa {
         return;
     }
     if let Some(t) = &st.trabalho {
@@ -760,6 +936,12 @@ fn janela_previa(app: &mut App, ctx: &egui::Context, area: Rect, c: &ConfigRende
             let n = p.quadros.lock().unwrap().len();
             ui.label(format!("{} {n}/{}", tr("Prévia do filme:"), p.total));
             fechar = ui.button(tr("Fechar")).clicked();
+        } else {
+            ui.label(tr("Imagem calculada no Cycles"));
+            ui.horizontal(|ui| {
+                salvar = ui.add_enabled(st.pronta.is_some(), egui::Button::new(tr("Salvar imagem…"))).clicked();
+                fechar = ui.button(tr("Fechar")).clicked();
+            });
         }
     });
     if let Some(p) = saida.movido {
@@ -779,6 +961,7 @@ fn janela_previa(app: &mut App, ctx: &egui::Context, area: Rect, c: &ConfigRende
     if fechar {
         st.trabalho = None;
         st.previa_filme = None;
+        st.externa = false;
         st.textura = None;
         st.pronta = None;
     }
@@ -888,6 +1071,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 } else {
                     imagem_secao(app, ui, &mut c, &mut st);
                 }
+                secao(ui, "6. Blender (Cycles)", false, |ui| blender_secao(app, ui, &c, &mut st));
                 if let Some(m) = &st.mensagem {
                     ui.colored_label(crate::theme::st_warn(), m);
                 }
@@ -903,6 +1087,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             st.escolhendo_foco = false;
             st.trabalho = None;
             st.previa_filme = None;
+            st.externa = false;
         }
     }
     ST.with(|s| *s.borrow_mut() = st);
@@ -913,7 +1098,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
 /// `FENKRA_DEMO_RENDER=<luz|câmera|material|qualidade|imagem|filme>` abre o painel.
 /// `FENKRA_DEMO_RENDER_SAIDA=<png ou pasta>` calcula e grava (com `filme`, grava o filme na pasta),
 /// escreve o tempo em `<saída>.txt` e fecha. Ajustes: `_ESTUDIO` (0 a 4), `_QUALIDADE` (0 a 3),
-/// `_LADO`, `_PRONTO` (material pronto em todos os corpos), `_COR` (RRGGBB), `_TIPO` (0 a 3).
+/// `_LADO`, `_PRONTO` (material pronto em todos os corpos), `_COR` (RRGGBB), `_TIPO` (0 a 4; o 4 é a linha
+/// do tempo, já com volta completa e explosão).
 fn demo(app: &mut App, ctx: &egui::Context) {
     let Ok(modo) = std::env::var("FENKRA_DEMO_RENDER") else { return };
     let pronta = if app.in_asm() { app.asm.as_ref().is_some_and(|s| s.view.is_some() && !s.compondo) } else { app.result.is_some() };
@@ -952,6 +1138,13 @@ fn demo(app: &mut App, ctx: &egui::Context) {
         c.filme.duracao = 3.;
         c.filme.quadros_por_segundo = 16;
         c.filme.tracada = true;
+        if *t == TipoFilme::Linha {
+            let faixa = |tipo, inicio, fim, de, ate| Faixa { inicio, fim, de, ate, ..Faixa::nova(tipo, 3.) };
+            c.filme.faixas = vec![faixa(TipoFaixa::Giro, 0., 3., 0., 360.)];
+            if corpos(app).len() > 1 {
+                c.filme.faixas.extend([faixa(TipoFaixa::Explosao, 0.3, 1.2, 0., 1.), faixa(TipoFaixa::Explosao, 1.8, 2.7, 1., 0.)]);
+            }
+        }
     }
     if let Some(p) = num("FENKRA_DEMO_RENDER_PRONTO").filter(|p| *p < PRONTOS.len()) {
         c.materiais = corpos(app).into_iter().map(|(i, _)| (i, pronto(p))).collect();

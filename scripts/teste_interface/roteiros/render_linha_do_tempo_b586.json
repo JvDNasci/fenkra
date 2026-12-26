@@ -1,0 +1,36 @@
+{
+  "descricao": "B586: abrir com FENKRA_DEMO_RENDER=1 e FENKRA_DEMO_RENDER_TIPO=4 numa peça de dois corpos. Escolhe a faixa de explosão, marca um instante na régua, pede 'Ver o instante' e depois a prévia do filme. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 560,
+      "nome": "faixa_explosao"
+    },
+    {
+      "acao": "clicar",
+      "x": 1640,
+      "y": 520,
+      "nome": "instante_marcado"
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 660,
+      "nome": "ver_o_instante",
+      "esperar": 6
+    },
+    {
+      "acao": "clicar",
+      "x": 1500,
+      "y": 800,
+      "nome": "previa_do_filme",
+      "esperar": 10
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "sem_nada_aceso"
+    }
+  ]
+}
