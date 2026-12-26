@@ -228,14 +228,28 @@ impl Models {
     /// mesmo diâmetro e formas diferentes pegam o primeiro. `None` se a origem não é uma peça ou
     /// nenhum furo tem esse diâmetro.
     pub fn chamada_furo(&mut self, src: &Source, diametro: f64) -> Option<fenkra_core::pmi_feature::Callout> {
+        self.furo_por_diametro(src, diametro).map(|x| x.1)
+    }
+
+    /// Como `chamada_furo`, com o recurso de onde a chamada vem.
+    pub fn furo_por_diametro(&mut self, src: &Source, diametro: f64) -> Option<(Id, fenkra_core::pmi_feature::Callout)> {
         let Model::Part(doc) = &self.load(src).model else { return None };
         doc.features.iter().filter(|f| matches!(f.kind, fenkra_core::FeatureKind::Hole(_))).find_map(|f| {
             let c = fenkra_core::pmi_feature::callout(doc, f.id, true)?;
             // o círculo do furo ou o do rebaixo/escareado (a borda de fora)
             let bate = |d: f64| (d - diametro).abs() < 0.01;
             let fora = c.parts.iter().any(|p| matches!(p.label, "rebaixo" | "escareado") && p.value.is_some_and(bate));
-            (c.hole_diameter.is_some_and(bate) || fora).then_some(c)
+            (c.hole_diameter.is_some_and(bate) || fora).then_some((f.id, c))
         })
+    }
+
+    /// Chamada de um recurso de furo, se ele ainda existe na peça.
+    pub fn chamada_do_recurso(&mut self, src: &Source, recurso: Id) -> Option<String> {
+        let Model::Part(doc) = &self.load(src).model else { return None };
+        if !doc.active_features().any(|(_, f)| f.id == recurso) {
+            return None;
+        }
+        fenkra_core::pmi_feature::callout(doc, recurso, true).map(|c| c.text)
     }
 
     pub fn load(&mut self, src: &Source) -> &Loaded {

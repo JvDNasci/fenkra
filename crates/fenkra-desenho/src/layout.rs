@@ -674,6 +674,7 @@ fn esboco_into(o: &mut Out, d: &Drawing, e: &crate::esboco::EsbocoDesenho, f: &d
             opcoes: Default::default(),
             pmi: None,
             alvos: vec![],
+            furo: None,
         };
         let mut texto = match c.tipo {
             DimKind::Radius => format!("R{}", d.num(c.valor)),
