@@ -220,6 +220,7 @@ mod textos_instrucoes;
 mod comparar_ui;
 mod forma_progresso;
 mod ajuda_cmd;
+mod busca_extra;
 mod roda;
 mod textos_campos;
 mod midia;

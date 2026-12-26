@@ -9671,8 +9671,11 @@ impl eframe::App for App {
         self.janela_sel_tamanho(ctx);
         self.about_window(ctx);
         self.curso_quadro(ctx, area);
-        if let Some(a) = self.busca_cmd.ui(ctx) {
+        if let Some(a) = self.busca_cmd.ui(ctx, &self.settings) {
             self.act(a);
+        }
+        if let Some(i) = self.busca_cmd.mostrar.take() {
+            self.mostrar_comando_na_barra(ctx, i);
         }
         // B322: comandos ligados aos botões do mouse 3D
         for a in std::mem::take(&mut self.mouse3d.acoes) {

@@ -33,4 +33,13 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Até", "Up to"),
     ("Maior lado da caixa que envolve a peça. Exemplo: até 10 mm pega os parafusos pequenos.", "Longest side of the box around the part. Example: up to 10 mm picks the small screws."),
     ("Escolha antes um corpo ou uma face: inverter troca pelo que não está escolhido.", "First choose a body or a face: invert swaps it for what is not selected."),
+    // busca de comandos
+    ("Volta a câmera para onde estava.", "Takes the camera back to where it was."),
+    ("Avança no histórico da câmera.", "Goes forward in the camera history."),
+    ("Arraste um retângulo e ele enche a vista.", "Drag a rectangle and it fills the view."),
+    ("Escolhe os corpos ou peças até um tamanho, ou a partir dele.", "Selects bodies or parts up to a size, or from it."),
+    ("Troca o que está escolhido pelo que não está.", "Swaps what is selected for what is not."),
+    ("Usados há pouco", "Recently used"),
+    ("Mostra o botão na barra, por alguns segundos.", "Shows the button in the toolbar for a few seconds."),
+    ("Conclua o que está aberto para trocar de bancada.", "Finish what is open to change workbench."),
 ];

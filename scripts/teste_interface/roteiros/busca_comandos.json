@@ -1,0 +1,10 @@
+{
+  "descricao": "Ctrl+K. Conferir: vazio lista os usados há pouco (depois de usar algum); digitar extrude mostra Extrusão com E à direita e o grupo; clicar no grupo fecha a busca e o botão pulsa por três segundos e apaga; com outra bancada aberta, a bancada troca. Texto longo não invade a tecla.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "busca_comandos",
+      "esperar": 6
+    }
+  ]
+}
