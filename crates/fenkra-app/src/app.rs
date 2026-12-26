@@ -45,6 +45,7 @@ mod demo_estrutural;
 mod demo_folha2d;
 mod estado_doc;
 mod corte3d_app;
+mod vistas3d;
 mod exportar;
 mod visualizacao;
 mod controle_visual;
@@ -334,6 +335,8 @@ pub struct App {
     pub medir: Option<crate::medir_ui::Medir>,
     /// B611: corte 3D da vista
     pub corte3d: crate::corte3d::Corte3d,
+    /// vista anterior e próxima, e zoom por janela
+    pub(crate) vistas: vistas3d::Vistas,
     /// B617: último comando, para o Enter repetir
     pub repetir: crate::repetir::Repetir,
     pub(crate) hover_pick: Option<crate::picking::Pick>,
@@ -582,6 +585,7 @@ impl App {
             compasso: crate::compasso::Compasso::novo(),
             medir: None,
             corte3d: Default::default(),
+            vistas: Default::default(),
             repetir: Default::default(),
             hover_item: None,
             ultimos_realces: vec![],
@@ -3305,6 +3309,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Preso(a) => self.prender(a),
             Act::Fit => self.fit_pending = true,
             Act::Corte3d => self.corte3d_alternar(),
+            Act::Historico(proxima) => self.vista_do_historico(proxima),
+            Act::ZoomJanela => self.zoom_janela_alternar(),
             Act::SelMode(m) => {
                 self.settings.box_mode = m;
                 let msg = ["Clique; Ctrl + arrastar faz caixa", "Arrastar faz caixa janela (inteiro dentro)", "Arrastar faz caixa cruzada (toca)", "Arrastar faz caixa: direita = janela, esquerda = cruzada"][m.min(3) as usize];
@@ -6617,6 +6623,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 ui.label(RichText::new(tr("Vista")).strong());
                 item(ui, "Seleção por laço", TreeAction::SelLaco, acts);
                 item(ui, "⤢ Ajustar tudo   F", TreeAction::Act(Act::Fit), acts);
+                item(ui, "Zoom por janela   Alt+Z", TreeAction::Act(Act::ZoomJanela), acts);
+                item(ui, "Vista anterior   Alt+Left", TreeAction::Act(Act::Historico(false)), acts);
+                item(ui, "Próxima vista   Alt+Right", TreeAction::Act(Act::Historico(true)), acts);
                 item(ui, "⟂ Normal à seleção   N", TreeAction::Act(Act::Normal), acts);
                 item(ui, if self.corte3d.ligado { "Desligar o corte 3D   Shift+X" } else { "Corte 3D   Shift+X" }, TreeAction::Act(Act::Corte3d), acts);
                 item(ui, if self.settings.ortho { "Perspectiva" } else { "Ortogonal" }, TreeAction::Act(Act::Ortho), acts);
@@ -8342,6 +8351,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
             }
             crate::confirmar_perto::mostrar(self, ui, rect, resp.id);
+            self.vistas_na_vista(ui, rect);
             crate::faixa_instrucao::mostrar(ui, rect);
         });
     }
@@ -9263,6 +9273,7 @@ impl eframe::App for App {
         crate::desempenho::marca("pre_teclas");
         self.roda_passo(ctx, typing);
         crate::desempenho::marca("pre_roda");
+        self.vistas.esc(ctx);
         let (save, undo, redo) = (km.pressed(ctx, K::Save), !typing && km.pressed(ctx, K::Undo), !typing && km.pressed(ctx, K::Redo));
         // B555: com itens marcados numa caixa de seleção, o Del é da caixa e não apaga o comando
         let del = km.pressed(ctx, K::Delete) && !crate::caixa_selecao::ha_marcados(ctx);
@@ -9410,7 +9421,7 @@ impl eframe::App for App {
             }
             // B514: no painel de um comando aberto o Tab anda entre os campos (perfil com Tab = ocultar)
             let tab_do_painel = self.session.is_some() && crate::campos::tab_do_painel(ctx) && ctx.input(|i| i.key_pressed(egui::Key::Tab));
-            for (k, a) in [(K::Fit, Act::Fit), (K::Normal, Act::Normal), (K::Ortho, Act::Ortho), (K::HiddenEnv, Act::HiddenEnv), (K::Origem, Act::Origem), (K::Corte3d, Act::Corte3d)] {
+            for (k, a) in [(K::Fit, Act::Fit), (K::Normal, Act::Normal), (K::Ortho, Act::Ortho), (K::HiddenEnv, Act::HiddenEnv), (K::Origem, Act::Origem), (K::Corte3d, Act::Corte3d), (K::VistaAnterior, Act::Historico(false)), (K::VistaProxima, Act::Historico(true)), (K::ZoomJanela, Act::ZoomJanela)] {
                 if km.pressed(ctx, k) && !(tab_do_painel && k == K::HiddenEnv) {
                     self.act(a);
                 }
