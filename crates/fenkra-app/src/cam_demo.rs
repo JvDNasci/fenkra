@@ -99,6 +99,42 @@ pub fn operacoes(d: &Document) -> Cam {
     c
 }
 
+pub const LOMBADA: &str = "Lombada para usinar";
+
+/// Bloco de 60 × 40 × 10 com o topo em arco de cilindro de raio 50, 10 mm mais alto no meio.
+pub fn lombada() -> Document {
+    let mut d = Document::new(LOMBADA);
+    let mut data = SketchData::default();
+    {
+        let mut al = || d.alloc();
+        // esboço no plano XZ: X para a direita e Z para cima; corda de 60 e flecha de 10 dão raio 50
+        let p: Vec<Id> = [[0., 0.], [60., 0.], [60., 10.], [0., 10.], [30., -30.]].iter().map(|q: &[f64; 2]| data.add_point(&mut al, q[0], q[1])).collect();
+        for (a, b) in [(0, 1), (1, 2), (3, 0)] {
+            data.add_curve(&mut al, Curve::Line { a: p[a], b: p[b] }, false);
+        }
+        data.add_curve(&mut al, Curve::Arc { c: p[4], s: p[2], e: p[3] }, false);
+    }
+    let s = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XZ), data }));
+    d.add_feature(extrusao(s, BoolOp::Add, "40", false));
+    d
+}
+
+/// Superfície 3D na face curva da lombada, com 1 mm de sobra em cima.
+pub fn da_lombada(d: &Document) -> Cam {
+    let r = fenkra_solidos::recompute(d);
+    let mut c = Cam::default();
+    let Some(b) = fenkra_solidos::cam_geo::corpo(&r, None) else { return c };
+    let l = Biblioteca::default();
+    c.maquina = l.maquinas[0].clone();
+    c.pos = l.pos[0].clone();
+    c.preparo.coletor = Some(b.collector);
+    let curva = b.mesh.face_info.iter().position(|f| f.kind == 1).map(|f| AlvoCam::Face { coletor: b.collector, chave: b.face_key(f), ponto: b.mesh.face_info[f].point });
+    let f = l.ferramentas.iter().find(|f| f.tipo == TipoFerramenta::Esferica).cloned().unwrap_or_default();
+    let t = TipoOp::Superficie { crista: 0.05, ao_longo_de_y: false, camadas: true };
+    c.operacoes.push(Operacao { alvos: curva.into_iter().collect(), ..Operacao::nova(1, &format!("{} 1", crate::i18n::tr("Superfície 3D")), t, f) });
+    c
+}
+
 /// Só o corte a laser do contorno e dos furos.
 fn laser(c: &mut Cam) {
     let l = Biblioteca::default();
@@ -109,8 +145,13 @@ fn laser(c: &mut Cam) {
 
 /// Mostra a peça de exemplo numa etapa. Usado nas capturas e nas animações.
 pub fn abrir(app: &mut App, modo: &str) {
-    let mut d = placa();
-    if modo != "vazio" {
+    if crate::torno_ui::demo(app, modo) {
+        return;
+    }
+    let mut d = if modo == "superficie" { lombada() } else { placa() };
+    if modo == "superficie" {
+        d.cam = Some(da_lombada(&d));
+    } else if modo != "vazio" {
         let mut c = operacoes(&d);
         match modo {
             "laser" => laser(&mut c),
@@ -135,7 +176,7 @@ pub fn abrir(app: &mut App, modo: &str) {
     com(|e| {
         *e = Estado::default();
         e.aberto = true;
-        e.op = Some(2);
+        e.op = Some(if modo == "superficie" { 1 } else { 2 });
         e.etapa = match modo {
             "preparo" => Etapa::Preparo,
             "operacoes" | "vazio" => Etapa::Operacoes,
@@ -152,13 +193,16 @@ pub fn abrir(app: &mut App, modo: &str) {
 
 /// Modo de `abrir` para um caso de roteiro de mídia (`cam_bolsao`, `cam_simular`…).
 pub fn caso(nome: &str) -> Option<&'static str> {
-    ["preparo", "facear", "contorno", "bolsao", "furar", "laser", "simular", "gcode"].into_iter().find(|m| nome.strip_prefix("cam_") == Some(m))
+    ["preparo", "facear", "contorno", "bolsao", "furar", "laser", "superficie", "tornear", "simular", "gcode"].into_iter().find(|m| nome.strip_prefix("cam_") == Some(m))
 }
 
 /// Deixa a bancada no ponto `u` (0 a 1) da animação da dica: a peça antes, a ação e o resultado.
 /// Devolve se já dá para fotografar.
 pub fn quadro(app: &mut App, nome: &str, u: f64) -> bool {
     app.scene_dirty = true;
+    if nome == "cam_tornear" {
+        return crate::torno_ui::quadro(u);
+    }
     if nome == "cam_preparo" {
         // o bloco cresce em volta da peça
         let k = (1.4 * u).min(1.);
@@ -218,7 +262,7 @@ mod tests {
         let cam = d.cam.clone().unwrap();
         let b = fenkra_solidos::cam_geo::corpo(&r, cam.preparo.coletor).unwrap();
         let [min, max] = fenkra_solidos::cam_geo::caixa(b).unwrap();
-        let alvos = cam.operacoes.iter().map(|o| (o.id, fenkra_solidos::cam_geo::resolver(&r, &o.alvos))).collect();
+        let alvos = cam.operacoes.iter().map(|o| (o.id, fenkra_solidos::cam_geo::da_operacao(&r, o))).collect();
         let s = Situacao { nome: d.name.clone(), caixa: Caixa { min, max }, impressao: fenkra_solidos::cam_geo::impressao(b), alvos, cam };
         let corpos = fenkra_solidos::corpo_malha::corpos_coloridos(d, 0.01, 0.2).unwrap();
         let tris = corpos.iter().flat_map(|c| &c.partes).flat_map(|(m, _)| m.tris.iter().map(|t| t.map(|i| m.pos[i as usize]))).collect();
@@ -234,6 +278,33 @@ mod tests {
         let r = fenkra_solidos::recompute(&placa());
         let v: f64 = r.bodies.iter().map(|b| b.mass.volume).sum();
         assert!((v - (84000. - 10880. - 4. * std::f64::consts::PI * 16. * 12.)).abs() < 0.5, "{v}");
+    }
+
+    #[test]
+    fn lombada_acabada_com_esfera_confere_com_o_modelo() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let mut d = lombada();
+        let r = fenkra_solidos::recompute(&d);
+        let b = fenkra_solidos::cam_geo::corpo(&r, None).unwrap();
+        // segmento de círculo de raio 50 e corda 60: 50²·asen(0,6) − 30·40 = 408,75; (600 + 408,75)·40 = 40350
+        let quer = (600. + 2500. * 0.6_f64.asin() - 1200.) * 40.;
+        assert!((b.mass.volume - quer).abs() < 0.5, "{} x {quer}", b.mass.volume);
+        let [lo, hi] = fenkra_solidos::cam_geo::caixa(b).unwrap();
+        assert!((hi[2] - 20.).abs() < 0.02 && lo[2].abs() < 1e-6 && (hi[0] - lo[0] - 60.).abs() < 1e-3 && (hi[1] - lo[1] - 40.).abs() < 1e-3, "{lo:?} {hi:?}");
+        d.cam = Some(da_lombada(&d));
+        assert_eq!(d.cam.as_ref().unwrap().operacoes[0].alvos.len(), 1, "a face curva foi achada");
+        let p = calcular(&d);
+        assert_eq!(p.graves().map(|x| x.mensagem(|t| t)).collect::<Vec<_>>(), Vec::<String>::new());
+        assert_eq!(p.comparacao.invasao, 0.);
+        assert!(p.comparacao.sobra_max < 0.1, "{}", p.comparacao.sobra_max);
+        // salvar e abrir guarda a operação
+        let s = serde_json::to_string(&d).unwrap();
+        assert_eq!(serde_json::from_str::<Document>(&s).unwrap(), d);
+        // virada para baixo, a face curva não recebe a ferramenta
+        d.cam.as_mut().unwrap().preparo.eixo = EixoFerramenta::ZMenos;
+        assert!(calcular(&d).graves().any(|x| x.codigo == fenkra_cam::Codigo::Alvo));
     }
 
     #[test]

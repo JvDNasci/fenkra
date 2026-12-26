@@ -1,0 +1,46 @@
+{
+  "descricao": "B587: torneamento. Rode com FENKRA_DEMO_CAM=torno_vazio, janela 1400 x 850, painel encaixado à direita. Posições de partida: confira na primeira captura. Critério: a sequência comum cria três operações, o cálculo termina sem erro, a reprodução tira material e o painel fecha sem deixar barra nem castanha na tela.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 1230,
+      "y": 180,
+      "nome": "painel_operacoes_vazio"
+    },
+    {
+      "acao": "clicar",
+      "x": 1160,
+      "y": 250,
+      "nome": "cria_sequencia_comum"
+    },
+    {
+      "acao": "clicar",
+      "x": 1090,
+      "y": 150,
+      "nome": "etapa_preparacao"
+    },
+    {
+      "acao": "clicar",
+      "x": 1250,
+      "y": 150,
+      "nome": "etapa_simulacao"
+    },
+    {
+      "acao": "clicar",
+      "x": 1130,
+      "y": 230,
+      "nome": "reproduz"
+    },
+    {
+      "acao": "clicar",
+      "x": 1330,
+      "y": 150,
+      "nome": "etapa_gcode"
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "esc_nao_apaga_operacoes"
+    }
+  ]
+}

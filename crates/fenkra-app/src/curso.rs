@@ -329,6 +329,12 @@ pub const AULAS: &[Aula] = &[
         p("Escolha o fundo do rebaixo e use Bolsão.", "cam_bolsao", Comando("cam_bolsao")),
         p("Escolha a parede dos furos e use Furação.", "cam_furar", Comando("cam_furar")),
     ]),
+    a("cam_curvas", "Acabar uma superfície curva", "A ponta redonda deixa riscos: quanto mais juntas as faixas, mais liso.", Cam, Intermediario, Some("Lombada para usinar"), None, &[
+        p("Clique na face curva e use Superfície 3D. Mude a altura de crista e veja a distância entre as faixas.", "cam_superficie", Comando("cam_superficie")),
+    ]),
+    a("cam_torno", "Tornear um eixo", "No torno quem gira é a peça: a ferramenta só segue o contorno.", Cam, Iniciante, Some("Eixo para tornear"), None, &[
+        p("Abra o Torneamento e confira a ponta livre, a barra e a castanha. Na etapa Operações, crie a sequência comum e calcule.", "cam_tornear", Comando("cam_tornear")),
+    ]),
     a("cam_simular", "Simular a usinagem", "Ver o corte na tela antes de cortar de verdade.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_simular"), &[
         p("Abra a Simulação e aperte reproduzir; no fim, veja em cores o que sobrou e o que foi cortado demais.", "cam_simular", Comando("cam_simular")),
     ]),
@@ -362,7 +368,7 @@ pub const TRILHAS: &[Trilha] = &[
     Trilha { id: "chapa", titulo: "Chapa metálica", resumo: "Da chapa base à planificação e ao desenho de fabricação.", nivel: Intermediario, aulas: &["ch_base", "ch_abas", "ch_recortes", "ch_planificar", "ch_desenho"] },
     Trilha { id: "estrutural", titulo: "Estruturas soldadas", resumo: "Esqueleto, perfis, cantos, placas e lista de corte.", nivel: Intermediario, aulas: &["est_membros", "est_cantos", "est_placas", "est_corte"] },
     Trilha { id: "simulacao", titulo: "Simulação", resumo: "A peça aguenta? Prender, carregar, calcular e conferir o resultado.", nivel: Intermediario, aulas: &["sim_preparar", "sim_carregar", "sim_calcular_aula", "sim_conferir", "esc_primeiro"] },
-    Trilha { id: "usinagem", titulo: "Usinagem", resumo: "Bloco, operações, simulação e G-code.", nivel: Iniciante, aulas: &["cam_preparo", "cam_operacoes", "cam_simular", "cam_gcode"] },
+    Trilha { id: "usinagem", titulo: "Usinagem", resumo: "Bloco, operações, simulação e G-code.", nivel: Iniciante, aulas: &["cam_preparo", "cam_operacoes", "cam_curvas", "cam_torno", "cam_simular", "cam_gcode"] },
     Trilha { id: "compositos", titulo: "Compósitos", resumo: "Molde, camadas, conferência e livro de camadas.", nivel: Iniciante, aulas: &["lam_molde_aula", "lam_camadas_aula", "lam_conferir_aula", "lam_saida_aula"] },
     Trilha { id: "desenho", titulo: "Desenho técnico", resumo: "Folha, vistas, cotas e tabelas.", nivel: Intermediario, aulas: &["des_folha", "des_vistas", "des_cotas", "des_tabelas"] },
     Trilha { id: "peca_ao_desenho", titulo: "Da peça ao desenho", resumo: "Modele uma peça simples e entregue a folha pronta.", nivel: Intermediario, aulas: &["sol_esboco", "sol_volume", "des_folha", "des_vistas", "des_cotas"] },

@@ -72,7 +72,7 @@ impl Programa {
 }
 
 /// FNV-1a de 64 bits: igual em qualquer máquina e versão, porque vai gravada na peça.
-fn resumo(t: &str) -> String {
+pub(crate) fn resumo(t: &str) -> String {
     let h = t.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3));
     format!("{h:016x}")
 }
@@ -92,6 +92,7 @@ pub fn assinaturas(s: &Situacao) -> Vec<(u32, String)> {
                 AlvoGeo::Face { normal, aneis } => antes.push_str(&format!("F{:?}{:?}", v(normal), aneis.iter().map(|l| l.iter().map(v).collect()).collect::<Vec<Vec<_>>>())),
                 AlvoGeo::Cilindro { a, b, raio, interno } => antes.push_str(&format!("C{:?}{:?}{}{interno}", v(a), v(b), (raio * 1000.).round() as i64)),
                 AlvoGeo::Aresta(l) => antes.push_str(&format!("A{:?}", l.iter().map(v).collect::<Vec<_>>())),
+                AlvoGeo::Malha(t) => antes.push_str(&format!("M{:?}", t.iter().map(|t| t.each_ref().map(v)).collect::<Vec<_>>())),
             }),
             Some(Err(e)) => antes.push_str(e),
             None => {}
@@ -135,7 +136,7 @@ pub fn calcular(s: &Situacao, malha: &MalhaPeca, cancelado: &dyn Fn() -> bool) -
         problemas.push(Problema::grave(Codigo::Dados, None, "A peça não tem malha para conferir o caminho.", &[]));
     }
     let tol = c.preparo.tolerancia.clamp(0.001, 0.5);
-    let amb = Ambiente { montado: &montado, protecao: &protecao, aproximacao: c.preparo.aproximacao, tolerancia: tol };
+    let amb = Ambiente { montado: &montado, protecao: &protecao, tris: &tris, aproximacao: c.preparo.aproximacao, tolerancia: tol };
     let ops: Vec<&Operacao> = c.operacoes.iter().filter(|o| o.ativa).collect();
     if ops.is_empty() {
         problemas.push(Problema::grave(Codigo::Alvo, None, "Não há operação ativa.", &[]));
@@ -168,7 +169,7 @@ pub fn calcular(s: &Situacao, malha: &MalhaPeca, cancelado: &dyn Fn() -> bool) -
     let menor = ops.iter().map(|o| o.ferramenta.diametro).fold(f64::MAX, f64::min).clamp(0.5, 1000.);
     let mapa = Mapa::do_bloco(&montado.bloco, Mapa::celula(&montado.bloco, menor, 900));
     let v0 = mapa.volume();
-    let cx = Contexto { montado: &montado, maquina: &c.maquina, protecao: &protecao, ops: &ops, op_da_linha: &gcode.op_da_linha, tolerancia: tol + malha.desvio };
+    let cx = Contexto { montado: &montado, maquina: &c.maquina, protecao: &protecao, tris: &tris, ops: &ops, op_da_linha: &gcode.op_da_linha, tolerancia: tol + malha.desvio };
     let (achados, mut resto) = verifica::verificar(&leitura, &cx, mapa, cancelado)?;
     problemas.extend(achados);
     problemas.sort_by_key(|p| !p.grave);

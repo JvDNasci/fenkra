@@ -29,6 +29,10 @@ pub enum AcaoCam {
     Bolsao,
     Furar,
     Corte2d,
+    /// passes paralelos com ponta esférica (B588)
+    Superficie,
+    /// torneamento externo, num painel próprio (B587)
+    Tornear,
     Simular,
     Gcode,
 }
@@ -42,7 +46,7 @@ pub enum Etapa {
     Gcode,
 }
 
-const ETAPAS: [(Etapa, &str, &str); 4] = [
+pub(crate) const ETAPAS: [(Etapa, &str, &str); 4] = [
     (Etapa::Preparo, "1 Preparação", "Bloco, zero e máquina."),
     (Etapa::Operacoes, "2 Operações", "O que cada ferramenta corta."),
     (Etapa::Simular, "3 Simulação", "Veja o corte antes de cortar."),
@@ -50,11 +54,11 @@ const ETAPAS: [(Etapa, &str, &str); 4] = [
 ];
 
 /// Desvio e ângulo da malha usada para conferir o caminho.
-const DESVIO: f64 = 0.01;
-const ANGULO: f64 = 0.2;
+pub(crate) const DESVIO: f64 = 0.01;
+pub(crate) const ANGULO: f64 = 0.2;
 const LARGURA: f32 = 350.;
 /// Velocidades da reprodução.
-const VELOCIDADES: [f64; 6] = [1., 4., 16., 64., 256., 1024.];
+pub(crate) const VELOCIDADES: [f64; 6] = [1., 4., 16., 64., 256., 1024.];
 
 struct Trabalho {
     rx: mpsc::Receiver<Result<Option<Programa>, String>>,
@@ -150,12 +154,12 @@ fn arquivo_da_biblioteca() -> Option<std::path::PathBuf> {
     std::env::var_os("APPDATA").or_else(|| std::env::var_os("HOME")).map(|a| std::path::Path::new(&a).join("Fenkra").join("cam").join("biblioteca.json"))
 }
 
-fn cam_de(d: &Document) -> Cam {
+pub(crate) fn cam_de(d: &Document) -> Cam {
     d.cam.clone().unwrap_or_default()
 }
 
 /// Grava os dados na peça com desfazer.
-fn gravar(app: &mut App, c: Cam) {
+pub(crate) fn gravar(app: &mut App, c: Cam) {
     let antes = app.open.doc.clone();
     app.open.doc.cam = Some(c);
     app.push_undo_sem_recalculo(antes);
@@ -168,7 +172,7 @@ fn situacao(app: &App) -> Option<Situacao> {
     let cam = cam_de(&app.open.doc);
     let b = cam_geo::corpo(r, cam.preparo.coletor)?;
     let [min, max] = cam_geo::caixa(b)?;
-    let alvos = cam.operacoes.iter().map(|o| (o.id, cam_geo::resolver(r, &o.alvos).map_err(|e| crate::app::loc(e)))).collect();
+    let alvos = cam.operacoes.iter().map(|o| (o.id, cam_geo::da_operacao(r, o).map_err(|e| crate::app::loc(e)))).collect();
     Some(Situacao { nome: app.open.doc.name.clone(), caixa: Caixa { min, max }, impressao: cam_geo::impressao(b), alvos, cam })
 }
 
@@ -180,8 +184,13 @@ fn escolhidos(app: &App, tipo: &TipoOp) -> Vec<AlvoCam> {
     app.picks.iter().filter_map(|p| match *p {
         Pick::Face { body, face, point, .. } => {
             let b = r.bodies.get(body).filter(|b| dono.is_none_or(|d| d == b.collector))?;
-            let quer = if matches!(tipo, TipoOp::Furacao { .. }) { 1 } else { 0 };
-            (b.mesh.face_info.get(face)?.kind == quer).then(|| AlvoCam::Face { coletor: b.collector, chave: b.face_key(face), ponto: f3(point) })
+            let kind = b.mesh.face_info.get(face)?.kind;
+            let serve = match tipo {
+                TipoOp::Superficie { .. } => true,
+                TipoOp::Furacao { .. } => kind == 1,
+                _ => kind == 0,
+            };
+            serve.then(|| AlvoCam::Face { coletor: b.collector, chave: b.face_key(face), ponto: f3(point) })
         }
         Pick::Edge { body, edge, mid } if matches!(tipo, TipoOp::Contorno { .. } | TipoOp::Bolsao) => {
             let b = r.bodies.get(body).filter(|b| dono.is_none_or(|d| d == b.collector))?;
@@ -199,7 +208,7 @@ fn fixar_corpo(c: &mut Cam, alvos: &[AlvoCam]) {
 }
 
 fn precisa_de_alvo(o: &Operacao) -> bool {
-    !matches!(o.tipo, TipoOp::Faceamento { .. })
+    !matches!(o.tipo, TipoOp::Faceamento { .. } | TipoOp::Superficie { .. })
 }
 
 /// Ferramenta da biblioteca que combina com a operação, com a rotação dentro da máquina.
@@ -207,6 +216,7 @@ fn ferramenta_para(lib: &Biblioteca, acao: AcaoCam, furo: Option<f64>, maq: &Maq
     let quer = match acao {
         AcaoCam::Furar => TipoFerramenta::Broca,
         AcaoCam::Corte2d => TipoFerramenta::Feixe,
+        AcaoCam::Superficie => TipoFerramenta::Esferica,
         _ => TipoFerramenta::Topo,
     };
     let do_tipo = || lib.ferramentas.iter().filter(move |f| f.tipo == quer);
@@ -224,6 +234,15 @@ fn ferramenta_para(lib: &Biblioteca, acao: AcaoCam, furo: Option<f64>, maq: &Maq
 pub fn acionar(app: &mut App, a: AcaoCam) {
     app.started = true;
     app.scene_dirty = true;
+    // o torno tem painel próprio, com as mesmas etapas: preparação, simulação e G-code seguem o que está aberto
+    if a == AcaoCam::Tornear || (crate::torno_ui::aberto() && matches!(a, AcaoCam::Preparo | AcaoCam::Simular | AcaoCam::Gcode)) {
+        com(|e| {
+            e.aberto = false;
+            e.rep.tocando = false;
+        });
+        return crate::torno_ui::acionar(app, a);
+    }
+    crate::torno_ui::fechar();
     let etapa = match a {
         AcaoCam::Preparo => Etapa::Preparo,
         AcaoCam::Simular => Etapa::Simular,
@@ -254,6 +273,7 @@ pub fn nova_operacao(app: &mut App, a: AcaoCam) {
         AcaoCam::Facear => TipoOp::Faceamento { ao_longo_de_y: false },
         AcaoCam::Bolsao => TipoOp::Bolsao,
         AcaoCam::Furar => TipoOp::Furacao { bicada: None, ponta_alem: false },
+        AcaoCam::Superficie => TipoOp::Superficie { crista: 0.02, ao_longo_de_y: false, camadas: true },
         _ => TipoOp::Contorno { lado: Lado::Automatico, aneis: if a == AcaoCam::Contorno { Aneis::Externo } else { Aneis::Todos } },
     };
     // laser e fresa não dividem a máquina: sem operação ainda, a máquina acompanha o primeiro comando
@@ -364,14 +384,14 @@ fn atualizar(app: &mut App) {
     }
 }
 
-fn numero(ui: &mut egui::Ui, nome: &str, v: &mut f64, passo: f64, faixa: std::ops::RangeInclusive<f64>, sufixo: &str, dica: &'static str) -> bool {
+pub(crate) fn numero(ui: &mut egui::Ui, nome: &str, v: &mut f64, passo: f64, faixa: std::ops::RangeInclusive<f64>, sufixo: &str, dica: &'static str) -> bool {
     ui.horizontal(|ui| {
         ui.add_sized([128., 18.], egui::Label::new(tr(nome)).truncate()).on_hover_text(tr(dica));
         ui.add(dv(v).speed(passo).range(faixa).suffix(sufixo).dica(tr(dica))).changed()
     }).inner
 }
 
-fn escolha<T: PartialEq + Copy>(ui: &mut egui::Ui, nome: &str, v: &mut T, opcoes: &[(T, &'static str)], dica: &'static str) -> bool {
+pub(crate) fn escolha<T: PartialEq + Copy>(ui: &mut egui::Ui, nome: &str, v: &mut T, opcoes: &[(T, &'static str)], dica: &'static str) -> bool {
     let antes = *v;
     ui.horizontal(|ui| {
         ui.add_sized([128., 18.], egui::Label::new(tr(nome)).truncate()).on_hover_text(tr(dica));
@@ -385,11 +405,11 @@ fn escolha<T: PartialEq + Copy>(ui: &mut egui::Ui, nome: &str, v: &mut T, opcoes
     *v != antes
 }
 
-fn marca(ui: &mut egui::Ui, nome: &str, v: &mut bool, dica: &'static str) -> bool {
+pub(crate) fn marca(ui: &mut egui::Ui, nome: &str, v: &mut bool, dica: &'static str) -> bool {
     ui.checkbox(v, tr(nome)).on_hover_text(tr(dica)).changed()
 }
 
-fn fraco(ui: &mut egui::Ui, t: &str) {
+pub(crate) fn fraco(ui: &mut egui::Ui, t: &str) {
     ui.label(RichText::new(tr(t)).small().weak());
 }
 
@@ -398,7 +418,7 @@ pub fn tempo(s: f64) -> String {
     if s >= 3600 { format!("{} h {:02} min", s / 3600, s % 3600 / 60) } else if s >= 60 { format!("{} min {:02} s", s / 60, s % 60) } else { format!("{s} s") }
 }
 
-fn mm(v: f64) -> String {
+pub(crate) fn mm(v: f64) -> String {
     crate::app::fmt((v * 1000.).round() / 1000.)
 }
 
@@ -518,6 +538,10 @@ fn alvo_escrito(g: &AlvoGeo, z0: &fenkra_cam::Montado) -> String {
         AlvoGeo::Cilindro { raio, interno: true, .. } => format!("{} Ø{}", tr("Furo"), mm(2. * raio)),
         AlvoGeo::Cilindro { raio, .. } => format!("{} Ø{}", tr("Cilindro externo"), mm(2. * raio)),
         AlvoGeo::Aresta(_) => tr("Aresta").to_string(),
+        AlvoGeo::Malha(t) => {
+            let z = |f: fn(f64, f64) -> f64, i: f64| mm(t.iter().flatten().map(|p| z0.quadro.para_maquina(*p)[2]).fold(i, f));
+            format!("{} Z {} {} {}", tr("Face em"), z(f64::min, f64::MAX), tr("até"), z(f64::max, f64::MIN))
+        }
     }
 }
 
@@ -530,6 +554,7 @@ fn botao_nova(ui: &mut egui::Ui) -> Option<AcaoCam> {
             (AcaoCam::Bolsao, "Bolsão", "Esvazia um rebaixo. Escolha a face do fundo."),
             (AcaoCam::Furar, "Furação", "Fura com broca. Escolha a parede do furo."),
             (AcaoCam::Contorno, "Contorno", "Corta em volta da peça. Escolha a face com o contorno."),
+            (AcaoCam::Superficie, "Superfície 3D", "Acaba superfície curva com ponta esférica. Sem seleção, faz a peça inteira."),
             (AcaoCam::Corte2d, "Corte 2D", "Laser ou plasma em chapa. Escolha a face da chapa."),
         ] {
             if ui.button(tr(nome)).on_hover_text(tr(dica)).clicked() {
@@ -611,15 +636,18 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
         m |= ui.add(egui::TextEdit::singleline(&mut o.nome).desired_width(170.)).on_hover_text(tr("Nome da operação, que também vai no arquivo.")).changed();
     });
     let feixe = o.ferramenta.tipo == TipoFerramenta::Feixe;
-    if precisa_de_alvo(o) {
+    let superficie = matches!(o.tipo, TipoOp::Superficie { .. });
+    if precisa_de_alvo(o) || superficie {
         ui.label(RichText::new(tr("O que cortar")).strong());
         let guia = match o.tipo {
             TipoOp::Furacao { .. } => "Clique na parede do furo, no 3D.",
             TipoOp::Bolsao => "Clique na face do fundo do rebaixo, no 3D.",
+            TipoOp::Superficie { .. } => "Sem face escolhida, acaba a peça inteira. Para acabar só uma parte, clique nas faces no 3D.",
             _ => "Clique na face que tem o contorno, no 3D. Arestas em volta fechada também servem.",
         };
         if o.alvos.is_empty() {
-            ui.label(RichText::new(tr(guia)).color(crate::theme::st_warn()));
+            // na superfície é informação, não falta nada
+            ui.label(if superficie { RichText::new(tr(guia)).small().weak() } else { RichText::new(tr(guia)).color(crate::theme::st_warn()) });
         }
         let geo = e.situacao.as_ref().map(|s| (fenkra_cam::preparo::montar(&s.cam.preparo, s.caixa), s.alvos.get(&o.id).cloned()));
         match geo {
@@ -662,7 +690,8 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
         egui::ComboBox::from_id_salt("cam_ferramenta").width(crate::ui_ext::largura_lista(ui, 230.)).truncate().selected_text(format!("T{} {}", o.ferramenta.numero, o.ferramenta.nome)).show_ui(ui, |ui| {
             let furo = matches!(o.tipo, TipoOp::Furacao { .. });
             for f in lib.ferramentas.iter().filter(|f| match f.tipo {
-                TipoFerramenta::Topo => true,
+                TipoFerramenta::Topo => !superficie,
+                TipoFerramenta::Esferica => superficie,
                 TipoFerramenta::Broca => furo,
                 TipoFerramenta::Feixe => matches!(o.tipo, TipoOp::Contorno { .. }),
             }) {
@@ -735,7 +764,7 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
         if !matches!(o.tipo, TipoOp::Furacao { .. }) {
             m |= numero(ui, "Passe em Z", &mut o.corte.passe_z, 0.05, 0.01..=100., " mm", "Quanto desce a cada volta. Exemplo: 1 mm. Menor é mais leve e mais demorado.");
         }
-        if matches!(o.tipo, TipoOp::Bolsao | TipoOp::Faceamento { .. }) {
+        if matches!(o.tipo, TipoOp::Bolsao | TipoOp::Faceamento { .. } | TipoOp::Superficie { camadas: true, .. }) {
             let mut pc = o.corte.passo_lateral * 100.;
             if numero(ui, "Passo lateral", &mut pc, 1., 5.0..=50., " %", "Quanto a ferramenta anda para o lado a cada passada, em parte do diâmetro. Exemplo: 40 %.") {
                 o.corte.passo_lateral = pc / 100.;
@@ -761,6 +790,15 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
             m |= marca(ui, "Diâmetro cheio até o fundo", ponta_alem, "No furo cego, a ponta da broca passa do fundo para a parede sair inteira. Confira se há material embaixo.");
         }
         TipoOp::Bolsao => {}
+        TipoOp::Superficie { crista, ao_longo_de_y, camadas } => {
+            m |= numero(ui, "Altura de crista", crista, 0.005, 0.001..=5., " mm", "Altura dos riscos que ficam entre um passe e outro. Menor é mais liso e mais demorado. Exemplo: 0,02 mm para acabar e 0,2 mm para conferir a forma.");
+            let r = 0.5 * o.ferramenta.diametro;
+            if *crista < r {
+                ui.label(RichText::new(format!("{} {} mm", tr("Distância entre os passes no plano:"), mm(fenkra_cam::superficie::passo_da_crista(r, *crista)))).small().weak()).on_hover_text(tr("Na ladeira de lado os passes se aproximam sozinhos para manter a crista."));
+            }
+            m |= escolha(ui, "Direção das faixas", ao_longo_de_y, &[(false, "Ao longo de X"), (true, "Ao longo de Y")], "Direção em que a esfera vai e volta. Prefira a que sobe e desce a curva de frente.");
+            m |= marca(ui, "Tirar em camadas antes", camadas, "Tira o material de cima em camadas que seguem a superfície, cada uma com o passe em Z. Desligue se outra operação já desbastou.");
+        }
     }
     egui::CollapsingHeader::new(tr("Mais opções")).id_salt("cam_op_mais").show(ui, |ui| {
         let mut manual = matches!(o.fundo, Fundo::Profundidade(_));
@@ -783,6 +821,9 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
             if matches!(o.tipo, TipoOp::Contorno { .. } | TipoOp::Furacao { .. }) {
                 m |= numero(ui, "Passar da base", &mut o.sobrepasse, 0.1, 0.0..=20., " mm", "Quanto passa da base da peça para não deixar rebarba. Ponha uma placa de sacrifício embaixo. Exemplo: 0,5 mm.");
             }
+        }
+        if superficie {
+            m |= numero(ui, "Deixar na superfície", &mut o.sobremetal, 0.01, 0.0..=20., " mm", "Material que fica em toda a superfície para lixar ou polir depois. Exemplo: 0,1 mm; 0 já sai na medida.");
         }
         if matches!(o.tipo, TipoOp::Contorno { .. } | TipoOp::Bolsao) {
             m |= numero(ui, "Deixar na parede", &mut o.sobremetal, 0.01, 0.0..=20., " mm", "Material que fica na parede para um acabamento depois. Exemplo: 0,2 mm; 0 já sai na medida.");
@@ -1105,7 +1146,7 @@ fn gcode(ui: &mut egui::Ui, c: &mut Cam, e: &mut Estado, lib: &Biblioteca, m: &m
 }
 
 /// Aviso de segurança, sempre à vista nas etapas de simulação e G-code.
-fn aviso(ui: &mut egui::Ui) {
+pub(crate) fn aviso(ui: &mut egui::Ui) {
     let cor = crate::theme::st_warn();
     egui::Frame::new().stroke(egui::Stroke::new(1., cor)).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
         ui.set_width(ui.available_width());
@@ -1117,6 +1158,7 @@ fn aviso(ui: &mut egui::Ui) {
 /// Painel da bancada.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     use crate::paineis::{self, Encaixe, Parte};
+    crate::torno_ui::painel(app, ctx, area);
     receber(app, ctx);
     if !com(|e| e.aberto) || app.sem_peca_em_edicao() {
         return;

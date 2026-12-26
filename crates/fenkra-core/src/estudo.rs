@@ -81,6 +81,9 @@ pub struct Estudo {
     pub tamanho: TamanhoElemento,
     #[serde(default)]
     pub condicoes: Vec<Condicao>,
+    /// fator de segurança pedido, mínimo e máximo (B193); `None` = o sugerido pela tela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alvo: Option<[f64; 2]>,
 }
 
 /// Por onde o fluido passa (B603).
@@ -139,6 +142,11 @@ mod tests {
         });
         let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         assert_eq!(volta.estudos, d.estudos);
+        // B193: sem alvo grava igual a antes; com alvo, ele volta
+        assert!(serde_json::to_value(&d.estudos[0]).unwrap().get("alvo").is_none());
+        d.estudos[0].alvo = Some([2., 4.]);
+        let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
+        assert_eq!(volta.estudos[0].alvo, Some([2., 4.]));
     }
 
     /// B603: idem para o escoamento.

@@ -10,6 +10,8 @@ use crate::app::{fmt, App};
 use crate::i18n::tr;
 use crate::render::{Camera, MeshVertex, Scene};
 use crate::simulacao::{self as sim, Falta, Montado};
+use crate::simulacao_relatorio::{self as relatorio, nivel, Nivel, Relatorio, ALVO};
+use crate::simulacao_sondas::{Grandeza, Sondas};
 use crate::sup_analise::{paradas, rampa};
 use crate::ui_ext::dv;
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke, Vec2};
@@ -58,6 +60,41 @@ impl Mapa {
             Mapa::Fator => "Escoamento dividido pela tensão do ponto. Abaixo de 1 o material escoa ali; 2 quer dizer que aguenta o dobro da carga.",
         }
     }
+}
+
+impl Mapa {
+    fn unidade(self) -> &'static str {
+        match self {
+            Mapa::Tensao => " MPa",
+            Mapa::Deslocamento => " mm",
+            Mapa::Fator => "",
+        }
+    }
+    /// O valor do mapa a partir da tensão e do deslocamento do ponto.
+    fn valor(self, vm: f64, desloc: f64, escoamento: f64) -> f64 {
+        match self {
+            Mapa::Tensao => vm,
+            Mapa::Deslocamento => desloc,
+            Mapa::Fator => escoamento / vm.max(1e-9),
+        }
+    }
+    fn texto(self, v: f64) -> String {
+        if self == Mapa::Fator { texto_fator(v) } else { format!("{}{}", n3(v), self.unidade()) }
+    }
+    /// Valor do vértice `i` do resultado.
+    fn no_vertice(self, r: &Resultado, i: usize, escoamento: f64) -> f64 {
+        self.valor(f64::from(r.vm[i]), r.desloc[i].iter().map(|v| f64::from(*v).powi(2)).sum::<f64>().sqrt(), escoamento)
+    }
+}
+
+/// Acima de 100 o número do fator não quer dizer mais nada.
+pub(crate) fn texto_fator(v: f64) -> String {
+    if v >= 100. { "≥ 100".into() } else { n3(v) }
+}
+
+/// Onde o valor cai na legenda, de 0 a 1.
+fn posicao([a, b]: [f64; 2], v: f64) -> f32 {
+    if (b - a).abs() < 1e-12 { 0. } else { ((v - a) / (b - a)).clamp(0., 1.) as f32 }
 }
 
 /// O estudo resolvido na peça de agora, refeito só quando um dos dois muda.
@@ -128,6 +165,12 @@ struct Estado {
     animar: bool,
     contorno: bool,
     calcular_logo: bool,
+    /// contas que o refino automático ainda pode fazer
+    auto: u8,
+    confere: crate::simulacao_confere::Conferencia,
+    sondas: Sondas,
+    /// faixa da legenda escolhida à mão, para tensão e deslocamento; `None` = de zero ao maior valor
+    faixas: [Option<[f64; 2]>; 2],
     demo: u8,
     midia: Option<Midia>,
 }
@@ -159,6 +202,10 @@ impl Default for Estado {
             animar: false,
             contorno: true,
             calcular_logo: false,
+            auto: 0,
+            confere: Default::default(),
+            sondas: Default::default(),
+            faixas: [None; 2],
             demo: 0,
             midia: None,
         }
@@ -171,6 +218,38 @@ impl Estado {
     }
     fn mostrando(&self) -> bool {
         self.aberto && self.ver && self.em_dia()
+    }
+    /// Fator de segurança pedido: mínimo e máximo.
+    fn alvo(&self) -> [f64; 2] {
+        self.vista.as_ref().and_then(|v| v.estudo.alvo).unwrap_or(ALVO)
+    }
+    /// Valores no começo e no fim da legenda. No fator, o começo é o folgado e o fim é o insuficiente.
+    fn faixa(&self, m: Mapa, r: &Resultado) -> [f64; 2] {
+        match m {
+            Mapa::Tensao => self.faixas[0].unwrap_or([0., r.vm_max]),
+            Mapa::Deslocamento => self.faixas[1].unwrap_or([0., r.desloc_max]),
+            Mapa::Fator => {
+                let [min, max] = self.alvo();
+                [max, min]
+            }
+        }
+    }
+    /// As cinco marcas da legenda. A ponta que corta valores leva ≤ ou ≥.
+    fn marcas(&self, m: Mapa, r: &Resultado) -> [String; 5] {
+        let [a, b] = self.faixa(m, r);
+        let topo = if m == Mapa::Deslocamento { r.desloc_max } else { r.vm_max };
+        [0, 1, 2, 3, 4].map(|i| {
+            let v = a + (b - a) * i as f64 / 4.;
+            let sinal = match (m, i) {
+                (Mapa::Fator, 0) => "≥ ",
+                (Mapa::Fator, 4) => "≤ ",
+                (Mapa::Fator, _) => "",
+                (_, 0) if a > 0. => "≤ ",
+                (_, 4) if b < topo * (1. - 1e-9) => "≥ ",
+                _ => "",
+            };
+            format!("{sinal}{}{}", n3(v), if i == 4 { m.unidade() } else { "" })
+        })
     }
 }
 
@@ -320,7 +399,8 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
             r.ctl.cancelar();
         }
         let (aberto, demo, calcular_logo, midia) = (st.aberto, st.demo, st.calcular_logo, st.midia);
-        *st = Estado { aberto, demo, dono, calcular_logo, midia, ..Default::default() };
+        let confere = std::mem::take(&mut st.confere);
+        *st = Estado { aberto, demo, dono, calcular_logo, midia, confere, ..Default::default() };
         app.scene_dirty = true;
     }
     let gen = app.geracao();
@@ -379,6 +459,7 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
                 st.passadas.retain(|q| (q.h - p.h).abs() > 1e-9 * p.h);
                 st.passadas.push(p);
                 st.passadas.sort_by(|a, b| b.h.total_cmp(&a.h));
+                st.sondas.refazer(&res);
                 st.rodada = Some(Rodada { res, hash: r.hash, h: r.h, escoamento: r.escoamento });
                 st.ver = true;
                 st.sel = None;
@@ -635,13 +716,16 @@ fn painel_elemento(ui: &mut egui::Ui, e: &mut Estudo, med: Option<&Medidas>) {
     };
     fraco(ui, format!("{} {} mm · {} {} mm: {} {}", tr("Elemento de até"), fmt(h), tr("parede mais fina"), n3(m.espessura), fmt((m.espessura / h * 10.).round() / 10.), tr("elemento(s) na espessura")));
     for a in avisos(m, h) {
-        let t = match a {
-            Aviso::Grosseira { espessura, .. } => format!("{} {} mm.", tr("Malha grosseira para a espessura: a tensão pode estar longe da real. Para dois elementos na parede, use"), n3(espessura / 2.)),
-            Aviso::VaoEstreito { vao, .. } => format!("{} {} mm.", tr("Há um vão mais estreito que o elemento, e a conta pode colar os dois lados. Use menos de"), n3(vao)),
-            Aviso::RaioPequeno { raio, .. } => format!("{} {} mm. {} {} mm.", tr("O elemento é maior que o menor raio de furo ou canto por dentro, de"), n3(raio), tr("O pico de tensão ali sai menor que o real. Use até"), n3(a.sugerido().unwrap_or(raio))),
-            Aviso::CantoVivo => tr("Há canto vivo por dentro da peça. A tensão ali cresce sem parar com elementos menores e nunca chega a um valor certo: arredonde o canto.").to_string(),
-        };
-        ui.label(RichText::new(format!("⚠ {t}")).small().color(crate::theme::st_warn()));
+        ui.label(RichText::new(format!("⚠ {}", texto_do_aviso(&a))).small().color(crate::theme::st_warn()));
+    }
+}
+
+fn texto_do_aviso(a: &Aviso) -> String {
+    match *a {
+        Aviso::Grosseira { espessura, .. } => format!("{} {} mm.", tr("Malha grosseira para a espessura: a tensão pode estar longe da real. Para dois elementos na parede, use"), n3(espessura / 2.)),
+        Aviso::VaoEstreito { vao, .. } => format!("{} {} mm.", tr("Há um vão mais estreito que o elemento, e a conta pode colar os dois lados. Use menos de"), n3(vao)),
+        Aviso::RaioPequeno { raio, .. } => format!("{} {} mm. {} {} mm.", tr("O elemento é maior que o menor raio de furo ou canto por dentro, de"), n3(raio), tr("O pico de tensão ali sai menor que o real. Use até"), n3(a.sugerido().unwrap_or(raio))),
+        Aviso::CantoVivo => tr("Há canto vivo por dentro da peça. A tensão ali cresce sem parar com elementos menores e nunca chega a um valor certo: arredonde o canto.").to_string(),
     }
 }
 
@@ -660,10 +744,12 @@ pub(crate) fn legenda(ui: &mut egui::Ui, p: &[[f32; 3]; 4], marcas: [String; 5])
     }
 }
 
-/// Fim da escala do fator de segurança: daí para cima, a mesma cor.
-const FATOR_FOLGADO: f64 = 4.;
+/// O pico pode ser maior que o mostrado: furo ou canto que a malha não enxerga.
+fn incerto(st: &Estado, h: f64) -> bool {
+    st.em_dia() && st.medidas.as_ref().is_some_and(|m| avisos(&m.1, h).iter().any(Aviso::pico_incerto))
+}
 
-fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64>) {
+fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, e: &mut Estudo, refinar: &mut Option<f64>, gravar: &mut bool) {
     passo(ui, 6, "Resultado", st.rodada.as_ref().map(|_| st.em_dia()));
     let em_dia = st.em_dia();
     let Some(r) = &st.rodada else {
@@ -676,24 +762,35 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
     }
     let fs = res.fator(r.escoamento);
     // furo ou canto que a malha não enxerga: o fator não pode aparecer como certo
-    let incerto = em_dia && st.medidas.as_ref().is_some_and(|m| avisos(&m.1, r.h).iter().any(Aviso::pico_incerto));
-    let (cor, frase) = if incerto && fs >= 1. {
+    let incerto = incerto(st, r.h);
+    let mut alvo = e.alvo.unwrap_or(ALVO);
+    let n = nivel(fs, alvo);
+    let (cor, frase) = if incerto && n != Nivel::Escoa {
         (crate::theme::st_warn(), "Não dá para confiar neste fator.")
-    } else if fs < 1. {
-        (crate::theme::st_err(), "O material escoa no ponto mais carregado: a peça entorta de vez ali.")
-    } else if fs < 1.5 {
-        (crate::theme::st_warn(), "Aguenta, com pouca folga.")
     } else {
-        (crate::theme::st_ok(), "Fica abaixo do escoamento.")
+        let cor = match n {
+            Nivel::Escoa => crate::theme::st_err(),
+            Nivel::Insuficiente => crate::theme::st_warn(),
+            Nivel::Atende | Nivel::Folgada => crate::theme::st_ok(),
+        };
+        (cor, n.frase())
     };
     let forte = |t: String| RichText::new(t).strong().color(if em_dia { cor } else { ui.visuals().weak_text_color() });
-    ui.label(forte(format!("{} {}", tr("Fator de segurança"), n3(fs)))).on_hover_text(tr(Mapa::Fator.dica()));
+    ui.label(forte(format!("{} {}", tr("Fator de segurança"), texto_fator(fs)))).on_hover_text(tr(Mapa::Fator.dica()));
     if em_dia {
         fraco(ui, format!("{} {}", tr(frase), tr("O mínimo aceito vem da norma do seu produto.")));
         if incerto {
             ui.label(RichText::new(format!("⚠ {}", tr("O pico de tensão no furo ou no canto pode ser maior que o mostrado, e o fator real, menor. Veja o aviso no passo 4."))).small().color(crate::theme::st_warn()));
         }
     }
+    ui.horizontal(|ui| {
+        let a = ui.add(dv(&mut alvo[0]).speed(0.05).range(1.0..=20.).rotulo(tr("Fator mínimo")).dica(tr("Menor fator que você aceita. Vem da norma do produto; 1,5 é só uma sugestão. Exemplo: 2 para carga bem conhecida.")));
+        let b = ui.add(dv(&mut alvo[1]).speed(0.05).range(1.0..=100.).rotulo(tr("máximo")).dica(tr("Acima deste fator a peça tem material sobrando. Exemplo: 3.")));
+        if a.changed() || b.changed() {
+            alvo[1] = alvo[1].max(alvo[0] + 0.1);
+            e.alvo = Some(alvo);
+        }
+    });
     egui::Grid::new("sim_nums").num_columns(2).spacing([12., 2.]).show(ui, |ui| {
         let mut l = |a: &str, b: String, d: &str| {
             ui.label(tr(a)).on_hover_text(tr(d));
@@ -734,19 +831,28 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
     let r = st.rodada.as_ref().expect("há resultado");
     if em_dia && st.ver {
         let p = paradas(ui.visuals());
-        let topo = if st.mapa == Mapa::Deslocamento { r.res.desloc_max } else { r.res.vm_max };
-        let marcas = match st.mapa {
-            Mapa::Fator => [0, 1, 2, 3, 4].map(|i| {
-                let f = FATOR_FOLGADO + (1. - FATOR_FOLGADO) * i as f64 / 4.;
-                match i {
-                    0 => format!("≥ {}", fmt(f)),
-                    4 => "≤ 1".into(),
-                    _ => fmt(f),
+        legenda(ui, &p, st.marcas(st.mapa, &r.res));
+        if st.mapa == Mapa::Fator {
+            fraco(ui, tr("As pontas da escala são o fator máximo e o mínimo pedidos."));
+        } else {
+            let (k, topo) = if st.mapa == Mapa::Tensao { (0, r.res.vm_max) } else { (1, r.res.desloc_max) };
+            let faixa = &mut st.faixas[k];
+            ui.horizontal(|ui| {
+                let mut liga = faixa.is_some();
+                if ui.checkbox(&mut liga, tr("Faixa da legenda")).on_hover_text(tr("Escolha onde as cores começam e acabam. Serve para comparar duas peças na mesma escala.")).changed() {
+                    *faixa = liga.then_some([0., topo]);
                 }
-            }),
-            m => [0, 1, 2, 3, 4].map(|i| format!("{}{}", n3(topo * i as f64 / 4.), if i == 4 { if m == Mapa::Tensao { " MPa" } else { " mm" } } else { "" })),
-        };
-        legenda(ui, &p, marcas);
+                if let Some([a, b]) = faixa {
+                    let passo = (topo / 200.).max(1e-6);
+                    let u = st.mapa.unidade();
+                    let x = ui.add(dv(a).speed(passo).range(0.0..=1e9).rotulo(tr("De")).suffix(u).dica(tr("Daqui para baixo, a primeira cor.")));
+                    let y = ui.add(dv(b).speed(passo).range(0.0..=1e9).rotulo(tr("Até")).suffix(u).dica(tr("Daqui para cima, a última cor. Exemplo: o escoamento do material.")));
+                    if x.changed() || y.changed() {
+                        *b = b.max(*a + passo);
+                    }
+                }
+            });
+        }
         ui.horizontal(|ui| {
             ui.checkbox(&mut st.real, tr("Tamanho real")).on_hover_text(tr("Mostra a deformação sem aumentar. Quase sempre é pequena demais para ver."));
             ui.checkbox(&mut st.animar, tr("Animar")).on_hover_text(tr("Vai e volta da peça parada à peça carregada."));
@@ -756,6 +862,8 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
             let t = format!("{} ×{}", tr("Deformação aumentada"), n3(escala_auto(&r.res) * st.exagero as f64));
             ui.add(crate::ui_ext::slider(&mut st.exagero, 0.0..=3.).show_value(false).text(t));
         }
+        let (m, esc) = (st.mapa, r.escoamento);
+        st.sondas.painel(ui, &r.res, esc, &Grandeza { valor: &|l| m.valor(l.vm, l.deslocamento(), esc).min(if m == Mapa::Fator { 100. } else { f64::MAX }), texto: &|v| m.texto(v), titulo: tr(m.rotulo()) });
     }
     let r = st.rodada.as_ref().expect("há resultado");
     ui.add_space(4.);
@@ -776,12 +884,33 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, refinar: &mut Option<f64
         }
     });
     fraco(ui, tr(conselho(&st.passadas)));
-    if ui.add_enabled(em_dia && st.rodando.is_none(), egui::Button::new(tr("Refinar e comparar"))).on_hover_text(tr("Calcula de novo com o elemento 30 % menor e põe a nova linha na tabela.")).clicked() {
-        let fina = st.passadas.last().map_or(r.h, |p| p.h);
-        *refinar = Some((fina * 70.).round() / 100.);
-        crate::curso::anotar(crate::curso::REFINAR_MALHA);
+    ui.horizontal_wrapped(|ui| {
+        let livre = em_dia && st.rodando.is_none() && st.auto == 0;
+        if ui.add_enabled(livre, egui::Button::new(tr("Refinar e comparar"))).on_hover_text(tr("Calcula de novo com o elemento 30 % menor e põe a nova linha na tabela.")).clicked() {
+            *refinar = Some(mais_fino(&st.passadas, r.h));
+            crate::curso::anotar(crate::curso::REFINAR_MALHA);
+        }
+        if ui.add_enabled(livre && !estavel(&st.passadas), egui::Button::new(tr("Refinar até estabilizar"))).on_hover_text(tr("Repete o refino sozinho, até quatro vezes, e para quando a resposta mudar menos de 5 %. Cada conta demora mais que a anterior.")).clicked() {
+            *refinar = Some(mais_fino(&st.passadas, r.h));
+            st.auto = 3;
+        }
+    });
+    if ui.add_enabled(em_dia && st.rodando.is_none(), egui::Button::new(tr("Gravar relatório"))).on_hover_text(tr("Grava uma página com as figuras, o material, as cargas, a malha, os pontos de leitura e os avisos. Abre no navegador e imprime.")).clicked() {
+        *gravar = true;
     }
     fraco(ui, format!("{} {} · {} {} · {} mm · {} s", r.res.elementos, tr("elementos"), r.res.nos, tr("nós"), n3(r.res.lado_max), n3(r.res.segundos)));
+}
+
+/// Contas seguidas em que nem o deslocamento nem a tensão (ou a longe do apoio) mudam mais de 5 %.
+fn estavel(p: &[Passada]) -> bool {
+    let [.., a, b] = p else { return false };
+    let muda = |x: f64, y: f64| (y / x.max(1e-12) - 1.).abs() >= 0.05;
+    !muda(a.desloc, b.desloc) && (!muda(a.vm, b.vm) || a.longe > 0. && !muda(a.longe, b.longe))
+}
+
+/// Elemento 30 % menor que o mais fino já calculado.
+fn mais_fino(p: &[Passada], h: f64) -> f64 {
+    (p.last().map_or(h, |p| p.h) * 70.).round() / 100.
 }
 
 /// O que a tabela de passadas diz.
@@ -838,11 +967,119 @@ fn responsabilidade(ui: &mut egui::Ui) {
     fraco(ui, tr("Vale para uma peça só, com deformação pequena e carga parada. Não vê fadiga, flambagem, impacto, contato, solda nem temperatura."));
 }
 
+/// Com a leitura ligada, cada clique na peça vira um ponto e sai da seleção.
+fn ler_cliques(app: &mut App, st: &mut Estado, ja_ligada: bool) {
+    if !st.mostrando() {
+        st.sondas.ligada = false;
+    }
+    if !st.sondas.ligada || app.session.is_some() || app.picks.is_empty() {
+        return;
+    }
+    // o que já estava selecionado ao ligar não é ponto pedido
+    if ja_ligada {
+        if let (Some(rod), Some(v)) = (&st.rodada, &st.vista) {
+            for f in faces_clicadas(app, &v.estudo) {
+                st.sondas.acrescentar(&rod.res, f.ponto);
+            }
+        }
+    }
+    app.picks.clear();
+    app.scene_dirty = true;
+}
+
+/// Junta o que o relatório mostra; `None` se o resultado não é da peça de agora.
+fn montar_relatorio(app: &App, st: &Estado) -> Option<Result<Relatorio, String>> {
+    let (true, Some(rod), Some(v)) = (st.em_dia(), &st.rodada, &st.vista) else { return None };
+    let m = v.montado.as_ref().ok()?;
+    let (r, mat) = (&rod.res, m.modelo.material);
+    let par = |a: &str, b: String| [tr(a).to_string(), b];
+    let v3 = |x: [f64; 3]| x.map(|k| fmt((k * 100.).round() / 100.)).join("; ");
+    let fs = r.fator(rod.escoamento);
+    let alvo = st.alvo();
+    let duvida = incerto(st, rod.h);
+    let mut avisos_txt: Vec<String> = st.medidas.iter().flat_map(|m| avisos(&m.1, rod.h)).map(|a| texto_do_aviso(&a)).collect();
+    if duvida {
+        avisos_txt.insert(0, tr("O pico de tensão no furo ou no canto pode ser maior que o mostrado, e o fator real, menor.").into());
+    }
+    if r.pico_na_fixacao {
+        avisos_txt.push(tr("A maior tensão está na borda da face presa. Ali a conta exagera, e cresce sem parar com elementos menores.").into());
+    }
+    if r.erro_volume > 0.01 {
+        avisos_txt.push(format!("{} {} %.", tr("Os elementos não cobrem a peça inteira: o volume difere em"), n3(r.erro_volume * 100.)));
+    }
+    let pal = paradas(&egui::Visuals::light());
+    let mut figuras = vec![];
+    for mapa in Mapa::TODOS {
+        let faixa = st.faixa(mapa, r);
+        let png = match relatorio::figura(r, &|i| posicao(faixa, mapa.no_vertice(r, i, rod.escoamento)), &pal, 1000, 640) {
+            Ok(p) => p,
+            Err(e) => return Some(Err(e)),
+        };
+        figuras.push(relatorio::Figura { titulo: tr(mapa.rotulo()).into(), png, marcas: st.marcas(mapa, r) });
+    }
+    let s = &st.sondas;
+    let reta = (!s.reta.is_empty()).then(|| {
+        let valores = s.reta.iter().map(|(d, l)| (*d, l.map(|l| l.vm))).collect();
+        (format!("{} {} → {}: {}", tr("Do ponto"), s.pontos.len() - 1, s.pontos.len(), tr("Tensão (MPa)")), valores)
+    });
+    let nada = || "?".to_string();
+    Some(Ok(Relatorio {
+        peca: app.open.doc.name.clone(),
+        estudo: v.estudo.nome.clone(),
+        identidade: rod.hash,
+        fator: texto_fator(fs),
+        veredito: format!("{} {} {} · {} {}", tr(if duvida && fs >= 1. { "Não dá para confiar neste fator." } else { nivel(fs, alvo).frase() }), tr("Fator mínimo"), fmt(alvo[0]), tr("máximo"), fmt(alvo[1])),
+        avisos: avisos_txt,
+        material: vec![
+            par("Material", tr(&v.material).to_string()),
+            par("Módulo de elasticidade (MPa)", mat.e.map_or_else(nada, n3)),
+            par("Coeficiente de Poisson", fmt(mat.nu)),
+            par("Escoamento (MPa)", mat.escoamento.map_or_else(nada, n3)),
+            par("Densidade (g/cm³)", fmt(mat.densidade)),
+        ],
+        condicoes: v.estudo.condicoes.iter().map(|c| [c.nome.clone(), resumo(c)]).collect(),
+        malha: vec![
+            par("Tipo de elemento", tr("bloco de 20 nós, cortado pela superfície da peça").into()),
+            par("Lado máximo pedido (mm)", fmt(rod.h)),
+            par("elementos", r.elementos.to_string()),
+            par("nós", r.nos.to_string()),
+            par("Diferença de volume (%)", n3(r.erro_volume.abs() * 100.)),
+        ],
+        resultados: vec![
+            par("Maior tensão", format!("{} MPa ({})", n3(r.vm_max), v3(r.onde_vm))),
+            par("Longe do apoio", format!("{} MPa", n3(r.vm_longe))),
+            par("Maior deslocamento", format!("{} mm ({})", n3(r.desloc_max), v3(r.onde_desloc))),
+            par("Soma das cargas", format!("{} N", v3(r.carga_total))),
+            par("Soma das reações", format!("{} N", v3(r.reacao_total))),
+        ],
+        refino: st.passadas.iter().map(|p| [format!("{} mm", fmt(p.h)), format!("{} MPa", n3(p.vm)), format!("{} MPa", n3(p.longe)), format!("{} mm", n3(p.desloc))]).collect(),
+        conselho: tr(conselho(&st.passadas)).into(),
+        figuras,
+        cores: pal.map(|c| c.map(|x| (x.clamp(0., 1.) * 255.) as u8)),
+        pontos: s.pontos.iter().enumerate().map(|(i, p)| [(i + 1).to_string(), v3(p.lida.pos), n3(p.lida.vm), n3(p.lida.deslocamento()), texto_fator(rod.escoamento / p.lida.vm.max(1e-9))]).collect(),
+        reta,
+    }))
+}
+
+fn gravar_relatorio(app: &mut App, st: &Estado) {
+    let r = match montar_relatorio(app, st) {
+        Some(Ok(r)) => r,
+        Some(Err(e)) => return app.toast(format!("{}: {e}", tr("O relatório não foi gravado")), true),
+        None => return app.toast(tr("O resultado é de uma peça anterior: calcule de novo antes de gravar o relatório.").to_string(), true),
+    };
+    let nome: String = r.peca.chars().map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
+    let Some(p) = crate::dialogo_dono::novo().add_filter(tr("Página web"), &["html"]).set_file_name(format!("{nome} - {}.html", tr("simulação"))).save_file() else { return };
+    match std::fs::write(&p, relatorio::pagina(&r)) {
+        Ok(()) => app.toast(format!("{}: {}", tr("Gravado"), p.display()), false),
+        Err(e) => app.toast(format!("{}: {}: {e}", tr("O relatório não foi gravado"), p.display()), true),
+    }
+}
+
 /// Painel livre da bancada. Chamado a cada quadro; também recolhe os cálculos.
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     use crate::paineis::{self, Parte};
     let mut st = ST.with(|s| s.take());
-    demo(app, &mut st);
+    demo(app, ctx, &mut st);
     if !st.aberto || app.sem_peca_em_edicao() {
         ST.with(|s| s.replace(st));
         return;
@@ -858,7 +1095,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         ctx.request_repaint();
         return;
     }
-    let foto_antes = (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar);
+    let foto_antes = (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada);
     let antes = app.open.doc.clone();
     let mut estudo = app.open.doc.estudos.first().cloned();
     // o clique no 3D entra na condição aberta, se não houver outro comando nem resultado na frente
@@ -872,6 +1109,17 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
     let posicao = app.settings.painel("simulacao", paineis::Encaixe::Direita);
     let (mut pedido, mut exemplo, mut refinar, mut calcular, mut fechar) = (None, false, None, std::mem::take(&mut st.calcular_logo), false);
+    let mut gravar = false;
+    // refino automático: um passo por conta terminada, e para no erro, na mudança da peça ou quando estabiliza
+    if st.auto > 0 && st.rodando.is_none() && !calcular {
+        match (&st.rodada, st.em_dia() && st.erro.is_none() && !estavel(&st.passadas)) {
+            (Some(r), true) => {
+                refinar = Some(mais_fino(&st.passadas, r.h));
+                st.auto -= 1;
+            }
+            _ => st.auto = 0,
+        }
+    }
     let saida = paineis::mostrar_bancada(ctx, area, "simulacao", tr("Simulação").to_string(), posicao, |ui, parte| {
         if parte == Parte::Rodape {
             // B601: a ação principal fica fixa embaixo
@@ -880,6 +1128,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                     ui.add(egui::ProgressBar::new(r.ctl.fracao()).desired_width(220.).show_percentage());
                     ui.label(format!("{:.0} s", r.inicio.elapsed().as_secs_f32()));
                     if ui.button(tr("Cancelar")).on_hover_text(tr("Para a conta. O resultado anterior continua.")).clicked() {
+                        st.auto = 0;
                         r.ctl.cancelar();
                     }
                 });
@@ -935,7 +1184,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             if let Some(m) = &st.erro {
                 ui.label(RichText::new(m).small().color(crate::theme::st_warn()));
             }
-            painel_resultado(ui, &mut st, &mut refinar);
+            painel_resultado(ui, &mut st, e, &mut refinar, &mut gravar);
+            st.confere.painel(ui);
             responsabilidade(ui);
     });
     if let Some(m) = saida.movido {
@@ -970,11 +1220,15 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if fechar {
         st.aberto = false;
     }
+    ler_cliques(app, &mut st, foto_antes.8);
+    if gravar {
+        gravar_relatorio(app, &st);
+    }
     let animando = st.mostrando() && st.animar && !app.settings.acessibilidade.reduzir_movimento;
     if animando {
         ctx.request_repaint();
     }
-    if animando || fechar || foto_antes != (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar) {
+    if animando || fechar || foto_antes != (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada) {
         app.scene_dirty = true;
     }
     ST.with(|s| s.replace(st));
@@ -988,9 +1242,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
 }
 
-/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho>`: abre a bancada com o
+/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho|validacao|sondas>`: abre a bancada com o
 /// exemplo, para a captura sem mouse. O botão "Abrir o exemplo" usa a mesma fila.
-fn demo(app: &mut App, st: &mut Estado) {
+fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     let quer = || std::env::var("FENKRA_DEMO_SIMULACAO").unwrap_or_default();
     match st.demo {
         0 => {
@@ -1001,6 +1255,10 @@ fn demo(app: &mut App, st: &mut Estado) {
             }
             st.aberto = true;
             st.demo = if q == "vazio" { 255 } else { 1 };
+            if q == "validacao" {
+                st.confere.abrir = true;
+                st.confere.iniciar(ctx);
+            }
         }
         // espera a peça calculada e põe o estudo pronto
         1 | 2 if !app.calculando() && app.open.doc.name == sim::EXEMPLO && app.open.doc.estudos.is_empty() => {
@@ -1021,9 +1279,22 @@ fn demo(app: &mut App, st: &mut Estado) {
                         "seguranca" => Mapa::Fator,
                         _ => Mapa::Tensao,
                     };
-                    st.demo = if q == "velho" { 3 } else { 255 };
+                    st.demo = match q.as_str() {
+                        "velho" => 3,
+                        "sondas" => 4,
+                        _ => 255,
+                    };
                 }
             }
+        }
+        // dois pontos em cima do braço (Z = 60, no meio dos 40 mm de largura) e o gráfico entre eles
+        4 if st.mostrando() => {
+            if let Some(rod) = &st.rodada {
+                for x in [20., 110.] {
+                    st.sondas.acrescentar(&rod.res, [x, -20., 60.]);
+                }
+            }
+            st.demo = 255;
         }
         // com o resultado pronto, muda a peça para mostrar o aviso de desatualizado
         3 if st.rodada.is_some() && !app.calculando() => {
@@ -1152,6 +1423,10 @@ fn deformado(r: &Resultado, i: usize, escala: f32) -> [f32; 3] {
 
 /// Quanto do deslocamento mostrar agora (a animação vai e volta em 2,4 s).
 fn escala_agora(st: &Estado, r: &Resultado, t: f64) -> f32 {
+    // o clique acha a peça sem deformar: enquanto lê valores, ela fica parada
+    if st.sondas.ligada {
+        return 0.;
+    }
     let base = if st.real { 1. } else { escala_auto(r) * st.exagero as f64 };
     let f = if st.animar { 0.5 - 0.5 * (t * std::f64::consts::TAU / 2.4).cos() } else { 1. };
     (base * f) as f32
@@ -1167,18 +1442,15 @@ pub fn decorar(r: &RecomputeResult, v: &egui::Visuals, t: f64, s: &mut Scene) {
         if let (true, Some(rod)) = (st.mostrando(), &st.rodada) {
             let (res, pal) = (&rod.res, paradas(v));
             let esc = escala_agora(&st, res, t);
+            let faixa = st.faixa(st.mapa, res);
             s.mesh.clear();
             s.indices.clear();
             if !st.contorno {
                 s.edges.clear();
             }
             for i in 0..res.pos.len() {
-                let x = match st.mapa {
-                    Mapa::Tensao => res.vm[i] as f64 / res.vm_max.max(1e-12),
-                    Mapa::Deslocamento => (0..3).map(|k| (res.desloc[i][k] as f64).powi(2)).sum::<f64>().sqrt() / res.desloc_max.max(1e-12),
-                    Mapa::Fator => (FATOR_FOLGADO - rod.escoamento / (res.vm[i] as f64).max(1e-9)) / (FATOR_FOLGADO - 1.),
-                };
-                let c = rampa(&pal, x as f32);
+                let x = posicao(faixa, st.mapa.no_vertice(res, i, rod.escoamento));
+                let c = rampa(&pal, x);
                 s.mesh.push(MeshVertex { pos: deformado(res, i, esc), nrm: res.nrm[i], col: [c[0], c[1], c[2], 1.], mat: [1., 0., 1., 0.] });
             }
             s.indices.extend(res.tri.iter().flatten());
@@ -1231,15 +1503,18 @@ pub fn overlay(ui: &egui::Ui, rect: Rect, cam: &Camera) {
             let (onde, texto) = match st.mapa {
                 Mapa::Tensao => (r.onde_vm, format!("{} {} MPa", tr("máx."), n3(r.vm_max))),
                 Mapa::Deslocamento => (r.onde_desloc, format!("{} {} mm", tr("máx."), n3(r.desloc_max))),
-                Mapa::Fator => (r.onde_vm, format!("{} {}", tr("mín."), n3(r.fator(rod.escoamento)))),
+                Mapa::Fator => (r.onde_vm, format!("{} {}", tr("mín."), texto_fator(r.fator(rod.escoamento)))),
             };
             if st.midia.is_some_and(|m| m.caso != "sim_resultado") {
                 return;
             }
+            let quanto = escala_agora(&st, r, ui.input(|i| i.time));
+            let (m, esc) = (st.mapa, rod.escoamento);
+            st.sondas.overlay(ui, &p, rect, cam, &|i| deformado(r, i, quanto), &Grandeza { valor: &|l| m.valor(l.vm, l.deslocamento(), esc), texto: &|v| m.texto(v), titulo: "" });
             // o vértice mais perto do ponto, já deformado
             let d2 = |q: &[f32; 3]| (0..3).map(|k| (q[k] as f64 - onde[k]).powi(2)).sum::<f64>();
             if let Some(i) = (0..r.pos.len()).min_by(|a, b| d2(&r.pos[*a]).total_cmp(&d2(&r.pos[*b]))) {
-                let q = deformado(r, i, escala_agora(&st, r, ui.input(|i| i.time)));
+                let q = deformado(r, i, quanto);
                 if let Some(at) = cam.project(rect, Vec3::from(q)) {
                     balao(&p, ui, at, &texto, crate::theme::st_err());
                 }
@@ -1297,6 +1572,53 @@ mod testes {
         assert_eq!(p(56.78), "56.8");
         assert_eq!(p(12345.6), "12346");
         assert_eq!(p(0.), "0");
+    }
+
+    /// Fator pedido de 2 a 4: 4 ou mais fica na primeira cor, 2 ou menos na última, 3 no meio.
+    #[test]
+    fn legenda_segue_a_faixa_e_os_alvos() {
+        let r = Resultado { vm_max: 100., desloc_max: 0.5, vm: vec![50.], desloc: vec![[0.3, 0.4, 0.]], ..Default::default() };
+        let mut st = Estado::default();
+        assert_eq!(st.faixa(Mapa::Fator, &r), [ALVO[1], ALVO[0]]);
+        let f = [4., 2.];
+        assert_eq!([5., 4., 3., 2., 0.5].map(|v| posicao(f, v)), [0., 0., 0.5, 1., 1.]);
+        assert_eq!(st.faixa(Mapa::Tensao, &r), [0., 100.]);
+        assert_eq!(st.marcas(Mapa::Tensao, &r)[4], "100 MPa");
+        st.faixas[0] = Some([20., 60.]);
+        let m = st.marcas(Mapa::Tensao, &r);
+        assert_eq!((m[0].as_str(), m[2].as_str(), m[4].as_str()), ("≤ 20", "40", "≥ 60 MPa"));
+        assert_eq!(posicao(st.faixa(Mapa::Tensao, &r), 40.), 0.5);
+        // deslocamento 0,3 e 0,4: 0,5; escoamento 250 com tensão 50: fator 5
+        assert!((Mapa::Deslocamento.no_vertice(&r, 0, 250.) - 0.5).abs() < 1e-6);
+        assert_eq!(Mapa::Fator.no_vertice(&r, 0, 250.), 5.);
+        assert_eq!(texto_fator(1e6), "≥ 100");
+    }
+
+    #[test]
+    fn alvo_do_fator_desfaz_e_refaz() {
+        let mut d = sim::suporte();
+        d.estudos.push(Estudo::default());
+        let antes = d.clone();
+        d.estudos[0].alvo = Some([2., 4.]);
+        let mut h = crate::historico::Historico::new(64);
+        h.registrar(antes, &d);
+        let (volta, _) = h.desfazer(d.clone()).unwrap();
+        assert_eq!(volta.estudos[0].alvo, None);
+        let (de_novo, _) = h.refazer(volta).unwrap();
+        assert_eq!(de_novo.estudos[0].alvo, Some([2., 4.]));
+    }
+
+    #[test]
+    fn refino_automatico_para_quando_estabiliza() {
+        let q = |h: f64, vm: f64, longe: f64, desloc: f64| Passada { h, vm, longe, desloc };
+        assert!(!estavel(&[q(5., 10., 5., 1.)]));
+        assert!(estavel(&[q(5., 10., 5., 1.), q(3.5, 10.2, 5., 1.01)]));
+        // pico na fixação sobe sem parar, mas longe dela já parou
+        assert!(estavel(&[q(5., 10., 5., 1.), q(3.5, 14., 5.1, 1.01)]));
+        assert!(!estavel(&[q(5., 10., 5., 1.), q(3.5, 14., 7., 1.01)]));
+        assert!(!estavel(&[q(5., 10., 5., 1.), q(3.5, 10., 5., 1.2)]));
+        assert_eq!(mais_fino(&[q(5., 10., 5., 1.)], 8.), 3.5);
+        assert_eq!(mais_fino(&[], 8.), 5.6);
     }
 
     #[test]

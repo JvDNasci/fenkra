@@ -6,7 +6,7 @@
 use crate::geo3d::{any_perp, dist, dot, mul, norm, sub, unit};
 use crate::refs::{find_edge, find_face, View};
 use crate::{BodyResult, RecomputeResult};
-use fenkra_core::cam::{AlvoCam, AlvoGeo};
+use fenkra_core::cam::{AlvoCam, AlvoGeo, EixoFerramenta, Operacao, TipoOp};
 use fenkra_core::Id;
 use fenkra_kernel::{EdgeFormula, Mesh, Topology};
 use std::f64::consts::{PI, TAU};
@@ -114,6 +114,36 @@ fn face_no_ponto(m: &Mesh, p: V3) -> Option<usize> {
 /// Geometria de cada alvo, no modelo. O erro diz qual se perdeu.
 pub fn resolver(r: &RecomputeResult, alvos: &[AlvoCam]) -> Result<Vec<AlvoGeo>, String> {
     alvos.iter().enumerate().map(|(i, a)| um(r, a).map_err(|e| format!("{}ª: {e}", i + 1))).collect()
+}
+
+/// Alvos de uma operação: a de superfície recebe qualquer face, em triângulos; as outras, a forma exata.
+pub fn da_operacao(r: &RecomputeResult, o: &Operacao) -> Result<Vec<AlvoGeo>, String> {
+    if !matches!(o.tipo, TipoOp::Superficie { .. }) {
+        return resolver(r, &o.alvos);
+    }
+    o.alvos.iter().enumerate().map(|(i, a)| malha_da_face(r, a).map_err(|e| format!("{}ª: {e}", i + 1))).collect()
+}
+
+fn malha_da_face(r: &RecomputeResult, a: &AlvoCam) -> Result<AlvoGeo, String> {
+    let AlvoCam::Face { coletor, chave, ponto } = a else { return Err("escolha uma face, não uma aresta".into()) };
+    let b = corpo(r, Some(*coletor)).ok_or("o corpo não existe mais")?;
+    let m = &b.mesh;
+    let topo = topologia(m);
+    let v = View { topo: &topo, owners: &b.face_owner, roles: &b.face_role };
+    let f = match chave {
+        Some(k) => find_face(&v, k, Some(*ponto)).ok(),
+        None => face_no_ponto(m, *ponto),
+    }.ok_or("a face não foi encontrada")?;
+    Ok(AlvoGeo::Malha(triangulos(m, f).chunks_exact(3).map(|t| {
+        let mut p = [0, 1, 2].map(|k| p3(&m.positions, t[k] as usize));
+        // a normal da malha aponta para fora: o triângulo segue o mesmo lado
+        let (u, w) = (sub(p[1], p[0]), sub(p[2], p[0]));
+        let n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+        if dot(n, p3(&m.normals, t[0] as usize)) < 0. {
+            p.swap(1, 2);
+        }
+        p
+    }).collect()))
 }
 
 fn um(r: &RecomputeResult, a: &AlvoCam) -> Result<AlvoGeo, String> {
@@ -258,6 +288,31 @@ fn cilindro(m: &Mesh, f: usize) -> Result<AlvoGeo, String> {
     let (lo, hi) = pts.iter().map(|p| dot(sub(*p, c), d)).fold((f64::MAX, f64::MIN), |(a, b), t| (a.min(t), b.max(t)));
     let em = |t: f64| { let t = (t * 1e4).round() / 1e4; [0, 1, 2].map(|i| c[i] + d[i] * t) };
     Ok(AlvoGeo::Cilindro { a: em(lo), b: em(hi), raio: r.abs(), interno: r < 0. })
+}
+
+/// Faces cilíndricas externas cujo eixo tem a direção `d`: ponto do eixo e área de cada uma.
+fn redondas(b: &BodyResult, d: V3) -> Vec<(V3, f64)> {
+    let m = &b.mesh;
+    (0..m.face_info.len()).filter(|f| m.face_info[*f].kind == 1).filter_map(|f| {
+        let (e, c, r, _) = medida(m, f)?;
+        (r > 0. && dot(e, d).abs() > 1. - 1e-6).then(|| (c, m.face_info[f].area))
+    }).collect()
+}
+
+/// Ponto do eixo de torneamento na direção `d` (B587): o da maior área de cilindros externos no mesmo
+/// eixo. Sem cilindro externo nessa direção não há eixo, e nada é adivinhado.
+pub fn eixo_de_torno(b: &BodyResult, d: V3) -> Result<V3, String> {
+    let d = unit(d).ok_or("a direção do eixo é nula")?;
+    let v = redondas(b, d);
+    let junto = |a: V3, c: V3| { let q = sub(a, c); norm(sub(q, mul(d, dot(q, d)))) < 0.01 };
+    let area = |c: V3| v.iter().filter(|x| junto(x.0, c)).map(|x| x.1).sum::<f64>();
+    v.iter().map(|x| x.0).max_by(|a, b| area(*a).total_cmp(&area(*b))).ok_or_else(|| "não há cilindro externo nesta direção; escolha outro lado para a ponta livre".into())
+}
+
+/// Lado sugerido para a ponta livre: a direção com mais área de cilindro externo.
+pub fn lado_de_torno(b: &BodyResult) -> Option<EixoFerramenta> {
+    let area = |e: EixoFerramenta| redondas(b, e.eixos()[2]).iter().map(|x| x.1).sum::<f64>();
+    [EixoFerramenta::ZMais, EixoFerramenta::XMais, EixoFerramenta::YMais].into_iter().filter(|e| area(*e) > 0.).max_by(|a, b| area(*a).total_cmp(&area(*b)))
 }
 
 /// Furos da peça com o mesmo raio e a mesma direção do escolhido, ele incluído.

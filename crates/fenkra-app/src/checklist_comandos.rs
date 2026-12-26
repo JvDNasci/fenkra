@@ -249,7 +249,8 @@ mod tests {
     /// B614 (interrompida, corte local, auxiliar e cotas em cadeia, base e ordenada): +6, comandos 2D
     /// com animação de dica; o roteiro de GIF só grava o 3D.
     /// B628 (assistente de ligações) entra sem GIF, porque a mídia pede a captura da janela: +1.
-    const TETO_FORA_SEM_GIF: usize = 325;
+    /// B587 (Torneamento) entra sem GIF, porque a mídia pede a captura da janela: +1.
+    const TETO_FORA_SEM_GIF: usize = 326;
     const TETO_FORA_SEM_ICONE: usize = 0;
     const TETO_FORA_SEM_TOOLTIP: usize = 10;
 
