@@ -1,0 +1,45 @@
+{
+  "descricao": "B609: Configurações > Vista > Luz do 3D. Clica em Metal, depois Automático, depois 'Ver antes' e 'Ver depois'; as fotos 3 e 5 devem ser iguais. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "passos": [
+    {
+      "acao": "clicar",
+      "x": 820,
+      "y": 420,
+      "nome": "metal",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1000,
+      "y": 420,
+      "nome": "automatico",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1000,
+      "y": 420,
+      "nome": "referencia",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1100,
+      "y": 420,
+      "nome": "ver_antes",
+      "esperar": 1
+    },
+    {
+      "acao": "clicar",
+      "x": 1100,
+      "y": 420,
+      "nome": "ver_depois",
+      "esperar": 1
+    },
+    {
+      "acao": "tecla",
+      "tecla": "esc",
+      "nome": "sem_nada_aceso"
+    }
+  ]
+}

@@ -32,10 +32,24 @@ impl App {
 
     /// Anota o comando executado para aprender os próximos prováveis.
     pub(super) fn roda_registrar(&mut self, a: Act) {
+        self.busca_cmd.recentes.usou(a);
         if let Some(i) = roda::icone_da_acao(a) {
             self.curso_ui.usou(i);
             self.settings.roda.uso.registrar(i);
         }
+    }
+
+    /// Pedido da busca (Ctrl+K): acende o botão do comando, trocando de bancada se ele mora em outra.
+    pub(super) fn mostrar_comando_na_barra(&mut self, ctx: &egui::Context, i: toolbar::Item) {
+        let Some((bancada, _)) = crate::busca_extra::lugar(i.act, self.settings.bench) else { return };
+        if bancada != self.settings.bench {
+            if self.session.is_some() || self.sketch.is_some() {
+                self.toast(tr("Conclua o que está aberto para trocar de bancada."), false);
+                return;
+            }
+            self.settings.bench = bancada;
+        }
+        crate::curso_ui::mostrar_na_barra(ctx, i.icon, self.settings.animacoes && !self.settings.acessibilidade.reduzir_movimento);
     }
 
     /// Uma etapa por quadro: lê a tecla e o mouse, avança a máquina, desenha e executa.

@@ -78,6 +78,8 @@ pub enum Cena {
     EscResultado,
     /// comandos da bancada Compósitos, na ordem da barra
     Lam(u8),
+    /// comandos da bancada Ergonomia, na ordem da barra
+    Erg(u8),
     Generica,
 }
 
@@ -100,6 +102,13 @@ fn cena_de_simulacao(n: &str) -> Option<Cena> {
         "lam_fibras" => Cena::Lam(3),
         "lam_livro" => Cena::Lam(4),
         "lam_solido" => Cena::Lam(5),
+        "erg_manequim" => Cena::Erg(0),
+        "erg_postura" => Cena::Erg(1),
+        "erg_alcance" => Cena::Erg(2),
+        "erg_conforto" => Cena::Erg(3),
+        "erg_avaliar" => Cena::Erg(4),
+        "erg_animar" => Cena::Erg(5),
+        "erg_relatorio" => Cena::Erg(6),
         _ => return None,
     })
 }
@@ -508,6 +517,7 @@ pub fn quadro(c: Cena, p: f32) -> Vec<Forma> {
             v
         }
         Cena::Lam(i) => quadro_laminado(i, p),
+        Cena::Erg(i) => quadro_ergonomia(i, p),
         Cena::Generica => {
             // clique no item e o resultado aparecendo
             vec![
@@ -588,6 +598,77 @@ fn quadro_laminado(i: u8, p: f32) -> Vec<Forma> {
     v
 }
 
+/// Boneco de lado: cabeça, tronco, pernas e um braço até `mao`.
+fn boneco(v: &mut Vec<Forma>, x: f32, inclina: f32, mao: [f32; 2], corpo: Papel, braco: Papel) {
+    let linha = |q: Vec<[f32; 2]>, c| Forma::Poligono(q, c, false);
+    let (quadril, ombro) = ([x, 0.55], [x + 0.18 * inclina, 0.3 + 0.08 * inclina]);
+    v.push(linha(vec![quadril, ombro], corpo));
+    v.push(Forma::Circulo([ombro[0] + 0.05 * inclina, ombro[1] - 0.12], 0.08, corpo, true));
+    v.push(linha(vec![quadril, [x - 0.04, 0.9]], corpo));
+    v.push(linha(vec![quadril, [x + 0.05, 0.9]], corpo));
+    v.push(linha(vec![[ombro[0], ombro[1] + 0.05], mao], braco));
+}
+
+/// Bancada Ergonomia: manequim, postura, alcance, conforto, notas, sequência e relatório.
+fn quadro_ergonomia(i: u8, p: f32) -> Vec<Forma> {
+    use Papel::*;
+    let linha = |q: Vec<[f32; 2]>, c| Forma::Poligono(q, c, false);
+    let mesa = |v: &mut Vec<Forma>| {
+        v.push(linha(vec![[0.55, 0.55], [0.92, 0.55]], Base));
+        v.push(linha(vec![[0.86, 0.55], [0.86, 0.9]], Base));
+    };
+    let mut v = vec![];
+    match i {
+        // a pessoa chega à frente da mesa
+        0 => {
+            mesa(&mut v);
+            let x = 0.15 + 0.22 * p;
+            boneco(&mut v, x, 0., [x + 0.04, 0.6], Resultado, Resultado);
+        }
+        // o tronco inclina
+        1 => boneco(&mut v, 0.45, p, [0.5 + 0.2 * p, 0.62], Base, Resultado),
+        // a mão vai até o ponto da mesa
+        2 => {
+            mesa(&mut v);
+            v.push(Forma::Circulo([0.6, 0.52], 0.03, Guia, false));
+            boneco(&mut v, 0.37, 0., [0.4 + 0.2 * p, 0.62 - 0.1 * p], Base, Resultado);
+        }
+        // a cor sobe pelo corpo
+        3 => {
+            boneco(&mut v, 0.5, 0.6, [0.68, 0.6], Base, Base);
+            v.push(Forma::Circulo([0.55, 0.45], 0.04 + 0.1 * p, Resultado, true));
+        }
+        // as notas entram uma a uma
+        4 => {
+            boneco(&mut v, 0.25, 0.5, [0.42, 0.6], Base, Base);
+            for k in 0..((4. * p).ceil() as usize).max(1) {
+                let y = 0.18 + 0.18 * k as f32;
+                v.push(Forma::Poligono(retangulo(0.58, y, 0.64 + 0.06 * k as f32, y + 0.1), Resultado, true));
+            }
+        }
+        // a curva do conforto se desenha
+        5 => {
+            v.push(linha(vec![[0.1, 0.1], [0.1, 0.9]], Base));
+            v.push(linha(vec![[0.1, 0.9], [0.92, 0.9]], Base));
+            let y = [0.25, 0.3, 0.65, 0.7, 0.4, 0.28];
+            for k in 0..((5. * p).ceil() as usize).max(1) {
+                let x = 0.14 + 0.15 * k as f32;
+                v.push(linha(vec![[x, y[k]], [x + 0.15, y[k + 1]]], Resultado));
+            }
+        }
+        // a página se preenche
+        _ => {
+            v.push(Forma::Poligono(retangulo(0.28, 0.06, 0.72, 0.94), Base, false));
+            v.push(Forma::Circulo([0.38, 0.22], 0.06, Base, true));
+            for k in 0..((5. * p).ceil() as usize).max(1) {
+                let y = 0.4 + 0.1 * k as f32;
+                v.push(linha(vec![[0.33, y], [0.67, y]], Resultado));
+            }
+        }
+    }
+    v
+}
+
 fn cor(papel: Papel, v: &egui::Visuals) -> Color32 {
     match papel {
         Papel::Base => v.widgets.noninteractive.fg_stroke.color,
@@ -640,7 +721,7 @@ pub fn desenhar(ui: &mut egui::Ui, icone: &str, t: f64, lado: f32) {
 mod testes {
     use super::*;
 
-    const TODAS: [Cena; 32] = [Cena::Interrompida, Cena::CorteLocal, Cena::Auxiliar, Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Lam(0), Cena::Lam(1), Cena::Lam(2), Cena::Lam(3), Cena::Lam(4), Cena::Lam(5), Cena::Generica];
+    const TODAS: [Cena; 39] = [Cena::Interrompida, Cena::CorteLocal, Cena::Auxiliar, Cena::Extrusao, Cena::Revolucao, Cena::Furo, Cena::Arredondar, Cena::Chanfro, Cena::Casca, Cena::Padrao, Cena::Espelho, Cena::Dobra, Cena::Cota, Cena::CotaRaio, Cena::CotaAngulo, Cena::SimEstudo, Cena::SimFixar, Cena::SimForca, Cena::SimPressao, Cena::SimPeso, Cena::SimCalcular, Cena::SimResultado, Cena::EscEstudo, Cena::EscCalcular, Cena::EscResultado, Cena::Lam(0), Cena::Lam(1), Cena::Lam(2), Cena::Lam(3), Cena::Lam(4), Cena::Lam(5), Cena::Erg(0), Cena::Erg(1), Cena::Erg(2), Cena::Erg(3), Cena::Erg(4), Cena::Erg(5), Cena::Erg(6), Cena::Generica];
 
     fn pontos(f: &Forma) -> Vec<[f32; 2]> {
         match f {

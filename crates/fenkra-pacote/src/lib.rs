@@ -15,7 +15,7 @@ pub mod fabrica;
 pub mod liberacao;
 pub mod miniatura;
 mod folhas;
-mod glb;
+pub mod glb;
 pub mod instrucoes;
 pub mod meshopt;
 mod pagina;

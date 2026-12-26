@@ -477,6 +477,7 @@ pub fn icone_comando(k: &FeatureKind) -> &'static str {
             fenkra_core::malha::MeshOpKind::Booleana(_) => "malha_booleana",
             fenkra_core::malha::MeshOpKind::ParaBrep { .. } => "malha_solido",
             fenkra_core::malha::MeshOpKind::DeBrep { .. } => "solido_malha",
+            fenkra_core::malha::MeshOpKind::Nuvem(_) | fenkra_core::malha::MeshOpKind::Mover { .. } => "reversa",
         },
         LinkedBody(_) => "asm_link",
         MoveBody(_) => "xf_mover",

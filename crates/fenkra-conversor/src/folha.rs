@@ -67,13 +67,14 @@ pub fn salvar_dwg(d: &fenkra_desenho::Drawing, m: &mut fenkra_desenho::source::M
 /// Folga que junta duas pontas no mesmo ponto, em mm da folha.
 pub const TOLERANCIA_FOLHA: f64 = 1e-6;
 
-/// Lê um arquivo 2D (DXF, SVG ou DWG) no desenho do crate DXF. O DWG passa pelo LibreDWG externo.
+/// Lê um arquivo 2D (DXF, SVG, PLT ou DWG) no desenho do crate DXF. O DWG passa pelo LibreDWG externo.
 pub fn ler_2d(caminho: &Path) -> Result<(Desenho, Formato), ErroConv> {
-    let bytes = std::fs::read(caminho).map_err(|e| ErroConv::Leitura(format!("não foi possível ler '{}': {e}", caminho.display())))?;
+    let bytes = crate::importar::ler_arquivo(caminho)?;
     let (formato, _) = crate::detectar(caminho, &bytes)?;
     let d = match formato {
         Formato::Dxf => fenkra_dxf::ler(&bytes).map_err(ErroConv::Leitura)?,
         Formato::Svg => crate::plano::ler_svg_folha(&bytes)?,
+        Formato::Plt => crate::plano::ler_plt(&bytes)?,
         Formato::Dwg => fenkra_dxf::ler(&crate::dwg::para_dxf(caminho)?).map_err(ErroConv::Leitura)?,
         outro => return Err(ErroConv::Formato(format!("{} não é desenho 2D: use Importar para trazer a peça", outro.nome()))),
     };

@@ -9,8 +9,11 @@
 //! editar altera o objeto no lugar e as referências apontam para o `Id`, nunca para posições.
 
 pub mod aba_unif;
+pub mod alivio_serie;
 pub mod bspline_grade;
 pub mod cam;
+pub mod camadas3d;
+pub mod carbono;
 pub mod torno;
 pub mod campo_dados;
 pub mod arvore_nivel;
@@ -24,6 +27,7 @@ pub mod edicao_direta;
 pub mod chapa_materiais;
 pub mod estilo_chapa;
 pub mod estudo;
+pub mod estudo_fisica;
 pub mod expr;
 pub mod formato;
 pub mod ligacao;
@@ -45,6 +49,7 @@ pub mod pmi_feature;
 pub mod pmi_leader;
 pub mod pmi_infer;
 pub mod pmi_snap;
+pub mod polos;
 pub mod projecao;
 pub mod vinculo;
 pub mod qualidade;

@@ -89,10 +89,14 @@ pub enum Group {
     LamCamadas,
     LamConferir,
     LamSaida,
+    /// B152: manequim na montagem
+    ErgManequim,
+    ErgAvaliar,
+    ErgSaida,
 }
 
 impl Group {
-    pub const ALL: [Group; 54] = [
+    pub const ALL: [Group; 57] = [
         Group::DesArquivo,
         Group::DesVistas,
         Group::DesCotas,
@@ -147,6 +151,9 @@ impl Group {
         Group::LamCamadas,
         Group::LamConferir,
         Group::LamSaida,
+        Group::ErgManequim,
+        Group::ErgAvaliar,
+        Group::ErgSaida,
     ];
     /// Em que bancada o grupo aparece: os grupos de sketch valem em toda bancada que desenha sketch;
     /// os demais seguem a ordem da bancada (B436, `organizacao::ordem`).
@@ -232,6 +239,9 @@ impl Group {
             Group::LamCamadas => tr("Molde e camadas"),
             Group::LamConferir => tr("Corte e fibras"),
             Group::LamSaida => tr("Livro e sólido"),
+            Group::ErgManequim => tr("Manequim e alcance"),
+            Group::ErgAvaliar => tr("Conforto e notas"),
+            Group::ErgSaida => tr("Sequência e relatório"),
         }
     }
 }
@@ -255,6 +265,8 @@ pub enum Bench {
     Cam,
     /// laminados de fibra sobre um molde (B622)
     Compositos,
+    /// manequim e avaliação de postura sobre a montagem (B152)
+    Ergonomia,
 }
 
 /// Família de perfis cadastrada: tipo de seção, tamanhos e a regra de criação (ancoragem e rotação
@@ -525,6 +537,9 @@ pub struct Settings {
     /// programa do fatiador externo
     #[serde(default)]
     pub fatiador: String,
+    /// programa CalculiX (ccx) ou a pasta dele (B132); vazio: procura no PATH
+    #[serde(default)]
+    pub calculix: String,
     /// pasta do LibreDWG (dwg2dxf e dxf2dwg), programa externo do DWG (B211); vazia: procura no PATH
     #[serde(default)]
     pub libredwg: String,
@@ -664,6 +679,8 @@ pub struct Settings {
     pub menu_theme: u8,
     /// tema da interface (pronto ou do usuário)
     pub theme_name: String,
+    /// um tema para o modo claro e outro para o escuro do sistema (desligado de fábrica)
+    pub tema_sistema: crate::tema_sistema::TemaSistema,
     /// estilo geral das anotações 3D (o que cada anotação deixa em "padrão")
     pub pmi_style: fenkra_core::pmi::PmiStyle,
     /// furos flangeados cadastrados pelo usuário (nome, diâmetro, altura do colar)
@@ -705,6 +722,8 @@ pub struct Settings {
     pub paineis: Vec<crate::paineis::PainelSalvo>,
     /// grupos fora do contexto que o usuário deixou sempre na faixa
     pub barra_fixos: Vec<Group>,
+    /// B183: programa do Blender apontado à mão (vazio: procura nos lugares de costume)
+    pub blender: String,
     /// B626: tamanho que a pessoa deu à janela Configurações
     pub janela_config: Option<[f32; 2]>,
 }
@@ -740,6 +759,7 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             cliente: Default::default(),
+            blender: String::new(),
             arvore_solta: false,
             arvore_minimizada: false,
             arvore_fechada: false,
@@ -751,6 +771,7 @@ impl Default for Settings {
             layout_anterior: None,
             impressao: Default::default(),
             fatiador: String::new(),
+            calculix: String::new(),
             libredwg: String::new(),
             opcoes_importar: Default::default(),
             opcoes_exportar: Default::default(),
@@ -825,6 +846,7 @@ impl Default for Settings {
             user_colors: vec![],
             menu_theme: 4,
             theme_name: crate::theme::PADRAO.into(),
+            tema_sistema: Default::default(),
             pmi_style: Default::default(),
             flanged_holes: vec![],
             graficos: Default::default(),
@@ -1032,13 +1054,17 @@ impl Settings {
             simplificar: self.graficos.simplificar_ao_girar,
             navegando: false,
             leve: self.modo_leve,
+            sem_fundo: false,
             realista: self.graficos.iluminacao_realista,
             secao: None,
+            mais_secoes: [None; 2],
+            secao_quarto: false,
             mapa: None,
             efeitos: crate::render_efeitos::demo(self.graficos.efeitos),
             cena: Default::default(),
             linhas: self.linhas,
             ppp: 1.,
+            foco: None,
         }
     }
 

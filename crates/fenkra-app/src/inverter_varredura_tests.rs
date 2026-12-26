@@ -101,6 +101,7 @@ fn de_ref(k: &RefKind) -> Direcao {
         R::CurveProject { .. } | R::CurveProjectSurf { .. } | R::CurveCopy { .. } | R::CurveExtract { .. } | R::CurveJoin { .. } => Nao("a curva vem de outra"),
         R::SurfExtract { .. } | R::SurfMulti { .. } | R::SurfPart { .. } | R::SurfUntrim { .. } | R::SurfJoin { .. } | R::SurfHeal { .. } | R::SurfCheck { .. } => Nao("a superfície vem de outra"),
         R::SurfFill { .. } | R::SurfSphere { .. } | R::SurfSweep { .. } | R::SurfSweepX { .. } | R::SurfLoft { .. } | R::SurfBlend { .. } | R::SurfConnect { .. } | R::SurfEdgeFillet { .. } => Nao("a superfície fica entre as curvas ou bordas escolhidas"),
+        R::SurfPolos { .. } => Nao("passa pela grade de polos, que se arrastam no 3D"),
         R::SurfExtrapolate { .. } => Nao("prolonga sempre para fora da borda"),
         R::SurfRegions { .. } => Nao("os pedaços se escolhem com clique"),
         R::Linked { .. } | R::Isolated { .. } => Nao("a geometria vem pronta"),

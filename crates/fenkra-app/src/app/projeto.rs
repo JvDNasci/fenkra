@@ -154,7 +154,7 @@ impl App {
     fn arquivo_do_documento_ativo(&self) -> Option<(PathBuf, String)> {
         use crate::settings::Bench;
         match self.settings.bench {
-            Bench::Montagem => self.asm.as_ref().and_then(|s| s.file.clone().map(|f| (f, s.asm.to_json()))),
+            Bench::Montagem | Bench::Ergonomia => self.asm.as_ref().and_then(|s| s.file.clone().map(|f| (f, s.asm.to_json()))),
             Bench::Desenho => self.dwg.as_ref().and_then(|s| s.path.clone().map(|f| (f, s.d.to_json()))),
             _ => self.open.file.clone().map(|f| (f, self.open.doc.to_json())),
         }

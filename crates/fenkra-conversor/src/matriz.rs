@@ -62,6 +62,8 @@ fn internas(f: Formato) -> Option<Capacidades> {
     match f {
         Formato::Arvore => Some(Capacidades { ler: true, gravar: true, cor: true, montagem: true, parametros: true, unidade: true, ..Default::default() }),
         Formato::Dxf | Formato::Svg | Formato::Dwg => Some(Capacidades { ler: true, gravar: true, exata: true, camadas: true, unidade: true, ..Default::default() }),
+        // a camada do arquivo é só o número da pena
+        Formato::Plt => Some(Capacidades { ler: true, gravar: true, exata: true, unidade: true, ..Default::default() }),
         _ => None,
     }
 }

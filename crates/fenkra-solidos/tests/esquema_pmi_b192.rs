@@ -82,20 +82,26 @@ fn mais_menos_na_placa_drf_furos_rasgo_e_totais() {
 }
 
 #[test]
-fn geometrico_troca_totais_por_planeza_perpendicularidade_e_posicao() {
+fn geometrico_soma_planeza_perpendicularidade_e_posicao_e_a_localizacao_vira_basica() {
     if !kernel_disponivel() {
         return;
     }
     let mut doc = fenkra_solidos::example_document();
     esquema_pmi::gerar(&mut doc, &RegrasEsquema::default(), false).unwrap();
     let antes = doc.pmi.len();
+    let comeca = |doc: &fenkra_core::Document, ini: &str| doc.pmi.iter().filter(|p| p.name.starts_with(ini)).count();
+    let passos = comeca(&doc, "Passo ");
+    // furos em (±48, ±24): o segundo em x e o segundo em y; os demais repetiriam as mesmas posições
+    assert_eq!(passos, 2);
     let regras = RegrasEsquema { modo: ModoEsquema::Geometrico, ..Default::default() };
     let r = esquema_pmi::gerar(&mut doc, &regras, false).unwrap();
-    // saem os três totais e as duas localizações com ±; entram planeza, duas perpendicularidades,
-    // a posição e as duas localizações básicas
-    assert_eq!(r.removidas, 5, "{r:?}");
-    assert_eq!(r.novas, 6, "{r:?}");
-    assert_eq!(doc.pmi.len(), antes + 1);
+    // saem as duas localizações e os passos com ±; entram planeza, duas perpendicularidades, a
+    // posição, as duas localizações e os passos básicos. Os três totais ficam: sem eles a peça não
+    // teria tamanho
+    assert_eq!(r.removidas, 2 + passos, "{r:?}");
+    assert_eq!(r.novas, 6 + passos, "{r:?}");
+    assert_eq!(doc.pmi.len(), antes + 4);
+    assert_eq!(comeca(&doc, "Total "), 3);
     let gdt = |ch: GdtChar| doc.pmi.iter().filter(move |p| matches!(&p.kind, PmiKind::Gdt { ch: c, .. } if *c == ch)).collect::<Vec<_>>();
     let pl = gdt(GdtChar::Planeza);
     assert_eq!(pl.len(), 1);

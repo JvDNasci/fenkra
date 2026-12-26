@@ -6,6 +6,7 @@
 //! e por isso o recálculo pode guardar o resultado pelo conteúdo. Este crate não conhece o documento
 //! nem o OpenCASCADE: quem liga a malha à árvore é o `fenkra-solidos`.
 
+pub mod alinhar;
 pub mod booleana;
 pub mod bvh;
 pub mod cena;
@@ -15,9 +16,11 @@ pub mod diagnostico;
 pub mod embutir;
 pub mod impressao;
 pub mod miniatura;
+pub mod nuvem;
 pub mod obj;
 pub mod ply;
 pub mod reparo;
+pub mod secao;
 pub mod solda;
 pub mod stl;
 pub mod tmf;
@@ -63,6 +66,8 @@ pub const ITENS_FORA: &[&str] = &[
     "sólido paramétrico sem malha pronta",
     "furo em face",
     "canto arredondado de perfil",
+    "variante",
+    "objeto oculto",
     "cavidade interna que ficou como sólido à parte",
     "peça com vários materiais, que ficou com a cor do maior",
 ];

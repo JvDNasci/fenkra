@@ -167,7 +167,25 @@ pub fn exibicao(m: &Malha) -> Mesh {
     saida
 }
 
+/// Nuvem com mais pontos que isto mostra só uma parte; a conta usa todos.
+const TETO_PEDRINHAS: usize = 60_000;
+
 fn entrada(malha: Malha, nota: Option<String>) -> Entrada {
+    if malha.tris.is_empty() {
+        let mut exibicao = exibicao(&fenkra_malha::nuvem::pedrinhas(&malha, TETO_PEDRINHAS));
+        // a pedrinha é só um sinal do ponto: sem aresta e sem área
+        exibicao.edges = vec![];
+        exibicao.edge_ranges = vec![];
+        exibicao.edge_mids = vec![];
+        exibicao.edge_geom = vec![];
+        exibicao.edge_smooth = vec![];
+        exibicao.edge_faces = vec![];
+        exibicao.face_info.iter_mut().for_each(|f| f.area = 0.);
+        let n = malha.pos.len().max(1) as f64;
+        let centro = malha.pos.iter().fold([0.; 3], |s, p| geo3d::add(s, *p)).map(|v| v / n);
+        let diagnostico = Diagnostico { vertices: malha.pos.len(), ..Default::default() };
+        return Entrada { exibicao, malha, massa: MassProps { volume: 0., area: 0., center: centro }, diagnostico, nota };
+    }
     let diagnostico = malha.diagnostico();
     let massa = MassProps { volume: if diagnostico.arestas_livres == 0 { malha.volume() } else { 0. }, area: diagnostico.area, center: malha.centro() };
     Entrada { exibicao: exibicao(&malha), malha, massa, diagnostico, nota }
@@ -175,12 +193,23 @@ fn entrada(malha: Malha, nota: Option<String>) -> Entrada {
 
 /// Acha pela chave ou calcula e guarda.
 fn obter(chave: Chave, calcular: impl FnOnce() -> Result<(Malha, Option<String>), String>) -> Result<Arc<Entrada>, String> {
+    obter_ou_nuvem(chave, || {
+        let r = calcular()?;
+        if r.0.tris.is_empty() {
+            return Err("a operação deixou a malha sem triângulos".into());
+        }
+        Ok(r)
+    })
+}
+
+/// Como `obter`, aceitando a nuvem de pontos (B158), que não tem triângulos.
+fn obter_ou_nuvem(chave: Chave, calcular: impl FnOnce() -> Result<(Malha, Option<String>), String>) -> Result<Arc<Entrada>, String> {
     if let Some(e) = guardada(&chave) {
         return Ok(e);
     }
     let (malha, nota) = calcular()?;
-    if malha.tris.is_empty() {
-        return Err("a operação deixou a malha sem triângulos".into());
+    if malha.pos.is_empty() {
+        return Err("a operação não deixou nenhum ponto".into());
     }
     let e = Arc::new(entrada(malha, nota));
     guardar(chave, e.clone());
@@ -258,11 +287,9 @@ impl Ctx<'_> {
             m.dados.clone().into_bytes()
         };
         let chave = chave_de(&[b"importar", &origem]);
-        let e = obter(chave, || {
+        let e = obter_ou_nuvem(chave, || {
             let malha = if m.dados.is_empty() {
-                let cena = fenkra_malha::ler_arquivo(&arquivo).map_err(|e| e.to_string())?;
-                let partes = cena.no_lugar();
-                juntar(&partes).soldada()
+                fenkra_malha::nuvem::ler_malha_ou_nuvem(&arquivo).map_err(|e| e.to_string())?
             } else {
                 let t = self.doc.malhas.get(&m.dados).ok_or("a malha embutida não está no documento")?;
                 texto::de_texto(&t.0).map_err(|e| e.to_string())?
@@ -271,10 +298,13 @@ impl Ctx<'_> {
         })?;
         // segunda importação no mesmo coletor: as malhas ficam num corpo só, como os sólidos unidos
         let corpo = match self.malhas.get(&f.target) {
+            Some(atual) if atual.entrada.malha.tris.is_empty() != e.malha.tris.is_empty() => {
+                return Err("nuvem e malha não ficam no mesmo corpo: importe em outro coletor".into());
+            }
             Some(atual) => {
                 let chave = chave_de(&[b"juntar", &atual.chave, &chave]);
                 let (a, b) = (atual.entrada.clone(), e);
-                CorpoMalha { entrada: obter(chave, || Ok((juntar([&a.malha, &b.malha]), None)))?, chave, dono: f.id }
+                CorpoMalha { entrada: obter_ou_nuvem(chave, || Ok((juntar([&a.malha, &b.malha]), None)))?, chave, dono: f.id }
             }
             None => CorpoMalha { entrada: e, chave, dono: f.id },
         };
@@ -283,8 +313,17 @@ impl Ctx<'_> {
         Ok(aviso)
     }
 
-    fn corpo_de(&self, alvo: Id) -> Result<CorpoMalha, String> {
+    /// Corpo de malha ou nuvem do coletor.
+    fn corpo_ou_nuvem(&self, alvo: Id) -> Result<CorpoMalha, String> {
         self.malhas.get(&alvo).cloned().ok_or_else(|| format!("o coletor '{}' não tem corpo de malha", self.doc.name_of(alvo)))
+    }
+
+    fn corpo_de(&self, alvo: Id) -> Result<CorpoMalha, String> {
+        let c = self.corpo_ou_nuvem(alvo)?;
+        if c.entrada.malha.tris.is_empty() {
+            return Err(format!("'{}' é uma nuvem de pontos, sem triângulos: use a Engenharia reversa para tirar superfícies dela", self.doc.name_of(alvo)));
+        }
+        Ok(c)
     }
 
     pub(crate) fn operar_malha(&mut self, f: &Feature, m: &MeshOp) -> Result<Option<String>, String> {
@@ -330,7 +369,10 @@ impl Ctx<'_> {
                 }
                 let c = self.corpo_de(f.target)?;
                 let (malha_tool, id_tool): (Arc<Entrada>, Vec<u8>) = match (self.malhas.get(&b.tool), self.body(b.tool)) {
-                    (Some(t), _) => (t.entrada.clone(), t.chave.to_vec()),
+                    (Some(_), _) => {
+                        let t = self.corpo_de(b.tool)?;
+                        (t.entrada.clone(), t.chave.to_vec())
+                    }
                     (None, Some(s)) => {
                         let id = impressao_da_forma(s).into_bytes();
                         let k = chave_de(&[b"forma", &id]);
@@ -395,6 +437,43 @@ impl Ctx<'_> {
                 self.bodies.remove(&f.target);
                 self.por_corpo(f, chave, e)
             }
+            MeshOpKind::Nuvem(n) => {
+                let c = self.corpo_ou_nuvem(f.target)?;
+                if !c.entrada.malha.tris.is_empty() {
+                    return Err("o corpo já tem triângulos: para malha use Reparar e Decimar".into());
+                }
+                if !n.limpar && !n.reduzir {
+                    return Err("ligue a limpeza, a redução ou as duas".into());
+                }
+                let viz = if n.limpar { ev(&n.vizinhos, &self.vars, "vizinhos")?.round().clamp(1., 200.) as usize } else { 0 };
+                let sigma = if n.limpar { ev(&n.sigma, &self.vars, "desvios padrão")? } else { 0. };
+                let passo = if n.reduzir { ev(&n.passo, &self.vars, "espaçamento")? } else { 0. };
+                let chave = chave_de(&[b"nuvem", &c.chave, format!("{}|{}|{viz}|{sigma}|{passo}", n.limpar, n.reduzir).as_bytes()]);
+                let antes = c.entrada.malha.pos.len();
+                let e = obter_ou_nuvem(chave, || {
+                    let (mut m, mut nota) = (c.entrada.malha.clone(), vec![]);
+                    if n.limpar {
+                        let (l, saiu) = fenkra_malha::nuvem::limpar(&m, viz, sigma).map_err(|e| e.to_string())?;
+                        m = l;
+                        nota.push(format!("{saiu} pontos soltos tirados"));
+                    }
+                    if n.reduzir {
+                        m = fenkra_malha::nuvem::reduzir(&m, passo).map_err(|e| e.to_string())?;
+                    }
+                    nota.push(format!("{antes} → {} pontos", m.pos.len()));
+                    Ok((m, Some(nota.join(", "))))
+                })?;
+                self.por_corpo(f, chave, e)
+            }
+            MeshOpKind::Mover { m, nota } => {
+                let c = self.corpo_ou_nuvem(f.target)?;
+                if !fenkra_malha::cena::e_rigida(m) {
+                    return Err("a matriz do alinhamento deforma a malha: refaça o alinhamento".into());
+                }
+                let chave = chave_de(&[b"mover", &c.chave, &parametros]);
+                let e = obter_ou_nuvem(chave, || Ok((c.entrada.malha.transformada(m), (!nota.is_empty()).then(|| nota.clone()))))?;
+                self.por_corpo(f, chave, e)
+            }
         }
     }
 
@@ -411,6 +490,10 @@ impl Ctx<'_> {
 
 /// O que o comando deve dizer sobre uma malha que não fecha.
 fn aviso_de(d: &Diagnostico) -> Option<String> {
+    // a nuvem não tem triângulo para fechar
+    if d.triangulos == 0 {
+        return None;
+    }
     (!d.estanque()).then(|| format!("malha não estanque: {} arestas livres, {} não manifold, {} invertidas", d.arestas_livres, d.arestas_nao_manifold + d.vertices_nao_manifold, d.arestas_invertidas))
 }
 
@@ -488,11 +571,30 @@ pub fn malhas_do_documento(doc: &Document, desvio: f64, angulo: f64) -> Result<V
             if let Some(s) = cx.body(c.id) {
                 v.push((c.id, c.name.clone(), c.color, malha_da_forma(s, desvio, angulo)?));
             }
-            if let Some(m) = cx.malhas.get(&c.id) {
+            // nuvem de pontos não tem triângulo para gravar
+            if let Some(m) = cx.malhas.get(&c.id).filter(|m| !m.entrada.malha.tris.is_empty()) {
                 v.push((c.id, c.name.clone(), c.color, m.entrada.malha.clone()));
             }
         }
         Ok(v)
+    })
+    .ok_or("o documento não pôde ser calculado")?
+}
+
+/// Malha fina de todos os corpos B-rep do documento, para o encaixe e o mapa de desvio (B158), e o
+/// desvio dessa malha até a forma exata.
+pub fn malha_dos_solidos(doc: &Document) -> Result<(Malha, f64), String> {
+    com_contexto(doc, |cx| -> Result<(Malha, f64), String> {
+        let (mut v, mut incerteza) = (Vec::new(), 0f64);
+        for s in cx.doc.collectors.iter().filter_map(|c| cx.body(c.id)) {
+            let d = desvio_automatico(s) / 5.;
+            incerteza = incerteza.max(d);
+            v.push(malha_da_forma(s, d, 0.1)?);
+        }
+        if v.is_empty() {
+            return Err("a peça não tem sólido para comparar".into());
+        }
+        Ok((juntar(&v), incerteza))
     })
     .ok_or("o documento não pôde ser calculado")?
 }
@@ -506,13 +608,14 @@ pub struct CorpoColorido {
 
 /// Malha de um corpo B-rep, partida pela cor de cada face. A cor é a do comando que criou a face, ou a
 /// do coletor. A partição é por face, e a solda das partes devolve a casca inteira.
-fn partes_por_cor(s: &Shape, donos: &[Id], doc: &Document, cor: [u8; 3], desvio: f64, angulo: f64) -> Result<Vec<(Malha, [u8; 3])>, String> {
+fn partes_por_cor(s: &Shape, donos: &[Id], papeis: &[i32], doc: &Document, cor: [u8; 3], desvio: f64, angulo: f64) -> Result<Vec<(Malha, [u8; 3])>, String> {
     let k = s.mesh_angle(desvio, angulo).map_err(|e| e.0)?;
     let pos: Vec<[f64; 3]> = k.positions.chunks_exact(3).map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])]).collect();
     let mut grupos: Vec<([u8; 3], Vec<[u32; 3]>)> = Vec::new();
+    let das_copias = crate::copias::aparencias(doc, donos, papeis);
     for (i, inicio) in k.face_ranges.iter().enumerate() {
         let fim = k.face_ranges.get(i + 1).copied().unwrap_or(k.indices.len() as u32);
-        let propria = donos.get(i).and_then(|d| doc.features.iter().find(|f| f.id == *d)).and_then(|f| f.appearance.as_ref()).map(|a| a.color).unwrap_or(cor);
+        let propria = donos.get(i).and_then(|d| doc.features.iter().find(|f| f.id == *d)).and_then(|f| f.appearance).or_else(|| das_copias.get(i).copied().flatten()).map(|a| a.color).unwrap_or(cor);
         let g = match grupos.iter().position(|(c, _)| *c == propria) {
             Some(g) => g,
             None => {
@@ -530,10 +633,10 @@ pub fn corpos_coloridos(doc: &Document, desvio: f64, angulo: f64) -> Result<Vec<
     com_contexto(doc, |cx| -> Result<Vec<CorpoColorido>, String> {
         let mut v = Vec::new();
         for c in cx.doc.collectors.iter().filter(|c| c.visible) {
-            if let Some((s, donos, _)) = cx.body_owned(c.id) {
-                v.push(CorpoColorido { coletor: c.id, nome: c.name.clone(), partes: partes_por_cor(s, donos, cx.doc, c.color, desvio, angulo)? });
+            if let Some((s, donos, papeis)) = cx.body_owned(c.id) {
+                v.push(CorpoColorido { coletor: c.id, nome: c.name.clone(), partes: partes_por_cor(s, donos, papeis, cx.doc, c.color, desvio, angulo)? });
             }
-            if let Some(m) = cx.malhas.get(&c.id) {
+            if let Some(m) = cx.malhas.get(&c.id).filter(|m| !m.entrada.malha.tris.is_empty()) {
                 v.push(CorpoColorido { coletor: c.id, nome: c.name.clone(), partes: vec![(m.entrada.malha.clone(), c.color)] });
             }
         }
@@ -544,7 +647,7 @@ pub fn corpos_coloridos(doc: &Document, desvio: f64, angulo: f64) -> Result<Vec<
 
 /// STL com corpo de malha: corpo B-rep sai pela malha do preset, corpo de malha sai como está.
 pub(crate) fn exportar_stl(cx: &Ctx, coletor: Option<Id>, forma: &Shape, path: &str, preset: PresetStl) -> Result<(), String> {
-    let mut partes: Vec<Malha> = cx.doc.collectors.iter().filter(|c| coletor.is_none_or(|x| x == c.id)).filter_map(|c| cx.malhas.get(&c.id)).map(|m| m.entrada.malha.clone()).collect();
+    let mut partes: Vec<Malha> = cx.doc.collectors.iter().filter(|c| coletor.is_none_or(|x| x == c.id)).filter_map(|c| cx.malhas.get(&c.id)).filter(|m| !m.entrada.malha.tris.is_empty()).map(|m| m.entrada.malha.clone()).collect();
     if !forma.is_null() {
         let q = preset.qualidade();
         let diagonal = forma.bbox().map(|(a, b)| geo3d::dist(a, b)).unwrap_or(100.);
@@ -573,7 +676,7 @@ pub struct DesvioBrep {
 /// fino que a diagonal pede para a exibição, e `incerteza` diz o quanto.
 pub fn desvio_malha_brep(doc: &Document, coletor_malha: Id, coletor_brep: Id) -> Result<DesvioBrep, String> {
     com_contexto(doc, |cx| {
-        let m = cx.malhas.get(&coletor_malha).ok_or("o coletor não tem corpo de malha")?;
+        let m = cx.malhas.get(&coletor_malha).filter(|m| !m.entrada.malha.tris.is_empty()).ok_or("o coletor não tem corpo de malha")?;
         let s = cx.body(coletor_brep).ok_or("o coletor não tem corpo B-rep")?;
         let incerteza = desvio_automatico(s) / 5.;
         let referencia = malha_da_forma(s, incerteza, 0.1)?;

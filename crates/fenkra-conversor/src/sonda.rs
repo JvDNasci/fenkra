@@ -106,6 +106,9 @@ impl Registro {
         if formato.e_2d() {
             return crate::plano::sondar(self, formato, pasta);
         }
+        if formato.e_placa() {
+            return crate::placa::sondar(formato, pasta);
+        }
         let caminho = pasta.join(format!("sonda.{}", formato.extensoes()[0]));
         // PMI ligado: quem não tem onde pô-lo (todos menos o STEP AP242) só o deixa de lado
         let saida = OpcoesExportar { unidade: UnidadeSaida::Polegada, esquema: crate::EsquemaSaida::Ap242, pmi_grafico: true, ..Default::default() };

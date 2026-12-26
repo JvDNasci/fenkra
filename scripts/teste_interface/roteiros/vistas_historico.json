@@ -1,0 +1,10 @@
+{
+  "descricao": "Vista anterior e próxima, zoom por janela. Peça de exemplo aberta. Girar com o mouse, soltar, esperar meio segundo e apertar Alt+Left: volta. Alt+Right: avança. Ctrl+Z não muda a vista. Alt+Z: a faixa do alto pede o retângulo; arrastar sobre um furo: ele enche a vista e nada fica selecionado. Alt+Z e Esc: a seleção que havia continua. Os arrastos dependem da posição na captura.",
+  "passos": [
+    {
+      "acao": "foto",
+      "nome": "vistas_historico",
+      "esperar": 6
+    }
+  ]
+}

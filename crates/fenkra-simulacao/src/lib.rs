@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Análise estática linear de uma peça sólida (B132, B159, B193, B195).
+//! Análise estática linear de uma peça sólida (B132, B159, B193, B195), modos de vibração e calor (B194).
 //!
 //! Recebe a malha fechada da superfície com o número da face de cada triângulo, o material, as fixações e
 //! as cargas; devolve deslocamento, tensão de von Mises e reações. Não conhece documento, interface nem
@@ -14,13 +14,15 @@ pub mod elemento;
 pub mod grade;
 pub mod leitura;
 mod calculo;
+pub mod fadiga;
 pub mod materiais;
 pub mod medidas;
 pub mod sistema;
 pub mod validacao;
+mod validacao_fisica;
 pub mod verificar;
 
-pub use calculo::{Apoio, Interno};
+pub use calculo::{contato, externo, flambagem, modal, termica, topologia, Apoio, Interno};
 pub use materiais::{mecanica, Mecanica};
 pub use verificar::{verificar, Aviso, Problema};
 

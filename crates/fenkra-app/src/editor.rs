@@ -912,6 +912,9 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
             if bodies.is_empty() {
                 ui.label(RichText::new(tr("sem corpos")).weak());
             }
+            section(ui, "Pegada de carbono do material");
+            let volumes: Vec<_> = bodies.iter().map(|(cid, vol, _)| (*cid, *vol)).collect();
+            crate::carbono_ui::quadro(ui, doc, &volumes);
             // B336: o que antes ficava no canto da viewport
             section(ui, "Propriedades de geometria");
             for ((cid, _, _), g) in bodies.iter().zip(&geo) {

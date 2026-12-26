@@ -35,10 +35,19 @@ fn nome_do_corpo(c: &Ocorrencia, parte: usize, partes: usize) -> String {
 
 /// Monta o documento com o selo de origem. Devolve também quantos corpos entraram.
 pub fn montar_documento(modelo: &ModeloNeutro, nome: &str, caminho: &str, selo: SeloOrigem) -> Result<(Document, usize), ErroConv> {
-    let mut doc = Document::new(nome);
+    montar_sobre(Document::new(nome), None, modelo, caminho, selo)
+}
+
+/// Como [`montar_documento`], sobre um documento que já tem o corpo do produto `pronto` com a receita
+/// dele: a placa eletrônica entra como esboço e extrusão, e só os componentes como corpo pronto.
+pub(crate) fn montar_sobre(mut doc: Document, pronto: Option<usize>, modelo: &ModeloNeutro, caminho: &str, selo: SeloOrigem) -> Result<(Document, usize), ErroConv> {
     let primeiro = doc.active_collector;
-    let (mut corpos, mut coletores) = (0, 0);
+    let ja = usize::from(pronto.is_some());
+    let (mut corpos, mut coletores) = (ja, ja);
     for c in modelo.ocorrencias() {
+        if pronto == Some(c.produto) {
+            continue;
+        }
         let Some(forma) = modelo.xde.produtos[c.produto].forma.as_ref() else { continue };
         let partes = corpos_da(forma, &c)?;
         for (i, parte) in partes.iter().enumerate() {

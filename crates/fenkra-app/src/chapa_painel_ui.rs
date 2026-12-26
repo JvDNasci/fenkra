@@ -1,38 +1,14 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! B625: os campos dos furos flangeados em série e da passagem de reforçador, dentro dos painéis do
-//! furo flangeado e do recorte.
+//! B625: os campos da passagem de reforçador, dentro do painel do recorte.
 
-use crate::editor::{check, expr};
+use crate::editor::expr;
 use crate::i18n::tr;
 use eframe::egui::{self, RichText};
-use fenkra_core::{PassagemReforcador, SerieFlangeada, SmCut, SmFlangedHole};
+use fenkra_core::{PassagemReforcador, SmCut};
 use std::collections::HashMap;
 
 /// O modo do recorte que faz a passagem de reforçador.
 pub const PASSAGEM: u8 = 3;
-
-/// A caixa "em série" e os campos dela. Devolve se a série está ligada (o diâmetro sai da altura da
-/// alma, então o campo do diâmetro some).
-pub fn serie(ui: &mut egui::Ui, h: &mut SmFlangedHole, vars: &HashMap<String, f64>) -> bool {
-    let mut ligada = h.serie.is_some();
-    if check(ui, &mut ligada, "em série, com o diâmetro seguindo a altura da alma").changed() {
-        // valores de partida, para ajustar na peça
-        h.serie = ligada.then(|| SerieFlangeada { quantidade: "5".into(), margem: "20".into(), maximo: String::new() });
-    }
-    let Some(s) = &mut h.serie else { return false };
-    expr(ui, "Quantidade", &mut s.quantidade, vars, "");
-    expr(ui, "Margem até a borda", &mut s.margem, vars, "mm");
-    let mut limite = !s.maximo.is_empty();
-    if check(ui, &mut limite, "limitar o diâmetro").changed() {
-        s.maximo = if limite { "50".into() } else { String::new() };
-    }
-    if limite {
-        expr(ui, "Diâmetro máximo", &mut s.maximo, vars, "mm");
-    }
-    expr(ui, "Altura do colar", &mut h.height, vars, "mm");
-    ui.label(RichText::new(tr("Desenhe uma linha ao longo da alma. Cada furo fica no meio da altura; o diâmetro é a altura ali menos duas margens. Na planificada sai o pré-furo, estimado por volume constante.")).weak().small());
-    true
-}
 
 /// Entrar ou sair do modo de passagem cria ou tira os campos dela.
 pub fn acerta_modo(c: &mut SmCut) {

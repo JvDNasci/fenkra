@@ -328,6 +328,10 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   https://ntrs.nasa.gov/api/citations/19900009424/downloads/19900009424.pdf (lido só pelo resumo da busca).
 - Família `pino_colar_ilustrativo`: medidas do Fenkra, **sem fonte**, para mostrar o colar que a HL18 não traz.
 - Método (arco na guia, caminho reto sobre a face, normal por ponto): geometria conhecida, escrita por nós.
+- Estágios, estações, conferência e grupos (ADR 0151, 25/12/2026): nenhuma fonte nova. **Sugestões do programa, sem
+  norma**, todas editáveis: furo piloto de 0,75 do corpo arredondado a 0,1 mm; ferramenta de partida com 4 diâmetros de
+  largura e 10 de altura. Folga de 0,2 mm entre a chapa e o cilindro da ferramenta e 0,05 mm³ de volume comum como
+  encosto são tolerâncias do cálculo.
 
 ## Assistente de ligações (B628, 25/12)
 - Nenhuma fonte nova foi consultada. Resistências pelas funções de `st_ligacoes.rs` (NBR 8800, já registradas no B135).
@@ -396,6 +400,95 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
   grupo na lista se chama "medidas sugeridas". A forma da ranhura (lábio, largura interna, fundo a 45°) é desenho
   próprio. Antes de usar para comprar ou fabricar, conferir com a extrusão do fornecedor.
 
-## Furos flangeados em série e passagem de reforçador (B625, 26/12)
-- Pré-furo por volume constante (`d0² = d² − 4·(d + t)·h`): geometria, sem fonte externa. Margem, colar, largura,
-  altura e alívio que o painel propõe são valores de partida editáveis, não são medida de norma.
+## Passagem de reforçador (B625, 26/12)
+- Sem fonte externa: largura, altura e alívio que o painel propõe são valores de partida editáveis, não são medida de
+  norma.
+
+## Vibração, calor e domínio de fluido (B194, B196, B161, ADR 0133), 26/12/2026
+
+Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou código copiado. As páginas foram lidas pelo
+**resumo da busca**, sem abrir a página inteira.
+
+- Condutividade e dilatação dos inox 304 e 316 (15 W/(m·K) e 16 µm/(m·K)): MakeItFrom, EN 1.4301 e EN 1.4401,
+  https://www.makeitfrom.com, e ficha do 1.4401, https://www.matthey.ch. Fecham entre si.
+- Alumínio 6061 (166 W/(m·K) e 23,6 µm/(m·K)): Wikipédia em inglês, "6061 aluminium alloy", e
+  https://mechcodex.com/materials/6061-t6-aluminum. A condutividade varia com a têmpera.
+- Aço 1020 (52 W/(m·K) e 12 µm/(m·K)): **uma fonte só**, MakeItFrom. Aparece como sugestão a conferir no certificado.
+- Os outros materiais não têm sugestão: a pessoa digita. O coeficiente de convecção também é sempre digitado.
+- Frequências de viga (β = 1,8751, 4,6941 e 4,7300), condução em barra, parede e tubo, e tensão da barra presa: fórmulas
+  de livro-texto, com a conta à mão nos testes.
+- OpenFOAM: guia público do snappyHexMesh, https://doc.openfoam.com/2306/, para os nomes dos campos dos arquivos. Os
+  arquivos gravados foram escritos por nós. Intensidade de 5 % e mistura de 7 % do diâmetro são valores de praxe para
+  a partida da turbulência, sem fonte aberta.
+## Simulação: análises extras (B160, B133, B132, 25/12)
+- Flambagem de Euler, regra de Miner, correção de Goodman e método SIMP com critério de ótimo: teoria de domínio público, escrita
+  de conhecimento geral. Nenhuma curva de material nem fator de norma.
+- Formato dos arquivos do CalculiX: manual público do programa, versão 2.7, em web.mit.edu (`*NODE OUTPUT`, `*NODE PRINT`, C3D20 e
+  formato do `.frd`). A ordem dos nós do C3D20, a sintaxe de `*PLASTIC`, `*STATIC` e `*CLOAD` e a frase da soma de forças no `.dat`
+  vieram de conhecimento geral e ainda não foram conferidas com o programa. Nenhum código do CalculiX foi copiado.
+
+## Cena em GLB, Blender e linha do tempo do filme (B140, B183, B586, 25/12)
+- glTF 2.0 e extensões KHR (`lights_punctual`, `materials_ior`, `_transmission`, `_clearcoat`, `_specular`,
+  `_emissive_strength`): nomes e unidades da especificação aberta do Khronos, de memória.
+- Radiance HDR (RGBE sem compressão): formato aberto, escrito a partir da descrição conhecida.
+- API Python do Blender (software livre): de memória, conferida rodando o script no Blender 4.4 sem janela. A
+  potência de cada tipo de luz foi medida ali, com uma placa branca, e não copiada de tabela.
+- Caminho da câmera: curva de Catmull-Rom, fórmula de livro-texto.
+## Tubulação, chicote, moldes e NC1 de rasgos (B127, B128, B138, B176, B574, 26/12)
+- Interseção de dois cilindros desenrolada, tangente de dobra `R·tan(θ/2)`, projeção isométrica, volume por Pappus e
+  sólido de Steinmetz: geometria de domínio público, deduzida e conferida nos testes.
+- Número de traço igual ao diâmetro externo do tubo em dezesseis avos de polegada: resumo de busca pública de
+  26/12 que cita a tabela aberta em chasebays.com/pages/an-plumbing-info-and-thread-chart; a página não foi aberta.
+  Nenhuma medida de rosca, cone ou porca foi usada.
+- Proporções de partida das conexões, ocupação de 0,7 do feixe e sobra de 25 mm: escolhas nossas, sem norma, ditas
+  na tela como sugestão ou estimativa.
+- Bloco IK do NC1: a sintaxe segue a do AK já registrada acima. O **sentido horário não foi confirmado**: as duas
+  buscas não acharam a especificação e a página de ajuda que confirma o AK recusou o acesso. O arquivo gravado avisa.
+## Formatos abertos de troca: OFF, 3DS, USD em texto e PLT (B600, 25/12)
+- Estrutura do OFF (cabeçalho, contagens, vértices, faces, cor), dos blocos do 3DS (códigos, tamanhos, índices de 16
+  bits), das palavras do USD em texto e dos comandos da linguagem de pena (duas letras, 0,025 mm por passo): escritas
+  de memória, a partir do conhecimento geral desses formatos. Nenhuma especificação foi aberta nesta leva e nenhum
+  código foi copiado. Os testes gravam e leem com o próprio Fenkra; falta conferir com arquivos de outros programas.
+
+## Placa eletrônica em IDF e IDX (B142, 25/12)
+- **IDF**: ordem dos campos, unidades (THOU, MM, TNM), sentido do ângulo e regra do componente embaixo conferidos no
+  leitor do KiCad (software livre, `utils/idftools`, https://gitlab.com/kicad/code/kicad) e na documentação do pacote
+  `idf-parser` (https://docs.rs/idf-parser). Só o entendimento do formato; nenhum código copiado. A placa de prova foi
+  escrita aqui.
+- **IDX (EDMD)**: **sem fonte conferida.** Nem o esquema nem um arquivo de exemplo público foram achados; as etiquetas
+  vêm de memória. Por isso a leitura aparece como Experimental no relatório da importação.
+## Engenharia reversa (B158, 25/12)
+- Nenhuma página externa aberta e nenhum código de terceiros. São métodos de conhecimento geral, escritos aqui: rotação por quatérnio,
+  encaixe iterativo ponto a plano, normal pelo plano dos vizinhos, crescimento de região e mínimos quadrados amortecidos.
+- Superfície livre (B175): B-spline por mínimos quadrados e Cholesky, também de conhecimento geral.
+- As peças de prova são geradas em código, com ruído de semente fixa. Nenhuma medida de norma.
+## Forma livre por polos e pegada de carbono (B154, B147, 26/12)
+- Avaliação da B-spline (de Boor) e inserção de nó (Boehm): algoritmos de livro-texto, escritos de conhecimento geral;
+  nenhum código ou texto copiado. A face usa a classe de superfície B-spline do OpenCASCADE.
+- Pegada de carbono: só massa × fator. O fator e a fonte são digitados pela pessoa; o programa não traz nenhum número.
+## Furos de alívio em série na alma (B582, 26/12)
+- Proporção de 0,5 da altura, margem de 10 mm e menor diâmetro de 10 mm: valores de partida do programa, mostrados como
+  sugestão. Nenhuma tabela ou norma foi consultada; a distribuição é geometria escrita do zero.
+## Ergonomia (B152, B178, B208, B209, ADR 0135), 26/12/2026
+- **Só números e regras de pontuação**, escritos com nossas palavras. Nenhum texto, figura ou planilha copiado.
+- Medidas do corpo: ANSUR II, Gordon e outros, *2012 Anthropometric Survey of U.S. Army Personnel*, NATICK/TR-15/007,
+  2014, distribuição livre (https://tools.openlab.psu.edu/publicData/ANSURII-TR15-007.pdf). Percentis 5, 50 e 95 de
+  homens e mulheres. São militares dos Estados Unidos: valor sugerido e editável.
+- Limites das juntas: estudo de amplitude articular do CDC (Soucie e outros, 2010,
+  https://archive.cdc.gov/www_cdc_gov/ncbddd/jointrom), homens de 20 a 44 anos; e, para o que ele não mede, Luttgens e
+  Hamilton, 1997, pela tabela em https://wikem.org/wiki/Joint_ROM_(Table). A flexão do tronco de 90° é sugestão, sem fonte.
+- RULA: McAtamney e Corlett, 1993. Tabelas A, B e C e regras pela planilha pública
+  https://ergo-plus.com/wp-content/uploads/RULA.pdf; regras conferidas em
+  https://www.ergonautas.upv.es/metodos/rula. **Os números das três tabelas foram lidos numa fonte só.**
+- REBA: Hignett e McAtamney, 2000. Tabelas pela planilha pública https://ergo-plus.com/wp-content/uploads/REBA.pdf,
+  iguais às do código aberto https://github.com/rs9000/ergonomics; regra das pernas conferida em
+  https://www.ergonautas.upv.es/metodos/reba/reba-ayuda.php.
+- OWAS: Karhu, Kansi e Kuorinka, 1977. As 252 combinações por
+  https://www.ergonautas.upv.es/metodos/owas/owas-ayuda.php, iguais às de um artigo do IJPTE, vol. 2, n. 1, 2023,
+  p. 103-112. Um instrutivo universitário diverge em cerca de 13 células e foi descartado.
+- NIOSH: equação revisada de 1991. Multiplicadores e tabela de frequência iguais em
+  https://www.ergonautas.upv.es/metodos/niosh/niosh-ayuda.php e no manual técnico da OSHA, seção VII, capítulo 1. O
+  exemplo do teste (limite de 8,60 kg, índice 1,48) é de https://ergo-plus.com/niosh-lifting-equation-single-task/.
+- **Critério do Fenkra, sem fonte:** faixas de verde, amarelo e vermelho; tolerâncias de 5° e 10° para dizer que uma
+  parte está torta ou girada; três quartos do limite como fim de curso; índice de conforto; grossura dos membros; passo
+  de 600 mm, 1 m/s e balanço da caminhada.

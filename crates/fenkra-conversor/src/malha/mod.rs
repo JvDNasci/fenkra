@@ -17,8 +17,11 @@ mod gltf;
 mod ifc;
 mod ifc_extrusao;
 mod nos3d;
+mod off;
 mod ponte;
+mod tresds;
 mod usd;
+mod usd_ler;
 mod vrml;
 mod x3d;
 
@@ -52,7 +55,7 @@ impl Default for OpcoesMalha {
 
 /// Lê a cena de um arquivo, já em milímetros e com Z para cima.
 pub(crate) fn ler_cena(formato: Formato, caminho: &Path) -> Result<Cena, ErroConv> {
-    let bytes = std::fs::read(caminho).map_err(|e| ErroConv::Leitura(format!("não foi possível ler '{}': {e}", caminho.display())))?;
+    let bytes = crate::importar::ler_arquivo(caminho)?;
     let nome = caminho.file_stem().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let mut cena = match formato {
         Formato::Stl => stl::ler(&bytes).map_err(ErroConv::from),
@@ -66,6 +69,10 @@ pub(crate) fn ler_cena(formato: Formato, caminho: &Path) -> Result<Cena, ErroCon
         Formato::Collada => collada::ler(&bytes),
         Formato::Ifc => ifc::ler(&bytes),
         Formato::Fbx => fbx::ler(&bytes),
+        Formato::Off => off::ler(&bytes),
+        Formato::Tresds => tresds::ler(&bytes),
+        Formato::Usda => usd_ler::ler(&bytes),
+        Formato::Usdz => usd_ler::ler_pacote(&bytes),
         _ => Err(ErroConv::Formato(format!("o Fenkra grava {} mas não lê", formato.nome()))),
     }?;
     if cena.nome.is_empty() {
@@ -94,6 +101,8 @@ pub(crate) fn gravar_cena(formato: Formato, cena: &Cena, caminho: &Path, o: &Opc
         Formato::Collada => escrever(caminho, collada::gravar(cena, mm, nome).as_bytes()),
         Formato::Usda => escrever(caminho, usd::gravar_texto(cena, mm).as_bytes()),
         Formato::Usdz => escrever(caminho, &usd::gravar_pacote(cena, mm)?),
+        Formato::Off => escrever(caminho, off::gravar(cena, mm).as_bytes()),
+        Formato::Tresds => escrever(caminho, &tresds::gravar(cena, mm)?),
         Formato::Ifc => escrever(caminho, ifc::gravar(cena, mm, caminho).as_bytes()),
         _ => Err(ErroConv::Formato(format!("{} não é formato de malha", formato.nome()))),
     }
@@ -132,6 +141,21 @@ pub(crate) fn fbx_texto(b: &[u8]) -> bool {
     fbx::e_texto(b)
 }
 
+/// O conteúdo é OFF, pela palavra do cabeçalho?
+pub(crate) fn e_off(b: &[u8]) -> bool {
+    off::parece(b)
+}
+
+/// O conteúdo é 3DS, pelo bloco principal?
+pub(crate) fn e_3ds(b: &[u8]) -> bool {
+    tresds::parece(b)
+}
+
+/// O conteúdo é USD na versão binária? É reconhecido para a mensagem dizer o que fazer.
+pub(crate) fn e_usd_binario(b: &[u8]) -> bool {
+    b.starts_with(usd_ler::BINARIO)
+}
+
 /// Provedor dos formatos de malha, em Rust puro: nenhum deles precisa do kernel para ser lido.
 pub struct ProvedorMalha;
 
@@ -148,9 +172,8 @@ impl Provedor for ProvedorMalha {
         let base = Capacidades { ler: true, gravar: true, malha: true, ..Default::default() };
         match formato {
             Formato::Stl => base,
-            Formato::Obj | Formato::Ply => Capacidades { cor: true, ..base },
-            Formato::Tmf | Formato::Amf | Formato::Gltf | Formato::Glb | Formato::Vrml | Formato::X3d | Formato::Collada => Capacidades { cor: true, montagem: true, unidade: true, ..base },
-            Formato::Usda | Formato::Usdz => Capacidades { ler: false, cor: true, montagem: true, unidade: true, ..base },
+            Formato::Obj | Formato::Ply | Formato::Off | Formato::Tresds => Capacidades { cor: true, ..base },
+            Formato::Tmf | Formato::Amf | Formato::Gltf | Formato::Glb | Formato::Vrml | Formato::X3d | Formato::Collada | Formato::Usda | Formato::Usdz => Capacidades { cor: true, montagem: true, unidade: true, ..base },
             Formato::Ifc => Capacidades { cor: true, unidade: true, ..base },
             Formato::Fbx => Capacidades { gravar: false, cor: true, montagem: true, unidade: true, ..base },
             _ => Capacidades::default(),

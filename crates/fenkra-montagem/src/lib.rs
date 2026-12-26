@@ -16,6 +16,7 @@ pub mod custo;
 pub mod instrucoes;
 pub mod display;
 pub mod encaixe;
+pub mod ergonomia;
 pub mod estudo;
 pub mod releitura;
 pub mod engrenagens;
@@ -201,6 +202,12 @@ pub struct Node {
     /// Só muda o desenho; volume, massa e seleção continuam os da peça
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub simplificada: bool,
+    /// não entra na lista de materiais nem nas quantidades (continua no 3D e na massa)
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub fora_da_lista: bool,
+    /// `true` comprado, `false` fabricado; `None` = não marcado
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub comprado: Option<bool>,
 }
 
 fn yes() -> bool {
@@ -685,6 +692,9 @@ pub struct Assembly {
     /// ajustes do Render e da filmagem desta montagem (B157, B586); ausente = de fábrica
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub render: Option<Box<fenkra_core::render_cfg::ConfigRender>>,
+    /// manequins de ergonomia: fora da lista de peças e da massa (ver [`ergonomia`])
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manequins: Vec<ergonomia::Manequim>,
 }
 
 /// Qual configuração da peça um componente usa. O nome precisa existir na tabela da peça: se não
@@ -708,6 +718,7 @@ impl Assembly {
             || self.features.iter().any(|f| f.id == id)
             || self.fileiras.iter().any(|f| f.id == id)
             || self.espelhados.iter().any(|e| e.id == id)
+            || self.manequins.iter().any(|m| m.id == id)
     }
 
     /// Prepara as referências de uma restrição de movimento (engrenagem, cremalheira) com as
@@ -818,7 +829,7 @@ impl Assembly {
     }
 
     pub fn new(name: &str) -> Self {
-        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], itens_pela_arvore: false, pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], sob_pedido: false, regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None }
+        Assembly { format_version: 1, name: name.into(), uid: fenkra_core::formato::UidDoc::novo(), props: Properties::default(), next_id: 1, nodes: vec![], mates: vec![], rigid: vec![], params: vec![], patterns: vec![], joints: vec![], couplings: vec![], display_states: vec![], animations: vec![], explosoes: vec![], pmi: vec![], items: vec![], itens_pela_arvore: false, pmi_captures: vec![], features: vec![], pilhas: vec![], conjuntos: vec![], fileiras: vec![], espelhados: vec![], sob_pedido: false, regras_cor: vec![], interf: Default::default(), relational: false, politicas_link: vec![], params_ligados: vec![], flex: vec![], religacoes: vec![], geometria: None, esqueleto: None, contexto_livre: false, origem_oculta: false, configs: vec![], transmissoes: vec![], posicoes: vec![], instrucoes: Default::default(), render: None, manequins: vec![] }
     }
 
     /// Configuração escolhida para o componente (vazio = a ativa da própria peça).
@@ -885,6 +896,7 @@ impl Assembly {
             .or_else(|| self.patterns.iter().find(|r| r.id == id).map(|r| r.name.clone()))
             .or_else(|| self.fileiras.iter().find(|r| r.id == id).map(|r| r.nome.clone()))
             .or_else(|| self.espelhados.iter().find(|r| r.id == id).map(|r| r.nome.clone()))
+            .or_else(|| self.manequins.iter().find(|r| r.id == id).map(|r| r.nome.clone()))
             .unwrap_or_else(|| format!("#{}", id.0))
     }
 
@@ -913,7 +925,7 @@ impl Assembly {
     pub fn add_group(&mut self, name: &str, parent: Option<Id>) -> Id {
         let id = self.alloc();
         let name = self.unique(name);
-        self.nodes.push(Node { id, name, number: 0, kind: NodeKind::Group, doc_uid: String::new(), parent, placement: Placement::default(), fixed: false, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false });
+        self.nodes.push(Node { id, name, number: 0, kind: NodeKind::Group, doc_uid: String::new(), parent, placement: Placement::default(), fixed: false, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false, fora_da_lista: false, comprado: None });
         id
     }
 
@@ -923,7 +935,7 @@ impl Assembly {
         let name = self.unique(name);
         let first = !self.nodes.iter().any(|n| !matches!(n.kind, NodeKind::Group));
         let number = self.nodes.iter().map(|n| n.number).max().unwrap_or(0) + 1;
-        self.nodes.push(Node { id, name, number, kind, doc_uid: String::new(), parent, placement, fixed: first, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false });
+        self.nodes.push(Node { id, name, number, kind, doc_uid: String::new(), parent, placement, fixed: first, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false, fora_da_lista: false, comprado: None });
         id
     }
 

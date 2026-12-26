@@ -152,7 +152,7 @@ fn parametros_usados(a: &Assembly, sub: &Assembly) -> Vec<AsmParam> {
         let divisao = match &f.divisao {
             crate::fileiras::Divisao::Passo { passo: e, .. } | crate::fileiras::Divisao::Quantidade { n: e } => e,
         };
-        [&f.distancia, &f.folga_ini, &f.folga_fim, &f.linhas, &f.entre_linhas, &f.furo, divisao].iter().for_each(|e| nomes(e, &mut quer));
+        [&f.distancia, &f.folga_ini, &f.folga_fim, &f.linhas, &f.entre_linhas, &f.furo, divisao].into_iter().chain(f.expressoes_extras()).for_each(|e| nomes(e, &mut quer));
     }
     let mut vistos: HashSet<String> = HashSet::new();
     while let Some(n) = quer.pop() {
@@ -198,7 +198,7 @@ impl Assembly {
         for f in &self.fileiras {
             if dentro.contains(&f.comp) || f.pecas.iter().any(|p| dentro.contains(&p.id)) {
                 dentro.insert(f.comp);
-                dentro.extend(f.pecas.iter().map(|p| p.id).chain(f.atravessadas()));
+                dentro.extend(f.pecas.iter().map(|p| p.id).chain(f.atravessadas()).chain(f.pecas_de_estacao()));
             }
         }
         // a cópia espelhada segue a original: as duas vão juntas
@@ -402,7 +402,7 @@ impl Assembly {
         self.nodes.retain(|n| !dentro.contains(&n.id));
         // os grupos seguem aqui para as peças que ficaram; sumindo a última, ficam vazios e inofensivos
         let pos = pos.min(self.nodes.len());
-        self.nodes.insert(pos, Node { id: no, name: no_nome, number: numero, kind: NodeKind::SubAssembly { path: path.into() }, doc_uid: String::new(), parent: pai, placement: Placement::default(), fixed: fixo, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false });
+        self.nodes.insert(pos, Node { id: no, name: no_nome, number: numero, kind: NodeKind::SubAssembly { path: path.into() }, doc_uid: String::new(), parent: pai, placement: Placement::default(), fixed: fixo, visible: true, mode: LoadMode::Editavel, color: None, simplificada: false, fora_da_lista: false, comprado: None });
         (sub, no, rel)
     }
 
@@ -491,6 +491,7 @@ impl Assembly {
             t(&mut f.comp);
             f.grupo.iter_mut().for_each(t);
             f.sem_furo.iter_mut().for_each(t);
+            f.ids_extras().into_iter().for_each(t);
             f.pecas.iter_mut().for_each(|p| t(&mut p.id));
             f.pontos.iter_mut().flat_map(|p| &mut p.trechos).for_each(|x| t(&mut x.comp));
         }

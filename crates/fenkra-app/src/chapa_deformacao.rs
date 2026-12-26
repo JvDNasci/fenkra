@@ -238,6 +238,11 @@ pub fn resumo(conformacoes: &[(Id, Analise)]) -> Option<Resumo> {
     r
 }
 
+/// Maior comprimento reto que tira as abas da faixa de falha, para baixo em 0,1 mm; `None` sem falha.
+pub fn cabe(conformacoes: &[(Id, Analise)]) -> Option<f64> {
+    conformacoes.iter().filter_map(|(_, a)| a.comprimento_seguro()).reduce(f64::min).map(|h| (h * 10.).floor() / 10.)
+}
+
 /// Id do dado de tela que liga o checkbox do painel dos comandos ao app.
 fn chave() -> egui::Id {
     egui::Id::new("fenkra_mostrar_deformacao")
@@ -315,6 +320,10 @@ pub fn legenda(app: &mut crate::app::App, ctx: &egui::Context, area: Rect) {
         ui.separator();
         ui.label(RichText::new(format!("{} {} … {}", tr("ε na borda"), pct(res.eps_min), pct(res.eps_max))).small());
         ui.label(RichText::new(format!("{} {} … {} mm", tr("Espessura final"), crate::app::fmt(res.esp_min), crate::app::fmt(res.esp_max))).small()).on_hover_text(tr("Constância de volume com o raio da aba fixo: t' = t / (1 + ε). Contração engrossa a borda, estiramento afina."));
+        // B582: a aba que cabe, quando há trecho em vermelho
+        if let Some(h) = cabe(&r.conformacoes) {
+            ui.label(RichText::new(format!("{} {} mm", tr("Sem trecho vermelho até"), crate::app::fmt(h))).small().strong()).on_hover_text(tr("Maior comprimento reto de aba que tira o pior ponto da faixa vermelha, com o mesmo raio e a mesma chapa. É estimativa do modelo de conformação."));
+        }
         ui.label(RichText::new(tr("A cor cresce da dobra para a borda livre, onde vale o ε medido.")).small().weak());
     });
     if let Some(m) = saida.movido {
@@ -399,6 +408,10 @@ mod tests {
             }
         }
         let (len, a) = achou.expect("alguma aba da oval tem trechos ok, atenção e falha");
+        // B582: o comprimento que cabe é menor que o atual, e com ele não sobra falha
+        let h = cabe(&[(Id(1), a.clone())]).expect("com falha há um comprimento que cabe");
+        assert!(h < len, "{h} contra {len}");
+        assert_eq!(cabe(&[(Id(1), analisar(&pts, &outs, [0., 0., 1.], aba(h), Limites::default()))]), None);
         // vértices da aba: da linha de dobra (z = 0) à borda livre, para cima, em cada ponto da linha
         let mut por_faixa = [0usize; 4];
         let campo = Campo::novo(&a, len + a.aba.r + a.aba.t).unwrap();

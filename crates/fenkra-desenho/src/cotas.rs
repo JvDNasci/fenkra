@@ -37,6 +37,13 @@ pub struct DimOpcoes {
     /// ordem de cada âncora entre os vértices da vista, para a cota acompanhar a peça (B614)
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ordem: Vec<[u32; 4]>,
+    /// como escrever a classe de ajuste (H7, g6): 0 só a classe, 1 só os desvios, 2 os dois
+    #[serde(default, skip_serializing_if = "so_a_classe")]
+    pub ajuste: u8,
+}
+
+fn so_a_classe(v: &u8) -> bool {
+    *v == 0
 }
 
 impl DimOpcoes {

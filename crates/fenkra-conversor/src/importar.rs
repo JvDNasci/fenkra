@@ -3,6 +3,7 @@
 //! a miniatura. Roda dentro do processo filho; o resultado é só dado.
 
 use crate::relatorio::*;
+use crate::documento::montar_sobre;
 use crate::{detectar, montar_documento, texto_do_caminho, Contagem, Defeito, Destino, ErroConv, Formato, LinhaReparo, ModeloNeutro, OpcoesImportar, Registro, Relatorio, TipoDefeito};
 use fenkra_core::{Document, SeloOrigem};
 use fenkra_kernel::{version, InfoReparo, Xform};
@@ -12,6 +13,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Teto da miniatura: ela é reordenada e desenhada na CPU a cada quadro em que gira.
 pub(crate) const TRIANGULOS_DA_PREVIA: usize = 60_000;
+/// Teto do arquivo de entrada. O arquivo inteiro vai para a memória, e a malha dele ocupa algumas vezes
+/// o tamanho em disco: acima disto o computador para antes de a leitura acabar.
+const MAIOR_ARQUIVO: u64 = 2 << 30;
 /// Limites do aviso de unidade: maior medida da peça, em mm.
 const MAIOR_PLAUSIVEL: f64 = 10_000.;
 const MENOR_PLAUSIVEL: f64 = 0.1;
@@ -27,6 +31,19 @@ pub struct Previa {
     pub arestas: Vec<[[f32; 3]; 2]>,
     /// faltou espaço: algumas peças ficaram fora da miniatura
     pub incompleta: bool,
+}
+
+/// Conteúdo do arquivo, com o tamanho conferido antes de reservar memória.
+pub(crate) fn ler_arquivo(caminho: &Path) -> Result<Vec<u8>, ErroConv> {
+    let ruim = |e: std::io::Error| ErroConv::Leitura(format!("não foi possível ler '{}': {e}", caminho.display()));
+    let dados = std::fs::metadata(caminho).map_err(ruim)?;
+    if dados.is_file() && dados.len() == 0 {
+        return Err(ErroConv::Leitura(format!("o arquivo '{}' está vazio", caminho.display())));
+    }
+    if dados.len() > MAIOR_ARQUIVO {
+        return Err(ErroConv::Leitura(format!("o arquivo '{}' tem {} MB e o limite é {} MB: divida o conteúdo ou exporte com menos detalhe", caminho.display(), dados.len() >> 20, MAIOR_ARQUIVO >> 20)));
+    }
+    std::fs::read(caminho).map_err(ruim)
 }
 
 /// Resultado de ler um arquivo, pronto para a pessoa confirmar.
@@ -65,6 +82,10 @@ pub(crate) fn declarada_em_mm(unidades: &str) -> f64 {
     let u = unidades.to_uppercase();
     if u.contains("INCH") || u == "IN" {
         25.4
+    } else if u == "THOU" {
+        0.0254
+    } else if u == "TNM" {
+        1e-5
     } else if u.contains("FOOT") || u.contains("FEET") {
         304.8
     } else if u.contains("MICRO") {
@@ -210,7 +231,7 @@ pub(crate) fn o_que_fica_fora(modelo: &ModeloNeutro, conjunto: bool, r: &mut Rel
     if modelo.tem_montagem() && !conjunto {
         r.nao_carrega.push(Nota::nova(FORA_MONTAGEM, &[]));
     }
-    if modelo.formato.e_malha() {
+    if modelo.formato.e_malha() || modelo.formato.e_placa() {
         for item in &xde.ignoradas {
             let (oque, n) = item.split_once('\t').unwrap_or((item, "1"));
             r.nao_carrega.push(Nota::nova(FORA_MALHA_ITENS, &[oque.to_string(), n.to_string()]));
@@ -285,8 +306,12 @@ impl Registro {
     /// Lê um arquivo e devolve o documento com selo, relatório e miniatura.
     pub fn importar(&self, caminho: &Path, o: &OpcoesImportar) -> Result<Importado, ErroConv> {
         let texto = texto_do_caminho(caminho)?;
-        let bytes = std::fs::read(caminho).map_err(|e| ErroConv::Leitura(format!("não foi possível ler '{texto}': {e}")))?;
-        let (formato, extensao_diverge) = detectar(caminho, &bytes)?;
+        let bytes = ler_arquivo(caminho)?;
+        let (formato, extensao_diverge) = match detectar(caminho, &bytes) {
+            Ok(f) => f,
+            // formato que o Fenkra não lê: só com o conversor que a pessoa instalou e descreveu
+            Err(e) => return crate::externo::converter(caminho)?.map_or(Err(e), |c| self.importar_externo(caminho, &bytes, &c, o)),
+        };
         if formato == Formato::Arvore {
             return crate::arvore::importar(caminho, &bytes, extensao_diverge);
         }
@@ -301,6 +326,10 @@ impl Registro {
         if formato == Formato::Svg {
             let d = crate::plano::ler_svg(&bytes)?;
             return crate::dxf::importar_desenho(caminho, &bytes, d, Formato::Svg, o, extensao_diverge);
+        }
+        if formato == Formato::Plt {
+            let d = crate::plano::ler_plt(&bytes)?;
+            return crate::dxf::importar_desenho(caminho, &bytes, d, Formato::Plt, o, extensao_diverge);
         }
         if crate::malha::corpo::vai_como_corpo(formato, caminho, o)? {
             return crate::malha::corpo::importar(formato, caminho, &bytes, texto, o, extensao_diverge);
@@ -339,6 +368,9 @@ impl Registro {
                 r.avisos.push(Nota::nova(AV_ESCALA, &[format!("{}", r.escala)]));
             }
         }
+        if formato == Formato::Idx {
+            r.avisos.push(Nota::nova(AV_EXPERIMENTAL_IDX, &[]));
+        }
         reparar(&mut modelo, o, &mut r)?;
         listar_defeitos(&modelo, &mut r)?;
         medir(&modelo, &mut r)?;
@@ -362,14 +394,33 @@ impl Registro {
             derivado_de: None,
             relatorio: None,
         };
+        // a placa eletrônica entra com a receita: esboço da borda e dos furos, e extrusão pela espessura
+        let placa = if formato.e_placa() {
+            let mut p = crate::placa::Placa::ler(formato, caminho, &bytes)?;
+            p.escalar(r.escala);
+            Some(p.documento()?)
+        } else {
+            None
+        };
         // o documento antes da miniatura: a malha fica na forma e iria junto para o B-rep
         let (mut doc, mut pecas) = if conjunto {
-            let (c, corpos) = modelo.para_conjunto(&nome_doc, texto, &selo)?;
+            let (mut c, corpos) = modelo.para_conjunto(&nome_doc, texto, &selo)?;
             r.corpos = corpos;
+            // a placa é a primeira ocorrência, e por isso a primeira peça
+            if let (Some(mut d), Some((_, primeira))) = (placa, c.pecas.first_mut()) {
+                d.origem = Some(selo);
+                *primeira = d;
+            }
             let primeira = c.pecas.first().map(|(_, d)| d.clone()).ok_or_else(|| ErroConv::Leitura("arquivo sem peças".into()))?;
             (primeira, Some(c))
         } else {
-            let (d, corpos) = montar_documento(&modelo, &nome_doc, texto, selo)?;
+            let (d, corpos) = match placa {
+                Some(mut base) => {
+                    base.name.clone_from(&nome_doc);
+                    montar_sobre(base, Some(0), &modelo, texto, selo)?
+                }
+                None => montar_documento(&modelo, &nome_doc, texto, selo)?,
+            };
             r.corpos = corpos;
             (d, None)
         };
@@ -385,6 +436,45 @@ impl Registro {
         }
         let previa = previa(&modelo, &r)?;
         Ok(Importado { doc, relatorio: r, previa, conjunto: pecas })
+    }
+
+    /// Importa o que o conversor externo gerou. O relatório e o selo falam do arquivo da pessoa, e não do
+    /// provisório, que já não existe quando ela os lê.
+    fn importar_externo(&self, caminho: &Path, bytes: &[u8], c: &crate::externo::Convertido, o: &OpcoesImportar) -> Result<Importado, ErroConv> {
+        let mut i = self.importar(&c.caminho, o)?;
+        let texto = texto_do_caminho(caminho)?;
+        let r = &mut i.relatorio;
+        r.arquivo = caminho.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        r.hash = blake3::hash(bytes).to_hex().to_string();
+        r.tamanho = bytes.len() as u64;
+        r.formato = format!("{} ({})", caminho.extension().map(|e| e.to_string_lossy().to_uppercase()).unwrap_or_default(), r.formato);
+        r.provedor = format!("{} (externo)", c.ficha.nome);
+        r.avisos.insert(0, Nota::nova(AV_EXTERNO, &[c.ficha.nome.clone(), c.ficha.origem.clone(), c.ficha.limitacao.trim_end_matches('.').to_string()]));
+        r.nao_carrega.insert(0, Nota::nova(FORA_EXTERNO, &[]));
+        let embutido = serde_json::to_string(&*r).ok();
+        let (nome, hash) = (r.arquivo.clone(), r.hash.clone());
+        let provisorio = texto_do_caminho(&c.caminho)?;
+        let pecas = i.conjunto.iter_mut().flat_map(|c| c.pecas.iter_mut().map(|(_, d)| d));
+        for d in std::iter::once(&mut i.doc).chain(pecas) {
+            if let Some(s) = &mut d.origem {
+                s.nome.clone_from(&nome);
+                s.hash.clone_from(&hash);
+                if s.relatorio.is_some() {
+                    s.relatorio.clone_from(&embutido);
+                }
+            }
+            for e in d.external.iter_mut().filter(|e| e.path == provisorio) {
+                e.path = texto.to_string();
+            }
+            for f in &mut d.features {
+                if let fenkra_core::FeatureKind::MeshImport(m) = &mut f.kind {
+                    if m.path == provisorio {
+                        m.path = texto.to_string();
+                    }
+                }
+            }
+        }
+        Ok(i)
     }
 
     /// Grava um documento. Formatos de receita saem da árvore, e os outros da forma recalculada.
@@ -408,7 +498,7 @@ impl Registro {
     /// Lê e grava noutro formato. Só passa por documento quem precisa dele: a peça do Fenkra, a árvore e
     /// o desenho. Malha para malha nem sobe ao B-rep.
     pub fn converter(&self, origem: &Path, destino: &Path, o: &OpcoesImportar, saida: &crate::OpcoesExportar) -> Result<(), ErroConv> {
-        let bytes = std::fs::read(origem).map_err(|e| ErroConv::Leitura(format!("não foi possível ler '{}': {e}", origem.display())))?;
+        let bytes = ler_arquivo(origem)?;
         let extensao = origem.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let texto = || String::from_utf8_lossy(&bytes).to_string();
         match extensao.as_str() {
@@ -428,7 +518,10 @@ impl Registro {
             }
             _ => {}
         }
-        let (formato, _) = detectar(origem, &bytes)?;
+        let formato = match detectar(origem, &bytes) {
+            Ok((f, _)) => f,
+            Err(e) => return crate::externo::converter(origem)?.map_or(Err(e), |c| self.converter(&c.caminho, destino, o, saida)),
+        };
         if formato == Formato::Arvore || formato.e_2d() {
             let i = self.importar(origem, o)?;
             return self.gravar_documento(&i.doc, destino, saida);

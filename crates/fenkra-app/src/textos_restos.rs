@@ -26,12 +26,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     // B561: listas que só tiram
     ("Marque os itens (Ctrl e Shift somam) e use Del ou ✖ para tirar.", "Mark the items (Ctrl and Shift add) and use Del or ✖ to remove them."),
     ("nenhum elemento", "no elements"),
-    // B625: furos em série e passagem de reforçador
-    ("em série, com o diâmetro seguindo a altura da alma", "in series, with the diameter following the web height"),
-    ("Margem até a borda", "Margin to the edge"),
-    ("limitar o diâmetro", "limit the diameter"),
-    ("Diâmetro máximo", "Maximum diameter"),
-    ("Desenhe uma linha ao longo da alma. Cada furo fica no meio da altura; o diâmetro é a altura ali menos duas margens. Na planificada sai o pré-furo, estimado por volume constante.", "Draw a line along the web. Each hole sits at mid height; its diameter is the height there minus two margins. The flat pattern shows the pilot hole, estimated by constant volume."),
+    // B625: passagem de reforçador
     ("passagem de reforçador", "stiffener cutout"),
     ("Largura da passagem", "Cutout width"),
     ("Altura na alma", "Height into the web"),

@@ -36,6 +36,10 @@ mod inspecao_ui;
 mod options;
 mod setas_ui;
 mod simbolos;
+mod soltas_ui;
+mod saidas_ui;
+mod soltar_2d;
+pub(crate) use soltar_2d::soltar_2d;
 mod tabelas_ui;
 #[cfg(test)]
 mod testes_centros_tabelas;
@@ -154,6 +158,11 @@ pub struct DwgState {
     broken: std::collections::HashMap<Id, Vec<usize>>,
     /// reatribuindo uma âncora quebrada: o objeto e o índice da âncora
     reassign: Option<(Id, usize)>,
+    /// cotas e anotações sem referência em todas as folhas, e a que a faixa vai centralizar
+    soltas: Vec<fenkra_desenho::soltas::Solta>,
+    ir_para: Option<Id>,
+    /// resultado do último conjunto de saída gerado (texto, houve falha)
+    aviso_saida: Option<(String, bool)>,
     /// o clique em andamento não pegou nenhum vértice (a âncora não dá para conferir depois)
     loose: bool,
     /// caixa de edição da cota (duplo clique)
@@ -264,6 +273,9 @@ impl DwgState {
             auto_update: true,
             broken: Default::default(),
             reassign: None,
+            soltas: vec![],
+            ir_para: None,
+            aviso_saida: None,
             loose: false,
             dim_edit: None,
             scale_auto: true,
@@ -323,6 +335,7 @@ impl DwgState {
             }
         }
         self.broken = out;
+        self.soltas = fenkra_desenho::soltas::listar(&self.d, &mut self.models);
     }
 
     /// Caminho da origem relativo à pasta do desenho (se der).
@@ -497,7 +510,7 @@ fn demo_centros_tabela(st: &mut DwgState) {
 
 /// Peça ou montagem aberta como origem (precisa estar salva).
 fn current_source(app: &App) -> Option<Source> {
-    let f = app.asm.as_ref().and_then(|s| s.file.clone()).filter(|_| app.settings.bench == crate::settings::Bench::Montagem).or_else(|| app.open.file.clone())?;
+    let f = app.asm.as_ref().and_then(|s| s.file.clone()).filter(|_| crate::ergonomia_ui::na_montagem(app.settings.bench)).or_else(|| app.open.file.clone())?;
     Some(Source { path: f.to_string_lossy().to_string(), display_state: String::new(), hidden: vec![] })
 }
 
@@ -1021,6 +1034,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
                 }
             }
         }
+        soltas_ui::faixa(ui.ctx(), st, rect, h);
         // alças: texto da cota (arrastar solta o texto) e ponta da chamada
         let orange = Color32::from_rgb(255, 130, 20);
         if st.tool.is_none() {
@@ -1479,6 +1493,7 @@ fn dim_edit_window(ctx: &egui::Context, st: &mut DwgState) {
         match dm.tol_mode {
             TolMode::Livre => {
                 ui.text_edit_singleline(&mut dm.tol);
+                opcoes_do_ajuste(ui, &mut dm);
                 ui.horizontal_wrapped(|ui| {
                     for t in ["±0,1", "+0,1/0", "H7", "h6", "g6"] {
                         if ui.small_button(t).clicked() {
@@ -1804,6 +1819,47 @@ fn style_color_width(ui: &mut egui::Ui, st: &mut fenkra_core::pmi::PmiStyle) {
     st.line_width = w as f32;
 }
 
+/// Lista das classes de ajuste comuns e, com uma classe escrita, como mostrá-la.
+fn opcoes_do_ajuste(ui: &mut egui::Ui, dm: &mut Dim) {
+    ui.horizontal(|ui| {
+        egui::ComboBox::from_id_salt("classe_ajuste").selected_text(tr("Classe")).show_ui(ui, |ui| {
+            for t in ["H6", "H7", "H8", "H9", "H11", "F7", "G7", "JS7", "K7", "N7", "P7", "f7", "g6", "h6", "h7", "h9", "js6", "k6", "m6", "n6", "p6"] {
+                if ui.selectable_label(dm.tol == t, t).clicked() {
+                    dm.tol = t.into();
+                }
+            }
+        });
+        if fenkra_tolerancias::ajustes::ClasseTol::parse(dm.tol.trim()).is_some() {
+            for (k, nome) in [(0, "classe"), (1, "desvios"), (2, "os dois")] {
+                ui.radio_value(&mut dm.opcoes.ajuste, k, tr(nome));
+            }
+        }
+    });
+}
+
+/// Propriedades da nuvem de revisão: a letra, a descrição na tabela e as nuvens antigas.
+fn nuvem_ui(ui: &mut egui::Ui, st: &mut DwgState, id: Id) {
+    ui.heading(tr("Nuvem de revisão"));
+    let Some(letra) = st.d.nuvens.iter().find(|n| n.id == id).map(|n| n.rev.clone()) else { return };
+    ui.label(format!("{} {letra}", tr("Revisão")));
+    if let Some(r) = st.d.revisoes.iter_mut().find(|r| r.rev == letra) {
+        ui.label(tr("Descrição"));
+        ui.text_edit_singleline(&mut r.descricao);
+    }
+    if ui.button(tr("Abrir revisão nova")).on_hover_text(tr("Cria a próxima letra na tabela e passa esta nuvem para ela")).clicked() {
+        let nova = fenkra_desenho::nuvem::nova_revisao(&mut st.d, "");
+        if let Some(n) = st.d.nuvens.iter_mut().find(|n| n.id == id) {
+            n.rev = nova;
+        }
+    }
+    crate::editor::check(ui, &mut st.d.nuvens_so_correntes, "Só as nuvens da revisão corrente");
+    ui.add_space(6.);
+    if ui.button(tr("Apagar")).clicked() {
+        st.d.delete(id);
+        st.sel = None;
+    }
+}
+
 /// Menu do botão direito de um item (na folha e na árvore); `None` = a folha.
 fn ctx_menu(ui: &mut egui::Ui, st: &mut DwgState, id: Option<Id>) {
     let Some(id) = id else {
@@ -1824,6 +1880,14 @@ fn ctx_menu(ui: &mut egui::Ui, st: &mut DwgState, id: Option<Id>) {
         st.props_open = false;
         ui.close();
     }
+    if ui.button(tr("Nuvem de revisão")).on_hover_text(tr("Nuvem em volta deste objeto, com a letra da revisão corrente na tabela")).clicked() {
+        if let Some((_, lo, hi)) = st.boxes.iter().find(|b| b.0 == id).copied() {
+            let folha = st.sheet;
+            st.sel = Some(fenkra_desenho::nuvem::criar(&mut st.d, folha, (lo, hi)));
+            st.props_open = false;
+        }
+        ui.close();
+    }
     let mut tool = None;
     let mut copy = None;
     let paste = st.style_clip.clone();
@@ -1834,6 +1898,7 @@ fn ctx_menu(ui: &mut egui::Ui, st: &mut DwgState, id: Option<Id>) {
         }
         ui.separator();
         crate::editor::check(ui, &mut v.hidden_lines, "Linhas ocultas (tracejadas)");
+        crate::editor::check(ui, &mut v.roscas, "Representar roscas");
         crate::editor::check(ui, &mut v.tangent_edges, "Arestas tangentes");
         crate::editor::check(ui, &mut v.label, "Mostrar rótulo e escala");
         ui.menu_button(tr("Estilo de renderização"), |ui| {
@@ -2143,6 +2208,10 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             return;
         }
         camadas_ui::camada_do_objeto(ui, &mut st.d, id);
+        if st.d.nuvens.iter().any(|n| n.id == id) {
+            nuvem_ui(ui, st, id);
+            return;
+        }
         if st.d.views.iter().any(|v| v.id == id) {
             importar_ui::secao(ui, st, id);
             camadas_ui::destaque(ui, st, id);
@@ -2168,6 +2237,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             });
             scale_combo(ui, &mut v.scale, ("escala_vista", id.0));
             crate::editor::check(ui, &mut v.hidden_lines, "Linhas ocultas (tracejadas)");
+            crate::editor::check(ui, &mut v.roscas, "Representar roscas");
             crate::editor::check(ui, &mut v.tangent_edges, "Arestas tangentes");
             crate::editor::check(ui, &mut v.label, "Mostrar rótulo e escala");
             centros_ui::visibilidade_da_vista(ui, &mut st.d.centros_ocultos, &st.d.centers, id);
@@ -2276,11 +2346,24 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             }
             ui.label(RichText::new(format!("{} {}", p.lines.len(), tr("arestas projetadas"))).weak().small());
             ui.add_space(6.);
+            ui.horizontal(|ui| {
+                let chave = egui::Id::new("passo_das_cotas");
+                let mut passo: f64 = ui.data(|x| x.get_temp(chave)).unwrap_or(8.);
+                if ui.button(tr("Empilhar cotas")).on_hover_text(tr("Linhas de cota a passo fixo, a menor mais perto da peça")).clicked() {
+                    fenkra_desenho::arrumar::empilhar(&mut st.d, &mut st.models, id, passo);
+                }
+                ui.add(crate::ui_ext::dv(&mut passo).range(3.0..=40.0).suffix(" mm"));
+                ui.data_mut(|x| x.insert_temp(chave, passo));
+            });
             if ui.button(tr("🗑 Apagar vista (com as filhas e cotas)")).clicked() {
                 st.d.delete(id);
                 st.sel = None;
             }
             return;
+        }
+        let reta = st.d.dims.iter().any(|d| d.id == id && matches!(d.kind, fenkra_desenho::DimKind::Horizontal | fenkra_desenho::DimKind::Vertical));
+        if reta && ui.button(tr("Alinhar as outras com esta")).on_hover_text(tr("Leva as cotas do mesmo tipo desta vista para a mesma linha")).clicked() {
+            fenkra_desenho::arrumar::alinhar(&mut st.d, &mut st.models, id);
         }
         if let Some(dm) = st.d.dims.iter_mut().find(|d| d.id == id) {
             ui.heading(format!("{} — {}", tr("Cota"), tr(dm.kind.label())));
@@ -2293,6 +2376,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(tr("Tolerância"));
                 ui.text_edit_singleline(&mut dm.tol);
             });
+            opcoes_do_ajuste(ui, dm);
             ui.horizontal(|ui| {
                 for t in ["±0,1", "+0,1/0", "H7", "h6", "g6"] {
                     if ui.small_button(t).clicked() {
@@ -2533,7 +2617,9 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             }
         });
     });
+    crate::editor::check(ui, &mut st.d.marca_dagua, "Marca d'água enquanto não liberado").on_hover_text(tr("Lê o estado do desenho no projeto; some quando ele é liberado"));
     tabelas_prontas_ui::prontas(ui, st);
+    saidas_ui::secao(ui, st);
     camadas_ui::gerenciador(ui, st);
     selecao_ui::lote(ui, st);
     inspecao_ui::props(ui, st);

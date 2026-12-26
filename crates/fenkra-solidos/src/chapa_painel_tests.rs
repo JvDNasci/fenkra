@@ -3,44 +3,12 @@
 //! reforçador, dobrada e planificada, com as medidas feitas à mão. Chapa de 1 mm, raio 2, fator K 0,44.
 
 use super::*;
+use fenkra_core::alivio_serie::SerieAlivio;
 use fenkra_core::sketch::Curve;
 use std::f64::consts::PI;
 
 fn s(x: &str) -> String {
     x.to_string()
-}
-
-/// Alma: (0,0), (300,0), (300,60), (0, `alta`).
-fn trapezio(alta: f64) -> Vec<Trecho> {
-    let p = [[0., 0.], [300., 0.], [300., 60.], [0., alta]];
-    (0..4).map(|i| (p[i], p[(i + 1) % 4])).collect()
-}
-
-/// Com 100 de um lado e 60 do outro, a altura em x é 100 − 40·x/300. Cinco furos em 300 mm caem em
-/// x = 30, 90, 150, 210 e 270: alturas 96, 88, 80, 72 e 64; com margem 25, Ø 46, 38, 30, 22 e 14.
-#[test]
-fn diametro_segue_a_altura_da_alma() {
-    let f = repartir(&trapezio(100.), [0., 30.], [300., 30.], 5, 25., None, 1.).unwrap();
-    for (x, (cx, d)) in f.iter().zip([(30., 46.), (90., 38.), (150., 30.), (210., 22.), (270., 14.)]) {
-        assert!((x.centro[0] - cx).abs() < 1e-9 && (x.diametro - d).abs() < 1e-9, "{x:?}");
-        // no meio da altura: a margem é a mesma em cima e embaixo
-        assert!((x.centro[1] - (d + 50.) / 2.).abs() < 1e-9, "{x:?}");
-    }
-    let f = repartir(&trapezio(100.), [0., 30.], [300., 30.], 5, 25., Some(30.), 1.).unwrap();
-    assert_eq!(f.iter().map(|x| x.diametro.round()).collect::<Vec<_>>(), vec![30., 30., 30., 22., 14.]);
-}
-
-#[test]
-fn serie_que_nao_cabe_diz_o_que_mudar() {
-    let c = trapezio(100.);
-    let erro = |r: Result<Vec<FuroDaSerie>, String>| r.unwrap_err();
-    assert!(erro(repartir(&c, [0., 30.], [300., 30.], 5, 40., None, 1.)).contains("diminua a margem"));
-    assert!(erro(repartir(&c, [0., 30.], [300., 30.], 12, 5., None, 1.)).contains("se encostam"));
-    assert!(erro(repartir(&c, [0., 30.], [600., 30.], 5, 25., None, 1.)).contains("fora da alma"));
-    // colar alto demais para o furo: 14² − 4·15·4 é negativo
-    assert!(pre_furo(14., 1., 4.).is_none());
-    // Ø 14 com colar de 2: √(196 − 120) = 8,718
-    assert!((pre_furo(14., 1., 2.).unwrap() - 8.718).abs() < 1e-3);
 }
 
 fn esboco(d: &mut Document, monta: impl FnOnce(&mut SketchData, &mut dyn FnMut() -> Id)) -> Id {
@@ -71,7 +39,7 @@ fn nervura(alta: f64) -> Document {
         let (a, b) = (k.add_point(&mut al, 0., 30.), k.add_point(&mut al, 300., 30.));
         k.add_curve(&mut al, Curve::Line { a, b }, false);
     });
-    d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: eixo, diameter: s("8"), height: s("2"), flip: false, points: vec![], standard: String::new(), serie: Some(SerieFlangeada { quantidade: s("5"), margem: s("25"), maximo: String::new() }) }));
+    d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: eixo, diameter: s("8"), height: s("2"), flip: false, points: vec![], standard: String::new(), serie: Some(SerieAlivio { n: s("5"), margem: s("3"), ..Default::default() }) }));
     let pontos = esboco(&mut d, |k, mut al| {
         for x in [60., 120., 180.] {
             let p = k.add_point(&mut al, x, 0.);
@@ -94,14 +62,14 @@ fn mede(d: &Document) -> (f64, [f64; 3], [f64; 3]) {
     (r.bodies[0].mass.volume, lo, hi)
 }
 
-/// Volume à mão. O furo com colar tira, nos dois estados, o volume do pré-furo, `π/4·Σd0²`, com
-/// `d0² = d² − 8·(d + 1)`. Cada passagem tira da alma 20 × 12 mais 3/4 de círculo Ø4 em cada canto, e da
-/// aba 20 mm de largura.
-fn volume(alta: f64, soma_d0: f64, plana: bool) -> f64 {
+/// Volume à mão. Cada furo tira `π/4·d²` da chapa de 1 mm e põe o colar de 2 de altura e 1 de parede,
+/// `2π·(d + 1)`: junto, `π/4·(d² − 8·(d + 1))`, igual nos dois estados. Cada passagem tira da alma 20 × 12
+/// mais 3/4 de círculo Ø4 em cada canto, e da aba 20 mm de largura.
+fn volume(alta: f64, soma: f64, plana: bool) -> f64 {
     let dobra = if plana { PI / 2. * 2.44 } else { PI / 4. * 5. };
     let aba = dobra + 20.;
     let borda = 300. + (300f64.powi(2) + (alta - 60.).powi(2)).sqrt();
-    300. * (alta + 60.) / 2. + aba * borda - PI / 4. * soma_d0 - 3. * (240. + 2. * 0.75 * PI * 4. + 20. * aba)
+    300. * (alta + 60.) / 2. + aba * borda - PI / 4. * soma - 3. * (240. + 2. * 0.75 * PI * 4. + 20. * aba)
 }
 
 #[test]
@@ -109,21 +77,23 @@ fn nervura_com_cinco_furos_e_tres_passagens_segue_o_perfil_e_planifica() {
     if !fenkra_kernel::AVAILABLE {
         return;
     }
-    // alma de 100: d = 46, 38, 30, 22, 14; Σd0² = 1740 + 1132 + 652 + 300 + 76 = 3900
-    // alma de 120: d = 64, 52, 40, 28, 16; Σd0² = 3576 + 2280 + 1272 + 552 + 120 = 7800
-    for (alta, soma_d0) in [(100., 3900.), (120., 7800.)] {
+    // furos em x = 30, 90, 150, 210 e 270, com metade da altura da alma ali
+    // alma de 100: d = 48, 44, 40, 36, 32; Σd² = 8160, Σ(d + 1) = 205; 8160 − 8·205 = 6520
+    // alma de 120: d = 57, 51, 45, 39, 33; Σd² = 10485, Σ(d + 1) = 230; 10485 − 8·230 = 8645
+    for (alta, soma) in [(100., 6520.), (120., 8645.)] {
         let mut d = nervura(alta);
         let (v, lo, hi) = mede(&d);
-        let e = volume(alta, soma_d0, false);
+        let e = volume(alta, soma, false);
         assert!((v - e).abs() < 12., "alma de {alta}, dobrada: {v}, esperado {e}");
         // colar de 2 para baixo; aba até 1 + 2 + 20 = 23
         assert!((lo[2] + 2.).abs() < 0.05 && (hi[2] - 23.).abs() < 0.05, "{lo:?} {hi:?}");
 
         d.sheet.as_mut().unwrap().flat = true;
         let (v, lo, hi) = mede(&d);
-        let e = volume(alta, soma_d0, true);
+        let e = volume(alta, soma, true);
         assert!((v - e).abs() < 3., "alma de {alta}, planificada: {v}, esperado {e}");
-        assert!(lo[2].abs() < 0.01 && (hi[2] - 1.).abs() < 0.01, "a planificada é uma chapa de 1 mm: {lo:?} {hi:?}");
+        // a chapa de 1 mm, com o colar de 2 que o furo flangeado mantém na planificada
+        assert!((lo[2] + 2.).abs() < 0.05 && (hi[2] - 1.).abs() < 0.05, "{lo:?} {hi:?}");
         assert!((lo[1] + PI / 2. * 2.44 + 20.).abs() < 0.05, "{lo:?}");
     }
 }

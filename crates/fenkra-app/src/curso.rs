@@ -322,6 +322,21 @@ pub const AULAS: &[Aula] = &[
         p("Grave o livro de camadas e abra no navegador.", "lam_livro", Comando("lam_livro")),
         p("Gere o sólido para usar o painel numa montagem.", "lam_solido", Comando("lam_solido")),
     ]),
+    a("erg_corpo_aula", "Pôr a pessoa no posto", "Uma pessoa pequena mostra se alcança; uma grande mostra se cabe.", Ergonomia, Iniciante, Some("Posto de trabalho"), None, &[
+        p("Abra o painel do manequim e troque o tamanho para P5 e depois P95.", "erg_manequim", Comando("erg_manequim")),
+        p("Escolha uma postura pronta e mexa no ângulo de uma parte.", "erg_postura", Comando("erg_postura")),
+    ]),
+    a("erg_alcance_aula", "Conferir o alcance", "A mão presa num ponto segue a peça, e o painel diz quanto falta quando não chega.", Ergonomia, Iniciante, Some("Posto de trabalho"), None, &[
+        p("Prenda a mão direita num ponto da mesa e leve o manequim para trás.", "erg_alcance", Comando("erg_alcance")),
+    ]),
+    a("erg_notas_aula", "Ler o conforto", "O vermelho mostra onde o corpo sofre; as notas dizem o que mudar primeiro.", Ergonomia, Intermediario, Some("Posto de trabalho"), None, &[
+        p("Ligue o mapa de conforto e curve o tronco.", "erg_conforto", Comando("erg_conforto")),
+        p("Digite a carga nas mãos e veja as notas mudarem.", "erg_avaliar", Comando("erg_avaliar")),
+    ]),
+    a("erg_saida_aula", "Contar o trabalho inteiro", "A postura ruim pesa mais quanto mais tempo dura.", Ergonomia, Intermediario, Some("Posto de trabalho"), None, &[
+        p("Toque a sequência e procure no gráfico a hora pior.", "erg_animar", Comando("erg_animar")),
+        p("Grave o relatório e abra no navegador.", "erg_relatorio", Comando("erg_relatorio")),
+    ]),
     a("cam_preparo", "Preparar a usinagem", "A máquina precisa saber o tamanho do bloco e de onde medir.", Cam, Iniciante, Some("Placa para usinar"), Some("cam_preparo"), &[
         p("Abra a Preparação, veja o bloco em volta da peça e onde está o zero: é nele que você encosta a ferramenta na máquina.", "cam_preparo", Comando("cam_preparo")),
     ]),
@@ -370,6 +385,7 @@ pub const TRILHAS: &[Trilha] = &[
     Trilha { id: "simulacao", titulo: "Simulação", resumo: "A peça aguenta? Prender, carregar, calcular e conferir o resultado.", nivel: Intermediario, aulas: &["sim_preparar", "sim_carregar", "sim_calcular_aula", "sim_conferir", "esc_primeiro"] },
     Trilha { id: "usinagem", titulo: "Usinagem", resumo: "Bloco, operações, simulação e G-code.", nivel: Iniciante, aulas: &["cam_preparo", "cam_operacoes", "cam_curvas", "cam_torno", "cam_simular", "cam_gcode"] },
     Trilha { id: "compositos", titulo: "Compósitos", resumo: "Molde, camadas, conferência e livro de camadas.", nivel: Iniciante, aulas: &["lam_molde_aula", "lam_camadas_aula", "lam_conferir_aula", "lam_saida_aula"] },
+    Trilha { id: "ergonomia", titulo: "Ergonomia", resumo: "Manequim, alcance, conforto e relatório.", nivel: Iniciante, aulas: &["erg_corpo_aula", "erg_alcance_aula", "erg_notas_aula", "erg_saida_aula"] },
     Trilha { id: "desenho", titulo: "Desenho técnico", resumo: "Folha, vistas, cotas e tabelas.", nivel: Intermediario, aulas: &["des_folha", "des_vistas", "des_cotas", "des_tabelas"] },
     Trilha { id: "peca_ao_desenho", titulo: "Da peça ao desenho", resumo: "Modele uma peça simples e entregue a folha pronta.", nivel: Intermediario, aulas: &["sol_esboco", "sol_volume", "des_folha", "des_vistas", "des_cotas"] },
 ];
@@ -401,6 +417,7 @@ pub fn trilha_da_bancada(b: Bench) -> &'static Trilha {
         Bench::FormaLivre => "forma_livre",
         Bench::Cam => "usinagem",
         Bench::Compositos => "compositos",
+        Bench::Ergonomia => "ergonomia",
         Bench::Montagem => "montagem",
         Bench::Chapa => "chapa",
         Bench::Estrutural => "estrutural",
@@ -728,7 +745,7 @@ mod testes {
 
     #[test]
     fn toda_bancada_tem_trilha_com_aulas_da_propria_bancada() {
-        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Desenho] {
+        for b in [Bench::Solidos, Bench::Superficies, Bench::FormaLivre, Bench::Montagem, Bench::Chapa, Bench::Estrutural, Bench::Simulacao, Bench::Cam, Bench::Compositos, Bench::Ergonomia, Bench::Desenho] {
             let t = trilha_da_bancada(b);
             assert!(!t.aulas.is_empty());
             assert_eq!(aulas_da_trilha(t).len(), aulas_da_bancada(b).len(), "{b:?}");

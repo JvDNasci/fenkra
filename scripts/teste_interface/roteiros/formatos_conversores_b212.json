@@ -1,0 +1,6 @@
+{
+  "descricao": "B600, B142 e B212, tela Formatos suportados. Abra com FENKRA_DEMO_FORMATOS=1. A tabela mostra PLT, OFF, 3DS, IDF e IDX, e abaixo dela a parte Conversores externos com a pasta das fichas. Repita com FENKRA_CONVERSORES apontando para uma pasta com uma ficha pronta e outra sem programa: a primeira diz Sim e Pronto para usar, a segunda diz Programa nao encontrado. So fotos, nao depende de coordenada.",
+  "passos": [
+    {"acao": "foto", "nome": "b212_formatos_e_conversores", "esperar": 2}
+  ]
+}

@@ -29,13 +29,15 @@ pub struct Edicao {
     pub pente: bool,
     /// multiplica o dente maior, que por padrão mede um quinto da curva
     pub escala: f32,
+    /// B154: o gizmo leva só o polo (0), a fileira em u (1) ou a fileira em v (2)
+    pub fileira: u8,
 }
 
 impl Default for Edicao {
     fn default() -> Self {
         // FENKRA_DEMO_SPLINE: captura com o segundo ponto escolhido e o pente ligado
         let demo = std::env::var_os("FENKRA_DEMO_SPLINE").is_some();
-        Edicao { ponto: demo.then_some(1), pente: demo, escala: 1. }
+        Edicao { ponto: demo.then_some(1), pente: demo, escala: 1., fileira: 0 }
     }
 }
 
@@ -43,32 +45,41 @@ fn chave(id: Id) -> egui::Id {
     egui::Id::unique(("edicao_spline", id.0))
 }
 
+/// Tamanho da grade de polos, quando o elemento é uma superfície por polos (B154).
+fn grade_de(k: &RefKind) -> Option<[usize; 2]> {
+    match k {
+        RefKind::SurfPolos { grade, .. } => Some(grade.n),
+        _ => None,
+    }
+}
+
 pub fn edicao(ctx: &egui::Context, id: Id) -> Edicao {
     ctx.data(|d| d.get_temp(chave(id))).unwrap_or_default()
 }
 
-fn guardar(ctx: &egui::Context, id: Id, e: Edicao) {
+pub(crate) fn guardar(ctx: &egui::Context, id: Id, e: Edicao) {
     ctx.data_mut(|d| d.insert_temp(chave(id), e));
 }
 
 /// Pontos da curva editável.
 pub fn pontos_de(k: &RefKind) -> Option<&Vec<PointRef>> {
     match k {
-        RefKind::Spline { points, .. } | RefKind::SplineControl { points, .. } | RefKind::Polyline { points, .. } => Some(points),
+        RefKind::SurfPolos { points, .. } | RefKind::Spline { points, .. } | RefKind::SplineControl { points, .. } | RefKind::Polyline { points, .. } => Some(points),
         _ => None,
     }
 }
 
 fn pontos_mut(k: &mut RefKind) -> Option<&mut Vec<PointRef>> {
     match k {
-        RefKind::Spline { points, .. } | RefKind::SplineControl { points, .. } | RefKind::Polyline { points, .. } => Some(points),
+        RefKind::SurfPolos { points, .. } | RefKind::Spline { points, .. } | RefKind::SplineControl { points, .. } | RefKind::Polyline { points, .. } => Some(points),
         _ => None,
     }
 }
 
-/// O comando aberto é uma curva por pontos?
+/// O comando aberto é uma curva por pontos? A grade de polos fica de fora: ela cresce por fileira, e não
+/// por clique.
 pub fn editavel(doc: &Document, id: Id) -> bool {
-    doc.reference(id).is_some_and(|r| pontos_de(&r.kind).is_some())
+    doc.reference(id).is_some_and(|r| grade_de(&r.kind).is_none() && pontos_de(&r.kind).is_some())
 }
 
 /// Ponto novo: ocupa o primeiro campo vazio ou entra no fim.
@@ -197,7 +208,24 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
     let pos = posicoes(r, pts);
     let tela: Vec<Option<Pos2>> = pos.iter().map(|p| p.and_then(|q| cam.project(rect, v3(q)))).collect();
     // polígono: o caminho dos pontos, tracejado para não ser lido como a curva
-    if !matches!(k, RefKind::Polyline { .. }) {
+    if let Some([nu, nv]) = grade_de(&k) {
+        // B154: a grade de polos, com as fileiras nas duas direções
+        let liga = |a: usize, b: usize| {
+            if let (Some(Some(a)), Some(Some(b))) = (tela.get(a), tela.get(b)) {
+                pintor.extend(egui::Shape::dashed_line(&[*a, *b], Stroke::new(1., destaque.gamma_multiply(0.7)), 6., 4.));
+            }
+        };
+        for i in 0..nu {
+            for j in 0..nv {
+                if j + 1 < nv {
+                    liga(i * nv + j, i * nv + j + 1);
+                }
+                if i + 1 < nu {
+                    liga(i * nv + j, (i + 1) * nv + j);
+                }
+            }
+        }
+    } else if !matches!(k, RefKind::Polyline { .. }) {
         let mut seq: Vec<Pos2> = tela.iter().flatten().copied().collect();
         if fechada {
             seq.extend(seq.first().copied());
@@ -218,11 +246,17 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
             pintor.add(egui::Shape::line(topo, Stroke::new(1.5, crate::theme::st_warn())));
         }
     }
+    // B154: polos que andam juntos com o escolhido
+    let junto: Vec<usize> = match (e.ponto, grade_de(&k), e.fileira) {
+        (Some(i), Some(n), f @ 1..=2) => fenkra_core::polos::fileira(n, i, f as usize - 1),
+        (Some(i), ..) => vec![i],
+        _ => vec![],
+    };
     let mut novo_ponto = None;
     for (i, q) in tela.iter().enumerate() {
         let Some(q) = *q else { continue };
         let hr = ui.interact(Rect::from_center_size(q, egui::vec2(18., 18.)), egui::Id::unique(("ponto_spline", id.0, i)), egui::Sense::click());
-        let sel = e.ponto == Some(i);
+        let sel = junto.contains(&i);
         let tem_tan = tangentes.as_ref().is_some_and(|t| t.get(i).is_some_and(Option::is_some));
         let cor = if preso(&pts[i]) { crate::theme::st_warn() } else if sel || hr.hovered() { forte } else { destaque };
         pintor.circle_filled(q, if sel { 7. } else { 5.5 }, cor);
@@ -274,7 +308,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
     if mover.is_some() || alca.is_some() {
         if let Some(rf) = app.open.doc.references.iter_mut().find(|x| x.id == id) {
             if let (Some(v), Some(l)) = (mover, pontos_mut(&mut rf.kind)) {
-                l[i] = PointRef::Fixed(v);
+                mover_junto(l, i, &junto, v);
             }
             if let (Some(t), RefKind::Spline { points, tangents, .. }) = (alca, &mut rf.kind) {
                 tangents.resize(points.len(), None);
@@ -282,6 +316,18 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id: I
             }
         }
     }
+}
+
+/// Leva o ponto `i` a `v` e os outros de `junto` pelo mesmo deslocamento. Ponto preso não anda.
+fn mover_junto(l: &mut [PointRef], i: usize, junto: &[usize], v: [f64; 3]) {
+    let Some(PointRef::Fixed(p)) = l.get(i).copied() else { return };
+    let d = geo3d::sub(v, p);
+    for k in junto.iter().copied().filter(|k| *k != i) {
+        if let Some(PointRef::Fixed(q)) = l.get_mut(k) {
+            *q = geo3d::add(*q, d);
+        }
+    }
+    l[i] = PointRef::Fixed(v);
 }
 
 /// Tangente que a ponta da alça representa.
@@ -492,6 +538,13 @@ mod tests {
     fn clique_no_vazio_cai_no_plano_do_ultimo_ponto() {
         let p = no_vazio(Vec3::new(5., 5., 100.), Vec3::NEG_Z, Vec3::new(0., 0., 7.), Vec3::NEG_Z);
         assert!((p - Vec3::new(5., 5., 7.)).length() < 1e-4);
+    }
+
+    #[test]
+    fn fileira_anda_junto_e_ponto_preso_fica() {
+        let mut l = vec![PointRef::Fixed([0.; 3]), PointRef::Fixed([10., 0., 0.]), PointRef::Ref(Id(4)), PointRef::Fixed([30., 0., 0.])];
+        mover_junto(&mut l, 1, &[1, 2, 3], [10., 0., 5.]);
+        assert_eq!(l, [PointRef::Fixed([0.; 3]), PointRef::Fixed([10., 0., 5.]), PointRef::Ref(Id(4)), PointRef::Fixed([30., 0., 5.])]);
     }
 
     #[test]

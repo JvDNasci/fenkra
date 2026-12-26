@@ -357,6 +357,22 @@ pub struct Operacao {
     /// assinatura do que entrou no último cálculo: diferente da atual = desatualizada
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub assinatura: Option<String>,
+    /// contorno: quantas pontes de fixação por laço (0 = nenhuma)
+    #[serde(default)]
+    pub pontes: u32,
+    /// material que sobra em cada ponte, ao longo do contorno (mm)
+    #[serde(default = "ponte_largura")]
+    pub ponte_largura: f64,
+    /// altura da ponte a partir do fundo da peça (mm); o feixe ignora
+    #[serde(default = "ponte_altura")]
+    pub ponte_altura: f64,
+}
+
+fn ponte_largura() -> f64 {
+    5.
+}
+fn ponte_altura() -> f64 {
+    1.5
 }
 
 fn sim() -> bool {
@@ -376,7 +392,7 @@ impl Operacao {
     pub fn nova(id: u32, nome: &str, tipo: TipoOp, ferramenta: Ferramenta) -> Self {
         let corte = ferramenta.corte;
         let sobrepasse = if ferramenta.tipo == TipoFerramenta::Feixe { 0. } else { 0.5 };
-        Operacao { id, nome: nome.into(), ativa: true, tipo, ferramenta, corte, alvos: vec![], inicio: None, fundo: Fundo::Automatico, sobrepasse, sobremetal: 0., entrada: Entrada::Rampa, angulo_rampa: 3., concordante: true, entrada_feixe: 3., perfuracao: 0.5, assinatura: None }
+        Operacao { id, nome: nome.into(), ativa: true, tipo, ferramenta, corte, alvos: vec![], inicio: None, fundo: Fundo::Automatico, sobrepasse, sobremetal: 0., entrada: Entrada::Rampa, angulo_rampa: 3., concordante: true, entrada_feixe: 3., perfuracao: 0.5, assinatura: None, pontes: 0, ponte_largura: 5., ponte_altura: 1.5 }
     }
 }
 

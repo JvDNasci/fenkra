@@ -94,7 +94,23 @@ fn id_destaque() -> egui::Id {
 
 /// Destaque do quadro anterior, se a aula aberta pede um comando.
 pub fn destaque(ctx: &egui::Context) -> Option<Destaque> {
-    ctx.data(|d| d.get_temp::<Destaque>(id_destaque()))
+    let agora = ctx.input(|i| i.time);
+    let pedido = ctx.data(|d| d.get_temp::<(Destaque, f64)>(id_pedido())).filter(|x| agora < x.1).map(|x| x.0);
+    pedido.or_else(|| ctx.data(|d| d.get_temp::<Destaque>(id_destaque())))
+}
+
+fn id_pedido() -> egui::Id {
+    egui::Id::new("destaque_pedido_pela_busca")
+}
+
+/// Segundos do destaque pedido pela busca de comandos.
+const DURACAO_PEDIDO: f64 = 3.;
+
+/// Acende o botão do comando na barra por alguns segundos; depois ele apaga sozinho.
+pub fn mostrar_na_barra(ctx: &egui::Context, icone: &'static str, animar: bool) {
+    let ate = ctx.input(|i| i.time) + DURACAO_PEDIDO;
+    ctx.data_mut(|d| d.insert_temp(id_pedido(), (Destaque { icone, animar }, ate)));
+    ctx.request_repaint_after(std::time::Duration::from_secs_f64(DURACAO_PEDIDO + 0.05));
 }
 
 /// Anel de destaque ao redor do botão. A cor vem do tema; a pulsação some com animações paradas.

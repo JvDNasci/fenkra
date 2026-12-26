@@ -408,9 +408,18 @@ fn contorno(c: &mut Caneta, regiao: &[Laco], lado: Lado, aneis: Aneis, topo: f64
         Lado::Dentro => dentro(&[internos, externos].concat(), &mut lacos),
         Lado::Sobre => lacos.extend(internos.into_iter().chain(externos).map(|l| (l, false))),
     }
+    if c.op.pontes > 0 && !(c.op.ponte_largura > 0. && (feixe || c.op.ponte_altura > 0.)) {
+        e.push(Problema::grave(Codigo::Dados, id, "A largura e a altura da ponte precisam ser maiores que zero.", &[]));
+        return;
+    }
     let mut solta = false;
     for (l, por_fora) in lacos {
-        solta |= por_fora && !feixe && fundo < amb.montado.peca.min[2] + 1e-6;
+        // a ponte precisa deixar contorno para cortar
+        if c.op.pontes > 0 && c.op.pontes as f64 * vao_da_ponte(c.op) >= geo::perimetro(&l) {
+            e.push(Problema::grave(Codigo::Dados, id, "As pontes ocupam o contorno inteiro: use menos pontes ou pontes mais curtas.", &[]));
+            continue;
+        }
+        solta |= por_fora && !feixe && c.op.pontes == 0 && fundo < amb.montado.peca.min[2] + 1e-6;
         if feixe {
             feixe_no_laco(c, &l, por_fora, lado == Lado::Sobre, topo, amb);
         } else {
@@ -420,6 +429,73 @@ fn contorno(c: &mut Caneta, regiao: &[Laco], lado: Lado, aneis: Aneis, topo: f64
     if solta {
         e.push(Problema::aviso(Codigo::PecaSolta, id, "O último passe solta a peça do bloco: prenda a peça antes ou deixe material no fundo.", &[]));
     }
+}
+
+/// Trecho do caminho do centro da ferramenta que não corta até o fundo: a largura da ponte mais o
+/// diâmetro, para sobrar a largura pedida no material.
+fn vao_da_ponte(op: &Operacao) -> f64 {
+    op.ponte_largura + op.ferramenta.diametro
+}
+
+/// Pontos no laço onde ficam as pontes, igualmente espaçados e longe do começo.
+fn centros_das_pontes(l: &[P2], n: u32) -> Vec<P2> {
+    let per = geo::perimetro(l);
+    (0..n).map(|k| ponto_no_laco(l, per * (k as f64 + 0.5) / n as f64)).collect()
+}
+
+fn ponto_no_laco(l: &[P2], mut s: f64) -> P2 {
+    for i in 0..l.len() {
+        let (a, b) = (l[i], l[(i + 1) % l.len()]);
+        let d = geo::dist(a, b);
+        if s <= d && d > 0. {
+            return [a[0] + (b[0] - a[0]) * s / d, a[1] + (b[1] - a[1]) * s / d];
+        }
+        s -= d;
+    }
+    l[0]
+}
+
+/// Comprimento no laço até o ponto dele mais próximo de `p`.
+fn posicao_no_laco(l: &[P2], p: P2) -> f64 {
+    let (mut s, mut melhor) = (0., (f64::MAX, 0.));
+    for i in 0..l.len() {
+        let (a, b) = (l[i], l[(i + 1) % l.len()]);
+        let d = geo::dist(a, b);
+        let t = if d > 0. { (((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (d * d)).clamp(0., 1.) } else { 0. };
+        let q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        if geo::dist(p, q) < melhor.0 {
+            melhor = (geo::dist(p, q), s + d * t);
+        }
+        s += d;
+    }
+    melhor.1
+}
+
+/// Uma volta do laço cortada nas bordas das pontes: (ponto final do trecho, o trecho é de ponte).
+fn trechos_com_pontes(l: &[P2], centros: &[P2], meio_vao: f64) -> Vec<(P2, bool)> {
+    let per = geo::perimetro(l);
+    let s_centros: Vec<f64> = centros.iter().map(|p| posicao_no_laco(l, *p)).collect();
+    let mut cortes: Vec<f64> = s_centros.iter().flat_map(|s| [(s - meio_vao).rem_euclid(per), (s + meio_vao).rem_euclid(per)]).collect();
+    let mut s = 0.;
+    for i in 0..l.len() {
+        s += geo::dist(l[i], l[(i + 1) % l.len()]);
+        cortes.push(s.min(per));
+    }
+    cortes.sort_by(f64::total_cmp);
+    cortes.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    let mut antes = 0.;
+    let mut out = vec![];
+    for fim in cortes.into_iter().filter(|c| *c > 1e-6) {
+        let meio = (antes + fim) / 2.;
+        let na_ponte = s_centros.iter().any(|c| {
+            let d = (meio - c).rem_euclid(per);
+            d.min(per - d) < meio_vao
+        });
+        let p = if fim >= per - 1e-6 { l[0] } else { ponto_no_laco(l, fim) };
+        out.push((p, na_ponte));
+        antes = fim;
+    }
+    out
 }
 
 fn mergulha(op: &Operacao) -> bool {
@@ -432,15 +508,27 @@ fn passes_no_laco(c: &mut Caneta, l: &[P2], topo: f64, fundo: f64, amb: &Ambient
         return;
     }
     let mut l = geo::comecar_em(l, geo::meio_do_maior(l));
+    let centros = centros_das_pontes(&l, c.op.pontes);
+    let z_ponte = amb.montado.peca.min[2] + c.op.ponte_altura;
     c.ir(l[0], topo);
     c.mergulhar(topo);
     for z in ns {
+        let com_ponte = !centros.is_empty() && z < z_ponte - 1e-9;
+        // abaixo do topo da ponte a rampa para nele; o resto desce fora das pontes
+        let z_entrada = if com_ponte { z_ponte.min(c.pos[2]) } else { z };
         if mergulha(c.op) {
-            c.mergulhar(z);
+            c.mergulhar(z_entrada);
         } else {
-            l = c.rampa(&l, z);
+            l = c.rampa(&l, z_entrada);
         }
-        c.volta(&l, arco_tol(amb));
+        if com_ponte {
+            for (p, na_ponte) in trechos_com_pontes(&l, &centros, vao_da_ponte(c.op) / 2.) {
+                c.mergulhar(if na_ponte { z_ponte } else { z });
+                c.reta(p);
+            }
+        } else {
+            c.volta(&l, arco_tol(amb));
+        }
     }
     c.subir();
 }
@@ -490,7 +578,25 @@ fn feixe_no_laco(c: &mut Caneta, l: &[P2], por_fora: bool, sobre: bool, topo: f6
     c.movs.push(Mov::Liga);
     c.movs.push(Mov::Pausa(c.op.perfuracao.max(0.)));
     c.reta(a);
-    c.volta(&l, arco_tol(amb));
+    let centros = centros_das_pontes(&l, c.op.pontes);
+    if centros.is_empty() {
+        c.volta(&l, arco_tol(amb));
+    } else {
+        // no feixe a ponte é um trecho com o feixe desligado
+        let mut ligado = true;
+        for (p, na_ponte) in trechos_com_pontes(&l, &centros, vao_da_ponte(c.op) / 2.) {
+            if na_ponte == ligado {
+                ligado = !na_ponte;
+                if ligado {
+                    c.movs.push(Mov::Liga);
+                    c.movs.push(Mov::Pausa(c.op.perfuracao.max(0.)));
+                } else {
+                    c.movs.push(Mov::Desliga);
+                }
+            }
+            c.reta(p);
+        }
+    }
     c.movs.push(Mov::Desliga);
     c.subir();
 }
@@ -659,4 +765,32 @@ fn furar(c: &mut Caneta, furos: &[Furo], topo: f64, bicada: Option<f64>, ponta_a
         c.subir();
     }
     fundo
+}
+
+#[cfg(test)]
+mod testes_das_pontes {
+    use super::*;
+
+    /// Quadrado de 100, quatro pontes e vão de 10: 40 mm dos 400 mm ficam em ponte, e o caminho
+    /// fecha no ponto de partida mesmo quando o laço começa em outro canto.
+    #[test]
+    fn soma_dos_trechos_de_ponte() {
+        let l = [[0., 0.], [100., 0.], [100., 100.], [0., 100.]];
+        let centros = centros_das_pontes(&l, 4);
+        for giro in 0..4 {
+            let mut g = l.to_vec();
+            g.rotate_left(giro);
+            let (mut p, mut ponte, mut total) = (g[0], 0., 0.);
+            for (q, na_ponte) in trechos_com_pontes(&g, &centros, 5.) {
+                let d = geo::dist(p, q);
+                total += d;
+                if na_ponte {
+                    ponte += d;
+                }
+                p = q;
+            }
+            assert!((total - 400.).abs() < 1e-6 && (ponte - 40.).abs() < 1e-6, "{total} {ponte}");
+            assert_eq!(p, g[0]);
+        }
+    }
 }

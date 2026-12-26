@@ -1,0 +1,7 @@
+{
+  "descricao": "B147: peça de exemplo aberta com FENKRA_DEMO_PROPRIEDADES=1. Digitar um fator qualquer de teste no quadro Pegada de carbono do material, conferir massa x fator, desfazer e refazer. Coordenadas NAO conferidas.",
+  "passos": [
+    { "acao": "mover", "x": 200, "y": 700, "esperar": 1, "nome": "quadro_sem_fator" },
+    { "acao": "clicar", "x": 120, "y": 730, "esperar": 1, "nome": "campo_do_fator" }
+  ]
+}

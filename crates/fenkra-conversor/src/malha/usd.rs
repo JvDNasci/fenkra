@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! USD em texto e USDZ, só gravação. O formato declara a unidade (`metersPerUnit`) e o eixo de cima, e
-//! o Fenkra grava em Z para cima. Cada malha é uma classe em `/Prototipos`, e cada ocorrência uma
+//! Gravação do USD em texto e do USDZ; a leitura está em `usd_ler`. O formato declara a unidade
+//! (`metersPerUnit`) e o eixo de cima, e o Fenkra grava em Z para cima. Cada malha é uma classe em `/Prototipos`, e cada ocorrência uma
 //! referência a ela: a peça repetida não se repete no arquivo. O USDZ é um ZIP sem compressão, com
 //! cada arquivo alinhado em 64 bytes.
 
@@ -25,7 +25,9 @@ fn pontos(v: impl Iterator<Item = String>) -> String {
 
 fn prototipo(s: &mut String, cena: &Cena, i: usize, mm: f64) {
     let m = &cena.malhas[i];
-    let _ = writeln!(s, "    def Mesh \"M{i}\"\n    {{");
+    // o nome do prim não aceita acento nem espaço: o da peça vai como nome mostrado
+    let nome: String = m.nome.chars().map(|c| if c.is_control() || c == '"' || c == '\\' { '_' } else { c }).collect();
+    let _ = writeln!(s, "    def Mesh \"M{i}\" (\n        displayName = \"{nome}\"\n    )\n    {{");
     let _ = writeln!(s, "        uniform bool doubleSided = 0\n        uniform token subdivisionScheme = \"none\"\n        uniform token orientation = \"rightHanded\"");
     let _ = writeln!(s, "        point3f[] points = [{}]", pontos(m.pos.iter().map(|p| format!("({}, {}, {})", p[0] / mm, p[1] / mm, p[2] / mm))));
     let _ = writeln!(s, "        int[] faceVertexCounts = [{}]", pontos(m.tris.iter().map(|_| "3".to_string())));

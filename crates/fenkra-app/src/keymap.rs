@@ -31,6 +31,10 @@ pub enum KeyAction {
     CentroOrbita,
     /// B542: liga e desliga a órbita livre (sem prender a inclinação em 90 graus)
     OrbitaLivre,
+    VistaAnterior,
+    VistaProxima,
+    ZoomJanela,
+    CopiarVista,
     // edição
     Undo,
     Redo,
@@ -78,8 +82,8 @@ use KeyAction::*;
 use crate::i18n::tr;
 
 impl KeyAction {
-    pub const ALL: [KeyAction; 52] = [
-        Fit, ViewMenu, Normal, Ortho, ViewFront, ViewBack, ViewTop, ViewBottom, ViewLeft, ViewRight, ViewIso, Hide, HiddenEnv, Origem, Corte3d, CentroOrbita, OrbitaLivre, Undo, Redo, Delete, Save, SaveAll, Open, ClipCopy, ClipCut,
+    pub const ALL: [KeyAction; 56] = [
+        Fit, ViewMenu, Normal, Ortho, ViewFront, ViewBack, ViewTop, ViewBottom, ViewLeft, ViewRight, ViewIso, Hide, HiddenEnv, Origem, Corte3d, CentroOrbita, OrbitaLivre, VistaAnterior, VistaProxima, ZoomJanela, CopiarVista, Undo, Redo, Delete, Save, SaveAll, Open, ClipCopy, ClipCut,
         ClipPaste, ClipDup, Sketch,
         Extrude, Cut, Revolve, Hole, Fillet, Chamfer, Plane, RodaComandos, SkSelect, SkLine, SkRect, SkCircle, SkArc, SkPoint, SkDim, SkConstruction, SkGrid, SkTrim, SkOffset, SkFillet, SkMirror, SkSpline, SkModo, CompassoCanto,
     ];
@@ -103,6 +107,10 @@ impl KeyAction {
             Corte3d => tr("Corte 3D"),
             CentroOrbita => tr("Centro da órbita no cursor"),
             OrbitaLivre => tr("Órbita livre (liga/desliga)"),
+            VistaAnterior => tr("Vista anterior"),
+            VistaProxima => tr("Próxima vista"),
+            ZoomJanela => tr("Zoom por janela"),
+            CopiarVista => tr("Copiar a imagem da vista"),
             CompassoCanto => tr("Devolver o compasso ao canto"),
             Undo => tr("Desfazer"),
             Redo => tr("Refazer"),
@@ -143,7 +151,7 @@ impl KeyAction {
 
     pub fn group(self) -> &'static str {
         match self {
-            Fit | ViewMenu | Normal | Ortho | ViewFront | ViewBack | ViewTop | ViewBottom | ViewLeft | ViewRight | ViewIso | Hide | HiddenEnv | Origem | Corte3d | CompassoCanto | CentroOrbita | OrbitaLivre => "Vista",
+            Fit | ViewMenu | Normal | Ortho | ViewFront | ViewBack | ViewTop | ViewBottom | ViewLeft | ViewRight | ViewIso | Hide | HiddenEnv | Origem | Corte3d | CompassoCanto | CentroOrbita | OrbitaLivre | VistaAnterior | VistaProxima | ZoomJanela | CopiarVista => "Vista",
             Undo | Redo | Delete | Save | SaveAll | Open | ClipCopy | ClipCut | ClipPaste | ClipDup => "Edição",
             Sketch | Extrude | Cut | Revolve | Hole | Fillet | Chamfer | Plane | RodaComandos => "Modelagem",
             _ => "Sketch",
@@ -320,6 +328,8 @@ impl Preset {
         // câmera (B542): Alt+C e Alt+L não são usadas em nenhuma predefinição
         v.push((CentroOrbita, "Alt+C"));
         v.push((OrbitaLivre, "Alt+L"));
+        // histórico da vista, zoom por janela e copiar: Alt com ← e →, Alt+Z e Alt+I também estão livres
+        v.extend([(VistaAnterior, "Alt+Left"), (VistaProxima, "Alt+Right"), (ZoomJanela, "Alt+Z"), (CopiarVista, "Alt+I")]);
         v
     }
 }

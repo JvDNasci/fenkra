@@ -17,6 +17,8 @@
 //!   Encaixe chegando no meio de um trecho e num nó de dobra (B387, K-09 do kart), com a lista de corte.
 //! * `FENKRA_DEMO_ACESSO=<1|gerada>`: comando Escada e guarda-corpo aberto ao lado de uma plataforma (B136), com a
 //!   prévia das linhas no 3D; `gerada` já põe a escada de dois lances na peça e fecha o painel.
+//! * `FENKRA_DEMO_TUBULACAO=<rota|conexoes|isometrico|chicote|molde>`: peça com rota de tubo, rasgo e
+//!   chicote, e o comando Tubulação e chicote aberto na aba pedida (B127, B128, B138, B574).
 
 use super::*;
 
@@ -200,6 +202,11 @@ impl App {
                 }
             }
             self.load_doc(d, None, None);
+            self.settings.bench = crate::settings::Bench::Estrutural;
+            self.started = true;
+        }
+        if std::env::var("FENKRA_DEMO_TUBULACAO").is_ok() {
+            self.load_doc(crate::tubulacao_ui::exemplo(), None, None);
             self.settings.bench = crate::settings::Bench::Estrutural;
             self.started = true;
         }

@@ -15,4 +15,8 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Brilho e reflexo calculados pela rugosidade e pela metalicidade do material. Não custa passada a mais.", "Highlights and reflections computed from the material roughness and metalness. No extra pass."),
     ("Precisam da iluminação realista. No modo leve e em placa sem suporte ficam desligados; ao girar com \"Simplificar ao girar\" a vista usa o nível Rápido.", "They need realistic lighting. In light mode and on unsupported graphics cards they stay off; while orbiting with \"Simplify while orbiting\" the view uses the Fast level."),
     ("A placa de vídeo não aceita sombra e oclusão: a vista passou para o nível Rápido.", "The graphics card does not support shadow and occlusion: the view switched to the Fast level."),
+    ("Escolhe pelo tipo da placa de vídeo: dedicada, integrada ou por software.", "Chooses by the type of graphics card: dedicated, integrated or software."),
+    ("Ver antes", "See before"),
+    ("Ver depois", "See after"),
+    ("Troca entre o 3D de antes da última escolha e o de agora, para comparar.", "Switches between the 3D before the last choice and the current one, to compare."),
 ];

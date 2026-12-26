@@ -872,6 +872,14 @@ mod imp {
             let p: Vec<f64> = polos.iter().flatten().copied().collect();
             b::bspline_face(&p, n[0] as u32, n[1] as u32, grau[0] as u32, grau[1] as u32, nos_u, nos_v).map(Shape).map_err(err)
         }
+        /// Face B-spline com peso por polo (NURBS racional), na mesma ordem dos polos.
+        pub fn bspline_face_racional(polos: &[[f64; 3]], pesos: &[f64], n: [usize; 2], grau: [usize; 2], nos_u: &[f64], nos_v: &[f64]) -> KResult<Shape> {
+            if pesos.len() != polos.len() {
+                return Err(KernelError("falta peso em algum polo".into()));
+            }
+            let p: Vec<f64> = polos.iter().zip(pesos).flat_map(|(p, w)| [p[0], p[1], p[2], *w]).collect();
+            b::bspline_face(&p, n[0] as u32, n[1] as u32, grau[0] as u32, grau[1] as u32, nos_u, nos_v).map(Shape).map_err(err)
+        }
         /// Curva solta como forma (fio).
         pub fn curve_shape(pts: &[[f64; 3]]) -> KResult<Shape> {
             let flat: Vec<f64> = pts.iter().flatten().copied().collect();
@@ -1678,6 +1686,9 @@ mod imp {
             no()
         }
         pub fn bspline_face(_: &[[f64; 3]], _: [usize; 2], _: [usize; 2], _: &[f64], _: &[f64]) -> KResult<Shape> {
+            no()
+        }
+        pub fn bspline_face_racional(_: &[[f64; 3]], _: &[f64], _: [usize; 2], _: [usize; 2], _: &[f64], _: &[f64]) -> KResult<Shape> {
             no()
         }
         pub fn curve_shape(_: &[[f64; 3]]) -> KResult<Shape> {

@@ -29,6 +29,29 @@ fn ext(sketch: Id, d: &str) -> FeatureKind {
     FeatureKind::Extrude(Extrude { sketch, op: BoolOp::Add, extent: Extent::Blind(d.into()), reverse: false, taper: "0".into(), thin: None, dir: None, thin_side: 0, ends: Default::default() })
 }
 
+/// Mesa de 700 × 1200 mm, com o tampo de 30 mm a 900 mm do piso e quatro pés de 60 mm: a peça do posto de
+/// exemplo da ergonomia.
+pub fn mesa_de_trabalho() -> Document {
+    let mut d = Document::new("Mesa");
+    let mut data = SketchData::default();
+    let mut al = ids(13_000_000);
+    for (x, y) in [(20., 20.), (620., 20.), (20., 1120.), (620., 1120.)] {
+        data.add_rect(&mut al, [x, y], [x + 60., y + 60.], false);
+    }
+    let pes = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Origin(OriginPlane::XY), data }));
+    d.add_feature(ext(pes, "870"));
+    let alto = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "870");
+    let mut data = SketchData::default();
+    let mut al = ids(13_100_000);
+    data.add_rect(&mut al, [0., 0.], [700., 1200.], false);
+    let tampo = d.add_feature(FeatureKind::Sketch(Sketch { plane: PlaneRef::Datum(alto), data }));
+    d.add_feature(ext(tampo, "30"));
+    if let Some(r) = d.references.iter_mut().find(|r| r.id == alto) {
+        r.visible = false;
+    }
+    d
+}
+
 fn flange() -> Document {
     let mut d = Document::new("Flange");
     let mut data = SketchData::default();

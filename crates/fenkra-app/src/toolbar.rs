@@ -59,6 +59,8 @@ pub enum Act {
     Esc(crate::escoamento_ui::AcaoEsc),
     /// bancada Compósitos (B622)
     Lam(crate::compositos_ui::AcaoLam),
+    /// bancada Ergonomia (B152, B178, B208, B209)
+    Erg(crate::ergonomia_ui::AcaoErg),
     /// abre o painel da regra plástica da peça (B198)
     RegraPlastica,
     /// abre o painel de custos da peça ou da montagem (B118)
@@ -73,6 +75,16 @@ pub enum Act {
     Pincel(bool),
     /// B506: enquadra só o que está selecionado
     ZoomSelecao,
+    /// volta (`false`) ou avança (`true`) no histórico da vista
+    Historico(bool),
+    /// troca a seleção pelo que não está escolhido
+    InverterSelecao,
+    /// abre a janela de selecionar por tamanho
+    SelTamanho,
+    /// imagem da vista na área de transferência; `true` = fundo transparente
+    CopiarVista(bool),
+    /// o próximo arrasto marca a janela a aproximar
+    ZoomJanela,
     /// B506: isométrica; clique repetido gira entre as oito direções
     IsoCiclica,
     /// B506: esconde ou mostra a seleção (tecla H)
@@ -185,6 +197,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
     use crate::escoamento_ui::AcaoEsc as E;
     use crate::cam_ui::AcaoCam as A;
     use crate::compositos_ui::AcaoLam as L;
+    use crate::ergonomia_ui::AcaoErg as H;
     use Act::*;
     use Entry::{Family, One};
     match g {
@@ -527,6 +540,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
             One(it("st_membro", "Membro", "Membro estrutural", "Perfil ao longo das linhas selecionadas (arame 3D): família, medida, ancoragem, rotação, deslocamentos e cantos.", Cmd(C::StMember))),
             One(it("st_biblioteca", "Biblioteca", "Biblioteca de perfis", "Cadastre famílias de perfis padronizados (tamanhos, ancoragem e rotação padrão).", Cmd(C::StLibrary))),
             One(it("st_escada", "Escada", "Escada e guarda-corpo", "Gera escada de degraus, descansos e guarda-corpo de plataforma por parâmetros e confere os itens do Anexo III da NR-12.", Cmd(C::StAcesso))),
+            One(it("st_tubulacao", "Tubulação", "Tubulação e chicote", "Rota de tubo dobrado por pontos com tabela de dobras, conexões, isométrico em folha, chicote com prancha achatada e molde de rasgo para a oficina.", Cmd(C::Tubulacao))),
         ],
         Group::StLigacoes => vec![
             One(it("st_assistente", "Ligações", "Assistente de ligações", "Placa de base com chumbadores, emenda, placa de topo, cantoneira ou dobradiça, presas aos membros, com parafusos, porcas, arruelas e solda.", Cmd(C::StLigacao))),
@@ -631,6 +645,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 it("solido_malha", "Sólido para malha", "Sólido para malha", "Transforma o corpo B-rep do coletor em corpo de malha.", Cmd(C::Malha(crate::malha_ui::AcaoMalha::DeBrep))),
                 it("impressao_mesa", "Impressão", "Preparar impressão", "Põe os corpos na mesa, confere se imprimem e grava 3MF ou STL.", Cmd(C::Impressao)),
             ]),
+            One(it("reversa", "Engenharia reversa", "Tirar formas de uma peça medida", "Importa nuvem ou malha, limpa, alinha e separa em regiões. Cada região vira plano, cilindro, cone, esfera ou superfície livre, com o desvio medido.", Cmd(C::Reversa))),
             One(it("importar_arquivo", TEXTO_IMPORTAR.0, TEXTO_IMPORTAR.1, TEXTO_IMPORTAR.2, Cmd(C::ImportarArquivo))),
         ],
         Group::Analise => vec![
@@ -678,6 +693,19 @@ pub fn entries(g: Group) -> Vec<Entry> {
         Group::LamSaida => vec![
             One(it("lam_livro", "Livro de camadas", "Ordem de laminação e cortes para imprimir", "Grava uma página com a ordem, os materiais, os ângulos, a massa e a figura de cada corte. O DXF de cada camada fica no painel.", Lam(L::Livro))),
             One(it("lam_solido", "Sólido do laminado", "Engrossar o molde com o laminado", "Cria um corpo com a espessura das camadas que cobrem o molde inteiro. Mudou o laminado? Use de novo para atualizar.", Lam(L::Solido))),
+        ],
+        Group::ErgManequim => vec![
+            One(it("erg_manequim", "Manequim", "Pôr uma pessoa na montagem", "Escolha o tamanho e o lugar da pessoa. Confira o alcance com a pequena (P5) e o espaço com a grande (P95). Fica gravada na montagem, fora da lista de peças.", Erg(H::Manequim))),
+            One(it("erg_postura", "Postura", "Mexer nas juntas do corpo", "Comece por uma postura pronta. Escolha a parte e mude o ângulo; cada junta para no limite do corpo. Exemplo: cotovelo a 90° na bancada.", Erg(H::Postura))),
+            One(it("erg_alcance", "Alcance", "Prender as mãos num ponto da peça", "Clique onde a mão segura e o braço vai até lá. Mova a peça e a mão acompanha. Quando não chega, o painel diz quantos milímetros faltam.", Erg(H::Alcance))),
+        ],
+        Group::ErgAvaliar => vec![
+            One(it("erg_conforto", "Mapa de conforto", "Pintar o corpo pelo conforto", "Verde é tranquilo, amarelo pede atenção e vermelho pede mudança. A cor muda enquanto você mexe no manequim ou na peça.", Erg(H::Conforto))),
+            One(it("erg_avaliar", "Avaliar postura", "Notas RULA, REBA, OWAS e NIOSH", "Diga a carga, a pega e a repetição. Leia a nota de cada lado e abra os pontos para ver de onde ela vem. Não substitui laudo profissional.", Erg(H::Avaliar))),
+        ],
+        Group::ErgSaida => vec![
+            One(it("erg_animar", "Sequência", "Posturas no tempo", "Guarde a postura em cada instante e toque a sequência. O gráfico mostra quando o conforto cai e quanto tempo cada parte passa no vermelho.", Erg(H::Animar))),
+            One(it("erg_relatorio", "Relatório de ergonomia", "Página para imprimir", "Grava a figura da postura, as notas, o levantamento e o gráfico, com campos em branco para o profissional preencher.", Erg(H::Relatorio))),
         ],
         Group::Organizacao => vec![
             One(it("parametro", "Parâmetro", "Novo parâmetro", "Parâmetro global da peça (nome = expressão), usável em qualquer cota ou comando.", Cmd(C::Param))),
@@ -809,6 +837,8 @@ fn is_selected(a: Act, s: &Settings, st: &ToolState) -> bool {
         Act::Lam(crate::compositos_ui::AcaoLam::Molde) => crate::compositos_ui::aberto(),
         Act::Lam(crate::compositos_ui::AcaoLam::Corte) => crate::compositos_ui::no_corte(),
         Act::Lam(crate::compositos_ui::AcaoLam::Fibras) => crate::compositos_ui::nas_fibras(),
+        Act::Erg(crate::ergonomia_ui::AcaoErg::Manequim) => crate::ergonomia_ui::aberto(),
+        Act::Erg(crate::ergonomia_ui::AcaoErg::Conforto) => crate::ergonomia_ui::mapa_ligado(),
         Act::RegraPlastica => crate::plastico_ui::aberto(),
         Act::Custos => crate::custos_ui::aberto(),
         Act::Instrucoes => crate::asm_instrucoes::aberto(),

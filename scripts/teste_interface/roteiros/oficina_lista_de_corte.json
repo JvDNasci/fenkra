@@ -1,0 +1,6 @@
+{
+  "descricao": "Leva 3, oficina: abrir uma peça com membros estruturais, abrir a Lista de corte e expandir Plano de corte e Resumo de solda. Janela maximizada em 1920x1080. As coordenadas das seções dependem da peça: o coordenador ajusta antes de acrescentar os cliques.",
+  "passos": [
+    {"acao": "foto", "nome": "oficina_lista_de_corte"}
+  ]
+}

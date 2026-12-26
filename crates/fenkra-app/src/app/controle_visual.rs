@@ -78,6 +78,19 @@ impl App {
         if ui_a::segmentado(ui, &mut novo, &[(false, tr("Perspectiva")), (true, tr("Ortogonal"))], 320.) {
             acts.push(Act::Ortho);
         }
+        secao(ui, "Navegar");
+        for (rotulo, ligada, marcada, a) in [
+            ("Vista anterior   Alt+Left", self.vistas.historico.tem(false), false, Act::Historico(false)),
+            ("Próxima vista   Alt+Right", self.vistas.historico.tem(true), false, Act::Historico(true)),
+            ("Zoom por janela   Alt+Z", true, self.vistas.janela, Act::ZoomJanela),
+            ("Copiar a imagem da vista   Alt+I", true, false, Act::CopiarVista(false)),
+            ("Copiar a imagem com fundo transparente", true, false, Act::CopiarVista(true)),
+        ] {
+            if acao(ui, tr(rotulo), ligada, marcada).clicked() {
+                acts.push(a);
+                ui.close();
+            }
+        }
         secao(ui, "Estilo de exibição");
         let modos: Vec<_> = crate::render::DisplayMode::ALL.into_iter().filter(|m| !m.e_analise()).collect();
         ui_a::estilos(ui, &mut self.settings.display, &modos, 3);
@@ -87,6 +100,14 @@ impl App {
                 ui.radio_value(&mut self.settings.display, m, m.label());
             }
         });
+        ui.separator();
+        secao(ui, "Seleção");
+        for (rotulo, a) in [("Selecionar por tamanho…", Act::SelTamanho), ("Inverter a seleção", Act::InverterSelecao)] {
+            if acao(ui, tr(rotulo), true, false).clicked() {
+                acts.push(a);
+                ui.close();
+            }
+        }
         ui.separator();
         secao(ui, "Esconder e mostrar");
         let tem_sel = !matches!(self.sel, Sel::None | Sel::Part | Sel::Params) || self.multi.borrow().len() > 1;
@@ -106,6 +127,10 @@ impl App {
         if acao(ui, &format!("{} ({ocultos})", tr("Mostrar todos os corpos")), ocultos > 0, false).clicked() {
             mostrar_todos_os_corpos(&mut self.open.doc);
             self.scene_dirty = true;
+            ui.close();
+        }
+        if acao(ui, tr("Camadas do modelo…"), !self.in_asm(), false).on_hover_text(tr("Esconde, trava ou colore vários corpos, sketches e referências de uma vez. Fica gravado na peça.")).clicked() {
+            crate::camadas3d_ui::abrir();
             ui.close();
         }
         let rotulo_origem = if self.open.doc.origin_visible { "Esconder a origem   Alt+O" } else { "Mostrar a origem   Alt+O" };

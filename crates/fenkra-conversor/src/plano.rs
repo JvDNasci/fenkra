@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Formatos 2D de esboço (B211): DXF e SVG. Os dois passam pelo mesmo [`Desenho`] do crate DXF, então a
+//! Formatos 2D de esboço (B211 e B600): DXF, SVG e PLT. Todos passam pelo mesmo [`Desenho`] do crate DXF, então a
 //! volta para o documento é uma só, em [`crate::dxf`], e cada formato só traduz a sintaxe.
 //!
 //! Na gravação, cada esboço vira uma camada com o nome dele, e a linha de construção fica de fora, porque
 //! serve a quem desenha e não ao contorno. Os esboços saem nas coordenadas deles: dois esboços em planos
 //! diferentes caem um sobre o outro, e quem precisa separá-los usa as camadas.
 
+mod plt;
 mod svg;
 
+pub(crate) use plt::{ler as ler_plt, parece as parece_plt};
 pub(crate) use svg::{gravar as gravar_svg, ler as ler_svg, ler_folha as ler_svg_folha, parece as parece_svg};
 
 use crate::{Capacidades, ErroConv, Formato, OpcoesExportar, OpcoesImportar, Registro};
@@ -56,7 +58,11 @@ pub(crate) fn gravar(doc: &Document, formato: Formato, caminho: &Path) -> Result
     if formato == Formato::Dwg {
         return crate::dwg::de_dxf(&fenkra_dxf::gravar(&d), caminho);
     }
-    let texto = if formato == Formato::Svg { gravar_svg(&d) } else { fenkra_dxf::gravar(&d) };
+    let texto = match formato {
+        Formato::Svg => gravar_svg(&d),
+        Formato::Plt => plt::gravar(&d)?,
+        _ => fenkra_dxf::gravar(&d),
+    };
     std::fs::write(caminho, texto).map_err(|e| ErroConv::Gravacao(format!("não foi possível gravar '{}': {e}", caminho.display())))
 }
 

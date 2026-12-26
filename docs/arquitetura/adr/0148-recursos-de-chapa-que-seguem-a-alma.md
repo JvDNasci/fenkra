@@ -12,14 +12,15 @@ diferente na peça dobrada e na planificada.
 
 ## Decisão
 
-1. **Medir no esboço da parede de base.** O contorno da alma é o mesmo nos dois estados da chapa. Medir no
-   corpo daria um valor na dobrada e outro na planificada, onde a aba está no mesmo plano.
-2. **Opção dos comandos que já existem.** A série é uma opção do furo flangeado e a passagem é um modo do
-   recorte. Não há comando novo: herdam árvore, painel, inverter, salvar e desfazer.
+1. **A passagem mede no esboço da parede de base.** O contorno da alma é o mesmo nos dois estados da chapa. Medir
+   no corpo daria outra borda na planificada, onde a aba está no mesmo plano.
+2. **Opção dos comandos que já existem.** A passagem é um modo do recorte. Não há comando novo: herda árvore,
+   painel, inverter, salvar e desfazer.
 3. **Recorte que toca a dobra nasce plano.** A passagem e o alívio de canto são feitos na chapa plana e levados
    pelo arco com a conta que já servia aos recortes desenhados na planificada.
-4. **Pré-furo por volume constante.** Na planificada o furo com colar vira o furo menor que daria o material do
-   colar, com a espessura mantida. É geometria, não é valor de norma, e o painel diz que é uma estimativa.
+4. **Uma série só de furos flangeados.** A regra e a conta são as do ADR 0151 (`SerieAlivio`). Este item acrescenta
+   a posição por sketch: com um sketch no lugar do clique, a linha reta dele dá o eixo, o começo e o fim da série.
+   O diâmetro sai da mesma conta.
 
 ## Alternativas
 
@@ -29,8 +30,7 @@ diferente na peça dobrada e na planificada.
 
 ## Consequências
 
-- A série e a passagem pedem parede de base feita de um esboço. Chapa convertida de sólido recebe um erro que
-  explica isso.
-- O furo flangeado avulso continua com o colar na planificada, como antes.
+- A passagem pede parede de base feita de um esboço. Chapa convertida de sólido recebe um erro que explica isso.
+- O furo flangeado, avulso ou em série, mantém o colar na planificada.
 - O desvio em Z automático no cruzamento com outra peça fica para depois: hoje o joggle já aceita um plano como
   posição, mas a pessoa ainda escolhe o plano.

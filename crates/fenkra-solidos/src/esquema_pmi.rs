@@ -13,7 +13,9 @@
 //!    primeiro furo do grupo a partir das referências B e C.
 //! 3. **Rasgos e degraus**: duas faces planas paralelas que se encaram (normais de fora uma contra
 //!    a outra) mais perto que a peça inteira: cota da largura.
-//! 4. **Chanfros**: nota "C1" (ou "1 × 2") na face do chanfro.
+//! 4. **Chanfros e filetes**: nota "C1" (ou "1 × 2") na face do chanfro e "R1" por raio de filete.
+//! 5. **Fechamento**: os outros furos do grupo pelo passo a partir do primeiro e a distância das faces
+//!    que nenhuma cota alcançou. Cota que repetiria uma medida não nasce ([`fecha`]).
 //!
 //! Dois modos, como nos softwares de modelagem CAD avançados:
 //! - **Mais/Menos**: medidas com ± (tamanho total, localização dos furos, largura dos rasgos) e o
@@ -33,6 +35,10 @@ use fenkra_core::pmi::{num, GdtChar, Pmi, PmiFrame, PmiKind, PmiStyle, PmiTarget
 use fenkra_core::{Document, Id};
 use fenkra_kernel::{FaceInfo, Shape};
 use serde::{Deserialize, Serialize};
+
+#[path = "esquema_pmi_fecha.rs"]
+pub mod fecha;
+pub use fecha::{conferir_medidas, Conferencia, Medidas, Pendencia};
 
 /// Pasta da árvore do PMI onde mora tudo o que o assistente gera.
 pub const PASTA: &str = "Esquema automático";
@@ -202,6 +208,8 @@ pub struct GrupoFuros {
     pub cego: Option<f64>,
     /// rebaixo: diâmetro e profundidade
     pub rebaixo: Option<(f64, f64)>,
+    /// escareado: diâmetro na face e ângulo total em graus
+    pub escareado: Option<(f64, f64)>,
     /// classe escrita no próprio furo ("H7"); vazia = a da regra
     pub classe: String,
 }
@@ -213,6 +221,7 @@ struct UmFuro {
     boca: V3,
     cego: Option<f64>,
     rebaixo: Option<(f64, f64)>,
+    escareado: Option<(f64, f64)>,
     classe: String,
 }
 
@@ -226,6 +235,7 @@ fn furos_do_documento(doc: &Document) -> Vec<UmFuro> {
             boca: h.pos,
             cego: (!h.through).then_some(h.depth),
             rebaixo: (h.d_boca > 0. && h.angulo == 0.).then_some((h.d_boca, h.prof_boca)),
+            escareado: (h.d_boca > 0. && h.angulo > 0.).then_some((h.d_boca, h.angulo)),
             classe: h.tolerancia,
         })
         .collect()
@@ -236,7 +246,7 @@ fn furos_reconhecidos(rec: &reconhece::Reconhecimento) -> Vec<UmFuro> {
     rec.encontradas
         .iter()
         .filter(|e| matches!(e.tipo, Tipo::FuroPassante | Tipo::FuroCego))
-        .map(|e| UmFuro { diametro: e.medida, eixo: unit(e.direcao), boca: e.boca, cego: (e.tipo == Tipo::FuroCego).then_some(e.medida2), rebaixo: e.rebaixo, classe: String::new() })
+        .map(|e| UmFuro { diametro: e.medida, eixo: unit(e.direcao), boca: e.boca, cego: (e.tipo == Tipo::FuroCego).then_some(e.medida2), rebaixo: e.rebaixo, escareado: e.escareado, classe: String::new() })
         .collect()
 }
 
@@ -248,9 +258,9 @@ fn grupos_de_furos(furos: Vec<UmFuro>) -> Vec<GrupoFuros> {
             (Some(x), Some(y)) => (x - y).abs() < 1e-4,
             _ => false,
         };
-        match out.iter_mut().find(|g| (g.diametro - e.diametro).abs() < 1e-4 && dot(g.eixo, e.eixo).abs() > 1. - 1e-6 && mesmo_fim(g.cego, e.cego) && g.rebaixo == e.rebaixo && g.classe == e.classe) {
+        match out.iter_mut().find(|g| (g.diametro - e.diametro).abs() < 1e-4 && dot(g.eixo, e.eixo).abs() > 1. - 1e-6 && mesmo_fim(g.cego, e.cego) && g.rebaixo == e.rebaixo && g.escareado == e.escareado && g.classe == e.classe) {
             Some(g) => g.bocas.push(e.boca),
-            None => out.push(GrupoFuros { diametro: e.diametro, eixo: e.eixo, bocas: vec![e.boca], cego: e.cego, rebaixo: e.rebaixo, classe: e.classe }),
+            None => out.push(GrupoFuros { diametro: e.diametro, eixo: e.eixo, bocas: vec![e.boca], cego: e.cego, rebaixo: e.rebaixo, escareado: e.escareado, classe: e.classe }),
         }
     }
     // ordem estável: maior diâmetro primeiro, depois pela posição da primeira boca
@@ -318,6 +328,27 @@ fn pe(p: V3, o: V3, n: V3) -> V3 {
 ///
 /// `furos`: os furos de projeto da peça; `None` lê os furos da geometria pelo reconhecimento.
 pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFuros>>) -> Result<(Vec<PlanoRef>, Vec<Pmi>), String> {
+    propor_com_medidas(s, regras, furos).map(|(m, p)| (m.drf, p))
+}
+
+/// Furos de projeto mais os que só a geometria mostra (abertos por recorte, por exemplo).
+fn completar_furos(mut projeto: Vec<GrupoFuros>, rec: &reconhece::Reconhecimento) -> Vec<GrupoFuros> {
+    let coaxial = |f: &UmFuro| {
+        projeto.iter().any(|g| {
+            dot(g.eixo, f.eixo).abs() > 1. - 1e-6
+                && g.bocas.iter().any(|b| {
+                    let v = mais(sub(f.boca, *b), g.eixo, -dot(sub(f.boca, *b), g.eixo));
+                    dot(v, v).sqrt() < 1e-3
+                })
+        })
+    };
+    let novos: Vec<UmFuro> = furos_reconhecidos(rec).into_iter().filter(|f| !coaxial(f)).collect();
+    projeto.extend(grupos_de_furos(novos));
+    projeto
+}
+
+/// A proposta e as medidas da peça, para conferir se as cotas a determinam.
+fn propor_com_medidas(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFuros>>) -> Result<(Medidas, Vec<Pmi>), String> {
     let caixa = s.bbox().ok_or("a peça está vazia")?;
     let diag = dot(sub(caixa.1, caixa.0), sub(caixa.1, caixa.0)).sqrt().max(1e-6);
     let tol = diag * 1e-6;
@@ -341,6 +372,22 @@ pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFu
         }
         hi - lo
     };
+    // numa direção inclinada a caixa mede a mais: vale a distância entre as faces extremas
+    let extensao = |n: V3| {
+        if n.iter().any(|c| c.abs() > 1. - 1e-9) {
+            return extensao(n);
+        }
+        let alturas = topo.faces.iter().filter(|f| f.kind == 0 && dot(unit(f.dir), n).abs() > 1. - 1e-6).map(|f| dot(f.point, n));
+        let (lo, hi) = alturas.fold((f64::MAX, f64::MIN), |(lo, hi), h| (lo.min(h), hi.max(h)));
+        (hi - lo).max(0.)
+    };
+    let rec = reconhece::analisar(s);
+    let furos = match furos {
+        Some(g) => completar_furos(g, &rec),
+        None => grupos_de_furos(furos_reconhecidos(&rec)),
+    };
+    let med = Medidas::do_corpo(drf.clone(), &topo.faces, &rec, furos, tol);
+    let mut dirs = med.direcoes();
     let afasta = diag * 0.08;
     let geo = regras.modo == ModoEsquema::Geometrico;
     let tl = fmt(regras.tol_linear);
@@ -365,25 +412,29 @@ pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFu
                 vec![alvo_plano(r.ponto, r.normal)],
             ));
         }
-    } else {
-        // tamanho total ao longo de cada referência, de face a face oposta
-        for r in &drf {
-            let ext = extensao(r.normal);
-            let b = mais(r.ponto, r.normal, -ext);
-            let mut p = nova(format!("Total {}", r.letra), PmiKind::Linear, vec![r.ponto, b], mais([0.; 3], r.normal, -ext * 0.5), vec![alvo_plano(r.ponto, r.normal), None]);
-            p.tol_plus = tl.clone();
-            p.tol_minus = tl.clone();
+    }
+    // tamanho total ao longo de cada referência, de face a face oposta (nos dois modos: planeza e
+    // perpendicularidade não dizem o tamanho)
+    for r in &drf {
+        let ext = extensao(r.normal);
+        if ext < tol {
+            continue;
+        }
+        let b = mais(r.ponto, r.normal, -ext);
+        let mut p = nova(format!("Total {}", r.letra), PmiKind::Linear, vec![r.ponto, b], mais([0.; 3], r.normal, -ext * 0.5), vec![alvo_plano(r.ponto, r.normal), None]);
+        p.tol_plus = tl.clone();
+        p.tol_minus = tl.clone();
+        if fecha::ligar_cota(&mut dirs, &p) != Some(false) {
             out.push(p);
         }
     }
 
     // furos
     if regras.furo.gerar {
-        let grupos = match furos {
-            Some(g) => g,
-            None => grupos_de_furos(furos_reconhecidos(&reconhece::analisar(s))),
-        };
-        for g in grupos {
+        for g in &med.furos {
+            med.ligar_chamada(&mut dirs, g);
+        }
+        for g in &med.furos {
             let n = g.bocas.len();
             let chave = format!("Ø{}{}", fmt(g.diametro), if n > 1 { format!(" ({n}×)") } else { String::new() });
             let c = g.bocas[0];
@@ -406,6 +457,9 @@ pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFu
             if let Some((dr, pr)) = g.rebaixo {
                 d.style.suffix += &format!(" ⌴Ø{} ↧{}", fmt(dr), fmt(pr));
             }
+            if let Some((de, ang)) = g.escareado {
+                d.style.suffix += &format!(" ⌵Ø{} × {}°", fmt(de), fmt(ang));
+            }
             out.push(d);
             if geo {
                 let datums = letras.join(" ");
@@ -426,7 +480,30 @@ pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFu
                     l.tol_plus = tl.clone();
                     l.tol_minus = tl.clone();
                 }
-                out.push(l);
+                // posição que outra cota já deu não se repete
+                if fecha::ligar_cota(&mut dirs, &l) != Some(false) {
+                    out.push(l);
+                }
+            }
+            // os outros furos do grupo pelo passo a partir do primeiro
+            for (k, b) in g.bocas.iter().enumerate().skip(1) {
+                for rf in drf.iter().filter(|rf| dot(rf.normal, g.eixo).abs() < 1e-3) {
+                    let passo = dot(sub(*b, c), rf.normal);
+                    if passo.abs() < tol {
+                        continue;
+                    }
+                    let nome = if geo { "Passo básico" } else { "Passo" };
+                    let mut l = nova(format!("{nome} {chave} até {} ({})", rf.letra, k + 1), PmiKind::Linear, vec![mais(*b, rf.normal, -passo), *b], mais([0.; 3], g.eixo, -afasta), vec![alvo_furo(c, g.eixo, r), alvo_furo(*b, g.eixo, r)]);
+                    if geo {
+                        l.style.frame = PmiFrame::Caixa;
+                    } else {
+                        l.tol_plus = tl.clone();
+                        l.tol_minus = tl.clone();
+                    }
+                    if fecha::ligar_cota(&mut dirs, &l) != Some(false) {
+                        out.push(l);
+                    }
+                }
             }
         }
     }
@@ -440,13 +517,33 @@ pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFu
                 l.tol_plus = t.to_string();
                 l.tol_minus = t.to_string();
             }
-            out.push(l);
+            if fecha::ligar_cota(&mut dirs, &l) != Some(false) {
+                out.push(l);
+            }
+        }
+        // faces que nenhuma cota alcançou: distância até a referência, da mais perto para a mais longe
+        for (rf, d) in drf.iter().zip(&mut dirs) {
+            let base = d.nos[0].altura;
+            let mut ordem: Vec<usize> = (1..d.nos.len()).filter(|i| d.nos[*i].motivo == fecha::FACE).collect();
+            ordem.sort_by(|a, b| (d.nos[*a].altura - base).abs().total_cmp(&(d.nos[*b].altura - base).abs()));
+            let mut k = 0;
+            for i in ordem {
+                if d.ligados(i, 0) {
+                    continue;
+                }
+                k += 1;
+                let p = d.nos[i].ponto;
+                let mut l = nova(format!("Distância até {} ({k})", rf.letra), PmiKind::Linear, vec![pe(p, rf.ponto, rf.normal), p], [0.; 3], vec![alvo_plano(rf.ponto, rf.normal), None]);
+                l.tol_plus = tl.clone();
+                l.tol_minus = tl.clone();
+                fecha::ligar_cota(std::slice::from_mut(d), &l);
+                out.push(l);
+            }
         }
     }
 
     // chanfros
     if regras.chanfro.gerar {
-        let rec = reconhece::analisar(s);
         for (i, e) in rec.encontradas.iter().filter(|e| e.tipo == Tipo::Chanfro).enumerate() {
             let txt = if (e.medida - e.medida2).abs() < 1e-4 { format!("C{}", fmt(e.medida)) } else { format!("{} × {}", fmt(e.medida), fmt(e.medida2)) };
             let ponto = e.pontos.first().copied().unwrap_or(e.centro);
@@ -455,15 +552,39 @@ pub fn propor_forma(s: &Shape, regras: &RegrasEsquema, furos: Option<Vec<GrupoFu
             out.push(p);
         }
     }
-    Ok((drf, out))
+
+    // filetes: uma nota por raio
+    let mut raios: Vec<(f64, V3, usize)> = vec![];
+    for (r, p) in &med.filetes {
+        match raios.iter_mut().find(|x| (x.0 - r).abs() < 1e-4) {
+            Some(x) => x.2 += 1,
+            None => raios.push((*r, *p, 1)),
+        }
+    }
+    for (r, ponto, n) in raios {
+        let raio = format!("R{}", fmt(r));
+        let mut p = nova(format!("Filete {raio}{}", if n > 1 { format!(" ({n}×)") } else { String::new() }), PmiKind::Note, vec![ponto], [afasta, afasta, afasta], vec![None]);
+        p.text = if n > 1 { format!("{n}× {raio}") } else { raio };
+        out.push(p);
+    }
+    Ok((med, out))
 }
 
 /// O que o assistente propõe para a peça do documento.
 pub fn propor(doc: &Document, regras: &RegrasEsquema) -> Result<(Vec<PlanoRef>, Vec<Pmi>), String> {
+    propor_e_conferir(doc, regras).map(|(drf, p, _)| (drf, p))
+}
+
+/// A proposta e a conferência dela somada às cotas manuais da peça: o que falta, o que se repete e o
+/// que a conta não alcança.
+pub fn propor_e_conferir(doc: &Document, regras: &RegrasEsquema) -> Result<(Vec<PlanoRef>, Vec<Pmi>, Conferencia), String> {
     let s = crate::final_shape(doc).ok_or("a peça não tem corpo")?;
     // furos de projeto quando a peça tem comando Furo; senão, os que a geometria mostra
     let furos = furos_do_documento(doc);
-    propor_forma(&s, regras, (!furos.is_empty()).then(|| grupos_de_furos(furos)))
+    let (m, prop) = propor_com_medidas(&s, regras, (!furos.is_empty()).then(|| grupos_de_furos(furos)))?;
+    let todas: Vec<Pmi> = prop.iter().chain(doc.pmi.iter().filter(|p| !gerada(p))).cloned().collect();
+    let c = conferir_medidas(&m, &todas);
+    Ok((m.drf, prop, c))
 }
 
 /// O que [`aplicar`] fez.

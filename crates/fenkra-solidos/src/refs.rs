@@ -55,6 +55,9 @@ pub type Tradutor<'a> = &'a dyn Fn(&str) -> String;
 /// "face 4" (superfície). As palavras fixas passam por `tr`.
 pub fn nome_papel(role: i32, tr: Tradutor) -> String {
     use crate::papeis::{nome_aba, PARTES_FURO, PAPEL_ABA, PAPEL_FURO};
+    if let Some(n) = crate::copias::nome(role, tr) {
+        return n;
+    }
     match role {
         r if r >= PAPEL_SUPERFICIE => format!("{} {}", tr("face"), r - PAPEL_SUPERFICIE + 1),
         r if r >= PAPEL_ABA => match nome_aba(r) {

@@ -472,7 +472,69 @@ pub fn solve_toward(a: &mut Assembly, id: Id, target: Placement, weight: f64) ->
     solve_inner(a, &HashMap::new(), None)
 }
 
+/// Giro comandado (graus) a partir do qual uma solução que não fechou é refeita em passos.
+const GIRO_LONGO: f64 = 45.;
+/// Passos em que o giro longo é repartido: meia volta vira seis passos de 30°.
+const PASSOS_DO_GIRO: usize = 6;
+
 fn solve_inner(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option<(Id, Placement, f64)>) -> SolveReport {
+    if pull.is_some() {
+        return resolver_uma_vez(a, extra, pull);
+    }
+    let longos = giros_longos(a, extra);
+    if longos.is_empty() {
+        return resolver_uma_vez(a, extra, None);
+    }
+    let mut em_passos = a.clone();
+    let rep = resolver_uma_vez(a, extra, None);
+    if rep.converged {
+        return rep;
+    }
+    // de longe o mínimos quadrados pode parar no meio do caminho: leva o comando aos poucos, e só fica
+    // com esse resultado se ele fechar
+    let comandos: Vec<Option<String>> = em_passos.joints.iter().map(|j| j.drive_angle.clone()).collect();
+    for k in 1..PASSOS_DO_GIRO {
+        for (i, de, falta) in &longos {
+            em_passos.joints[*i].drive_angle = Some(format!("{}", de + falta * k as f64 / PASSOS_DO_GIRO as f64));
+        }
+        resolver_uma_vez(&mut em_passos, extra, None);
+    }
+    for (j, c) in em_passos.joints.iter_mut().zip(comandos) {
+        j.drive_angle = c;
+    }
+    let passo = resolver_uma_vez(&mut em_passos, extra, None);
+    if !passo.converged {
+        return rep;
+    }
+    *a = em_passos;
+    passo
+}
+
+/// Juntas com comando de giro longe da posição atual: índice, giro de partida e quanto falta (graus).
+fn giros_longos(a: &Assembly, extra: &HashMap<String, f64>) -> Vec<(usize, f64, f64)> {
+    if a.joints.iter().all(|j| j.suppressed || j.drive_angle.is_none()) {
+        return vec![];
+    }
+    let mut vars = a.vars();
+    vars.extend(extra.iter().map(|(k, v)| (k.clone(), *v)));
+    vars.entry("t".into()).or_insert(0.);
+    let mut pl: HashMap<Id, Placement> = a.nodes.iter().map(|n| (n.id, n.placement)).collect();
+    pl.insert(ORIGEM, Placement::default());
+    a.joints
+        .iter()
+        .enumerate()
+        .filter(|(_, j)| !j.suppressed)
+        .filter_map(|(i, j)| {
+            let alvo = j.limites.angulo.prender(expr::eval_str(j.drive_angle.as_ref()?, &vars).ok()?);
+            let (de, _) = crate::kin::measure(j, &pl)?;
+            let falta = wrap180(alvo - de);
+            // a partida entra na volta do comando: um acoplamento lê o giro com as voltas
+            (falta.abs() > GIRO_LONGO).then_some((i, alvo - falta, falta))
+        })
+        .collect()
+}
+
+fn resolver_uma_vez(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option<(Id, Placement, f64)>) -> SolveReport {
     seed_flips(a);
     let mut vars = a.vars();
     vars.extend(extra.iter().map(|(k, v)| (k.clone(), *v)));
@@ -1187,6 +1249,10 @@ pub fn dof_with(a: &Assembly, drives: bool) -> usize {
     n - matrix_rank(&jacobian(&res, &x, &r), r.len(), n)
 }
 
+/// Diferença entre os dois lados (2e-7 rad ou mm) que só um salto de volta explica: a volta inteira vale
+/// 36 na escala mais fraca dos resíduos de ângulo, e um movimento de verdade fica abaixo de 0,01.
+const SALTO_DE_VOLTA: f64 = 1.;
+
 fn jacobian(res: &dyn Fn(&[f64], &mut Vec<(Id, usize, usize)>) -> Vec<f64>, x: &[f64], r0: &[f64]) -> Vec<f64> {
     let n = x.len();
     let m = r0.len();
@@ -1201,7 +1267,16 @@ fn jacobian(res: &dyn Fn(&[f64], &mut Vec<(Id, usize, usize)>) -> Vec<f64>, x: &
         let rm = res(&xp, &mut per);
         xp[p] += h;
         for row in 0..m.min(rp.len()).min(rm.len()) {
-            j[row * n + p] = (rp[row] - rm[row]) / (2. * h);
+            let dif = rp[row] - rm[row];
+            // a medida de um ângulo salta 360° em ±180°. Com a junta a exatos 180° do comando, os dois
+            // lados da diferença caem em voltas opostas e a inclinação sairia enorme e com o sinal
+            // trocado: ali vale só o lado que continua a volta do ponto
+            j[row * n + p] = if dif.abs() > SALTO_DE_VOLTA {
+                let (mais, menos) = (rp[row] - r0[row], r0[row] - rm[row]);
+                (if mais.abs() < menos.abs() { mais } else { menos }) / h
+            } else {
+                dif / (2. * h)
+            };
         }
     }
     j

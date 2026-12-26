@@ -182,10 +182,10 @@ pub fn modelo(app: &App, cfg: &ConfigRender) -> Modelo {
     let mut objetos = vec![];
     for (ci, b) in r.bodies.iter().enumerate() {
         let Some(col) = doc.collectors.iter().find(|c| c.id == b.collector) else { continue };
-        if !col.visible {
+        if !doc.corpo_mostrado(col) {
             continue;
         }
-        let base = doc.appearance.unwrap_or(Appearance { color: col.color, finish: col.finish, texture: col.texture });
+        let base = doc.aparencia_do_coletor(col);
         let cena = doc.cena.as_ref();
         let base = cena.and_then(|c| c.aparencia_do_corpo(b.collector)).unwrap_or(base);
         let chave = b.collector.0;
@@ -206,10 +206,11 @@ pub fn modelo(app: &App, cfg: &ConfigRender) -> Modelo {
             Some(c) if c.aparencias_de_face().next().is_some() => c.aparencias_das_faces(&(0..b.face_owner.len()).map(|f| b.face_key(f)).collect::<Vec<_>>()),
             _ => vec![],
         };
+        let das_copias = fenkra_solidos::copias::aparencias(doc, &b.face_owner, &b.face_role);
         let mut grupos: Vec<(usize, Vec<(usize, usize)>)> = vec![];
         for f in 0..m.face_ranges.len() {
             let dono = b.face_owner.get(f).copied();
-            let ap = das_faces.get(f).copied().flatten().or_else(|| dono.and_then(|d| feat.get(&d).copied())).unwrap_or(base);
+            let ap = das_faces.get(f).copied().flatten().or_else(|| dono.and_then(|d| feat.get(&d).copied())).or_else(|| das_copias.get(f).copied().flatten()).unwrap_or(base);
             let material = j.material(cfg, ap, b.collector, opaco);
             let a = m.face_ranges[f] as usize;
             let z = m.face_ranges.get(f + 1).map_or(m.indices.len(), |x| *x as usize);

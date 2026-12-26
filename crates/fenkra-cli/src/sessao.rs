@@ -18,9 +18,10 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 60] = [
+pub const COMANDOS: [&str; 61] = [
     "versao",
     "comandos",
+    "formatos",
     "nova_peca",
     "abrir",
     "salvar",
@@ -271,6 +272,7 @@ impl Sessao {
                 json!({ "api": API_VERSAO, "programa": env!("CARGO_PKG_VERSION"), "kernel": fenkra_kernel::AVAILABLE }),
             ),
             "comandos" => Ok(json!({ "comandos": COMANDOS.as_slice(), "ajuda": "use ajuda com `comando` para ver os campos e um exemplo de cada um" })),
+            "formatos" => Ok(crate::exportar::formatos()),
             "ajuda" => crate::ajuda::comando(args.get("comando").and_then(Value::as_str)),
             "soldar" => self.adicionar("solda", "solda", "Solda", args),
             "lista_de_solda" => self.lista_de_solda(),

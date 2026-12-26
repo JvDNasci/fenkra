@@ -332,6 +332,18 @@ fn achar_aresta(fs: &[Fonte], rf: &RefMedida) -> Result<(usize, usize), ()> {
     }
 }
 
+/// Geometria do que está selecionado na vista, direto da malha do último cálculo, sem procurar a
+/// referência no modelo. Plano e curva de sketch não têm medida própria.
+pub fn geo_do_pick(r: &RecomputeResult, p: &crate::picking::Pick) -> Option<Geo> {
+    use crate::picking::{mesh_of, Pick};
+    match *p {
+        Pick::Face { body, face, .. } => face_geo(mesh_of(r, body)?, face),
+        Pick::Edge { body, edge, .. } => aresta_geo(mesh_of(r, body)?, edge),
+        Pick::Vertex { .. } | Pick::SkPoint { .. } | Pick::CurveVtx { .. } | Pick::Geo(_) => p.ponto_3d(Some(r)).map(|q| Geo::Ponto(q.map(|v| v as f64))),
+        Pick::SkCurve { .. } | Pick::Plane(_) => None,
+    }
+}
+
 /// Geometria atual da referência; `None` se ela não existe mais (medida órfã).
 pub fn resolver(r: &RecomputeResult, rf: &RefMedida) -> Option<Geo> {
     let fs = fontes(r);

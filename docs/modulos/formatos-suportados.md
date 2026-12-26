@@ -12,6 +12,7 @@
 | DXF | dxf | sim | sim | sim | – | – | sim | – | – | – | sim | Fenkra |
 | SVG | svg | sim | sim | sim | – | – | sim | – | – | – | sim | Fenkra |
 | DWG | dwg | sim | sim | sim | – | – | sim | – | – | – | sim | acadrust (nativo) ou LibreDWG (externo) |
+| PLT | plt, hpgl | sim | sim | sim | – | – | – | – | – | – | sim | Fenkra |
 | IFC | ifc | sim | sim | – | sim | sim | – | – | – | – | sim | Fenkra |
 | Árvore paramétrica | fkx | sim | sim | – | – | sim | – | sim | – | sim | sim | Fenkra |
 | STL | stl | sim | sim | – | sim | – | – | – | – | – | – | Fenkra |
@@ -24,6 +25,10 @@
 | VRML | wrl, vrml | sim | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
 | X3D | x3d | sim | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
 | Collada | dae | sim | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
-| USD | usda, usd | – | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
-| USDZ | usdz | – | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
+| USD | usda, usd | sim | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
+| USDZ | usdz | sim | sim | – | sim | sim | – | sim | – | – | sim | Fenkra |
 | FBX | fbx | sim | – | – | sim | sim | – | sim | – | – | sim | Fenkra |
+| OFF | off | sim | sim | – | sim | sim | – | – | – | – | – | Fenkra |
+| 3DS | 3ds | sim | sim | – | sim | sim | – | – | – | – | – | Fenkra |
+| IDF | emn, idb, bdf, idf | sim | – | sim | – | – | – | sim | – | – | sim | Fenkra |
+| IDX | idx | sim | – | sim | – | – | – | sim | – | – | sim | Fenkra |

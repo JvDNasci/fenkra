@@ -36,6 +36,8 @@ pub struct Loaded {
     pub error: Option<String>,
     /// pontos por objeto das cotas (B614), calculados no primeiro uso
     pub(crate) pontos: std::sync::OnceLock<std::sync::Arc<crate::pontos::Indice>>,
+    /// furos roscados da peça, calculados no primeiro uso
+    pub(crate) roscas: std::sync::OnceLock<std::sync::Arc<Vec<crate::roscas::Rosca>>>,
 }
 
 /// Eixos de uma vista: direção para o observador e eixos x/y da folha (no mundo).
@@ -228,14 +230,28 @@ impl Models {
     /// mesmo diâmetro e formas diferentes pegam o primeiro. `None` se a origem não é uma peça ou
     /// nenhum furo tem esse diâmetro.
     pub fn chamada_furo(&mut self, src: &Source, diametro: f64) -> Option<fenkra_core::pmi_feature::Callout> {
+        self.furo_por_diametro(src, diametro).map(|x| x.1)
+    }
+
+    /// Como `chamada_furo`, com o recurso de onde a chamada vem.
+    pub fn furo_por_diametro(&mut self, src: &Source, diametro: f64) -> Option<(Id, fenkra_core::pmi_feature::Callout)> {
         let Model::Part(doc) = &self.load(src).model else { return None };
         doc.features.iter().filter(|f| matches!(f.kind, fenkra_core::FeatureKind::Hole(_))).find_map(|f| {
             let c = fenkra_core::pmi_feature::callout(doc, f.id, true)?;
             // o círculo do furo ou o do rebaixo/escareado (a borda de fora)
             let bate = |d: f64| (d - diametro).abs() < 0.01;
             let fora = c.parts.iter().any(|p| matches!(p.label, "rebaixo" | "escareado") && p.value.is_some_and(bate));
-            (c.hole_diameter.is_some_and(bate) || fora).then_some(c)
+            (c.hole_diameter.is_some_and(bate) || fora).then_some((f.id, c))
         })
+    }
+
+    /// Chamada de um recurso de furo, se ele ainda existe na peça.
+    pub fn chamada_do_recurso(&mut self, src: &Source, recurso: Id) -> Option<String> {
+        let Model::Part(doc) = &self.load(src).model else { return None };
+        if !doc.active_features().any(|(_, f)| f.id == recurso) {
+            return None;
+        }
+        fenkra_core::pmi_feature::callout(doc, recurso, true).map(|c| c.text)
     }
 
     pub fn load(&mut self, src: &Source) -> &Loaded {
@@ -258,8 +274,8 @@ impl Models {
         }
         let nomes = self.fundo.as_ref().and_then(|f| f.extras.get(fonte)).map(|e| e.1.clone()).unwrap_or_default();
         match std::fs::read_to_string(full).map_err(|e| e.to_string()).and_then(|t| Assembly::from_json(&t)) {
-            Ok(a) => Loaded { model: Model::Asm(Box::new(a)), shape: None, pieces: vec![], piece_names: nomes, linhas: vec![], pontos: Default::default(), files, error: None },
-            Err(e) => Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), files, error: Some(format!("{}: {e}", full.display())) },
+            Ok(a) => Loaded { model: Model::Asm(Box::new(a)), shape: None, pieces: vec![], piece_names: nomes, linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error: None },
+            Err(e) => Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error: Some(format!("{}: {e}", full.display())) },
         }
     }
 
@@ -275,7 +291,7 @@ impl Models {
 
     fn read(&mut self, full: &Path, state: &str, hidden: &[u64]) -> Loaded {
         let mut files = vec![(full.to_path_buf(), stamp(full))];
-        let fail = |files, e: String| Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), files, error: Some(e) };
+        let fail = |files, e: String| Loaded { model: Model::Part(Box::new(Document::new("?"))), shape: None, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error: Some(e) };
         let txt = match std::fs::read_to_string(full) {
             Ok(t) => t,
             Err(e) => return fail(files, format!("{}: {e}", full.display())),
@@ -296,7 +312,7 @@ impl Models {
                         fenkra_solidos::final_shape(&so)
                     };
                     let error = shape.is_none().then(|| "a peça não tem corpo visível".to_string());
-                    Loaded { model: Model::Part(Box::new(doc)), shape, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), files, error }
+                    Loaded { model: Model::Part(Box::new(doc)), shape, pieces: vec![], piece_names: vec![], linhas: vec![], pontos: Default::default(), roscas: Default::default(), files, error }
                 }
                 Err(e) => fail(files, e.to_string()),
             };
@@ -361,7 +377,7 @@ impl Models {
         }
         let shape = (!all.is_null()).then_some(all);
         let error = shape.is_none().then(|| "a montagem não tem peças visíveis".to_string());
-        Loaded { model: Model::Asm(Box::new(a)), shape, pieces, piece_names, linhas, pontos: Default::default(), files, error }
+        Loaded { model: Model::Asm(Box::new(a)), shape, pieces, piece_names, linhas, pontos: Default::default(), roscas: Default::default(), files, error }
     }
 
     /// Projeção da vista (calcula só quando a vista, a mãe ou o arquivo mudam).
@@ -886,6 +902,8 @@ impl Models {
         match (&t.kind, &l.model) {
             (TableKind::Bom, Model::Asm(a)) => {
                 let rows = fenkra_montagem::bom::bom(a, dir.as_deref(), t.level);
+                // a coluna só aparece quando alguma peça foi marcada: tabela antiga não muda
+                let fornecimento = fenkra_montagem::bom::fornecimento(a, dir.as_deref());
                 let mut out = vec![];
                 for r in rows {
                     let (pn, desc, mat) = if r.sub {
@@ -909,9 +927,17 @@ impl Models {
                     };
                     // estruturada: recuo pela profundidade
                     let desc = format!("{}{}", "  ".repeat(r.depth), desc);
-                    out.push(vec![r.item, pn, desc, mat, r.qty.to_string()]);
+                    let mut linha = vec![r.item, pn, desc, mat, r.qty.to_string()];
+                    if !fornecimento.is_empty() {
+                        linha.push(fornecimento.get(&r.path).map_or("", |c| if *c { "Comprado" } else { "Fabricado" }).to_string());
+                    }
+                    out.push(linha);
                 }
-                TableData { headers: ["Item", "Código", "Descrição", "Material", "Qtd."].map(String::from).to_vec(), rows: out }
+                let mut headers = ["Item", "Código", "Descrição", "Material", "Qtd."].map(String::from).to_vec();
+                if !fornecimento.is_empty() {
+                    headers.push("Fornecimento".into());
+                }
+                TableData { headers, rows: out }
             }
             // lista de corte da montagem: barras de todas as peças (vezes a quantidade de cada uma)
             (TableKind::CutList, Model::Asm(a)) => {

@@ -170,6 +170,10 @@ impl App {
         let Some(kind) = self.open.doc.feature(id).map(|f| f.kind.clone()) else { return };
         let correcoes = self.falha_do_comando(id).filter(|_| !self.calculando()).map(|m| crate::correcao::correcoes(&kind, &m)).unwrap_or_default();
         let mut aplicar = None;
+        let problema: Vec<[f64; 3]> = correcoes.iter().flat_map(|c| c.arestas.iter().copied()).collect();
+        if !problema.is_empty() {
+            crate::caixa_selecao::publicar_problema(ui.ctx(), problema);
+        }
         for c in correcoes {
             ui.horizontal_wrapped(|ui| {
                 if ui.button(format!("💡 {}", c.rotulo)).clicked() {

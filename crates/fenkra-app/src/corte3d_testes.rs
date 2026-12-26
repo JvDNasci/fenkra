@@ -71,11 +71,11 @@ fn plano_posicao_e_inversao() {
 #[test]
 fn mascara_esconde_o_cortado_e_a_tampa_barra_o_raio() {
     let (p, i) = caixa(Vec3::ZERO, Vec3::new(80., 40., 20.));
-    let (secoes, faces, linhas) = tampar(&[Corpo { id: Id(1), cor: [120, 140, 160], posicoes: &p, indices: &i }], [0., 0., 1., 10.], 90., [20, 20, 20], [250, 250, 250]);
+    let (secoes, faces, linhas) = tampar(&[Corpo { id: Id(1), cor: [120, 140, 160], posicoes: &p, indices: &i }], [0., 0., 1., 10.], &[], 90., [20, 20, 20], [250, 250, 250]);
     assert!((secoes[0].area - 3200.).abs() < 0.1);
     assert!(!faces.is_empty() && !linhas.is_empty());
     assert!(faces.iter().all(|v| v.pos[2] < 10. && v.pos[2] > 9.98), "a tampa fica no lado visível");
-    publicar(Some(Mascara { plano: [0., 0., 1., 10.], livres: vec![1], tampas: vec![secoes[0].segs.clone()] }));
+    publicar(Some(Mascara { planos: vec![[0., 0., 1., 10.]], quarto: false, livres: vec![1], tampas: vec![(0, secoes[0].segs.clone())] }));
     assert!(escondido(0, Vec3::new(1., 1., 15.)) && !escondido(0, Vec3::new(1., 1., 5.)));
     assert!(!escondido(1, Vec3::new(1., 1., 15.)), "peça que não corta");
     publicar_livres(&[Id(2)]);
@@ -143,7 +143,7 @@ fn secao_da_montagem_de_placas_soma_as_duas() {
     // duas cópias afastadas em X: a área dobra
     let deslocada: Vec<f32> = m.positions.chunks(3).flat_map(|p| [p[0] + 500., p[1], p[2]]).collect();
     let corpos = [Corpo { id: Id(1), cor: [1, 2, 3], posicoes: &m.positions, indices: &m.indices }, Corpo { id: Id(2), cor: [1, 2, 3], posicoes: &deslocada, indices: &m.indices }];
-    let (secoes, ..) = tampar(&corpos, [0., 0., 1., z], 600., [0, 0, 0], [255, 255, 255]);
+    let (secoes, ..) = tampar(&corpos, [0., 0., 1., z], &[], 600., [0, 0, 0], [255, 255, 255]);
     assert_eq!(secoes.len(), 2);
     assert!((secoes[0].area - secoes[1].area).abs() < a * 0.01);
 }

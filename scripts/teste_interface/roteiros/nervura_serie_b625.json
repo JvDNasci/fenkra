@@ -1,5 +1,5 @@
 {
-  "descricao": "B625: com uma chapa aberta e uma linha no esboco, abrir Furo flangeado, marcar em serie e confirmar; depois abrir Recorte, modo passagem de reforcador, e confirmar. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
+  "descricao": "B625: com uma chapa aberta e uma linha no esboco, abrir Furo flangeado, marcar Distribuir na alma pela altura e confirmar; depois abrir Recorte, modo passagem de reforcador, e confirmar. Coordenadas NAO conferidas: ajustar pela primeira foto antes de repetir.",
   "passos": [
     {"acao": "mover", "x": 700, "y": 500, "esperar": 2, "nome": "furo_flangeado_aberto"},
     {"acao": "clicar", "x": 180, "y": 360, "nome": "em_serie_marcado"},

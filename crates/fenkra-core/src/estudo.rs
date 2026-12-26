@@ -46,6 +46,41 @@ pub struct Condicao {
     pub inverter: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub faces: Vec<FaceEstudo>,
+    /// só na fixação (B160): a face encosta numa base rígida e solta se for puxada
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub so_encosta: bool,
+}
+
+/// Trecho da vida em fadiga: a carga do estudo vai e volta entre dois múltiplos dela (B160).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct BlocoFadiga {
+    pub minimo: f64,
+    pub maximo: f64,
+    pub ciclos: f64,
+}
+
+/// Fadiga por curva S-N digitada (B160). O Fenkra não traz curva pronta.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FadigaEstudo {
+    /// `[ciclos, amplitude em MPa]`
+    #[serde(default)]
+    pub curva: Vec<[f64; 2]>,
+    /// abaixo do último ponto não há dano
+    #[serde(default)]
+    pub limite: bool,
+    /// MPa; `None` = tensão média sem correção
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ruptura: Option<f64>,
+    #[serde(default)]
+    pub blocos: Vec<BlocoFadiga>,
+    /// repetições da sequência que a peça precisa aguentar
+    pub repeticoes: f64,
+}
+
+impl Default for FadigaEstudo {
+    fn default() -> Self {
+        FadigaEstudo { curva: vec![], limite: false, ruptura: None, blocos: vec![BlocoFadiga { minimo: 0., maximo: 1., ciclos: 1. }], repeticoes: 1. }
+    }
 }
 
 /// Propriedades digitadas no lugar das da tabela.
@@ -84,6 +119,18 @@ pub struct Estudo {
     /// fator de segurança pedido, mínimo e máximo (B193); `None` = o sugerido pela tela
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub alvo: Option<[f64; 2]>,
+    /// B160
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fadiga: Option<FadigaEstudo>,
+    /// parte do volume que fica na otimização topológica (B133); `None` = a sugerida pela tela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub volume_alvo: Option<f64>,
+    /// quantos modos de vibração calcular (B194); `None` = o sugerido pela tela
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modos: Option<u8>,
+    /// calor em regime parado (B194)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub termico: Option<crate::estudo_fisica::EstudoTermico>,
 }
 
 /// Por onde o fluido passa (B603).
@@ -116,6 +163,9 @@ pub struct EstudoEscoamento {
     /// `Valor` não é usado aqui: a grade tem três níveis
     #[serde(default)]
     pub grade: TamanhoElemento,
+    /// limites que o resultado precisa respeitar (B196)
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub metas: Vec<crate::estudo_fisica::MetaEscoamento>,
 }
 
 #[cfg(test)]
@@ -135,8 +185,8 @@ mod tests {
             nome: "Estudo 1".into(),
             tamanho: TamanhoElemento::Valor(2.5),
             condicoes: vec![
-                Condicao { nome: "Fixação 1".into(), tipo: TipoCondicao::Fixacao, inverter: false, faces: vec![face] },
-                Condicao { nome: "Peso".into(), tipo: TipoCondicao::Peso { g: 1., direcao: DirecaoCarga::Z }, inverter: true, faces: vec![] },
+                Condicao { nome: "Fixação 1".into(), tipo: TipoCondicao::Fixacao, inverter: false, faces: vec![face], so_encosta: false },
+                Condicao { nome: "Peso".into(), tipo: TipoCondicao::Peso { g: 1., direcao: DirecaoCarga::Z }, inverter: true, faces: vec![], so_encosta: false },
             ],
             ..Default::default()
         });
@@ -147,6 +197,19 @@ mod tests {
         d.estudos[0].alvo = Some([2., 4.]);
         let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         assert_eq!(volta.estudos[0].alvo, Some([2., 4.]));
+    }
+
+    /// B160 e B133: sem os campos novos grava igual a antes; com eles, tudo volta.
+    #[test]
+    fn fadiga_encosto_e_volume_vao_e_voltam() {
+        let mut e = Estudo { condicoes: vec![Condicao { nome: "Base".into(), tipo: TipoCondicao::Fixacao, inverter: false, faces: vec![], so_encosta: false }], ..Default::default() };
+        let v = serde_json::to_value(&e).unwrap();
+        assert!(v.get("fadiga").is_none() && v.get("volume_alvo").is_none() && v["condicoes"][0].get("so_encosta").is_none());
+        assert_eq!(serde_json::from_value::<Estudo>(v).unwrap(), e);
+        e.condicoes[0].so_encosta = true;
+        e.volume_alvo = Some(0.35);
+        e.fadiga = Some(FadigaEstudo { curva: vec![[1e3, 400.], [1e6, 100.]], limite: true, ruptura: Some(500.), ..Default::default() });
+        assert_eq!(serde_json::from_str::<Estudo>(&serde_json::to_string(&e).unwrap()).unwrap(), e);
     }
 
     /// B603: idem para o escoamento.
@@ -165,6 +228,7 @@ mod tests {
             caminho: CaminhoFluido::Dentro,
             aberturas: vec![[0., 1., 2.], [9., 1., 2.]],
             grade: TamanhoElemento::Fino,
+            metas: vec![crate::estudo_fisica::MetaEscoamento { grandeza: crate::estudo_fisica::GrandezaMeta::Queda, limite: 500., maximo: true }],
         });
         let volta: Document = serde_json::from_str(&serde_json::to_string(&d).unwrap()).unwrap();
         assert_eq!(volta.escoamento, d.escoamento);

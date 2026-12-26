@@ -11,10 +11,13 @@ fn malhas_dos_casos_fecham() {
     assert!((placa_furada(200., 100., 4., 5., 192).volume() - 79_685.84).abs() < 1.);
 }
 
-/// Referências à mão: barra 0,05; balanço 2 + 0,0156 e 150; biapoiada 2,5 + 0,0156 e 300; placa 303,2.
+/// Referências à mão: barra 0,05; balanço 2 + 0,0156 e 150; biapoiada 2,5 + 0,0156 e 300; placa 303,2;
+/// colunas 20 528,7 e 41 926 N; tira que descola 0,20736 mm.
+/// B194: balanço 203,85 Hz; biapoiada 143,05 Hz; barra 4 W; parede 97,419 °C; barra presa 240 MPa.
 #[test]
 fn todos_os_casos_ficam_no_limite() {
-    let refs = [0.05, 2.0156, 150., 2.5156, 300., 303.2];
+    let refs = [0.05, 2.0156, 150., 2.5156, 300., 303.2, 20_528.7, 41_926., 0.20736, 203.85, 143.05, 4., 97.419, 240.];
+    assert_eq!(refs.len(), Caso::TODOS.len());
     for (c, r) in Caso::TODOS.into_iter().zip(refs) {
         assert!((c.referencia() / r - 1.).abs() < 1e-3, "{c:?}: {}", c.referencia());
         let m = c.rodar(&Controle::default()).unwrap();

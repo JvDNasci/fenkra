@@ -1,0 +1,54 @@
+{
+  "descricao": "B158: engenharia reversa. Rode com FENKRA_DEMO_REVERSA=regioes, janela 1400 x 850, painel encaixado à direita. As posições são estimadas: confira na primeira captura. Critério: clicar no ressalto escolhe o cilindro de raio 15, o mapa pinta só a região escolhida, criar a superfície põe o item na árvore e fechar apaga regiões e mapa.",
+  "passos": [
+    {
+      "acao": "mover",
+      "x": 1230,
+      "y": 180,
+      "nome": "regioes_separadas"
+    },
+    {
+      "acao": "clicar",
+      "x": 1150,
+      "y": 430,
+      "nome": "escolher_no_3d"
+    },
+    {
+      "acao": "clicar",
+      "x": 560,
+      "y": 400,
+      "nome": "clique_no_ressalto"
+    },
+    {
+      "acao": "mover",
+      "x": 1230,
+      "y": 560,
+      "nome": "dica_criar_superficie"
+    },
+    {
+      "acao": "clicar",
+      "x": 1150,
+      "y": 600,
+      "nome": "criar_superficie"
+    },
+    {
+      "acao": "rolar",
+      "x": 1230,
+      "y": 600,
+      "ticks": -12,
+      "nome": "secao_e_mapa"
+    },
+    {
+      "acao": "clicar",
+      "x": 1200,
+      "y": 700,
+      "nome": "mapa_do_ajuste"
+    },
+    {
+      "acao": "clicar",
+      "x": 1340,
+      "y": 820,
+      "nome": "fechar_sem_nada_aceso"
+    }
+  ]
+}

@@ -7,6 +7,7 @@
 //! Número fora da faixa conferida não aparece como resposta (ADR 0120).
 
 use crate::app::{fmt, App};
+use crate::escoamento_dominio_ui::{Agora, Saida};
 use crate::i18n::tr;
 use crate::render::{push_wide, Camera, MeshVertex, Scene};
 use crate::simulacao_ui::{balao, fraco, legenda, n3, passo, seta};
@@ -83,6 +84,8 @@ struct Estado {
     demo: u8,
     /// o cálculo cabe na faixa e na grade (o rodapé consulta)
     cabe: bool,
+    /// metas, domínio de fluido e caso para o OpenFOAM
+    saida: Saida,
     /// gravação do GIF de ajuda
     midia: Option<Midia>,
 }
@@ -114,6 +117,7 @@ impl Default for Estado {
             calcular_logo: false,
             demo: 0,
             cabe: false,
+            saida: Default::default(),
             midia: None,
         }
     }
@@ -157,6 +161,7 @@ pub fn novo(dentro: bool) -> EstudoEscoamento {
         caminho: if dentro { CaminhoFluido::Dentro } else { CaminhoFluido::Fora { eixo: 0, inverter: false } },
         aberturas: vec![],
         grade: TamanhoElemento::Medio,
+        metas: vec![],
     }
 }
 
@@ -269,7 +274,7 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
         if let Some(r) = &st.rodando {
             r.ctl.cancelar();
         }
-        *st = Estado { aberto: st.aberto, demo: st.demo, calcular_logo: st.calcular_logo, corte: st.corte, mapa: st.mapa, midia: st.midia, dono, ..Default::default() };
+        *st = Estado { aberto: st.aberto, demo: st.demo, calcular_logo: st.calcular_logo, corte: st.corte, mapa: st.mapa, midia: st.midia, saida: st.saida.renovada(), dono, ..Default::default() };
         app.scene_dirty = true;
     }
     let estudo = app.open.doc.escoamento.clone();
@@ -716,6 +721,20 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             aviso(ui, m);
         }
         painel_resultado(ui, &mut st);
+        if let Some((h, sup)) = st.corpo.as_ref().and_then(|c| c.dados.clone()) {
+            let p = boa.as_ref().and_then(|g| pedido(e, g, false));
+            let mut s = std::mem::take(&mut st.saida);
+            let agora = Agora {
+                chave: hash_de(|x| (chave_da_grade(h, e), boa.is_some()).hash(x)),
+                sup: &sup,
+                grade: boa.as_deref(),
+                reynolds: p.as_ref().zip(boa.as_ref()).and_then(|(p, g)| g.reynolds(p)),
+                dominio: p.map(|p| p.dominio),
+                res: st.rodada.as_ref().filter(|_| st.em_dia()).map(|r| &r.res),
+            };
+            s.painel(ui, e, &agora);
+            st.saida = s;
+        }
         limites(ui);
     });
     if let Some(m) = saida.movido {
@@ -728,6 +747,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         app.open.doc.escoamento = estudo.clone();
         app.push_undo_pub(antes);
         ctx.request_repaint();
+    }
+    if let Some(e) = &estudo {
+        st.saida.gravar(app, e);
     }
     // o pedido de calcular espera a peça e a grade ficarem prontas
     if let (true, Some(e)) = (st.calcular_logo, &estudo) {
@@ -767,7 +789,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
 }
 
-/// `FENKRA_DEMO_ESCOAMENTO=<vazio|condicoes|resultado|pressao|corte|fora|limite>`: abre a bancada com o
+/// `FENKRA_DEMO_ESCOAMENTO=<vazio|condicoes|resultado|pressao|corte|fora|limite|dominio>`: abre a bancada com o
 /// exemplo, para a captura sem mouse. O botão "Abrir o exemplo" usa a mesma fila.
 fn demo(app: &mut App, st: &mut Estado) {
     let quer = || std::env::var("FENKRA_DEMO_ESCOAMENTO").unwrap_or_default();
@@ -792,7 +814,8 @@ fn demo(app: &mut App, st: &mut Estado) {
             app.open.doc.escoamento = Some(e);
             app.push_undo_pub(antes);
         }
-        st.calcular_logo = matches!(q.as_str(), "resultado" | "pressao" | "corte" | "fora");
+        st.calcular_logo = matches!(q.as_str(), "resultado" | "pressao" | "corte" | "fora" | "dominio");
+        st.saida.abrir = q == "dominio";
         st.corte = q == "corte";
         if q == "pressao" {
             st.mapa = Mapa::Pressao;

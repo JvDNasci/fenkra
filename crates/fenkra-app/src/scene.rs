@@ -173,7 +173,8 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         for (collector, m, face_owner, corpo) in camadas {
             let Some(col) = doc.collectors.iter().find(|c| c.id == collector) else { continue };
             let body_sel = hi(collector);
-            let base = doc.appearance.unwrap_or(Appearance { color: col.color, finish: col.finish, texture: col.texture });
+            let oculto = !doc.corpo_mostrado(col);
+            let base = doc.aparencia_do_coletor(col);
             // B182: aparência de apresentação da cena: a do corpo vence a da peça; a da face (pela
             // referência estável) vence a do comando
             let cena = doc.cena.as_ref();
@@ -182,8 +183,10 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                 (Some(c), Some(b)) if c.aparencias_de_face().next().is_some() => c.aparencias_das_faces(&(0..b.face_owner.len()).map(|f| b.face_key(f)).collect::<Vec<_>>()),
                 _ => vec![],
             };
+            // cópia de padrão ou espelho leva a cor do comando que ela copia
+            let das_copias = corpo.map(|b| fenkra_solidos::copias::aparencias(doc, &b.face_owner, &b.face_role)).unwrap_or_default();
             if let Some(i) = copias.get(&collector) {
-                if shows(!col.visible, env) {
+                if shows(oculto, env) {
                     // subconjunto de várias aparências: uma cópia por aparência
                     let inteiro = [(&i.prototipo, base)];
                     let partes: Vec<_> = i.partes.iter().map(|p| (&p.prototipo, p.aparencia)).collect();
@@ -215,7 +218,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
             let mut campos: HashMap<Id, Option<crate::chapa_deformacao::Campo>> = HashMap::new();
             for fi in 0..nfaces {
                 let owner = face_owner.get(fi).copied();
-                let face_hidden = !col.visible || owner.is_some_and(|w| feat_hidden.contains(&w));
+                let face_hidden = oculto || owner.is_some_and(|w| feat_hidden.contains(&w));
                 if !shows(face_hidden, env) {
                     continue;
                 }
@@ -224,7 +227,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                     crate::previa::crescer_com_face(m, fi, &mut |p| grow(&mut bounds, p));
                     continue;
                 }
-                let app = das_faces.get(fi).copied().flatten().or_else(|| owner.and_then(|w| feat_app.get(&w).copied())).unwrap_or(base);
+                let app = das_faces.get(fi).copied().flatten().or_else(|| owner.and_then(|w| feat_app.get(&w).copied())).or_else(|| das_copias.get(fi).copied().flatten()).unwrap_or(base);
                 let (rough, metal, alpha) = app.finish.params();
                 // B506: a do comando vence a do corpo
                 let alpha = alpha * opacidade(owner.and_then(|w| doc.transparencia(w)).or_else(|| doc.transparencia(collector)));
@@ -264,13 +267,13 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
                 }
             }
             // B351: a rosca sem sulco real (cosmética, ou a prévia leve da modelada) vira textura na parede
-            if shows(!col.visible, env) {
+            if shows(oculto, env) {
                 let desta: Vec<&fenkra_solidos::RoscaViz> = r.roscas.iter().filter(|x| doc.feature(x.feature).is_some_and(|f| f.target == collector)).collect();
                 if !desta.is_empty() {
                     crate::rosca_ui::texturas(&desta, m, [edge_col[0], edge_col[1], edge_col[2]], &mut s.ghost);
                 }
             }
-            if shows(!col.visible, env) {
+            if shows(oculto, env) {
                 let cor = o.fantasma.as_ref().map(|f| f.cor_de(doc));
                 match (fid, cor) {
                     (Some(id), Some(c)) if face_owner.contains(&id) => crate::previa::arestas_com_fantasma(&mut s.edges, &mut s.lines, m, o.tangent_edges, edge_col, c, face_owner, id),
@@ -476,7 +479,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         // espessura e tipo de linha: o do elemento, senão o padrão das configurações
         let st = doc.line_style(c.id);
         let (w, dash) = st.map(|x| (x.width, x.dash)).unwrap_or((o.line_w, o.line_dash));
-        let col = match (selected, doc.reference(c.id).and_then(|x| x.appearance)) {
+        let col = match (selected, doc.aparencia_da_superficie(c.id)) {
             (true, _) => hilite(),
             (false, Some(a)) => {
                 let k = rgb(a.color);
@@ -604,7 +607,7 @@ pub fn draw_points(painter: &egui::Painter, doc: &Document, r: &RecomputeResult,
             continue;
         }
         let st = doc.line_style(p.id);
-        let col = match (selected, rf.and_then(|x| x.appearance)) {
+        let col = match (selected, doc.aparencia_da_superficie(p.id)) {
             (true, _) => hl,
             (false, Some(a)) => egui::Color32::from_rgb(a.color[0], a.color[1], a.color[2]),
             _ => geo,
@@ -620,7 +623,8 @@ pub fn draw_points(painter: &egui::Painter, doc: &Document, r: &RecomputeResult,
             if !shows(hidden, hidden_env) {
                 continue;
             }
-            let col = if hilite == Some(sk.feature) { hl } else { sk_col };
+            let cor = doc.cor_da_camada(sk.feature).map_or(sk_col, |c| egui::Color32::from_rgb(c[0], c[1], c[2]));
+            let col = if hilite == Some(sk.feature) { hl } else { cor };
             for p in &sk.points {
                 draw(*p, col, style, size);
             }

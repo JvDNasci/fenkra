@@ -319,7 +319,7 @@ pub fn passos_planificados(doc: &Document) -> Vec<PassoPlanificado> {
         cx.steps.remove(&f.id);
         let _ = cx.run(f);
         if let Some(passos) = cx.steps.get(&f.id) {
-            for (s, op) in passos {
+            for (s, op, _) in passos {
                 out.push(PassoPlanificado { feature: f.id, op: *op, ferramenta: s.clone() });
             }
         }

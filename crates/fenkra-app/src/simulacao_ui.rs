@@ -10,13 +10,16 @@ use crate::app::{fmt, App};
 use crate::i18n::tr;
 use crate::render::{Camera, MeshVertex, Scene};
 use crate::simulacao::{self as sim, Falta, Montado};
+use crate::simulacao_avancada::{Avancada, Dados, Ver};
+use crate::simulacao_fisica_ui::{self as fisica, Dados as DadosFisica, Fisica};
 use crate::simulacao_relatorio::{self as relatorio, nivel, Nivel, Relatorio, ALVO};
 use crate::simulacao_sondas::{Grandeza, Sondas};
 use crate::sup_analise::{paradas, rampa};
 use crate::ui_ext::dv;
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Stroke, Vec2};
 use fenkra_core::estudo::{Condicao, DirecaoCarga, Estudo, FaceEstudo, MaterialProprio, TamanhoElemento, TipoCondicao};
-use fenkra_simulacao::medidas::{medir, Medidas};
+use fenkra_simulacao::contato::resolver_contato;
+use fenkra_simulacao::medidas::{medir, tamanho_automatico, Medidas};
 use fenkra_simulacao::verificar::avisos;
 use fenkra_simulacao::{Aviso, Controle, ErroSim, Interno, Resolvedor, Resultado};
 use fenkra_solidos::RecomputeResult;
@@ -120,7 +123,8 @@ struct Simbolo {
 
 struct Rodando {
     ctl: Controle,
-    rx: Receiver<Result<Resultado, ErroSim>>,
+    /// resultado e, com face que só encosta, a parte da área dela que continua encostada
+    rx: Receiver<Result<(Resultado, Option<f64>), ErroSim>>,
     hash: u64,
     h: f64,
     escoamento: f64,
@@ -129,6 +133,7 @@ struct Rodando {
 
 struct Rodada {
     res: Resultado,
+    encostada: Option<f64>,
     hash: u64,
     h: f64,
     escoamento: f64,
@@ -168,7 +173,10 @@ struct Estado {
     /// contas que o refino automático ainda pode fazer
     auto: u8,
     confere: crate::simulacao_confere::Conferencia,
+    fisica: Fisica,
     sondas: Sondas,
+    /// flambagem, fadiga, forma mais leve e CalculiX
+    avancada: Avancada,
     /// faixa da legenda escolhida à mão, para tensão e deslocamento; `None` = de zero ao maior valor
     faixas: [Option<[f64; 2]>; 2],
     demo: u8,
@@ -204,7 +212,9 @@ impl Default for Estado {
             calcular_logo: false,
             auto: 0,
             confere: Default::default(),
+            fisica: Default::default(),
             sondas: Default::default(),
+            avancada: Default::default(),
             faixas: [None; 2],
             demo: 0,
             midia: None,
@@ -218,6 +228,10 @@ impl Estado {
     }
     fn mostrando(&self) -> bool {
         self.aberto && self.ver && self.em_dia()
+    }
+    /// O 3D mostra uma das análises extras, e não o resultado comum.
+    fn extra(&self) -> bool {
+        self.aberto && self.midia.is_none() && self.vista.as_ref().is_some_and(|v| self.avancada.a_vista(v.hash, self.em_dia(), &v.estudo))
     }
     /// Fator de segurança pedido: mínimo e máximo.
     fn alvo(&self) -> [f64; 2] {
@@ -285,7 +299,7 @@ fn adotar_corpo(e: &mut Estudo, app: &App) {
 }
 
 /// Faces selecionadas no 3D que são do corpo do estudo.
-fn faces_clicadas(app: &App, e: &Estudo) -> Vec<FaceEstudo> {
+pub(crate) fn faces_clicadas(app: &App, e: &Estudo) -> Vec<FaceEstudo> {
     let Some(r) = &app.result else { return vec![] };
     let Some((ib, b)) = sim::corpo(e, r) else { return vec![] };
     app.picks
@@ -334,11 +348,13 @@ pub fn acao(app: &mut App, a: AcaoSim) {
         if sel.is_some() {
             s.sel = sel;
             s.ver = false;
+            s.avancada.ver = Ver::Nada;
         }
         match a {
             AcaoSim::Calcular => s.calcular_logo = true,
             AcaoSim::Resultado => {
                 s.ver = !s.ver;
+                s.avancada.ver = Ver::Nada;
                 if s.rodada.is_none() {
                     s.ver = false;
                     s.erro = Some(tr("Ainda não há resultado: use Calcular.").into());
@@ -362,7 +378,7 @@ fn montar_vista(app: &App) -> Option<Vista> {
         let b = &r.bodies[m.corpo];
         v.material = fenkra_core::materiais::material_do_corpo(&app.open.doc, b.collector);
         v.hash_corpo = sim::hash_do_corpo(b);
-        v.hash = sim::hash_do_modelo(b, &m.modelo);
+        v.hash = sim::com_encostos(sim::hash_do_modelo(b, &m.modelo), &m.encostos);
         for (i, c) in e.condicoes.iter().enumerate() {
             let sinal = if c.inverter { -1. } else { 1. };
             let eixo = |d: DirecaoCarga| match d {
@@ -400,7 +416,8 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
         }
         let (aberto, demo, calcular_logo, midia) = (st.aberto, st.demo, st.calcular_logo, st.midia);
         let confere = std::mem::take(&mut st.confere);
-        *st = Estado { aberto, demo, dono, calcular_logo, midia, confere, ..Default::default() };
+        let fisica = st.fisica.renovada();
+        *st = Estado { aberto, demo, dono, calcular_logo, midia, confere, fisica, ..Default::default() };
         app.scene_dirty = true;
     }
     let gen = app.geracao();
@@ -454,14 +471,15 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     if let Some(x) = fim {
         let r = st.rodando.take().expect("há cálculo");
         match x {
-            Ok(res) => {
+            Ok((res, encostada)) => {
                 let p = Passada { h: r.h, vm: res.vm_max, longe: res.vm_longe, desloc: res.desloc_max };
                 st.passadas.retain(|q| (q.h - p.h).abs() > 1e-9 * p.h);
                 st.passadas.push(p);
                 st.passadas.sort_by(|a, b| b.h.total_cmp(&a.h));
                 st.sondas.refazer(&res);
-                st.rodada = Some(Rodada { res, hash: r.hash, h: r.h, escoamento: r.escoamento });
+                st.rodada = Some(Rodada { res, encostada, hash: r.hash, h: r.h, escoamento: r.escoamento });
                 st.ver = true;
+                st.avancada.ver = Ver::Nada;
                 st.sel = None;
                 st.erro = None;
             }
@@ -475,7 +493,7 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     }
 }
 
-fn texto_do_erro(e: &ErroSim) -> String {
+pub(crate) fn texto_do_erro(e: &ErroSim) -> String {
     match e {
         ErroSim::MalhaAberta => tr("A superfície do corpo não está fechada: confira a peça em Reparo antes de simular.").into(),
         ErroSim::MalhaGrande { .. } => tr("Elemento pequeno demais para esta peça: a conta passaria do limite de memória. Aumente o elemento.").into(),
@@ -493,14 +511,19 @@ fn iniciar(st: &mut Estado, ctx: &egui::Context) {
     if !m.faltas.is_empty() || *hm != v.hash_corpo || st.rodando.is_some() {
         return;
     }
-    let mut modelo = m.modelo.clone();
+    let (mut modelo, encostos) = (m.modelo.clone(), m.encostos.clone());
     modelo.tamanho = sim::tamanho(v.estudo.tamanho, med);
     let (h, escoamento, hash) = (modelo.tamanho, modelo.material.escoamento.unwrap_or(0.), v.hash);
     let ctl = Controle::default();
     let (tx, rx) = channel();
     let (c2, ctx) = (ctl.clone(), ctx.clone());
     std::thread::spawn(move || {
-        let _ = tx.send(Interno.resolver(&modelo, &c2));
+        let r = if encostos.is_empty() {
+            Interno.resolver(&modelo, &c2).map(|r| (r, None))
+        } else {
+            resolver_contato(&modelo, &[], &encostos, &c2).map(|c| (c.resultado, Some(c.encostada)))
+        };
+        let _ = tx.send(r);
         ctx.request_repaint();
     });
     st.erro = None;
@@ -563,6 +586,7 @@ fn resumo(c: &Condicao) -> String {
     };
     let faces = |n: usize| if n == 1 { tr("1 face").to_string() } else { format!("{n} {}", tr("faces")) };
     match c.tipo {
+        TipoCondicao::Fixacao if c.so_encosta => format!("{}, {}", tr("só encosta"), faces(c.faces.len())),
         TipoCondicao::Fixacao => faces(c.faces.len()),
         TipoCondicao::Forca { valor, direcao } => format!("{} N, {}, {}", fmt(valor), sinal(direcao), faces(c.faces.len())),
         TipoCondicao::Pressao { valor } => format!("{} MPa, {}", fmt(valor), faces(c.faces.len())),
@@ -588,7 +612,10 @@ const VAZIA: [f64; 3] = [f64::MAX; 3];
 fn campos_da_condicao(ui: &mut egui::Ui, app: &App, c: &mut Condicao, achadas: &[Option<usize>], clicadas: &[FaceEstudo]) {
     let mut faces = true;
     match &mut c.tipo {
-        TipoCondicao::Fixacao => fraco(ui, tr("Estas faces não se movem em nenhuma direção, como soldadas numa parede.")),
+        TipoCondicao::Fixacao => {
+            ui.checkbox(&mut c.so_encosta, tr("Só encosta")).on_hover_text(tr("A face se apoia numa base rígida e lisa: a base empurra, mas não puxa nem segura de lado. Outra face da peça precisa estar presa."));
+            fraco(ui, tr(if c.so_encosta { "A base só empurra. Onde a peça quer sair, ela solta." } else { "Estas faces não se movem em nenhuma direção, como soldadas numa parede." }));
+        }
         TipoCondicao::Forca { valor, direcao } => {
             ui.horizontal(|ui| {
                 ui.add(dv(valor).speed(5.).range(0.0..=1e9).rotulo(tr("Força")).suffix(" N").dica(tr("Força total, dividida pela área das faces. Exemplo: 500 N é o peso de uns 50 kg.")));
@@ -805,6 +832,9 @@ fn painel_resultado(ui: &mut egui::Ui, st: &mut Estado, e: &mut Estudo, refinar:
         let ok = res.desequilibrio < 0.01;
         l("Diferença", format!("{} % {}", fmt((res.desequilibrio * 1e5).round() / 1e3), if ok { "✔" } else { "⚠" }), "Diferença entre cargas e reações, em força e em momento. Perto de zero, a conta fechou.");
     });
+    if let Some(f) = r.encostada {
+        fraco(ui, format!("{} {} %", tr("Área que continua encostada na base:"), n3(f * 100.)));
+    }
     if res.pico_na_fixacao {
         let mut t = tr("A maior tensão está na borda da face presa. Ali a conta exagera, e cresce sem parar com elementos menores.").to_string();
         if res.vm_longe > 0. {
@@ -929,7 +959,7 @@ fn conselho(p: &[Passada]) -> &'static str {
 }
 
 /// Escala em que o maior deslocamento vira 8 % do tamanho da peça.
-fn escala_auto(r: &Resultado) -> f64 {
+pub(crate) fn escala_auto(r: &Resultado) -> f64 {
     let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
     for p in &r.pos {
         for k in 0..3 {
@@ -964,7 +994,16 @@ fn primeiro_passo(ui: &mut egui::Ui, pedido: &mut Option<AcaoSim>, exemplo: &mut
 fn responsabilidade(ui: &mut egui::Ui) {
     ui.separator();
     ui.label(RichText::new(tr("Estimativa para orientar o projeto. Não substitui a análise e a responsabilidade de um engenheiro.")).small().strong());
-    fraco(ui, tr("Vale para uma peça só, com deformação pequena e carga parada. Não vê fadiga, flambagem, impacto, contato, solda nem temperatura."));
+    fraco(ui, tr("Vale para uma peça só, com deformação pequena e carga parada. O fator de segurança não conta vibração, calor, flambagem nem fadiga: confira cada um na seção dele. Não há impacto, contato entre peças nem solda."));
+}
+
+/// O que vibração e calor usam do estudo; `None` sem peça montada.
+fn dados_da_fisica<'a>(st: &'a Estado, e: &Estudo) -> Option<DadosFisica<'a>> {
+    let v = st.vista.as_ref()?;
+    let m = v.montado.as_ref().ok()?;
+    let fixacao_perdida = v.estudo.condicoes.iter().zip(&m.faces).any(|(c, f)| c.tipo == TipoCondicao::Fixacao && (f.is_empty() || f.iter().any(Option::is_none)));
+    let tamanho = st.medidas.as_ref().filter(|x| x.0 == v.hash_corpo).map(|x| sim::tamanho(e.tamanho, &x.1));
+    Some(DadosFisica { modelo: &m.modelo, hash_corpo: v.hash_corpo, tamanho, fixacao_perdida, encosta: !m.encostos.is_empty(), material: &v.material })
 }
 
 /// Com a leitura ligada, cada clique na peça vira um ponto e sai da seleção.
@@ -1096,10 +1135,12 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         return;
     }
     let foto_antes = (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada);
+    let extra_antes = (st.avancada.ver, st.avancada.animar, st.avancada.ocupada());
+    let mut calculix = app.settings.calculix.clone();
     let antes = app.open.doc.clone();
     let mut estudo = app.open.doc.estudos.first().cloned();
     // o clique no 3D entra na condição aberta, se não houver outro comando nem resultado na frente
-    let recebe = app.session.is_none() && !st.ver && st.sel.is_some();
+    let recebe = app.session.is_none() && !st.ver && !st.extra() && st.sel.is_some();
     let clicadas = match (&estudo, recebe) {
         (Some(e), true) => faces_clicadas(app, e),
         _ => vec![],
@@ -1107,6 +1148,16 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if recebe {
         crate::campos::inicio(ctx, 0x51_u64 << 32 | st.sel.unwrap_or(0) as u64, crate::campos::assinatura(&app.picks));
     }
+    // vibração e calor: faces soltas da seleção servem às condições de calor
+    let soltas = match &estudo {
+        Some(e) if app.session.is_none() && st.sel.is_none() => faces_clicadas(app, e),
+        _ => vec![],
+    };
+    let mut fis = std::mem::take(&mut st.fisica);
+    fis.parado = app.settings.acessibilidade.reduzir_movimento;
+    let fisica_antes = fis.foto();
+    fis.atualizar(estudo.as_ref(), estudo.as_ref().and_then(|e| dados_da_fisica(&st, e)).as_ref());
+    st.fisica = fis;
     let posicao = app.settings.painel("simulacao", paineis::Encaixe::Direita);
     let (mut pedido, mut exemplo, mut refinar, mut calcular, mut fechar) = (None, false, None, std::mem::take(&mut st.calcular_logo), false);
     let mut gravar = false;
@@ -1149,6 +1200,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             }
             return;
         }
+            let corpo_do_estudo = app.result.as_ref().and_then(|r| r.bodies.get(st.vista.as_ref()?.montado.as_ref().ok()?.corpo));
             let Some(e) = &mut estudo else {
                 primeiro_passo(ui, &mut pedido, &mut exemplo);
                 responsabilidade(ui);
@@ -1185,11 +1237,43 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(m).small().color(crate::theme::st_warn()));
             }
             painel_resultado(ui, &mut st, e, &mut refinar, &mut gravar);
+            let mut fis = std::mem::take(&mut st.fisica);
+            let d = dados_da_fisica(&st, e);
+            fis.painel(ui, e, d, corpo_do_estudo, &soltas);
+            st.fisica = fis;
+            let mut extras = std::mem::take(&mut st.avancada);
+            let h = med.as_ref().map(|m| sim::tamanho(e.tamanho, m));
+            let d = Dados {
+                montado: st.vista.as_ref().and_then(|v| v.montado.as_ref().ok()).filter(|m| m.faltas.is_empty()),
+                hash: st.vista.as_ref().map_or(0, |v| v.hash),
+                h,
+                h_forma: h.zip(med.as_ref()).map(|(h, m)| h.max(tamanho_automatico(m, 4_000.))),
+                rodada: st.rodada.as_ref().filter(|_| st.em_dia()).map(|r| (&r.res, r.escoamento)),
+            };
+            extras.painel(ui, e, &d, &mut calculix);
+            st.avancada = extras;
             st.confere.painel(ui);
             responsabilidade(ui);
     });
     if let Some(m) = saida.movido {
         app.settings.guardar_painel("simulacao", m);
+    }
+    if app.settings.calculix != calculix {
+        app.settings.calculix = calculix;
+    }
+    // escolher um mapa do resultado ou abrir uma condição tira a análise extra da frente
+    if (st.ver, st.mapa) != (foto_antes.0, foto_antes.1) || st.sel != foto_antes.5 {
+        st.avancada.ver = Ver::Nada;
+    }
+    if app.settings.acessibilidade.reduzir_movimento {
+        st.avancada.animar = false;
+    }
+    if extra_antes != (st.avancada.ver, st.avancada.animar, st.avancada.ocupada()) {
+        app.scene_dirty = true;
+    }
+    if st.avancada.animar && matches!(st.avancada.ver, Ver::Modo(_)) && st.extra() {
+        app.scene_dirty = true;
+        ctx.request_repaint();
     }
     if recebe && crate::campos::fim(ctx) {
         app.picks.clear();
@@ -1224,11 +1308,26 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     if gravar {
         gravar_relatorio(app, &st);
     }
-    let animando = st.mostrando() && st.animar && !app.settings.acessibilidade.reduzir_movimento;
+    // um resultado de cada vez no 3D
+    if std::mem::take(&mut st.fisica.ligou) {
+        st.ver = false;
+        st.sel = None;
+        st.avancada.ver = Ver::Nada;
+    } else if st.mostrando() || st.extra() || st.sel.is_some() {
+        st.fisica.esconder();
+    }
+    if std::mem::take(&mut st.fisica.usou_faces) {
+        app.picks.clear();
+        app.scene_dirty = true;
+    }
+    if fechar {
+        st.fisica.parar();
+    }
+    let animando = st.mostrando() && st.animar && !app.settings.acessibilidade.reduzir_movimento || st.fisica.anima();
     if animando {
         ctx.request_repaint();
     }
-    if animando || fechar || foto_antes != (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada) {
+    if animando || fechar || fisica_antes != st.fisica.foto() || foto_antes != (st.ver, st.mapa, st.exagero, st.real, st.contorno, st.sel, st.animar, st.faixas, st.sondas.ligada) {
         app.scene_dirty = true;
     }
     ST.with(|s| s.replace(st));
@@ -1242,7 +1341,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     }
 }
 
-/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho|validacao|sondas>`: abre a bancada com o
+/// `FENKRA_DEMO_SIMULACAO=<vazio|condicoes|resultado|deslocamento|seguranca|velho|validacao|sondas|
+/// modos|calor|flambagem|fadiga|topologia|calculix>`: abre a bancada com o
 /// exemplo, para a captura sem mouse. O botão "Abrir o exemplo" usa a mesma fila.
 fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
     let quer = || std::env::var("FENKRA_DEMO_SIMULACAO").unwrap_or_default();
@@ -1262,16 +1362,22 @@ fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
         }
         // espera a peça calculada e põe o estudo pronto
         1 | 2 if !app.calculando() && app.open.doc.name == sim::EXEMPLO && app.open.doc.estudos.is_empty() => {
-            let Some(e) = app.result.as_ref().and_then(|r| r.bodies.first()).map(sim::estudo_de_exemplo) else { return };
+            let q = if st.demo == 1 { quer() } else { String::new() };
+            let Some(b) = app.result.as_ref().and_then(|r| r.bodies.first()) else { return };
+            let mut e = sim::estudo_de_exemplo(b);
+            if q == "calor" {
+                e.termico = Some(fisica::exemplo(b, &fenkra_core::materiais::material_do_corpo(&app.open.doc, b.collector)));
+            }
             let antes = app.open.doc.clone();
             app.open.doc.estudos = vec![e];
             app.push_undo_pub(antes);
             st.aberto = true;
-            let q = if st.demo == 1 { quer() } else { String::new() };
             st.demo = 255;
             match q.as_str() {
                 "" => {}
                 "condicoes" => st.sel = Some(1),
+                "modos" => st.fisica.demo = 1,
+                "calor" => st.fisica.demo = 2,
                 _ => {
                     st.calcular_logo = true;
                     st.mapa = match q.as_str() {
@@ -1282,6 +1388,7 @@ fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
                     st.demo = match q.as_str() {
                         "velho" => 3,
                         "sondas" => 4,
+                        "flambagem" | "fadiga" | "topologia" | "calculix" => 5,
                         _ => 255,
                     };
                 }
@@ -1294,6 +1401,17 @@ fn demo(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
                     st.sondas.acrescentar(&rod.res, [x, -20., 60.]);
                 }
             }
+            st.demo = 255;
+        }
+        // com o resultado pronto, abre a análise extra e começa a conta. A curva é só para a imagem
+        5 if st.em_dia() => {
+            let q = quer();
+            if q == "fadiga" {
+                if let Some(e) = app.open.doc.estudos.first_mut() {
+                    e.fadiga = Some(fenkra_core::estudo::FadigaEstudo { curva: vec![[1e3, 400.], [1e6, 100.]], repeticoes: 1e5, ..Default::default() });
+                }
+            }
+            st.avancada.demonstrar(&q);
             st.demo = 255;
         }
         // com o resultado pronto, muda a peça para mostrar o aviso de desatualizado
@@ -1439,6 +1557,10 @@ pub fn decorar(r: &RecomputeResult, v: &egui::Visuals, t: f64, s: &mut Scene) {
         if !st.aberto {
             return;
         }
+        if let (true, Some(vista)) = (st.extra(), &st.vista) {
+            st.avancada.decorar(st.rodada.as_ref().map(|r| &r.res), &vista.estudo, v, t, s);
+            return;
+        }
         if let (true, Some(rod)) = (st.mostrando(), &st.rodada) {
             let (res, pal) = (&rod.res, paradas(v));
             let esc = escala_agora(&st, res, t);
@@ -1454,6 +1576,9 @@ pub fn decorar(r: &RecomputeResult, v: &egui::Visuals, t: f64, s: &mut Scene) {
                 s.mesh.push(MeshVertex { pos: deformado(res, i, esc), nrm: res.nrm[i], col: [c[0], c[1], c[2], 1.], mat: [1., 0., 1., 0.] });
             }
             s.indices.extend(res.tri.iter().flatten());
+            return;
+        }
+        if st.fisica.decorar(v, t, s) {
             return;
         }
         let Some(vista) = &st.vista else { return };
@@ -1498,6 +1623,10 @@ pub fn overlay(ui: &egui::Ui, rect: Rect, cam: &Camera) {
             return;
         }
         let p = ui.painter_at(rect);
+        if st.extra() {
+            st.avancada.overlay(ui, &p, rect, cam, st.rodada.as_ref().map(|r| &r.res));
+            return;
+        }
         if let (true, Some(rod)) = (st.mostrando(), &st.rodada) {
             let r = &rod.res;
             let (onde, texto) = match st.mapa {
@@ -1520,6 +1649,9 @@ pub fn overlay(ui: &egui::Ui, rect: Rect, cam: &Camera) {
                 }
             }
             return;
+        }
+        if st.fisica.mostrando() {
+            return st.fisica.overlay(ui, &p, rect, cam);
         }
         let Some(v) = &st.vista else { return };
         let olho = cam.eye();

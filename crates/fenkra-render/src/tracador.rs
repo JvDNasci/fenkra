@@ -8,6 +8,8 @@ use glam::{Affine3A, Vec3, Vec3A};
 
 /// Contribuição indireta acima disto é cortada: um raio raro muito claro vira um ponto branco.
 const TETO_INDIRETO: f32 = 12.;
+/// Superfícies de vidro que um caminho atravessa sem gastar rebatida. Uma peça oca tem quatro.
+const TETO_VIDRO: u32 = 16;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Ajustes {
@@ -29,6 +31,8 @@ pub struct Preparada {
     inversas: Vec<(Affine3A, Vec3A, Vec3A)>,
     eps: f32,
     piso_material: Material,
+    /// há corpo que deixa a luz passar: a sombra precisa somar o que atravessa
+    tem_vidro: bool,
 }
 
 struct Toque {
@@ -85,7 +89,8 @@ impl Preparada {
             Piso::Liso { cor, rugosidade, .. } => Material { cor, rugosidade, ..Default::default() },
             _ => Material { cor: Vec3::splat(0.4), especular: 0., ..Default::default() },
         };
-        Preparada { cena, inversas, eps: (tamanho * 2e-5).max(1e-5), piso_material }
+        let tem_vidro = cena.objetos.iter().any(|o| cena.materiais.get(o.material).is_some_and(|m| m.transparencia > 0. && m.metal < 1.));
+        Preparada { cena, inversas, eps: (tamanho * 2e-5).max(1e-5), piso_material, tem_vidro }
     }
 
     /// Primeiro corpo no caminho: (distância, objeto, acerto).
@@ -157,6 +162,36 @@ impl Preparada {
         self.corpos(p, wi, dist - self.eps * 2., true).is_none()
     }
 
+    /// Quanto da luz chega de `p` até `dist` na direção `wi`: a fração por cor e se passou por vidro.
+    /// O vidro é atravessado em linha reta, sem o desvio da refração: assim a luz de estúdio alcança
+    /// o que está dentro dele, em vez de virar uma cáustica cheia de grão.
+    fn passagem(&self, p: Vec3, wi: Vec3, dist: f32) -> (Vec3, bool) {
+        if !self.tem_vidro {
+            return (if self.livre(p, wi, dist) { Vec3::ONE } else { Vec3::ZERO }, false);
+        }
+        if let Piso::Sombra { z } | Piso::Liso { z, .. } = self.cena.piso {
+            if wi.z < -1e-6 && p.z > z + self.eps && (z - p.z) / wi.z < dist {
+                return (Vec3::ZERO, false);
+            }
+        }
+        let (mut o, mut resta) = (p, dist - self.eps * 2.);
+        let mut fracao = Vec3::ONE;
+        for n in 0..TETO_VIDRO {
+            let Some(h) = self.toque(o, wi, false).filter(|h| h.t < resta) else { return (fracao, n > 0) };
+            let m = &self.cena.materiais[h.material];
+            let vidro = m.transparencia.clamp(0., 1.) * (1. - m.metal.clamp(0., 1.));
+            if vidro <= 0. {
+                return (Vec3::ZERO, false);
+            }
+            let reflete = bsdf::fresnel(-wi.dot(h.ng), m.ior.max(1.0001));
+            fracao *= bsdf::tinta_do_vidro(m.cor) * (vidro * (1. - reflete));
+            let passo = h.t + self.eps * 2.;
+            o += wi * passo;
+            resta -= passo;
+        }
+        (Vec3::ZERO, false)
+    }
+
     /// Luz direta num ponto, somando todas as luzes e o ambiente. `ver` devolve valor × cosseno e a
     /// densidade da superfície para a direção; o retorno é (com sombra, sem sombra).
     fn direta(&self, p: Vec3, s: &mut Sorteio, mis: bool, ver: impl Fn(Vec3) -> (Vec3, f32)) -> (Vec3, Vec3) {
@@ -166,12 +201,11 @@ impl Preparada {
             if f == Vec3::ZERO || li == Vec3::ZERO {
                 return;
             }
-            let w = if mis && pdf > 0. { peso(pdf, ps) } else { 1. };
-            let c = f * li * w;
-            total += c;
-            if self.livre(p, wi, dist) {
-                chega += c;
-            }
+            total += f * li;
+            let (passa, vidro) = self.passagem(p, wi, dist);
+            // através do vidro só esta conta vale: o caminho sorteado que o atravessa não soma a luz
+            let w = if mis && pdf > 0. && !vidro { peso(pdf, ps) } else { 1. };
+            chega += f * li * passa * w;
         };
         for l in &self.cena.luzes {
             let u = s.v2();
@@ -186,6 +220,18 @@ impl Preparada {
         (chega, total)
     }
 
+    /// O fundo da imagem visto através do vidro: a parte neutra da luz que passa vira transparência
+    /// do ponto e o que sobra de cor tinge o fundo pelo tom médio dele.
+    fn atras_do_vidro(&self, r: &mut Amostra, vaz: Vec3) {
+        let neutra = vaz.min_element().clamp(0., 1.);
+        let medio = match self.cena.fundo {
+            Fundo::Degrade(a, b) => (Vec3::from(a.map(crate::amostra::para_linear)) + Vec3::from(b.map(crate::amostra::para_linear))) * 0.5,
+            _ => Vec3::splat(0.8),
+        };
+        r.cobre = 1. - neutra;
+        r.cor += (vaz - Vec3::splat(neutra)).max(Vec3::ZERO) * medio;
+    }
+
     /// Caminho de um raio da câmera. `fundo_tela` é a altura relativa do ponto na imagem (0 topo).
     pub fn tracar(&self, mut o: Vec3, mut d: Vec3, aj: &Ajustes, s: &mut Sorteio) -> Amostra {
         let mut r = Amostra::default();
@@ -195,10 +241,18 @@ impl Preparada {
         let mut primario = true;
         let rebatidas = if aj.rapido { 2 } else { aj.rebatidas };
         let mut nivel = 0;
+        // rebatidas gastas: atravessar vidro não conta, para o interior não sair preto
+        let (mut gastas, mut vidros) = (0, 0);
+        // já houve amostragem direta das luzes, e desde então o caminho só passou por vidro
+        let (mut somou_direta, mut pelo_vidro) = (false, false);
+        // tudo até aqui foi vidro atravessado: a redução de ruído se guia pelo que está atrás dele
+        let mut so_vidro = true;
         loop {
             let toque = self.toque(o, d, true);
+            // a luz que chega por trás do vidro já entrou na amostragem direta
+            let ja_somada = somou_direta && pelo_vidro;
             // painéis de luz e sol, vistos por reflexos e refrações (não pela câmera direta)
-            if nivel > 0 {
+            if nivel > 0 && !ja_somada {
                 for l in &self.cena.luzes {
                     if let Some((t, le, pl)) = l.acerto(o, d) {
                         let antes = toque.as_ref().is_none_or(|h| t < h.t);
@@ -217,7 +271,10 @@ impl Preparada {
                         r.cor = self.cena.ambiente.radiancia(d);
                         r.cobre = 1.;
                     }
-                } else {
+                } else if so_vidro && !matches!(self.cena.fundo, Fundo::Ambiente) {
+                    // por dentro do vidro se vê o fundo da imagem, e não a luz de ambiente
+                    self.atras_do_vidro(&mut r, vaz);
+                } else if !ja_somada {
                     let w = if especular { 1. } else { peso(pdf_ant, self.cena.ambiente.pdf(d)) };
                     r.cor += cortar(vaz * self.cena.ambiente.radiancia(d) * w, nivel);
                 }
@@ -234,6 +291,11 @@ impl Preparada {
                 r.sombra_total = luminancia(total);
                 return r;
             }
+            if h.piso && so_vidro && matches!(self.cena.piso, Piso::Sombra { .. }) {
+                let (chega, total) = self.direta(h.p + Vec3::Z * self.eps * 2., s, false, |wi| (Vec3::splat(wi.z.max(0.)), 0.));
+                self.atras_do_vidro(&mut r, vaz * (luminancia(chega) / luminancia(total).max(1e-6)).min(1.));
+                return r;
+            }
             let m = if h.piso { &self.piso_material } else { &self.cena.materiais[h.material] };
             let mut cor = m.cor;
             if let Some(t) = &m.textura {
@@ -245,6 +307,11 @@ impl Preparada {
                 r.albedo = if sup.transparencia > 0.5 || sup.metal > 0.5 { Vec3::ONE } else { cor };
                 r.normal = h.ns;
                 r.distancia = h.t;
+            } else if so_vidro && sup.transparencia < 0.5 {
+                r.albedo = if sup.metal > 0.5 { Vec3::ONE } else { cor };
+                r.normal = h.ns;
+                r.distancia += h.t;
+                so_vidro = false;
             }
             r.cor += cortar(vaz * m.emissao, nivel);
             let wo_mundo = -d;
@@ -270,7 +337,7 @@ impl Preparada {
                 });
                 r.cor += cortar(vaz * chega, nivel);
             }
-            if nivel >= rebatidas {
+            if gastas >= rebatidas && sup.transparencia < 0.5 {
                 return r;
             }
             let (l, e, u) = (s.f(), s.f(), s.v2());
@@ -279,6 +346,22 @@ impl Preparada {
             let atravessa = wi.dot(h.ng) < 0.;
             if atravessa && !a.especular {
                 return r;
+            }
+            if a.especular {
+                vidros += 1;
+                pelo_vidro = true;
+                so_vidro &= atravessa;
+                if vidros > TETO_VIDRO {
+                    return r;
+                }
+            } else {
+                gastas += 1;
+                somou_direta = true;
+                pelo_vidro = false;
+                so_vidro = false;
+                if gastas > rebatidas {
+                    return r;
+                }
             }
             vaz *= a.peso;
             pdf_ant = a.pdf;

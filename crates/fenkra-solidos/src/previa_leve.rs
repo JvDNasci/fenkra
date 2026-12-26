@@ -474,14 +474,18 @@ impl Ctx<'_> {
             K::SmJoggle(x) => (vec![x.a, x.b], self.num(&x.depth).max(self.num(&x.run)).max(t)),
             K::SmLouver(x) => (vec![x.a, x.b], self.num(&x.width).max(self.num(&x.height)).max(t)),
             K::SmStamp(x) => (esboco(self, x.sketch), self.num(&x.depth).max(t)),
+            // em série os furos se espalham pela alma toda: a zona é o corpo
+            K::SmFlangedHole(x) if x.serie.is_some() => {
+                let b = self.body(f.target).ok_or("o furo flangeado precisa de uma chapa")?;
+                let (lo, hi) = b.bbox().ok_or("corpo sem dimensões")?;
+                (vec![lo, hi], self.num(&x.height).max(t))
+            }
             K::SmFlangedHole(x) => {
                 let mut p = x.points.clone();
                 if p.is_empty() {
                     p = esboco(self, x.sketch);
                 }
-                // em série o furo cresce com a altura da alma: a zona é larga
-                let raio = if x.serie.is_some() { 500. } else { self.num(&x.diameter) / 2. };
-                (p, raio.max(self.num(&x.height)).max(t))
+                (p, (self.num(&x.diameter) / 2.).max(self.num(&x.height)).max(t))
             }
             K::SmProfileFlange(x) => (esboco(self, x.sketch), aba(self.num(&x.l1).max(self.num(&x.l2)), &x.radius)),
             K::SmFlangeLoop(x) => (self.arestas_inteiras(f.target, &x.edges), aba(self.num(&x.length), &x.radius)),

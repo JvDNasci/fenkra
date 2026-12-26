@@ -56,6 +56,7 @@ impl App {
             // B460: `salvar_como_novo` usa a peça nunca salva (com FENKRA_DEMO_PASTA grava sem diálogo)
             "salvar_como" | "salvar_como_novo" => self.abrir_salvar_como(ctx),
             "empacotar" => self.abrir_empacotar(ctx),
+            "sel_tamanho" => self.abrir_sel_tamanho(),
             "reparar" => self.abrir_reparar_links(ctx),
             "liberar" => {
                 if let Some(id) = self.project_sel {

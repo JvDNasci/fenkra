@@ -135,9 +135,8 @@ pub(super) fn montar(st: &mut DwgState, vid: Id, sel: &[Alvo], tipo: DimKind, m:
     let mut dm = cotas::montar(vid, &ax, sel, tipo, cotas::afastamento(tipo, &pts, m))?;
     dm.id = id;
     if st.ci.chamada && tipo == DimKind::Diameter {
-        if let Some(t) = chamada_do_furo(st, vid, sel) {
-            dm.text = t;
-        }
+        // a cota guarda o recurso, não o texto: acompanha o furo quando ele muda
+        dm.furo = recurso_do_furo(st, vid, sel);
     }
     Some(dm)
 }
@@ -148,6 +147,13 @@ pub(super) fn chamada_do_furo(st: &mut DwgState, vid: Id, sel: &[Alvo]) -> Optio
     let src = st.d.view(vid)?.source.clone();
     let d = 2. * dist(*centro, *ponto);
     st.models.chamada_furo(&src, d).map(|c| c.text)
+}
+
+/// Recurso de furo do arco selecionado.
+pub(super) fn recurso_do_furo(st: &mut DwgState, vid: Id, sel: &[Alvo]) -> Option<Id> {
+    let [Alvo::Arco { centro, ponto }] = sel else { return None };
+    let src = st.d.view(vid)?.source.clone();
+    st.models.furo_por_diametro(&src, 2. * dist(*centro, *ponto)).map(|x| x.0)
 }
 
 /// Barra da ferramenta: tipos possíveis para a seleção e a chamada do furo.

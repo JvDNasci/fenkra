@@ -9,7 +9,7 @@ pub fn quadros(duracao: f32, por_segundo: u32) -> u32 {
     ((duracao.max(0.) * por_segundo.max(1) as f32).round() as u32).max(1)
 }
 
-fn suavizar(t: f32) -> f32 {
+pub(crate) fn suavizar(t: f32) -> f32 {
     t * t * (3. - 2. * t)
 }
 

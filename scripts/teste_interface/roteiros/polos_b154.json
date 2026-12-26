@@ -1,0 +1,11 @@
+{
+  "descricao": "B154: abrir com FENKRA_DEMO_PREVIA=sup_polos e FENKRA_DEMO_SPLINE=1 (polo 2 escolhido). Arrasta a seta Z do polo, troca para fileira em u, arrasta de novo e insere fileira. Coordenadas NAO conferidas: ajustar pela primeira foto.",
+  "passos": [
+    { "acao": "foto", "nome": "polo_escolhido" },
+    { "acao": "arrastar", "x0": 900, "y0": 500, "x1": 900, "y1": 400, "passos": 25, "nome": "polo_arrastado" },
+    { "acao": "clicar", "x": 200, "y": 470, "nome": "fileira_em_u" },
+    { "acao": "arrastar", "x0": 900, "y0": 400, "x1": 900, "y1": 320, "passos": 25, "nome": "fileira_arrastada" },
+    { "acao": "clicar", "x": 130, "y": 540, "nome": "fileira_inserida_mesma_forma" },
+    { "acao": "tecla", "tecla": "enter", "nome": "concluido_sem_nada_aceso" }
+  ]
+}
