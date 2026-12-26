@@ -297,7 +297,7 @@ fn hit(t: &Tri, o: V3, d: V3) -> Option<f64> {
 }
 
 /// Ponto do triângulo mais perto de `p` (Ericson, "Real-Time Collision Detection").
-fn ponto_no_tri(t: &Tri, p: V3) -> V3 {
+pub fn ponto_no_tri(t: &Tri, p: V3) -> V3 {
     let (a, b, c) = (t.p[0], t.p[1], t.p[2]);
     let (ab, ac, ap) = (sub(b, a), sub(c, a), sub(p, a));
     let (d1, d2) = (dot(ab, ap), dot(ac, ap));
