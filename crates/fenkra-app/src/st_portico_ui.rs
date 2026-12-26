@@ -375,6 +375,16 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         ui.label(RichText::new(format!("{} {} · {} {}", p.nos.len(), tr("nós"), p.barras.len(), tr("barras"))).weak());
         ui.checkbox(&mut novo.peso_proprio, tr("Peso próprio")).on_hover_text(tr("Soma o peso de cada barra (área × densidade do material × g), para baixo."));
         egui::CollapsingHeader::new(tr("Apoios")).id_salt("portico_apoios").default_open(true).show(ui, |ui| {
+            if ui.button(tr("Apoiar os pés")).on_hover_text(tr("Põe uma rótula em cada pé de pilar, pé de escada e placa de base. Os apoios que você já marcou ficam.")).clicked() {
+                if let Ok(m) = fenkra_solidos::st_portico::modelo_das_barras(app.doc(), &[], &[], &[]) {
+                    for (no, _, _) in &m.pes {
+                        let q = m.portico.nos[*no].p;
+                        if novo.apoio_em(q).is_none() {
+                            novo.por_apoio(q, graus(1));
+                        }
+                    }
+                }
+            }
             egui::ScrollArea::vertical().id_salt("portico_apoios_rol").max_height(130.).show(ui, |ui| {
                 egui::Grid::new("portico_apoios_grade").num_columns(2).striped(true).show(ui, |ui| {
                     for (k, n) in p.nos.iter().enumerate() {
@@ -511,6 +521,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         });
         egui::CollapsingHeader::new(tr("Verificação das soldas")).id_salt("portico_soldas").default_open(true).show(ui, |ui| soldas_ui(ui, &mut e));
         ui.label(RichText::new(tr("Análise linear de barras (Euler-Bernoulli); não substitui o cálculo de um engenheiro.")).weak().small());
+        ui.label(RichText::new(tr("Pré-dimensionamento: quem aprova é o engenheiro.")).weak().small());
     });
     if novo != caso {
         let antes = app.open.doc.clone();
