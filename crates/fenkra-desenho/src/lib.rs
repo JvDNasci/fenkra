@@ -23,6 +23,7 @@ pub mod cotas;
 pub mod detalhar;
 pub mod pontos;
 pub mod roscas;
+pub mod soltas;
 pub mod geometria;
 mod visivel;
 

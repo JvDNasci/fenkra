@@ -36,6 +36,7 @@ mod inspecao_ui;
 mod options;
 mod setas_ui;
 mod simbolos;
+mod soltas_ui;
 mod tabelas_ui;
 #[cfg(test)]
 mod testes_centros_tabelas;
@@ -154,6 +155,9 @@ pub struct DwgState {
     broken: std::collections::HashMap<Id, Vec<usize>>,
     /// reatribuindo uma âncora quebrada: o objeto e o índice da âncora
     reassign: Option<(Id, usize)>,
+    /// cotas e anotações sem referência em todas as folhas, e a que a faixa vai centralizar
+    soltas: Vec<fenkra_desenho::soltas::Solta>,
+    ir_para: Option<Id>,
     /// o clique em andamento não pegou nenhum vértice (a âncora não dá para conferir depois)
     loose: bool,
     /// caixa de edição da cota (duplo clique)
@@ -264,6 +268,8 @@ impl DwgState {
             auto_update: true,
             broken: Default::default(),
             reassign: None,
+            soltas: vec![],
+            ir_para: None,
             loose: false,
             dim_edit: None,
             scale_auto: true,
@@ -323,6 +329,7 @@ impl DwgState {
             }
         }
         self.broken = out;
+        self.soltas = fenkra_desenho::soltas::listar(&self.d, &mut self.models);
     }
 
     /// Caminho da origem relativo à pasta do desenho (se der).
@@ -1021,6 +1028,7 @@ pub fn canvas(app: &mut App, root: &mut egui::Ui) {
                 }
             }
         }
+        soltas_ui::faixa(ui.ctx(), st, rect, h);
         // alças: texto da cota (arrastar solta o texto) e ponta da chamada
         let orange = Color32::from_rgb(255, 130, 20);
         if st.tool.is_none() {
