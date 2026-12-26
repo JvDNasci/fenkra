@@ -791,7 +791,13 @@ pub enum RefKind {
     /// Curva projetada num plano.
     CurveProject { curve: CurveRef, plane: PlaneRef },
     /// Spline pelo polígono de controle (B-spline uniforme).
-    SplineControl { points: Vec<PointRef>, closed: bool },
+    SplineControl {
+        points: Vec<PointRef>,
+        closed: bool,
+        /// B154: grau, pesos e nós próprios; ausente = a cúbica uniforme de sempre
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nurbs: Option<crate::polos::ControleCurva>,
+    },
     /// Cópia de uma curva (aresta extraída do modelo, curva de sketch): o recurso Extrair de curva.
     /// B576: extrair várias de uma vez continua sendo um Extrair (não uma Junção de curvas): as
     /// outras ficam em `mais` e o resultado é a cadeia delas, com a geometria exata de cada uma.
@@ -895,6 +901,8 @@ pub enum RefKind {
     // ---------------- bancada de superfícies
     /// Esfera pelo centro e raio.
     SurfSphere { center: PointRef, radius: String },
+    /// B154: superfície livre por uma grade de polos (NURBS), com peso por polo.
+    SurfPolos { points: Vec<PointRef>, grade: crate::polos::GradePolos },
     /// Cilindro (só a face lateral) por ponto e direção; comprimento para cada lado.
     SurfCylinder { point: PointRef, dir: AxisRef, radius: String, start: String, end: String },
     /// Varredura: perfil explícito ou circular ao longo da guia.
@@ -1158,7 +1166,7 @@ impl RefKind {
             | PointBetween { .. } | PointCurvePlane { .. } | PointCurveCurve { .. } | PointProject { .. } | PointProjectCurve { .. }
             | PointOffset { .. } | SurfCheck { .. } => RefClass::Point,
             SurfExtract { .. } | SurfOffset { .. } | SurfFill { .. } | SurfExtrude { .. } | SurfRevolve { .. } => RefClass::Surface,
-            SurfSphere { .. } | SurfCylinder { .. } | SurfSweep { .. } | SurfLoft { .. } | SurfBlend { .. } | SurfJoin { .. } | SurfHeal { .. }
+            SurfPolos { .. } | SurfSphere { .. } | SurfCylinder { .. } | SurfSweep { .. } | SurfLoft { .. } | SurfBlend { .. } | SurfJoin { .. } | SurfHeal { .. }
             | SurfSplit { .. } | SurfTrim { .. } | SurfRegions { .. } | SurfMulti { .. } | SurfPart { .. } | SurfUntrim { .. } | SurfExtrapolate { .. } => RefClass::Surface,
             SurfConnect { .. } | SurfSweepX { .. } | SurfFillet { .. } | SurfEdgeFillet { .. } | SurfRuled { .. } => RefClass::Surface,
             GeoTransform { class, .. } => *class,
@@ -1375,7 +1383,7 @@ impl RefKind {
                 a.walk(ids);
                 b.walk(ids)
             }
-            SplineControl { points, .. } => {
+            SplineControl { points, .. } | SurfPolos { points, .. } => {
                 for q in points {
                     q.walk(ids)
                 }

@@ -45,6 +45,7 @@ pub mod pmi_feature;
 pub mod pmi_leader;
 pub mod pmi_infer;
 pub mod pmi_snap;
+pub mod polos;
 pub mod projecao;
 pub mod vinculo;
 pub mod qualidade;

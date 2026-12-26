@@ -94,6 +94,7 @@ pub enum GeoKind {
     SurfExtrude,
     SurfRevolve,
     // bancada de superfícies
+    SurfPolos,
     SurfSphere,
     SurfCylinder,
     SurfSweep,
@@ -137,7 +138,7 @@ pub const PLANES: [GeoKind; 14] = [
 pub const POINTS: [GeoKind; 8] = [PtCoords, PtOnCurve, PtOnPlane, PtOnSurface, PtCenter, PtTangent, PtBetween, PtOffset];
 pub const LINES: [GeoKind; 9] = [LinePts, LineDir, LineAngle, LineTangent, LineNormal, LinePlanes, LineBisector, LineAxis, Polyline];
 pub const CURVES: [GeoKind; 11] = [Circle, Circle3, Conic, Spline, SplineControl, Connect, Corner, Helix, Spiral, Spine, CurveParallel];
-pub const SURFACES: [GeoKind; 13] = [SurfExtrude, SurfRevolve, SurfSphere, SurfCylinder, SurfOffset, SurfSweep, SurfSweepX, SurfTube, SurfLoft, SurfRuled, SurfBlend, SurfConnect, SurfFill];
+pub const SURFACES: [GeoKind; 14] = [SurfExtrude, SurfRevolve, SurfSphere, SurfCylinder, SurfOffset, SurfSweep, SurfSweepX, SurfTube, SurfLoft, SurfRuled, SurfBlend, SurfConnect, SurfFill, SurfPolos];
 /// B505: operações à parte. O resultado pode ter vários pedaços (perto, longe ou extrair todos).
 pub const INTERSECOES: [GeoKind; 3] = [PtCurvePlane, PtCurveCurve, CurveIntersect];
 pub const PROJECOES: [GeoKind; 4] = [CurveProject, CurveProjSurf, PtProject, PtProjectCurve];
@@ -212,6 +213,7 @@ impl GeoKind {
             SurfFill => ("sup_preenchida", "Preenchimento", "Preencher contorno", "Superfície que fecha um contorno de curvas."),
             SurfExtrude => ("sup_extrudada", "Extrudada", "Superfície extrudada", "Curva puxada ao longo de uma direção."),
             SurfRevolve => ("sup_revolucao", "Revolução", "Superfície de revolução", "Curva girada em torno de um eixo."),
+            SurfPolos => ("sup_polos", "Por polos", "Superfície livre por polos", "Grade de polos que puxam a superfície: arraste um polo ou uma fileira, mude o peso e acrescente fileiras sem mudar a forma."),
             SurfSphere => ("sup_esfera", "Esfera", "Superfície esférica", "Esfera pelo centro e raio (só a superfície, sem volume)."),
             SurfCylinder => ("sup_cilindro", "Cilindro", "Superfície cilíndrica", "Face lateral de um cilindro: ponto, direção, raio e comprimento para cada lado."),
             SurfSweep => ("sup_varredura", "Varredura", "Varredura de perfil explícito", "O perfil (curva) percorre a guia, com Frenet corrigido, orientação fixa ou Frenet."),
@@ -314,6 +316,7 @@ impl GeoKind {
             R::SurfFill { .. } => SurfFill,
             R::SurfExtrude { .. } => SurfExtrude,
             R::SurfRevolve { .. } => SurfRevolve,
+            R::SurfPolos { .. } => SurfPolos,
             R::SurfSphere { .. } => SurfSphere,
             R::SurfCylinder { .. } => SurfCylinder,
             R::SurfSweep { profile: SweepProfile::Circle(_), .. } => SurfTube,
@@ -416,7 +419,7 @@ impl GeoKind {
             LineBisector => R::LineBisector { a: c(0), b: c(1), length: t("50") },
             LineAxis => R::AxisLine { axis: seed_axis(s), length: String::new() },
             CurveProject => R::CurveProject { curve: c(0), plane: pl },
-            SplineControl => R::SplineControl { points: pts(4), closed: false },
+            SplineControl => R::SplineControl { points: pts(4), closed: false, nurbs: None },
             CurveCopy => R::CurveCopy { curve: c(0), mais: vec![] },
             CurveJoin => R::CurveJoin { curves: if s.curves.len() >= 2 { s.curves.clone() } else { vec![c(0), c(1)] } },
             SurfExtract => match face_da_extracao(s) {
@@ -436,6 +439,7 @@ impl GeoKind {
             // ADR 0107 (onda 2 e pendências): as curvas escolhidas formam o perfil (lista de origens mistas)
             SurfExtrude => R::SurfExtrude { curve: c(0), dir: AxisRef::Origin(OriginAxis::Z), length: t("30"), length2: t("0"), until: None, until2: None, mais: s.curves.iter().skip(1).cloned().collect() },
             SurfRevolve => R::SurfRevolve { curve: c(0), axis: AxisRef::Origin(OriginAxis::Z), angle: t("360"), angle2: t("0"), mais: s.curves.iter().skip(1).cloned().collect() },
+            SurfPolos => crate::polos_ui::grade_inicial(),
             SurfSphere => R::SurfSphere { center: p(0), radius: t("20") },
             SurfCylinder => R::SurfCylinder { point: p(0), dir: ax(OriginAxis::Z), radius: t("10"), start: t("0"), end: t("40") },
             SurfSweep => R::SurfSweep { profile: SweepProfile::Curve(c(0)), spine: c(1), mode: SweepMode::Corrigido, mais: vec![] },
@@ -1817,9 +1821,10 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             curve_slot(ui, "g_c", "Curva", doc, me, curve, seed);
             plane_slot(ui, "g_pl", "No plano", doc, me, plane, seed);
         }
-        R::SplineControl { points, closed } => {
+        R::SplineControl { points, closed, nurbs } => {
             points_list(ui, "g_pts", doc, me, points, seed, 3);
             ui.checkbox(closed, tr("fechada"));
+            crate::polos_ui::curva(ui, me, points, *closed, nurbs);
             crate::sup_spline::painel(ui, me, &mut r.kind, note.map_or(&[], |n| n.pontos.as_slice()));
         }
         R::CurveCopy { curve, mais } => {
@@ -2043,6 +2048,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             expr(ui, "Ângulo 1", angle, vars, "°");
             expr(ui, "Ângulo 2", angle2, vars, "°");
         }
+        R::SurfPolos { points, grade } => crate::polos_ui::superficie(ui, me, points, grade),
         R::SurfSphere { center, radius } => {
             point_slot(ui, "g_p", "Centro", doc, me, center, seed);
             expr(ui, "Raio", radius, vars, "mm");

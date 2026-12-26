@@ -122,6 +122,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_ger8::TEXTOS,
             crate::alca_estado::TEXTOS,
             crate::textos_superficies::TEXTOS,
+            crate::textos_polos::TEXTOS,
             crate::textos_solidos::TEXTOS,
             crate::textos_referencias::TEXTOS,
             crate::textos_furo_rosca::TEXTOS,

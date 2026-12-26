@@ -62,6 +62,8 @@ mod loft_3d;
 mod sup_demo;
 mod sup_loft;
 mod sup_spline;
+mod polos_ui;
+mod textos_polos;
 mod picking;
 mod realce_face;
 mod realce;

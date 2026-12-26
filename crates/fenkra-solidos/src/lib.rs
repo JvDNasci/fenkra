@@ -9,6 +9,7 @@ pub mod erro_acionavel;
 mod erro_corpo;
 mod dominio_viz;
 mod concordancia;
+mod polos;
 mod secao_corpo;
 pub mod validade;
 pub mod sentido_corte;
@@ -2699,7 +2700,14 @@ impl Ctx<'_> {
                 let pts = c.pts.iter().map(|q| sub(*q, mul(f.normal, dot(sub(*q, f.origin), f.normal)))).collect();
                 Geo::Curve(Curve3::poly(pts, c.closed)?)
             }
-            SplineControl { points, closed } => Geo::Curve(bspline(&self.points(points, d)?, *closed)?),
+            SplineControl { points, closed, nurbs } => {
+                let p = self.points(points, d)?;
+                Geo::Curve(match nurbs {
+                    Some(c) => polos::curva(&p, *closed, c)?,
+                    None => bspline(&p, *closed)?,
+                })
+            }
+            SurfPolos { points, grade } => Geo::Surface(polos::superficie(&self.points(points, d)?, grade)?),
             CurveCopy { curve, mais } if mais.is_empty() => Geo::Curve(self.curve(curve, d)?),
             CurveCopy { curve, mais } => {
                 // B576: extração de várias curvas = a cadeia delas, ainda como Extrair
@@ -11863,7 +11871,7 @@ mod tests {
         let li = d.add_geometry(RefKind::LinePlanes { a: PlaneRef::Origin(OriginPlane::XY), b: PlaneRef::Origin(OriginPlane::XZ), length: s_("40") });
         let p10 = d.add_offset_plane(PlaneRef::Origin(OriginPlane::XY), "10");
         let pm = d.add_geometry(RefKind::PlaneMid { a: PlaneRef::Origin(OriginPlane::XY), b: PlaneRef::Datum(p10) });
-        let sp = d.add_geometry(RefKind::SplineControl { points: vec![PointRef::Origin, PointRef::Fixed([10., 10., 0.]), PointRef::Fixed([20., 0., 5.])], closed: false });
+        let sp = d.add_geometry(RefKind::SplineControl { points: vec![PointRef::Origin, PointRef::Fixed([10., 10., 0.]), PointRef::Fixed([20., 0., 5.])], closed: false, nurbs: None });
         let ci = d.add_geometry(RefKind::PointCurvePlane { curve: CurveRef::Ref(sp), plane: PlaneRef::Origin(OriginPlane::YZ), which: 0 });
         let off = d.add_geometry(RefKind::PointOffset { point: PointRef::Origin, dir: AxisRef::Origin(OriginAxis::Z), dist: s_("7") });
         let bis = d.add_geometry(RefKind::LineBisector { a: CurveRef::Axis(OriginAxis::X), b: CurveRef::Axis(OriginAxis::Y), length: s_("10") });
