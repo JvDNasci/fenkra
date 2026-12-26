@@ -79,6 +79,8 @@ pub struct Plano {
     pub utilizacao: Option<f64>,
     /// linhas do que foi adotado, para o painel
     pub adotado: Vec<String>,
+    /// placa de base: tração e cortante no chumbador mais carregado (N)
+    pub por_chumbador: Option<(f64, f64)>,
 }
 
 /// Seção e ponta de um membro, como o plano usa.
@@ -438,6 +440,7 @@ fn base(l: &Ligacao, c: &Campos, a: &Ponta) -> Result<Plano, String> {
         }
     }
     p.adotado.push(format!("Placa {w:.0} × {alt:.0} × {t} mm; {} chumbadores {tam} × {comprimento:.0} mm; filete {perna:.0} mm", p.chumbadores.len()));
+    let mut tracao_no_chumbador = 0.;
     if c.n > 0. {
         let (nn, mm) = (c.n * 1e3, c.m.abs() * 1e6);
         let braco = alt / 2. - borda;
@@ -450,6 +453,7 @@ fn base(l: &Ligacao, c: &Campos, a: &Ponta) -> Result<Plano, String> {
                     if r.tracao > 0. {
                         let rd = calc::tracao(m.d, 400., Some(250.));
                         let ft = r.tracao / nc as f64;
+                        tracao_no_chumbador = ft;
                         p.contas.push(format!("chumbador {tam} (fub 400 MPa): Ft,Sd = {ft:.0} N, Ft,Rd = {rd:.0} N"));
                         usar(&mut p, ft / rd);
                     }
@@ -463,12 +467,33 @@ fn base(l: &Ligacao, c: &Campos, a: &Ponta) -> Result<Plano, String> {
             usar(&mut p, tmin / t);
         }
     }
+    if c.n < 0. || (c.n == 0. && c.m != 0.) {
+        // arranque e momento sem compressão: os chumbadores levam tudo, pela reta das posições
+        let total = p.chumbadores.len() as f64;
+        let vs: Vec<f64> = p.chumbadores.iter().map(|x| geo3d::dot(geo3d::sub(x.pos, centro), a.g.y)).collect();
+        let soma_v2: f64 = vs.iter().map(|v| v * v).sum();
+        let maior = vs.iter().fold(0f64, |x, v| x.max(v.abs()));
+        let ft = c.n.abs() * 1e3 / total + c.m.abs() * 1e6 * maior / soma_v2.max(1e-9);
+        let rd = calc::tracao(m.d, 400., Some(250.));
+        p.contas.push(format!("arranque sem compressão: chumbador {tam} (fub 400 MPa) Ft,Sd = {ft:.0} N, Ft,Rd = {rd:.0} N"));
+        p.avisos.push("a flexão da chapa de base sob arranque não foi verificada".into());
+        usar(&mut p, ft / rd);
+        tracao_no_chumbador = ft;
+    }
+    let mut cortante_no_chumbador = 0.;
     if c.v != 0. {
         let fv = c.v.abs() * 1e3 / p.chumbadores.len() as f64;
         let rd = calc::Parafuso { d: m.d, fub: 400., rosca_no_plano: true, planos: 1 }.cisalhamento();
         p.contas.push(format!("cortante por chumbador {fv:.0} N, Fv,Rd = {rd:.0} N (atrito da chapa desprezado)"));
         usar(&mut p, fv / rd);
+        cortante_no_chumbador = fv;
+        if tracao_no_chumbador > 0. {
+            let u = calc::interacao_tracao_cisalhamento(tracao_no_chumbador, calc::tracao(m.d, 400., Some(250.)), fv, rd);
+            p.contas.push(format!("chumbador a tração e corte juntos: (Ft/Ft,Rd)² + (Fv/Fv,Rd)² = {u:.3}"));
+            usar(&mut p, u.sqrt());
+        }
     }
+    p.por_chumbador = Some((tracao_no_chumbador, cortante_no_chumbador));
     Ok(p)
 }
 

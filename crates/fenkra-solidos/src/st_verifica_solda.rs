@@ -429,7 +429,7 @@ fn tensao_do_banzo(origem: &[(Id, usize)], r: &Resultado, o: &MemberSolid, banzo
 
 /// Força e momento (no ponto `c`) que o resto da estrutura faz na barra pela ponta indicada, com o
 /// corte na altura de `c`.
-fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fim: bool, c: V3) -> (V3, V3) {
+pub(crate) fn esforco_na_ponta(p: &Portico, r: &Resultado, trechos: &[usize], fim: bool, c: V3) -> (V3, V3) {
     // o trecho do pórtico que contém o corte; os que ficam entre ele e a ponta já descarregaram nele
     let pos = |k: usize| {
         let b = &p.barras[k];
@@ -468,14 +468,7 @@ pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> 
     // membros, cordões e avisos de uma vez só (nada a calcular se a memória veio semeada)
     aquecer_estrutura(doc);
     let t = marcar("calculo_da_peca", t);
-    let analise = crate::st_portico_doc::portico_do_documento(doc).and_then(|(p, o)| {
-        if p.nos.iter().all(|n| n.apoio.iter().all(|x| !x)) {
-            return Err("sem apoio: marque os apoios na janela do pórtico".into());
-        }
-        let (p, o) = so_o_apoiado(p, o);
-        let r = crate::st_portico::analisar(&p)?;
-        Ok((p, o, r))
-    });
+    let analise = analisar_caso(doc);
     marcar("portico", t);
     match analise {
         Ok((p, origem, r)) => {
@@ -487,6 +480,18 @@ pub fn verificar_documento(doc: &Document, op: &Opcoes) -> Vec<SoldaVerificada> 
         }
         Err(e) => rodar(doc, Err(e), op),
     }
+}
+
+/// O pórtico da peça analisado, com os apoios e as cargas guardados nela.
+pub(crate) fn analisar_caso(doc: &Document) -> Result<(Portico, Vec<(Id, usize)>, Resultado), String> {
+    crate::st_portico_doc::portico_do_documento(doc).and_then(|(p, o)| {
+        if p.nos.iter().all(|n| n.apoio.iter().all(|x| !x)) {
+            return Err("sem apoio: marque os apoios na janela do pórtico".into());
+        }
+        let (p, o) = so_o_apoiado(p, o);
+        let r = crate::st_portico::analisar(&p)?;
+        Ok((p, o, r))
+    })
 }
 
 /// Tira as barras que não têm caminho até um apoio: sozinhas elas seriam um mecanismo e derrubariam a

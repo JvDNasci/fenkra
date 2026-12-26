@@ -790,7 +790,8 @@ impl Sessao {
         let memoria = self.cache.semear_estrutura(&doc);
         let v = vs::verificar_documento(&doc, &op);
         drop(memoria);
-        if v.is_empty() {
+        let ligacoes = fenkra_solidos::st_verifica_ligacao::verificar_ligacoes(&doc);
+        if v.is_empty() && ligacoes.is_empty() {
             return Err(ErroApi::novo("sem_solda", "a peça não tem cordão de solda: use soldar com um ponto em cada face (selecionar alvo=faces dá os pontos)"));
         }
         let (ok, ruins, sem) = vs::contagem(&v);
@@ -826,7 +827,9 @@ impl Sessao {
             .collect();
         Ok(json!({
             "verificadas": ok, "reprovadas": ruins, "nao_verificadas": sem, "linhas": linhas,
-            "fw": op.fw, "fy": op.fy, "aviso": vs::AVISO, "memorial": vs::memorial(&v, &op),
+            "fw": op.fw, "fy": op.fy, "aviso": vs::AVISO,
+            "memorial": vs::memorial(&v, &op) + &fenkra_solidos::st_verifica_ligacao::memorial(&ligacoes),
+            "ligacoes": ligacoes.iter().map(fenkra_solidos::st_verifica_ligacao::LigacaoVerificada::json).collect::<Vec<_>>(),
             "tempos_s": vs::tempos().into_iter().map(|(e, s)| (e.to_string(), json!(r6(s)))).collect::<serde_json::Map<_, _>>(),
         }))
     }
