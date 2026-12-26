@@ -8,7 +8,8 @@ use crate::app::{App, Sel};
 use crate::i18n::tr;
 use eframe::egui::{self, RichText, Stroke};
 use fenkra_core::{expr::eval_str, Document, FeatureKind, Id};
-use fenkra_solidos::st_envoltoria::{self as env, Caso, Montagem, Saida};
+use crate::textos_envoltoria::mensagem;
+use fenkra_solidos::st_envoltoria::{self as env, Caso, Gravada, Montagem, Saida, CAMPOS_DAS_CARGAS, CAMPOS_DOS_COEFICIENTES, CAMPOS_DOS_MEMBROS};
 use fenkra_solidos::st_portico_doc::CasoPortico;
 use fenkra_solidos::st_verifica_ligacao::LigacaoVerificada;
 use fenkra_solidos::st_verifica_solda::{self as vs, SoldaVerificada};
@@ -28,6 +29,13 @@ pub(crate) const CARGAS: [(&str, &str, &str); 9] = [
     ("Horizontal na plataforma", "N", "Força horizontal total no piso, nos quatro sentidos (+X, -X, +Y, -Y), um por vez."),
 ];
 
+/// Coeficientes editáveis, na ordem de `CAMPOS_DOS_COEFICIENTES`: nome, padrão e de onde ele vem.
+const COEFICIENTES: [(&str, &str, &str); 3] = [
+    ("γg (permanente)", "1,25", "Padrão 1,25: ponderação do peso próprio de estrutura metálica na combinação normal da NBR 8800."),
+    ("γq (variável)", "1,5", "Padrão 1,5: ponderação da ação variável de uso na combinação normal da NBR 8800."),
+    ("Limite de flecha (L/)", "350", "Padrão 350: flecha de viga de piso limitada a L/350 (NBR 8800, anexo C)."),
+];
+
 /// O que o engenheiro preenche. Texto vazio = carga não considerada.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Campos {
@@ -39,6 +47,8 @@ pub(crate) struct Campos {
     pub trav: Vec<Id>,
     pub degraus: Vec<Id>,
     pub deixar_soltas: bool,
+    /// na ordem de `COEFICIENTES`; vazio = o padrão
+    pub coeficientes: [String; 3],
 }
 
 impl Campos {
@@ -46,6 +56,26 @@ impl Campos {
     pub fn sugerir(&mut self, doc: &Document) {
         let s = env::sugestao(doc);
         (self.piso, self.escada, self.guarda, self.trav, self.degraus) = (s.piso, s.escada, s.guarda, s.trav, s.degraus);
+    }
+
+    fn listas(&self) -> [&Vec<Id>; 5] {
+        [&self.piso, &self.escada, &self.guarda, &self.trav, &self.degraus]
+    }
+
+    /// Como fica na peça.
+    fn gravada(&self) -> Gravada {
+        let digitados = CAMPOS_DAS_CARGAS.into_iter().zip(&self.cargas).chain(CAMPOS_DOS_COEFICIENTES.into_iter().zip(&self.coeficientes));
+        Gravada {
+            valores: digitados.filter(|x| !x.1.trim().is_empty()).map(|(k, t)| (k.to_string(), t.trim().to_string())).collect(),
+            membros: CAMPOS_DOS_MEMBROS.into_iter().zip(self.listas()).filter(|x| !x.1.is_empty()).map(|(k, ids)| (k.to_string(), ids.iter().map(|i| i.0).collect())).collect(),
+            deixar_soltas: self.deixar_soltas,
+        }
+    }
+
+    fn da_gravada(g: &Gravada) -> Campos {
+        let texto = |k: &str| g.valores.get(k).cloned().unwrap_or_default();
+        let ids = |i: usize| -> Vec<Id> { g.membros.get(CAMPOS_DOS_MEMBROS[i]).map(|v| v.iter().map(|x| Id(*x)).collect()).unwrap_or_default() };
+        Campos { cargas: CAMPOS_DAS_CARGAS.map(texto), coeficientes: CAMPOS_DOS_COEFICIENTES.map(texto), piso: ids(0), escada: ids(1), guarda: ids(2), trav: ids(3), degraus: ids(4), deixar_soltas: g.deixar_soltas }
     }
 }
 
@@ -76,6 +106,16 @@ pub(crate) fn caso_da_tela(doc: &Document, c: &Campos, fy: f64, k: f64) -> (Caso
         }
     }
     let [carga, permanente, gh, gv, gph, gpv, dq, dp, plataforma] = v;
+    let padrao = Caso::default();
+    let mut coef = [padrao.gg, padrao.gq, padrao.limite];
+    for (i, t) in c.coeficientes.iter().enumerate() {
+        match valor(doc, t) {
+            Ok(None) => {}
+            Ok(Some(x)) if x > 0. => coef[i] = x,
+            Ok(Some(_)) => faltas.push(format!("{}: {}", tr(COEFICIENTES[i].0), tr("o coeficiente precisa ser maior que zero"))),
+            Err(e) => faltas.push(format!("{}: {e}", tr(COEFICIENTES[i].0))),
+        }
+    }
     if (carga > 0. || permanente > 0. || plataforma > 0.) && c.piso.is_empty() {
         faltas.push(tr("Há carga de piso preenchida: escolha os membros de piso.").to_string());
     }
@@ -104,7 +144,10 @@ pub(crate) fn caso_da_tela(doc: &Document, c: &Campos, fy: f64, k: f64) -> (Caso
         degraus: c.degraus.clone(),
         apoios: CasoPortico::ler(doc).apoios,
         deixar_soltas: c.deixar_soltas,
-        ..Caso::default()
+        gg: coef[0],
+        gq: coef[1],
+        limite: coef[2],
+        ..padrao
     };
     (caso, faltas)
 }
@@ -119,6 +162,8 @@ pub(crate) struct Pronto {
     pub ligacoes: Vec<LigacaoVerificada>,
     pub avisos: Vec<String>,
     pub soltas: Vec<(String, usize)>,
+    /// γg, γq e limite de flecha usados
+    pub coeficientes: [f64; 3],
 }
 
 /// Envoltória das barras, das soldas e das ligações. `parar` é consultado entre uma combinação e outra.
@@ -131,7 +176,7 @@ pub(crate) fn calcular(doc: &Document, caso: &Caso, fw: f64, parar: &dyn Fn() ->
     let avisos = env::carregados(doc, caso).1;
     let pedidos = caso.pedidos();
     let soltas = if pedidos.is_empty() { vec![] } else { mont.pontas_soltas(doc, &pedidos) };
-    Ok(Pronto { mont, saida, soldas, combs, ligacoes, avisos, soltas })
+    Ok(Pronto { mont, saida, soldas, combs, ligacoes, avisos, soltas, coeficientes: [caso.gg, caso.gq, caso.limite] })
 }
 
 type Resposta = Arc<OnceLock<Result<Arc<Pronto>, String>>>;
@@ -158,6 +203,11 @@ pub(crate) struct Estado {
     pub campos: Campos,
     /// documento (nome e arquivo) a que os campos pertencem
     dono: Option<String>,
+    /// o que estava gravado na peça na última leitura, e os campos que vieram disso
+    lida: Option<Gravada>,
+    base: Campos,
+    /// um campo de texto está sendo digitado: grava quando sair dele
+    editando: bool,
     conta: Option<Conta>,
     /// o resultado é do que está na tela agora
     atual: bool,
@@ -175,9 +225,38 @@ pub(crate) struct Estado {
 impl Estado {
     pub fn demonstrar(&mut self, doc: &Document, dono: String) {
         self.campos = campos_da_demo(doc);
+        self.base = self.campos.clone();
         self.dono = Some(dono);
         self.demo = true;
         self.calcular_logo = true;
+    }
+
+    /// Traz para a tela o que a peça guarda, ao abrir outra peça ou quando o gravado muda (desfazer,
+    /// refazer). Sem nada gravado, os membros são os sugeridos e nada é escrito até a pessoa mexer.
+    pub(crate) fn sincronizar(&mut self, app: &App) {
+        let doc = app.doc();
+        let gravada = Gravada::ler(doc);
+        let dono = dono_de(app);
+        if self.dono.as_ref() != Some(&dono) {
+            self.cancelar();
+            *self = Estado { dono: Some(dono), ..Estado::default() };
+        } else if self.lida == gravada {
+            return;
+        }
+        self.campos = match &gravada {
+            Some(g) => Campos::da_gravada(g),
+            None => {
+                let mut c = Campos::default();
+                c.sugerir(doc);
+                // o mesmo parâmetro que a linha de comando usa quando o piso não é informado
+                if doc.eval_params().is_ok_and(|v| v.contains_key("carga_piso")) {
+                    c.cargas[0] = "carga_piso".into();
+                }
+                c
+            }
+        };
+        self.base = self.campos.clone();
+        self.lida = gravada;
     }
 
     /// Desiste da conta em andamento.
@@ -268,10 +347,11 @@ fn membros_ui(app: &App, ui: &mut egui::Ui, st: &mut Estado) {
 }
 
 fn cargas_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado) {
+    let mut editando = false;
     egui::Grid::new("env_cargas").num_columns(3).show(ui, |ui| {
         for (i, (nome, unidade, dica)) in CARGAS.iter().enumerate() {
             ui.label(tr(nome)).on_hover_text(tr(dica));
-            ui.add(egui::TextEdit::singleline(&mut st.campos.cargas[i]).desired_width(64.).hint_text(tr("vazio"))).on_hover_text(tr(dica));
+            editando |= ui.add(egui::TextEdit::singleline(&mut st.campos.cargas[i]).desired_width(64.).hint_text(tr("vazio"))).on_hover_text(tr(dica)).has_focus();
             match valor(doc, &st.campos.cargas[i]) {
                 Ok(None) => ui.label(RichText::new(tr("não considerada")).color(crate::theme::st_warn()).small()),
                 Ok(Some(v)) if v == 0. => ui.label(RichText::new(tr("zero: não aplicada")).color(crate::theme::st_warn()).small()),
@@ -281,6 +361,16 @@ fn cargas_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado) {
             ui.end_row();
         }
     });
+    egui::CollapsingHeader::new(tr("Coeficientes")).id_salt("env_coeficientes").default_open(false).show(ui, |ui| {
+        egui::Grid::new("env_coef").num_columns(2).show(ui, |ui| {
+            for (i, (nome, padrao, dica)) in COEFICIENTES.iter().enumerate() {
+                ui.label(tr(nome)).on_hover_text(tr(dica));
+                editando |= ui.add(egui::TextEdit::singleline(&mut st.campos.coeficientes[i]).desired_width(64.).hint_text(*padrao)).on_hover_text(tr(dica)).has_focus();
+                ui.end_row();
+            }
+        });
+    });
+    st.editando = editando;
     ui.label(RichText::new(tr("Referência de obra (NR-18, 18.9.4.2 a): 90 kgf/m, ou 0,88 kN/m, na horizontal. É só informação: o valor é do engenheiro responsável.")).weak().small());
 }
 
@@ -320,7 +410,7 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
             for l in ordem {
                 let esta = Linha::Barra(l.comando, l.linha);
                 let mut dica = format!("{} · {}: {:.0} % · {}: {:.2} mm", l.perfil, tr("resistência"), 100. * l.util, tr("flecha"), l.flecha);
-                l.avisos.iter().for_each(|a| dica += &format!("\n⚠ {a}"));
+                l.avisos.iter().for_each(|a| dica += &format!("\n⚠ {}", mensagem(a)));
                 if ui.selectable_label(st.escolhida == Some(esta), format!("{} · {}", doc.name_of(l.comando), l.linha + 1)).on_hover_text(dica.as_str()).clicked() {
                     st.escolhida = (st.escolhida != Some(esta)).then_some(esta);
                 }
@@ -332,7 +422,7 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
                     None => t.weak(),
                 })
                 .on_hover_text(dica.as_str());
-                ui.label(RichText::new(&l.combinacao).small());
+                ui.label(RichText::new(mensagem(&l.combinacao)).small());
                 ui.end_row();
             }
         });
@@ -340,7 +430,7 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
     if let Some(Linha::Barra(id, linha)) = st.escolhida {
         if let Some(l) = p.saida.linhas.iter().find(|l| l.comando == id && l.linha == linha) {
             for a in &l.avisos {
-                ui.label(RichText::new(format!("⚠ {a}")).color(crate::theme::st_warn()).small());
+                ui.label(RichText::new(format!("⚠ {}", mensagem(a))).color(crate::theme::st_warn()).small());
             }
         }
     }
@@ -348,7 +438,7 @@ fn barras_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
 
 fn texto_da_junta(estado: &vs::Estado, uso: Option<f64>) -> (String, egui::Color32) {
     match (estado, uso) {
-        (vs::Estado::NaoVerificada(m), _) => (format!("{} - {m}", tr("NÃO VERIFICADA")), crate::theme::st_warn()),
+        (vs::Estado::NaoVerificada(m), _) => (format!("{} - {}", tr("NÃO VERIFICADA"), mensagem(m)), crate::theme::st_warn()),
         (e, u) => (
             format!("{:.0} % · {}", (100. * u.unwrap_or(0.)).ceil(), tr(if *e == vs::Estado::Reprovada { "reprovada" } else { "verificada" })),
             if *e == vs::Estado::Reprovada { crate::theme::st_err() } else { crate::theme::st_ok() },
@@ -376,7 +466,8 @@ fn juntas_ui(ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
         for (i, s) in p.soldas.iter().enumerate() {
             let (t, cor) = texto_da_junta(&s.estado, s.aproveitamento);
             let esta = Linha::Solda(i);
-            let dica = format!("{} × {}\n{}\n{}", s.pecas[0], s.pecas[1], p.combs.get(i).cloned().unwrap_or_default(), s.conta);
+            let mut dica = format!("{} × {}\n{}\n{}", s.pecas[0], s.pecas[1], p.combs.get(i).map(|c| mensagem(c)).unwrap_or_default(), mensagem(&s.conta));
+            s.avisos.iter().for_each(|a| dica += &format!("\n⚠ {}", mensagem(a)));
             if ui.selectable_label(st.escolhida == Some(esta), RichText::new(format!("{}: {t}", s.nome)).color(cor).small()).on_hover_text(dica).clicked() {
                 st.escolhida = (st.escolhida != Some(esta)).then_some(esta);
             }
@@ -384,7 +475,7 @@ fn juntas_ui(ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
         for l in &p.ligacoes {
             let (t, cor) = texto_da_junta(&l.estado, l.aproveitamento);
             let esta = Linha::Ligacao(l.feature);
-            if ui.selectable_label(st.escolhida == Some(esta), RichText::new(format!("{}: {t}", l.nome)).color(cor).small()).on_hover_text(l.contas.join("\n")).clicked() {
+            if ui.selectable_label(st.escolhida == Some(esta), RichText::new(format!("{}: {t}", l.nome)).color(cor).small()).on_hover_text(l.contas.iter().chain(&l.avisos).map(|t| mensagem(t)).collect::<Vec<_>>().join("\n")).clicked() {
                 st.escolhida = (st.escolhida != Some(esta)).then_some(esta);
                 st.acender = st.escolhida.map(|_| l.feature);
             }
@@ -399,10 +490,16 @@ fn resultado_ui(app: &App, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
     ui.label(format!("{} {} · {ruins} {} · {sem} {}", p.saida.combinacoes.len(), tr("combinações"), tr("não atendem"), tr("sem verificação")));
     ui.label(RichText::new(format!("{}: {}", tr("Apoios"), tr(p.mont.como_apoiou))).small());
     for a in &p.avisos {
-        ui.label(RichText::new(format!("⚠ {a}")).color(crate::theme::st_warn()).small());
+        ui.label(RichText::new(format!("⚠ {}", mensagem(a))).color(crate::theme::st_warn()).small());
+    }
+    let padrao = Caso::default();
+    for (i, (usado, normal)) in p.coeficientes.iter().zip([padrao.gg, padrao.gq, padrao.limite]).enumerate() {
+        if *usado != normal {
+            ui.label(RichText::new(format!("⚠ {}: {} = {usado} ({} {})", tr("Fora do padrão"), tr(COEFICIENTES[i].0), tr("padrão"), COEFICIENTES[i].1)).color(crate::theme::st_warn()));
+        }
     }
     if !p.mont.deixadas.is_empty() {
-        ui.label(RichText::new(format!("⚠ {}: {}", tr("Fora da conta, inclusive o peso"), p.mont.deixadas.join(", "))).color(crate::theme::st_warn()).small());
+        ui.label(RichText::new(format!("⚠ {}: {}", tr("Fora da conta, inclusive o peso"), mensagem(&p.mont.deixadas.join(", ")))).color(crate::theme::st_warn()).small());
     }
     if !p.soltas.is_empty() {
         let t: Vec<String> = p.soltas.iter().map(|(m, n)| format!("{m} ({n})")).collect();
@@ -419,15 +516,7 @@ fn resultado_ui(app: &App, ui: &mut egui::Ui, st: &mut Estado, p: &Pronto) {
 /// A seção da envoltória dentro da janela do pórtico.
 pub(crate) fn painel(app: &App, ui: &mut egui::Ui, st: &mut Estado, fy: f64, k: f64, fw: f64) {
     let doc = app.doc();
-    if st.dono.as_deref() != Some(dono_de(app).as_str()) {
-        st.cancelar();
-        *st = Estado { dono: Some(dono_de(app)), ..Estado::default() };
-        st.campos.sugerir(doc);
-        // o mesmo parâmetro que a linha de comando usa quando o piso não é informado
-        if doc.eval_params().is_ok_and(|v| v.contains_key("carga_piso")) {
-            st.campos.cargas[0] = "carga_piso".into();
-        }
-    }
+    st.sincronizar(app);
     ui.label(RichText::new(tr("Pré-dimensionamento: quem aprova é o engenheiro.")).color(crate::theme::st_warn()));
     cargas_ui(doc, ui, st);
     ui.horizontal(|ui| {
@@ -480,13 +569,36 @@ pub(crate) fn painel(app: &App, ui: &mut egui::Ui, st: &mut Estado, fy: f64, k: 
     match resposta {
         Ok(p) => resultado_ui(app, ui, st, &p),
         Err(m) => {
-            ui.label(RichText::new(m).color(crate::theme::st_err()));
+            ui.label(RichText::new(mensagem(&m)).color(crate::theme::st_err()));
         }
     }
 }
 
-/// O que a janela faz com o `App` depois de desenhar: limpa o clique usado e acende a ligação.
+/// Grava na peça o que mudou na tela, num passo do histórico.
+fn guardar(app: &mut App, st: &mut Estado) {
+    if st.editando || st.campos == st.base || st.dono.as_ref() != Some(&dono_de(app)) {
+        return;
+    }
+    let nova = st.campos.gravada();
+    st.base = st.campos.clone();
+    let mut doc = app.open.doc.clone();
+    nova.gravar(&mut doc);
+    if doc == app.open.doc {
+        return;
+    }
+    let antes = std::mem::replace(&mut app.open.doc, doc);
+    // o que foi gravado não muda a conta: o resultado em dia continua em dia
+    if let Some(c) = st.conta.as_mut().filter(|c| *c.doc == antes) {
+        c.doc = Arc::new(app.open.doc.clone());
+    }
+    app.push_undo_pub(antes);
+    st.lida = Gravada::ler(app.doc());
+}
+
+/// O que a janela faz com o `App` depois de desenhar: grava os campos, limpa o clique usado e acende a
+/// ligação.
 pub(crate) fn aplicar(app: &mut App, st: &mut Estado) {
+    guardar(app, st);
     if std::mem::take(&mut st.consumiu) {
         app.picks.clear();
         app.sel = Sel::None;

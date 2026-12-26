@@ -298,6 +298,7 @@ mod textos_desenho_esboco;
 mod textos_desenho_inspecao;
 mod textos_pmi_esquema;
 mod textos_estrutural;
+mod textos_envoltoria;
 mod textos_solda;
 mod textos_dobra_tubo;
 mod textos_tubo_dobrado;
