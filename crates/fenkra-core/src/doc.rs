@@ -4852,6 +4852,9 @@ pub struct Document {
     /// B546: camadas do modelo (esconder, travar e colorir vários objetos); fora do arquivo quando não há
     #[serde(default, skip_serializing_if = "crate::camadas3d::Camadas3d::vazia")]
     pub camadas3d: crate::camadas3d::Camadas3d,
+    /// B147: fatores de carbono por material, digitados pela pessoa
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub carbono: Vec<crate::carbono::FatorCarbono>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -4925,6 +4928,7 @@ impl Document {
             cam: None,
             laminado: None,
             camadas3d: Default::default(),
+            carbono: vec![],
         };
         let n = crate::nomes::base("Corpo principal");
         let c = d.add_collector(&n);
