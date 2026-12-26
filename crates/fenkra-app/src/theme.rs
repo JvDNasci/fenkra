@@ -429,6 +429,8 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     v.faint_bg_color = mix(def.panel, def.text, 0.05);
     v.code_bg_color = mix(def.panel, def.text, 0.08);
     v.override_text_color = Some(c(def.text));
+    // texto de ajuda dos painéis (`.weak()`): o padrão do egui (60% do texto) sumia no tema claro
+    v.weak_text_color = Some(c(texto_fraco(def)));
     v.hyperlink_color = c(def.texto_destaque.unwrap_or(def.accent));
     v.selection.bg_fill = mix(def.panel, def.accent, if def.dark { 0.55 } else { 0.35 });
     // foco do teclado: o egui o desenha com este traço; 2 px cumprem os 3:1 de componente (B321)
@@ -477,7 +479,7 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
         s.spacing.button_padding = (base.spacing.button_padding * k).round_ui();
         s.spacing.window_margin = egui::Margin::same((base.spacing.window_margin.left as f32 * k).round() as i8);
         s.spacing.menu_margin = egui::Margin::same((base.spacing.menu_margin.left as f32 * k).round() as i8);
-        // B601: escala única de letra (título, controle, auxiliar); nada abaixo de 11 px a 100%
+        // B601: escala única de letra (título, controle, auxiliar); nada abaixo de 12 px a 100%
         for (ts, f) in s.text_styles.iter_mut() {
             if let Some(t) = tamanho_de_letra(ts) {
                 f.size = t * escala;
@@ -497,11 +499,18 @@ pub fn apply(ctx: &egui::Context, def: &ThemeDef) {
     }
 }
 
+/// Cor do texto auxiliar: o texto puxado para o fundo do painel até onde ainda lê com 4,5:1 sobre
+/// painel, janela e campo.
+pub fn texto_fraco(d: &ThemeDef) -> [u8; 3] {
+    let le = |c: [u8; 3]| [d.panel, d.window, d.field].iter().all(|&f| crate::acessibilidade::contraste(c, f) >= 4.5);
+    (0..=6).rev().map(|i| mixa(d.text, d.panel, i as f32 / 20.0)).find(|&c| le(c)).unwrap_or(d.text)
+}
+
 /// Tamanho de cada papel de letra a 100%; o que não está aqui segue o padrão da biblioteca.
 pub fn tamanho_de_letra(t: &egui::TextStyle) -> Option<f32> {
     match t {
         egui::TextStyle::Heading => Some(16.),
-        egui::TextStyle::Small => Some(11.),
+        egui::TextStyle::Small => Some(12.),
         _ => None,
     }
 }
@@ -750,6 +759,16 @@ mod tests {
             for (nome, fundo) in [("topo", t.bg_top), ("base", t.bg_bottom)] {
                 let r = contraste(peca, fundo);
                 assert!(peca != fundo && r >= 1.25, "{}: peça confunde com o fundo ({nome}) {r:.2}", t.name);
+            }
+        }
+    }
+
+    #[test]
+    fn texto_auxiliar_le_em_todos_os_temas() {
+        for t in builtin() {
+            for (nome, fundo) in [("painel", t.panel), ("janela", t.window), ("campo", t.field)] {
+                let r = contraste(texto_fraco(&t), fundo);
+                assert!(r >= 4.5, "{}: texto auxiliar sobre {nome} tem contraste {r:.2}", t.name);
             }
         }
     }
