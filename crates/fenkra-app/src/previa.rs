@@ -731,9 +731,12 @@ mod tests {
         c.ghost.iter().any(|v| (0..3).all(|i| (v.col[i] - cor[i] as f32 / 255.).abs() < 1e-6))
     }
 
-    /// B608: a face escolhida é um contorno (véu leve por dentro): há traço opaco onde ela termina.
+    /// B608: a face escolhida é um contorno (véu leve por dentro). O traço cheio é a linha grossa, com
+    /// profundidade; o que aparece através do sólido é o mesmo contorno, fraco.
     fn contorno_em(c: &Scene, onde: impl Fn(&[f32; 3]) -> bool) -> bool {
-        !c.wide.is_empty() && c.overlay.iter().filter(|v| v.col[3] == 1. && onde(&v.pos)).count() >= 8
+        let cheio = c.wide.iter().filter(|v| v.col[3] == 1. && onde(&v.a) && onde(&v.b)).count();
+        let no_contorno: Vec<_> = c.overlay.iter().filter(|v| onde(&v.pos)).collect();
+        cheio >= 12 && no_contorno.iter().filter(|v| v.col[3] > 0. && v.col[3] < 0.5).count() >= 4
     }
 
     /// B06: a face aberta da casca sai na cor própria; se a casca falha, a mesma face sai na cor de erro.

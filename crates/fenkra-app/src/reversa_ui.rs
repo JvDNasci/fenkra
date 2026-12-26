@@ -126,12 +126,12 @@ thread_local! {
     static ST: RefCell<Estado> = RefCell::new(Estado::default());
 }
 
-/// Abre o painel.
 /// O painel de reconstrução está aberto?
 pub fn aberto() -> bool {
     ST.with(|s| s.borrow().aberto)
 }
 
+/// Abre o painel.
 pub fn abrir() {
     ST.with(|s| s.borrow_mut().aberto = true);
 }
