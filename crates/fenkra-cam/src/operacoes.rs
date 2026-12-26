@@ -498,34 +498,6 @@ fn trechos_com_pontes(l: &[P2], centros: &[P2], meio_vao: f64) -> Vec<(P2, bool)
     out
 }
 
-#[cfg(test)]
-mod testes_das_pontes {
-    use super::*;
-
-    /// Quadrado de 100, quatro pontes e vão de 10: 40 mm dos 400 mm ficam em ponte, e o caminho
-    /// fecha no ponto de partida mesmo quando o laço começa em outro canto.
-    #[test]
-    fn soma_dos_trechos_de_ponte() {
-        let l = [[0., 0.], [100., 0.], [100., 100.], [0., 100.]];
-        let centros = centros_das_pontes(&l, 4);
-        for giro in 0..4 {
-            let mut g = l.to_vec();
-            g.rotate_left(giro);
-            let (mut p, mut ponte, mut total) = (g[0], 0., 0.);
-            for (q, na_ponte) in trechos_com_pontes(&g, &centros, 5.) {
-                let d = geo::dist(p, q);
-                total += d;
-                if na_ponte {
-                    ponte += d;
-                }
-                p = q;
-            }
-            assert!((total - 400.).abs() < 1e-6 && (ponte - 40.).abs() < 1e-6, "{total} {ponte}");
-            assert_eq!(p, g[0]);
-        }
-    }
-}
-
 fn mergulha(op: &Operacao) -> bool {
     op.entrada == Entrada::Mergulho && op.ferramenta.corta_centro
 }
@@ -793,4 +765,32 @@ fn furar(c: &mut Caneta, furos: &[Furo], topo: f64, bicada: Option<f64>, ponta_a
         c.subir();
     }
     fundo
+}
+
+#[cfg(test)]
+mod testes_das_pontes {
+    use super::*;
+
+    /// Quadrado de 100, quatro pontes e vão de 10: 40 mm dos 400 mm ficam em ponte, e o caminho
+    /// fecha no ponto de partida mesmo quando o laço começa em outro canto.
+    #[test]
+    fn soma_dos_trechos_de_ponte() {
+        let l = [[0., 0.], [100., 0.], [100., 100.], [0., 100.]];
+        let centros = centros_das_pontes(&l, 4);
+        for giro in 0..4 {
+            let mut g = l.to_vec();
+            g.rotate_left(giro);
+            let (mut p, mut ponte, mut total) = (g[0], 0., 0.);
+            for (q, na_ponte) in trechos_com_pontes(&g, &centros, 5.) {
+                let d = geo::dist(p, q);
+                total += d;
+                if na_ponte {
+                    ponte += d;
+                }
+                p = q;
+            }
+            assert!((total - 400.).abs() < 1e-6 && (ponte - 40.).abs() < 1e-6, "{total} {ponte}");
+            assert_eq!(p, g[0]);
+        }
+    }
 }
