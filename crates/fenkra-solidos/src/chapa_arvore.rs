@@ -20,7 +20,7 @@ fn na_perna(m: &SheetMap, p: V3) -> bool {
 }
 
 /// Dobra em cuja perna a dobra `i` nasceu (a mais recente, se houver mais de uma).
-fn pai(maps: &[SheetMap], i: usize) -> Option<usize> {
+pub(super) fn pai(maps: &[SheetMap], i: usize) -> Option<usize> {
     let m = &maps[i];
     let meio = geo3d::add(m.c0, geo3d::mul(m.ev, m.l / 2.));
     (0..i).rev().find(|j| na_perna(&maps[*j], meio))

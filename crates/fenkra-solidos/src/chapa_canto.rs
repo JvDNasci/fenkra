@@ -317,7 +317,7 @@ impl Ctx<'_> {
             let v = geo3d::sub(centro, at);
             geo3d::unit(geo3d::sub(v, geo3d::mul(n, geo3d::dot(v, n)))).unwrap_or(geo3d::any_perp(z))
         };
-        Ok(match kind {
+        let ferramenta = match kind {
             1 => {
                 let x = geo3d::any_perp(z);
                 let y = fenkra_kernel::cross(z, x);
@@ -342,6 +342,23 @@ impl Ctx<'_> {
                 Shape::box_tool(o, x, z, [size, 1. + 2.5 * size, fundo]).map_err(k)?
             }
             _ => Shape::hole_tool(top, z, size, fundo, HoleShape::Simple).map_err(k)?,
+        };
+        // B488: no canto com abas o alívio também entra na zona das dobras. A ferramenta reta cortaria a
+        // dobrada de um jeito e a planificada de outro; feita no plano e levada pelo arco, é o mesmo
+        // recorte nos dois estados
+        if !sp.flat && self.no_pe_de_aba(at) {
+            return self.map_tool(ferramenta, true, false);
+        }
+        Ok(ferramenta)
+    }
+
+    /// O ponto fica na linha de começo de uma dobra que sai da parede de base? A base não anda entre os
+    /// dois estados, então o ponto vale no planificado também.
+    fn no_pe_de_aba(&self, at: V3) -> bool {
+        const PERTO: f64 = 0.05;
+        self.sheet_maps.iter().enumerate().any(|(i, m)| {
+            let (u, e, z) = m.local(at);
+            chapa_arvore::pai(&self.sheet_maps, i).is_none() && u.abs() < PERTO && e > -PERTO && e < m.l + PERTO && z < PERTO && z > -m.t - PERTO
         })
     }
 
