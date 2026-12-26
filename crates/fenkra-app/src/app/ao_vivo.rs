@@ -2,6 +2,9 @@
 //! Sessão ao vivo só para assistir (B217): o dono transmite a câmera e as versões da peça (não a
 //! tela); o convidado vê no próprio 3D, só para leitura, e a cópia some ao sair. Há sempre um aviso
 //! na tela enquanto a sessão está aberta, com o botão de parar.
+//!
+//! B218: o convidado pode pedir o controle da **câmera** (o dono concede e retoma) e todos podem
+//! conversar por texto. Ninguém além do dono edita a peça.
 
 use super::equipe::Acao;
 use super::*;
@@ -48,6 +51,11 @@ pub(super) struct Vivo {
     voando: bool,
     /// a peça recebida precisa sair da tela
     apagar: bool,
+    /// quem está com o controle e quem pediu
+    controle: Option<String>,
+    pede: Option<String>,
+    conversa: Vec<(String, String)>,
+    fala: String,
 }
 
 impl Vivo {
@@ -63,6 +71,10 @@ impl Vivo {
         self.dentro.clear();
         self.esperando.clear();
         self.voando = false;
+        self.controle = None;
+        self.pede = None;
+        self.conversa.clear();
+        self.fala.clear();
     }
 }
 
@@ -70,6 +82,9 @@ enum Clique {
     Parar,
     Convite,
     Responder(String, bool),
+    Falar(String),
+    PedirControle,
+    Controle(Option<String>),
 }
 
 fn nomes(v: &Value) -> Vec<String> {
@@ -153,7 +168,16 @@ impl App {
         self.equipe.vivo.voando = false;
         self.equipe.vivo.dentro = nomes(&v["dentro"]);
         self.equipe.vivo.esperando = nomes(&v["esperando"]);
-        let seguir = self.equipe.vivo.seguir;
+        self.equipe.vivo.controle = v["controle"].as_str().map(str::to_string);
+        self.equipe.vivo.pede = v["pede_controle"].as_str().map(str::to_string);
+        self.equipe.vivo.conversa = serde_json::from_value(v["conversa"].clone()).unwrap_or_default();
+        let com_controle = self.equipe.vivo.controle.as_deref().is_some_and(|c| c.to_lowercase() == self.equipe.usuario().to_lowercase());
+        // quem está com o controle move a própria câmera; os demais seguem
+        let seguir = self.equipe.vivo.seguir && !com_controle;
+        // o dono acompanha a câmera de quem recebeu o controle
+        if matches!(self.equipe.vivo.sessao.as_ref().map(|s| &s.papel), Some(Papel::Dono { pausado: false, .. })) && self.equipe.vivo.controle.is_some() {
+            self.aplicar_camera(&v["camera_controle"]);
+        }
         let Some(Sessao { papel: Papel::Convidado { tenho, esperando, .. }, .. }) = self.equipe.vivo.sessao.as_mut() else { return };
         *esperando = v["estado"] == "aguardando";
         if *esperando {
@@ -184,17 +208,14 @@ impl App {
             }
         }
         if seguir && self.open.frozen.as_deref() == Some(MARCA) {
-            if let Ok(c) = serde_json::from_value::<Camera>(v["camera"].clone()) {
-                self.camera_set(fenkra_montagem::display::Cam {
-                    target: c.alvo.map(f64::from),
-                    yaw: c.yaw.into(),
-                    pitch: c.pitch.into(),
-                    dist: c.dist.into(),
-                    ortho: c.ortho,
-                });
-                self.fit_pending = false;
-            }
+            self.aplicar_camera(&v["camera"]);
         }
+    }
+
+    fn aplicar_camera(&mut self, v: &Value) {
+        let Ok(c) = serde_json::from_value::<Camera>(v.clone()) else { return };
+        self.camera_set(fenkra_montagem::display::Cam { target: c.alvo.map(f64::from), yaw: c.yaw.into(), pitch: c.pitch.into(), dist: c.dist.into(), ortho: c.ortho });
+        self.fit_pending = false;
     }
 
     /// A cada quadro: envia ou acompanha, tira a peça de quem saiu e mostra o aviso.
@@ -217,11 +238,19 @@ impl App {
     fn acompanhar(&mut self, agora: f64) {
         let camera = self.camera_get();
         let pausa = self.sem_peca_em_edicao() || self.open.frozen.is_some();
+        let eu = self.equipe.usuario().to_lowercase();
+        let com_controle = self.equipe.vivo.controle.as_deref().is_some_and(|c| c.to_lowercase() == eu);
         let Some(sessao) = self.equipe.vivo.sessao.as_mut() else { return };
         let id = sessao.id.clone();
         let mut publicar = None;
         let tenho = match &mut sessao.papel {
-            Papel::Convidado { tenho, .. } => *tenho,
+            Papel::Convidado { tenho, .. } => {
+                if let Some(c) = camera.filter(|_| com_controle) {
+                    let camera = Camera { alvo: c.target.map(|x| x as f32), yaw: c.yaw as f32, pitch: c.pitch as f32, dist: c.dist as f32, ortho: c.ortho };
+                    publicar = Some(Pedido::AoVivoMover { sessao: id.clone(), camera });
+                }
+                *tenho
+            }
             Papel::Dono { uid, nome, versao, enviado, proxima_peca, pausado, .. } => {
                 let doc = &self.open.doc;
                 // só a peça com que a sessão começou: trocar de aba não transmite outra
@@ -261,6 +290,7 @@ impl App {
         let mut clique = None;
         let vivo = &mut self.equipe.vivo;
         let Some(sessao) = &vivo.sessao else { return };
+        let dentro_da_sessao = !matches!(sessao.papel, Papel::Convidado { esperando: true, .. });
         egui::Area::new(egui::Id::new("fenkra_ao_vivo")).anchor(egui::Align2::CENTER_TOP, [0., 96.]).show(ctx, |ui| {
             egui::Frame::popup(ui.style()).show(ui, |ui| {
                 let aviso = ui.visuals().warn_fg_color;
@@ -301,6 +331,16 @@ impl App {
                                 if ui.button(tr("Tirar")).clicked() {
                                     clique = Some(Clique::Responder(q.clone(), false));
                                 }
+                                if vivo.controle.as_ref() == Some(q) {
+                                    if ui.button(tr("Retomar o controle")).clicked() {
+                                        clique = Some(Clique::Controle(None));
+                                    }
+                                } else {
+                                    let rotulo = if vivo.pede.as_ref() == Some(q) { tr("Conceder o controle pedido") } else { tr("Passar o controle da câmera") };
+                                    if ui.button(rotulo).clicked() {
+                                        clique = Some(Clique::Controle(Some(q.clone())));
+                                    }
+                                }
                             });
                         }
                     }
@@ -313,7 +353,29 @@ impl App {
                             }
                         });
                         ui.checkbox(&mut vivo.seguir, tr("Seguir a câmera"));
+                        if !*esperando && ui.button(tr("Pedir o controle da câmera")).clicked() {
+                            clique = Some(Clique::PedirControle);
+                        }
                     }
+                }
+                if let Some(c) = &vivo.controle {
+                    ui.label(format!("{} {c}", tr("Controle da câmera com")));
+                }
+                if dentro_da_sessao {
+                    ui.collapsing(tr("Conversa"), |ui| {
+                        egui::ScrollArea::vertical().max_height(160.).stick_to_bottom(true).show(ui, |ui| {
+                            for (quem, texto) in &vivo.conversa {
+                                ui.label(format!("{quem}: {texto}"));
+                            }
+                        });
+                        ui.horizontal(|ui| {
+                            let campo = ui.add(egui::TextEdit::singleline(&mut vivo.fala).desired_width(220.).char_limit(500));
+                            let enter = campo.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            if (ui.button(tr("Enviar")).clicked() || enter) && !vivo.fala.trim().is_empty() {
+                                clique = Some(Clique::Falar(std::mem::take(&mut vivo.fala)));
+                            }
+                        });
+                    });
                 }
             });
         });
@@ -331,6 +393,9 @@ impl App {
                 }
                 self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoResponder { sessao: id, usuario, aceitar });
             }
+            Some(Clique::Falar(texto)) => self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoFalar { sessao: id, texto }),
+            Some(Clique::PedirControle) => self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoPedirControle { sessao: id }),
+            Some(Clique::Controle(usuario)) => self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoControle { sessao: id, usuario }),
             None => {}
         }
     }

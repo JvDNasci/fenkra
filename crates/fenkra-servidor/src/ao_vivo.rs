@@ -16,6 +16,8 @@ pub const VALIDADE_CODIGO: Duration = Duration::from_secs(600);
 const SILENCIO: Duration = Duration::from_secs(60);
 const SESSOES_MAXIMAS: usize = 32;
 const CONVIDADOS_MAXIMOS: usize = 16;
+const CONVERSA_MAXIMA: usize = 100;
+const FALA_MAXIMA: usize = 500;
 /// sem 0, O, 1 e I, que se confundem ao ditar
 const LETRAS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const ENCERRADA: &str = "a sessão foi encerrada ou você não faz parte dela";
@@ -36,6 +38,11 @@ struct Sessao {
     camera: Option<Camera>,
     versao: u64,
     documento: Option<String>,
+    /// B218: convidado que está com o controle da câmera, e a câmera dele
+    controle: Option<String>,
+    camera_controle: Option<Camera>,
+    pede_controle: Option<String>,
+    conversa: Vec<(String, String)>,
 }
 
 #[derive(Default)]
@@ -63,6 +70,7 @@ impl AoVivo {
         self.sessoes.retain(|_, s| agora.duration_since(s.visto) < SILENCIO);
         for s in self.sessoes.values_mut() {
             s.membros.retain(|m| agora.duration_since(m.visto) < SILENCIO);
+            s.soltar_de_quem_saiu();
         }
     }
 
@@ -86,6 +94,10 @@ impl AoVivo {
                 camera: None,
                 versao: 0,
                 documento: None,
+                controle: None,
+                camera_controle: None,
+                pede_controle: None,
+                conversa: Vec::new(),
             },
         );
         Ok((id, codigo))
@@ -138,6 +150,7 @@ impl AoVivo {
             m.aceito = true;
         } else {
             s.membros.retain(|m| m.nome != usuario);
+            s.soltar_de_quem_saiu();
         }
         Ok(())
     }
@@ -172,7 +185,8 @@ impl AoVivo {
         let documento = if !dono && s.versao > tenho { s.documento.as_deref() } else { None };
         Ok(json!({
             "estado": "dentro", "anfitriao": s.anfitriao, "dentro": dentro, "esperando": esperando,
-            "camera": s.camera, "versao": s.versao, "documento": documento,
+            "camera": s.camera_controle.or(s.camera), "versao": s.versao, "documento": documento,
+            "camera_controle": s.camera_controle, "controle": s.controle, "pede_controle": s.pede_controle, "conversa": s.conversa,
         }))
     }
 
@@ -183,6 +197,75 @@ impl AoVivo {
             self.sessoes.remove(id);
         } else if let Some(s) = self.sessoes.get_mut(id) {
             s.membros.retain(|m| m.nome != quem);
+            s.soltar_de_quem_saiu();
+        }
+    }
+
+    /// Dono ou convidado já aceito.
+    fn participante(&mut self, id: &str, quem: &str, agora: Instant) -> Result<&mut Sessao, String> {
+        self.limpar(agora);
+        let s = self.sessoes.get_mut(id).filter(|s| s.anfitriao == quem || s.aceito(quem)).ok_or(ENCERRADA)?;
+        Ok(s)
+    }
+
+    /// Conversa por texto. Fica só na memória, com as últimas falas.
+    pub fn falar(&mut self, id: &str, quem: &str, texto: &str, agora: Instant) -> Result<(), String> {
+        let s = self.participante(id, quem, agora)?;
+        let texto: String = texto.chars().filter(|c| !c.is_control()).take(FALA_MAXIMA).collect();
+        if texto.trim().is_empty() {
+            return Err("escreva a mensagem antes de enviar".into());
+        }
+        s.conversa.push((quem.into(), texto));
+        if s.conversa.len() > CONVERSA_MAXIMA {
+            s.conversa.remove(0);
+        }
+        Ok(())
+    }
+
+    /// O convidado pede o controle da câmera; só o dono concede.
+    pub fn pedir_controle(&mut self, id: &str, quem: &str, agora: Instant) -> Result<(), String> {
+        let s = self.participante(id, quem, agora)?;
+        if s.anfitriao != quem {
+            s.pede_controle = Some(quem.into());
+        }
+        Ok(())
+    }
+
+    /// O dono concede a alguém de dentro, ou retoma com `None`.
+    pub fn controle(&mut self, id: &str, quem: &str, para: Option<String>, agora: Instant) -> Result<(), String> {
+        let s = self.do_anfitriao(id, quem, agora)?;
+        if para.as_deref().is_some_and(|p| !s.aceito(p)) {
+            return Err("essa pessoa não está na sessão".into());
+        }
+        s.controle = para;
+        s.camera_controle = None;
+        s.pede_controle = None;
+        Ok(())
+    }
+
+    /// Câmera de quem está com o controle. O controle é só do ponto de vista: nada edita a peça.
+    pub fn mover(&mut self, id: &str, quem: &str, camera: Camera, agora: Instant) -> Result<(), String> {
+        let s = self.participante(id, quem, agora)?;
+        if s.controle.as_deref() != Some(quem) {
+            return Err("o controle não está com você".into());
+        }
+        s.camera_controle = Some(camera);
+        Ok(())
+    }
+}
+
+impl Sessao {
+    fn aceito(&self, quem: &str) -> bool {
+        self.membros.iter().any(|m| m.aceito && m.nome == quem)
+    }
+
+    fn soltar_de_quem_saiu(&mut self) {
+        if self.controle.as_deref().is_some_and(|c| !self.aceito(c)) {
+            self.controle = None;
+            self.camera_controle = None;
+        }
+        if self.pede_controle.as_deref().is_some_and(|c| !self.aceito(c)) {
+            self.pede_controle = None;
         }
     }
 }
@@ -215,6 +298,30 @@ mod testes {
         assert!(v.publicar(&id, "bia", camera(), 2, Some("x".into()), t).is_err());
         v.sair(&id, "ana", t);
         assert!(v.ver(&id, "bia", 1, t).is_err());
+    }
+
+    #[test]
+    fn controle_so_com_concessao_do_dono_e_conversa_so_de_dentro() {
+        let t = Instant::now();
+        let mut v = AoVivo::default();
+        let (id, codigo) = v.criar("ana", "Kart", t).unwrap();
+        v.pedir(&codigo, "bia", |_| true, t).unwrap();
+        assert!(v.falar(&id, "bia", "oi", t).is_err(), "antes do aceite não fala");
+        v.responder(&id, "ana", "bia", true, t).unwrap();
+        v.publicar(&id, "ana", camera(), 1, None, t).unwrap();
+        let outra = Camera { yaw: 2.0, ..camera() };
+        assert!(v.mover(&id, "bia", outra, t).is_err());
+        v.pedir_controle(&id, "bia", t).unwrap();
+        assert!(v.controle(&id, "bia", Some("bia".into()), t).is_err(), "só o dono concede");
+        v.controle(&id, "ana", Some("bia".into()), t).unwrap();
+        v.mover(&id, "bia", outra, t).unwrap();
+        assert_eq!(v.ver(&id, "ana", 0, t).unwrap()["camera"]["yaw"], 2.0);
+        v.falar(&id, "bia", "olha este furo", t).unwrap();
+        assert_eq!(v.ver(&id, "ana", 0, t).unwrap()["conversa"][0][1], "olha este furo");
+        v.controle(&id, "ana", None, t).unwrap();
+        assert!(v.mover(&id, "bia", outra, t).is_err());
+        v.sair(&id, "bia", t);
+        assert!(v.falar(&id, "bia", "oi", t).is_err());
     }
 
     #[test]

@@ -41,6 +41,12 @@ pub enum Pedido {
     /// `tenho` é a versão do documento que o convidado já recebeu
     AoVivoVer { sessao: String, tenho: u64 },
     AoVivoSair { sessao: String },
+    AoVivoFalar { sessao: String, texto: String },
+    AoVivoPedirControle { sessao: String },
+    /// `usuario` ausente: o dono retoma
+    AoVivoControle { sessao: String, usuario: Option<String> },
+    /// câmera de quem está com o controle
+    AoVivoMover { sessao: String, camera: Camera },
 }
 
 #[derive(Serialize, Deserialize)]

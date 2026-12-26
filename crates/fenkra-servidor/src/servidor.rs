@@ -231,7 +231,7 @@ fn atender_pedido(estado: &Estado, u: &Usuario, p: Pedido) -> Resposta {
     let dados = &estado.config.dados;
     let (operacao, alvo) = descrever(&p);
     // o acompanhamento da sessão ao vivo repete várias vezes por segundo: não enche a auditoria
-    let repetido = matches!(p, Pedido::AoVivoVer { .. } | Pedido::AoVivoPublicar { .. });
+    let repetido = matches!(p, Pedido::AoVivoVer { .. } | Pedido::AoVivoPublicar { .. } | Pedido::AoVivoMover { .. });
     let r = match p {
         p @ (Pedido::AoVivoCriar { .. }
         | Pedido::AoVivoConvidar { .. }
@@ -239,7 +239,11 @@ fn atender_pedido(estado: &Estado, u: &Usuario, p: Pedido) -> Resposta {
         | Pedido::AoVivoResponder { .. }
         | Pedido::AoVivoPublicar { .. }
         | Pedido::AoVivoVer { .. }
-        | Pedido::AoVivoSair { .. }) => sessao_ao_vivo(estado, u, p),
+        | Pedido::AoVivoSair { .. }
+        | Pedido::AoVivoFalar { .. }
+        | Pedido::AoVivoPedirControle { .. }
+        | Pedido::AoVivoControle { .. }
+        | Pedido::AoVivoMover { .. }) => sessao_ao_vivo(estado, u, p),
         p => executar(dados, u, p),
     };
     if !repetido || r.is_err() {
@@ -291,6 +295,22 @@ fn sessao_ao_vivo(estado: &Estado, u: &Usuario, pedido: Pedido) -> Result<Value,
         Pedido::AoVivoVer { sessao, tenho } => v.ver(&sessao, &u.nome, tenho, agora),
         Pedido::AoVivoSair { sessao } => {
             v.sair(&sessao, &u.nome, agora);
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoFalar { sessao, texto } => {
+            v.falar(&sessao, &u.nome, &texto, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoPedirControle { sessao } => {
+            v.pedir_controle(&sessao, &u.nome, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoControle { sessao, usuario } => {
+            v.controle(&sessao, &u.nome, usuario, agora)?;
+            Ok(Value::Null)
+        }
+        Pedido::AoVivoMover { sessao, camera } => {
+            v.mover(&sessao, &u.nome, camera, agora)?;
             Ok(Value::Null)
         }
         _ => Err("pedido inválido".into()),
@@ -355,6 +375,11 @@ fn descrever(p: &Pedido) -> (&'static str, String) {
         AoVivoPublicar { .. } => ("ao_vivo_publicar", String::new()),
         AoVivoVer { .. } => ("ao_vivo_ver", String::new()),
         AoVivoSair { .. } => ("ao_vivo_sair", String::new()),
+        // o texto da conversa não vai para a auditoria
+        AoVivoFalar { .. } => ("ao_vivo_falar", String::new()),
+        AoVivoPedirControle { .. } => ("ao_vivo_pedir_controle", String::new()),
+        AoVivoControle { usuario, .. } => ("ao_vivo_controle", usuario.as_deref().unwrap_or("retomado").chars().take(64).collect()),
+        AoVivoMover { .. } => ("ao_vivo_mover", String::new()),
     }
 }
 
@@ -518,6 +543,10 @@ fn executar(dados: &Path, u: &Usuario, pedido: Pedido) -> Result<Value, String> 
         | Pedido::AoVivoResponder { .. }
         | Pedido::AoVivoPublicar { .. }
         | Pedido::AoVivoVer { .. }
-        | Pedido::AoVivoSair { .. } => Err("pedido inválido".into()),
+        | Pedido::AoVivoSair { .. }
+        | Pedido::AoVivoFalar { .. }
+        | Pedido::AoVivoPedirControle { .. }
+        | Pedido::AoVivoControle { .. }
+        | Pedido::AoVivoMover { .. } => Err("pedido inválido".into()),
     }
 }

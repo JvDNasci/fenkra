@@ -107,6 +107,10 @@ impl Equipe {
         self.mensagem = Some((texto.into(), erro));
     }
 
+    pub(super) fn usuario(&self) -> &str {
+        self.usuario.trim()
+    }
+
     pub(super) fn projeto_aberto(&self) -> Option<String> {
         self.projeto.clone()
     }

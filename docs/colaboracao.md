@@ -95,6 +95,9 @@ sair ou quando você encerra. O aviso de sessão fica sempre visível. Nada fica
 Salvar como e exportar não são bloqueados no computador de quem assiste: convide só quem poderia
 receber o arquivo.
 
+Quem assiste pode pedir o controle da **câmera** (você concede e retoma) e todos podem conversar por
+texto. Editar a peça continua só com o dono. Voz e gravação não existem.
+
 ## Cópia, volta e mudança de lugar
 
 ```bash

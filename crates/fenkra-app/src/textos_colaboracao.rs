@@ -50,4 +50,11 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Assistindo ao vivo a", "Watching live:"),
     ("Sair da sessão", "Leave session"),
     ("Seguir a câmera", "Follow camera"),
+    ("Retomar o controle", "Take control back"),
+    ("Conceder o controle pedido", "Grant requested control"),
+    ("Passar o controle da câmera", "Hand over camera control"),
+    ("Pedir o controle da câmera", "Ask for camera control"),
+    ("Controle da câmera com", "Camera control:"),
+    ("Conversa", "Chat"),
+    ("Enviar", "Send"),
 ];
