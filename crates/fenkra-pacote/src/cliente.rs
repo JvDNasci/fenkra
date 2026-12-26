@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! O projeto para o cliente num HTML só (B604).
 //!
-//! [`preparar`] tira do pacote o que o cliente não deve receber (avisos com caminhos da máquina,
-//! análise de interferências, nomes de arquivo) e, na versão simplificada, fica só com a **casca
+//! [`preparar`] tira do pacote o que o cliente não deve receber (avisos, análise de interferências, nomes
+//! de arquivo, anotações e propriedades próprias) e, na versão simplificada, fica só com a **casca
 //! externa**: os triângulos que se veem de fora, juntos por cor, sem árvore, parâmetros, anotações,
 //! lista nem pontos exatos. [`pagina`] monta o arquivo com a capa.
 
@@ -76,7 +76,19 @@ pub fn preparar(p: &Pacote, capa: &Capa, simplificado: bool) -> Result<Pacote, S
     if let Some(m) = r.manifesto.as_object_mut() {
         m.remove("analise");
         m.insert("avisos".into(), json!([]));
-        for k in ["arvore", "lista", "baloes", "passos"] {
+        // o cliente não vê anotações nem propriedades próprias (onde costumam estar custo, fornecedor e nomes
+        // de pessoas): então elas também não vão escondidas no arquivo
+        m.insert("pmi".into(), json!([]));
+        m.insert("capturas".into(), json!([]));
+        if let Some(a) = m.get_mut("atributos").and_then(Value::as_object_mut) {
+            a.remove("personalizados");
+        }
+        for e in m.get_mut("arvore").and_then(Value::as_array_mut).into_iter().flatten() {
+            if let Some(a) = e.get_mut("atributos").and_then(Value::as_object_mut) {
+                a.remove("personalizados");
+            }
+        }
+        for k in ["arvore", "lista", "baloes", "passos", "instrucoes"] {
             if let Some(v) = m.get_mut(k) {
                 anonimizar(v, &mut codigos);
             }
@@ -397,6 +409,29 @@ mod testes {
         assert_eq!(m["lista"][0]["arquivo"], m["arvore"][0]["arquivo"]);
         assert_ne!(m["arvore"][1]["arquivo"], m["arvore"][0]["arquivo"]);
         assert_eq!(m["arvore"][0]["nome"], "CARCACA-SECRETA");
+    }
+
+    #[test]
+    fn cliente_nao_recebe_nome_de_usuario_caminho_nem_email() {
+        let mut p = exemplo();
+        let m = &mut p.manifesto;
+        m["atributos"] = json!({"nome": "Caixa", "personalizados": {"Autor": "fulano@exemplo.org"}});
+        m["arvore"][0]["atributos"]["personalizados"] = json!({"Projetista": "Fulano", "E-mail": "fulano@exemplo.org"});
+        m["pmi"] = json!([{"id": "p1", "texto": "conferido por fulano@exemplo.org"}]);
+        m["instrucoes"] = json!({"titulo": "Caixa", "passos": [{"nome": "Apoie", "texto": "Na mesa.", "novas": ["n1"], "antes": [], "ocultas": ["n2"], "deslocamentos": [],
+            "lista": [{"item": 1, "quantidade": 1, "nome": "Carcaça", "arquivo": "C:/pasta-secreta/CARCACA-SECRETA.fkp"}], "baloes": [{"item": 1, "id": "n1", "arquivo": "C:/pasta-secreta/CARCACA-SECRETA.fkp", "ponto": [0., 0., 0.]}]}]});
+        p.validar().unwrap();
+        let r = preparar(&p, &Capa::default(), false).unwrap();
+        r.validar().unwrap();
+        let t = r.manifesto.to_string();
+        for segredo in ["ulano", "@", "C:/", "pasta-secreta", "Projetista"] {
+            assert!(!t.contains(segredo), "a página do cliente vazou '{segredo}'");
+        }
+        assert_eq!(r.manifesto["instrucoes"]["passos"][0]["texto"], "Na mesa.");
+        assert_eq!(r.manifesto["instrucoes"]["passos"][0]["lista"][0]["arquivo"], r.manifesto["lista"][0]["arquivo"]);
+        // instrução que cita peça inexistente é recusada pelo leitor
+        p.manifesto["instrucoes"]["passos"][0]["ocultas"] = json!(["n99"]);
+        assert!(p.validar().unwrap_err().contains("n99"));
     }
 
     #[test]

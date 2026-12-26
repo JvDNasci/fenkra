@@ -22,6 +22,7 @@ mod pagina;
 pub use pagina::base64;
 mod passos;
 mod pontos;
+pub mod privacidade;
 mod tipos;
 
 pub use pagina::{pagina_html, pagina_html_completa};
@@ -501,6 +502,7 @@ fn terminar(g: Gerador, mut m: Value, raizes: &[usize], nome: &str) -> Pacote {
     m["decimado"] = json!(g.opc.decimar);
     let glb = g.glb.finalizar(raizes, nome, g.opc.compactar);
     m["cena"] = json!("cena.glb");
+    privacidade::limpar(&mut m);
     Pacote { manifesto: m, arquivos: vec![("cena.glb".into(), glb)] }
 }
 
@@ -571,6 +573,10 @@ pub fn de_montagem(asm: &Assembly, pasta: &Path, opc: &Opcoes) -> Result<Pacote,
     let lista = m["lista"].clone();
     m["baloes"] = passos::baloes(&g.arvore, &lista, &centros, &[]);
     m["passos"] = passos::explosoes(asm, &g.arvore, &lista, &centros);
+    // B156: as instruções escritas pela pessoa (B124), para seguir no 3D
+    if !asm.instrucoes.passos.is_empty() {
+        m["instrucoes"] = passos::instrucoes(asm, &g.arvore, &lista, &centros);
+    }
     Ok(terminar(g, m, &topo, &asm.name))
 }
 
@@ -716,6 +722,16 @@ impl Pacote {
                 }
                 confere_baloes(&p["baloes"])?;
             }
+        }
+        for p in m["instrucoes"]["passos"].as_array().into_iter().flatten() {
+            let citadas = ["novas", "antes", "ocultas"].iter().flat_map(|k| p[*k].as_array().into_iter().flatten()).filter_map(Value::as_str);
+            let desl = p["deslocamentos"].as_array().into_iter().flatten().filter_map(|d| d["id"].as_str());
+            for id in citadas.chain(desl) {
+                if !ids.contains(id) {
+                    return Err(format!("a instrução '{}' cita '{id}', que não está na árvore", p["nome"]));
+                }
+            }
+            confere_baloes(&p["baloes"])?;
         }
         for f in m["folhas"].as_array().into_iter().flatten() {
             let n = f["arquivo"].as_str().ok_or("folha sem arquivo")?;

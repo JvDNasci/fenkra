@@ -23,7 +23,7 @@ body.cliente #medida>div,body.cliente #medida small{display:none}
 #cl-base{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 8px max(10px,env(safe-area-inset-bottom));z-index:4;pointer-events:none}
 #cl-base>*{pointer-events:auto;max-width:100%}
 .cl-caixa{background:var(--janela);border:1px solid var(--linha);border-radius:18px;box-shadow:0 8px 28px var(--sombra)}
-#cl-barra{display:flex;gap:4px;padding:6px}
+#cl-barra{display:flex;gap:4px;padding:6px;overflow-x:auto}
 #cl-barra button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:84px;height:66px;padding:4px 6px;border-color:transparent;background:transparent;font-size:13px;line-height:1.1;transition:background .15s,transform .15s}
 #cl-barra button:hover{background:var(--faixa);border-color:var(--linha)}
 #cl-barra button:active{transform:scale(.95)}
@@ -35,6 +35,10 @@ body.cliente [aria-pressed="true"] svg.ic .d{stroke:currentColor}
 #cl-modo{display:none;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;padding:8px 12px;width:640px}
 #cl-modo p{margin:0;flex:1 1 100%;text-align:center;font-size:14px}
 #cl-modo p small{display:block;color:var(--suave);font-size:13px}
+#cl-modo .cl-instrucao{max-height:26vh;overflow:auto;text-align:left}
+#cl-modo .cl-instrucao b,#cl-modo .cl-instrucao span{display:block;white-space:pre-line;overflow-wrap:anywhere}
+#cl-modo .cl-instrucao b{font-size:16px}
+#cl-modo button:disabled{opacity:.4}
 #cl-modo input[type=range]{flex:1 1 200px;min-width:140px;height:44px;accent-color:var(--destaque)}
 #cl-modo button{min-height:48px;min-width:56px;padding:0 14px}
 #cl-modo select{width:auto;max-width:220px;min-height:48px}

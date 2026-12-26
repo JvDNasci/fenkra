@@ -186,6 +186,9 @@ impl Dialogo {
 
 impl App {
     pub(super) fn abrir_painel_exportar(&mut self, formato: Formato) {
+        if !self.pode_copiar() {
+            return;
+        }
         let mut opcoes = self.settings.opcoes_exportar;
         // desenvolvimento: FENKRA_DEMO_EXPORTAR_PMI=nenhum|grafico|ambos abre em AP242 com esse modo de PMI (B191)
         if let Ok(m) = std::env::var("FENKRA_DEMO_EXPORTAR_PMI") {
@@ -217,6 +220,9 @@ impl App {
     }
 
     fn gravar_exportacao(&mut self, d: Dialogo) {
+        if !self.pode_copiar() {
+            return;
+        }
         self.settings.opcoes_exportar = d.opcoes;
         let montagem = self.asm.as_ref().filter(|_| d.montagem);
         // as peças são lidas dos arquivos da montagem: sem pasta, os caminhos não levam a lugar nenhum

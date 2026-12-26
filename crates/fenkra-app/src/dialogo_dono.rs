@@ -7,10 +7,88 @@
 //! Windows nada muda: o diálogo segue sem dona, como antes.
 
 use rfd::FileDialog;
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+
+thread_local! {
+    /// ligada enquanto a peça da tela é de outra pessoa, recebida ao vivo sem permissão de cópia
+    static TRAVADA: Cell<bool> = const { Cell::new(false) };
+    /// um diálogo de gravação foi recusado e ninguém avisou ainda
+    static RECUSOU: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Liga ou desliga a recusa de tudo que grava. Vale para a thread da interface, a única que abre diálogo.
+pub fn travar_gravacao(sim: bool) {
+    TRAVADA.with(|t| t.set(sim));
+}
+
+/// Um diálogo foi recusado desde a última pergunta?
+pub fn recusou_gravacao() -> bool {
+    RECUSOU.with(|r| r.take())
+}
+
+fn recusar() -> bool {
+    let travada = TRAVADA.with(Cell::get);
+    if travada {
+        RECUSOU.with(|r| r.set(true));
+    }
+    travada
+}
+
+/// Diálogo de arquivo do Fenkra. Todo destino de gravação passa por ele, e é por isso que a trava da
+/// sessão ao vivo mora aqui: um exportador novo já nasce coberto.
+#[must_use]
+pub struct Dialogo(FileDialog);
+
+impl Dialogo {
+    pub fn add_filter(self, nome: impl Into<String>, extensoes: &[impl ToString]) -> Dialogo {
+        Dialogo(self.0.add_filter(nome, extensoes))
+    }
+
+    pub fn set_file_name(self, nome: impl Into<String>) -> Dialogo {
+        Dialogo(self.0.set_file_name(nome))
+    }
+
+    pub fn set_title(self, titulo: impl Into<String>) -> Dialogo {
+        Dialogo(self.0.set_title(titulo))
+    }
+
+    pub fn set_directory(self, pasta: impl AsRef<Path>) -> Dialogo {
+        Dialogo(self.0.set_directory(pasta))
+    }
+
+    pub fn pick_file(self) -> Option<PathBuf> {
+        self.0.pick_file()
+    }
+
+    pub fn pick_files(self) -> Option<Vec<PathBuf>> {
+        self.0.pick_files()
+    }
+
+    /// Pasta onde algo vai ser **gravado**. Para escolher de onde ler, use [`Dialogo::pasta_de_leitura`].
+    pub fn pick_folder(self) -> Option<PathBuf> {
+        if recusar() {
+            return None;
+        }
+        self.0.pick_folder()
+    }
+
+    /// Pasta de onde se lê, ou que não recebe nada da peça aberta: nunca é recusada.
+    pub fn pasta_de_leitura(self) -> Option<PathBuf> {
+        self.0.pick_folder()
+    }
+
+    pub fn save_file(self) -> Option<PathBuf> {
+        if recusar() {
+            return None;
+        }
+        self.0.save_file()
+    }
+}
 
 /// Diálogo de arquivo novo, já com a janela principal como dona.
-pub fn novo() -> FileDialog {
-    com_dono(FileDialog::new())
+pub fn novo() -> Dialogo {
+    Dialogo(com_dono(FileDialog::new()))
 }
 
 /// Dá ao diálogo a janela principal deste processo como dona, se ela existir.
@@ -68,6 +146,21 @@ pub(crate) mod so {
         let mut b = Busca { pid, achada: std::ptr::null_mut() };
         unsafe { EnumWindows(Some(cada), &mut b as *mut Busca as LPARAM) };
         (!b.achada.is_null()).then_some(b.achada as isize)
+    }
+}
+
+#[cfg(test)]
+mod testes_da_trava {
+    /// Com a trava ligada os dois jeitos de gravar voltam vazios sem abrir janela, e o aviso sai uma vez.
+    #[test]
+    fn trava_recusa_arquivo_e_pasta_e_avisa_uma_vez() {
+        super::travar_gravacao(true);
+        assert_eq!(super::novo().set_file_name("a.fkp").save_file(), None);
+        assert!(super::recusou_gravacao());
+        assert_eq!(super::novo().pick_folder(), None);
+        assert!(super::recusou_gravacao());
+        assert!(!super::recusou_gravacao(), "já avisou");
+        super::travar_gravacao(false);
     }
 }
 

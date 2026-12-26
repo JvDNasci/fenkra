@@ -1856,6 +1856,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         self.sel = Sel::None;
         self.hist.limpar();
         self.salvar.esquecer();
+        self.sincronizar_trava_de_copia();
         self.fit_pending = true;
         self.enquadrar_abertura.peca_aberta();
         self.request_recompute();
@@ -1864,6 +1865,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     // ------------------------------------------------------------ arquivo e projeto
 
     fn save(&mut self) {
+        if self.copia_ao_vivo_ao_salvar() {
+            return;
+        }
         if crate::asm_ui::salvar_peca_pendente(self) {
             return;
         }
@@ -1970,6 +1974,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     fn export(&mut self, ext: &str, preset: fenkra_core::PresetStl) {
+        if !self.pode_copiar() {
+            return;
+        }
         let Some(path) = crate::dialogo_dono::novo()
             .add_filter(ext.to_uppercase(), &[ext])
             .set_file_name(format!("{}.{ext}", self.open.doc.name))
@@ -1984,7 +1991,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     fn new_project(&mut self) {
-        let Some(dir) = crate::dialogo_dono::novo().set_title("Pasta do novo projeto").pick_folder() else { return };
+        let Some(dir) = crate::dialogo_dono::novo().set_title("Pasta do novo projeto").pasta_de_leitura() else { return };
         let name = dir.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or("Projeto".into());
         match Project::create(&dir, &name) {
             Ok(p) => {
@@ -1999,7 +2006,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     }
 
     fn open_project(&mut self) {
-        let Some(dir) = crate::dialogo_dono::novo().set_title("Pasta do projeto").pick_folder() else { return };
+        let Some(dir) = crate::dialogo_dono::novo().set_title("Pasta do projeto").pasta_de_leitura() else { return };
         self.open_project_at(&dir);
     }
 
@@ -3380,7 +3387,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Act::Historico(proxima) => self.vista_do_historico(proxima),
             Act::ZoomJanela => self.zoom_janela_alternar(),
             Act::CopiarVista(_) if self.settings.bench == crate::settings::Bench::Desenho => self.toast(tr("Abra uma peça ou montagem: a folha de desenho sai por Exportar."), true),
-            Act::CopiarVista(transparente) => self.copiar_vista = Some(transparente),
+            Act::CopiarVista(transparente) => {
+                if self.pode_copiar() {
+                    self.copiar_vista = Some(transparente);
+                }
+            }
             Act::InverterSelecao => self.inverter_selecao(),
             Act::SelTamanho => self.abrir_sel_tamanho(),
             Act::SelMode(m) => {
@@ -7526,7 +7537,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                     Err(e) => self.toast(e.to_string(), true),
                 }
             }
-            if self.open.entry.is_none() && ui.button(tr("⤵ Adicionar peça aberta")).clicked() {
+            if self.open.entry.is_none() && ui.button(tr("⤵ Adicionar peça aberta")).clicked() && self.pode_copiar() {
                 let p = self.project.as_mut().unwrap();
                 match p.add_document(self.open.doc.clone()) {
                     Ok(id) => {

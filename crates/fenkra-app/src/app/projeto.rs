@@ -164,6 +164,9 @@ impl App {
     /// arquivo para copiar nem referências para reapontar: Salvar como é a primeira gravação, com
     /// o mesmo diálogo de arquivo do Ctrl+S (B460).
     pub(super) fn abrir_salvar_como(&mut self, ctx: &egui::Context) {
+        if !self.pode_copiar() {
+            return;
+        }
         let (origem, texto) = match salvar_como_de(self.arquivo_do_documento_ativo()) {
             SalvarComo::PrimeiraGravacao => {
                 self.salvar_ativo();
@@ -188,6 +191,9 @@ impl App {
 
     /// Abre o diálogo Empacotar para o documento ativo (B93).
     pub(super) fn abrir_empacotar(&mut self, ctx: &egui::Context) {
+        if !self.pode_copiar() {
+            return;
+        }
         let Some((origem, _)) = self.arquivo_do_documento_ativo() else {
             self.toast(tr("Salve o documento uma vez antes de empacotar"), true);
             return;

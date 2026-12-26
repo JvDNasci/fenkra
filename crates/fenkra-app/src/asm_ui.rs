@@ -4131,7 +4131,7 @@ pub fn contexto_window(app: &mut App, ctx: &egui::Context) {
             ui.label(tr("Pasta"));
             ui.text_edit_singleline(&mut nova.pasta).on_hover_text(tr("Onde o arquivo nasce ao salvar a montagem"));
             if ui.button("…").clicked() {
-                if let Some(d) = crate::dialogo_dono::novo().set_directory(&nova.pasta).pick_folder() {
+                if let Some(d) = crate::dialogo_dono::novo().set_directory(&nova.pasta).pasta_de_leitura() {
                     nova.pasta = d.to_string_lossy().to_string();
                 }
             }

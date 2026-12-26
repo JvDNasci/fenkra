@@ -92,8 +92,15 @@ Na janela Equipe, com um projeto escolhido, **Transmitir esta peça** mostra um 
 por 10 minutos). Quem digitar o código ainda precisa que você aceite, e precisa ter acesso ao projeto.
 Quem assiste recebe a câmera e a peça (não a tela), só para leitura, e a peça sai da tela dele ao
 sair ou quando você encerra. O aviso de sessão fica sempre visível. Nada fica gravado no servidor.
-Salvar como e exportar não são bloqueados no computador de quem assiste: convide só quem poderia
-receber o arquivo.
+
+Quem assiste **não salva, não exporta e não copia** a peça: menus, atalhos, exportação, lote e cópia da
+vista recusam com a explicação. No aviso da sessão você pode ligar **Permitir cópia** (desligada por
+padrão). Sem ela, o servidor também não envia propriedades próprias, estudos, usinagem, requisitos e
+custos de carbono.
+
+O limite: o bloqueio vale dentro do Fenkra. A geometria chega ao computador de quem assiste, e outra
+ferramenta pode extraí-la da memória. Além disso, quem tem acesso ao projeto pode receber pela janela
+Equipe as versões já enviadas. Convide só quem você confia.
 
 Quem assiste pode pedir o controle da **câmera** (você concede e retoma) e todos podem conversar por
 texto. Editar a peça continua só com o dono. Voz e gravação não existem.

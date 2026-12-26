@@ -5,6 +5,11 @@
 //!
 //! B218: o convidado pode pedir o controle da **câmera** (o dono concede e retoma) e todos podem
 //! conversar por texto. Ninguém além do dono edita a peça.
+//!
+//! Quem só assiste não salva, não exporta e não copia, salvo se o dono permitir. A trava segue a marca do
+//! documento, não a sessão: a cópia esquecida numa aba de fundo continua travada depois de sair. O
+//! limite é honesto e está na tela: a geometria chega ao computador de quem assiste, e outra ferramenta
+//! pode extraí-la da memória.
 
 use super::equipe::Acao;
 use super::*;
@@ -56,7 +61,13 @@ pub(super) struct Vivo {
     pede: Option<String>,
     conversa: Vec<(String, String)>,
     fala: String,
+    /// o dono deixa salvar e exportar a peça assistida
+    pub(super) copia: bool,
 }
+
+/// Mensagem única de toda gravação recusada.
+pub(super) const SO_ASSISTIR: &str = "Você está só assistindo a esta peça: salvar, exportar e copiar estão bloqueados. Peça a quem transmite para ligar Permitir cópia.";
+pub(super) const LIMITE_DA_COPIA: &str = "O bloqueio vale dentro do Fenkra. Quem recebe a geometria no próprio computador ainda pode extraí-la com outras ferramentas: convide só quem você confia.";
 
 impl Vivo {
     pub(super) fn ativa(&self) -> bool {
@@ -75,6 +86,7 @@ impl Vivo {
         self.pede = None;
         self.conversa.clear();
         self.fala.clear();
+        self.copia = false;
     }
 }
 
@@ -85,6 +97,7 @@ enum Clique {
     Falar(String),
     PedirControle,
     Controle(Option<String>),
+    Copia(bool),
 }
 
 fn nomes(v: &Value) -> Vec<String> {
@@ -92,6 +105,42 @@ fn nomes(v: &Value) -> Vec<String> {
 }
 
 impl App {
+    /// A peça da frente é de outra pessoa e o dono não permitiu cópia.
+    pub(crate) fn copia_travada(&self) -> bool {
+        self.open.frozen.as_deref() == Some(MARCA) && !self.equipe.vivo.copia
+    }
+
+    /// Antes de tudo que grava, exporta ou copia a peça: recusa com a explicação na tela.
+    pub(crate) fn pode_copiar(&mut self) -> bool {
+        let travada = self.copia_travada();
+        if travada {
+            self.toast(tr(SO_ASSISTIR), true);
+        }
+        !travada
+    }
+
+    /// Repassa a trava aos diálogos de arquivo, por onde saem todos os exportadores.
+    pub(crate) fn sincronizar_trava_de_copia(&self) {
+        crate::dialogo_dono::travar_gravacao(self.copia_travada());
+    }
+
+    /// Ctrl+S na peça assistida: recusa ou, com permissão, grava uma cópia sem mexer no que está na
+    /// tela. Devolve `true` se tratou o pedido.
+    pub(crate) fn copia_ao_vivo_ao_salvar(&mut self) -> bool {
+        if self.open.frozen.as_deref() != Some(MARCA) {
+            return false;
+        }
+        if !self.pode_copiar() {
+            return true;
+        }
+        let Some(caminho) = crate::dialogo_dono::novo().add_filter(tr("Peça Fenkra"), &["fkp"]).set_file_name(format!("{}.fkp", self.open.doc.name)).save_file() else { return true };
+        match fenkra_project::seguro::gravar_atomico(&caminho, self.open.doc.to_json().as_bytes()) {
+            Ok(()) => self.toast(format!("{}: {}", tr("Cópia gravada"), caminho.display()), false),
+            Err(e) => self.toast(format!("{}: {e}", tr("Não foi possível gravar a cópia")), true),
+        }
+        true
+    }
+
     /// Botões de começar ou pedir para assistir, dentro da janela Equipe.
     pub(super) fn secao_ao_vivo(ui: &mut egui::Ui, vivo: &mut Vivo, tem_projeto: bool) -> Option<bool> {
         if vivo.ativa() {
@@ -167,6 +216,9 @@ impl App {
     pub(super) fn ao_vivo_visao(&mut self, v: &Value) {
         self.equipe.vivo.voando = false;
         self.equipe.vivo.dentro = nomes(&v["dentro"]);
+        // servidor antigo não manda o campo: continua bloqueado
+        self.equipe.vivo.copia = v["copia"].as_bool().unwrap_or(false);
+        self.sincronizar_trava_de_copia();
         self.equipe.vivo.esperando = nomes(&v["esperando"]);
         self.equipe.vivo.controle = v["controle"].as_str().map(str::to_string);
         self.equipe.vivo.pede = v["pede_controle"].as_str().map(str::to_string);
@@ -222,6 +274,10 @@ impl App {
     pub(super) fn quadro_ao_vivo(&mut self, ctx: &egui::Context) {
         if self.equipe.vivo.apagar && self.open.frozen.as_deref() == Some(MARCA) {
             self.load_doc(Document::new("Peça"), None, None);
+        }
+        self.sincronizar_trava_de_copia();
+        if crate::dialogo_dono::recusou_gravacao() {
+            self.toast(tr(SO_ASSISTIR), true);
         }
         if !self.equipe.vivo.ativa() {
             return;
@@ -343,6 +399,10 @@ impl App {
                                 }
                             });
                         }
+                        let mut copia = vivo.copia;
+                        if ui.checkbox(&mut copia, tr("Permitir cópia")).on_hover_text(format!("{} {}", tr("Desligado, quem assiste não salva, não exporta e não copia a peça."), tr(LIMITE_DA_COPIA))).changed() {
+                            clique = Some(Clique::Copia(copia));
+                        }
                     }
                     Papel::Convidado { dono, esperando, .. } => {
                         ui.horizontal(|ui| {
@@ -353,6 +413,10 @@ impl App {
                             }
                         });
                         ui.checkbox(&mut vivo.seguir, tr("Seguir a câmera"));
+                        if !*esperando {
+                            let t = if vivo.copia { tr("Cópia permitida por quem transmite") } else { tr("Só assistir: salvar e exportar bloqueados") };
+                            ui.label(RichText::new(t).weak().small()).on_hover_text(tr(LIMITE_DA_COPIA));
+                        }
                         if !*esperando && ui.button(tr("Pedir o controle da câmera")).clicked() {
                             clique = Some(Clique::PedirControle);
                         }
@@ -396,7 +460,101 @@ impl App {
             Some(Clique::Falar(texto)) => self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoFalar { sessao: id, texto }),
             Some(Clique::PedirControle) => self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoPedirControle { sessao: id }),
             Some(Clique::Controle(usuario)) => self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoControle { sessao: id, usuario }),
+            Some(Clique::Copia(permitir)) => {
+                self.equipe.vivo.copia = permitir;
+                // a versão guardada no servidor vai enxuta quando a cópia é proibida: publica de novo
+                if let Some(Sessao { papel: Papel::Dono { enviado, .. }, .. }) = self.equipe.vivo.sessao.as_mut() {
+                    enviado.clear();
+                }
+                self.equipe.pedir(Acao::VivoFeito, Pedido::AoVivoPermitirCopia { sessao: id, permitir });
+            }
             None => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    use serde_json::json;
+
+    /// App com a peça de outra pessoa na tela, como o convidado a recebe.
+    fn assistindo(copia: Value) -> App {
+        std::env::set_var("FENKRA_DEMO_TESTE", "1");
+        let mut app = App::new(&eframe::CreationContext::_new_kittest(egui::Context::default()));
+        app.ao_vivo_pedida(&json!({ "sessao": "s1", "anfitriao": "dono" }));
+        app.ao_vivo_visao(&json!({ "estado": "aguardando" }));
+        let mut v = json!({ "estado": "dentro", "dentro": ["visita"], "versao": 1, "documento": Document::new("Placa ao vivo").to_json(), "conversa": [] });
+        v["copia"] = copia;
+        app.ao_vivo_visao(&v);
+        assert_eq!(app.open.doc.name, "Placa ao vivo");
+        app.toasts.clear();
+        app
+    }
+
+    fn recusou(app: &mut App, caminho: &str) {
+        assert!(app.toasts.iter().any(|t| t.2 && t.0 == tr(SO_ASSISTIR)), "{caminho}: sem aviso, {:?}", app.toasts);
+        app.toasts.clear();
+    }
+
+    #[test]
+    fn quem_so_assiste_nao_grava_nem_copia_por_nenhum_caminho() {
+        let _g = crate::pmi_nota_cmd::tests::SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut app = assistindo(json!(false));
+        let ctx = egui::Context::default();
+        app.save();
+        recusou(&mut app, "salvar");
+        app.salvar_ativo();
+        recusou(&mut app, "Ctrl+S");
+        app.abrir_salvar_como(&ctx);
+        recusou(&mut app, "salvar como");
+        app.abrir_empacotar(&ctx);
+        recusou(&mut app, "empacotar");
+        app.export("stl", fenkra_core::PresetStl::TODOS[0]);
+        recusou(&mut app, "STL");
+        app.abrir_painel_exportar(fenkra_conversor::Formato::Step);
+        recusou(&mut app, "STEP");
+        app.exportar_visualizacao(false);
+        recusou(&mut app, "visualização");
+        assert!(app.visualizacao_dialogo.is_none());
+        app.exportar_arvore();
+        recusou(&mut app, "árvore");
+        app.abrir_painel_lote();
+        recusou(&mut app, "lote");
+        assert!(app.lote_painel.is_none());
+        app.abrir_impressao();
+        recusou(&mut app, "impressão");
+        assert!(app.impressao.is_none());
+        app.act(Act::CopiarVista(false));
+        recusou(&mut app, "copiar a vista");
+        assert!(app.copiar_vista.is_none());
+        // qualquer outro exportador passa pelo diálogo, que volta vazio sem abrir
+        assert_eq!(crate::dialogo_dono::novo().save_file(), None);
+        assert_eq!(crate::dialogo_dono::novo().pick_folder(), None);
+        assert_eq!(app.open.doc.name, "Placa ao vivo");
+        crate::dialogo_dono::travar_gravacao(false);
+    }
+
+    #[test]
+    fn servidor_antigo_que_nao_fala_de_copia_deixa_bloqueado() {
+        let _g = crate::pmi_nota_cmd::tests::SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let app = assistindo(Value::Null);
+        assert!(app.copia_travada());
+        crate::dialogo_dono::travar_gravacao(false);
+    }
+
+    #[test]
+    fn com_permissao_libera_e_sair_da_sessao_trava_de_novo_a_copia_esquecida() {
+        let _g = crate::pmi_nota_cmd::tests::SERIE.lock().unwrap_or_else(|e| e.into_inner());
+        let mut app = assistindo(json!(true));
+        assert!(app.pode_copiar());
+        app.exportar_visualizacao(false);
+        assert!(app.visualizacao_dialogo.is_some());
+        app.equipe.vivo.encerrar_local();
+        assert!(!app.pode_copiar(), "a peça ainda na tela não pertence a quem assistiu");
+        // peça própria: nada muda
+        app.load_doc(Document::new("Minha"), None, None);
+        assert!(app.pode_copiar());
+        crate::dialogo_dono::travar_gravacao(false);
     }
 }

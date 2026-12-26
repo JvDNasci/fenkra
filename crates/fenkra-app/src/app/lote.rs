@@ -387,6 +387,9 @@ impl App {
     }
 
     pub(super) fn abrir_painel_lote(&mut self) {
+        if !self.pode_copiar() {
+            return;
+        }
         self.lote_painel = Some(Painel::novo(self.project.is_some()));
         self.started = true;
     }
@@ -440,7 +443,7 @@ impl App {
                 }
             }
             Acao::Pasta => {
-                if let Some(p) = crate::dialogo_dono::novo().pick_folder() {
+                if let Some(p) = crate::dialogo_dono::novo().pasta_de_leitura() {
                     d.acrescentar(lote::listar_entradas(&[p], &registro));
                 }
             }
@@ -453,7 +456,8 @@ impl App {
             }
             Acao::Simular => d.simular(),
             Acao::Executar => {
-                if let Err(e) = d.executar() {
+                let r = if self.pode_copiar() { d.executar() } else { Ok(()) };
+                if let Err(e) = r {
                     self.toast(e, true);
                 }
             }

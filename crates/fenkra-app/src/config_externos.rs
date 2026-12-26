@@ -30,7 +30,7 @@ pub fn libredwg(ui: &mut egui::Ui, s: &mut Settings, nome: &str, ajuda: &str) {
             let largura = (ui.available_width() - 110.).clamp(160., 380.);
             ui.add(egui::TextEdit::singleline(&mut s.libredwg).desired_width(largura).min_size(egui::vec2(0., ui_a::ALTURA)).align(egui::Align2::LEFT_CENTER).hint_text(tr("vazio: procura no PATH"))).on_hover_text(tr("Pasta com dwg2dxf e dxf2dwg. Vazia, o Fenkra procura no PATH e nas pastas de instalação de costume."));
             if ui_a::botao(ui, tr("Escolher…"), false).on_hover_text(tr("Escolhe a pasta do LibreDWG.")).clicked() {
-                if let Some(p) = crate::dialogo_dono::novo().pick_folder() {
+                if let Some(p) = crate::dialogo_dono::novo().pasta_de_leitura() {
                     s.libredwg = p.to_string_lossy().into();
                 }
             }

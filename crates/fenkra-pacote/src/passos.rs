@@ -95,6 +95,61 @@ fn lista_de(pecas: &[&Value], lista: &Value) -> Value {
         .collect::<Vec<_>>())
 }
 
+/// Deslocamento de uma peça: o dela somado ao de cada ancestral que saiu do lugar, como na cena, em que o
+/// nó do grupo leva os filhos.
+fn somado(offs: &HashMap<String, V3>, pai: &HashMap<&str, &str>, id: &str) -> V3 {
+    let (mut x, mut t) = (id, [0.; 3]);
+    loop {
+        if let Some(d) = offs.get(x) {
+            t = [0, 1, 2].map(|i| t[i] + d[i]);
+        }
+        match pai.get(x) {
+            Some(q) => x = q,
+            None => return t,
+        }
+    }
+}
+
+/// As instruções de montagem (B124) para o visualizador (B156): em cada passo, o que entra, o que já
+/// estava, o que ainda não aparece, o afastamento, a câmera, a lista e os balões. Peça que ficou fora do
+/// pacote não é citada.
+pub fn instrucoes(asm: &Assembly, arvore: &[Value], lista: &Value, centros: &HashMap<String, V3>) -> Value {
+    let por_id: HashMap<Id, V3> = asm.nodes.iter().filter_map(|n| centros.get(&format!("n{}", n.id.0)).map(|c| (n.id, *c))).collect();
+    let pai: HashMap<&str, &str> = arvore.iter().filter_map(|e| Some((e["id"].as_str()?, e["pai"].as_str()?))).collect();
+    let nomes = |v: &[Id]| -> Vec<String> { v.iter().map(|i| format!("n{}", i.0)).filter(|n| arvore.iter().any(|e| e["id"] == n.as_str())).collect() };
+    let passos: Vec<Value> = asm
+        .instrucoes
+        .passos
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            let (vivas, prontas) = (asm.pecas_vivas(i), asm.montadas_antes(i));
+            let (novas, antes) = (nomes(&vivas), nomes(&prontas));
+            let depois: Vec<Id> = asm.componentes_montaveis().into_iter().filter(|c| !vivas.contains(c) && !prontas.contains(c)).collect();
+            let offs: HashMap<String, V3> = asm.afastamento_do_passo(i, &por_id).into_iter().map(|(c, d)| (format!("n{}", c.0), d)).filter(|(n, _)| novas.contains(n)).collect();
+            let mut desl: Vec<(&String, &V3)> = offs.iter().collect();
+            desl.sort_unstable_by_key(|x| novas.iter().position(|n| n == x.0));
+            let mut pecas: Vec<&Value> = vec![];
+            for n in &novas {
+                for x in pecas_de(arvore, n) {
+                    if !pecas.iter().any(|y| y["id"] == x["id"]) {
+                        pecas.push(x);
+                    }
+                }
+            }
+            json!({
+                "nome": p.nome, "texto": p.texto, "novas": novas, "antes": antes, "ocultas": nomes(&depois),
+                "deslocamentos": desl.iter().map(|(id, d)| json!({"id": id, "d": d.map(r6)})).collect::<Vec<_>>(),
+                "camera": p.camera.as_ref().map(crate::tipos::camera_da_montagem),
+                "lista": lista_de(&pecas, lista),
+                "baloes": baloes_de(&pecas, lista, centros, &|id| somado(&offs, &pai, id)),
+            })
+        })
+        .collect();
+    let titulo = if asm.instrucoes.titulo.is_empty() { &asm.name } else { &asm.instrucoes.titulo };
+    json!({"titulo": titulo, "passos": passos})
+}
+
 /// As explosões da montagem, passo a passo, com tudo já calculado.
 pub fn explosoes(asm: &Assembly, arvore: &[Value], lista: &Value, centros: &HashMap<String, V3>) -> Value {
     // a explosão mexe nos componentes deste nível: `n<id>` sem prefixo
@@ -107,20 +162,7 @@ pub fn explosoes(asm: &Assembly, arvore: &[Value], lista: &Value, centros: &Hash
         for f in &fases {
             let p = &e.passos[f.passo];
             let offs: HashMap<String, V3> = f.offsets.iter().map(|(c, d)| (format!("n{}", c.0), *d)).collect();
-            // deslocamento de uma peça: o dela somado ao de cada ancestral que saiu do lugar, como na
-            // cena, em que o nó do grupo leva os filhos
-            let desl = |id: &str| {
-                let (mut x, mut t) = (id, [0.; 3]);
-                loop {
-                    if let Some(d) = offs.get(x) {
-                        t = [0, 1, 2].map(|i| t[i] + d[i]);
-                    }
-                    match pai.get(x) {
-                        Some(q) => x = q,
-                        None => return t,
-                    }
-                }
-            };
+            let desl = |id: &str| somado(&offs, &pai, id);
             let movidas: Vec<String> = f.movidas.iter().map(|c| format!("n{}", c.0)).collect();
             let mut pecas: Vec<&Value> = vec![];
             for m in &movidas {

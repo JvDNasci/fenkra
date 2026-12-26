@@ -38,6 +38,8 @@ struct Sessao {
     camera: Option<Camera>,
     versao: u64,
     documento: Option<String>,
+    /// o dono deixa quem assiste salvar e exportar; desligado até ele ligar
+    copia: bool,
     /// B218: convidado que está com o controle da câmera, e a câmera dele
     controle: Option<String>,
     camera_controle: Option<Camera>,
@@ -54,6 +56,24 @@ fn aleatorio<const N: usize>() -> Result<[u8; N], String> {
     let mut b = [0u8; N];
     getrandom::fill(&mut b).map_err(|e| format!("o sistema não forneceu número aleatório: {e}"))?;
     Ok(b)
+}
+
+/// Partes do documento que não mudam o que se vê no 3D: quem só assiste não as recebe.
+const FORA_DE_QUEM_ASSISTE: [&str; 6] = ["origem", "estudos", "escoamento", "cam", "requisitos", "carbono"];
+
+/// O documento sem o que assistir não precisa. A receita e a geometria continuam: sem elas o convidado
+/// não recalcula a peça, e por isso o servidor não tem como impedir que alguém as extraia por fora.
+fn so_para_ver(documento: String) -> String {
+    let Ok(Value::Object(mut d)) = serde_json::from_str::<Value>(&documento) else { return documento };
+    for campo in FORA_DE_QUEM_ASSISTE {
+        d.remove(campo);
+    }
+    if let Some(p) = d.get_mut("props").and_then(Value::as_object_mut) {
+        if p.contains_key("custom") {
+            p.insert("custom".into(), json!([]));
+        }
+    }
+    Value::Object(d).to_string()
 }
 
 fn novo_codigo() -> Result<String, String> {
@@ -94,6 +114,7 @@ impl AoVivo {
                 camera: None,
                 versao: 0,
                 documento: None,
+                copia: false,
                 controle: None,
                 camera_controle: None,
                 pede_controle: None,
@@ -161,7 +182,18 @@ impl AoVivo {
         s.camera = Some(camera);
         if let Some(d) = documento {
             s.versao = versao;
-            s.documento = Some(d);
+            s.documento = Some(if s.copia { d } else { so_para_ver(d) });
+        }
+        Ok(())
+    }
+
+    /// Só o dono decide se quem assiste pode salvar e exportar uma cópia. Ao permitir, o programa dele
+    /// publica a peça de novo, agora inteira. Ao proibir, o que já foi entregue não volta.
+    pub fn permitir_copia(&mut self, id: &str, quem: &str, permitir: bool, agora: Instant) -> Result<(), String> {
+        let s = self.do_anfitriao(id, quem, agora)?;
+        s.copia = permitir;
+        if !permitir {
+            s.documento = s.documento.take().map(so_para_ver);
         }
         Ok(())
     }
@@ -185,7 +217,7 @@ impl AoVivo {
         let documento = if !dono && s.versao > tenho { s.documento.as_deref() } else { None };
         Ok(json!({
             "estado": "dentro", "anfitriao": s.anfitriao, "dentro": dentro, "esperando": esperando,
-            "camera": s.camera_controle.or(s.camera), "versao": s.versao, "documento": documento,
+            "copia": s.copia, "camera": s.camera_controle.or(s.camera), "versao": s.versao, "documento": documento,
             "camera_controle": s.camera_controle, "controle": s.controle, "pede_controle": s.pede_controle, "conversa": s.conversa,
         }))
     }
@@ -322,6 +354,31 @@ mod testes {
         assert!(v.mover(&id, "bia", outra, t).is_err());
         v.sair(&id, "bia", t);
         assert!(v.falar(&id, "bia", "oi", t).is_err());
+    }
+
+    #[test]
+    fn copia_nasce_bloqueada_so_o_dono_muda_e_sem_ela_o_documento_vai_enxuto() {
+        let t = Instant::now();
+        let mut v = AoVivo::default();
+        let (id, codigo) = v.criar("ana", "Kart", t).unwrap();
+        v.pedir(&codigo, "bia", |_| true, t).unwrap();
+        v.responder(&id, "ana", "bia", true, t).unwrap();
+        let peca = json!({ "name": "Placa", "props": { "pn": "P1", "custom": [["Custo", "120"]] }, "estudos": [1], "cam": {}, "features": [7] }).to_string();
+        v.publicar(&id, "ana", camera(), 1, Some(peca.clone()), t).unwrap();
+        let r = v.ver(&id, "bia", 0, t).unwrap();
+        assert_eq!(r["copia"], false, "desligada por padrão");
+        let d: Value = serde_json::from_str(r["documento"].as_str().unwrap()).unwrap();
+        assert_eq!(d, json!({ "name": "Placa", "props": { "pn": "P1", "custom": [] }, "features": [7] }));
+        assert!(v.permitir_copia(&id, "bia", true, t).is_err(), "convidado não se autoriza");
+        assert_eq!(v.ver(&id, "bia", 1, t).unwrap()["copia"], false);
+        v.permitir_copia(&id, "ana", true, t).unwrap();
+        v.publicar(&id, "ana", camera(), 2, Some(peca.clone()), t).unwrap();
+        let r = v.ver(&id, "bia", 1, t).unwrap();
+        assert_eq!((&r["copia"], r["documento"].as_str()), (&json!(true), Some(peca.as_str())), "permitida: inteiro");
+        v.permitir_copia(&id, "ana", false, t).unwrap();
+        let r = v.ver(&id, "bia", 1, t).unwrap();
+        assert_eq!(r["copia"], false);
+        assert!(!r["documento"].as_str().unwrap().contains("Custo"), "quem chega depois recebe o enxuto");
     }
 
     #[test]

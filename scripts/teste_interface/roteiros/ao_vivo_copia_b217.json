@@ -1,0 +1,10 @@
+{
+  "descricao": "B217: quem só assiste não salva nem exporta. Precisa de duas janelas e de um servidor em 127.0.0.1: na primeira, transmita uma peça; na segunda, entre com o código e aceite pela primeira. Rode este roteiro na segunda janela. Ctrl+S e Alt+I devem recusar com a explicação, sem abrir diálogo. Depois ligue Permitir cópia na primeira e repita Alt+I: a imagem é copiada. Confira a captura antes de cada passo.",
+  "passos": [
+    {"acao": "foto", "nome": "assistindo"},
+    {"acao": "tecla", "tecla": "ctrl+s"},
+    {"acao": "foto", "nome": "salvar_recusado"},
+    {"acao": "tecla", "tecla": "alt+i"},
+    {"acao": "foto", "nome": "copiar_recusado"}
+  ]
+}
