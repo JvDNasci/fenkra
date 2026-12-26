@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
 //! `fenkra-cli`: comandos do Fenkra sem interface. Toda resposta é um JSON na saída padrão.
 
+mod ia_terminal;
+
 use fenkra_cli::pasta::Pasta;
 use fenkra_cli::{envelope, filho, saida, ErroApi, Isolamento, Sessao, API_VERSAO};
 use serde_json::{json, Value};
@@ -33,6 +35,11 @@ uso: fenkra-cli [--pasta DIR] COMANDO [argumentos]
   roteiro ARQ.json [NOME=VALOR ...] [--simular] [--saida PECA.fkx] [--sobrescrever]
                                 comandos em JSON com parâmetros, repetição e condição; --simular só
                                 mostra o que sairia
+  ia estado | ia ligar ENDERECO MODELO [VARIAVEL_DA_CHAVE] | ia desligar
+  ia pedir \"TEXTO\" [PECA] --saida proposta.json
+                                experimental, desligado por padrão: pede um roteiro a um modelo de
+                                linguagem nesta máquina, mostra tudo antes de enviar e grava a
+                                proposta para você revisar; nada é aplicado sozinho
   ver PECA [--vista V] [--corte EIXO=POS[:maior]] [--zoom Z] [--tamanho LxA] --saida X.png
                                 imagem da peça sem abrir o aplicativo; V: frente, tras, topo, base,
                                 esquerda, direita, iso ou todas (quatro vistas); corte z=10 tira o
@@ -326,8 +333,8 @@ fn main() {
     if let Some(c) = pedido {
         match c.as_deref().map(|c| (c, fenkra_cli::ajuda::texto(c))) {
             Some((_, Some(t))) => print!("{t}"),
-            // `visualizar` e `servir` são da linha de comando, não da sessão
-            Some((c, None)) if c != "visualizar" && c != "servir" => {
+            // `visualizar`, `servir` e `ia` são da linha de comando, não da sessão
+            Some((c, None)) if c != "visualizar" && c != "servir" && c != "ia" => {
                 eprintln!("comando '{c}' não existe; {}", fenkra_cli::ajuda::parecidos(c));
                 std::process::exit(2);
             }
@@ -352,6 +359,13 @@ fn main() {
     };
     if l.resto[0] == "servir" {
         std::process::exit(i32::from(servir(sessao, &mut alvo).is_err()));
+    }
+    if l.resto[0] == "ia" {
+        let resto: Vec<&str> = l.resto[1..].iter().map(String::as_str).collect();
+        let r = ia_terminal::rodar(&mut sessao, &resto, l.saida.as_deref(), l.sobrescrever);
+        let falhou = r.is_err();
+        let _ = escrever(&mut alvo, &envelope(r));
+        std::process::exit(i32::from(falhou));
     }
     if let ["visualizar", arquivo] = l.resto.iter().map(String::as_str).collect::<Vec<_>>().as_slice() {
         let Some(saida_fkv) = l.saida.as_deref() else {

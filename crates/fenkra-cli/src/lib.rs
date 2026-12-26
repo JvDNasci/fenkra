@@ -17,6 +17,7 @@ mod custos;
 mod desenho;
 mod exportar;
 mod fabrica;
+pub mod ia;
 pub mod filho;
 pub mod pasta;
 mod registro;
@@ -91,6 +92,7 @@ pub fn sugestao_do_codigo(codigo: &str) -> &'static str {
         "junta" => "Confira em montagem os ids das juntas, os graus que cada uma tem e os limites; a posição de antes foi mantida.",
         "recurso" => "Veja com recursos (arquivo) as entradas e os parâmetros que o recurso pede; a peça ficou como estava.",
         "roteiro" => "A mensagem diz o passo. Corrija o roteiro e rode antes com simular = true para ver os comandos que saem dele.",
+        "ia" => "Veja `fenkra-cli ia estado`. O conector é opcional: sem ele, tudo o mais funciona igual.",
         "vinculo" => "Publique o valor na peça de origem (definir_parametro com publicado = true), salve em .fkp e veja o que ela oferece com publicacoes.",
         "restricao" => "A restrição não se aplica a esse par de elementos. Ângulo, paralela e perpendicular pedem planos ou eixos; troque o elemento ou o tipo.",
         _ => "Releia a mensagem, confira os argumentos e a árvore da peça e tente de novo; se persistir, recalcule e leia o relatório.",
