@@ -50,6 +50,7 @@ mod vistas3d;
 mod sel_tamanho;
 mod exportar;
 mod visualizacao;
+mod visualizacao_ra;
 mod controle_visual;
 mod config_barras;
 mod config_janela;

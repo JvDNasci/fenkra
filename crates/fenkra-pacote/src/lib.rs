@@ -23,6 +23,8 @@ pub use pagina::base64;
 mod passos;
 mod pontos;
 pub mod privacidade;
+pub mod qr;
+pub mod ra;
 mod tipos;
 
 pub use pagina::{pagina_html, pagina_html_completa};

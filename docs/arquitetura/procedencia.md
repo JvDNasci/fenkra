@@ -495,3 +495,15 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 ## Máquinas e ferramentas (B171, ADR 0143), 26/12/2026
 - Nenhuma página externa aberta. As medidas de fábrica (dobradeira, punção, matriz, tocha, soquete e chave) são
   **sugestões sem fonte**, em números redondos, sem marca. A tela diz isso em cada item.
+
+## Realidade aumentada e código QR (B184, ADR 0144), 26/12/2026
+- Endereço `intent`, parâmetros e limites do Scene Viewer (10 MB, 100 mil triângulos, 10 materiais, erro acima de
+  15 MB, extensões aceitas): https://developers.google.com/ar/develop/scene-viewer.
+- Link `rel="ar"` com uma imagem dentro e tipo `model/vnd.usdz+zip`:
+  https://webkit.org/blog/8421/viewing-augmented-reality-assets-in-safari-for-ios/.
+- `#allowsContentScaling=0` no link do iPhone: conhecimento geral, **sem página aberta e sem teste em aparelho**.
+- Código QR: algoritmo da ISO/IEC 18004, escrito aqui de conhecimento geral; a norma não foi consultada. As matrizes
+  dos testes saíram de uma versão em Python do mesmo algoritmo. Ela foi lida pelo OpenCV 5.0 (Apache 2.0) nas versões 1
+  a 10 e comparada célula a célula com o segno 1.6.6 (BSD). O segno põe um byte zero a mais antes do enchimento;
+  descontado isso, são iguais. Nenhum dos dois vai no programa.
+- USD de texto: um modelo de exemplo abriu no Blender 4.4 com a medida e o eixo certos.
