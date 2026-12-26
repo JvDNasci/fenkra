@@ -1,0 +1,19 @@
+{
+  "descricao": "Janela maximizada em 1920x1080 (área cliente 1920x1009), perfil de teste novo, depois de esboco_00_preparo.json: peça nova, esboço aberto no plano XY, grade desligada, origem em (1061, 527). Cotar o lado de um retângulo, abrir o campo da cota e guardar 120 numa configuração. Esperado: aviso com a configuração criada e ativa, cota com nome de parâmetro e valor 120, e a tabela de projeto com a linha Longa. As posições do botão e do campo do nome, sob a cota, foram estimadas: confira a foto antes do clique seguinte.",
+  "passos": [
+    {"acao": "tecla", "tecla": "r", "foto": false},
+    {"acao": "clicar", "x": 850, "y": 400, "foto": false},
+    {"acao": "clicar", "x": 1250, "y": 650, "foto": false},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "tecla", "tecla": "d", "foto": false},
+    {"acao": "clicar", "x": 1050, "y": 650, "foto": false},
+    {"acao": "clicar", "x": 1050, "y": 720, "nome": "cota_posta"},
+    {"acao": "tecla", "tecla": "s", "foto": false},
+    {"acao": "duplo", "x": 1050, "y": 720, "nome": "campo_da_cota"},
+    {"acao": "digitar", "texto": "120", "foto": false},
+    {"acao": "clicar", "x": 1040, "y": 790, "nome": "nome_da_configuracao"},
+    {"acao": "digitar", "texto": "Longa", "foto": false},
+    {"acao": "mover", "x": 1040, "y": 830, "esperar": 1, "nome": "nome_digitado"},
+    {"acao": "tecla", "tecla": "enter", "nome": "configuracao_criada"}
+  ]
+}

@@ -75,6 +75,7 @@ const SINONIMOS: &[(&str, &str)] = &[
     ("sk_chanfro", "chanfro chamfer bevel"),
     ("sk_aparar", "aparar trim cortar tesoura"),
     ("sk_estender", "estender extend prolongar"),
+    ("sk_dividir", "dividir split quebrar break partir separar"),
     ("sk_spline", "spline curva bezier livre"),
     ("sk_cota", "cota dimension medida dimensionar"),
     ("sk_concluir", "concluir finish sair fechar exit sketch"),

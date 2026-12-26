@@ -22,7 +22,7 @@ pub fn modos(t: Tool) -> &'static [Tool] {
         &[Tool::Move, Tool::Copy],
         &[Tool::Rotate, Tool::Scale],
         &[Tool::PatLinear, Tool::PatCircular],
-        &[Tool::Trim, Tool::Extend],
+        &[Tool::Trim, Tool::Extend, Tool::Split],
     ];
     FAMILIAS.into_iter().find(|f| f.contains(&t)).unwrap_or(&[])
 }
@@ -43,7 +43,7 @@ pub fn comando_de(t: Tool) -> &'static str {
         Tool::Move | Tool::Copy => "Mover ou copiar",
         Tool::Rotate | Tool::Scale => "Girar ou escalar",
         Tool::PatLinear | Tool::PatCircular => "Padrão",
-        Tool::Trim | Tool::Extend => "Relimitar",
+        Tool::Trim | Tool::Extend | Tool::Split => "Relimitar",
         _ => t.info().1,
     }
 }

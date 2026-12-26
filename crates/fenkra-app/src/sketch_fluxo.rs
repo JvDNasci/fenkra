@@ -48,6 +48,7 @@ pub fn todas() -> Vec<Tool> {
         Tool::Spline,
         Tool::Trim,
         Tool::Extend,
+        Tool::Split,
         Tool::Convert,
         Tool::Intersect,
     ];
@@ -75,6 +76,7 @@ pub fn passos(t: Tool) -> Vec<&'static str> {
         Tool::Fillet | Tool::Chamfer => vec![edit_hint(t, false, true, 0)],
         Tool::Trim => vec!["clique no trecho a remover, ou arraste sobre vários; Shift estende; clique no vazio encerra"],
         Tool::Extend => vec!["clique perto da ponta a estender; Shift apara; clique no vazio encerra"],
+        Tool::Split => vec!["clique no ponto do corte; círculo e elipse pedem dois; clique no vazio encerra", "clique no segundo ponto da mesma curva"],
         Tool::Convert => vec!["clique numa face, aresta, vértice ou curva do modelo"],
         Tool::Intersect => vec!["clique numa face, superfície ou aresta que corta o plano"],
         Tool::Dimension => vec!["clique num elemento", "clique no vazio para posicionar a cota"],
@@ -92,7 +94,7 @@ pub fn passos(t: Tool) -> Vec<&'static str> {
 /// A ferramenta aproveita o que já estava selecionado ao ser escolhida (seleção prévia).
 ///
 /// Offset parte da curva selecionada; Filete e Chanfro agem no canto das duas linhas selecionadas;
-/// Aparar e Estender só agem nas curvas selecionadas; as cotas começam com a seleção; as restrições
+/// Aparar, Estender e Dividir só agem nas curvas selecionadas; as cotas começam com a seleção; as restrições
 /// somam a seleção aos cliques; Mover, Copiar e Espelhar usam as curvas já escolhidas.
 pub fn usa_selecao(t: Tool) -> bool {
     !matches!(
@@ -109,7 +111,7 @@ pub fn repete(t: Tool) -> bool {
 /// Quantos cliques tem a ferramenta quando a contagem "1 de 3" faz sentido (passos finitos).
 pub fn total(t: Tool) -> Option<usize> {
     let n = passos(t).len();
-    (n > 1 && !matches!(t, Tool::Line | Tool::Spline)).then_some(n)
+    (n > 1 && !matches!(t, Tool::Line | Tool::Spline | Tool::Split)).then_some(n)
 }
 
 /// O que o Esc faz agora, igual ao que `SketchEdit::cancel` executa: cancela o passo em curso;
@@ -182,7 +184,7 @@ mod testes {
         ordenados.sort();
         ordenados.dedup();
         assert_eq!(nomes.len(), ordenados.len());
-        assert_eq!(nomes.len(), 36 + 12);
+        assert_eq!(nomes.len(), 37 + 12);
     }
 
     #[test]
@@ -193,7 +195,7 @@ mod testes {
             assert_eq!(usa, !desenha, "{t:?}");
         }
         // as que o pedido nomeia
-        for t in [Tool::Offset, Tool::Fillet, Tool::Chamfer, Tool::Trim, Tool::Extend, Tool::Dimension, Tool::DimH, Tool::DimV, Tool::DimAngle, Tool::DimRadius, Tool::DimDiameter] {
+        for t in [Tool::Offset, Tool::Fillet, Tool::Chamfer, Tool::Trim, Tool::Extend, Tool::Split, Tool::Dimension, Tool::DimH, Tool::DimV, Tool::DimAngle, Tool::DimRadius, Tool::DimDiameter] {
             assert!(usa_selecao(t), "{t:?} deveria aceitar seleção prévia");
         }
     }
