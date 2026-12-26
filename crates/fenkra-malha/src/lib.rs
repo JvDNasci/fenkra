@@ -7,9 +7,12 @@
 //! nem o OpenCASCADE: quem liga a malha à árvore é o `fenkra-solidos`.
 
 pub mod alinhar;
+pub mod analise;
+pub mod andamento;
 pub mod booleana;
 pub mod bvh;
 pub mod cena;
+pub mod cilindros;
 pub mod decimar;
 pub mod desvio;
 pub mod diagnostico;
@@ -26,6 +29,7 @@ pub mod stl;
 pub mod tmf;
 pub mod zip;
 
+pub use andamento::Andamento;
 pub use bvh::Bvh;
 pub use cena::{Cena, Malha, Material, No, Ocorrencia, LIMITE_OCORRENCIAS};
 pub use diagnostico::Diagnostico;
