@@ -622,14 +622,15 @@ pub fn verificar_envoltoria(doc: &Document, casos: &[CasoResolvido], op: &vs::Op
 
 /// O nome é de travessão superior (ou corrimão)?
 fn parece_travessao(n: &str) -> bool {
-    n.contains("travess") || n.contains("corrim")
+    // "travessa" é a peça da estrutura da plataforma, não o travessão do guarda-corpo
+    ["travessão", "travessao", "travessões", "travessoes", "corrim"].iter().any(|x| n.contains(x))
 }
 
 /// Por que o membro de nome `nome` não recebe a carga do travessão superior; `None` = recebe. Nome que
 /// não diz o que a peça é passa, e `carregados` avisa.
 pub fn recusa_no_travessao(nome: &str) -> Option<&'static str> {
     let n = nome.to_lowercase();
-    const OUTRAS: [&str; 9] = ["rodap", "montante", "tampa", "degrau", "descanso", "longarina", "pilar", "viga", "intermedi"];
+    const OUTRAS: [&str; 10] = ["travessas", "rodap", "montante", "tampa", "degrau", "descanso", "longarina", "pilar", "viga", "intermedi"];
     OUTRAS.iter().any(|x| n.contains(x)).then_some("só o travessão superior recebe a carga do guarda-corpo: rodapé, montante, tampa e travessão intermediário ficam de fora")
 }
 
