@@ -84,7 +84,7 @@ struct Estado {
     demo: u8,
     /// o cálculo cabe na faixa e na grade (o rodapé consulta)
     cabe: bool,
-    /// metas e domínio de fluido
+    /// metas, domínio de fluido e caso para o OpenFOAM
     saida: Saida,
     /// gravação do GIF de ajuda
     midia: Option<Midia>,
@@ -728,6 +728,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 chave: hash_de(|x| (chave_da_grade(h, e), boa.is_some()).hash(x)),
                 sup: &sup,
                 grade: boa.as_deref(),
+                reynolds: p.as_ref().zip(boa.as_ref()).and_then(|(p, g)| g.reynolds(p)),
                 dominio: p.map(|p| p.dominio),
                 res: st.rodada.as_ref().filter(|_| st.em_dia()).map(|r| &r.res),
             };
@@ -747,7 +748,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         app.push_undo_pub(antes);
         ctx.request_repaint();
     }
-    st.saida.gravar(app);
+    if let Some(e) = &estudo {
+        st.saida.gravar(app, e);
+    }
     // o pedido de calcular espera a peça e a grade ficarem prontas
     if let (true, Some(e)) = (st.calcular_logo, &estudo) {
         match grade_atual(&st, e) {

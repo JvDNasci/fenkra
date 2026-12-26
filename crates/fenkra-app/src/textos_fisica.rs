@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Traduções da vibração, do calor (B194), das metas e do domínio de fluido (B196).
+//! Traduções da vibração, do calor (B194), das metas, do domínio de fluido e do caso OpenFOAM (B196, B161).
 
 pub static TEXTOS: &[(&str, &str)] = &[
     // ---- vibração e calor (B194)
@@ -76,7 +76,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Barra de 100 × 10 × 10 mm, 50 W/(m·K), de 100 °C a 20 °C: kAΔT/L.", "Bar of 100 × 10 × 10 mm, 50 W/(m·K), from 100 °C to 20 °C: kAΔT/L."),
     ("Parede de 20 mm, 15 W/(m·K), 100 °C de um lado e ar a 20 °C com 25 W/(m²·K) do outro: resistências em série.", "Wall of 20 mm, 15 W/(m·K), 100 °C on one side and air at 20 °C with 25 W/(m²·K) on the other: resistances in series."),
     ("Barra presa nas duas pontas e aquecida 100 °C, com 12 µm/(m·K): EαΔT.", "Bar held at both ends and heated by 100 °C, with 12 µm/(m·K): EαΔT."),
-    // ---- metas, domínio de fluido (B196)
+    // ---- metas, domínio de fluido e OpenFOAM (B196, B161)
     ("aresta(s) livre(s): a superfície da peça não fecha. Confira a peça em Reparo.", "free edge(s): the part surface is not closed. Check the part in Repair."),
     ("Abertura", "Opening"),
     ("a borda não é um contorno plano e fechado, e não dá para tampar. Deixe a boca reta, num dos lados da peça.", "the rim is not a flat closed outline and cannot be capped. Make the mouth flat, on one side of the part."),
@@ -99,7 +99,7 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("+ Meta", "+ Goal"),
     ("Acrescenta um limite de pressão, vazão, força ou velocidade.", "Adds a limit on pressure, flow rate, force or speed."),
     ("Metas", "Goals"),
-    ("Domínio de fluido", "Fluid domain"),
+    ("Domínio de fluido e OpenFOAM", "Fluid domain and OpenFOAM"),
     ("O espaço que o fluido ocupa, fechado com tampas nas bocas.", "The space the fluid fills, closed with caps on the mouths."),
     ("Superfície estanque: nenhuma aresta livre.", "Watertight surface: no free edge."),
     ("Espere a grade do passo 3.", "Wait for the grid of step 3."),
@@ -110,6 +110,16 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("tampa(s)", "cap(s)"),
     ("Gravar domínio (STL)", "Write domain (STL)"),
     ("Grava a superfície do fluido em metros, com um nome para cada parte: entrada, saídas, tampas e parede.", "Writes the fluid surface in meters, with a name for each portion: inlet, outlets, caps and wall."),
+    ("Experimental", "Experimental"),
+    ("Experimental porque o caso gravado ainda não foi rodado e conferido por nós contra uma resposta conhecida.", "Experimental because we have not yet run the written case and checked it against a known answer."),
+    ("OpenFOAM encontrado em", "OpenFOAM found in"),
+    ("OpenFOAM não encontrado neste computador. Você pode gravar o caso assim mesmo e rodar em outro, ou instalar o programa e procurar de novo.", "OpenFOAM not found on this computer. You can still write the case and run it on another one, or install the program and search again."),
+    ("Procurar de novo", "Search again"),
+    ("Procura outra vez o programa. Instalação dentro do WSL ou de um contêiner não aparece aqui.", "Searches for the program again. An installation inside WSL or a container does not show up here."),
+    ("Turbulento (k-ω SST)", "Turbulent (k-ω SST)"),
+    ("Liga o modelo de turbulência no caso gravado. Sugerido com Reynolds acima de 2300, que é onde o tubo redondo deixa de ser calmo.", "Turns on the turbulence model in the written case. Suggested with Reynolds above 2300, where a round pipe stops being calm."),
+    ("Gravar caso OpenFOAM", "Write OpenFOAM case"),
+    ("Cria uma pasta nova com a malha, o fluido, as condições e um LEIA-ME que diz como rodar. O Fenkra não roda o programa.", "Creates a new folder with the mesh, the fluid, the conditions and a LEIA-ME file that says how to run it. Fenkra does not run the program."),
     ("fluido", "fluid"),
 ];
 

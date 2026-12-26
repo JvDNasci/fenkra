@@ -17,6 +17,7 @@ pub mod geometria;
 mod linhas;
 pub mod metas;
 pub mod nucleo;
+pub mod openfoam;
 
 pub use calculo::{estabilizar, Dominio, Fim, Grade, Parar, Pedido, Resultado, Ressalva, CELULAS_MAX, CELULAS_NA_BOCA, CELULAS_NA_FRENTE, RE_MAX_DENTRO, RE_MAX_FORA, RE_MIN_FORA};
 pub use dominio::{arestas_livres, dominio_fluido, DominioFluido, ErroDominio, Papel, Regiao};

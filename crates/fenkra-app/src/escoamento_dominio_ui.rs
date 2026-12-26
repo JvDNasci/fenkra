@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LGPL-2.1-or-later
-//! Metas e domínio de fluido no painel do escoamento (B196, ADR 0133).
+//! Metas, domínio de fluido e caso para o OpenFOAM no painel do escoamento (B196, B161, ADR 0133).
 //!
-//! As metas ficam na peça (`EstudoEscoamento::metas`); o domínio é refeito quando a grade muda.
+//! As metas ficam na peça (`EstudoEscoamento::metas`); o domínio é refeito quando a grade muda. O OpenFOAM
+//! é um programa à parte: aqui só se vê se ele está no computador e se gravam os arquivos de entrada.
 
 use crate::app::App;
 use crate::i18n::tr;
@@ -11,7 +12,9 @@ use eframe::egui::{self, RichText};
 use fenkra_core::estudo::EstudoEscoamento;
 use fenkra_core::estudo_fisica::{GrandezaMeta, MetaEscoamento};
 use fenkra_escoamento::metas::{Grandeza, Meta, Veredito};
-use fenkra_escoamento::{arestas_livres, dominio_fluido, Dominio, DominioFluido, ErroDominio, Grade, Papel, Resultado, Superficie};
+use fenkra_escoamento::openfoam::{self, Caso, Instalacao, RE_TRANSICAO};
+use fenkra_escoamento::{arestas_livres, dominio_fluido, Dominio, DominioFluido, ErroDominio, Fluido, Grade, Papel, Resultado, Superficie};
+use std::path::{Path, PathBuf};
 
 /// O caso de agora, visto pelo painel.
 pub(crate) struct Agora<'a> {
@@ -20,8 +23,15 @@ pub(crate) struct Agora<'a> {
     pub sup: &'a Superficie,
     pub grade: Option<&'a Grade>,
     pub dominio: Option<Dominio>,
+    pub reynolds: Option<f64>,
     /// resultado em dia
     pub res: Option<&'a Resultado>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Gravar {
+    Stl,
+    OpenFoam,
 }
 
 struct Pronto {
@@ -34,7 +44,11 @@ struct Pronto {
 #[derive(Default)]
 pub(crate) struct Saida {
     pronto: Option<Pronto>,
-    pedido: bool,
+    programa: Option<Option<Instalacao>>,
+    /// escolha da pessoa; `None` = a sugestão pelo Reynolds
+    turbulento: Option<bool>,
+    comprimento: f64,
+    pedido: Option<(Gravar, bool)>,
     /// abre as duas seções (demonstração)
     pub abrir: bool,
 }
@@ -110,9 +124,9 @@ fn painel_metas(ui: &mut egui::Ui, metas: &mut Vec<MetaEscoamento>, dentro: bool
 }
 
 impl Saida {
-    /// Estado de outra peça: guarda só o pedido da demonstração.
+    /// Estado de outra peça: guarda o programa achado e o pedido da demonstração.
     pub fn renovada(&mut self) -> Saida {
-        Saida { abrir: self.abrir, ..Default::default() }
+        Saida { abrir: self.abrir, programa: self.programa.take(), ..Default::default() }
     }
 
     /// As duas seções, depois do resultado.
@@ -120,7 +134,7 @@ impl Saida {
         let abrir = std::mem::take(&mut self.abrir).then_some(true);
         let dentro = matches!(e.caminho, fenkra_core::estudo::CaminhoFluido::Dentro);
         egui::CollapsingHeader::new(tr("Metas")).id_salt("esc_metas").open(abrir).show(ui, |ui| painel_metas(ui, &mut e.metas, dentro, a.res));
-        egui::CollapsingHeader::new(tr("Domínio de fluido")).id_salt("esc_dominio").open(abrir).show(ui, |ui| self.painel_dominio(ui, a));
+        egui::CollapsingHeader::new(tr("Domínio de fluido e OpenFOAM")).id_salt("esc_dominio").open(abrir).show(ui, |ui| self.painel_dominio(ui, a));
     }
 
     fn preparar(&mut self, a: &Agora) {
@@ -129,6 +143,7 @@ impl Saida {
         }
         let dominio = a.grade.map(|g| a.dominio.as_ref().map_or(Err(ErroDominio::Incompleto), |d| dominio_fluido(a.sup, g, d)));
         self.pronto = Some(Pronto { chave: a.chave, dominio, livres: arestas_livres(a.sup).len() });
+        self.turbulento = None;
     }
 
     fn painel_dominio(&mut self, ui: &mut egui::Ui, a: &Agora) {
@@ -147,21 +162,46 @@ impl Saida {
         ui.label(format!("{} {} cm³", tr("Volume do fluido"), n3(d.volume / 1e3))).on_hover_text(tr("Medido na superfície da peça e nas tampas, não na grade."));
         let n = |p: Papel| d.regiao(p).count();
         fraco(ui, format!("1 {} · {} {} · {} {}", tr("entrada"), n(Papel::Saida), tr("saída(s)"), n(Papel::Tampa), tr("tampa(s)")));
+        self.comprimento = a.grade.zip(a.dominio.as_ref()).and_then(|(g, d)| g.comprimento(d)).unwrap_or(0.);
         if ui.button(tr("Gravar domínio (STL)")).on_hover_text(tr("Grava a superfície do fluido em metros, com um nome para cada parte: entrada, saídas, tampas e parede.")).clicked() {
-            self.pedido = true;
+            self.pedido = Some((Gravar::Stl, false));
+        }
+        ui.add_space(4.);
+        ui.label(RichText::new(format!("OpenFOAM · {}", tr("Experimental"))).strong());
+        fraco(ui, tr("Experimental porque o caso gravado ainda não foi rodado e conferido por nós contra uma resposta conhecida."));
+        match self.programa.get_or_insert_with(openfoam::detectar) {
+            Some(i) => fraco(ui, format!("✔ {} {}", tr("OpenFOAM encontrado em"), i.pasta.display())),
+            None => aviso(ui, tr("OpenFOAM não encontrado neste computador. Você pode gravar o caso assim mesmo e rodar em outro, ou instalar o programa e procurar de novo.")),
+        }
+        if ui.small_button(tr("Procurar de novo")).on_hover_text(tr("Procura outra vez o programa. Instalação dentro do WSL ou de um contêiner não aparece aqui.")).clicked() {
+            self.programa = None;
+        }
+        let re = a.reynolds.unwrap_or(0.);
+        let mut turbulento = self.turbulento.unwrap_or(re > RE_TRANSICAO);
+        if ui.checkbox(&mut turbulento, tr("Turbulento (k-ω SST)")).on_hover_text(tr("Liga o modelo de turbulência no caso gravado. Sugerido com Reynolds acima de 2300, que é onde o tubo redondo deixa de ser calmo.")).changed() {
+            self.turbulento = Some(turbulento);
+        }
+        if ui.button(tr("Gravar caso OpenFOAM")).on_hover_text(tr("Cria uma pasta nova com a malha, o fluido, as condições e um LEIA-ME que diz como rodar. O Fenkra não roda o programa.")).clicked() {
+            self.pedido = Some((Gravar::OpenFoam, turbulento));
         }
     }
 
     /// Atende o botão de gravar, fora do desenho do painel: abre o diálogo e avisa o que aconteceu.
-    pub fn gravar(&mut self, app: &mut App) {
-        if !std::mem::take(&mut self.pedido) {
-            return;
-        }
+    pub fn gravar(&mut self, app: &mut App, e: &EstudoEscoamento) {
+        let Some((o_que, turbulento)) = self.pedido.take() else { return };
         let Some(Ok(d)) = self.pronto.as_ref().and_then(|p| p.dominio.as_ref()) else { return };
         let nome = nome_de_arquivo(&app.open.doc.name);
-        let feito = {
+        let feito = match o_que {
+            Gravar::Stl => {
                 let Some(p) = crate::dialogo_dono::novo().add_filter("STL", &["stl"]).set_file_name(format!("{nome} - {}.stl", tr("fluido"))).save_file() else { return };
                 std::fs::write(&p, d.stl(|_| true)).map(|()| p.clone()).map_err(|x| (p, x))
+            }
+            Gravar::OpenFoam => {
+                let Some(p) = crate::dialogo_dono::novo().pick_folder() else { return };
+                let p = pasta_nova(&p, &format!("{nome}-openfoam"));
+                let caso = Caso { fluido: Fluido { densidade: e.densidade, viscosidade: e.viscosidade }, velocidade: e.velocidade, comprimento: self.comprimento, turbulento, iteracoes: 2000 };
+                openfoam::gravar(&p, d, &caso).map(|()| p.clone()).map_err(|x| (p, x))
+            }
         };
         match feito {
             Ok(p) => app.toast(format!("{}: {}", tr("Gravado"), p.display()), false),
@@ -173,6 +213,15 @@ impl Saida {
 fn nome_de_arquivo(n: &str) -> String {
     let s: String = n.chars().map(|c| if c.is_control() || "\\/:*?\"<>|".contains(c) { '_' } else { c }).collect();
     if s.trim().is_empty() { "peca".into() } else { s }
+}
+
+/// Pasta que ainda não existe: `nome`, `nome-2`, `nome-3`…
+fn pasta_nova(dentro: &Path, nome: &str) -> PathBuf {
+    let primeira = dentro.join(nome);
+    if !primeira.exists() {
+        return primeira;
+    }
+    (2..1000).map(|k| dentro.join(format!("{nome}-{k}"))).find(|p| !p.exists()).unwrap_or(primeira)
 }
 
 #[cfg(test)]
@@ -213,7 +262,13 @@ mod testes {
     }
 
     #[test]
-    fn nome_do_arquivo_nao_leva_simbolo_proibido() {
+    fn pasta_nova_nunca_cai_em_uma_que_existe() {
+        let base = std::env::temp_dir().join(format!("fenkra-b161-ui-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("a")).unwrap();
+        assert_eq!(pasta_nova(&base, "b"), base.join("b"));
+        assert_eq!(pasta_nova(&base, "a"), base.join("a-2"));
+        std::fs::remove_dir_all(&base).unwrap();
         assert_eq!(nome_de_arquivo("a/b:c"), "a_b_c");
         assert_eq!(nome_de_arquivo(" "), "peca");
     }
