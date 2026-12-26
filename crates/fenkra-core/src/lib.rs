@@ -9,6 +9,7 @@
 //! editar altera o objeto no lugar e as referências apontam para o `Id`, nunca para posições.
 
 pub mod aba_unif;
+pub mod alivio_serie;
 pub mod bspline_grade;
 pub mod cam;
 pub mod torno;

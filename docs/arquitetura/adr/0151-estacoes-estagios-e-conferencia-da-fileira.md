@@ -41,3 +41,10 @@ a chapa sai do corte com furo piloto, um painel tem várias bordas e o erro de b
 
 - **Estação pela origem ou caixa da peça:** erra em perfil L ou Z, em que a mesa não fica sobre a alma.
 - **Medir a ferramenta por retas:** uma alma fina paralela ao eixo passaria entre elas.
+
+## Furos de alívio em série (B582)
+
+A série é uma opção do furo flangeado, e não um comando novo: o colar, a prévia e a planificação já existem ali. A regra
+guarda proporção, margem e limites; centros e diâmetros são calculados do contorno da face a cada recálculo. Na
+planificada, alma e abas coplanares viram uma face só, e a altura medida ali sairia maior. Por isso a conta vale no estado
+em que o comando foi feito: no outro, o documento é calculado de novo até o comando. O custo é um cálculo a mais por série.

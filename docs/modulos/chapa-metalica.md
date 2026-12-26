@@ -10,7 +10,7 @@ Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchma
 - **Bainha e gota** (Bainha) — SmHem (tipos).
 - **Joggle** (Joggle) — SmJoggle (ângulo, plano, keep_length).
 - **Alívios de canto e dobra** (Alívio de canto) — SmCornerRelief; relief_kind na aba.
-- **Estampos, veneziana e furo flangeado** (Estampo, veneziana, furo flangeado) — SmStamp, SmLouver, SmFlangedHole.
+- **Estampos, veneziana e furo flangeado** (Estampo, veneziana, furo flangeado) — SmStamp, SmLouver, SmFlangedHole; furos de alívio em série na alma, pela altura local (B582).
 - **Planificação e DXF** (Dobrar/Desdobrar) — SmUnfold; bend_lines; tabela de dobras; DXF no desenho.
 
 ## 🟡 Parcial

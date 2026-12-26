@@ -907,6 +907,8 @@ impl App {
                         }
                     }
                 }
+                // B582: furos de alívio em série na alma de uma nervura que afina
+                "alivios" => crate::demo_chapa::alivios(&mut d, std::env::var("FENKRA_DEMO_PLANA").is_ok()),
                 // desdobrar parcial (B35): uma das duas abas planificada
                 "parcial" => {
                     d.features.truncate(2);
@@ -2895,6 +2897,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                         flip: false,
                         points: if crate::slots::is_unset(sk) { face_pts } else { vec![] },
                         standard: String::new(),
+                        serie: None,
                     }),
                 }))
             }

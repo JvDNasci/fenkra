@@ -759,6 +759,10 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, idx: usize, me: Id, kind: &mut F
             } else {
                 sketch_pick(ui, "smf_sk", "Centros", doc, idx, &mut h.sketch);
             }
+            if by_points && crate::chapa_alivio_ui::painel(ui, h, vars) {
+                crate::inverter::botao(ui, &mut h.flip);
+                return true;
+            }
             // tabela de série + linhas cadastradas pelo usuário
             let user = user_holes();
             let cur = if h.standard.is_empty() { tr("medidas à mão").to_string() } else { h.standard.clone() };

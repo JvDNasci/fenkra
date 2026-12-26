@@ -176,6 +176,7 @@ preferências do usuário.
 | `FENKRA_DEMO_CHAPA=canal` | canal em U sem comando de chapa e o Converter em chapa sobre ele (mapa de dobras); com `FENKRA_DEMO_PLANA=1` já aparece desdobrado; `FENKRA_DEMO_CHAPA=canto` com `FENKRA_EDITAR=FechaCanto` mostra a alça da folga do canto |
 | `FENKRA_DEMO_CHAPA=spline` | (B03) dobra por linha numa spline: a parede segue a curva; com `FENKRA_DEMO_PLANA=1`, a planificada com a linha de dobra curva e o rótulo |
 | `FENKRA_DEMO_CHAPA=linhas` / `linha_nova` | (B243, B249) dobra por linha, joggle e veneziana com nome fixo; `FENKRA_EDITAR=DobraLinha`, `Joggle` ou `Veneziana` abre o comando com a linha, as metades e as alças; `linha_nova` traz a dobra sem linha, no passo da face fixa |
+| `FENKRA_DEMO_CHAPA=alivios` | (B582) alma que afina com furos de alívio em série; `FENKRA_EDITAR=Alivios` abre o painel e `FENKRA_DEMO_PLANA=1` planifica |
 | `FENKRA_DEMO_CHAPA=planificada` | (B86) a peça de exemplo com veneziana, em aço carbono, planificada, com a janela de chapa aberta e a verificação da planificada já feita (blank, área, massa, dobras) |
 | `FENKRA_DEMO_CHAPA=funil` | (B35) aba entre perfis (`FENKRA_EDITAR=Funil`); com `FENKRA_DEMO_PLANA=1`, planificada |
 | `FENKRA_DEMO_CHAPA=animada` | (B304) janela de chapa com o controle de dobrar em `FENKRA_DEMO_DOBRA_PCT` (50 se faltar) e os glifos da ordem de dobra; `FENKRA_DEMO_ORDEM=repetida` põe as duas dobras no 1 |

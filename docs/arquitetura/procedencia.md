@@ -394,3 +394,7 @@ são secundárias, e os manuais oficiais de manutenção aeronáutica recusaram 
 ## Servidor de projetos (B215, B216, B593, 25/12)
 - Hash de senha: documentação das crates `argon2` e `password-hash`.
 - Trava de arquivo, rede e permissões: documentação da biblioteca padrão do Rust. Nenhum código de outro produto.
+
+## Furos de alívio em série na alma (B582, 26/12)
+- Proporção de 0,5 da altura, margem de 10 mm e menor diâmetro de 10 mm: valores de partida do programa, mostrados como
+  sugestão. Nenhuma tabela ou norma foi consultada; a distribuição é geometria escrita do zero.

@@ -107,3 +107,32 @@ pub fn planificada(d: &mut Document) {
         sp.flat = true;
     }
 }
+
+/// B582: alma de 300 que afina de 100 para 60, com três furos de alívio em série, no nome `Alivios` para
+/// `FENKRA_EDITAR`. Com `plana`, a planificada.
+pub fn alivios(d: &mut Document, plana: bool) {
+    d.features.truncate(2);
+    if let Some(sp) = d.sheet.as_mut() {
+        sp.thickness = s("1");
+        sp.radius = s("1");
+        sp.flat = plana;
+    }
+    let mut data = SketchData::default();
+    let mut n = 9_200_000u64;
+    let mut al = || {
+        n += 1;
+        Id(n)
+    };
+    let p = [[0., -50.], [300., -30.], [300., 30.], [0., 50.]].map(|q: [f64; 2]| data.add_point(&mut al, q[0], q[1]));
+    for i in 0..4 {
+        data.add_curve(&mut al, Curve::Line { a: p[i], b: p[(i + 1) % 4] }, false);
+    }
+    if let FeatureKind::Sketch(k) = &mut d.features[0].kind {
+        k.data = data;
+    }
+    let serie = Some(alivio_serie::SerieAlivio { n: s("3"), ..Default::default() });
+    let id = d.add_feature(FeatureKind::SmFlangedHole(SmFlangedHole { sketch: Id(u64::MAX - 14), diameter: s("8"), height: s("4"), flip: false, points: vec![[20., 0., 1.]], standard: String::new(), serie }));
+    if let Some(f) = d.feature_mut(id) {
+        f.name = "Alivios".into();
+    }
+}
