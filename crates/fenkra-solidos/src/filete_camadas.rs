@@ -128,3 +128,24 @@ pub(crate) fn entre_faces(b: &Shape, a: [f64; 3], c: [f64; 3], r: f64, lado: u8,
         }
     }
 }
+
+/// O filete sem documento, para o banco de casos: com `camadas` falso, só o caminho de sempre.
+pub fn por_arestas(b: &Shape, r: f64, mids: &[[f64; 3]], camadas: bool) -> Result<(Shape, Option<String>), String> {
+    let tags = vec![0; b.face_count() as usize];
+    let tol = b.bbox().map_or(1., |(a, c)| geo3d::dist(a, c) * 0.05).max(1.);
+    match b.edges_tagged(r, mids, tol, false, &tags) {
+        Ok((s, _)) => Ok((s, None)),
+        Err(e) if !camadas => Err(e.0),
+        Err(e) => insistir(b, r, mids, tol, &tags).map(|(s, _, a)| (s, Some(a))).ok_or(e.0),
+    }
+}
+
+/// Idem, entre duas faces.
+pub fn por_faces(b: &Shape, a: [f64; 3], c: [f64; 3], r: f64, camadas: bool) -> Result<(Shape, Option<String>), String> {
+    let tags = vec![0; b.face_count() as usize];
+    if camadas {
+        entre_faces(b, a, c, r, 0, &tags).map(|(s, _, a)| (s, a))
+    } else {
+        b.face_face_fillet_tagged(a, c, r, &tags).map(|(s, _)| (s, None)).map_err(|e| e.0)
+    }
+}
