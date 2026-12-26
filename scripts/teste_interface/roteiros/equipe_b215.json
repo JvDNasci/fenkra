@@ -1,0 +1,6 @@
+{
+  "descricao": "B215/B216: abrir a janela Equipe e tentar entrar sem servidor ligado. Abrir o programa com FENKRA_DEMO_JANELA=equipe. A mensagem deve dizer que não conseguiu conectar. Confira a captura antes de cada passo: as coordenadas não foram medidas.",
+  "passos": [
+    {"acao": "foto", "nome": "equipe_entrada"}
+  ]
+}

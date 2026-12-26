@@ -88,6 +88,7 @@ mod fabrica_ui;
 mod polir;
 mod projeto;
 mod ramos_ui;
+mod equipe;
 mod salvar;
 use salvar::Acao;
 
@@ -227,6 +228,8 @@ pub struct App {
     pub ctx_pointer: Option<egui::Pos2>,
     /// repetição de pontos (e planos normais) ao longo de uma curva, em edição
     pub repeat: Option<Repeat>,
+    /// servidor da equipe (B215, B216)
+    equipe: equipe::Equipe,
     /// janela de extração (simples/múltipla, propagação); `None` = fechada
     pub extract: Option<ExtractOpts>,
     /// últimas opções de extração usadas
@@ -501,6 +504,7 @@ impl App {
             dock_drag: None,
             ctx_pointer: None,
             repeat: None,
+            equipe: Default::default(),
             extract: None,
             extract_last: ExtractOpts::default(),
             open_pending: None,
@@ -7369,6 +7373,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             }
             if ui.button(tr("📂 Abrir projeto…")).clicked() {
                 self.open_project();
+            }
+            if ui.button(tr("Equipe…")).clicked() {
+                self.equipe.aberta = true;
             }
             return;
         };

@@ -63,6 +63,8 @@ impl App {
                 }
             }
             "ramos" => self.demo_abrir_mescla(ctx),
+            // B215: janela Equipe aberta, sem conectar
+            "equipe" => self.equipe.aberta = true,
             // B59: dois cliques em ◀ na barra de status: o objeto em trabalho volta dois comandos
             "passo_a_passo" => {
                 self.open.doc.passo_em_trabalho(fenkra_core::PassoTrabalho::Anterior);

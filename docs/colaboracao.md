@@ -80,6 +80,12 @@ Igual ao modo 2, numa máquina sua: com TLS, abra para a internet só a porta do
 só a do SSH. Rode como serviço com um usuário sem privilégio e pasta de dados legível só por ele.
 Há limite de tentativas de senha, de tamanho de mensagem, de conexões e de tempo por conexão.
 
+## Dentro do aplicativo
+
+Arquivo > **Equipe…**: informe o servidor, o usuário e a senha (e o arquivo de autoridade, se usar
+TLS). Dá para ver os projetos, receber um documento, enviar a peça aberta, reservar e ver quem está
+em quê. A senha não é gravada.
+
 ## Cópia, volta e mudança de lugar
 
 ```bash
@@ -93,6 +99,6 @@ Atualizar é trocar o executável e reiniciar; faça uma cópia antes.
 
 ## O que ainda não existe
 
-- Tela dentro do Fenkra para entrar no servidor: por enquanto é pela linha de comando.
+- Na tela do aplicativo: cadastro de usuários, histórico de versões e liberação (ficam na linha de comando).
 - Arquivos de malha ou textura citados pela peça não vão junto no envio.
 - Ramos pelo servidor e renovação automática de certificado.

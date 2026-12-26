@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: LGPL-2.1-or-later
+//! Traduções da janela Equipe (B215, B216).
+
+pub static TEXTOS: &[(&str, &str)] = &[
+    ("Equipe", "Team"),
+    ("Equipe…", "Team…"),
+    ("Servidor", "Server"),
+    ("nome ou número e porta. Sem certificado, só este computador ou a ponta de um túnel.", "name or number and port. Without a certificate, only this computer or the end of a tunnel."),
+    ("Autoridade (TLS)", "Authority (TLS)"),
+    ("arquivo autoridade.pem que confere o certificado do servidor; vazio = sem TLS", "authority.pem file that checks the server certificate; empty = no TLS"),
+    ("Senha", "Password"),
+    ("Entrar", "Sign in"),
+    ("Escolha um projeto", "Choose a project"),
+    ("Sair", "Sign out"),
+    ("Nome do projeto novo", "New project name"),
+    ("Criar projeto", "Create project"),
+    ("Reserva", "Reservation"),
+    ("Quem está", "Who is in it"),
+    ("Receber", "Get"),
+    ("Grava a versão atual num arquivo seu e abre.", "Writes the current version to a file of yours and opens it."),
+    ("Reservar", "Reserve"),
+    ("Só você grava este documento enquanto durar a reserva.", "Only you can write this document while the reservation lasts."),
+    ("Enviar a peça aberta", "Send the open part"),
+    ("Envia como versão nova do documento de onde ela veio, ou como documento novo.", "Sends it as a new version of the document it came from, or as a new document."),
+    ("Abra uma peça e salve num arquivo antes de enviar.", "Open a part and save it to a file before sending."),
+    ("Salve a peça aberta antes de receber outra.", "Save the open part before getting another one."),
+    ("Este arquivo foi recebido de outro projeto.", "This file was received from another project."),
+    ("A conexão com o servidor caiu.", "The server connection dropped."),
+    ("Também estão neste documento:", "Also in this document:"),
+    ("Enviado ao servidor.", "Sent to the server."),
+    ("O servidor não mandou o arquivo.", "The server did not send the file."),
+    ("Recebido em", "Received in"),
+];
