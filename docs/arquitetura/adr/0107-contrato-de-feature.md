@@ -818,6 +818,9 @@ costurada à curva da dobra) ou a web e a aba construídas da mesma curva exata.
 aba, em vez de costuradas com folga: as duas dividem a mesma aresta e não há interseção de superfícies. Vale antes da
 costura e da booleana, que seguem como reserva. `nervura_na_asa_enflechada_dobrada_suporte_loft` voltou à bateria com
 o aceite de menos de 20 s e 1 %; tempo e volume ainda por medir.
+Vale também para a fuselagem com a aba para baixo, que voltou à bateria (menos de 30 s e 1 %, por medir). Os −1,19 %
+dela eram em parte da conta do teste: a aba segue a inclinação do suporte e sai com 86,2°, e a teoria usava 90°, que tem
+0,74 % a mais. O teste agora usa o ângulo que o comando aplicou (`Analise::aba.ang`).
 
 **2. Mapa de deformação no 3D** (`crates/fenkra-app/src/chapa_deformacao.rs`). `curve_flange_lim_x` guarda a `Analise`
 de cada aba curva no `RecomputeResult::conformacoes` (comando, análise; também no cache por comando, como as prévias). O

@@ -248,8 +248,15 @@ pub fn area_e_perimetro(p: &[[f64; 2]]) -> (f64, f64) {
 
 /// Volumes teóricos de aba de 90° num contorno fechado convexo (giro 2π): web, total dobrada, total planificada.
 pub fn teoria(cont: &[[f64; 2]], t: f64, r: f64, len: f64) -> (f64, f64, f64) {
+    teoria_no_angulo(cont, t, r, len, 90.)
+}
+
+/// `teoria` com o ângulo da aba em graus. Num suporte por loft a aba segue a inclinação dele: na fuselagem de 1200 para
+/// 800 em 3000 mm a parede inclina atan(200 / 3000) = 3,8°, e a aba para baixo sai com 86,2°. Só isso tira 0,74 % do
+/// volume da aba na conta de 90°.
+pub fn teoria_no_angulo(cont: &[[f64; 2]], t: f64, r: f64, len: f64, ang: f64) -> (f64, f64, f64) {
     let (area, l) = area_e_perimetro(cont);
-    let a = std::f64::consts::FRAC_PI_2;
+    let a = ang.to_radians();
     let dev = a * (r + K * t) + len;
     let sec = a * t * (r + t / 2.) + len * t;
     let q = ((r + t).powi(3) - r.powi(3)) / 3. * (1. - a.cos()) + len * t * ((r + t / 2.) * a.sin() + len / 2. * a.cos());
@@ -264,6 +271,8 @@ pub struct Medida {
     pub lo: [f64; 3],
     pub hi: [f64; 3],
     pub segundos: f64,
+    /// ângulo da aba que o comando usou (o do suporte, nem sempre 90°)
+    pub ang: f64,
 }
 
 /// Monta, recalcula e confere o que vale para todo caso: status sem erro (aviso só de conformação), um corpo
@@ -274,6 +283,7 @@ pub fn roda(k: &Caso) -> Medida {
     let r = recompute(&d);
     let segundos = t0.elapsed().as_secs_f64();
     let estado = if k.flat { "planificada" } else { "dobrada" };
+    let ang = r.conformacoes.iter().find(|(id, _)| *id == aba).map_or(90., |(_, a)| a.aba.ang);
     let status = r.status[&aba].clone();
     match &status {
         Status::Ok => {}
@@ -286,13 +296,13 @@ pub fn roda(k: &Caso) -> Medida {
     let defl: f64 = std::env::var("FENKRA_DEFL").ok().and_then(|v| v.parse().ok()).unwrap_or(0.05);
     let volume = volume_da_malha(&forma, defl);
     let (lo, hi) = caixa_fina(&forma, 0.05);
-    Medida { status, volume, lo, hi, segundos }
+    Medida { status, volume, lo, hi, segundos, ang }
 }
 
 /// Confere a medição contra a teoria e escreve a linha da tabela.
 fn confere(k: &Caso, cont: &[[f64; 2]], tol: f64) -> Medida {
     let m = roda(k);
-    let (web, dobrada, plana) = teoria(cont, k.t, k.r, k.len);
+    let (web, dobrada, plana) = teoria_no_angulo(cont, k.t, k.r, k.len, m.ang);
     let teorico = if k.flat { plana } else { dobrada };
     let erro = (m.volume - teorico) / (teorico - web);
     let aviso = matches!(m.status, Status::Warning(_));
@@ -309,11 +319,13 @@ fn confere(k: &Caso, cont: &[[f64; 2]], tol: f64) -> Medida {
         if aviso { "aviso" } else { "ok" }
     );
     assert!(erro.abs() < tol, "{} ({}): volume {:.0} contra {:.0} (erro de {:.2} % do volume da aba)", k.nome, if k.flat { "planificada" } else { "dobrada" }, m.volume, teorico, erro * 100.);
-    // caixa em z: a web de t e a aba que sobe (ou desce) t + r + comprimento da face de referência
-    let extensao_z = if k.flat { k.t } else { k.t + k.r + k.len };
+    // caixa em z: a web de t e a aba que sobe (ou desce) r·(1 − cos a) + comprimento·sen a; com a > 90° a ponta mais
+    // alta é a da face de fora, t·|cos a| acima. Com 90° dá t + r + comprimento
+    let (sen, cos) = m.ang.to_radians().sin_cos();
+    let extensao_z = if k.flat { k.t } else { k.t + k.r * (1. - cos) + k.len * sen + k.t * (-cos).max(0.) };
     assert!((m.hi[2] - m.lo[2] - extensao_z).abs() < 0.3, "{}: caixa em z {:.2} contra {:.2}", k.nome, m.hi[2] - m.lo[2], extensao_z);
     // caixa em x e y: a do contorno mais o quanto a aba avança para fora (r + t dobrada; D planificada)
-    let fora = if k.flat { k.dev() } else { k.r + k.t };
+    let fora = if k.flat { k.dev() } else if cos > 0. { (k.r + k.t) * sen + k.len * cos } else { k.r + k.t };
     let (cx0, _) = cont.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p[0]), a.1.max(p[0])));
     let (cy0, cy1) = cont.iter().fold((f64::MAX, f64::MIN), |a, p| (a.0.min(p[1]), a.1.max(p[1])));
     assert!((m.lo[0] - (cx0 - fora)).abs() < 1.5, "{}: x mínimo {:.2} contra {:.2}", k.nome, m.lo[0], cx0 - fora);
@@ -435,10 +447,11 @@ fn nervura_na_asa_enflechada_dobrada_suporte_loft() {
     assert!(m.segundos < 20., "a dobra levou {:.1} s", m.segundos);
 }
 
-/// Fuselagem por loft com a aba para baixo (flip): a mesma união pela booleana geral da fuselagem com a aba para
-/// cima, medida em 80 s e −1,19 % do volume da aba. Fica de fora da bateria comum; roda com `--ignored`.
+/// Fuselagem por loft com a aba para baixo (flip). Eram dois problemas. O volume: a aba segue o suporte e sai com 86,2°,
+/// mas a conta era de 90°, que tem 0,74 % a mais; dos −1,19 % medidos sobram −0,45 %, o de sempre nas ovais. O tempo (80 s):
+/// a borda da web e a dobra se afastam 0,076 mm, a costura era recusada e a união caía na booleana geral; a chapa refeita
+/// com as arestas da aba (B589) dispensa as duas.
 #[test]
-#[ignore = "lento: a união da aba dobrada de um suporte loft é a booleana geral, de minutos"]
 fn caverna_na_fuselagem_loft_aba_para_baixo() {
     if !kernel_disponivel() {
         return;
@@ -449,7 +462,9 @@ fn caverna_na_fuselagem_loft_aba_para_baixo() {
     let mut k = caso("fuselagem 1200x900 -> 800x600, estação 1500", estacao, 1.2, 12., Via::Superficie, true, false);
     k.z0 = 1500.;
     k.suporte = Suporte::Loft { a, b, z1: 3000. };
-    confere(&k, &cont, 0.08);
+    let m = confere(&k, &cont, 0.01);
+    assert!((m.ang - 86.6).abs() < 0.7, "a aba segue o suporte: entre 90° − atan(200/3000) e 90° − atan(150/3000), veio {:.2}°", m.ang);
+    assert!(m.segundos < 30., "a dobra levou {:.1} s", m.segundos);
 }
 
 /// Fuselagem de dupla curvatura: loft entre ovais de 1200 × 900 e 800 × 600 em 3000 mm; a caverna fica na estação 1500.
