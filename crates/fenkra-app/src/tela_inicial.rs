@@ -342,7 +342,7 @@ fn bancada(b: crate::settings::Bench) -> &'static str {
 fn marca(ui: &mut egui::Ui, pal: &Paleta) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(egui::vec2(34., 34.), Sense::hover());
-        egui::Image::new(egui::include_image!("../../../assets/app/fenix-256.png")).corner_radius(7.).paint_at(ui, r);
+        egui::Image::new(egui::include_image!("../../../assets/app/fenix-64.png")).corner_radius(7.).paint_at(ui, r);
         ui.add_space(6.);
         ui.vertical(|ui| {
             ui.spacing_mut().item_spacing.y = 0.;

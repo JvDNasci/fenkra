@@ -4963,7 +4963,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             .default_width(460.)
             .show(ctx, |ui| {
                 ui.vertical_centered(|ui| {
-                    ui.add(egui::Image::new(egui::include_image!("../../../assets/app/fenix-256.png")).corner_radius(16.).fit_to_exact_size(egui::vec2(88., 88.)));
+                    ui.add(egui::Image::new(egui::include_image!("../../../assets/app/fenix-128.png")).corner_radius(16.).fit_to_exact_size(egui::vec2(88., 88.)));
                     ui.label(RichText::new("Fenkra").size(24.).strong());
                     ui.label(RichText::new(format!("{} {}", tr("Versão"), env!("CARGO_PKG_VERSION"))).weak());
                     ui.label(tr(BRAND_TAGLINE));
