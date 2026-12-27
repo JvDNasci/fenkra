@@ -1,5 +1,7 @@
 # Estrutural e soldas
 
+**Português** · [English](estrutural-e-soldas.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/estrutural-e-soldas.md](../benchmark/estrutural-e-soldas.md).
 
 ## ✅ Pronto

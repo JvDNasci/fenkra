@@ -1,5 +1,7 @@
 # Módulos
 
+**Português** · [English](README.en.md)
+
 Estado de cada módulo no Fenkra (alpha.26), gerado do [catálogo](../benchmark/catalogo.md).
 
 | Módulo | ✅ | 🟡 | ❌ |

@@ -1,5 +1,7 @@
 # Superfícies e wireframe
 
+**Português** · [English](superficies-e-wireframe.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/superficies-e-wireframe.md](../benchmark/superficies-e-wireframe.md).
 
 ## ✅ Pronto

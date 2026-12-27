@@ -1,8 +1,10 @@
 # Automação sem interface: comandos e contrato JSON, versão 1
 
+**Português** · [English](api-json.en.md)
+
 O mesmo conjunto de comandos atende à linha de comando (`fenkra-cli`), à [API Python](../../python/fenkra/__init__.py) e
 ao [servidor MCP](../automacao/mcp.md). Nenhum deles interpreta código: há uma lista fechada de comandos, com dados em
-JSON. **Decisão:** [ADR 0038](../arquitetura/adr/0038-automacao-e-servidor-mcp.md).
+JSON. **Decisão:** [ADR 0039](../arquitetura/adr/0039-automacao-e-servidor-mcp.md).
 
 ## Regras que valem para todos
 
@@ -95,6 +97,10 @@ Um comando que entra na árvore mas falha no cálculo não é erro da chamada: a
 | `mover_junta` | `junta`, `valor`, `grau` | `pedido`, `alcancado`, `no_batente`; `status` é `aviso` quando não chegou |
 | `acoplar_juntas` | `tipo` (`engrenagem`, `pinhao_cremalheira`, `cabo`), `a`, `b`, `razao`, `id` | `id`, `razao` |
 | `conferir_interferencia` | `tolerancia`, `contato`, `varrer` (`junta`, `grau`, `de`, `ate`, `posicoes`) | `livre`, `pares` (`a`, `b`, `tipo`, `volume`, `caixa`); com `varrer`, `posicoes` e `primeira_interferencia_em` |
+| `criar_prendedores` | `id`, `nome`, `familia`, `tamanho`, `comprimento` (mm ou `auto`), `superior`, `inferior` (famílias de arruela e porca), `componentes`, `furos`, `pontos` (`componente`, `ponto`, `sentido`), `folga` (0, 1, 2), `classe`, `aperto` (N), `atrito` | `id`, `nome`, `tamanho`, `prendedores` (`nome`, `comprimento`, `componentes`), `avisos` |
+| `verificar_prendedores` | `conjunto`, `cargas` (`componente`, `ponto`, `forca` em N, `momento` em N·m), `so_carga`, `classe`, `aperto`, `atrito`, `chapas` (`{"id": {"material", "fu"}}`), `majoracao` (padrão 1,5), e os campos de `simular_mecanismo` | `estado` (`verificada`, `reprovada`, `nao_verificada`), `motivo`, `aproveitamento` (1 = no limite), `apoio`, `casos` (força e momento na união), `prendedores` (`corte_n`, `tracao_n`, `manda`, `caso`, `contas`), `sugestao` (`tamanho`, `furo_mm`, `aproveitamento`, `atual`) ou `sem_sugestao`, `avisos` |
+| `quatro_barras` | `acao` (`estudar`, `criar`), `barras` (4, 5), `medidas` ou `pares` ou `curso`, `razao_tempo`, `transmissao_minima`, `faixa`, `base`, `torcao`, `s2`, `s4`, `quantidade`, `semente`, `proposta`, `ramo`, `tolerancia`, `posicoes`, `relatorio`; para criar, `largura`, `espessura`, `pino`, `folga`, `material`, `em_pe`, `inicio`, `nome`, `prefixo`, `sobrescrever` | estudar: `escolhida` (`medidas`, `curso`, `curvas`...), `estatistica`, `propostas`, `leitura`; criar: `medidas`, `secao`, `inicio`, `arquivos`, `componentes`, `juntas`, `solucao` |
+| `simular_pessoa` | `nome`, `inicio` (`ponto`, `giro`), `roteiro` (lista de passos com `acao`, `nome` e os campos da ação), `corpos` (`sexo`, `percentil`), `relatorio`, `sobrescrever` | `manequim`, `duracao`, `quadros`, `corpos`, `acoes` (`nome`, `inicio`, `fim`, `rula`, `reba`, `choques`: `peca`, `parte`, `entra`, `t`, `onde`), `conclusoes` (`gravidade`, `acao`, `o_que`, `medida`), `aviso`, `relatorio`, `pecas_que_nao_fecharam`, `pecas_sem_conferir` |
 | `colorir` | `cor` (`[r, g, b]`, `"#rrggbb"` ou `null`), `item`, `componente` | a cor aplicada |
 | `publicacoes` | `arquivo` | `publicacoes` (`nome`, `tipo`, `valor`) |
 | `vincular` | `de`, `publicacao`, `para`, `parametro`, `sobrescrever` | `parametro`, `valor` |

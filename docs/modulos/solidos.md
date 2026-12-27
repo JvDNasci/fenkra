@@ -1,5 +1,7 @@
 # Sólidos
 
+**Português** · [English](solidos.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/solidos.md](../benchmark/solidos.md).
 
 ## ✅ Pronto

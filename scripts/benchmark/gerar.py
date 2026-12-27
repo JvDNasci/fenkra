@@ -122,6 +122,14 @@ def fonte_link(k, rel='.'):
     return f'[`{k}`](fontes.md)'
 
 
+def gravar_modulo(nome, texto):
+    """Grava docs/modulos/<nome>.md, com o seletor de idioma quando há <nome>.en.md ao lado."""
+    if os.path.exists(os.path.join(MOD, nome + '.en.md')):
+        titulo, resto = texto.split('\n', 1)
+        texto = f'{titulo}\n\n**Português** · [English]({nome}.en.md)\n{resto}'
+    open(os.path.join(MOD, nome + '.md'), 'w', encoding='utf-8').write(texto)
+
+
 def main():
     ids = [x['id'] for x in F]
     assert len(ids) == len(set(ids)), 'IDs repetidos'
@@ -179,7 +187,7 @@ def main():
             ys = [x for x in xs if x['status'] == s]
             if ys:
                 M += [f'## {ST[s]} {tit}', ''] + [f'- **{x["nome"]}** ({x["fenkra"]}) — {x["nota"]}' + (f' `{x["backlog"]}`' if x['backlog'] else '') for x in ys] + ['']
-        open(os.path.join(MOD, SLUG[m] + '.md'), 'w', encoding='utf-8').write('\n'.join(M))
+        gravar_modulo(SLUG[m], '\n'.join(M))
 
     # ---- índices
     R = ['# Benchmark', '', 'Comparação do Fenkra com CAD avançado B, CAD avançado A e CAD avançado C usando **só material público**.', '',
@@ -205,7 +213,7 @@ def main():
     for m in ORDEM:
         xs = [x for x in F if x['modulo'] == m]
         MI.append(f'| [{m}]({SLUG[m]}.md) | {sum(x["status"]=="ok" for x in xs)} | {sum(x["status"]=="parcial" for x in xs)} | {sum(x["status"]=="nao" for x in xs)} |')
-    open(os.path.join(MOD, 'README.md'), 'w', encoding='utf-8').write('\n'.join(MI) + '\n')
+    gravar_modulo('README', '\n'.join(MI) + '\n')
     print(len(F), 'features', tot)
 
 

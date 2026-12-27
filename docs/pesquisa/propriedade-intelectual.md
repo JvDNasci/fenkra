@@ -546,7 +546,7 @@ Quadro geral:
 
 **Resultado:** relatório entregue acima. Nenhum arquivo do repositório foi criado ou alterado, e não houve commit, push, release nem delegação.
 
-**Arquivos temporários:** só no scratchpad, fora do repositório. São `meta.json`, `meta.err`, `an.py` e `lic.txt`, em `C:\Users\JOO~1\AppData\Local\Temp\claude\C--Users-Jo-o-Projetos-projeto-cad\15af042d-1deb-42e6-b062-81c4917c8c34\scratchpad\`. Servem para repetir a contagem de licenças das crates. Não escrevi o arquivo de plano do modo de planejamento, porque o pedido proibia criar arquivos.
+**Arquivos temporários:** só no scratchpad, fora do repositório. São `meta.json`, `meta.err`, `an.py` e `lic.txt`, em `%TEMP%`. Servem para repetir a contagem de licenças das crates. Não escrevi o arquivo de plano do modo de planejamento, porque o pedido proibia criar arquivos.
 
 **Checagens executadas:**
 - `cargo metadata --locked --offline --filter-platform x86_64-pc-windows-msvc`, só leitura. Retornou 266 pacotes e nenhuma licença GPL-only nem AGPL; só a dupla `self_cell` e o pacote de fontes do egui merecem tratamento.

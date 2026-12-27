@@ -1,5 +1,7 @@
 # Como usar o Fenkra
 
+**Português** · [English](como-usar-o-fenkra.en.md)
+
 Guia para quem vai modelar no Fenkra. Explica os gestos que valem em todo o programa e, por bancada, o
 que cada comando faz e quando usar. O Fenkra está em alpha: onde um comando ainda tem defeito conhecido,
 o texto diz **em correção**, sem data. O estado foi levantado em 21/11/2026 (develop depois da alpha.41).

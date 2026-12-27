@@ -1,5 +1,7 @@
 # PMI 3D
 
+**Português** · [English](pmi-3d.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/pmi-3d.md](../benchmark/pmi-3d.md).
 
 ## ✅ Pronto

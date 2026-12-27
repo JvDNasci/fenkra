@@ -1,5 +1,7 @@
 # Roadmap — Fenkra
 
+**Português** · [English](roadmap.en.md)
+
 > As fases são ordem de prioridade, não calendário. Estratégia: **fundação sólida primeiro**, depois
 > **uma versão funcional de cada módulo** com menu minimalista e features completas em opções.
 

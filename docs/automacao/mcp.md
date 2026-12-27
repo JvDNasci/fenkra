@@ -1,5 +1,7 @@
 # Servidor MCP do Fenkra
 
+**Português** · [English](mcp.en.md)
+
 `fenkra-mcp` deixa um agente reconstruir uma peça por comandos: ele lê um STEP, monta a árvore, compara com o alvo e
 corrige. O resultado é árvore de verdade, com esboços cotados e parâmetros, não um corpo importado.
 
@@ -55,7 +57,7 @@ do cliente.
 | `consultar_step` | Caixa, massa, faces, arestas, planos, cilindros e furos de um STEP. Pede aceite |
 | `nova_peca`, `abrir_peca` | Começar do zero ou abrir `.fkx` e `.fkp` |
 | `listar_parametros`, `definir_parametro` | Parâmetros da peça |
-| `criar_plano`, `criar_esboco` | Plano deslocado; esboço com geometria, restrições e cotas |
+| `criar_plano`, `criar_esboco` | Plano deslocado, girado num eixo ou sobre uma face plana da peça (aba inclinada); esboço com geometria, restrições e cotas |
 | `extrudar`, `furar`, `filetar`, `chanfrar` | Os comandos de modelagem |
 | `desfazer` | Volta o último comando que mudou a peça |
 | `recalcular`, `medir`, `topologia_modelo` | Status, medidas e topologia da peça em edição |
@@ -79,6 +81,7 @@ do cliente.
 | `inserir_da_biblioteca` | Gera a peça normalizada (família, tamanho, comprimento), grava o `.fkp` na pasta e, com montagem em edição, insere como componente. Arquivo igual que já existe é reusado; outro no mesmo nome é recusado |
 | `definir_chapa` | Liga a chapa metálica na peça ou muda espessura, raio, fator K, compensação e alívios; `planificada` mede e mostra a peça desdobrada |
 | `criar_parede_chapa`, `criar_aba`, `criar_bainha`, `dobrar_chapa` | Chapa metálica, geradas do esquema: parede a partir de esboço fechado, aba e bainha numa aresta (ponto sobre ela, de `selecionar`), dobra por linha |
+| `fechar_canto`, `aliviar_canto`, `recortar_chapa` | Chapa metálica: canto entre duas abas, alívio no vértice e recorte que acompanha a dobra |
 | `criar_membro`, `criar_placa_extremidade`, `criar_reforco` | Estrutural, geradas do esquema: perfis sobre as retas de um esboço ou de referência, com tratamento de canto; placa na ponta; reforço no encontro de dois membros |
 | `lista_de_corte` | Estrutural: um item por perfil, comprimento e corte de ponta iguais, com quantidade, barras, material, ângulo de cada ponta e comprimento total |
 | `nova_montagem`, `inserir_componente` | Montagem ao lado da peça; componentes são peças `.fkp` da pasta (grave com `salvar_peca`), e o primeiro entra fixo |
@@ -89,6 +92,10 @@ do cliente.
 | `criar_junta`, `limitar_junta`, `mover_junta` | Junta com movimento, faixa de cada grau e posição; o limite segura, e a resposta traz o valor pedido e o alcançado |
 | `acoplar_juntas` | Engrenagem, pinhão e cremalheira ou cabo entre duas juntas |
 | `conferir_interferencia` | Volume comum entre as peças, parado ou ao longo de uma junta |
+| `criar_prendedores` | Parafusos ou rebites da biblioteca nos furos da montagem, com arruelas e porca, no comprimento da norma. Com o `id` de um conjunto que existe, troca só o que veio no pedido |
+| `verificar_prendedores` | Força em cada prendedor pelo equilíbrio da montagem e se ele e as chapas aguentam, com a conta, a fonte e o menor tamanho que passa. O que não tem dado sai como não verificado |
+| `quatro_barras` | Mecanismo de 4 barras (plano ou com eixos cruzados) ou de 5 com 2 motores: `estudar` dá estatística, propostas e curvas; `criar` gera as peças e a montagem com as juntas |
+| `simular_pessoa` | Uma pessoa segue um roteiro na montagem (andar, subir, abrir a porta, apoiar, agachar, ajoelhar, descer): confere choque, folga, alcance, equilíbrio e postura em três corpos, guarda a animação e grava uma página HTML |
 | `colorir` | Cor da peça, de um item ou de um componente |
 | `ver_publicacoes`, `vincular`, `atualizar_vinculos` | Valor publicado por uma peça e seguido por outra ou pela montagem. Gravar numa peça pede `sobrescrever` |
 | `salvar_recurso`, `ver_recursos`, `inserir_recurso`, `atualizar_recurso` | Recurso de usuário: comandos guardados num `.fku` com entradas e parâmetros publicados, postos em outras peças e refeitos quando a definição muda |

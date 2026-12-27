@@ -1,5 +1,7 @@
 # Biblioteca de normas
 
+**Português** · [English](biblioteca-de-normas.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/biblioteca-de-normas.md](../benchmark/biblioteca-de-normas.md).
 
 ## ✅ Pronto

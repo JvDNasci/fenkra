@@ -1,5 +1,7 @@
 # Desenvolvimento
 
+**Português** · [English](desenvolvimento.en.md)
+
 Como compilar, testar, gerar release e versionar o Fenkra (Rust + OpenCASCADE 8.0.1).
 O que já existe em cada módulo está no [checklist](requisitos/checklist.md) e nos arquivos de [módulos](modulos/).
 
@@ -104,7 +106,7 @@ preferências do usuário.
 | `FENKRA_DEMO_DEFORMACAO=1` | liga "Mostrar deformação" (B579): a aba de linha de dobra curva vem pintada pela deformação da borda livre e a legenda abre; use com `FENKRA_ABRIR=<arquivo>` (ex.: `docs/pesquisa/asa/nervura.fkp`) |
 | `FENKRA_DEMO_CHAPA`, `_EST`, `_SUP`, `_ASM`, `_PMI`, `_DWG` | abre o exemplo de cada bancada |
 | `FENKRA_DEMO_ASM=<nome>` | montagem de exemplo com: `mec` (mecanismo), `cmd` (restrição com fantasma), `junta` (junta automática), `simbolos` (cota e junta no modelo), `manip` (manipulador numa dobradiça), `limites` (arco e trilho de uma junta escolhida), `limites_cmd` (limites na criação da junta), `conflito` (proposta sem solução, com a restrição apontada), `exibicao`, `explosao` e `explosao_anim` (painel de exibição em cada aba), `duzentas` (200 restrições), `inserir` e `inserir_vazia` (peça no cursor), `interf`, `interf_oculta` e `interf_transparente` (realce da interferência), `repeticao` (fantasmas e marcas), `fixadores` (assistente), `conjunto` (caixa do conjunto com pilha de cinco itens, alvos por furo, ponto e vetor), `conjunto_regras` (com o cadastro de regras por cor), `conjunto_cerca` (cerca desenhada sobre os furos e pontos), `encaixe` (pontos de encaixe), `grade<N>` (N peças iguais), `bom_config` (lista de peças com o PN de cada configuração e o erro de uma inexistente), `subproduto` (B439: subproduto com a peça Tampa ao lado das placas, gravado no `conjunto.fka` para o teste de mouse abrir pela linha de comando) |
-| `FENKRA_DEMO_ESTUDO=<caso>` | com `FENKRA_DEMO_ASM=mec`, estudo de movimento na coluna (B121, B123): `falta` (giro sem comando marcado no 3D), `posicoes` (três posições gravadas, percurso tocado e parado no meio, com trajetória e gráficos), `exportar` (o mesmo, exportando para `FENKRA_DEMO_EXPORTAR_ANIMACAO=<pasta>`, que recebe `animacao.csv`, `quadro_NNNN.png` e `pronto.txt`) |
+| `FENKRA_DEMO_ESTUDO=<caso>` | com `FENKRA_DEMO_ASM=mec`, estudo de movimento na coluna (B121, B123): `falta` (giro sem comando marcado no 3D), `forcas` (o mecanismo solto com o peso das peças e os gráficos de reação), `tensao` (o mesmo, e depois a tensão na peça que se move), `posicoes` (três posições gravadas, percurso tocado e parado no meio, com trajetória e gráficos), `exportar` (o mesmo, exportando para `FENKRA_DEMO_EXPORTAR_ANIMACAO=<pasta>`, que recebe `animacao.csv`, `quadro_NNNN.png` e `pronto.txt`) |
 | `FENKRA_DEMO_ASM=grade<N>` / `variado<N>` / `inserir_limite` | N peças iguais; N peças diferentes (nenhuma divide malha); peça na mão com teto de triângulos baixo, para ver a oferta da versão simplificada |
 | `FENKRA_DEMO_ASM=perdida` | restrição cuja face sumiu da peça, já selecionada: ⚠ na árvore, selo PERDIDA e o botão Reancorar |
 | `FENKRA_MEDIR_QUADROS=<arquivo.csv>` | grava o tempo de CPU de cada quadro, as fases pesadas e os bytes na placa (B125, B259) |
@@ -215,6 +217,7 @@ preferências do usuário.
 | `FENKRA_DEMO_PREVIA=passo_<mm>` e `FENKRA_DEMO_PASSO=1` | caixa com esse lado e a extrusão aberta; a seta mostra o salto do arrasto em mm e em pixels |
 | `FENKRA_DEMO_PREVIA=plano_<mm>` e `FENKRA_DEMO_INVERTER=1` | (B228) cubo com esse lado e o plano deslocado de 0,4 lado aberto: retângulo translúcido, seta, rótulo e botão de inverter; com `FENKRA_DEMO_INVERTER=1` o botão é apertado uma vez |
 | `FENKRA_DEMO_PREVIA=ponto_xyz` | (B228) ponto por coordenadas aberto: três setas, três planos e a esfera de posição no meio |
+| `FENKRA_DEMO_AJUDAR=<mensagem>` | (B677) abre a janela "Ajudar a corrigir" com essa mensagem de falha |
 | `FENKRA_DEMO_JANELA_NATIVA=<painel>` | (B366) abre o painel (`comando`, `curso`...) numa janela nativa própria, à direita, cobrindo menos da metade da principal (a foto do `FENKRA_DEMO_FOTO` só pega a principal; a nativa se captura pela janela do sistema) |
 | `FENKRA_DEMO_CURSO=tutoriais` | (B376) painel do curso na aba Tutoriais; `aula:tut_flange` abre um tutorial |
 | `FENKRA_DEMO_SKETCH_CURSOR=x,y` | com `FENKRA_DEMO_SKETCH`, põe o cursor nessas coordenadas do plano do sketch |
@@ -247,6 +250,7 @@ preferências do usuário.
 | `FENKRA_DEMO_REVERSA=livre` | (B175) a mesma tela com uma lombada e a superfície NURBS já ajustada |
 | `FENKRA_DEMO_COMPOSITOS=<vazio\|molde\|camada\|todas\|corte\|cisalhamento\|solido>` | (B622) abre a bancada Compósitos com o painel curvo de exemplo: sem laminado, no passo do molde, com o reforço escolhido, com as camadas separadas, em corte ou com o sólido gerado; `cisalhamento` usa um painel de dupla curvatura. `FENKRA_DEMO_COMPOSITOS_PASSO=<3 a 5>` rola o painel até o passo |
 | `FENKRA_DEMO_ERGONOMIA=<vazio\|corpo\|postura\|alcance\|longe\|conforto\|avaliacao\|animacao>` | (B152, B178, B208, B209) abre a bancada Ergonomia com o posto de exemplo: sem manequim, em cada passo do painel, com a mão presa num ponto fora do alcance, curvado com o mapa de cores ou no meio da sequência |
+| `FENKRA_DEMO_PESSOA=<pasta\|tocar>` | (B676) com `FENKRA_DEMO_ARQUIVO=<montagem.fka>`, abre a bancada Ergonomia no primeiro manequim com sequência e grava `quadro_NNNN.png` na pasta, 24 por segundo de animação, com `pronto.txt` no fim; `tocar` só toca. O ângulo vem de `FENKRA_DEMO_CAMERA` |
 | `FENKRA_DEMO_VERIFICAR=1` | abre o painel Verificar requisitos com um requisito de cada tipo (se a peça não declarar nenhum) e já confere (B418) |
 | `FENKRA_SEM_CACHE_FORMA=1` | desliga o cache em disco da conversão da forma livre, para medir ou capturar o progresso (B426); `FENKRA_CACHE_FORMA=<pasta>` troca a pasta do cache |
 | `FENKRA_DEMO_PARAM=1` | na montagem aberta, abre os parâmetros da montagem com o primeiro valor publicado por uma peça já ligado (B409): linha travada com a origem e o botão Soltar |

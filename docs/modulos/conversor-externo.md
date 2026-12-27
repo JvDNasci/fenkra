@@ -1,5 +1,7 @@
 # Conversor externo
 
+**Português** · [English](conversor-externo.en.md)
+
 O Fenkra lê formatos públicos. Formato fechado ele não decifra. Se você tem instalado um programa que converte esse
 formato, o Fenkra pode chamá-lo e importar o resultado.
 

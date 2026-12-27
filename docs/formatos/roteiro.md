@@ -1,5 +1,7 @@
 # Roteiro (`fenkra-roteiro`)
 
+**Português** · [English](roteiro.en.md)
+
 Sequência de comandos do Fenkra em JSON, com parâmetros, repetição e condição. É dado, não código: nada é
 interpretado além de contas, e só os comandos tocam em arquivo, sempre dentro da pasta do projeto.
 

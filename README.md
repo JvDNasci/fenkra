@@ -44,7 +44,7 @@ is an editable part with its history, not a dead mesh.
 3. Ask for a part: *"Make a 100 × 60 × 10 mm plate with four 8 mm holes, 10 mm from the edges, and check the volume."*
 
 The server itself opens no network connection, and imported STEP data is blocked until you allow it. What your AI client
-sends to its model depends on that client. Details in the [MCP guide](docs/automacao/mcp.md) (Portuguese).
+sends to its model depends on that client. Details in the [MCP guide](docs/automacao/mcp.en.md).
 
 ## Install
 
@@ -57,12 +57,12 @@ To build from source you need Rust, the MSVC C++ tools and OpenCASCADE through v
 cargo run -p fenkra-app --release
 ```
 
-Step by step: [development guide](docs/desenvolvimento.md) (Portuguese). Only Windows x64 is tested today.
+Step by step: [development guide](docs/desenvolvimento.en.md). Only Windows x64 is tested today.
 
 ## Learn more and contribute
 
-- [Documentation index](docs/README.md) · [Backlog](docs/backlog/backlog.md) · [Architecture decisions](docs/arquitetura/adr/)
-- [How to contribute](CONTRIBUTING.md). The first pull request asks you to accept the [CLA](CLA.md).
+- [Documentation index](docs/README.en.md) · [Backlog](docs/backlog/backlog.md) (Portuguese) · [Architecture decisions](docs/arquitetura/adr/) (Portuguese)
+- [How to contribute](CONTRIBUTING.en.md). The first pull request asks you to accept the [CLA](CLA.md) (in Portuguese).
 - Found a bug? [Open an issue](https://github.com/jvdnasci/fenkra/issues) with the version, the steps and, if you can
   share it, the file.
 

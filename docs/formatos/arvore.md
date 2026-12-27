@@ -1,5 +1,7 @@
 # Árvore paramétrica de intercâmbio (`.fkx`), versão 1
 
+**Português** · [English](arvore.en.md)
+
 Formato aberto para levar a **receita** de uma peça, e não só o corpo pronto: esboços com geometria,
 restrições e cotas, comandos com parâmetros, nomes, cores e estrutura de montagem. O Fenkra lê e grava
 este formato. Qualquer programa ou script pode gravá-lo seguindo esta página.
@@ -8,7 +10,7 @@ este formato. Qualquer programa ou script pode gravá-lo seguindo esta página.
   A leitura do Fenkra valida por esse mesmo arquivo.
 - **Decisão:** [ADR 0035](../arquitetura/adr/0035-esquema-aberto-de-arvore-parametrica.md).
 - **Scripts para outros programas:** o projeto não distribui nenhum por enquanto. Veja a
-  [ADR 0034](../arquitetura/adr/0034-termos-das-apis-e-exportadores-por-script.md).
+  [ADR 0036](../arquitetura/adr/0036-termos-das-apis-e-exportadores-por-script.md).
 
 ## Regras gerais
 
@@ -86,6 +88,8 @@ Cada uma tem `id`, `nome` e `definicao`, com `tipo`:
 |---|---|
 | `plano_deslocado` | `base` (plano), `deslocamento` |
 | `plano_fixo` | `origem`, `x`, `normal`. Fica parado: não segue nenhuma face |
+| `plano_de_face` | `origem` (ponto sobre uma face plana), `x`, `normal`. Anda com a face na direção da normal |
+| `plano_angulo` | `base` (plano), `eixo`, `angulo` em graus |
 | `ponto` | `x`, `y`, `z` (expressões), `sistema` (plano, opcional) |
 | `reta` | `ponto`, `direcao` (eixo), `inicio`, `fim` |
 | `reta_pontos` | `a`, `b` (pontos); `inicio`, `fim`, prolongamento além de cada ponta |
@@ -116,6 +120,9 @@ A ordem da lista é a ordem do histórico. Cada item tem `id`, `nome`, `comando`
 | `aba` | `aresta` (ponto sobre uma aresta reta da chapa), `comprimento`, `angulo`; `raio`, `recuo1`, `recuo2`, `inverter`, `alivio`, `alivio_forma`, `lado` (`dobra_fora`, `material_fora`, `material_dentro`), `meia_esquadria` |
 | `bainha` | `aresta`, `comprimento`; `folga` (0 esmaga), `inverter`, `forma` (`fechada`, `gota`, `enrolada`) |
 | `dobra` | `a`, `b` (pontos da linha sobre a face), `angulo`; `raio`, `inverter` (o outro lado gira), `para_baixo`, `esboco` (cada reta dele vira uma dobra), `posicao` (`centro`, `inicio`, `fim`, `vertice_externo`) |
+| `canto_fechado` | `em` (vértice da chapa entre duas abas de 90°), `folga`; `encontro` (`topo`, `sobreposto`, `sob`, `aberto`), `cobertura` (0 a 1), `estreito`, `todos`, `inverter`, `alivio` (`nenhum`, `redondo`, `quadrado`, `rasgo`), `alivio_tamanho` |
+| `alivio_canto` | `em`, `tamanho`; `forma` (`redondo`, `quadrado`, `gota`, `aeronautico`, `rasgo`) |
+| `recorte_chapa` | `esboco`; `folga`, `inverter`, `reto` (não segue as dobras), `na_planificada` (o esboço está sobre a chapa planificada) |
 | `membro` | `caminhos` (curvas), `secao`, `cotas`; `familia`, `designacao`, `ancoragem` (0 a 9), `angulo`, `deslocamento_x`, `deslocamento_y`, `prolongamento1`, `prolongamento2`, `canto` (`nenhum`, `meia_esquadria`, `aparar`, `encaixe`), `folga`, `material`, `espelhar`, `encaixe` (`cut`, `wall`, `face`, `slot`, `ordem`) |
 | `placa_extremidade` | `em` (ponto na face da ponta do membro), `espessura`, `sobra`; `lado` (`externo`, `interno`), `recuo`, `sobra_em` (`mm` ou `parede`), `furos` (`diametro`, `borda`) |
 | `solda` | `faces1`, `faces2` (um ponto sobre cada face), `perna`; `formato` (`plano`, `convexo`, `concavo`), `solido`, `comprimento` e `passo` ou `vao` (intermitente), `alternado`, `tangentes`, `material`. As faces se tocam ou têm folga de até `folga_max` mm (padrão 1); acima disso o cordão não é aplicado e o comando dá erro |
@@ -227,5 +234,5 @@ filete variável e chanfro de duas medidas; padrão por pontos; geometria extern
 número; posição do texto das cotas; acabamento e textura; pastas; PMI; restrições de montagem.
 
 Ao gravar, o Fenkra lista cada comando desses, e quem dependia dele, no campo `fora` e no aviso da tela. O plano
-de uma face vira `plano_fixo`, na posição gravada no documento, e deixa de seguir a face. Do mesmo jeito, a
+de uma face vira `plano_de_face` e segue a face; se a face ainda não tinha nome no documento, vira `plano_fixo`. A
 aresta do modelo que guia um membro vira `{"pontos": [...]}`.

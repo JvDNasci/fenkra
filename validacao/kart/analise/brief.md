@@ -2,7 +2,7 @@
 
 Responda em português do Brasil. Você analisa o que o projeto-teste do kart produziu, com olhar crítico.
 
-Fontes, em `C:\Users\João\Projetos\projeto-cad\validacao\kart\`:
+Fontes, em `validacao\kart\`:
 - `diario/` e `diario/diario.jsonl`: 138 capturas com peça, bancada, etapa e legenda.
 - `relatorio.md`, `resultados.md`, `bugs.md`.
 

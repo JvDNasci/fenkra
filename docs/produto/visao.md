@@ -1,5 +1,7 @@
 # Fenkra CAD — Documento de Visão
 
+**Português** · [English](visao.en.md)
+
 > Rascunho v0.2. Revisar e ajustar.
 
 ## 1. Problema

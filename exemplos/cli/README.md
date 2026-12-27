@@ -1,5 +1,7 @@
 # Exemplos prontos do fenkra-cli
 
+**Português** · [English](README.en.md)
+
 Cada arquivo tem um pedido JSON por linha e roda direto, numa pasta vazia:
 
 ```bash

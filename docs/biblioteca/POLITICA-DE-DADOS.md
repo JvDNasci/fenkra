@@ -1,5 +1,7 @@
 # Política de dados de normas e catálogos
 
+**Português** · [English](POLITICA-DE-DADOS.en.md)
+
 Consolida a [ADR 0008](../arquitetura/adr/0008-biblioteca-publica.md) e
 [fontes-de-dados.md](fontes-de-dados.md). Vale para todo JSON em `biblioteca/`. Não é parecer jurídico;
 os pontos de direito autoral e de normas pagas estão na lista do advogado (B207).

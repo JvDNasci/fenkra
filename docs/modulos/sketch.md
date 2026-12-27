@@ -1,5 +1,7 @@
 # Sketch
 
+**Português** · [English](sketch.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/sketch.md](../benchmark/sketch.md).
 
 ## ✅ Pronto

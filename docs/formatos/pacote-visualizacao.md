@@ -1,5 +1,7 @@
 # Pacote de visualização `.fkv` (versão 1)
 
+**Português** · [English](pacote-visualizacao.en.md)
+
 O navegador não roda o kernel, então o arquivo nativo do Fenkra não abre sozinho na web. O `.fkv`
 (Fenkra Visualização) é o arquivo de leitura que o Fenkra gera da peça, da montagem ou do desenho, e que
 o visualizador web abre sem instalar nada. É um formato aberto, só de leitura, sem geometria exata de

@@ -1,10 +1,23 @@
 # Como contribuir com o Fenkra
 
+**Português** · [English](CONTRIBUTING.en.md)
+
 Obrigado por querer ajudar. Este guia diz o que precisamos para aceitar uma contribuição sem risco
 de propriedade intelectual. Ele vale para código, dados da biblioteca, documentação, ícones e textos.
 
 > A licença do projeto é LGPL-2.1-or-later ([ADR 0003](docs/arquitetura/adr/0003-licenca.md)). O titular
 > é João Vitor Dias Nascimento.
+
+## Por onde começar (good first issues)
+
+Uma pessoa sozinha não dá conta de um software deste tamanho: toda ajuda conta, também a de quem usa um
+assistente de IA (ele deve ler o [AGENTS.pt-BR.md](AGENTS.pt-BR.md)).
+
+- Procure as issues marcadas `good first issue` ou `help wanted`. Se não houver, abra uma dizendo o que quer fazer.
+- Sem o OpenCASCADE: documentação, textos em inglês (`textos_*.rs`), e os módulos `fenkra-core`, `fenkra-dxf`,
+  `fenkra-custos`, `fenkra-tolerancias` e `fenkra-escoamento`, que testam sozinhos (`cargo test -p fenkra-custos`).
+- Achou uma falha usando o programa? O atalho **Ajudar a corrigir** monta o relato sem dados seus.
+- Antes de mexer no núcleo, no motor geométrico ou no formato de arquivo, converse numa issue.
 
 ## 1. Acordo de contribuição (CLA)
 
@@ -65,5 +78,5 @@ licença. Nunca copie valores de fonte GPL.
 - [ ] Dados de normas têm fonte, página, nível e licença.
 - [ ] Atualizei procedencia.md e THIRD-PARTY-LICENSES quando precisou.
 
-> A checagem automática do aceite do CLA e o modelo de PR com essas caixas dependem da CI (B67), que
-> ainda não existe; não há pasta `.github/` no repositório.
+> O modelo de pull request com estas caixas está em [.github](.github/PULL_REQUEST_TEMPLATE.md). A checagem
+> automática do aceite do CLA ainda não existe.

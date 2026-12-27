@@ -1,5 +1,7 @@
 # Desenho técnico
 
+**Português** · [English](desenho-tecnico.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/desenho-tecnico.md](../benchmark/desenho-tecnico.md).
 
 ## ✅ Pronto

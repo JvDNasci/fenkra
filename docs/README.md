@@ -1,9 +1,16 @@
 # Documentação do Fenkra
 
+**Português** · [English](README.en.md)
+
+Os guias para quem usa ou contribui existem em português e inglês. O registro interno do projeto fica só em
+português: `arquitetura/` (ADRs, mapas, procedência), `requisitos/`, `specs/`, `benchmark/`, `backlog/`,
+`contextos/`, `pesquisa/`, `validacao/`, `video/` e a maior parte de `biblioteca/`.
+
 ## Por onde começar
 
 | Quero… | Leia |
 |---|---|
+| usar o programa | [Como usar o Fenkra](produto/como-usar-o-fenkra.md) |
 | entender o produto | [Visão](produto/visao.md) → [Roadmap](produto/roadmap.md) → [Glossário](produto/glossario.md) |
 | compilar, testar, gerar release | [Desenvolvimento](desenvolvimento.md) |
 | saber o que já funciona | [Checklist](requisitos/checklist.md) e [Módulos](modulos/) |

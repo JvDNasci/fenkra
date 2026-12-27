@@ -1,5 +1,7 @@
 # PDM / PLM
 
+**Português** · [English](pdm-plm.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/pdm-plm.md](../benchmark/pdm-plm.md).
 
 ## ✅ Pronto

@@ -1,5 +1,7 @@
 # Trabalhar em equipe
 
+**Português** · [English](colaboracao.en.md)
+
 Três modos, um formato só: cada projeto é uma pasta. Trocar de modo é copiar a pasta, e o histórico
 vai junto. Nada disso é necessário para modelar sozinho.
 

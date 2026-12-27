@@ -529,7 +529,7 @@ Prioridades: **P0** quebra o uso · **P1** importante · **P2** desejável · **
 | RF-CNV-36 | Mensagem de **orientação** quando o formato não é suportado, com a rota alternativa (ex.: "exporte STEP AP214 do CAD avançado A"). | P2 | Cada formato desconhecido tem texto de ajuda na tabela. |
 | RF-CNV-37 | **Exportar DXF/PDF/SVG do desenho** passa a usar o mesmo diálogo e perfis do conversor, em lote por folhas (RF-DES-045). | P2 | Exportar 3 folhas → 3 arquivos (DXF/SVG) ou 1 PDF multipágina, por perfil. |
 | RF-CNV-38 | **Reabrir verificação** opcional após exportar (relê e compara volume/área/contagem). | P3 | Ativar: exportação com diferença de volume > tolerância acusa erro. |
-| RF-CNV-39 | **Textos e caminhos** com acentos e espaços funcionam em importação/exportação (incl. nomes como `C:\Users\João\…`). | **P0** | `export_caminho_com_acento` e `import_caminho_com_acento` passam no Windows. |
+| RF-CNV-39 | **Textos e caminhos** com acentos e espaços funcionam em importação/exportação (incl. nomes como `%USERPROFILE%\…`). | **P0** | `export_caminho_com_acento` e `import_caminho_com_acento` passam no Windows. |
 | RF-CNV-40 | A interface mostra **progresso e cancelamento** em conversões longas. | P2 | Importar arquivo grande exibe barra e o botão Cancelar encerra em < 2 s sem travar o app. |
 
 ### 3.2 Não funcionais (RNF-CNV-nn)

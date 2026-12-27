@@ -1,5 +1,7 @@
 # Navegação
 
+**Português** · [English](navegacao.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/navegacao.md](../benchmark/navegacao.md).
 
 ## ✅ Pronto

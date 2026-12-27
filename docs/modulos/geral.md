@@ -1,5 +1,7 @@
 # Geral
 
+**Português** · [English](geral.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/geral.md](../benchmark/geral.md).
 
 ## 🟡 Parcial

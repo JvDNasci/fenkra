@@ -1,5 +1,7 @@
 # Chapa metálica
 
+**Português** · [English](chapa-metalica.en.md)
+
 Estado do módulo no Fenkra (alpha.26). Comparação com outros CADs em [benchmark/chapa-metalica.md](../benchmark/chapa-metalica.md).
 
 ## ✅ Pronto
