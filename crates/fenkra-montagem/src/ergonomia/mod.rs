@@ -5,13 +5,20 @@
 //! posturas salvas e animação. Nada aqui depende de sólido: o corpo é malha própria, fora da lista de peças.
 //!
 //! - [`medidas`]: o corpo; - [`corpo`]: juntas, limites e forma; - [`metodos`]: RULA, REBA, OWAS, NIOSH;
-//! - [`animacao`]: posturas no tempo; - [`relatorio`]: a página para imprimir.
+//! - [`animacao`]: posturas no tempo; - [`relatorio`]: a página para imprimir;
+//! - [`roteiro`]: ações que viram movimento, sobre [`apoio`]; - [`pecas`]: a porta que se move junto;
+//! - [`conferir`]: choques, folgas e notas no tempo; - [`relatorio_pessoa`]: a página da simulação.
 
 pub mod animacao;
+pub mod apoio;
+pub mod conferir;
 pub mod corpo;
 pub mod medidas;
 pub mod metodos;
+pub mod pecas;
 pub mod relatorio;
+pub mod relatorio_pessoa;
+pub mod roteiro;
 
 use crate::{Assembly, Placement, V3};
 use corpo::{Apoio, Esqueleto, Faixa, Postura, Seg, BRACO, DIR, ESQ, GDL, N, N_SEG, PESCOCO, TRONCO};
@@ -164,6 +171,8 @@ impl Manequim {
         let (a, b) = self.limites(junta);
         let v = if graus.is_finite() { graus.max(a).min(b) } else { self.postura.g[junta] };
         self.postura.g[junta] = v;
+        // mexida à mão, a postura volta a encostar no piso
+        self.postura.quadril = None;
         v == graus
     }
 
@@ -173,12 +182,17 @@ impl Manequim {
             let (a, b) = self.limites(i);
             p.g[i] = p.g[i].max(a).min(b);
         }
+        for g in &mut p.giro_perna {
+            for (x, (a, b)) in g.iter_mut().zip(corpo::PERNA_GIRO) {
+                *x = x.max(a).min(b);
+            }
+        }
         p
     }
 
     /// Postura escolhida à mão: solta os alvos, que puxariam o braço de volta.
     pub fn assumir(&mut self, p: Postura) {
-        self.postura = self.dentro(p);
+        self.postura = Postura { quadril: None, ..self.dentro(p) };
         self.alvos = [None; 2];
     }
 

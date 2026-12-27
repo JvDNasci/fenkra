@@ -575,6 +575,7 @@ pub fn build(doc: &Document, r: &RecomputeResult, o: &SceneOpts) -> Scene {
         }
     }
 
+    s.sem_corpos = bounds.is_none();
     s.bounds = bounds.or(Some((Vec3::splat(-size), Vec3::splat(size))));
     s
 }

@@ -80,7 +80,7 @@ fn texto_do_erro(e: &ErroDominio) -> String {
 }
 
 fn aviso(ui: &mut egui::Ui, t: impl std::fmt::Display) {
-    ui.label(RichText::new(format!("⚠ {t}")).small().color(crate::theme::st_warn()));
+    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&t.to_string()))).small().color(crate::theme::st_warn()));
 }
 
 fn painel_metas(ui: &mut egui::Ui, metas: &mut Vec<MetaEscoamento>, dentro: bool, res: Option<&Resultado>) {

@@ -394,7 +394,7 @@ impl Avancada {
             avisos.push("O pior ponto está na borda da face presa, onde a tensão calculada exagera.");
         }
         for a in avisos {
-            ui.label(RichText::new(format!("⚠ {}", tr(a))).small().color(crate::theme::st_warn()));
+            ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&a).to_string())).small().color(crate::theme::st_warn()));
         }
         fraco(ui, tr("Usa a tensão de von Mises, com a média sempre como tração, e soma o dano pela regra de Miner. A ordem dos trechos não entra na conta."));
         let mut liga = self.ver == Ver::Dano;

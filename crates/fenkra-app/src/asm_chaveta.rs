@@ -176,7 +176,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(tr("Escolha o eixo e o cubo: o comando acha os dois rasgos e mostra a chaveta no lugar.")).weak().small());
             }
             Some(Err(m)) => {
-                ui.label(RichText::new(format!("✖ {}", tr(m))).color(crate::theme::st_err()));
+                ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
             }
             Some(Ok(par)) => {
                 ui.separator();
@@ -209,7 +209,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 }
                 for a in &par.avisos {
                     let (sinal, cor) = if a.bloqueia { ("✖", crate::theme::st_err()) } else { ("⚠", crate::theme::st_warn()) };
-                    ui.label(RichText::new(format!("{sinal} {}", tr(&a.texto))).small().color(cor));
+                    ui.label(RichText::new(format!("{sinal} {}", crate::i18n::tr_msg(&a.texto).to_string())).small().color(cor));
                 }
                 ui.add_space(4.);
                 let livre = par.bloqueio().is_none() && est.comprimento.is_some();

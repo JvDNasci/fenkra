@@ -109,7 +109,7 @@ pub fn campo(ui: &mut egui::Ui, regra: Option<&RegraPlastica>, rotulo: &str, tex
             *texto = formula.to_string();
         }
         if let Some(a) = aviso {
-            ui.label(RichText::new(a).small().color(crate::theme::st_warn()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&a).to_string()).small().color(crate::theme::st_warn()));
         }
     });
 }
@@ -233,7 +233,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(t).small().color(if *erro { crate::theme::st_err() } else { crate::theme::st_ok() }));
             }
             for x in &e.erros {
-                ui.label(RichText::new(x).small().color(crate::theme::st_warn()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).small().color(crate::theme::st_warn()));
             }
             let mut m = false;
             m |= numero(ui, "Espessura nominal", &mut r.espessura, "mm", "Parede que a casca, a parede fina e os recursos usam.");
@@ -251,7 +251,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 mudou = true;
             }
             if let Err(x) = r.valida() {
-                ui.label(RichText::new(x).small().color(crate::theme::st_err()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).small().color(crate::theme::st_err()));
             }
             mudou |= ui.checkbox(&mut r.avancado, tr("Modo avançado (sobrescrever nos comandos)")).on_hover_text(tr("Deixa escrever um número próprio nos comandos no lugar da regra. O diagnóstico na árvore continua.")).changed();
             if fora.is_empty() {

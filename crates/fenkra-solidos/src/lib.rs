@@ -178,6 +178,8 @@ pub mod chapa_perfis_plana;
 #[cfg(test)]
 mod chapa_canto_tests;
 #[cfg(test)]
+mod chapa_prova_tests;
+#[cfg(test)]
 mod chapa_fluxo_tests;
 #[cfg(test)]
 mod chapa_b558_tests;
@@ -185,6 +187,7 @@ mod chapa_b558_tests;
 mod chapa_b488_tests;
 pub use chapa_laco::{descreve_laco, laco_de_malha, recuos_extensao, LacoDesc};
 pub mod planificada;
+pub mod promocao;
 pub mod motores;
 pub mod nesting;
 pub mod cam_geo;
@@ -1152,10 +1155,14 @@ impl SheetMap {
         let m = 2. * self.t + 1.;
         // acima da face de referência (lado de dentro da dobra) a laje só pode ir até perto do eixo:
         // além dele, o giro da fatia jogaria a ferramenta para o outro lado da dobra
-        let up = up.unwrap_or(m);
-        let c = |uu: f64, ee: f64| geo3d::add(geo3d::add(self.c0, geo3d::mul(self.u, uu)), geo3d::add(geo3d::mul(self.ev, ee), geo3d::mul(self.n, -self.t - m)));
+        self.laje(u0, u1, m, up.unwrap_or(m))
+    }
+    /// Laje da faixa da aba, passando `baixo` da face de fora e `cima` da de dentro.
+    fn laje(&self, u0: f64, u1: f64, baixo: f64, cima: f64) -> Result<Shape, String> {
+        let m = 2. * self.t + 1.;
+        let c = |uu: f64, ee: f64| geo3d::add(geo3d::add(self.c0, geo3d::mul(self.u, uu)), geo3d::add(geo3d::mul(self.ev, ee), geo3d::mul(self.n, -self.t - baixo)));
         let pts = [c(u0, -m), c(u1, -m), c(u1, self.l + m), c(u0, self.l + m)];
-        Shape::poly_prism(&pts, geo3d::mul(self.n, self.t + m + up)).map_err(|e| e.0)
+        Shape::poly_prism(&pts, geo3d::mul(self.n, self.t + baixo + cima)).map_err(|e| e.0)
     }
     /// Região da perna reta da aba (depois da dobra) como sólido, no dobrado ou no planificado.
     fn region(&self, flat: bool) -> Result<Shape, String> {
@@ -1164,6 +1171,44 @@ impl SheetMap {
         } else {
             self.slab(0., self.length, None)?.transformed(Xform::Rotate(self.o, self.axis, self.a.to_degrees())).map_err(|e| e.0)
         }
+    }
+    /// A peça está toda no plano da perna reta (dobrada), em qualquer lugar dele e dentro da espessura.
+    fn no_plano_da_perna(&self, peca: &Shape) -> Result<bool, String> {
+        const LONGE: f64 = 1e5;
+        const FOLGA: f64 = 1e-3;
+        let k = |e: KernelError| e.0;
+        let c = |uu: f64, ee: f64| geo3d::add(geo3d::add(self.c0, geo3d::mul(self.u, uu)), geo3d::add(geo3d::mul(self.ev, ee), geo3d::mul(self.n, -self.t - FOLGA)));
+        let pts = [c(-LONGE, -LONGE), c(LONGE, -LONGE), c(LONGE, LONGE), c(-LONGE, LONGE)];
+        let laje = Shape::poly_prism(&pts, geo3d::mul(self.n, self.t + 2. * FOLGA)).map_err(k)?.transformed(Xform::Rotate(self.o, self.axis, self.a.to_degrees())).map_err(k)?;
+        let fora = peca.boolean(&laje, Bool::Cut).map_err(k)?;
+        Ok(fora.is_null() || fora.face_count() == 0)
+    }
+    /// Zona da dobra planificada como sólido, um fio além das duas faces: o que passa disso é ar e, na
+    /// lateral regrada, só alargava a caixa da peça.
+    fn zona(&self) -> Result<Shape, String> {
+        const ALEM: f64 = 0.002;
+        self.laje(0., self.ba, ALEM, ALEM.min(geo3d::dist(self.o, self.c0) * 0.5))
+    }
+    /// Leva pelo arco a peça que está sobre a zona da dobra planificada. A peça reta na espessura sai com
+    /// a geometria exata; a inclinada (recorte com saída) vai em fatias de 3°, fundidas numa peça só.
+    fn enrola(&self, peca: &Shape) -> Result<Shape, String> {
+        let k = |e: KernelError| e.0;
+        // a conta exata supõe o eixo sobre a normal e o giro da normal para o desenvolvido
+        let raio = geo3d::dist(self.o, self.c0);
+        let no_eixo = geo3d::dist(self.o, geo3d::add(self.c0, geo3d::mul(self.n, raio))) < 1e-6 && geo3d::dot(fenkra_kernel::cross(self.n, self.axis), self.u) > 1. - 1e-9;
+        if no_eixo {
+            if let Ok(s) = peca.enrola_dobra(self.c0, self.u, self.n, raio, self.ba / self.a) {
+                return Ok(s);
+            }
+        }
+        let mut fatias: Vec<Shape> = vec![];
+        for (um, phi, faixa) in self.bend_slices()? {
+            let parte = peca.boolean(&faixa, Bool::Common).map_err(k)?;
+            if !parte.is_null() && parte.face_count() > 0 {
+                fatias.push(self.move_slice(parte, um, phi, false)?);
+            }
+        }
+        Shape::unir(&fatias).map_err(k)
     }
     /// Zona da dobra em fatias: (u médio no planificado, ângulo médio, laje planificada da fatia).
     /// A fibra neutra mantém o comprimento: u = ρ·φ, com ρ = ba/a. As lajes são mais largas que a
@@ -1177,9 +1222,13 @@ impl SheetMap {
         let n = ((self.a.to_degrees() / 3.).ceil() as usize).clamp(1, 60);
         let du = self.ba / n as f64;
         let hw = du / 2. * (r_in + self.t) / rho.max(1e-6) + 1e-3;
-        (0..n)
-            .map(|i| {
-                let um = (i as f64 + 0.5) * du;
+        // uma fatia sem giro no começo e outra com o giro inteiro no fim: só com as do meio, a corda da
+        // primeira e da última deixava uma película sem cortar junto às linhas da dobra
+        let meios = (0..n).map(|i| (i as f64 + 0.5) * du);
+        std::iter::once(0.)
+            .chain(meios)
+            .chain([self.ba])
+            .map(|um| {
                 Ok((um, um / rho, self.slab((um - hw).max(0.), (um + hw).min(self.ba), Some(r_in * 0.5))?))
             })
             .collect()
@@ -1239,6 +1288,10 @@ pub struct Cache {
     refs: HashMap<Id, (u64, Result<RefViz, String>)>,
     /// notas das referências guardadas em `refs`
     notes: HashMap<Id, RefNote>,
+    /// última peça remontada de um arquivo de árvore: como saiu do arquivo, a mesma com as chaves das
+    /// referências e quantas foram reancoradas. Quem só acrescenta comandos aproveita as chaves, e o
+    /// cálculo acerta o que já está aqui
+    pub remontada: Option<Box<(Document, Document, usize)>>,
     /// quantos comandos foram reaproveitados no último cálculo (diagnóstico)
     pub reused: usize,
     /// guardar membros e cordões de cada comando para `semear_estrutura` (B631): custa um pouco no
@@ -1741,6 +1794,19 @@ impl Ctx<'_> {
         Ok(q)
     }
 
+    /// Um ponto da face reta da aba `dona`, na peça dobrada, que olha para `n`: só com a chapa planificada.
+    fn face_da_aba_dobrada(&self, dona: Id, origem: V3, n: V3) -> Option<V3> {
+        use geo3d::*;
+        self.doc.sheet.as_ref().filter(|s| s.flat)?;
+        self.sheet_maps
+            .iter()
+            .filter(|m| m.feature == dona)
+            .flat_map(|m| [(1., 0.), (-1., m.t)].map(|(lado, fundo)| (m, lado, fundo)))
+            .filter(|(m, lado, _)| dot(rotate(mul(m.n, *lado), m.axis, m.a), n) > 0.99)
+            .map(|(m, _, fundo)| m.to_folded(add(add(m.c0, mul(m.u, m.ba + m.length / 2.)), add(mul(m.ev, m.l / 2.), mul(m.n, -fundo)))))
+            .min_by(|a, b| dot(sub(*a, origem), n).abs().total_cmp(&dot(sub(*b, origem), n).abs()))
+    }
+
     /// Origem do plano de face. O plano segue a face; a face que sumiu vira erro. Sem chave vale
     /// qualquer face do dono no mesmo plano: a face pode ter sido dividida ou coberta no ponto
     /// clicado por um comando depois do sketch, e isso não a faz sumir.
@@ -1777,6 +1843,13 @@ impl Ctx<'_> {
                 if !(dc - da > 1e-6 && da <= 0.5 * dc) {
                     lost = refs::Lost::Ambiguous(achadas.len());
                     achadas.clear();
+                }
+            }
+            // na planificada a face da aba está deitada ou fundida com a base; o plano continua onde ela
+            // fica na peça dobrada
+            if !achadas.first().is_some_and(|f| f.kind == 0 && dot(f.dir, n).abs() > 0.99) {
+                if let Some(p) = self.face_da_aba_dobrada(k.owner, origin, n) {
+                    return Ok(add(origin, mul(n, dot(sub(p, origin), n))));
                 }
             }
             return match achadas.first() {
@@ -5150,6 +5223,16 @@ impl Ctx<'_> {
         chapa_arvore::leva_ponto(&self.sheet_maps, p, to_flat, false)
     }
 
+    /// `map_point` de um ponto com uma direção: a direção gira com a aba em que o ponto está.
+    fn move_direcao(&self, p: V3, dir: V3, from_flat: bool, to_flat: bool) -> (V3, V3) {
+        // o passo é pequeno para os dois pontos ficarem na mesma aba
+        const PASSO: f64 = 1e-3;
+        let q = self.map_point(p, from_flat, to_flat);
+        let d = geo3d::sub(self.map_point(geo3d::add(p, geo3d::mul(dir, PASSO)), from_flat, to_flat), q);
+        let girou = (geo3d::norm(d) - PASSO).abs() < 1e-6;
+        (q, geo3d::unit(d).filter(|_| girou).unwrap_or(dir))
+    }
+
     /// Como `map_point`, mas os pontos que caem na zona de uma dobra também seguem o arco: serve a
     /// contornos que atravessam o raio (a prévia do recorte), onde `map_point` os deixaria parados.
     fn map_outline_point(&self, p: V3, from_flat: bool, to_flat: bool) -> V3 {
@@ -5298,6 +5381,7 @@ impl Ctx<'_> {
             Some((from, to)) => (self.map_tool(tool, from, to)?, None),
             None => (tool, tool_roles),
         };
+        let (tool, tool_roles) = self.sem_fresta(target, tool, op, fid, tool_roles)?;
         let antes = (self.tools.get(&fid).cloned(), self.steps.get(&fid).map(|v| v.len()));
         // guarda a ferramenta (furos com rosca somam várias)
         let kept = match self.tools.remove(&fid) {
@@ -5386,6 +5470,25 @@ impl Ctx<'_> {
         }
         self.bodies.insert(target, next);
         Ok(None)
+    }
+
+    /// Material unido a uma aba (extrusão, padrão) encosta nela de verdade. A aba termina 0,0001 mm antes da
+    /// ponta da aresta, para não se fundir à vizinha no canto; unida à borda nominal, a peça deixava essa
+    /// fresta entre as duas e a planificada saía com um corte de laser no meio da chapa. A ferramenta cresce
+    /// só o que falta, e só fora dos comandos de chapa, que cuidam da própria folga.
+    fn sem_fresta(&self, target: Id, tool: Shape, op: BoolOp, fid: Id, papeis: Option<Vec<i32>>) -> Result<(Shape, Option<Vec<i32>>), String> {
+        const FRESTA: f64 = 1.5e-4;
+        let de_chapa = self.doc.feature(fid).is_none_or(|f| planificada::eh_comando_de_chapa(&f.kind));
+        if op != BoolOp::Add || self.doc.sheet.is_none() || de_chapa || tool.is_null() {
+            return Ok((tool, papeis));
+        }
+        let Some(corpo) = self.body(target) else { return Ok((tool, papeis)) };
+        let k = |e: KernelError| e.0;
+        let Some(falta) = tool.enchimento_de_fresta(corpo, FRESTA).map_err(k)? else { return Ok((tool, papeis)) };
+        let etiquetas: Vec<i32> = (0..tool.face_count() as i32).collect();
+        let (cheia, de, _) = tool.boolean_tagged_src(&falta, Bool::Fuse, &etiquetas).map_err(k)?;
+        let papeis = papeis.map(|p| de.iter().map(|t| usize::try_from(*t).ok().and_then(|t| p.get(t)).copied().unwrap_or(-1)).collect());
+        Ok((cheia, papeis))
     }
 
     /// Repete as ferramentas dos comandos `sources` (ou o corpo inteiro) pelas transformações.
@@ -5665,6 +5768,17 @@ impl Ctx<'_> {
                 };
                 // cada furo: boca e direção entrando no material
                 let mut seats: Vec<(V3, V3)> = vec![];
+                // o furo feito no outro estado da chapa: a boca é procurada onde a aba está agora e volta
+                // para o estado do desenho, em que a ferramenta é montada (`apply` a leva de novo)
+                let estados = self.sheet_mismatch(f.id);
+                let aqui = |o: V3, dir: V3| match estados {
+                    Some((de, para)) => self.move_direcao(o, dir, de, para),
+                    None => (o, dir),
+                };
+                let volta = |o: V3, dir: V3| match estados {
+                    Some((de, para)) => self.move_direcao(o, dir, para, de),
+                    None => (o, dir),
+                };
                 if h.points.is_empty() {
                     let (frame, sk) = &self.sketch(h.sketch)?;
                     if sk.points.is_empty() {
@@ -5688,8 +5802,8 @@ impl Ctx<'_> {
                             None => {
                                 // projetado na superfície mais perto, normal a ela, para dentro do material
                                 let b = body.as_ref().ok_or("furo por pontos 3D precisa de um corpo para achar a superfície")?;
-                                let (q, n) = b.surface_near(o).map_err(k)?;
-                                seats.push((q, n.map(|x| -x)));
+                                let (q, n) = b.surface_near(aqui(o, [0., 0., 1.]).0).map_err(k)?;
+                                seats.push(volta(q, n.map(|x| -x)));
                             }
                         }
                     }
@@ -5703,14 +5817,15 @@ impl Ctx<'_> {
                 // direção do furo até a superfície; dentro do material fica onde está
                 if let Some(b) = self.body(f.target).cloned() {
                     let size = self.size_hint().max(1.);
-                    for (i, (o, dir)) in seats.iter_mut().enumerate() {
-                        let (q, n) = b.surface_near(*o).map_err(k)?;
-                        let gap = geo3d::dot(geo3d::sub(*o, q), n);
+                    for (i, seat) in seats.iter_mut().enumerate() {
+                        let (o, dir) = aqui(seat.0, seat.1);
+                        let (q, n) = b.surface_near(o).map_err(k)?;
+                        let gap = geo3d::dot(geo3d::sub(o, q), n);
                         if gap < 1e-6 * size {
                             continue;
                         }
-                        match b.ray_hit(*o, *dir).map_err(k)? {
-                            Some((hit, t)) if t > -1e-9 => *o = hit,
+                        match b.ray_hit(o, dir).map_err(k)? {
+                            Some((hit, t)) if t > -1e-9 => seat.0 = volta(hit, dir).0,
                             Some(_) => return Err(format!("o furo {} aponta para fora da peça — use 'inverter sentido'", i + 1)),
                             None => return Err(format!("o centro {} não encontra a peça na direção do furo (projete-o sobre a superfície ou mude a direção)", i + 1)),
                         }
@@ -5718,7 +5833,7 @@ impl Ctx<'_> {
                 }
                 // B15: centro e direção fixos clicados na peça passam a seguir a face ou a aresta de origem.
                 // Com direção por centro (B621) quem manda nos pontos é a fileira da montagem
-                if let Some((b, owners, roles)) = self.body_owned(f.target).filter(|_| h.extra.dirs.is_empty()) {
+                if let Some((b, owners, roles)) = self.body_owned(f.target).filter(|_| h.extra.dirs.is_empty() && estados.is_none()) {
                     let pontos: Vec<Option<PointRef>> = h.points.iter().map(|p| fixos::ponto(b, owners, roles, p)).collect();
                     let dir = h.dir.as_ref().and_then(|a| fixos::eixo(b, owners, roles, a));
                     if dir.is_some() || pontos.iter().any(Option::is_some) {
@@ -8057,7 +8172,24 @@ fn formas_visiveis(doc: &Document, status: &HashMap<Id, Status>, resolvidas: &[f
 }
 
 pub fn recompute(doc: &Document) -> RecomputeResult {
-    recompute_cached(doc, &mut Cache::default())
+    // com memória aberta (desenho, pacote de fábrica) as consultas dividem o mesmo cache: sem isto cada
+    // vista, tabela e cota refazia a peça. O registro de membros precisa de cada comando rodando.
+    com_cache_lembrado(|cache| recompute_cached(doc, cache))
+}
+
+/// `f` com o cache da memória aberta (veja `lembrar_estrutura`), ou com um novo se não houver.
+pub(crate) fn com_cache_lembrado<T>(f: impl FnOnce(&mut Cache) -> T) -> T {
+    if coletando() {
+        return f(&mut Cache::default());
+    }
+    let mut cache = LEMBRANCA.with(|l| l.borrow_mut().as_mut().and_then(|l| l.cache.take())).unwrap_or_default();
+    let r = f(&mut cache);
+    LEMBRANCA.with(|l| {
+        if let Some(l) = l.borrow_mut().as_mut() {
+            l.cache = Some(cache);
+        }
+    });
+    r
 }
 
 /// Recalcula reaproveitando o cache: os comandos antes da primeira mudança não são refeitos.
@@ -8110,6 +8242,8 @@ pub fn recompute_ambos(doc: &Document, cache: &mut Cache) -> RecomputeResult {
 
 fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
     let t0 = Instant::now();
+    // FENKRA_TEMPOS=1 escreve quanto cada comando levou, para achar o que está lento
+    let medir = std::env::var_os("FENKRA_TEMPOS").is_some();
     // B52: a engrenagem do gerador redesenha o perfil quando m, z, alpha, beta... mudaram
     let regen;
     let (doc, erro_engrenagem) = match engrenagens_regen::perfil_atualizado(doc) {
@@ -8378,7 +8512,9 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
                         antes.filter_map(|x| cache.feats.get(&x.1.id)?.estrutura.as_deref().cloned()).collect()
                     })
                 });
+                let relogio = medir.then(Instant::now);
                 let rodou = cx.run(f);
+                let rodou_ms = relogio.map(|t| t.elapsed().as_secs_f64() * 1e3);
                 let estrutura = captura.map(|c| std::sync::Arc::new(st_memoria::fechar(c)));
                 let st = match rodou {
                     Ok(None) => Status::Ok,
@@ -8409,6 +8545,9 @@ fn recompute_efetivo(doc: &Document, cache: &mut Cache) -> RecomputeResult {
                     let ruim = touched.iter().any(|b| validade::invalido(cx.body(*b)));
                     validade::com_aviso(st, ruim)
                 };
+                if let (Some(t), Some(ms)) = (relogio, rodou_ms) {
+                    eprintln!("[tempo] {:.0} ms, conferência {:.0} ms: {}", ms, t.elapsed().as_secs_f64() * 1e3 - ms, f.name);
+                }
                 // B459: campo ainda "a escolher" (comando recém-aberto, sem perfil) não é referência
                 // perdida: o comando espera a seleção, inativo e sem erro
                 // (o furo flangeado com pontos escolhidos na face não usa o sketch: o erro dele é de verdade)
@@ -9134,6 +9273,10 @@ struct Lembranca {
     cordoes: Vec<(Document, Vec<st_solda::CordaoCalculado>)>,
     /// erros e avisos dos comandos de cada documento já calculado
     avisos: Vec<(Document, Vec<(Id, String)>)>,
+    /// forma final de cada documento, com os avisos dela
+    formas: Vec<(Document, Vec<(Option<Shape>, Vec<(Id, String)>)>)>,
+    /// cálculo dividido pelas chamadas de `recompute`
+    cache: Option<Box<Cache>>,
 }
 
 thread_local! {
@@ -9186,6 +9329,12 @@ fn lembrado<T: Clone>(doc: &Document, lista: fn(&mut Lembranca) -> &mut Vec<(Doc
 
 fn logging_members() -> bool {
     MEMBER_LOG.with(|l| l.borrow().is_some())
+}
+
+/// Há coleta aberta (membros, cordões, furos ou falhas)? Ela só se enche com os comandos rodando, então
+/// uma resposta guardada a deixaria vazia.
+fn coletando() -> bool {
+    logging_members() || st_solda::WELD_LOG.with(|l| l.borrow().is_some()) || FAIL_LOG.with(|l| l.borrow().is_some()) || HOLE_LOG.with(|l| l.borrow().is_some())
 }
 
 /// Prefixo do aviso de um membro que perdeu linhas (a interface o usa para pedir o contorno vermelho).
@@ -10095,6 +10244,30 @@ pub fn export_com_preset(doc: &Document, collector: Option<Id>, path: &str, pres
 }
 
 impl Cache {
+    /// Quanto cada comando mudou o volume da peça no último `recompute_cached` deste documento (mm³).
+    pub fn variacoes(&self, doc: &Document) -> HashMap<Id, f64> {
+        let mut atual: HashMap<Id, f64> = HashMap::new();
+        let mut v = HashMap::new();
+        for (_, f) in doc.active_features() {
+            let Some(e) = self.feats.get(&f.id) else { continue };
+            let mut mudou = 0.;
+            for (corpo, b) in &e.bodies {
+                let novo = b.as_ref().filter(|(s, _, _)| !s.is_null()).map_or(0., |(s, _, _)| s.mass().volume);
+                mudou += novo - atual.insert(*corpo, novo).unwrap_or(0.);
+            }
+            v.insert(f.id, mudou);
+        }
+        v
+    }
+
+    /// Ferramentas que cada comando aplicou no último `recompute_cached` deste documento, na ordem.
+    pub fn passos(&self, doc: &Document) -> Vec<PassoPlanificado> {
+        doc.active_features()
+            .filter_map(|(_, f)| Some((f.id, self.feats.get(&f.id)?)))
+            .flat_map(|(id, e)| e.steps.iter().map(move |(s, op, _)| PassoPlanificado { feature: id, op: *op, ferramenta: s.clone() }))
+            .collect()
+    }
+
     /// A mesma forma de `final_shape`, tirada do último `recompute_cached` deste documento, sem
     /// calcular tudo de novo.
     pub fn forma_final(&self, doc: &Document) -> Option<Shape> {
@@ -10111,7 +10284,10 @@ impl Cache {
 /// Forma final da peça (todos os corpos visíveis juntos) — usada pela montagem para achar faces
 /// e eixos das restrições.
 pub fn final_shape(doc: &Document) -> Option<Shape> {
-    final_shape_com_avisos(doc).0
+    if coletando() {
+        return final_shape_com_avisos(doc).0;
+    }
+    lembrado(doc, |l| &mut l.formas, || vec![final_shape_com_avisos(doc)]).pop().and_then(|x| x.0)
 }
 
 /// `final_shape` mais o motivo de cada comando que deu erro ou aviso, num cálculo só.

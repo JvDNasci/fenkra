@@ -63,6 +63,23 @@ pub const TABELA: &[Mecanica] = &[
     m("Poliuretano", 0., 0.49, 0., ELASTOMERO),
 ];
 
+/// Tensão de ruptura (MPa) dos aços em chapa e barra: o menor entre as condições e as fontes lidas, para a
+/// pressão de contato de parafuso. O resto da tabela não tem: quem usa pede o valor. Fontes em
+/// procedencia.md (B678).
+const RUPTURA: &[(&str, f64)] = &[
+    ("Aço 1020", 330.),
+    ("Aço 1045", 440.),
+    ("Aço AISI 4130", 510.),
+    ("Aço AISI 4140", 550.),
+    ("Aço inox 304", 510.),
+    ("Aço inox 316", 510.),
+    ("ASTM A36", 400.),
+];
+
+pub fn ruptura(nome: &str) -> Option<f64> {
+    RUPTURA.iter().find(|x| x.0.eq_ignore_ascii_case(nome.trim())).map(|x| x.1)
+}
+
 /// Propriedades pelo nome exato da tabela de materiais.
 pub fn mecanica(nome: &str) -> Option<&'static Mecanica> {
     TABELA.iter().find(|x| x.nome == nome)

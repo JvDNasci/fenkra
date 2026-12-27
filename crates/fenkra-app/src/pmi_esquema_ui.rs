@@ -150,7 +150,7 @@ fn mostrar_conferencia(ui: &mut egui::Ui, c: &Conferencia) {
         for m in ep::fecha::MOTIVOS {
             let n = lista.iter().filter(|p| p.motivo == m).count();
             if n > 0 {
-                ui.label(RichText::new(format!("{}: {} ({n})", tr(titulo), tr(m))).color(aviso));
+                ui.label(RichText::new(format!("{}: {} ({n})", tr(titulo), crate::i18n::tr_msg(&m).to_string())).color(aviso));
             }
         }
     }
@@ -216,7 +216,7 @@ pub fn janela(app: &mut App, ctx: &egui::Context, area: Rect) {
                 true
             }
             Err(msg) => {
-                ui.label(RichText::new(if msg.is_empty() { tr("Calculando…").to_string() } else { tr(msg).to_string() }).color(crate::theme::st_warn()));
+                ui.label(RichText::new(if msg.is_empty() { tr("Calculando…").to_string() } else { crate::i18n::tr_msg(&msg).to_string() }).color(crate::theme::st_warn()));
                 false
             }
         };

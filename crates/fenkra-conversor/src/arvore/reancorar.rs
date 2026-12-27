@@ -7,9 +7,9 @@
 //! Vale a regra da ADR: sem uma aresta claramente mais perto, nada é escolhido. O ponto fica como veio
 //! e o comando sai em "referência perdida".
 
-use fenkra_core::{Document, EdgeKey, EdgeSel, FaceKey, FeatureKind, Id};
+use fenkra_core::{Document, EdgeKey, EdgeSel, FaceKey, FeatureKind, Id, RefKind, SmCornerClose, SmCornerRelief, SmFlange, SmHem};
 use fenkra_kernel::NO_FACE;
-use fenkra_solidos::{recompute, recompute_cached, BodyResult, Cache, Promoted, Status};
+use fenkra_solidos::{recompute_cached, BodyResult, Cache, Promoted, Status};
 
 /// Distância máxima do ponto à aresta. A mesma tolerância do recálculo, medida agora na curva inteira.
 const TOLERANCIA: f64 = 0.1;
@@ -76,6 +76,10 @@ fn corpo_antes(doc: &Document, i: usize, cache: &mut Cache) -> Option<BodyResult
     let alvo = doc.features[i].target;
     let mut d = doc.clone();
     d.rollback = i;
+    // o ponto do comando é do estado da chapa em que ele foi escolhido
+    if let Some(s) = d.sheet.as_mut() {
+        s.flat = doc.features[i].flat_space;
+    }
     recompute_cached(&d, cache).bodies.into_iter().find(|b| b.collector == alvo)
 }
 
@@ -85,17 +89,6 @@ fn mesmo_papel(a: &FaceKey, b: &FaceKey) -> bool {
 
 fn mesma_aresta(a: &EdgeKey, b: &EdgeKey) -> bool {
     (mesmo_papel(&a.a, &b.a) && mesmo_papel(&a.b, &b.b)) || (mesmo_papel(&a.a, &b.b) && mesmo_papel(&a.b, &b.a))
-}
-
-/// Grava no documento as chaves que o recálculo calculou, como a tela faz depois de cada cálculo.
-fn gravar_chaves(doc: &mut Document, chaves: &std::collections::HashMap<Id, Promoted>) {
-    for f in &mut doc.features {
-        match (&mut f.kind, chaves.get(&f.id)) {
-            (FeatureKind::Fillet(o) | FeatureKind::Chamfer(o), Some(Promoted::Edges(k))) => o.keys = k.clone(),
-            (FeatureKind::Shell(s), Some(Promoted::Faces(k))) if s.faces.len() == k.len() => s.face_keys = k.clone(),
-            _ => {}
-        }
-    }
 }
 
 fn perdidas(doc: &Document, total: &mut Cache) -> (Vec<(String, String)>, std::collections::HashMap<Id, Promoted>) {
@@ -119,9 +112,40 @@ pub fn reancorar(doc: &mut Document) -> Reancoragem {
 /// `reancorar` aproveitando o cálculo de quem chama: `total` guarda a peça inteira, e um assistente
 /// que a monta a cada comando não refaz o que já está pronto.
 pub fn reancorar_com(doc: &mut Document, total: &mut Cache) -> Reancoragem {
+    let cru = doc.clone();
+    let (desde, antes) = match total.remontada.take() {
+        Some(m) if so_acrescenta(&m.0, &cru) => {
+            let (n, r) = (m.0.features.len(), m.0.references.len());
+            doc.features.splice(..n, m.1.features);
+            doc.references.splice(..r, m.1.references);
+            (n, m.2)
+        }
+        _ => (0, 0),
+    };
+    let mut r = reancorar_desde(doc, total, desde);
+    r.reancoradas += antes;
+    total.remontada = Some(Box::new((cru, doc.clone(), r.reancoradas)));
+    r
+}
+
+/// `nova` é `velha` mais comandos e referências no fim: tudo o que `velha` tem vale igual nela.
+fn so_acrescenta(velha: &Document, nova: &Document) -> bool {
+    let (n, r) = (velha.features.len(), velha.references.len());
+    n <= nova.features.len()
+        && r <= nova.references.len()
+        && velha.rollback >= n
+        && nova.rollback >= n
+        && velha.params == nova.params
+        && velha.sheet == nova.sheet
+        && velha.collectors == nova.collectors
+        && velha.features[..] == nova.features[..n]
+        && velha.references[..] == nova.references[..r]
+}
+
+fn reancorar_desde(doc: &mut Document, total: &mut Cache, desde: usize) -> Reancoragem {
     let mut cache = Cache::default();
     let mut reancoradas = 0;
-    for i in 0..doc.features.len() {
+    for i in desde..doc.features.len() {
         let (FeatureKind::Fillet(o) | FeatureKind::Chamfer(o)) = &doc.features[i].kind else { continue };
         let EdgeSel::Edges(pontos) = &o.edges else { continue };
         let mut novos = pontos.clone();
@@ -139,8 +163,49 @@ pub fn reancorar_com(doc: &mut Document, total: &mut Cache) -> Reancoragem {
         }
     }
     let (lista, chaves) = perdidas(doc, total);
-    gravar_chaves(doc, &chaves);
+    fenkra_solidos::promocao::gravar_todas(doc, &chaves);
+    planos_sobre_furo(doc, total);
     Reancoragem { reancoradas, perdidas: lista }
+}
+
+/// Plano de face cuja origem não toca mais material: o furo feito a partir dele tirou justamente aquele
+/// ponto. A face é a plana que contém o plano e tem o material mais perto da origem.
+fn planos_sobre_furo(doc: &mut Document, total: &mut Cache) {
+    let sem_chave = |k: &RefKind| matches!(k, RefKind::FacePlane { key: None, .. });
+    if !doc.references.iter().any(|r| sem_chave(&r.kind)) {
+        return;
+    }
+    // a origem é um ponto da peça dobrada
+    let mut dobrada = doc.clone();
+    if let Some(s) = dobrada.sheet.as_mut() {
+        s.flat = false;
+    }
+    let corpos = recompute_cached(&dobrada, total).bodies;
+    let escalar = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| a[i] * b[i]).sum::<f64>();
+    for r in &mut doc.references {
+        let RefKind::FacePlane { origin, normal, key: key @ None, .. } = &mut r.kind else { continue };
+        let mut melhor: Option<(f64, FaceKey)> = None;
+        for b in &corpos {
+            let m = &b.mesh;
+            for (j, f) in m.face_info.iter().enumerate() {
+                let fora = escalar([0, 1, 2].map(|i| f.point[i] - origin[i]), *normal).abs();
+                if f.kind != 0 || escalar(f.dir, *normal) < 1. - 1e-6 || fora > TOLERANCIA / 10. {
+                    continue;
+                }
+                let Some(k) = b.face_key(j) else { continue };
+                let ini = m.face_ranges[j] as usize;
+                let fim = m.face_ranges.get(j + 1).map_or(m.indices.len(), |x| *x as usize);
+                let d = m.indices[ini..fim]
+                    .iter()
+                    .map(|v| dist([0, 1, 2].map(|i| m.positions[3 * *v as usize + i] as f64), *origin))
+                    .fold(f64::MAX, f64::min);
+                if melhor.is_none_or(|(x, _)| d < x) {
+                    melhor = Some((d, k));
+                }
+            }
+        }
+        *key = melhor.map(|m| m.1);
+    }
 }
 
 /// O ponto guardado é o do clique: depois de mudar uma cota ele fica para trás e só a chave segue a
@@ -178,7 +243,87 @@ pub fn atualizar_pontos(doc: &mut Document) {
                     s.faces = novos;
                 }
             }
+            FeatureKind::SmFlange(SmFlange { edge: p, edge_key: Some(k), .. }) | FeatureKind::SmHem(SmHem { edge: p, edge_key: Some(k), .. }) => {
+                let Some(b) = corpo_antes(doc, i, &mut cache) else { continue };
+                let candidatas = (0..b.mesh.edge_ranges.len()).filter(|e| b.edge_key(*e).is_some_and(|c| mesma_aresta(&c, k)));
+                let Some(e) = candidatas.min_by(|x, y| dist(meio(&b, *x), *p).total_cmp(&dist(meio(&b, *y), *p))) else { continue };
+                let novo = meio(&b, e);
+                if let FeatureKind::SmFlange(SmFlange { edge, .. }) | FeatureKind::SmHem(SmHem { edge, .. }) = &mut doc.features[i].kind {
+                    *edge = novo;
+                }
+            }
             _ => {}
         }
     }
+}
+
+/// A mesma peça com outros valores de parâmetro ou de chapa. O arquivo de árvore só guarda pontos, e o
+/// ponto antigo não está mais na aresta quando uma cota muda: as referências seguem pelas chaves da peça de
+/// antes, e o ponto de cada uma vai para onde a aresta ou a face está agora. Sem isto a aba dizia
+/// "referência perdida" a cada mudança de largura.
+pub fn seguir(antes: &Document, doc: &mut Document, total: &mut Cache) {
+    fenkra_solidos::promocao::levar(antes, doc);
+    atualizar_pontos(doc);
+    cantos_seguem(antes, doc);
+    let planos: Vec<_> = recompute_cached(doc, total).planes;
+    let abas: Vec<_> = doc.features.iter().filter_map(|f| Some((f.id, passo_da_aba(antes, doc, f.id)?))).collect();
+    for r in &mut doc.references {
+        if let RefKind::FacePlane { origin, normal, key: Some(k), .. } = &mut r.kind {
+            let Some(p) = planos.iter().find(|p| p.id == Some(r.id)) else { continue };
+            // o cálculo só anda na normal; na aba inclinada que foi para o lado, isso escorrega a origem ao
+            // longo da parede. O passo da aresta da aba leva a origem ao mesmo lugar da parede
+            let anda = |v: [f64; 3]| (0..3).map(|i| v[i] * normal[i]).sum::<f64>();
+            let na_normal = anda([0, 1, 2].map(|i| p.frame.origin[i] - origin[i]));
+            *origin = match abas.iter().find(|a| a.0 == k.owner) {
+                Some((_, d)) if (anda(*d) - na_normal).abs() < 1e-3 => [0, 1, 2].map(|i| origin[i] + d[i]),
+                _ => p.frame.origin,
+            };
+        }
+    }
+}
+
+/// O vértice do canto fechado e do alívio fica no cruzamento das arestas de duas abas e anda com elas.
+fn cantos_seguem(antes: &Document, doc: &mut Document) {
+    let abas: Vec<_> = antes.features.iter().filter_map(|f| Some((aresta_da_aba(antes, f.id)?, passo_da_aba(antes, doc, f.id)?))).collect();
+    let escalar = |a: [f64; 3], b: [f64; 3]| (0..3).map(|i| a[i] * b[i]).sum::<f64>();
+    for f in &mut doc.features {
+        let (FeatureKind::SmCornerClose(SmCornerClose { at, .. }) | FeatureKind::SmCornerRelief(SmCornerRelief { at, .. })) = &mut f.kind else { continue };
+        let no_canto: Vec<_> = abas
+            .iter()
+            .filter(|((p, e), _)| {
+                let v = [0, 1, 2].map(|i| at[i] - p[i]);
+                let s = escalar(v, *e);
+                (0..3).map(|i| (v[i] - s * e[i]).powi(2)).sum::<f64>().sqrt() < TOLERANCIA
+            })
+            .collect();
+        let passo = match no_canto.as_slice() {
+            [] => continue,
+            [(_, d)] => *d,
+            [((_, ea), da), resto @ ..] => {
+                // desliza sobre a primeira aresta até cair na outra
+                let Some(((_, eb), db)) = resto.iter().find(|((_, e), _)| escalar(*e, *ea).abs() < 0.999) else { continue };
+                let w = fenkra_kernel::cross(fenkra_kernel::cross(*ea, *eb), *eb);
+                let s = escalar([0, 1, 2].map(|i| db[i] - da[i]), w) / escalar(*ea, w);
+                [0, 1, 2].map(|i| da[i] + s * ea[i])
+            }
+        };
+        *at = [0, 1, 2].map(|i| at[i] + passo[i]);
+    }
+}
+
+/// Ponto e direção da aresta em que a aba nasce.
+fn aresta_da_aba(d: &Document, aba: Id) -> Option<([f64; 3], [f64; 3])> {
+    let FeatureKind::SmFlange(SmFlange { edge, edge_key: Some(k), .. }) = &d.feature(aba)?.kind else { return None };
+    let e = fenkra_kernel::cross(k.a.normal_or_axis, k.b.normal_or_axis);
+    let l = e.iter().map(|c| c * c).sum::<f64>().sqrt();
+    (l > 1e-6).then(|| (*edge, e.map(|c| c / l)))
+}
+
+/// Quanto a aresta de uma aba andou de um documento para o outro, sem o que é ao longo da própria aresta
+/// (o ponto guardado fica no meio dela e anda quando ela cresce).
+fn passo_da_aba(antes: &Document, doc: &Document, aba: Id) -> Option<[f64; 3]> {
+    let ((a, e), (b, _)) = (aresta_da_aba(antes, aba)?, aresta_da_aba(doc, aba)?);
+    let d = [0, 1, 2].map(|i| b[i] - a[i]);
+    let ao_longo: f64 = (0..3).map(|i| d[i] * e[i]).sum();
+    Some([0, 1, 2].map(|i| d[i] - ao_longo * e[i]))
 }

@@ -265,11 +265,11 @@ impl App {
                             }
                         });
                         for a in &r.avisos {
-                            ui.label(RichText::new(format!("⚠ {a}")).color(ui.visuals().warn_fg_color).small());
+                            ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&a))).color(ui.visuals().warn_fg_color).small());
                         }
                     }
                     Some(Err(e)) => {
-                        ui.label(RichText::new(e).color(ui.visuals().error_fg_color));
+                        ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(ui.visuals().error_fg_color));
                     }
                     None => {}
                 }

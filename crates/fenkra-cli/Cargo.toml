@@ -23,6 +23,7 @@ fenkra-solidos = { path = "../fenkra-solidos" }
 fenkra-pacote = { path = "../fenkra-pacote" }
 fenkra-project = { path = "../fenkra-project" }
 fenkra-montagem = { path = "../fenkra-montagem" }
+fenkra-simulacao = { path = "../fenkra-simulacao" }
 fenkra-desenho = { path = "../fenkra-desenho" }
 serde_json.workspace = true
 png = "0.17"

@@ -57,7 +57,7 @@ pub(super) fn importar(st: &mut DwgState) -> Option<(String, bool)> {
             let (medidas, nc, faltam) = inspecao::resumo(&st.d, &cs);
             (format!("{}: {medidas}, {} {nc}, {} {faltam}", tr("Medições importadas"), tr("não conformes"), tr("sem medida")), nc > 0)
         }
-        Err(e) => (format!("{}: {}", tr("Não consegui ler as medições"), tr(&e)), true),
+        Err(e) => (format!("{}: {}", tr("Não consegui ler as medições"), crate::i18n::tr_msg(&e).to_string()), true),
     })
 }
 

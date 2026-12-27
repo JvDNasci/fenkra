@@ -212,7 +212,7 @@ fn tr_erro(x: &str) -> String {
     if x == fenkra_pacote::fabrica::SEM_LIBERADA {
         return tr("nenhuma peça liberada no projeto").to_string();
     }
-    x.to_string()
+    crate::i18n::tr_msg(&x).to_string()
 }
 
 impl App {

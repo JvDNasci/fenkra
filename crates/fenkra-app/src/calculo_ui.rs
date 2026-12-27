@@ -134,7 +134,7 @@ pub(crate) fn cor_fs(fs: f64, exigido: f64) -> Color32 {
 
 pub(crate) fn avisos(ui: &mut egui::Ui, lista: &[String]) {
     for a in lista {
-        ui.label(RichText::new(format!("⚠ {}", tr(a))).small().color(crate::theme::st_warn()));
+        ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&a).to_string())).small().color(crate::theme::st_warn()));
     }
 }
 
@@ -181,7 +181,7 @@ fn aba_parafuso(ui: &mut egui::Ui, e: &mut Estado, aplicar: &mut Option<String>,
     });
     match calcular_parafuso(p) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(r) => {
             ui.separator();
@@ -264,7 +264,7 @@ fn aba_ajuste(ui: &mut egui::Ui, e: &mut Estado, inserir: &mut Option<Inserir>) 
     });
     match calcular_ajuste(a) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(r) => {
             ui.separator();
@@ -373,7 +373,7 @@ fn aba_viga(ui: &mut egui::Ui, e: &mut Estado, inserir: &mut Option<Inserir>) {
     e.viga.secao = e.secao_atual();
     match calcular_viga(&e.viga) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(r) => {
             ui.separator();
@@ -506,21 +506,21 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         let dir = app.asm.as_ref().and_then(|st| st.dir());
         aviso = Some(match crate::calculo_rotativos_ui::gravar_camada(&mut est.rot, dir.as_deref()) {
             Ok(p) => (format!("{}: {}", tr("Camada do fabricante gravada"), p.display()), false),
-            Err(m) => (tr(&m).to_string(), true),
+            Err(m) => (crate::i18n::tr_msg(&m).to_string(), true),
         });
     }
     if let Some(t) = aplicar {
         let st = app.asm.as_mut().expect("montagem aberta");
         aviso = Some(match ajustar_pilha(st, &t) {
             Ok(()) => (format!("{} {t}", tr("Parafuso ajustado para")), false),
-            Err(m) => (tr(&m).to_string(), true),
+            Err(m) => (crate::i18n::tr_msg(&m).to_string(), true),
         });
     }
     if let Some(q) = inserir {
         let st = app.asm.as_mut().expect("montagem aberta");
         aviso = Some(match inserir_pecas(st, &est, q) {
             Ok(ids) => (format!("{}: {}", tr("Inserido na montagem"), ids.len()), false),
-            Err(m) => (tr(&m).to_string(), true),
+            Err(m) => (crate::i18n::tr_msg(&m).to_string(), true),
         });
     }
     if !fechar {

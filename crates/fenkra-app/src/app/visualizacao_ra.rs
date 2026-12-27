@@ -56,7 +56,7 @@ impl Escolha {
             }
         }
         if let Some((m, avisos)) = &self.feito {
-            ui.label(format!("{}: {:.3} × {:.3} × {:.3} m", tr("Largura × altura × profundidade"), m[0], m[1], m[2]));
+            ui.label(crate::app::loc(format!("{}: {:.3} × {:.3} × {:.3} m", tr("Largura × altura × profundidade"), m[0], m[1], m[2])));
             for a in avisos {
                 ui.label(RichText::new(texto_do_aviso(a)).color(aviso));
             }
@@ -156,7 +156,7 @@ mod tests {
     fn avisos_e_medida_aparecem_depois_de_gravar() {
         let mut e = Escolha { feito: Some(([0.255, 0.1, 0.1], vec![Aviso::Triangulos(150_000), Aviso::SemEndereco])), ..Default::default() };
         let (t, _) = textos(&mut e);
-        assert!(t.contains("0.255 × 0.100 × 0.100 m") && t.contains("150000") && t.contains("Sem endereço"), "{t}");
+        assert!(t.contains("0,255 × 0,100 × 0,100 m") && t.contains("150000") && t.contains("Sem endereço"), "{t}");
     }
 
     #[test]

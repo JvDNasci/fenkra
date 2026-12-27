@@ -207,7 +207,7 @@ impl Painel {
         match &self.plano {
             None => {}
             Some(Err(e)) => {
-                ui.colored_label(crate::theme::st_err(), tr(e));
+                ui.colored_label(crate::theme::st_err(), crate::i18n::tr_msg(&e).to_string());
                 if self.trabalho.is_none() && ui.button(tr("Calcular de novo")).clicked() {
                     *acao = Acao::Refazer;
                 }
@@ -233,7 +233,7 @@ impl Painel {
         let bom = c.coube && c.analise.nivel() == Nivel::Bom && c.conferencia.achados.is_empty();
         let nivel = if !c.coube || !c.conferencia.pronta() { Nivel::Ruim } else if bom { Nivel::Bom } else { c.analise.nivel().max(Nivel::Atencao) };
         egui::CollapsingHeader::new(RichText::new(&c.nome).strong().color(cor(nivel))).id_salt(("impressao_corpo", k)).default_open(k < 3).show(ui, |ui| {
-            ui.label(RichText::new(format!("{} {} · {} {:.1}%", c.unida.tris.len(), tr("triângulos"), tr("balanço"), c.balanco.fracao * 100.)).small());
+            ui.label(RichText::new(crate::app::loc(format!("{} {} · {} {:.1}%", c.unida.tris.len(), tr("triângulos"), tr("balanço"), c.balanco.fracao * 100.))).small());
             for i in &c.analise.itens {
                 let texto = match i.medida {
                     Some(v) => format!("{}: {}", tr(i.tipo.nome()), medida(i.tipo, v)),
@@ -290,14 +290,14 @@ impl Painel {
             }
             if let Some(d) = d {
                 for a in &d.avisos {
-                    ui.colored_label(crate::theme::st_warn(), RichText::new(tr(a)).small());
+                    ui.colored_label(crate::theme::st_warn(), RichText::new(crate::i18n::tr_msg(&a).to_string()).small());
                 }
                 for f in &d.furos {
                     let forma = if f.gota { tr("em gota") } else { tr("redondo") };
                     ui.label(RichText::new(format!("{} {} → {} mm, {forma}", tr("Furo"), mm(f.antes), mm(f.depois))).small());
                 }
                 if let Some(m) = &d.miolo {
-                    ui.label(RichText::new(format!("{}: {:.1}% · {}: {} mm", tr("Miolo cheio, medido"), m.fracao * 100., tr("mais fino, perto de"), mm(m.espessura))).small());
+                    ui.label(RichText::new(crate::app::loc(format!("{}: {:.1}% · {}: {} mm", tr("Miolo cheio, medido"), m.fracao * 100., tr("mais fino, perto de"), mm(m.espessura)))).small());
                     ui.label(RichText::new(format!("{}: {} → {} cm³ (−{:.0}%)", tr("Volume"), mm(m.macico / 1000.), mm(m.leve / 1000.), (1. - m.leve / m.macico) * 100.)).small());
                 }
                 if d.pino || !self.preparo.cortes.is_empty() {

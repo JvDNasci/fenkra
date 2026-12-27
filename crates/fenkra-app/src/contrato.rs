@@ -205,6 +205,8 @@ pub struct Entrada {
     pub rotulo: &'static str,
     /// dica de três linhas (o que faz, faixa, efeito); vazia onde o painel ainda usa a dela
     pub dica: &'static str,
+    /// o que clicar, quando a frase do tipo não serve ("clique numa face" num campo que quer o vértice)
+    pub pedido: Option<&'static str>,
     pub tipo: TipoEntrada,
     /// tipos a mais que o campo aceita (o filete aceita face e escolhe as arestas do contorno)
     pub tambem: Vec<TipoEntrada>,
@@ -229,7 +231,13 @@ pub struct Entrada {
 
 impl Entrada {
     pub fn nova(id: &'static str, rotulo: &'static str, tipo: TipoEntrada, card: Cardinalidade, n: usize) -> Self {
-        Entrada { id, rotulo, dica: "", tipo, tambem: vec![], card, ordenado: false, obrigatoria: true, juncao: false, contar: false, filtra: false, validador: None, n, declarada: true }
+        Entrada { id, rotulo, dica: "", pedido: None, tipo, tambem: vec![], card, ordenado: false, obrigatoria: true, juncao: false, contar: false, filtra: false, validador: None, n, declarada: true }
+    }
+
+    pub fn pedindo(mut self, rotulo: &'static str, pedido: &'static str) -> Self {
+        self.rotulo = rotulo;
+        self.pedido = Some(pedido);
+        self
     }
 
     pub fn ordenada(mut self) -> Self {
@@ -586,7 +594,7 @@ fn declaradas(alvo: Alvo) -> Vec<Entrada> {
             // B243: dobra por linha, joggle e veneziana pedem a face fixa enquanto não têm a linha
             FeatureKind::SmBend(x) if x.sketch.is_none() => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, usize::from(x.a != x.b))],
             FeatureKind::SmJoggle(x) if x.plane.is_none() => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, usize::from(x.a != x.b))],
-            FeatureKind::SmLouver(x) => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, usize::from(x.a != x.b))],
+            FeatureKind::SmLouver(x) => vec![Entrada::nova("face", "Face", T::Face, Cardinalidade::Um, usize::from(x.a != x.b)).pedindo("Linha do corte", "clique em dois vértices, ou desenhe a linha na face")],
             // B31: a aba curva vinda de outro modo ainda não tem a cadeia de arestas
             FeatureKind::SmCurveFlange(x) => vec![Entrada::nova("aresta", "Arestas", T::Aresta, Cardinalidade::Cadeia, usize::from(x.edge.len() >= 2)).tambem(T::Curva).tambem(T::Face)],
             // B514: o laço de abas aberto sem aresta espera o clique numa aresta
@@ -598,11 +606,11 @@ fn declaradas(alvo: Alvo) -> Vec<Entrada> {
             // clique no 3D. Opcionais: o comando tem valor padrão e a pessoa só troca a face; o filtro
             // do 3D (só faces) e o "clique em face entra aqui" saem destas entradas, não de uma lista
             // de comandos à parte
-            FeatureKind::StructPlate(p) => vec![face_opcional("face", n_ponto(&p.at))],
+            FeatureKind::StructPlate(p) => vec![face_opcional("face", n_ponto(&p.at)).pedindo("Ponta do membro", "clique na face da ponta do membro")],
             FeatureKind::StructWeld(w) => vec![lista_de_faces("faces", w.faces.len())],
             FeatureKind::StructLigacao(_) => vec![face_opcional("face", 1)],
-            FeatureKind::SmCornerRelief(c) => vec![face_opcional("face", n_ponto(&c.at))],
-            FeatureKind::SmCornerClose(c) => vec![face_opcional("face", n_ponto(&c.at))],
+            FeatureKind::SmCornerRelief(c) => vec![face_opcional("face", n_ponto(&c.at)).pedindo("Canto", "clique no vértice do canto entre as duas dobras")],
+            FeatureKind::SmCornerClose(c) => vec![face_opcional("face", n_ponto(&c.at)).pedindo("Canto", "clique no vértice do canto entre as duas abas")],
             FeatureKind::SmConvert(c) if c.solido => vec![lista_de_faces("faces", c.open_faces.len())],
             FeatureKind::SmConvert(c) => vec![face_opcional("face", n_ponto(&c.face))],
             FeatureKind::SmArcSlot(c) => vec![face_opcional("face", n_ponto(&c.center))],

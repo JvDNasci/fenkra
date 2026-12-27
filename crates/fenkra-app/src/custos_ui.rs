@@ -551,7 +551,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 return;
             }
             if let Some(x) = &e.erro {
-                ui.label(RichText::new(x).color(crate::theme::st_err()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).color(crate::theme::st_err()));
             }
             ui.horizontal_wrapped(|ui| {
                 if ui.add(dv(&mut e.lote).range(1..=1_000_000).rotulo(tr("Lote")).dica(tr("Quantas unidades são feitas de uma vez. O preparo de cada processo se divide por elas. Exemplo: 10."))).changed() {

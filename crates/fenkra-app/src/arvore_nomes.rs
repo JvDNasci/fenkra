@@ -16,10 +16,14 @@ pub fn selo_na_folha(atualizada: bool) -> bool {
 
 /// Rótulo da peça na árvore da montagem: o código do componente e, ao lado, o que a peça é (B429). O
 /// nome do documento costuma começar pelo próprio código ("CH-08 Suporte do mancal"): o código não se
-/// repete. Instância numerada ("CH-08:2") leva o mesmo nome da peça.
+/// repete. Instância numerada ("CH-08:2") leva o mesmo nome da peça, e "ISO 7089 M6.2" é a segunda "ISO 7089 M6".
 pub fn rotulo_componente(codigo: &str, nome: &str) -> String {
     let (cod, n) = (codigo.trim(), nome.trim());
     let base = cod.split(':').next().unwrap_or(cod);
+    let copia = |b: &str| b.rsplit_once('.').is_some_and(|(b, k)| b.trim().eq_ignore_ascii_case(n) && !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()));
+    if copia(cod) {
+        return cod.to_string();
+    }
     let resto = match n.get(..base.len()) {
         Some(ini) if ini.eq_ignore_ascii_case(base) && !n[base.len()..].starts_with(|c: char| c.is_alphanumeric()) => n[base.len()..].trim_start_matches([' ', '-', '\u{2013}', '\u{b7}', '_']).trim(),
         _ => n,
@@ -121,6 +125,7 @@ mod testes {
         assert_eq!(rotulo_componente("CH-08", "CH-08 Suporte do mancal"), "CH-08 Suporte do mancal");
         assert_eq!(rotulo_componente("CH-08:2", "CH-08 Suporte do mancal"), "CH-08:2 Suporte do mancal");
         assert_eq!(rotulo_componente("CH-08", "CH-08"), "CH-08");
+        assert_eq!(rotulo_componente("ISO 7089 M6.2", "ISO 7089 M6"), "ISO 7089 M6.2");
         assert_eq!(rotulo_componente("QUADRO", "Quadro soldado"), "QUADRO soldado");
         // só vale como código inteiro: "CH-1" não é o começo de "CH-10"
         assert_eq!(rotulo_componente("CH-1", "CH-10 Suporte"), "CH-1 CH-10 Suporte");

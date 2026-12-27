@@ -734,7 +734,7 @@ fn editor(ui: &mut egui::Ui, o: &mut Operacao, e: &mut Estado, lib: &Biblioteca,
             ui.add(dv(&mut f.numero).speed(0.1).range(1..=999).dica(dica)).changed()
         }).inner;
         if let Err(x) = validar(f) {
-            ui.label(RichText::new(tr(x)).small().color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).small().color(crate::theme::st_err()));
         }
     });
     ui.add_space(2.);
@@ -1233,7 +1233,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             ui.label(RichText::new(format!("{} {x}", tr("Biblioteca da pessoa não abriu; usando a de fábrica."))).small().color(crate::theme::st_warn()));
         }
         if let Some(x) = &e.falha {
-            ui.label(RichText::new(x).small().color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).small().color(crate::theme::st_err()));
         }
         ui.horizontal(|ui| {
             if let Some(t) = &e.trabalho {

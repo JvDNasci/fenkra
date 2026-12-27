@@ -427,7 +427,7 @@ fn suporte(ui: &mut egui::Ui, st: &AsmState, e: &mut Estado) -> bool {
     };
     caixa(ui, e, Alvo::Guia, "Guia", guia, "A aresta que a fileira acompanha. Clique em outras que se tocam para seguir em cadeia; clicar de novo tira.");
     if let Some(m) = &e.recusa {
-        ui.add(egui::Label::new(RichText::new(format!("✖ {}", tr(m))).small().color(crate::theme::st_err())).wrap());
+        ui.add(egui::Label::new(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).small().color(crate::theme::st_err())).wrap());
     }
     ui.horizontal(|ui| {
         if !e.curvas.is_empty() {
@@ -638,7 +638,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let (mut ok, mut nao, mut releu, mut assistente) = (false, false, false, false);
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
         let motivo = (!e.pode_concluir(&st.asm)).then(|| match (e.erro(&st.asm), e.face) {
-            (Some(m), _) => tr(m).to_string(),
+            (Some(m), _) => crate::i18n::tr_msg(&m).to_string(),
             (None, true) => tr("Falta a guia: clique numa aresta da face.").to_string(),
             (None, false) => tr("Falta a face de apoio: clique nela na vista.").to_string(),
         });

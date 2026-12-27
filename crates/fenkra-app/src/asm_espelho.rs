@@ -164,7 +164,7 @@ fn concluir(app: &mut App) {
     match aceitar(st) {
         Ok(_) if oposta => app.toast(tr("Peça oposta criada ao lado da original, ligada a ela").to_string(), false),
         Ok(_) => {}
-        Err(m) => app.toast(tr(&m).to_string(), true),
+        Err(m) => app.toast(crate::i18n::tr_msg(&m).to_string(), true),
     }
 }
 
@@ -209,7 +209,7 @@ pub fn apos_viewport(app: &mut App) -> bool {
     }
     st.espelho = Some(e);
     if let Some(m) = aviso {
-        app.toast(tr(&m).to_string(), true);
+        app.toast(crate::i18n::tr_msg(&m).to_string(), true);
     }
     true
 }
@@ -279,7 +279,7 @@ fn conteudo(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado) -> bool {
     });
     ler(st, e);
     if let Some(m) = e.erro() {
-        ui.colored_label(crate::theme::st_err(), tr(m));
+        ui.colored_label(crate::theme::st_err(), crate::i18n::tr_msg(&m).to_string());
     } else if let Some(s) = e.sugestao() {
         let (texto, aviso) = match (s.simetrica, e.oposta()) {
             (true, false) => ("A peça tem plano de simetria: a cópia usa o mesmo arquivo.", false),

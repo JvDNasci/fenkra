@@ -56,6 +56,8 @@ pub struct Estado {
     pub diag: Recalculo,
     /// cerca desenhada à mão na captura, em fração da vista
     pub cerca_demo: Option<[f32; 4]>,
+    /// verificação dos prendedores (B678)
+    pub resistencia: crate::asm_prendedores::Estado,
 }
 
 /// Abre a caixa no conjunto pedido, ou num novo.
@@ -64,7 +66,7 @@ pub fn abrir(st: &mut AsmState, id: Option<Id>) -> Result<(), String> {
     let antes = st.asm.clone();
     let id = id.filter(|i| st.asm.conjuntos.iter().any(|c| c.id == *i)).unwrap_or_else(|| conjuntos::criar(&mut st.asm, tr("Conjunto")));
     let lista = conjuntos::disponiveis(&st.asm, &dir, &mut st.cache);
-    st.conjunto = Some(Estado { id, antes, modo: Modo::Marcas, lista, vetor: None, arrasto: None, diag: Recalculo::default(), cerca_demo: None });
+    st.conjunto = Some(Estado { id, antes, modo: Modo::Marcas, lista, vetor: None, arrasto: None, diag: Recalculo::default(), cerca_demo: None, resistencia: Default::default() });
     Ok(())
 }
 
@@ -75,6 +77,9 @@ pub fn aplicar(st: &mut AsmState, e: &mut Estado) {
     st.pilhas_diag = e.diag.clone();
     st.modified = true;
     st.solve();
+    if e.resistencia.mudou() {
+        crate::asm_prendedores::verificar(st, &mut e.resistencia, e.id, None);
+    }
 }
 
 /// Concluir: um passo de desfazer, com a montagem de antes da caixa.
@@ -382,6 +387,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     posicao.altura = posicao.altura.or(Some(ALTURA.min(area.height() - 16.)));
     let regras = conjuntos::regras_da(&st.asm);
     let (mut fechar, mut sair, mut por_cor, mut abrir_regras) = (false, false, None, false);
+    let mut verificar = false;
     let mut faixas = vec![];
     let saida = paineis::mostrar(ctx, area, &cfg, posicao, |ui| {
         ui.horizontal(|ui| {
@@ -456,6 +462,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.painter().hline(ui.min_rect().x_range(), linha, Stroke::new(2., crate::theme::accent(ui.visuals())));
             }
         }
+        ui.separator();
+        verificar = crate::asm_prendedores::secao(ui, st, &mut c, &mut e.resistencia);
         egui::CollapsingHeader::new(tr("Avançado")).id_salt("conjunto_avancado").show(ui, |ui| {
             ui.add(crate::ui_ext::dv(&mut c.vao).speed(0.1).range(0.0..=200.).suffix(" mm").rotulo(tr("Vão máximo na pega")).dica(tr("Em ponto e vetor, o maior espaço vazio entre duas peças que ainda conta como a mesma pega.")));
             ui.horizontal(|ui| {
@@ -494,6 +502,9 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             *x = c;
         }
         aplicar(st, &mut e);
+    }
+    if verificar {
+        crate::asm_prendedores::verificar(st, &mut e.resistencia, e.id, Some(ctx));
     }
     if fechar {
         return concluir(st, e);
@@ -706,6 +717,7 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         p.line_segment([s0, s1], Stroke::new(1.6, cor));
         p.circle_filled(s1, 3., cor);
     }
+    crate::asm_prendedores::overlay(ui, &e.resistencia, rect, cam);
     if let Some(f) = e.cerca_demo {
         let b = Rect::from_min_max(rect.lerp_inside(egui::vec2(f[0], f[1])), rect.lerp_inside(egui::vec2(f[2], f[3])));
         desenhar_cerca(ui, b);
@@ -806,7 +818,7 @@ fn placa_demo(esp: f64, furos: &[([f64; 2], [u8; 3])], pontos: &[([f64; 2], [u8;
     d
 }
 
-/// `FENKRA_DEMO_ASM=conjunto|conjunto_regras|conjunto_cerca`: duas placas, com a caixa aberta numa pilha
+/// `FENKRA_DEMO_ASM=conjunto|conjunto_regras|conjunto_cerca|conjunto_resistencia`: duas placas, com a caixa aberta numa pilha
 /// de cinco itens, alvos por furo, ponto e vetor; o cadastro das regras; ou a cerca em cima dos alvos.
 pub fn demo(st: &mut AsmState, nome: &str) {
     let Some(dir) = st.dir() else { return };
@@ -845,6 +857,14 @@ pub fn demo(st: &mut AsmState, nome: &str) {
         acrescentar(st, &mut e, vec![(TipoAlvo::Ponto { comp, pos: [0., 0., 8.], dir: [0., 0., -1.] }, None), (TipoAlvo::Vetor { comp, pos: [-14., 0., 8.], dir: [s.sin(), 0., -s.cos()] }, None)]);
     }
     st.regras_abertas = nome == "conjunto_regras";
+    if nome == "conjunto_resistencia" {
+        // sem o vetor inclinado, que não fecha com os outros
+        if let Some(c) = st.asm.conjuntos.iter_mut().find(|c| c.id == e.id) {
+            c.alvos.truncate(4);
+        }
+        aplicar(st, &mut e);
+        crate::asm_prendedores::verificar(st, &mut e.resistencia, e.id, None);
+    }
     st.conjunto = Some(e);
     st.dirty = true;
 }
@@ -921,6 +941,28 @@ mod tests {
         st.asm.conjuntos[0].superior.remove(0);
         aplicar(&mut st, &mut e);
         assert!(st.asm.pilhas.iter().map(|p| p.pecas.len()).zip(antes).all(|(a, b)| a + 1 == b), "a pilha mudou em todos");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// B678: trocar o parafuso na caixa refaz a conta sem digitar nada, e concluir apaga as marcas.
+    #[test]
+    fn verificar_acompanha_a_troca_do_parafuso() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
+        let (mut st, d) = montagem_de_demo("resistencia");
+        demo(&mut st, "conjunto_resistencia");
+        let mut e = st.conjunto.take().unwrap();
+        let uso = |e: &Estado| match e.resistencia.pronto.as_ref().expect("conta feita") {
+            Ok(r) => (r.prendedores.len(), r.prendedores[0].tamanho.clone(), r.prendedores[0].corte + r.prendedores[0].tracao),
+            Err(m) => panic!("{m}"),
+        };
+        let (n, tamanho, forca) = uso(&e);
+        assert_eq!((n, tamanho.as_str()), (4, "M6"));
+        assert!(forca > 0., "o peso passa pelos parafusos");
+        st.asm.conjuntos[0].tamanho = "M5".into();
+        aplicar(&mut st, &mut e);
+        assert_eq!(uso(&e).1, "M5", "a troca refez a conta");
         let _ = std::fs::remove_dir_all(d);
     }
 

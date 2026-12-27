@@ -108,7 +108,7 @@ pub fn painel(ui: &mut egui::Ui, t: &TuboDobrado, dobra: &DobraDoTubo, joint: us
             match &plano {
                 Ok(d) => {
                     desenhar(ui, d);
-                    ui.label(RichText::new(format!("{} {:.1} mm", tr("Comprimento de corte no desenho:"), d.comprimento_de_corte())).weak().small())
+                    ui.label(RichText::new(crate::app::loc(format!("{} {:.1} mm", tr("Comprimento de corte no desenho:"), d.comprimento_de_corte()))).weak().small())
                         .on_hover_text(tr("Soma dos traços de corte (camada CORTE) dos contornos exibidos."));
                 }
                 Err(e) => {
@@ -141,7 +141,7 @@ pub fn painel(ui: &mut egui::Ui, t: &TuboDobrado, dobra: &DobraDoTubo, joint: us
             }
         });
         if let Some(m) = ui.ctx().data(|d| d.get_temp::<String>(egui::Id::new("st_dobra_saida_msg"))) {
-            ui.label(RichText::new(m).weak().small());
+            ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).weak().small());
         }
     });
 }

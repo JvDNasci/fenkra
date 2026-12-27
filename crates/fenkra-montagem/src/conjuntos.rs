@@ -181,6 +181,14 @@ pub struct ConjuntoFixadores {
     /// maior vão de ar dentro da pega, em mm
     #[serde(default = "vao_padrao")]
     pub vao: f64,
+    /// classe do parafuso ("8.8") ou liga do rebite ("2117"), quando a biblioteca não diz ou a comprada é outra
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classe: Option<String>,
+    /// aperto de montagem por parafuso (N) e o atrito entre as chapas, para conferir o escorregamento
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aperto: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub atrito: Option<f64>,
 }
 
 /// Qual das duas pilhas.
@@ -194,7 +202,7 @@ impl ConjuntoFixadores {
     pub fn novo(id: Id, nome: &str) -> Self {
         let arruela = ItemPilha { familia: "iso7089".into(), tamanho: None };
         let porca = ItemPilha { familia: "iso4032".into(), tamanho: None };
-        ConjuntoFixadores { id, nome: nome.into(), familia: familia_padrao(), tamanho: "M6".into(), comprimento: None, superior: vec![arruela.clone()], inferior: vec![arruela, porca], alvos: vec![], por_cor: false, folga: 1, vao: VAO_PADRAO }
+        ConjuntoFixadores { id, nome: nome.into(), familia: familia_padrao(), tamanho: "M6".into(), comprimento: None, superior: vec![arruela.clone()], inferior: vec![arruela, porca], alvos: vec![], por_cor: false, folga: 1, vao: VAO_PADRAO, classe: None, aperto: None, atrito: None }
     }
 
     pub fn lista(&self, l: Lado) -> &Vec<ItemPilha> {

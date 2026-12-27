@@ -85,7 +85,7 @@ pub(crate) fn section_icon(title: &str) -> &'static str {
     } else if has(&["tipo", "forma", "definição", "plano", "elemento"]) {
         "☰"
     } else if has(&["componente", "peças", "montagem", "recurso"]) {
-        "🧩"
+        "☰"
     } else if has(&["parâmetro", "propriedades"]) {
         "ƒ"
     } else {
@@ -814,7 +814,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
 
     if let Some(rev) = &frozen {
         egui::Frame::NONE.fill(Color32::from_rgb(70, 55, 25)).inner_margin(6.).corner_radius(4.).show(ui, |ui| {
-            ui.label(RichText::new(format!("🔒 Revisão {rev} congelada — somente leitura")).color(Color32::from_rgb(255, 210, 120)));
+            ui.label(RichText::new(format!("🔒 {} {rev} {}", tr("Revisão"), tr("congelada — somente leitura"))).color(Color32::from_rgb(255, 210, 120)));
         });
     }
 
@@ -985,7 +985,7 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
         }
 
         Sel::Origin(o) => {
-            ui.heading(format!("Plano {} da Origem", plane_name(o)));
+            ui.heading(format!("{} {} {}", tr("Plano"), plane_name(o), tr("da Origem")));
             ui.label(RichText::new(tr("Os elementos da Origem são fixos: não podem ser apagados nem movidos.")).weak());
             ui.add_space(6.);
             ui.label(tr("Use os botões ✏ Sketch ou ▱ Plano para criar a partir deste plano."));
@@ -1088,12 +1088,14 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
             ui.label(RichText::new(tr(crate::arvore_nomes::tipo_legivel(f.kind.type_name()))).weak());
             match &status {
                 Some(Status::Error(m)) => {
-                    ui.label(RichText::new(format!("✖ {}", tr(m))).color(crate::theme::st_err()));
+                    ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
                     let d = crate::erro_acao::diagnosticar(tipo_erro, &f.name, m);
                     sugestao_do_erro(ui, d.codigo, d.sugestao);
+                    crate::ajudar::botao(ui, f.kind.type_name(), m);
                 }
                 Some(Status::Warning(m)) => {
-                    ui.label(RichText::new(format!("⚠ {}", tr(m))).color(crate::theme::st_warn()));
+                    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_warn()));
+                    crate::ajudar::botao(ui, f.kind.type_name(), m);
                 }
                 _ => {}
             }
@@ -1123,12 +1125,14 @@ fn show_painel(app: &mut App, ui: &mut egui::Ui) {
             // (`bloco_comum`). Aqui fica só o aviso que pede ação.
             match &status {
                 Some(Status::Error(m)) => {
-                    ui.label(RichText::new(format!("✖ {}", tr(m))).color(crate::theme::st_err()).small());
+                    ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()).small());
                     let d = crate::erro_acao::diagnosticar(tipo_erro, &doc.features[idx].name, m);
                     sugestao_do_erro(ui, d.codigo, d.sugestao);
+                    crate::ajudar::botao(ui, doc.features[idx].kind.type_name(), m);
                 }
                 Some(Status::Warning(m)) => {
-                    ui.label(RichText::new(format!("⚠ {}", tr(m))).color(crate::theme::st_warn()).small());
+                    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_warn()).small());
+                    crate::ajudar::botao(ui, doc.features[idx].kind.type_name(), m);
                 }
                 // B459: comando que ainda espera uma entrada fica inativo sem ser "suprimido": a faixa
                 // de entradas logo abaixo pede o que falta
@@ -1238,10 +1242,10 @@ pub fn bloco_comum(ui: &mut egui::Ui, f: &mut Feature, nomes: &[String], status:
         });
         match status {
             Some(Status::Error(m)) => {
-                ui.label(RichText::new(tr(m)).color(crate::theme::st_err()).small());
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_err()).small());
             }
             Some(Status::Warning(m)) => {
-                ui.label(RichText::new(tr(m)).color(crate::theme::st_warn()).small());
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_warn()).small());
             }
             Some(Status::Inactive) if pendente => {
                 ui.label(RichText::new(tr("aguardando a escolha das entradas")).weak().small());
@@ -1524,7 +1528,7 @@ fn params_table(ui: &mut egui::Ui, doc: &mut Document, vars: &Vars, _sink: &mut 
                     None => ui.label(RichText::new(tr("⚠")).color(crate::theme::st_err())),
                 };
                 if let Some(m) = crate::param_ui::avisos_do_param_texto(&avisos, p.id) {
-                    ui.label(RichText::new("⚠").color(crate::theme::st_warn())).on_hover_text(m);
+                    ui.label(RichText::new("⚠").color(crate::theme::st_warn())).on_hover_text(crate::i18n::tr_msg(&m).to_string());
                 }
             });
             let mut resto = |ui: &mut egui::Ui| {
@@ -1574,7 +1578,7 @@ fn params_table(ui: &mut egui::Ui, doc: &mut Document, vars: &Vars, _sink: &mut 
         }
     }
     if let Some(n) = ui.ctx().data(|d| d.get_temp::<String>(egui::Id::unique("param_used"))) {
-        ui.label(RichText::new(format!("'{n}' está em uso em expressões e não pode ser removido.")).color(crate::theme::st_warn()));
+        ui.label(RichText::new(format!("'{n}' {}", tr("está em uso em expressões e não pode ser removido."))).color(crate::theme::st_warn()));
     }
     ui.add_space(6.);
     if ui.button(tr("➕ Parâmetro")).clicked() {
@@ -1613,7 +1617,7 @@ fn sm_cut_projecao(ui: &mut egui::Ui, doc: &mut Document, id: Id, sketch: Id) {
         ui.ctx().data_mut(|d| d.insert_temp(key, msg));
     }
     if let Some(m) = ui.ctx().data(|d| d.get_temp::<String>(key)).filter(|m| !m.is_empty()) {
-        ui.label(RichText::new(m).color(crate::theme::st_err()).small());
+        ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_err()).small());
     }
 }
 
@@ -1642,7 +1646,7 @@ fn feature_ui(
             section(ui, "Plano do sketch");
             plane_combo(ui, "plano_sk", "Plano", doc, &mut s.plane, None, None);
             let d = &mut s.data;
-            ui.label(format!("{} curvas · {} pontos · {} restrições", d.curves.len(), d.points.len(), d.constraints.len()));
+            ui.label(format!("{} {} · {} {} · {} {}", d.curves.len(), tr("curvas"), d.points.len(), tr("pontos"), d.constraints.len(), tr("restrições")));
             if ui.add(egui::Button::new(RichText::new(tr("✏ Editar sketch")).strong()).min_size(egui::vec2(160., 28.))).clicked() {
                 ui.ctx().data_mut(|m| m.insert_temp(egui::Id::unique("fenkra_editar_sketch"), id));
             }

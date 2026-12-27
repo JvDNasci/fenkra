@@ -162,7 +162,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
             Ok((p, v, d)) => {
                 if let Some(d) = d {
                     let lances = d.lances.iter().map(|m| m.to_string()).collect::<Vec<_>>().join(" + ");
-                    ui.label(format!("{} {} {:.1} mm · {} {:.0} mm · {:.1}° · {} {lances}", d.espelhos, tr("espelhos de"), d.h, tr("piso"), d.g, d.angulo, tr("espelhos por lance:")));
+                    ui.label(crate::app::loc(format!("{} {} {:.1} mm · {} {:.0} mm · {:.1}° · {} {lances}", d.espelhos, tr("espelhos de"), d.h, tr("piso"), d.g, d.angulo, tr("espelhos por lance:"))));
                     ui.label(RichText::new(format!("{} {:.0} mm", tr("comprimento em planta"), d.comprimento)).weak());
                 }
                 ui.label(RichText::new(format!("{} {}", p.len(), tr("membros a criar"))).weak());
@@ -171,7 +171,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                 }
                 for a in &v {
                     let cor = if a.fora { crate::theme::st_err() } else { crate::theme::st_warn() };
-                    ui.label(RichText::new(format!("{} {}: {}", if a.fora { "✖" } else { "ⓘ" }, a.item, tr(&a.texto))).color(cor));
+                    ui.label(RichText::new(format!("{} {}: {}", if a.fora { "✖" } else { "ⓘ" }, a.item, crate::i18n::tr_msg(&a.texto).to_string())).color(cor));
                 }
             }
             Err(err) => {

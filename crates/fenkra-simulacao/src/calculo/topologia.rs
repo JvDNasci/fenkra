@@ -151,7 +151,7 @@ fn rodar(s: &mut Sistema, apoios: &[Apoio], pedido: &Pedido) -> Result<(Solucao,
     let mut cheio = vec![false; ne];
     for p in &g.pecas {
         let f = s.malha.face[p.tri as usize];
-        let carregada = s.m.cargas.iter().any(|c| matches!(c, Carga::Forca { faces, .. } | Carga::Pressao { faces, .. } if faces.contains(&f)));
+        let carregada = s.m.cargas.iter().any(|c| c.faces().is_some_and(|l| l.contains(&f)));
         if carregada || s.m.fixas.contains(&f) || pedido.manter.contains(&f) || apoios.iter().any(|a| a.face == f) {
             if let Some(e) = elemento_da_peca(g, mt, p.celula) {
                 cheio[e as usize] = true;

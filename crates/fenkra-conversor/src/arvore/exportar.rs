@@ -176,7 +176,9 @@ impl Tradutor {
     fn definicao(&self, k: &RefKind) -> Traducao<Definicao> {
         Ok(match k {
             RefKind::OffsetPlane { base, offset } => Definicao::PlanoDeslocado { base: self.plano(base)?, deslocamento: offset.clone() },
+            RefKind::FacePlane { origin, x, normal, key: Some(_), .. } => Definicao::PlanoDeFace { origem: *origin, x: *x, normal: *normal },
             RefKind::FacePlane { origin, x, normal, .. } => Definicao::PlanoFixo { origem: *origin, x: *x, normal: *normal },
+            RefKind::AnglePlane { base, axis, angle } => Definicao::PlanoAngulo { base: self.plano(base)?, eixo: self.eixo(axis)?, angulo: angle.clone() },
             RefKind::PointCoords { x, y, z, frame } => Definicao::Ponto { x: x.clone(), y: y.clone(), z: z.clone(), sistema: frame.as_ref().map(|f| self.plano(f)).transpose()? },
             RefKind::LineDir { point, dir, start, end } => Definicao::Reta { ponto: self.ponto(point)?, direcao: self.eixo(dir)?, inicio: start.clone(), fim: end.clone() },
             RefKind::LinePoints { a, b, start, end } => Definicao::RetaPontos { a: self.ponto(a)?, b: self.ponto(b)?, inicio: com_zero(start), fim: com_zero(end) },
@@ -358,6 +360,44 @@ impl Tradutor {
                     _ => PosicaoDobra::Centro,
                 },
             },
+            FeatureKind::SmCornerClose(c) => Comando::CantoFechado {
+                em: c.at,
+                encontro: match c.kind {
+                    1 => EncontroCanto::Sobreposto,
+                    2 => EncontroCanto::Sob,
+                    3 => EncontroCanto::Aberto,
+                    _ => EncontroCanto::Topo,
+                },
+                folga: com_zero(&c.gap),
+                cobertura: c.ratio.clone(),
+                estreito: c.narrow,
+                todos: c.propagate,
+                inverter: c.invert,
+                alivio: match c.relief_kind {
+                    1 => AlivioDoCanto::Redondo,
+                    2 => AlivioDoCanto::Quadrado,
+                    3 => AlivioDoCanto::Rasgo,
+                    _ => AlivioDoCanto::Nenhum,
+                },
+                alivio_tamanho: (!c.relief_size.trim().is_empty()).then(|| c.relief_size.clone()),
+            },
+            FeatureKind::SmCornerRelief(a) => Comando::AlivioCanto {
+                em: a.at,
+                tamanho: a.size.clone(),
+                forma: match a.kind {
+                    1 => FormaAlivioCanto::Quadrado,
+                    2 => FormaAlivioCanto::Gota,
+                    3 => FormaAlivioCanto::Aeronautico,
+                    4 => FormaAlivioCanto::Rasgo,
+                    _ => FormaAlivioCanto::Redondo,
+                },
+            },
+            FeatureKind::SmCut(c) => {
+                if c.mode != 0 || c.passagem.is_some() {
+                    return Err("recorte com saída, com colar ou de passagem de reforçador não existe na versão 1".into());
+                }
+                Comando::RecorteChapa { esboco: self.exige(c.sketch)?, folga: com_zero(&c.offset), inverter: c.flip, reto: c.normal_face, na_planificada: false }
+            }
             FeatureKind::SmCone(c) => Comando::DobraConica { r1: c.r1.clone(), r2: c.r2.clone(), altura: c.height.clone(), centro: c.center, k: preenchido(&c.k) },
             FeatureKind::StructMember(m) => {
                 if !m.joints.is_empty() || m.corner == CornerMode::Dobra {
@@ -614,6 +654,13 @@ fn parametro(p: &Parameter) -> Option<Parametro> {
 }
 
 fn item(t: &Tradutor, f: &Feature) -> Traducao<Item> {
+    let mut comando = t.comando(&f.kind)?;
+    match &mut comando {
+        Comando::RecorteChapa { na_planificada, .. } => *na_planificada = f.flat_space,
+        Comando::Esboco(_) => {}
+        _ if f.flat_space => return Err("comando feito sobre a chapa planificada não existe na versão 1 (só o recorte de chapa)".into()),
+        _ => {}
+    }
     Ok(Item {
         id: id(f.id),
         nome: f.name.clone(),
@@ -622,7 +669,7 @@ fn item(t: &Tradutor, f: &Feature) -> Traducao<Item> {
         suprimir_se: f.suppress_if.clone(),
         oculto: f.hidden,
         cor: f.appearance.as_ref().map(|a| a.color),
-        comando: t.comando(&f.kind)?,
+        comando,
     })
 }
 

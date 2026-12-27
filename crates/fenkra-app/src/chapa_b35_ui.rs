@@ -86,7 +86,7 @@ pub fn painel_converte(ui: &mut egui::Ui, doc: &Document, me: Id, c: &mut SmConv
                 ui.label(RichText::new(tr("Ajuste a espessura em Chapa › Parâmetros para a mesma medida.")).weak().small());
             }
             Err(e) => {
-                ui.label(RichText::new(e).small().color(crate::theme::st_err()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).small().color(crate::theme::st_err()));
             }
         }
     }

@@ -14,6 +14,11 @@
 #include <BRepCheck_ListOfStatus.hxx>
 #include <ShapeAnalysis_ShapeTolerance.hxx>
 #include <ShapeFix_Shell.hxx>
+#include <BRepFill.hxx>
+#include <BRepTools_WireExplorer.hxx>
+#include <Geom2d_BSplineCurve.hxx>
+#include <Geom2d_Line.hxx>
+#include <Geom_BSplineCurve.hxx>
 
 namespace fenkra {
 
@@ -410,6 +415,247 @@ std::unique_ptr<Shape> poly_prism(rust::Slice<const double> pts, double dx, doub
         pg.Close();
         TopoDS_Face f = BRepBuilderAPI_MakeFace(pg.Wire(), Standard_True).Face();
         return wrap(BRepPrimAPI_MakePrism(f, gp_Vec(dx, dy, dz)).Shape());
+    });
+}
+
+namespace {
+
+// Trecho do contorno de uma tampa, no plano da chapa: x ao longo do desenvolvido, y ao longo da dobra.
+struct TrechoPlano {
+    Handle(Geom2d_BSplineCurve) c;
+    gp_Pnt2d a, b;
+};
+
+Handle(Geom2d_BSplineCurve) no_plano_xy(const Handle(Geom_BSplineCurve)& g) {
+    TColgp_Array1OfPnt2d p(1, g->NbPoles());
+    TColStd_Array1OfReal w(1, g->NbPoles()), k(1, g->NbKnots());
+    TColStd_Array1OfInteger m(1, g->NbKnots());
+    for (int i = 1; i <= g->NbPoles(); ++i) {
+        p(i) = gp_Pnt2d(g->Pole(i).X(), g->Pole(i).Y());
+        w(i) = g->Weight(i);
+    }
+    for (int i = 1; i <= g->NbKnots(); ++i) {
+        k(i) = g->Knot(i);
+        m(i) = g->Multiplicity(i);
+    }
+    return new Geom2d_BSplineCurve(p, w, k, m, g->Degree(), Standard_False);
+}
+
+std::vector<TrechoPlano> trechos_do_laco(const TopoDS_Wire& w, const TopoDS_Face& f) {
+    std::vector<TrechoPlano> v;
+    for (BRepTools_WireExplorer x(w, f); x.More(); x.Next()) {
+        double a, b;
+        Handle(Geom_Curve) c = BRep_Tool::Curve(x.Current(), a, b);
+        if (c.IsNull()) throw std::runtime_error("contorno sem curva");
+        Handle(Geom_BSplineCurve) g = GeomConvert::CurveToBSplineCurve(new Geom_TrimmedCurve(c, a, b));
+        if (g->IsPeriodic()) g->SetNotPeriodic();
+        const bool volta = x.Orientation() == TopAbs_REVERSED;
+        // curva fechada em si mesma vira duas: a face lateral de uma volta inteira teria costura
+        const bool fecha = g->StartPoint().Distance(g->EndPoint()) < 1e-7;
+        std::vector<Handle(Geom_BSplineCurve)> partes;
+        if (fecha) {
+            const double i = g->FirstParameter(), e = g->LastParameter(), meio = (i + e) / 2.;
+            Handle(Geom_BSplineCurve) h = Handle(Geom_BSplineCurve)::DownCast(g->Copy());
+            g->Segment(i, meio);
+            h->Segment(meio, e);
+            partes = {g, h};
+        } else {
+            partes = {g};
+        }
+        if (volta) std::reverse(partes.begin(), partes.end());
+        for (auto& q : partes) {
+            if (volta) q->Reverse();
+            Handle(Geom2d_BSplineCurve) d = no_plano_xy(q);
+            v.push_back({d, d->StartPoint(), d->EndPoint()});
+        }
+    }
+    if (v.empty()) throw std::runtime_error("contorno vazio");
+    return v;
+}
+
+// Enrola um sólido reto (no referencial da dobra: x desenvolvido, y ao longo da dobra, z a normal da
+// chapa, com a face interna em z = 0). A fibra neutra mantém o comprimento: fi = x / ro, raio = r_in - z.
+// Lança se o sólido não for um prisma ao longo de z: aí a conta do contorno não descreve a forma.
+TopoDS_Shape enrola_prisma(const TopoDS_Shape& solido, double r_in, double ro) {
+    const TopoDS_Shape s = unify(solido);
+    Bnd_Box bb;
+    BRepBndLib::AddOptimal(s, bb, Standard_False, Standard_False);
+    double x0, y0, z0, x1, y1, z1;
+    bb.Get(x0, y0, z0, x1, y1, z1);
+    std::vector<TopoDS_Face> topo, base;
+    for (TopExp_Explorer e(s, TopAbs_FACE); e.More(); e.Next()) {
+        const TopoDS_Face f = TopoDS::Face(e.Current());
+        BRepAdaptor_Surface a(f);
+        if (a.GetType() != GeomAbs_Plane || std::abs(std::abs(a.Plane().Axis().Direction().Z()) - 1.) > 1e-9) continue;
+        const double z = a.Plane().Location().Z();
+        if (std::abs(z - z1) < 1e-5) topo.push_back(f);
+        if (std::abs(z - z0) < 1e-5) base.push_back(f);
+    }
+    if (topo.size() != 1 || base.size() != 1) throw std::runtime_error("a peça não é um prisma na zona da dobra");
+    GProp_GProps gt, gb, gv;
+    BRepGProp::SurfaceProperties(topo[0], gt);
+    BRepGProp::SurfaceProperties(base[0], gb);
+    BRepGProp::VolumeProperties(s, gv);
+    const double area = std::abs(gt.Mass()), h = z1 - z0;
+    const gp_Pnt ct = gt.CentreOfMass(), cb = gb.CentreOfMass();
+    if (std::abs(area - std::abs(gb.Mass())) > 1e-5 * area + 1e-7 || std::hypot(ct.X() - cb.X(), ct.Y() - cb.Y()) > 1e-4 ||
+        std::abs(std::abs(gv.Mass()) - area * h) > 1e-5 * area * h + 1e-7)
+        throw std::runtime_error("a peça não é um prisma na zona da dobra");
+
+    const double re = r_in - z0, ri = r_in - z1;
+    if (ri <= 1e-6) throw std::runtime_error("a peça passa do eixo da dobra");
+    const double fm = (x0 + x1) / 2. / ro;
+    // a costura do cilindro fica do lado oposto ao da peça
+    const gp_Ax3 eixo(gp_Pnt(0., 0., r_in), gp_Dir(0., -1., 0.), gp_Dir(-std::sin(fm), 0., std::cos(fm)));
+    const auto u_de = [&](double x) { return x / ro - fm + M_PI; };
+    const double raios[2] = {re, ri};
+    Handle(Geom_CylindricalSurface) cil[2] = {new Geom_CylindricalSurface(eixo, re), new Geom_CylindricalSurface(eixo, ri)};
+
+    BRepBuilderAPI_Sewing cose(1e-5);
+    BRep_Builder bb3;
+    std::vector<TopoDS_Wire> lacos;
+    const TopoDS_Wire fora = BRepTools::OuterWire(topo[0]);
+    lacos.push_back(fora);
+    for (TopExp_Explorer e(topo[0], TopAbs_WIRE); e.More(); e.Next())
+        if (!e.Current().IsSame(fora)) lacos.push_back(TopoDS::Wire(e.Current()));
+    std::vector<TopoDS_Wire> contorno[2];
+    for (const auto& laco : lacos) {
+        const auto trechos = trechos_do_laco(laco, topo[0]);
+        BRepBuilderAPI_MakeWire mw[2];
+        for (const auto& t : trechos) {
+            // reta ao longo da dobra ou do desenvolvido: reta e arco exatos; o resto acompanha o cilindro
+            const bool reto = t.c->Degree() == 1 && t.c->NbPoles() == 2;
+            const bool x_fixo = reto && std::abs(t.a.X() - t.b.X()) < 1e-9, y_fixo = reto && std::abs(t.a.Y() - t.b.Y()) < 1e-9;
+            TopoDS_Edge e[2];
+            for (int k = 0; k < 2; ++k) {
+                if (x_fixo || y_fixo) {
+                    double p0 = x_fixo ? -t.a.Y() : u_de(t.a.X()), p1 = x_fixo ? -t.b.Y() : u_de(t.b.X());
+                    if (p0 > p1) std::swap(p0, p1);
+                    Handle(Geom2d_Line) l = x_fixo ? new Geom2d_Line(gp_Pnt2d(u_de(t.a.X()), 0.), gp_Dir2d(0., 1.)) : new Geom2d_Line(gp_Pnt2d(0., -t.a.Y()), gp_Dir2d(1., 0.));
+                    e[k] = BRepBuilderAPI_MakeEdge(l, cil[k], p0, p1).Edge();
+                    Handle(Geom_Curve) c3 = x_fixo ? cil[k]->UIso(u_de(t.a.X())) : cil[k]->VIso(-t.a.Y());
+                    bb3.UpdateEdge(e[k], c3, 1e-7);
+                    bb3.Range(e[k], p0, p1);
+                } else {
+                    Handle(Geom2d_BSplineCurve) c = Handle(Geom2d_BSplineCurve)::DownCast(t.c->Copy());
+                    for (int i = 1; i <= c->NbPoles(); ++i) c->SetPole(i, gp_Pnt2d(u_de(c->Pole(i).X()), -c->Pole(i).Y()));
+                    e[k] = BRepBuilderAPI_MakeEdge(c, cil[k]).Edge();
+                    if (!BRepLib::BuildCurve3d(e[k], 1e-6)) throw std::runtime_error("curva da dobra não calculada");
+                }
+                mw[k].Add(e[k]);
+                if (!mw[k].IsDone()) throw std::runtime_error("contorno da dobra aberto");
+            }
+            const auto ponto = [&](const gp_Pnt2d& p, int k) { return cil[k]->Value(u_de(p.X()), -p.Y()); };
+            if (x_fixo) {
+                cose.Add(quad(ponto(t.a, 0), ponto(t.b, 0), ponto(t.b, 1), ponto(t.a, 1)));
+            } else if (y_fixo) {
+                BRepBuilderAPI_MakeWire q(e[0], BRepBuilderAPI_MakeEdge(ponto(t.b, 0), ponto(t.b, 1)).Edge(), e[1], BRepBuilderAPI_MakeEdge(ponto(t.a, 1), ponto(t.a, 0)).Edge());
+                cose.Add(BRepBuilderAPI_MakeFace(gp_Pln(ponto(t.a, 0), gp_Dir(0., 1., 0.)), q.Wire(), Standard_True).Face());
+            } else {
+                cose.Add(BRepFill::Face(e[0], e[1]));
+            }
+        }
+        for (int k = 0; k < 2; ++k) contorno[k].push_back(mw[k].Wire());
+    }
+    for (int k = 0; k < 2; ++k) {
+        BRepBuilderAPI_MakeFace mf(cil[k], contorno[k][0], Standard_True);
+        for (size_t i = 1; i < contorno[k].size(); ++i) mf.Add(contorno[k][i]);
+        ShapeFix_Face fx(mf.Face());
+        fx.FixOrientation();
+        cose.Add(fx.Face());
+    }
+    cose.Perform();
+    TopExp_Explorer casca(cose.SewedShape(), TopAbs_SHELL);
+    if (!casca.More()) throw std::runtime_error("a peça enrolada não fechou");
+    TopoDS_Solid r = BRepBuilderAPI_MakeSolid(TopoDS::Shell(casca.Current())).Solid();
+    BRepLib::OrientClosedSolid(r);
+    // integração adaptativa: a padrão erra 0,2% na lateral regrada de um semicírculo
+    GProp_GProps gr;
+    BRepGProp::VolumeProperties(r, gr, 1e-6);
+    const double esperado = area / ro * (raios[0] * raios[0] - raios[1] * raios[1]) / 2.;
+    if (std::abs(gr.Mass() - esperado) > 1e-4 * esperado + 1e-6 || !BRepCheck_Analyzer(r).IsValid()) {
+        throw std::runtime_error("a peça enrolada não confere");
+    }
+    return r;
+}
+
+}  // namespace
+
+// Leva ao arco da dobra uma peça que está sobre a zona da dobra planificada, com a geometria exata
+// (cilindros, planos e regradas), em vez de fatias. `d`: origem, direção do desenvolvido e normal (9
+// números), raio interno e raio neutro.
+std::unique_ptr<Shape> enrola_dobra(const Shape& s, rust::Slice<const double> d) {
+    return guard("enrolar na dobra", [&] {
+        if (d.size() != 11) throw std::runtime_error("dados da dobra incompletos");
+        const gp_Ax3 ref(gp_Pnt(d[0], d[1], d[2]), gp_Dir(d[6], d[7], d[8]), gp_Dir(d[3], d[4], d[5]));
+        gp_Trsf t;
+        t.SetTransformation(ref);
+        const TopoDS_Shape local = BRepBuilderAPI_Transform(s.s, t, Standard_True).Shape();
+        TopoDS_Compound c;
+        BRep_Builder b;
+        b.MakeCompound(c);
+        TopoDS_Shape unico;
+        int n = 0;
+        for (TopExp_Explorer e(local, TopAbs_SOLID); e.More(); e.Next(), ++n) {
+            unico = enrola_prisma(e.Current(), d[9], d[10]);
+            b.Add(c, unico);
+        }
+        if (n == 0) throw std::runtime_error("nada para enrolar");
+        return wrap(BRepBuilderAPI_Transform(n == 1 ? unico : TopoDS_Shape(c), t.Inverted(), Standard_True).Shape());
+    });
+}
+
+// Enchimento das frestas entre `peca` e `corpo`: para cada face plana de `peca` virada para uma face paralela
+// de `corpo` a menos de `max`, o prisma que vai de uma à outra. Vazio quando não há fresta.
+std::unique_ptr<Shape> enchimento_de_fresta(const Shape& peca, const Shape& corpo, double max) {
+    return guard("fechar fresta", [&] {
+        struct Lado {
+            TopoDS_Face f;
+            gp_Pnt p;
+            gp_Dir n;
+            Bnd_Box b;
+        };
+        const auto planas = [](const TopoDS_Shape& s) {
+            std::vector<Lado> v;
+            for (TopExp_Explorer e(s, TopAbs_FACE); e.More(); e.Next()) {
+                const TopoDS_Face f = TopoDS::Face(e.Current());
+                BRepAdaptor_Surface a(f);
+                if (a.GetType() != GeomAbs_Plane) continue;
+                gp_Dir n = a.Plane().Axis().Direction();
+                if (!a.Plane().Direct()) n.Reverse();
+                if (f.Orientation() == TopAbs_REVERSED) n.Reverse();
+                Lado l{f, a.Plane().Location(), n, {}};
+                BRepBndLib::AddOptimal(f, l.b, Standard_False, Standard_False);
+                v.push_back(l);
+            }
+            return v;
+        };
+        TopoDS_Compound c;
+        BRep_Builder bb;
+        bb.MakeCompound(c);
+        const auto do_corpo = planas(corpo.s);
+        for (const auto& a : planas(peca.s)) {
+            double g = 0.;
+            for (const auto& b : do_corpo) {
+                if (a.n.Dot(b.n) > -1. + 1e-9) continue;
+                const double d = gp_Vec(a.p, b.p).Dot(gp_Vec(a.n));
+                if (d <= 1e-7 || d > max || d <= g) continue;
+                // as duas caixas precisam se encarar numa área, não só numa quina
+                double p[6], q[6];
+                a.b.Get(p[0], p[1], p[2], p[3], p[4], p[5]);
+                b.b.Get(q[0], q[1], q[2], q[3], q[4], q[5]);
+                int comum = 0;
+                bool longe = false;
+                for (int i = 0; i < 3; ++i) {
+                    const double w = std::min(p[i + 3], q[i + 3]) - std::max(p[i], q[i]);
+                    comum += w > 1e-2;
+                    longe |= w < -2. * max;
+                }
+                if (!longe && comum >= 2) g = d;
+            }
+            if (g > 0.) bb.Add(c, BRepPrimAPI_MakePrism(a.f, gp_Vec(a.n) * g).Shape());
+        }
+        return wrap(c);
     });
 }
 

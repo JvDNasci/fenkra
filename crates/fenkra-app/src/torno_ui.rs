@@ -648,7 +648,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             return;
         }
         if let Some(x) = &e.falha {
-            ui.label(RichText::new(x).small().color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).small().color(crate::theme::st_err()));
         }
         ui.horizontal(|ui| {
             if let Some(x) = &e.trabalho {

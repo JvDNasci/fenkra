@@ -168,6 +168,9 @@ bool forma_mesma(const Shape& a, const Shape& b);
 rust::Vec<double> section_loops(const Shape& s, double ox, double oy, double oz, double nx, double ny, double nz, double half, rust::Vec<uint32_t>& ends);
 std::unique_ptr<Shape> offset_face(const Shape& face, double d);
 std::unique_ptr<Shape> box_tool(double ox, double oy, double oz, double xx, double xy, double xz, double zx, double zy, double zz, double lx, double ly, double lz);
+rust::Vec<double> section_edges(const Shape& s, double ox, double oy, double oz, double nx, double ny, double nz, double half, rust::Vec<uint32_t>& ends);
+std::unique_ptr<Shape> enchimento_de_fresta(const Shape& peca, const Shape& corpo, double max);
+std::unique_ptr<Shape> enrola_dobra(const Shape& s, rust::Slice<const double> d);
 std::unique_ptr<Shape> poly_prism(rust::Slice<const double> pts, double dx, double dy, double dz);
 std::unique_ptr<Shape> sm_flange(const Shape& body, double px, double py, double pz, double t, double r, double angle_deg, double length,
                                  double off1, double off2, bool flip, bool flat, double k, rust::Vec<double>& info);

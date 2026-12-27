@@ -109,7 +109,7 @@ fn conteudo(ui: &mut egui::Ui, e: &mut Estado, c: &mut Camadas3d, sel: &[Id]) {
         }
     });
     if !e.erro.is_empty() {
-        ui.label(RichText::new(tr(&e.erro)).color(crate::theme::st_warn()));
+        ui.label(RichText::new(crate::i18n::tr_msg(&e.erro).to_string()).color(crate::theme::st_warn()));
     }
     if c.lista.is_empty() {
         ui.label(RichText::new(tr("Camadas juntam corpos, sketches e referências para esconder, travar ou colorir de uma vez.")).weak());

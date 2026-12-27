@@ -24,6 +24,13 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
     M.get_or_init(|| {
         // lista, e não corrente de `chain`: com mais de cem tabelas o tipo passa do limite do compilador
         let tabelas: &[&[(&str, &str)]] = &[
+            // motores primeiro: o que a tela já traduz por outra tabela prevalece
+            crate::textos_motor::MOTOR,
+            crate::textos_motor2::MOTOR2,
+            crate::textos_motor3::MOTOR3,
+            crate::textos_motor4::MOTOR4,
+            crate::textos_barras4::MOTOR,
+            crate::textos_prendedores::MOTOR,
             TABLE,
             crate::textos_ajuda::TEXTOS,
             crate::textos_docs::TEXTOS,
@@ -89,6 +96,8 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_tubulacao::TEXTOS,
             crate::textos_encaixe::TEXTOS,
             crate::textos_conjunto::TEXTOS,
+            crate::textos_prendedores::TEXTOS,
+            crate::textos_tensao::TEXTOS,
             crate::textos_montagem::TEXTOS,
             crate::textos_montagem3::TEXTOS,
             crate::textos_montagem4::TEXTOS,
@@ -97,6 +106,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_montagem6::TEXTOS,
             crate::textos_r4b::TEXTOS,
             crate::textos_montagem7::TEXTOS,
+            crate::textos_barras4::TEXTOS,
             crate::textos_montagem_sem_arquivo::TEXTOS,
             crate::textos_r3::TEXTOS,
             crate::textos_estrutura::TEXTOS,
@@ -183,6 +193,7 @@ fn map() -> &'static HashMap<&'static str, &'static str> {
             crate::textos_compositos::TEXTOS,
             crate::textos_reversa::TEXTOS,
             crate::textos_ergonomia::TEXTOS,
+            crate::textos_ajudar::TEXTOS,
             crate::textos_manufatura::TEXTOS,
         ];
         tabelas
@@ -204,6 +215,8 @@ pub fn tr(s: &str) -> &str {
     s
 }
 
+pub use crate::textos_motor_casa::tr_msg;
+
 /// O texto tem versão em inglês.
 pub fn tem_traducao(s: &str) -> bool {
     map().contains_key(s)
@@ -215,6 +228,30 @@ pub fn em_ingles(s: &str) -> &str {
 }
 
 static TABLE: &[(&str, &str)] = &[
+    ("Original:", "Original:"),
+    ("com erro — reparar", "with errors: repair"),
+    ("restrição(ões)", "mate(s)"),
+    ("parâmetro com erro", "parameter with error"),
+    ("depende de um comando que falhou", "depends on a failed command"),
+    ("erro", "error"),
+    ("Plano da face clicada em", "Plane of the clicked face on"),
+    ("(fixo nesta versão)", "(fixed in this version)"),
+    ("Normal (90°)", "Normal (90°)"),
+    ("Ax + By + Cz = D (normal = A, B, C)", "Ax + By + Cz = D (normal = A, B, C)"),
+    ("Clique numa aresta na viewport.", "Click an edge in the viewport."),
+    ("normal", "normal"),
+    ("congelada — somente leitura", "frozen: read-only"),
+    ("da Origem", "of the Origin"),
+    ("está em uso em expressões e não pode ser removido.", "is used in expressions and cannot be removed."),
+    ("Vem de", "Comes from"),
+    ("publicação", "publication"),
+    ("caminho:", "path:"),
+    ("Restrições deste elemento", "Constraints of this element"),
+    ("total de barras:", "total bar length:"),
+    ("nome", "name"),
+    ("Até face", "Up to face"),
+    ("Arraste a seta até uma face do modelo: o término encaixa nela.", "Drag the arrow to a model face: the end snaps to it."),
+    ("sem corpo para mostrar", "no body to show"),
     ("Corpo inteiro", "Whole body"),
     ("Só a face", "Face only"),
     ("O plano corta o corpo inteiro e o contorno sai fechado (a nervura de asa, a caverna). A seção acompanha o plano e o corpo ao recalcular.", "The plane cuts the whole body and the outline comes out closed (wing rib, bulkhead). The section follows the plane and the body when recomputing."),

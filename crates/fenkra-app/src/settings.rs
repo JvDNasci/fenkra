@@ -551,6 +551,8 @@ pub struct Settings {
     #[serde(default)]
     pub opcoes_exportar: fenkra_conversor::OpcoesExportar,
     pub theme: Theme,
+    /// B677: oferecer "Ajudar a corrigir" quando o programa falha
+    pub ajudar_corrigir: bool,
     /// escala da interface (fontes e controles)
     pub ui_scale: f32,
     pub gradient: bool,
@@ -786,6 +788,7 @@ impl Default for Settings {
             opcoes_importar: Default::default(),
             opcoes_exportar: Default::default(),
             theme: Theme::Claro,
+            ajudar_corrigir: true,
             ui_scale: 1.0,
             gradient: true,
             bg_top: crate::theme::default_def().bg_top,

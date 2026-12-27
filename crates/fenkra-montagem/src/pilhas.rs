@@ -479,7 +479,7 @@ fn medida_manual(a: &Assembly, p: &Pilha, lib: &Biblioteca, dir: &Path, cache: O
     let serie = fam.comprimentos_de(t);
     let precisa = pega + w1 + w2;
     let comprimento = if p.atualizar_comprimento {
-        let folga = p.rosca_alem_porca.max(0.) * t.valor("P").unwrap_or(0.);
+        let folga = crate::fixadores::sobra_na_ponta(fam, t, p.rosca_alem_porca);
         comprimento_da_serie(&serie, precisa + folga, &p.nome, &fam.norma, &p.tamanho, &mut falhas).unwrap_or(p.comprimento)
     } else if p.conjunto.is_some() {
         mais_proximo(&serie, p.comprimento).unwrap_or(p.comprimento)

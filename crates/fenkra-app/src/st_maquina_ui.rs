@@ -44,7 +44,7 @@ pub fn bloco(ui: &mut egui::Ui, t: &TuboDobrado, n: usize, est: &mut Estado) -> 
     let mut acao = None;
     match maq::rota_do_tubo(t) {
         Err(e) => {
-            ui.label(RichText::new(format!("{}: {}", tr("Dados para a dobradeira indisponíveis"), tr(&e))).weak().small());
+            ui.label(RichText::new(format!("{}: {}", tr("Dados para a dobradeira indisponíveis"), crate::i18n::tr_msg(&e).to_string())).weak().small());
         }
         Ok(rota) => {
             ui.horizontal_wrapped(|ui| {
@@ -87,7 +87,7 @@ pub fn executar(app: &mut App, tubos: &[TuboDobrado], acao: Acao, est: &mut Esta
             let Some(t) = tubos.get(n) else { return };
             let texto = maq::rota_do_tubo(t).and_then(|r| maq::exportar(&r, f, est.opcoes(), &t.designacao));
             match texto {
-                Err(e) => app.toast(tr(&e).to_string(), true),
+                Err(e) => app.toast(crate::i18n::tr_msg(&e).to_string(), true),
                 Ok(txt) => {
                     let nome = format!("tubo_{}.{}", n + 1, f.extensao());
                     if let Some(p) = crate::dialogo_dono::novo().add_filter("CSV", &["csv"]).set_file_name(&nome).save_file() {
@@ -102,7 +102,7 @@ pub fn executar(app: &mut App, tubos: &[TuboDobrado], acao: Acao, est: &mut Esta
         Acao::ExportarTabela(n) => {
             let Some(t) = tubos.get(n) else { return };
             match maq::tabela_de_dobras(t, est.opcoes()) {
-                Err(e) => app.toast(tr(&e).to_string(), true),
+                Err(e) => app.toast(crate::i18n::tr_msg(&e).to_string(), true),
                 Ok(txt) => {
                     let nome = format!("tubo_{}_tabela_de_dobras.csv", n + 1);
                     if let Some(p) = crate::dialogo_dono::novo().add_filter("CSV", &["csv"]).set_file_name(&nome).save_file() {

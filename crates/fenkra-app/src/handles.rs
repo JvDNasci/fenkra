@@ -822,7 +822,7 @@ fn linear_handle(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, id:
     // captura do B17: o salto real desta seta, com o zoom real desta vista
     if std::env::var_os("FENKRA_DEMO_PASSO").is_some() {
         let p = crate::ui_ext::passo_3d(ui, ppm);
-        painter.text(st + egui::vec2(16., 20.), egui::Align2::LEFT_TOP, format!("{} mm = {:.1} px", fmt(p), p * ppm as f64), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), ui.visuals().strong_text_color());
+        painter.text(st + egui::vec2(16., 20.), egui::Align2::LEFT_TOP, crate::app::loc(format!("{} mm = {:.1} px", fmt(p), p * ppm as f64)), egui::FontId::proportional(crate::acessibilidade::fonte_3d(12.)), ui.visuals().strong_text_color());
     }
 
     // arrastar ao longo do eixo

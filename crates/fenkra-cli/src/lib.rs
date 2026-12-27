@@ -90,6 +90,7 @@ pub fn sugestao_do_codigo(codigo: &str) -> &'static str {
         "sem_montagem" => "Não há montagem em edição. Crie uma com nova_montagem e insira peças salvas na pasta com inserir_componente.",
         "componente" => "O componente citado não existe. Use o id devolvido por inserir_componente; a lista está em montagem.",
         "face" => "Nenhuma face do componente passa por esse ponto. Use um ponto sobre a face na posição atual do componente (montagem traz a caixa de cada um), ou plano ou eixo da origem da peça.",
+        "barras" => "Mude só o que a mensagem diz e chame de novo com `acao` estudar, que não grava nada.",
         "junta" => "Confira em montagem os ids das juntas, os graus que cada uma tem e os limites; a posição de antes foi mantida.",
         "recurso" => "Veja com recursos (arquivo) as entradas e os parâmetros que o recurso pede; a peça ficou como estava.",
         "roteiro" => "A mensagem diz o passo. Corrija o roteiro e rode antes com simular = true para ver os comandos que saem dele.",

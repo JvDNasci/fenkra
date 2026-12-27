@@ -5,6 +5,7 @@
 //! pasta do projeto: alguns escritores gravam um arquivo ao lado (o `.mtl` do OBJ) ou põem o nome
 //! dentro do arquivo.
 
+use std::cell::RefCell;
 use crate::desenho::Temporaria;
 use crate::pasta::Pasta;
 use crate::ErroApi;
@@ -40,13 +41,14 @@ pub(crate) fn formatos() -> Value {
 
 /// O que há para exportar: a peça (documento e forma) ou a montagem (uma forma composta).
 pub(crate) enum Conteudo<'a> {
-    Peca(&'a Document, Shape),
+    /// documento, forma no estado atual e o cache do cálculo dele
+    Peca(&'a Document, Shape, &'a RefCell<&'a mut fenkra_solidos::Cache>),
     Montagem(String, Shape),
 }
 
 fn modelo(c: &Conteudo) -> Result<ModeloNeutro, ErroApi> {
     Ok(match c {
-        Conteudo::Peca(doc, _) => ModeloNeutro::de_documento(doc)?,
+        Conteudo::Peca(doc, ..) => ModeloNeutro::de_documento(doc)?,
         Conteudo::Montagem(nome, forma) => ModeloNeutro::de_forma(Formato::Step, nome, forma.clone()),
     })
 }
@@ -58,12 +60,12 @@ fn gravar_em(temp: &Path, arquivo: &str, c: &Conteudo, ext: &str, versao: Versao
     let texto = destino.to_str().ok_or_else(|| ErroApi::novo("gravacao", "caminho com caracteres inválidos"))?;
     let escreve = |conteudo: String| std::fs::write(&destino, conteudo).map_err(|e| ErroApi::novo("gravacao", e.to_string()));
     match (ext, c) {
-        ("step" | "stp", Conteudo::Peca(_, f) | Conteudo::Montagem(_, f)) => f.export_step(texto)?,
-        ("dxf" | "dwg", Conteudo::Peca(doc, _)) => {
+        ("step" | "stp", Conteudo::Peca(_, f, _) | Conteudo::Montagem(_, f)) => f.export_step(texto)?,
+        ("dxf" | "dwg", Conteudo::Peca(doc, _, cache)) => {
             if doc.sheet.is_none() {
                 return Err(ErroApi::novo("formato", "o DXF (ou DWG) direto é o da chapa planificada, e esta peça não é de chapa (use definir_chapa e criar parede). Para o desenho 2D de qualquer peça, use detalhar com saida .dxf"));
             }
-            let p = fenkra_solidos::planificada::planificar(doc).map_err(|e| ErroApi::novo("chapa", e))?;
+            let p = fenkra_solidos::planificada::planificar_com(doc, &mut cache.borrow_mut()).map_err(|e| ErroApi::novo("chapa", e))?;
             if !p.valida() {
                 return Err(ErroApi::novo("chapa", format!("a planificada não serve para cortar: {}", p.problemas().join("; "))));
             }
@@ -75,7 +77,7 @@ fn gravar_em(temp: &Path, arquivo: &str, c: &Conteudo, ext: &str, versao: Versao
             }
         }
         ("dxf" | "dwg", Conteudo::Montagem(..)) => return Err(ErroApi::novo("formato", "o DXF direto é de chapa planificada: para o desenho da montagem use detalhar com saida .dxf")),
-        ("nc1", Conteudo::Peca(doc, _)) => {
+        ("nc1", Conteudo::Peca(doc, ..)) => {
             let pecas = fenkra_solidos::st_dstv::pecas_nc(doc);
             if pecas.is_empty() {
                 return Err(ErroApi::novo("formato", "NC1 é a linguagem de máquina de perfil de aço: esta peça não tem membro estrutural (crie com adicionar tipo=membro)"));
@@ -94,7 +96,7 @@ fn gravar_em(temp: &Path, arquivo: &str, c: &Conteudo, ext: &str, versao: Versao
             return Ok(feitos);
         }
         ("nc1", Conteudo::Montagem(..)) => return Err(ErroApi::novo("formato", "NC1 sai de uma peça com membros estruturais, não da montagem")),
-        ("ifc", Conteudo::Peca(doc, _)) if !fenkra_solidos::structural_members(doc).is_empty() => {
+        ("ifc", Conteudo::Peca(doc, ..)) if !fenkra_solidos::structural_members(doc).is_empty() => {
             let ifc = fenkra_solidos::st_ifc::ifc_da_estrutura(doc).map_err(|e| ErroApi::novo("gravacao", e))?;
             escreve(ifc.texto)?;
         }

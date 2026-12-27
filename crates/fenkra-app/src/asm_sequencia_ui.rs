@@ -202,7 +202,8 @@ fn corpo(ui: &mut egui::Ui, st: &mut AsmState, e: &mut Estado, i: usize) -> Opti
         comecar(e, st, chave, procurar, ui.ctx());
     }
     if let Some(x) = &e.erro {
-        ui.label(RichText::new(tr(x)).color(crate::theme::st_warn()));
+        ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).color(crate::theme::st_warn()));
+        crate::ajudar::botao(ui, "Sequência de montagem", x);
     }
     if let Some(r) = &e.resultado {
         if !r.sem_malha.is_empty() {

@@ -259,7 +259,7 @@ impl Dialogo {
                 }
                 let rel = &i.relatorio;
                 if let Some(m) = rel.medidas() {
-                    ui.label(format!("{}: {:.2} x {:.2} x {:.2} mm", tr("Caixa envolvente"), m[0], m[1], m[2]));
+                    ui.label(crate::app::loc(format!("{}: {:.2} x {:.2} x {:.2} mm", tr("Caixa envolvente"), m[0], m[1], m[2])));
                     if let Some(aviso) = aviso_de_unidade(m) {
                         ui.colored_label(ui.visuals().warn_fg_color, tr(aviso));
                     }
@@ -620,7 +620,7 @@ mod testes {
         let (textos, acao) = textos_do_painel(&mut d);
         assert_eq!(acao, Acao::Nada);
         let tudo = textos.join("\n");
-        assert!(tudo.contains("120.00 x 60.00 x 40.00 mm"), "{tudo}");
+        assert!(tudo.contains("120,00 x 60,00 x 40,00 mm"), "{tudo}");
         assert!(tudo.contains("Corpos: 1") && tudo.contains("Faces: 6"), "{tudo}");
         assert!(!tudo.contains("confira a unidade"), "{tudo}");
     }

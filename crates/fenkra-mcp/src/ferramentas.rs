@@ -325,9 +325,16 @@ fn e_plano() -> Value {
     objeto(
         juntar(
             identificacao(),
-            json!({ "base": plano(), "deslocamento": valor("distância ao longo da normal da base") }),
+            json!({
+                "base": plano(),
+                "deslocamento": valor("distância ao longo da normal da base"),
+                "angulo": valor("graus em torno de `eixo`, a partir da base; no lugar do deslocamento"),
+                "eixo": { "description": "com `angulo`: X, Y, Z, {origem, direcao}, {aresta: [x,y,z]} ou {referencia}" },
+                "face": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "ponto sobre uma face plana da peça (aba inclinada): o plano nasce nela, com a origem neste ponto, e segue a face. No lugar dos outros campos" },
+                "x": { "type": "array", "items": { "type": "number" }, "minItems": 3, "maxItems": 3, "description": "com `face`: direção do eixo x do esboço" },
+            }),
         ),
-        &["deslocamento"],
+        &[],
     )
 }
 
@@ -691,6 +698,197 @@ fn e_acoplar() -> Value {
     )
 }
 
+fn e_simular_mecanismo() -> Value {
+    let lista = |props: Value, obrig: &[&str], d: &str| json!({ "type": "array", "description": d, "items": objeto(props, obrig) });
+    let giro_curso = || json!({ "enum": ["giro", "curso"], "description": "ausente, o primeiro da junta" });
+    objeto(
+        json!({
+            "duracao": { "type": "number", "description": "segundos; padrão 1, até 60" },
+            "quadros": { "type": "integer", "description": "instantes na resposta; padrão 10, até 200" },
+            "passo": { "type": "number", "description": "passo da conta em s; padrão 0,0005. Repita com a metade: se o resultado não muda, está bom" },
+            "gravidade": { "type": "array", "items": { "type": "number" }, "description": "[x, y, z] em m/s²; padrão [0, 0, -9.80665]" },
+            "comandos": lista(json!({ "junta": { "type": "string" }, "grau": giro_curso(), "lei": { "type": "string", "description": "graus ou mm em função de t (s), a partir da criação da junta: 360*t" } }), &["junta", "lei"], "motores: a resposta traz em `comando` o torque ou a força que cada um faz"),
+            "esforcos": lista(json!({ "junta": { "type": "string" }, "grau": giro_curso(), "valor": valor("N·m no giro, N no curso; aceita t, q (posição) e v (velocidade): -0.5*q é mola, -0.1*v é amortecedor") }), &["junta", "valor"], "torque ou força aplicados numa junta"),
+            "forcas": lista(json!({ "componente": { "type": "string" }, "ponto": { "type": "array", "items": { "type": "number" }, "description": "mm, no sistema da peça" }, "forca": { "type": "array", "items": valor("N, no mundo; aceita t") } }), &["componente", "ponto", "forca"], "força num ponto da peça"),
+            "atritos": lista(json!({ "junta": { "type": "string" }, "mi": { "type": "number" }, "raio": { "type": "number", "description": "mm: raio do pino ou da rampa; sem uso na prismática" } }), &["junta", "mi"], "atrito dentro da junta"),
+            "contatos": lista(json!({ "a": { "type": "string" }, "b": { "type": "string" }, "atrito": { "type": "number" }, "restituicao": { "type": "number", "description": "0 não quica, 1 quica tudo" } }), &["a", "b"], "pares de componentes que se empurram; sem isto as peças se atravessam"),
+            "inicio": lista(json!({ "junta": { "type": "string" }, "grau": giro_curso(), "velocidade": { "type": "number", "description": "graus/s ou mm/s" } }), &["junta", "velocidade"], "velocidade de partida"),
+            "segurar": lista(json!({ "junta": { "type": "string" }, "grau": giro_curso() }), &["junta"], "em vez de simular, calcula o equilíbrio parado e o esforço que segura estas juntas (lista vazia: nenhuma)"),
+        }),
+        &[],
+    )
+}
+
+fn e_tensao_no_mecanismo() -> Value {
+    let mut v = e_simular_mecanismo();
+    if let Some(p) = v["properties"].as_object_mut() {
+        p.remove("segurar");
+        p.insert("componente".into(), json!({ "type": "string", "description": "peça móvel a calcular" }));
+        p.insert("elemento".into(), json!({ "type": "number", "description": "lado do elemento em mm; ausente, sai de `elementos`" }));
+        p.insert("elementos".into(), json!({ "type": "integer", "description": "quantos elementos, mais ou menos; padrão 8000. Repita com mais: se a tensão não muda, está bom" }));
+        p.insert("arquivo".into(), json!({ "type": "string", "description": "grava a superfície deformada com a tensão em .ply" }));
+        p.insert("sobrescrever".into(), json!({ "type": "boolean" }));
+    }
+    v["required"] = json!(["componente"]);
+    v
+}
+
+fn item_da_pilha() -> Value {
+    json!({ "type": "array", "description": "arruelas e porcas na ordem, por família da biblioteca: [\"iso7089\", \"iso4032\"]; lista vazia não põe nada", "items": { "anyOf": [{ "type": "string" }, objeto(json!({ "familia": { "type": "string" }, "tamanho": { "type": "string" } }), &["familia"])] } })
+}
+
+fn e_criar_prendedores() -> Value {
+    let t = |d: &str| json!({ "type": "string", "description": d });
+    let n = |d: &str| json!({ "type": "number", "description": d });
+    let p3 = |d: &str| json!({ "type": "array", "items": { "type": "number" }, "description": d });
+    objeto(
+        json!({
+            "id": t("nome do conjunto; o de um que já existe troca só o que vier no pedido"),
+            "nome": t("como aparece na árvore"),
+            "familia": t("parafuso ou rebite da biblioteca: iso4762 (padrão), iso4017, iso4014, an470, an426…"),
+            "tamanho": t("M8, AN470-4; ausente, sai do diâmetro do furo"),
+            "comprimento": { "description": "mm; ausente ou \"auto\", o da norma que atravessa as peças", "anyOf": [{ "type": "number" }, { "enum": ["auto"] }] },
+            "superior": item_da_pilha(),
+            "inferior": item_da_pilha(),
+            "componentes": { "type": "array", "items": { "type": "string" }, "description": "só os furos destas peças; ausente, todos os furos livres" },
+            "furos": { "type": "array", "items": p3("ponto no eixo do furo, no mundo"), "description": "escolhe os furos por um ponto no eixo de cada um" },
+            "pontos": { "type": "array", "description": "onde não há furo desenhado", "items": objeto(json!({ "componente": t("peça em que a cabeça assenta"), "ponto": p3("no mundo"), "sentido": p3("da cabeça para dentro do material") }), &["componente", "ponto", "sentido"]) },
+            "folga": n("furo de passagem: 0 fina, 1 média (padrão), 2 folgada"),
+            "classe": t("8.8, 10.9, A2-70; no rebite, a liga: 2117, 5056, 2017-T3, 2024-T31"),
+            "aperto": n("força de aperto por parafuso, N"),
+            "atrito": n("coeficiente entre as chapas, para conferir o escorregamento"),
+        }),
+        &[],
+    )
+}
+
+fn e_verificar_prendedores() -> Value {
+    let mut v = e_simular_mecanismo();
+    if let Some(p) = v["properties"].as_object_mut() {
+        p.remove("segurar");
+        let n = |d: &str| json!({ "type": "number", "description": d });
+        let p3 = |d: &str| json!({ "type": "array", "items": { "type": "number" }, "description": d });
+        let mais = json!({
+            "conjunto": { "type": "string", "description": "id do conjunto ou da fileira; dispensado quando há um só" },
+            "cargas": { "type": "array", "description": "cargas de fora, somadas ao peso", "items": objeto(json!({ "componente": { "type": "string" }, "ponto": p3("mm, no mundo"), "forca": p3("N, no mundo"), "momento": p3("N·m, no mundo") }), &["componente", "ponto"]) },
+            "so_carga": { "type": "boolean", "description": "usa só as `cargas`, sem peso nem equilíbrio do resto: é a saída quando a carga tem mais de um caminho até o apoio" },
+            "classe": { "type": "string", "description": "classe do parafuso ou liga do rebite no lugar da que está na montagem" },
+            "aperto": n("N por parafuso"),
+            "atrito": n("entre as chapas"),
+            "chapas": { "type": "object", "description": "por id de componente, o material no lugar do da peça ou a tensão de ruptura", "additionalProperties": objeto(json!({ "material": { "type": "string", "description": "ASTM A36, Aço 1020, 2024-T3, 6061-T6…" }, "fu": n("MPa") }), &[]) },
+            "majoracao": n("fator sobre a carga dada; padrão 1,5. No rebite o fator é sempre 1,5"),
+        });
+        if let Value::Object(m) = mais {
+            p.extend(m);
+        }
+        p.insert("duracao".into(), json!({ "type": "number", "description": "segundos de movimento; ausente e sem comandos nem contatos, só o repouso" }));
+        p.insert("quadros".into(), json!({ "type": "integer", "description": "instantes conferidos; padrão 50, até 200" }));
+    }
+    v
+}
+
+fn e_quatro_barras() -> Value {
+    let mm = |d: &str| json!({ "type": "number", "description": d });
+    let mut v = objeto(
+        json!({
+            "acao": { "enum": ["estudar", "criar"], "description": "padrão estudar" },
+            "barras": { "enum": [4, 5], "description": "padrão 4; 5 tem duas manivelas com motor" },
+            "medidas": {
+                "description": "mm; dispensa o sorteio. {manivela, acoplador, balancim, base}, ou {manivela_1, barra_1, barra_2, manivela_2, base}, ou a lista nessa ordem",
+                "anyOf": [{ "type": "array", "items": { "type": "number" } }, { "type": "object", "additionalProperties": { "type": "number" } }],
+            },
+            "pares": { "type": "array", "items": { "type": "array", "items": { "type": "number" } }, "description": "três [entrada, saida] em graus, a partir da linha da base: acha as barras que passam pelos três" },
+            "curso": mm("graus que a saída deve varrer; vazio aceita qualquer um"),
+            "razao_tempo": mm("tempo de ida sobre o de volta, com o motor em velocidade constante; 1 é igual"),
+            "transmissao_minima": mm("menor ângulo de transmissão em graus; padrão 40"),
+            "faixa": { "type": "array", "items": { "type": "number" }, "description": "[menor, maior] barra em múltiplos da base; padrão [0.1, 2]" },
+            "base": mm("distância entre os dois eixos fixos em mm; padrão 100"),
+            "torcao": mm("ângulo entre os eixos fixos em graus; zero é o plano"),
+            "s2": mm("mm que a manivela anda sobre o eixo dela, a partir da perpendicular comum"),
+            "s4": mm("mm que o balancim anda sobre o eixo dele"),
+            "quantidade": { "type": "integer", "description": "combinações sorteadas; padrão 4000" },
+            "semente": { "type": "integer", "description": "a mesma semente dá a mesma tabela" },
+            "propostas": { "type": "integer", "description": "quantas devolver; padrão 5" },
+            "proposta": { "type": "integer", "description": "qual detalhar ou criar; padrão 1. Em criar, repita o pedido e a semente do estudo" },
+            "ramo": { "type": "boolean", "description": "qual das duas montagens; ausente, a que transmite melhor" },
+            "tolerancia": mm("erro de cada barra na fabricação, em mm para mais ou para menos; padrão 0,1"),
+            "posicoes": { "type": "integer", "description": "pontos das curvas; padrão 24" },
+        }),
+        &[],
+    );
+    let pecas = json!({
+        "relatorio": { "type": "string", "description": "em estudar: grava a página .html com gráficos e o mecanismo mexendo" },
+        "sobrescrever": { "type": "boolean" },
+        "largura": mm("mm da barra; padrão pelo tamanho"),
+        "espessura": mm("mm"),
+        "pino": mm("diâmetro em mm"),
+        "folga": mm("diferença entre os diâmetros do furo e do pino em mm; padrão 0,2"),
+        "material": { "type": "string", "description": "padrão Aço 1020" },
+        "em_pe": { "type": "boolean", "description": "padrão true: o plano do mecanismo é o XZ, e o peso age nele" },
+        "inicio": { "description": "ângulo da manivela na montagem, em graus; [a, b] com 5 barras. É o zero do giro das juntas", "anyOf": [{ "type": "number" }, { "type": "array", "items": { "type": "number" } }] },
+        "nome": { "type": "string" },
+        "prefixo": { "type": "string", "description": "começo do nome dos arquivos .fkp" },
+    });
+    if let (Some(p), Value::Object(x)) = (v["properties"].as_object_mut(), pecas) {
+        p.extend(x);
+    }
+    v
+}
+
+fn e_simular_pessoa() -> Value {
+    let ponto = |d: &str| json!({ "type": "array", "items": { "type": "number" }, "description": d });
+    let n = |d: &str| json!({ "type": "number", "description": d });
+    let liga = |d: &str| json!({ "type": "boolean", "description": d });
+    let passo = json!({
+        "acao": { "enum": ["andar", "virar", "subir", "descer", "porta", "soltar_porta", "apoiar", "alcancar", "agachar", "ajoelhar", "inclinar", "esperar"] },
+        "nome": { "type": "string", "description": "como a ação aparece no relatório" },
+        "ate": { "description": "andar: ponto do piso [x, y]. porta e soltar_porta: valor final da junta" },
+        "giro": n("andar, virar, porta: para que lado a pessoa olha no fim, em graus a partir de +X"),
+        "sem_virar": liga("andar de lado ou de costas, sem virar o corpo"),
+        "escada": {
+            "type": "object",
+            "description": "subir e descer; dada uma vez, as próximas ações a lembram",
+            "properties": {
+                "degraus": { "type": "array", "items": { "type": "array", "items": { "type": "number" } }, "description": "meio de cada piso, de baixo para cima" },
+                "chegada": ponto("onde os dois pés param lá em cima"),
+                "chao": n("altura do chão embaixo; padrão 0"),
+                "profundidade": n("medida do degrau no sentido da subida"),
+                "corrimao_esquerdo": { "type": "array", "description": "dois pontos do eixo do tubo, o de baixo e o de cima, à esquerda de quem sobe" },
+                "corrimao_direito": { "type": "array", "description": "o mesmo, à direita de quem sobe" },
+            },
+            "required": ["degraus", "chegada", "profundidade"],
+        },
+        "de_frente": liga("descer olhando para baixo; padrão false: de costas, olhando os degraus"),
+        "junta": { "type": "string", "description": "junta que a pessoa move" },
+        "grau": { "enum": ["giro", "curso"] },
+        "componente": { "type": "string", "description": "peça da pega; ausente, a que se move com a junta" },
+        "pega": ponto("porta: onde a mão segura, no mundo, com as peças onde estão agora"),
+        "de": n("valor da junta no começo; ausente, o de agora ou o da ação anterior"),
+        "mao": { "enum": ["esquerda", "direita"] },
+        "caminho": { "type": "array", "items": { "type": "array", "items": { "type": "number" } }, "description": "porta: pontos do piso por onde a pessoa anda enquanto leva a peça" },
+        "trinco": { "type": "object", "description": "junta solta antes de abrir: {junta, valor}" },
+        "segurar": liga("porta: continua segurando no fim"),
+        "curva": { "type": "array", "items": { "type": "array", "items": { "type": "number" } }, "description": "soltar_porta: [segundos, valor da junta], como simular_mecanismo devolve" },
+        "mao_esquerda": ponto("ponto que a mão esquerda segura"),
+        "mao_direita": ponto("ponto que a mão direita segura"),
+        "tronco": n("apoiar e alcancar: inclinação do tronco em graus"),
+        "joelho": { "enum": ["esquerdo", "direito"], "description": "ajoelhar: qual vai ao chão" },
+        "graus": n("inclinar: quanto o tronco vai para a frente"),
+        "tempo": n("segundos na posição, ou que a porta leva"),
+    });
+    objeto(
+        json!({
+            "nome": { "type": "string", "description": "nome do manequim; padrão Operador. Simular de novo com o mesmo nome troca o anterior" },
+            "inicio": objeto(json!({ "ponto": ponto("[x, y, z] do piso onde a pessoa começa"), "giro": n("para que lado olha, em graus a partir de +X") }), &["ponto"]),
+            "roteiro": { "type": "array", "description": "ações em ordem", "items": objeto(passo, &["acao"]) },
+            "corpos": { "type": "array", "description": "o primeiro fica na montagem e na animação; padrão homem P50, mulher P5 e homem P95", "items": objeto(json!({ "sexo": { "enum": ["feminino", "masculino"] }, "percentil": { "enum": [5, 50, 95] } }), &["sexo", "percentil"]) },
+            "relatorio": { "type": "string", "description": "grava a página .html com as conclusões e a animação" },
+            "sobrescrever": { "type": "boolean" },
+        }),
+        &["inicio", "roteiro"],
+    )
+}
+
 fn e_conferir_interferencia() -> Value {
     objeto(
         json!({
@@ -871,13 +1069,13 @@ fn t_chapa(a: &Value) -> Result<Value, ErroApi> {
     cotas_em_texto(a, &["espessura", "raio", "fator_k", "compensacao", "alivio", "canto"])
 }
 
-pub const FERRAMENTAS: [Ferramenta; 70] = [
+pub const FERRAMENTAS: [Ferramenta; 76] = [
     Ferramenta { nome: "consultar_step", titulo: "Consultar STEP", descricao: "Lista caixa envolvente, massa, faces, arestas, planos, cilindros e furos de um STEP do projeto. Os planos trazem a normal para fora, as arestas trazem a fórmula, e os furos já vêm agrupados. Exige o aceite --liberar-step.", comando: "topologia", le_step: true, somente_leitura: true, esquema: e_consultar, traduzir: t_consultar },
     edicao("nova_peca", "Nova peça", "Começa uma peça vazia.", "nova_peca", e_nova, igual),
     edicao("abrir_peca", "Abrir peça", "Abre uma peça .fkx ou .fkp do projeto.", "abrir", e_abrir, igual),
     leitura("listar_parametros", "Listar parâmetros", "Parâmetros da peça, com expressão e valor.", "parametros", sem_args, igual),
     edicao("definir_parametro", "Definir parâmetro", "Cria ou muda um parâmetro. Use o nome nas cotas e comandos para a peça continuar editável.", "definir_parametro", e_parametro, igual),
-    edicao("criar_plano", "Criar plano", "Plano deslocado de outro, para esboçar fora da origem.", "criar_plano", e_plano, igual),
+    edicao("criar_plano", "Criar plano", "Plano para esboçar fora da origem: deslocado de outro, girado em torno de um eixo ou sobre uma face plana da peça (aba inclinada).", "criar_plano", e_plano, igual),
     edicao("criar_esboco", "Criar esboço", "Esboço com geometria, restrições e cotas, no formato de esboço do .fkx. Devolve os graus de liberdade restantes.", "criar_esboco", e_esboco, igual),
     edicao("extrudar", "Extrudar", "Extrusão de um esboço: une, corta ou intersecta.", "extrudar", e_extrudar, igual),
     edicao("furar", "Furar", "Furo em cada ponto de um esboço.", "furar", e_furar, t_furo),
@@ -933,6 +1131,12 @@ pub const FERRAMENTAS: [Ferramenta; 70] = [
     edicao("mover_junta", "Mover junta", "Leva a junta ao valor pedido e as peças presas a ela vão junto. O limite segura: compare `pedido` com `alcancado`.", "mover_junta", e_mover_junta, igual),
     edicao("acoplar_juntas", "Acoplar juntas", "Liga o movimento de duas juntas: engrenagem (razão −z1/z2 entre dois giros), pinhao_cremalheira (mm por volta, giro em `a` e curso em `b`) ou cabo (curso de `b` por curso de `a`).", "acoplar_juntas", e_acoplar, igual),
     leitura("conferir_interferencia", "Conferir interferência", "Volume comum entre as peças da montagem, na posição de agora ou, com `varrer`, ao longo do movimento de uma junta (diz em que valor começa). Não muda a montagem. Para sólidos dentro de uma peça estrutural, use interferencias.", "conferir_interferencia", e_conferir_interferencia, igual),
+    leitura("simular_mecanismo", "Simular mecanismo", "Movimento da montagem com peso, forças, atrito, limites e contato entre peças: posição, velocidade, reação de cada junta e torque dos motores. Com `segurar`, o equilíbrio parado. Peças rígidas, sem folga. Não muda a montagem.", "simular_mecanismo", e_simular_mecanismo, igual),
+    leitura("tensao_no_mecanismo", "Tensão no mecanismo", "Simula o mecanismo e calcula a tensão numa peça móvel: leva ao cálculo por elementos finitos as reações das juntas, os contatos, o peso e a inércia do pior instante, e a força de cada batida pela energia do choque. Devolve tensão, deslocamento, fator de segurança e a diferença entre a reação do cálculo e a do mecanismo. Pré-dimensionamento.", "tensao_no_mecanismo", e_tensao_no_mecanismo, igual),
+    edicao("criar_prendedores", "Criar prendedores", "Põe parafusos ou rebites da biblioteca nos furos da montagem, com arruelas e porca, no comprimento da norma, presos às peças. Com o `id` de um conjunto que já existe, troca o parafuso, o tamanho ou a classe dele.", "criar_prendedores", e_criar_prendedores, igual),
+    leitura("verificar_prendedores", "Verificar prendedores", "Diz se os parafusos ou rebites da montagem aguentam. A força em cada um sai do equilíbrio das peças: peso, pior instante do movimento, pancadas e cargas dadas. Diâmetro, classe, espessura, furo, borda e material são lidos do modelo. Verifica tração, corte, os dois juntos, esmagamento, rasgo até a borda e escorregamento, com a conta de cada um, e sugere o menor tamanho que passa. Falta de dado sai como não verificada, com o motivo. Pré-dimensionamento: quem aprova é o engenheiro.", "verificar_prendedores", e_verificar_prendedores, igual),
+    edicao("quatro_barras", "Quatro barras", "Mecanismo de 4 barras (plano ou com eixos cruzados) ou de 5 barras com 2 motores. `estudar` só lê: sorteia proporções, dá a estatística, propõe medidas para o curso e o tempo pedidos e traz as curvas da volta (saída, velocidade, transmissão, vantagem mecânica) e o efeito da tolerância; com `relatorio`, grava uma página HTML. Aceita também `medidas` prontas ou três `pares` de ângulos. `criar` grava as peças .fkp editáveis, com olhais, furos e pinos, e põe a montagem com as juntas em edição, pronta para simular_mecanismo.", "quatro_barras", e_quatro_barras, igual),
+    edicao("simular_pessoa", "Simular pessoa", "Uma pessoa usando o projeto da montagem em edição: anda, sobe e desce a escada pelo corrimão, abre a porta e a solta, apoia as mãos, agacha, ajoelha e inclina o tronco, com o pé preso onde pisou e a mão presa onde segura. Repete em corpos de tamanhos diferentes e confere choque com as peças, folga, altura livre, alcance, equilíbrio e postura (RULA e REBA). Guarda o manequim com a animação na montagem e, com `relatorio`, grava a página HTML com conclusões e medidas. Triagem, não laudo.", "simular_pessoa", e_simular_pessoa, igual),
     edicao("colorir", "Colorir", "Cor da peça inteira, de um item da árvore (`item`) ou de um componente da montagem (`componente`). null tira a cor própria.", "colorir", e_colorir, igual),
     leitura("ver_publicacoes", "Ver publicações", "O que uma peça .fkp da pasta oferece às outras: valores e geometria publicados.", "publicacoes", e_publicacoes, igual),
     edicao("vincular", "Vincular valor entre peças", "Faz um parâmetro seguir o valor publicado por outra peça .fkp. Com `para`, grava o vínculo nessa peça (pede `sobrescrever`); sem `para`, cria um parâmetro na montagem em edição, para usar em restringir. Publique antes com definir_parametro e salve.", "vincular", e_vincular, igual),

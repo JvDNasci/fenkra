@@ -65,20 +65,16 @@ pub fn verificar(m: &Modelo) -> Vec<Problema> {
         return v;
     }
     let nula = |c: &Carga| match c {
-        Carga::Forca { vetor, .. } => vetor.iter().all(|x| *x == 0.),
-        Carga::Pressao { valor, .. } => *valor == 0.,
-        Carga::Volume { aceleracao } => aceleracao.iter().all(|x| *x == 0.),
+        Carga::Rotacao { velocidade, aceleracao, .. } => velocidade.iter().chain(aceleracao).all(|x| *x == 0.),
+        c => c.numeros().iter().all(|x| *x == 0.),
     };
     if m.cargas.iter().all(nula) {
         v.push(Problema::CargaNula);
     }
-    if m.cargas.iter().any(|c| matches!(c, Carga::Volume { .. })) && m.material.densidade <= 0. {
+    if m.cargas.iter().any(|c| c.faces().is_none()) && m.material.densidade <= 0. {
         v.push(Problema::SemDensidade);
     }
-    let so_na_fixa = |c: &Carga| match c {
-        Carga::Forca { faces, .. } | Carga::Pressao { faces, .. } => faces.iter().all(|f| m.fixas.contains(f)),
-        Carga::Volume { .. } => false,
-    };
+    let so_na_fixa = |c: &Carga| c.faces().is_some_and(|l| l.iter().all(|f| m.fixas.contains(f)));
     if !m.fixas.is_empty() && m.cargas.iter().all(so_na_fixa) {
         v.push(Problema::CargaSoNaFixa);
     }

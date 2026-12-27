@@ -848,6 +848,8 @@ pub struct Scene {
     /// prévia do comando aberto (triângulos sem índice): translúcida, nunca entra na seleção
     pub ghost: Vec<MeshVertex>,
     pub bounds: Option<(Vec3, Vec3)>,
+    /// nada visível: `bounds` é só o tamanho da vista, e não há quem faça sombra de contato
+    pub sem_corpos: bool,
     /// cópias da montagem: a malha sobe uma vez por protótipo, não entra em `mesh` nem em `edges` (B125)
     pub lotes: Vec<crate::instancias::Lote>,
     /// as cópias desenham também as arestas de tangência
@@ -1068,6 +1070,8 @@ pub struct Viewport {
     last: Option<(Camera, [u32; 2], u64, ViewStyle)>,
     scene_gen: u64,
     pub bounds: Option<(Vec3, Vec3)>,
+    /// nada visível: `bounds` é só o tamanho da vista, e não há quem faça sombra de contato
+    pub sem_corpos: bool,
     /// a última cena passou do maior buffer que a placa aceita e ficou sem as faces
     pub cena_grande: bool,
     /// quantas cenas já subiram (B611: a tampa do corte é refeita quando muda)
@@ -1570,6 +1574,7 @@ impl Viewport {
             montagens: 0,
             inst,
             bounds: None,
+            sem_corpos: true,
             bgl,
             efeitos: None,
             cap_efeitos: crate::render_efeitos::capacidade(rs.adapter.get_downlevel_capabilities().flags, rs.device.limits().max_texture_dimension_2d),
@@ -1644,6 +1649,7 @@ impl Viewport {
         self.gb = (!s.ghost.is_empty()).then(|| (mk(bytemuck::cast_slice(&s.ghost), wgpu::BufferUsages::VERTEX), s.ghost.len() as u32));
         self.wb = (!s.wide.is_empty()).then(|| (mk(bytemuck::cast_slice(&s.wide), wgpu::BufferUsages::VERTEX), s.wide.len() as u32));
         self.bounds = s.bounds;
+        self.sem_corpos = s.sem_corpos;
         self.scene_gen += 1;
     }
 
@@ -1742,7 +1748,7 @@ impl Viewport {
         bottom[3] = if style.gradient { 1. } else { 0. };
         let acabado = crate::acabamento::ligado(&style);
         // o chão da cena já dá a sombra: a de contato fica de fora
-        let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !style.sem_contato && !cq.chao && style.secao.is_none());
+        let contato = crate::acabamento::contato(self.bounds, e.z).filter(|_| acabado && !self.sem_corpos && !style.sem_contato && !cq.chao && style.secao.is_none());
         let [foco, foco_cor] = crate::fundo_mouse::Foco::uniforme(style.foco, size);
         let u = Uniforms {
             view_proj: vp.to_cols_array_2d(),

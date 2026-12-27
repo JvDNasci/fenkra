@@ -56,7 +56,8 @@ mod tests {
             .map(|n| {
                 let events = if n == 1 { vec![clique(1., Default::default())] } else { vec![] };
                 let mut v = 0.;
-                let _ = ctx.run_ui(egui::RawInput { events, time: Some(n as f64 / 60.), ..Default::default() }, |ui| v = ler(ui.ctx(), s));
+                let mut saida = ctx.run_ui(egui::RawInput { events, time: Some(n as f64 / 60.), ..Default::default() }, |ui| v = ler(ui.ctx(), s));
+                saida.textures_delta.clear();
                 v
             })
             .collect()

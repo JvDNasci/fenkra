@@ -493,6 +493,18 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - **Critério do Fenkra, sem fonte:** faixas de verde, amarelo e vermelho; tolerâncias de 5° e 10° para dizer que uma
   parte está torta ou girada; três quartos do limite como fim de curso; índice de conforto; grossura dos membros; passo
   de 600 mm, 1 m/s e balanço da caminhada.
+## Pessoa que usa o projeto (B676, ADR 0169), 26/12/2026
+- Massa e centro de massa de cada segmento: Dempster, 1955, com os ajustes de Winter, pela tabela pública
+  https://raw.githubusercontent.com/BMClab/BMC/master/data/BSP_DempsterWinter.txt. Só os números.
+- Giro do quadril, 40° para dentro e 50° para fora: Luttgens e Hamilton, 1997, por
+  https://wikem.org/wiki/Joint_ROM_(Table).
+- Inclinação lateral do pé, 35° para dentro e 15° para fora: https://pmc.ncbi.nlm.nih.gov/articles/PMC5241541/table/T5,
+  **lida só no resumo da busca, sem abrir a tabela**. Outro estudo dá 25° e 5°.
+- **Critério do Fenkra, sem fonte:** ritmo, tempos e balanço do corpo; joelho a 107° ao agachar; ponta do pé de trás a 0,42 da
+  estatura do tornozelo da frente ao ajoelhar; folga de 50 mm como aperto; 5 mm de tolerância de choque; grossura das cápsulas; cotovelo
+  a 115° no máximo ao segurar o corrimão; soltar a mão com 0,5 mm de erro ou 45 mm de salto do cotovelo num quadro; pegada
+  mínima de 0,6 s; cotovelo 70° para a frente do corpo ao segurar o corrimão, com tubo de 42,4 mm e mão a 150 mm das pontas dele; pés a 55 mm da
+  linha do meio nos degraus.
 ## Máquinas e ferramentas (B171, ADR 0143), 26/12/2026
 - Nenhuma página externa aberta. As medidas de fábrica (dobradeira, punção, matriz, tocha, soquete e chave) são
   **sugestões sem fonte**, em números redondos, sem marca. A tela diz isso em cada item.
@@ -529,6 +541,11 @@ Só valores numéricos, fórmulas e nomes de campos; nenhum texto, imagem ou có
 - **Sugestões sem fonte:** parede, furo, pino, vão e balanço por processo; pino 6 x 16 com 0,3 de folga; célula de 10 mm
   a 25 % com casca de 1,6. São pontos de partida, e a tela diz isso.
 | 2026-12-26 | Cargas de guarda-corpo, degraus e plataforma na análise de pórtico (B627) | NR-12, Anexo III, itens 5 a e 7 a: pedem estrutura que suporte os esforços solicitantes e **não dão valor de carga** (texto oficial consultado em 26/12/2026: https://www.gov.br/trabalho-e-emprego/pt-br/acesso-a-informacao/participacao-social/conselhos-e-orgaos-colegiados/comissao-tripartite-partitaria-permanente/normas-regulamentadora/normas-regulamentadoras-vigentes/NR12atualizada2023.pdf). NR-18, item 18.9.4.2 a, b e c: 90, 66 e 22 kgf/m horizontais no travessão superior, no intermediário e no rodapé, na periferia de obra (mesma data: .../normas-regulamentadoras-vigentes/nr-18-atualizada-2026.pdf, no mesmo caminho). A NBR 6120 e a ISO 14122-3 não têm texto público conferido e não foram usadas | norma regulamentadora (ato público) | só o número do item e o valor, com nossas palavras | `sessao/estrutural.rs`: campos de carga obrigatórios, sem valor embutido; a NR-18 aparece só como referência na mensagem |
+| 2026-12-26 | Dinâmica do mecanismo (B673, ADR 0166) | Mecânica clássica: Newton-Euler, impulsos de vínculo, atrito de Coulomb, pêndulo composto, quatro barras, critério de Grashof, biela-manivela, parafuso de potência. Fórmulas escritas e derivadas aqui; nenhum outro CAD nem motor de física consultado | matemática clássica | não se aplica | `crates/fenkra-montagem/src/dinamica.rs`; testes em `dinamica_tests.rs` |
+| 2026-12-26 | Mecanismo de barras (B674, ADR 0171): critério de Grashof, tipos, ponto de mudança, ângulo de transmissão, extremos do balancim e razão de tempo | Curso aberto da METU, *Mechanisms*, seção 7.1 (ocw.metu.edu.tr). Dele vem a faixa usual de desvio da transmissão: até 40° a 50° em relação a 90°. O padrão de 40° do programa fica no limite dessa faixa | material didático público | só fatos e números; texto nosso | `crates/fenkra-montagem/src/barras4.rs` |
+| 2026-12-26 | Três posições exatas (B674) | Equação de Freudenstein, matemática clássica de 1955; forma da equação vista em busca na web (material de IISc e do UPM). Constantes deduzidas aqui | matemática clássica | não se aplica | `barras4::por_tres_posicoes` |
+| 2026-12-26 | Quatro barras com eixos cruzados, duas revoluções e duas rótulas (B674) | Rotzoll e Hayes, 2023, *Mechanism and Machine Theory*, cópia dos autores em carleton.ca/johnhayes, vista pelo resumo da busca: dois graus de liberdade, um deles o giro do acoplador em torno dele mesmo. A equação deles não foi usada: a posição sai de geometria direta, deduzida aqui | artigo científico | só o fato | `barras4::Quatro::espacial`, `barras4_pecas.rs` |
+| 2026-12-26 | Cinco barras com dois motores (B674) | en.wikipedia.org/wiki/Five-bar_linkage, vista pelo resumo da busca: dois graus de liberdade, motores na base. Cinemática por interseção de círculos, deduzida aqui | enciclopédia livre | só o fato | `barras4::Cinco` |
 
 ## Parede do tubo e ligações com o pórtico (B631, ADR 0161), consulta em 26/12/2026
 - **BNBC 2012, parte 6, capítulo 10** (texto público que reproduz o capítulo K da AISC 360-10):
@@ -621,3 +638,33 @@ NASA RP-1228, *Fastener Design Manual* (ntrs.nasa.gov, 19900009424), p. 26 e 34:
 **Barra chata** (`st_verifica_aco::barra_chata`): UFPR, *Estruturas de aço*, cap. 5 (estruturas.ufpr.br), seção sólida
 retangular na lista do anexo G da NBR 8800. O momento usado é o menor entre `W·fy` e o momento crítico elástico sem
 empenamento; os limites λp/λr da barra maciça não foram confirmados em fonte e por isso não há reserva plástica.
+
+## B679 — Chapa: enrolar exato, planificada e referências (26/12/2026)
+
+Comparação da mesma peça com o FreeCAD 1.x e a extensão SheetMetal (LGPL), instalados na máquina. Da comparação
+ficou só a ideia de tratar cada face da dobra com a geometria dela, em vez de aproximar por fatias; nenhum trecho foi
+copiado. A conta de `enrola_dobra` (`crates/fenkra-kernel/cpp/sheet.inc`) é a definição da fibra neutra: ângulo =
+desenvolvido / raio neutro, raio = raio interno + profundidade, e o volume esperado sai da área do contorno. As classes
+usadas são da documentação do OpenCASCADE 8 (`Geom_CylindricalSurface`, `BRepLib::BuildCurve3d`, `BRepFill::Face`,
+`BRepBuilderAPI_Sewing`).
+
+## B678 — Prendedor da montagem na conta (consulta em 26/12/2026)
+
+As fórmulas são as que já estavam no programa: ligação parafusada pela NBR 8800 (`st_ligacoes`), junta rebitada pelo
+T.O. 1-1A-9 (`st_rebites`), classes e tensão de prova da ISO 898-1 (`calculo_projeto`). A divisão da carga num grupo
+de prendedores (`F/n + M·r/Σr²`) é equilíbrio de corpo rígido com prendedores iguais, deduzida em
+`crates/fenkra-montagem/src/prendedores.rs`. Entraram só valores de ruptura (`materiais::RUPTURA`), sempre o menor
+encontrado, arredondado para baixo:
+
+| Material | MPa | De onde |
+|---|---|---|
+| Aço 1020 | 330 | MechaniCalc, recozido, 48 ksi; AZoM artigo 6114 dá 394,72 |
+| Aço 1045 | 440 | MechaniCalc, recozido, 65 ksi; AZoM artigo 6130 dá 565 |
+| Aço 4130 | 510 | MechaniCalc, recozido, 75 ksi; AZoM artigo 6742 dá 560 |
+| Aço 4140 | 550 | MechaniCalc, recozido, 80 ksi; AZoM artigo 6769 dá 655 |
+| Inox 304 e 316 | 510 | MechaniCalc, 75 ksi; AZoM artigos 965 e 863 dão 515 |
+| ASTM A36 | 400 | já registrado em B135 |
+
+MechaniCalc: mechanicalc.com/reference/material-properties-tables. AZoM: azom.com/article.aspx?ArticleID=N.
+ISO 3506-1 (iso.org/standard/70045.html), só o resumo público: na marca do parafuso inox (A2-70), os dois algarismos
+são um décimo da resistência à tração em MPa. A norma inteira não foi consultada.

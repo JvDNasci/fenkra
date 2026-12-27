@@ -8,12 +8,16 @@
 //! - [`load`]: carrega e calcula as peças referenciadas (com cache por arquivo).
 
 pub mod avulso;
+pub mod barras4;
+pub mod barras4_pecas;
+pub mod tensao;
 pub mod bom;
 pub mod chaveta;
 pub mod conflito;
 pub mod contexto;
 pub mod custo;
 pub mod instrucoes;
+pub mod dinamica;
 pub mod display;
 pub mod encaixe;
 pub mod ergonomia;
@@ -38,6 +42,8 @@ pub mod lod;
 pub mod manipulador;
 pub mod pilhas;
 pub mod posicoes;
+pub mod prendedores;
+pub mod prendedores_conta;
 pub mod proposta;
 pub mod flexivel;
 pub mod parametros;
@@ -110,6 +116,20 @@ impl Placement {
         let o = [0, 1, 2].map(|i| self.origin[i] - about[i]);
         let o = rot_v(o);
         Placement { origin: [0, 1, 2].map(|i| o[i] + about[i] + t[i]), rot: self.rot.map(rot_v) }
+    }
+    /// Mesma posição com os três eixos de novo unitários e perpendiculares. [`Placement::inverse`] conta
+    /// com isso: num grupo rígido, o arredondamento de uma solução entra na seguinte e dobra a cada vez.
+    pub fn endireitado(&self) -> Placement {
+        let unit = |v: V3| {
+            let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            (n > 1e-9 && n.is_finite()).then(|| v.map(|e| e / n))
+        };
+        let [x, y, _] = self.rot;
+        let Some(x) = unit(x) else { return *self };
+        let k = x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+        let Some(y) = unit([y[0] - k * x[0], y[1] - k * x[1], y[2] - k * x[2]]) else { return *self };
+        let z = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+        Placement { origin: self.origin, rot: [x, y, z] }
     }
     /// Composição: `self` aplicado depois de `inner` (inner em coordenadas deste).
     pub fn then(&self, inner: &Placement) -> Placement {

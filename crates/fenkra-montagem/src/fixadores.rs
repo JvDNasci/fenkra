@@ -321,7 +321,7 @@ pub(crate) struct ItemMedido {
 }
 
 /// Medidas de um item. `Err` diz por que ele não serve.
-fn medir_item(lib: &Biblioteca, item: &ItemPilha, acess: &str) -> Result<ItemMedido, String> {
+pub(crate) fn medir_item(lib: &Biblioteca, item: &ItemPilha, acess: &str) -> Result<ItemMedido, String> {
     let fam = lib.familia(&item.familia).ok_or_else(|| format!("família desconhecida: {}", item.familia))?;
     let tamanho = item.tamanho.clone().unwrap_or_else(|| acess.to_string());
     let t = fam.tamanho(&tamanho).ok_or_else(|| format!("{} não tem o tamanho {tamanho}", fam.norma))?;
@@ -333,6 +333,14 @@ fn medir_item(lib: &Biblioteca, item: &ItemPilha, acess: &str) -> Result<ItemMed
     };
     let altura = altura.ok_or_else(|| format!("{} {tamanho} sem altura na tabela", fam.norma))?;
     Ok(ItemMedido { familia: item.familia.clone(), tamanho, altura, diametro })
+}
+
+/// O que passa da pilha na ponta: fios além da porca, ou o material que forma a segunda cabeça do rebite.
+pub(crate) fn sobra_na_ponta(fam: &Familia, t: &Tamanho, fios: f64) -> f64 {
+    match fam.tipo {
+        biblioteca::TipoFixador::Rebite => biblioteca::SOBRA_REBITE * t.diametro_nominal().unwrap_or(0.),
+        _ => fios.max(0.) * t.valor("P").unwrap_or(0.),
+    }
 }
 
 /// As duas pilhas que a opção pede, medidas: a de cima da cabeça para a peça e a de baixo da peça para
@@ -430,7 +438,6 @@ pub(crate) fn medir(pilha: &[Furo], lib: &Biblioteca, fam_p: &Familia, t_p: &Tam
     let (p0, u) = (pilha[0].boca, pilha[0].dir);
     let ancora = pilha.iter().find(|f| f.ancora).unwrap_or(&pilha[0]);
     let acess = op.tam_acessorios.as_deref().unwrap_or(desig);
-    let passo = t_p.valor("P").unwrap_or(0.);
     let mut falhas = vec![];
     let mut ini = (f64::MAX, 0usize, V3::default());
     let mut fim = (f64::MIN, 0usize, V3::default());
@@ -486,7 +493,7 @@ pub(crate) fn medir(pilha: &[Furo], lib: &Biblioteca, fam_p: &Familia, t_p: &Tam
             }
         }
     } else {
-        let precisa = pega + w1 + w2 + op.rosca_alem_porca.max(0.) * passo;
+        let precisa = pega + w1 + w2 + sobra_na_ponta(fam_p, t_p, op.rosca_alem_porca);
         comprimento_da_serie(&serie, precisa, &ancora.nome, &fam_p.norma, desig, &mut falhas).ok_or(Recusa::Calar)?
     };
 

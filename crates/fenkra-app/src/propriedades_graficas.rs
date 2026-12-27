@@ -386,7 +386,7 @@ fn rotulo<T: PartialEq + Clone>(v: &Valor<T>, nome: impl Fn(&T) -> String) -> St
 fn campo(ui: &mut egui::Ui, ativo: bool, motivo: &str, f: impl FnOnce(&mut egui::Ui)) {
     let r = ui.add_enabled_ui(ativo, f).response;
     if !ativo {
-        r.on_hover_text(tr(motivo));
+        r.on_hover_text(crate::i18n::tr_msg(&motivo).to_string());
     }
 }
 

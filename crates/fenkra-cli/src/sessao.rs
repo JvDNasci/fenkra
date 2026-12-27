@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 
 /// Todos os comandos que existem. Nada fora desta lista roda, e nenhum deles interpreta código.
-pub const COMANDOS: [&str; 77] = [
+pub const COMANDOS: [&str; 83] = [
     "versao",
     "comandos",
     "formatos",
@@ -87,6 +87,12 @@ pub const COMANDOS: [&str; 77] = [
     "mover_junta",
     "acoplar_juntas",
     "conferir_interferencia",
+    "simular_mecanismo",
+    "tensao_no_mecanismo",
+    "criar_prendedores",
+    "verificar_prendedores",
+    "quatro_barras",
+    "simular_pessoa",
     "vincular",
     "atualizar_vinculos",
     "abrir_montagem",
@@ -99,7 +105,8 @@ pub const COMANDOS: [&str; 77] = [
 ];
 
 /// Os que mudam o modelo: são estes que entram no registro e que `reproduzir` aceita.
-pub const COMANDOS_DE_MODELO: [&str; 31] = [
+pub const COMANDOS_DE_MODELO: [&str; 34] = [
+    "criar_prendedores",
     "editar_membros",
     "escada_guarda",
     "soldar_juntas",
@@ -129,6 +136,8 @@ pub const COMANDOS_DE_MODELO: [&str; 31] = [
     "vincular",
     "atualizar_vinculos",
     "abrir_montagem",
+    "quatro_barras",
+    "simular_pessoa",
     "inserir_recurso",
     "atualizar_recurso",
 ];
@@ -384,6 +393,19 @@ impl Sessao {
                     None => Err(ErroApi::novo("sem_montagem", "nenhuma montagem em edição; use `nova_montagem`. Dentro de uma peça estrutural, use `interferencias`")),
                 }
             }
+            "simular_mecanismo" => {
+                campos(args, &["duracao", "quadros", "passo", "gravidade", "comandos", "esforcos", "forcas", "atritos", "contatos", "inicio", "segurar"])?;
+                let Some(m) = &self.montagem else {
+                    return Err(ErroApi::novo("sem_montagem", "nenhuma montagem em edição; use `nova_montagem`"));
+                };
+                let doc = |arq: &str| Document::from_json(&self.pasta.ler_texto(arq, &LEITURA_PECA)?).map_err(|e| ErroApi::novo("leitura", format!("'{arq}': {e}")));
+                m.simular_mecanismo(&self.formas, doc, args)
+            }
+            "tensao_no_mecanismo" => self.tensao_no_mecanismo(args),
+            "criar_prendedores" => self.criar_prendedores(args),
+            "verificar_prendedores" => self.verificar_prendedores(args),
+            "quatro_barras" => self.quatro_barras(args),
+            "simular_pessoa" => self.simular_pessoa(args),
             "colorir" => self.colorir(args),
             "vincular" => self.vincular(args),
             "atualizar_vinculos" => self.atualizar_vinculos(args),
@@ -425,7 +447,9 @@ impl Sessao {
                 format!("comando '{comando}' não existe; {}", crate::ajuda::parecidos(comando)),
             )),
         }?;
-        if COMANDOS_DE_MODELO.contains(&comando) {
+        // o estudo das barras só lê; o que muda o modelo é criar
+        let so_leitura = comando == "quatro_barras" && args["acao"] != "criar";
+        if COMANDOS_DE_MODELO.contains(&comando) && !so_leitura {
             self.anotar(comando, args)?;
         }
         Ok(resultado)
@@ -616,7 +640,8 @@ impl Sessao {
         }
         let forma = self.forma()?;
         let doc = self.calcular()?.doc.clone();
-        exportar::exportar(&self.pasta, &Conteudo::Peca(&doc, forma), &arquivo, sobrescrever, versao)
+        let cache = std::cell::RefCell::new(&mut self.cache);
+        exportar::exportar(&self.pasta, &Conteudo::Peca(&doc, forma, &cache), &arquivo, sobrescrever, versao)
     }
 
     /// B612: o projeto da pasta (`projeto`, ou quando não há nada em edição), a montagem em edição
@@ -1037,6 +1062,7 @@ impl Sessao {
         };
         let novo = match self.modelo.clone() {
             Some(Modelo::Documento(mut d)) => {
+                let mut antes = d.clone();
                 let p = d
                     .params
                     .iter_mut()
@@ -1051,8 +1077,12 @@ impl Sessao {
                 }
                 p.expr = valor.clone();
                 p.published = publicado.unwrap_or(p.published);
+                // as referências que só tinham o ponto ganham a chave da peça de antes da mudança
+                let promovidas = self.calcular()?.r.promoted.clone();
+                fenkra_solidos::promocao::gravar_todas(&mut antes, &promovidas);
                 d.eval_params()
                     .map_err(|e| ErroApi::novo("parametro", e.to_string()))?;
+                arvore::seguir(&antes, &mut d, &mut self.cache);
                 Modelo::Documento(d)
             }
             _ => {
@@ -1072,7 +1102,8 @@ impl Sessao {
                 }
                 let v = serde_json::to_value(arquivo_de(&peca))
                     .map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
-                let peca = validar(&v)?;
+                // aba, bainha, filete e plano de face andam com a aresta ou a face deles
+                let peca = self.seguir(&validar(&v)?)?;
                 let doc = arvore::ler_peca_com(&peca, &mut self.cache)
                     .map_err(|e| ErroApi::novo("arvore", e.to_string()))?
                     .doc;
@@ -1199,7 +1230,53 @@ impl Sessao {
         crate::selecao::selecionar(&t, args)
     }
 
+    /// A peça nova com as referências no lugar em que as arestas e faces da peça aberta foram parar.
+    fn seguir(&mut self, nova: &Peca) -> Result<Peca, ErroApi> {
+        let antiga = self.peca()?.clone();
+        arvore::seguir_mudanca(&antiga, nova, &mut self.cache).map_err(|e| ErroApi::novo("arvore", e.to_string()))
+    }
+
+    /// Plano sobre a face plana que passa por `p`, com a origem ali: serve à aba inclinada, que não é
+    /// paralela a nenhum plano da origem.
+    fn plano_da_face(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        let ler = |v: &Value, nome: &str| serde_json::from_value::<[f64; 3]>(v.clone()).map_err(|_| ErroApi::argumento(format!("`{nome}` são três números")));
+        let p = ler(&args["face"], "face")?;
+        let forma = self.forma()?;
+        let kernel = |e: fenkra_kernel::KernelError| ErroApi::novo("plano", e.0);
+        let (q, _) = forma.surface_near(p).map_err(kernel)?;
+        let longe = (0..3).map(|i| (p[i] - q[i]).powi(2)).sum::<f64>().sqrt();
+        if longe > 0.1 {
+            return Err(ErroApi::argumento(format!("o ponto de `face` está a {longe:.2} mm da peça: use um ponto sobre a face (selecionar)")));
+        }
+        let topo = forma.topology().map_err(kernel)?;
+        let face = forma.face_index(q, 0.1).map_err(kernel)?.and_then(|i| topo.faces.get(i)).ok_or_else(|| ErroApi::argumento("o ponto de `face` fica entre duas faces: use um ponto no meio dela"))?;
+        if face.kind != 0 {
+            return Err(ErroApi::argumento("a face escolhida não é plana"));
+        }
+        let (_, n) = forma.surface_near(q).map_err(kernel)?;
+        let escalar = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+        // eixo x: o pedido, ou o horizontal da face
+        let x = match &args["x"] {
+            Value::Null if n[2].abs() > 1. - 1e-6 => [1., 0., 0.],
+            Value::Null => fenkra_kernel::cross([0., 0., 1.], n),
+            v => ler(v, "x")?,
+        };
+        let fora = escalar(x, n);
+        let x = [0, 1, 2].map(|i| x[i] - fora * n[i]);
+        let l = escalar(x, x).sqrt();
+        if l < 1e-6 {
+            return Err(ErroApi::argumento("`x` não pode ser a normal da face"));
+        }
+        Ok(json!({ "tipo": "plano_de_face", "origem": q, "x": x.map(|c| c / l), "normal": n }))
+    }
+
     fn criar_plano(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, &["id", "nome", "base", "deslocamento", "angulo", "eixo", "face", "x"])?;
+        let pronta = match (args["face"].is_null(), args["angulo"].is_null()) {
+            (false, _) => Some(self.plano_da_face(args)?),
+            (true, false) => Some(json!({ "tipo": "plano_angulo", "base": if args["base"].is_null() { json!("XY") } else { args["base"].clone() }, "eixo": args["eixo"], "angulo": expressao(args, "angulo")? })),
+            _ => None,
+        };
         let peca = self.peca()?;
         let id = args["id"]
             .as_str()
@@ -1216,7 +1293,11 @@ impl Sessao {
         };
         let mut v = serde_json::to_value(arquivo_de(peca))
             .map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
-        let referencia = json!({ "id": id, "nome": nome, "definicao": { "tipo": "plano_deslocado", "base": base, "deslocamento": expressao(args, "deslocamento")? } });
+        let definicao = match pronta {
+            Some(d) => d,
+            None => json!({ "tipo": "plano_deslocado", "base": base, "deslocamento": expressao(args, "deslocamento")? }),
+        };
+        let referencia = json!({ "id": id, "nome": nome, "definicao": definicao });
         match v["pecas"][0]["referencias"].as_array_mut() {
             Some(l) => l.push(referencia),
             None => v["pecas"][0]["referencias"] = json!([referencia]),
@@ -1243,7 +1324,7 @@ impl Sessao {
         }
         peca.chapa = Some(serde_json::from_value(chapa.clone()).map_err(|e| ErroApi::argumento(format!("chapa: {e}")))?);
         let v = serde_json::to_value(arquivo_de(&peca)).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
-        let nova = validar(&v)?;
+        let nova = self.seguir(&validar(&v)?)?;
         arvore::ler_peca_com(&nova, &mut self.cache).map_err(|e| ErroApi::novo("arvore", e.to_string()))?;
         let chapa = serde_json::to_value(&nova.chapa).unwrap_or_default();
         self.trocar(Modelo::Arvore(nova));
@@ -1558,6 +1639,118 @@ impl Sessao {
         let mut outra = Sessao::nova(self.pasta.clone(), Isolamento::Local);
         outra.abrir(&json!({ "arquivo": arquivo }))?;
         outra.forma()
+    }
+
+    /// Conjunto de parafusos ou rebites nos furos da montagem (B678); com um `id` que já existe, troca o que veio.
+    fn criar_prendedores(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, crate::montagem::prendedores::CRIAR)?;
+        let raiz = self.pasta.raiz().to_path_buf();
+        let v = self.mudar_montagem(|m, _| m.criar_prendedores(&raiz, args))?;
+        let novas: Vec<String> = self
+            .montagem
+            .iter()
+            .flat_map(|m| &m.asm.nodes)
+            .filter_map(|n| if let fenkra_montagem::NodeKind::Part { path } = &n.kind { Some(path.clone()) } else { None })
+            .filter(|p| !self.formas.0.contains_key(p))
+            .collect();
+        for arquivo in novas {
+            let forma = self.forma_do_arquivo(&arquivo)?;
+            self.formas.0.insert(arquivo, forma);
+        }
+        Ok(v)
+    }
+
+    /// Força em cada prendedor da montagem e se ele aguenta (B678).
+    fn verificar_prendedores(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, crate::montagem::prendedores::VERIFICAR)?;
+        let raiz = self.pasta.raiz().to_path_buf();
+        self.montagem_mut()?.verificar_prendedores(&raiz, args)
+    }
+
+    /// Mecanismo de quatro ou cinco barras (B674): `estudar` só lê; `criar` grava as peças e põe a montagem
+    /// em edição.
+    fn quatro_barras(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        use crate::montagem::barras;
+        campos(args, barras::CAMPOS)?;
+        let sobrescrever = args["sobrescrever"].as_bool().unwrap_or(false);
+        match args["acao"].as_str() {
+            None | Some("estudar") => {
+                let (mut v, pagina) = barras::estudar(args)?;
+                if let Some(arquivo) = args["relatorio"].as_str() {
+                    v["relatorio"] = json!(self.pasta.gravar(arquivo, &["html"], sobrescrever, |p| std::fs::write(p, &pagina).map_err(|e| ErroApi::novo("gravacao", e.to_string())))?);
+                }
+                return Ok(v);
+            }
+            Some("criar") => {}
+            Some(a) => return Err(ErroApi::argumento(format!("`acao` '{a}' não existe; use estudar ou criar"))),
+        }
+        if !args["relatorio"].is_null() {
+            return Err(ErroApi::argumento("`relatorio` é do estudo: chame antes com `acao` estudar"));
+        }
+        let (f, mut v) = barras::criar(args)?;
+        // confere todos antes de gravar o primeiro: nome ocupado não deixa meia montagem na pasta
+        let mut gravar = vec![];
+        for (arquivo, doc) in &f.pecas {
+            let existe = self.pasta.para_ler(arquivo, &LEITURA_PECA).is_ok_and(|p| p.is_file());
+            if existe && !sobrescrever {
+                let mut lida = Document::from_json(&self.pasta.ler_texto(arquivo, &LEITURA_PECA)?).map_err(|e| ErroApi::novo("leitura", format!("'{arquivo}': {e}")))?;
+                // é o que acontece ao refazer o registro: a mesma peça é reusada
+                lida.uid = doc.uid.clone();
+                if lida.to_json() != doc.to_json() {
+                    return Err(ErroApi::novo("ja_existe", format!("'{arquivo}' já existe com outra peça; use `sobrescrever`, ou um `prefixo` para os arquivos")));
+                }
+            } else {
+                gravar.push((arquivo, doc.to_json()));
+            }
+        }
+        for (arquivo, texto) in gravar {
+            self.pasta.gravar(arquivo, &LEITURA_PECA, sobrescrever, |p| std::fs::write(p, &texto).map_err(|e| ErroApi::novo("gravacao", e.to_string())))?;
+        }
+        for (arquivo, _) in &f.pecas {
+            let forma = self.forma_do_arquivo(arquivo)?;
+            self.formas.0.insert(arquivo.clone(), forma);
+        }
+        let m = Montagem::de_barras(&f);
+        v["arquivos"] = json!(f.pecas.iter().map(|p| &p.0).collect::<Vec<_>>());
+        v["componentes"] = json!(f.componentes.iter().map(|c| c.0).collect::<Vec<_>>());
+        v["juntas"] = json!(f.juntas.iter().map(|j| j.0).collect::<Vec<_>>());
+        v["solucao"] = crate::montagem::relatorio_solucao(&m, &fenkra_montagem::solve::solve(&mut m.asm.clone()));
+        self.historico.push((self.modelo.clone(), self.montagem.take()));
+        self.montagem = Some(m);
+        Ok(v)
+    }
+
+    /// Simula o mecanismo e calcula a tensão em uma peça dele; com `arquivo`, grava a peça pintada em PLY.
+    /// Uma pessoa usando o projeto (B676): o manequim com a animação entra na montagem em edição.
+    fn simular_pessoa(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, crate::montagem::pessoa::CAMPOS)?;
+        let pasta = self.pasta.clone();
+        let sobrescrever = args["sobrescrever"].as_bool().unwrap_or(false);
+        self.mudar_montagem(|m, _| {
+            m.simular_pessoa(pasta.raiz(), args, |pagina| match &args["relatorio"] {
+                Value::Null => Ok(None),
+                Value::String(arquivo) => pasta.gravar(arquivo, &["html"], sobrescrever, |p| std::fs::write(p, pagina).map_err(|e| ErroApi::novo("gravacao", e.to_string()))).map(Some),
+                _ => Err(ErroApi::argumento("`relatorio` é o caminho de um arquivo .html")),
+            })
+        })
+    }
+
+    fn tensao_no_mecanismo(&mut self, args: &Value) -> Result<Value, ErroApi> {
+        campos(args, &["componente", "elemento", "elementos", "arquivo", "sobrescrever", "duracao", "quadros", "passo", "gravidade", "comandos", "esforcos", "forcas", "atritos", "contatos", "inicio"])?;
+        let Some(m) = &self.montagem else {
+            return Err(ErroApi::novo("sem_montagem", "nenhuma montagem em edição; use `nova_montagem`"));
+        };
+        let doc = |arq: &str| Document::from_json(&self.pasta.ler_texto(arq, &LEITURA_PECA)?).map_err(|e| ErroApi::novo("leitura", format!("'{arq}': {e}")));
+        let (mut v, casos) = m.tensao_no_mecanismo(&self.formas, doc, args)?;
+        if let Some(arq) = args["arquivo"].as_str() {
+            let base = arq.strip_suffix(".ply").ok_or_else(|| ErroApi::argumento("`arquivo` termina em .ply"))?;
+            for (i, c) in casos.iter().enumerate() {
+                let nome = if i == 0 { arq.to_string() } else { format!("{base}_{}.ply", i + 1) };
+                let g = self.pasta.gravar(&nome, &["ply"], args["sobrescrever"].as_bool().unwrap_or(false), |p| std::fs::write(p, crate::montagem::ply(&c.resultado)).map_err(|e| ErroApi::novo("gravacao", e.to_string())))?;
+                v["casos"][i]["arquivo"] = json!(g);
+            }
+        }
+        Ok(v)
     }
 
     fn topologia(&mut self, args: &Value) -> Result<Value, ErroApi> {

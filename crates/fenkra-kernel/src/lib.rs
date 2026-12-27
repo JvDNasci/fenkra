@@ -55,6 +55,24 @@ pub struct SheetFlange {
     pub k: f64,
 }
 
+/// O que é uma aresta da seção plana de um sólido (ver `Shape::section_edges`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FormaAresta {
+    Reta,
+    /// ponto do meio do arco
+    Arco([f64; 3]),
+    /// círculo inteiro, com o centro
+    Circulo([f64; 3]),
+    Outra,
+}
+
+/// Aresta da seção plana, no sentido do laço, com os pontos amostrados (as pontas são exatas).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ArestaSecao {
+    pub forma: FormaAresta,
+    pub pontos: Vec<[f64; 3]>,
+}
+
 /// Medidas da aresta da aba.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SheetEdgeInfo {
@@ -1142,6 +1160,39 @@ mod imp {
             }
             Ok(out)
         }
+        /// Laços da seção pelo plano (o, n), aresta por aresta: retas, arcos e círculos saem como são no
+        /// sólido, sem serem adivinhados da amostragem.
+        pub fn section_edges(&self, o: [f64; 3], n: [f64; 3], half: f64) -> KResult<Vec<Vec<super::ArestaSecao>>> {
+            use super::{ArestaSecao, FormaAresta};
+            let mut ends = vec![];
+            let f = b::section_edges(&self.0, o[0], o[1], o[2], n[0], n[1], n[2], half, &mut ends).map_err(err)?;
+            let ponto = |i: usize| [f[i], f[i + 1], f[i + 2]];
+            let mut out = vec![];
+            let mut i = 0usize;
+            for e in ends {
+                let mut laco = vec![];
+                while i < e as usize {
+                    let apoio = ponto(i + 1);
+                    let forma = match f[i] as u8 {
+                        0 => FormaAresta::Reta,
+                        1 => FormaAresta::Arco(apoio),
+                        2 => FormaAresta::Circulo(apoio),
+                        _ => FormaAresta::Outra,
+                    };
+                    let m = f[i + 4] as usize;
+                    laco.push(ArestaSecao { forma, pontos: (0..m).map(|k| ponto(i + 5 + 3 * k)).collect() });
+                    i += 5 + 3 * m;
+                }
+                out.push(laco);
+            }
+            Ok(out)
+        }
+        /// O que falta para esta peça encostar em `corpo` onde as faces se encaram a menos de `max` (a
+        /// fresta de 0,0001 mm na ponta de uma aba). `None` quando não há fresta.
+        pub fn enchimento_de_fresta(&self, corpo: &Shape, max: f64) -> KResult<Option<Shape>> {
+            let s = b::enchimento_de_fresta(&self.0, &corpo.0, max).map(Shape).map_err(err)?;
+            Ok((s.face_count() > 0).then_some(s))
+        }
         /// Contornos da seção pelo plano (o, n) — polilinhas 3D fechadas.
         pub fn section_loops(&self, o: [f64; 3], n: [f64; 3], half: f64) -> KResult<Vec<Vec<[f64; 3]>>> {
             let mut ends = vec![];
@@ -1276,6 +1327,13 @@ mod imp {
             b::box_tool(o[0], o[1], o[2], x[0], x[1], x[2], z[0], z[1], z[2], l[0], l[1], l[2]).map(Shape).map_err(err)
         }
         /// Prisma de um polígono plano ao longo de `v`.
+        /// Leva ao arco da dobra a peça que está sobre a zona da dobra planificada, com a geometria
+        /// exata. `c0` é o começo da dobra na face interna, `u` a direção do desenvolvido e `n` a normal
+        /// (para o eixo). Erro se a peça não for reta ao longo de `n`.
+        pub fn enrola_dobra(&self, c0: [f64; 3], u: [f64; 3], n: [f64; 3], raio: f64, neutro: f64) -> KResult<Shape> {
+            let d = [c0[0], c0[1], c0[2], u[0], u[1], u[2], n[0], n[1], n[2], raio, neutro];
+            b::enrola_dobra(&self.0, &d).map(Shape).map_err(err)
+        }
         pub fn poly_prism(pts: &[[f64; 3]], v: [f64; 3]) -> KResult<Shape> {
             let f: Vec<f64> = pts.iter().flatten().copied().collect();
             b::poly_prism(&f, v[0], v[1], v[2]).map(Shape).map_err(err)
@@ -1904,6 +1962,12 @@ mod imp {
         pub fn hlr(&self, _: [f64; 3], _: [f64; 3], _: bool) -> KResult<Vec<(Vec<[f64; 2]>, u8)>> {
             no()
         }
+        pub fn section_edges(&self, _: [f64; 3], _: [f64; 3], _: f64) -> KResult<Vec<Vec<super::ArestaSecao>>> {
+            no()
+        }
+        pub fn enchimento_de_fresta(&self, _: &Shape, _: f64) -> KResult<Option<Shape>> {
+            no()
+        }
         pub fn section_loops(&self, _: [f64; 3], _: [f64; 3], _: f64) -> KResult<Vec<Vec<[f64; 3]>>> {
             no()
         }
@@ -1914,6 +1978,9 @@ mod imp {
             no()
         }
         pub fn box_tool(_: [f64; 3], _: [f64; 3], _: [f64; 3], _: [f64; 3]) -> KResult<Shape> {
+            no()
+        }
+        pub fn enrola_dobra(&self, _: [f64; 3], _: [f64; 3], _: [f64; 3], _: f64, _: f64) -> KResult<Shape> {
             no()
         }
         pub fn poly_prism(_: &[[f64; 3]], _: [f64; 3]) -> KResult<Shape> {

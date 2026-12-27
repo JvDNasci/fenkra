@@ -252,7 +252,7 @@ fn mede(app: &mut App, ui: &egui::Ui, painter: &egui::Painter, v: &View, resp: &
         }
     }
     if let Some(m) = aviso {
-        app.toast(tr(m).to_string(), true);
+        app.toast(crate::i18n::tr_msg(&m).to_string(), true);
     }
 }
 
@@ -274,7 +274,7 @@ fn escolhe(app: &mut App, sketch: fenkra_core::Id) {
             insere(&mut app.open.doc, sketch, nome, x);
             app.toast(tr("Imagem guardada no projeto. Use Calibrar por medida para acertar a escala").to_string(), false);
         }
-        Err(m) => app.toast(tr(m).to_string(), true),
+        Err(m) => app.toast(crate::i18n::tr_msg(&m).to_string(), true),
     }
 }
 
@@ -295,7 +295,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
         }
         if let Some((d, Err(m))) = &edit.imagem.textura {
             if d.mesma(&i.dados) {
-                ui.label(RichText::new(format!("⚠ {}", tr(m))).color(crate::theme::st_warn()));
+                ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_warn()));
             }
         }
         ui.horizontal_wrapped(|ui| {

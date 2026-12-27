@@ -151,7 +151,7 @@ fn erro(ui: &mut egui::Ui, t: &str) {
 }
 
 fn aviso(ui: &mut egui::Ui, t: &str) {
-    ui.label(RichText::new(format!("⚠ {}", tr(t))).color(crate::theme::st_warn()).small());
+    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&t).to_string())).color(crate::theme::st_warn()).small());
 }
 
 fn numero(ui: &mut egui::Ui, v: &mut f64, min: f64, sufixo: &str, dica: &str) {

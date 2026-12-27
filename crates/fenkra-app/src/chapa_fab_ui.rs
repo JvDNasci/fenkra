@@ -232,7 +232,7 @@ pub fn janela(ctx: &egui::Context, doc: &Document) {
         }
         if let Some((m, erro)) = &e.msg {
             let cor = if *erro { ui.visuals().error_fg_color } else { ui.visuals().text_color() };
-            ui.label(RichText::new(m).small().color(cor));
+            ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).small().color(cor));
         }
     });
     e.aberta = aberta;
@@ -302,7 +302,7 @@ fn aba_nesting(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
     });
     let Some((l, op)) = &e.res else { return };
     crate::editor::section(ui, "Aproveitamento");
-    ui.label(RichText::new(format!("{} {} · {:.1}%", l.chapas.len(), tr("chapa(s)"), 100. * l.aproveitamento_total(op))).strong());
+    ui.label(RichText::new(crate::app::loc(format!("{} {} · {:.1}%", l.chapas.len(), tr("chapa(s)"), 100. * l.aproveitamento_total(op)))).strong());
     if l.chapas.is_empty() {
         return;
     }
@@ -389,7 +389,7 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
     if let (Some(p), Some(s)) = (&e.plana, &e.sim) {
         match ferramental(e, p.espessura) {
             Ok((f, _)) => crate::chapa_dobra_vista::secao(ui, p, s, &f),
-            Err(er) => drop(ui.label(RichText::new(er).small().color(crate::theme::st_warn()))),
+            Err(er) => drop(ui.label(RichText::new(crate::i18n::tr_msg(&er).to_string()).small().color(crate::theme::st_warn()))),
         }
     }
     crate::editor::section(ui, "Punções");
@@ -488,10 +488,10 @@ fn aba_dobra(ui: &mut egui::Ui, e: &mut Est, doc: &Document) {
             }
         });
         for q in &p.problemas {
-            ui.label(RichText::new(format!("   ✖ {}", q.texto)).small().color(erro));
+            ui.label(RichText::new(format!("   ✖ {}", crate::i18n::tr_msg(&q.texto))).small().color(erro));
         }
         for q in &p.nao_verificado {
-            ui.label(RichText::new(format!("   ? {q}")).small().weak());
+            ui.label(RichText::new(format!("   ? {}", crate::i18n::tr_msg(q))).small().weak());
         }
     }
     ui.label(RichText::new(format!("{} · {} {} · {} {}", if s.viavel { tr("Sequência viável") } else { tr("Sequência inviável") }, s.troca_ferramenta, tr("trocas de ferramenta"), s.viradas, tr("viradas"))).strong());
@@ -527,7 +527,7 @@ pub fn marcas_inviaveis(s: &sim::Simulacao) -> Vec<MarcaInviavel> {
             continue;
         }
         let motivo = p.problemas.first().map(|q| q.texto.as_str()).unwrap_or_default();
-        out.push(MarcaInviavel { indice: p.dobra, ordem: p.ordem_dobra, texto: format!("✖ {} {} · {} {}: {motivo}", tr("passo"), n + 1, tr("dobra"), p.ordem_dobra) });
+        out.push(MarcaInviavel { indice: p.dobra, ordem: p.ordem_dobra, texto: format!("✖ {} {} · {} {}: {}", tr("passo"), n + 1, tr("dobra"), p.ordem_dobra, crate::i18n::tr_msg(motivo)) });
     }
     out
 }

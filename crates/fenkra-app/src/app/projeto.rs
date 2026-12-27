@@ -74,7 +74,7 @@ impl App {
             ));
             match (&valida, &exemplo) {
                 (Err(e), _) => {
-                    ui.label(RichText::new(e.to_string()).color(ui.visuals().error_fg_color).small());
+                    ui.label(RichText::new(crate::i18n::tr_msg(&e.to_string()).to_string()).color(ui.visuals().error_fg_color).small());
                 }
                 (_, Ok(ex)) => {
                     ui.label(RichText::new(format!("{}: {}", tr("Exemplo"), ex)).weak().small());
@@ -167,6 +167,7 @@ impl App {
         if !self.pode_copiar() {
             return;
         }
+        crate::ergonomia_ui::repor(self);
         let (origem, texto) = match salvar_como_de(self.arquivo_do_documento_ativo()) {
             SalvarComo::PrimeiraGravacao => {
                 self.salvar_ativo();
@@ -427,7 +428,7 @@ impl App {
                 }
                 Some(Err(e)) => {
                     ui.separator();
-                    ui.label(RichText::new(e).color(ui.visuals().error_fg_color));
+                    ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(ui.visuals().error_fg_color));
                 }
                 None => {}
             }
@@ -731,7 +732,7 @@ impl App {
             ui.add(egui::TextEdit::multiline(&mut st.motivo).hint_text(tr("Motivo")).desired_rows(2).desired_width(380.));
             if let Err(m) = &regra {
                 // sem motivo ainda não é erro de verdade: a dica já diz o que falta
-                ui.label(RichText::new(m).color(ui.visuals().error_fg_color).small());
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(ui.visuals().error_fg_color).small());
             }
             ui.horizontal(|ui| {
                 confirmar = ui.add_enabled(regra.is_ok() && !barrado, egui::Button::new(tr("Confirmar"))).on_disabled_hover_text(if barrado { tr("A qualidade do modelo bloqueia a mudança de estado. Corrija a peça ou registre uma exceção.") } else { "" }).clicked();

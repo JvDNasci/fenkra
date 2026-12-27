@@ -139,7 +139,7 @@ pub fn aba_verificar(ui: &mut egui::Ui, v: &mut EstadoVerificar, par: Result<(&P
         }
     }
     if let Some(m) = &v.msg {
-        ui.label(RichText::new(m).small());
+        ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).small());
     }
 }
 

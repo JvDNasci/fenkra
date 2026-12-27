@@ -399,7 +399,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         egui::ScrollArea::vertical().auto_shrink([false, true]).show(ui, |ui| {
             curso_ui(ui, st, &mut est);
             if let Some(e) = &est.erro {
-                ui.label(RichText::new(tr(e)).color(crate::theme::st_err()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_err()));
             }
             folga_ui(ui, &mut est, &mut acao);
             envelopes_ui(ui, st, &est, &mut acao);
@@ -428,7 +428,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         Some(Acao::Gravar(id)) => match gravar_stl(st, id) {
             Ok(Some(p)) => aviso = Some((format!("{} {}", tr("Envelope gravado em"), p.display()), false)),
             Ok(None) => {}
-            Err(e) => aviso = Some((tr(&e).to_string(), true)),
+            Err(e) => aviso = Some((crate::i18n::tr_msg(&e).to_string(), true)),
         },
         Some(Acao::Ver(id, v)) => {
             if let Some(e) = st.asm.envelopes.iter_mut().find(|e| e.id == id) {

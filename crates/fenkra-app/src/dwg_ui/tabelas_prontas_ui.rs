@@ -105,7 +105,7 @@ pub(super) fn juntar_e_guardar(ui: &mut egui::Ui, t: &mut Table, todas: &[String
         ui.data_mut(|d| d.insert_temp(chave, nome));
         let erro: String = ui.data(|d| d.get_temp(chave.with("r"))).unwrap_or_default();
         if !erro.is_empty() {
-            ui.colored_label(ui.visuals().error_fg_color, erro);
+            ui.colored_label(ui.visuals().error_fg_color, crate::i18n::tr_msg(&erro).to_string());
         }
     });
 }

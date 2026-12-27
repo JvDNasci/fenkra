@@ -141,6 +141,8 @@
           "oneOf": [
             { "type": "object", "required": ["tipo", "base", "deslocamento"], "additionalProperties": false, "properties": { "tipo": { "const": "plano_deslocado" }, "base": { "$ref": "#/$defs/plano" }, "deslocamento": { "$ref": "#/$defs/expressao" } } },
             { "type": "object", "required": ["tipo", "origem", "x", "normal"], "additionalProperties": false, "properties": { "tipo": { "const": "plano_fixo" }, "origem": { "$ref": "#/$defs/xyz" }, "x": { "$ref": "#/$defs/xyz" }, "normal": { "$ref": "#/$defs/xyz" } } },
+            { "type": "object", "required": ["tipo", "origem", "x", "normal"], "additionalProperties": false, "properties": { "tipo": { "const": "plano_de_face" }, "origem": { "$ref": "#/$defs/xyz" }, "x": { "$ref": "#/$defs/xyz" }, "normal": { "$ref": "#/$defs/xyz" } } },
+            { "type": "object", "required": ["tipo", "base", "eixo", "angulo"], "additionalProperties": false, "properties": { "tipo": { "const": "plano_angulo" }, "base": { "$ref": "#/$defs/plano" }, "eixo": { "$ref": "#/$defs/eixo" }, "angulo": { "$ref": "#/$defs/expressao" } } },
             { "type": "object", "required": ["tipo", "x", "y", "z"], "additionalProperties": false, "properties": { "tipo": { "const": "ponto" }, "x": { "$ref": "#/$defs/expressao" }, "y": { "$ref": "#/$defs/expressao" }, "z": { "$ref": "#/$defs/expressao" }, "sistema": { "$ref": "#/$defs/plano" } } },
             { "type": "object", "required": ["tipo", "ponto", "direcao", "inicio", "fim"], "additionalProperties": false, "properties": { "tipo": { "const": "reta" }, "ponto": { "$ref": "#/$defs/ponto" }, "direcao": { "$ref": "#/$defs/eixo" }, "inicio": { "$ref": "#/$defs/expressao" }, "fim": { "$ref": "#/$defs/expressao" } } },
             { "type": "object", "required": ["tipo", "a", "b"], "additionalProperties": false, "properties": { "tipo": { "const": "reta_pontos" }, "a": { "$ref": "#/$defs/ponto" }, "b": { "$ref": "#/$defs/ponto" }, "inicio": { "$ref": "#/$defs/expressao" }, "fim": { "$ref": "#/$defs/expressao" } } }
@@ -373,6 +375,47 @@
             "para_baixo": { "type": "boolean" },
             "esboco": { "$ref": "#/$defs/id" },
             "posicao": { "enum": ["centro", "inicio", "fim", "vertice_externo"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["tipo", "em", "folga"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "canto_fechado" },
+            "em": { "$ref": "#/$defs/xyz" },
+            "encontro": { "enum": ["topo", "sobreposto", "sob", "aberto"] },
+            "folga": { "$ref": "#/$defs/expressao" },
+            "cobertura": { "$ref": "#/$defs/expressao" },
+            "estreito": { "type": "boolean" },
+            "todos": { "type": "boolean" },
+            "inverter": { "type": "boolean" },
+            "alivio": { "enum": ["nenhum", "redondo", "quadrado", "rasgo"] },
+            "alivio_tamanho": { "$ref": "#/$defs/expressao" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["tipo", "em", "tamanho"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "alivio_canto" },
+            "em": { "$ref": "#/$defs/xyz" },
+            "tamanho": { "$ref": "#/$defs/expressao" },
+            "forma": { "enum": ["redondo", "quadrado", "gota", "aeronautico", "rasgo"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["tipo", "esboco"],
+          "additionalProperties": false,
+          "properties": {
+            "tipo": { "const": "recorte_chapa" },
+            "esboco": { "$ref": "#/$defs/id" },
+            "folga": { "$ref": "#/$defs/expressao" },
+            "inverter": { "type": "boolean" },
+            "reto": { "type": "boolean" },
+            "na_planificada": { "type": "boolean" }
           }
         },
         {

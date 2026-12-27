@@ -120,7 +120,7 @@ pub fn miniatura(ui: &mut egui::Ui, kind: SectionKind, dims: &[f64], escala_mm: 
         }
         Err(e) => {
             ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, "⚠", egui::FontId::proportional(lado_px * 0.5), crate::theme::st_err());
-            return resp.on_hover_text(e);
+            return resp.on_hover_text(crate::i18n::tr_msg(&e).to_string());
         }
     }
     resp

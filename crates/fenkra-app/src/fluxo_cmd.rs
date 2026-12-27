@@ -10,7 +10,6 @@
 //! a pergunta de salvar (`App::perguntando_salvar`) e, sem elas, o comando aberto.
 
 use crate::contrato::{salt_bate, FeatureSpec};
-use crate::entradas::Espera;
 use crate::i18n::tr;
 use eframe::egui;
 
@@ -39,7 +38,7 @@ pub struct Situacao<'a> {
 }
 
 /// A entrada que falta: o nome dela (com o número da caixa, se estiver na tela) e o que clicar.
-fn falta(s: &Situacao) -> Option<(String, Espera)> {
+fn falta(s: &Situacao) -> Option<(String, &'static str)> {
     if s.valeu {
         return None;
     }
@@ -53,7 +52,7 @@ fn falta(s: &Situacao) -> Option<(String, Espera)> {
         Some(c) => format!("{} · {}", c.numero, c.rotulo),
         None => tr(e.rotulo).to_string(),
     };
-    Some((nome, e.tipo.espera()))
+    Some((nome, e.pedido.unwrap_or(e.tipo.espera().dica())))
 }
 
 /// Por que o Concluir está desligado (`None` = pode concluir).
@@ -61,13 +60,13 @@ pub fn impedimento(s: &Situacao) -> Option<String> {
     if let Some((nome, _)) = falta(s) {
         return Some(format!("{}: {nome}", tr("Falta escolher")));
     }
-    s.falha.map(|m| tr(m).to_string())
+    s.falha.map(|m| crate::i18n::tr_msg(&m).to_string())
 }
 
 /// A linha do que fazer agora.
 pub fn agora(s: &Situacao) -> String {
     if let Some((nome, e)) = falta(s) {
-        return format!("{nome}: {}", tr(e.dica()));
+        return format!("{nome}: {}", crate::i18n::tr_msg(&e).to_string());
     }
     if s.falha.is_some() {
         return tr("Corrija o que a mensagem diz, ou cancele com Esc.").to_string();

@@ -21,6 +21,8 @@ use fenkra_montagem::NodeKind;
 pub struct Estudo {
     /// ponto acompanhado, no sistema do componente (mm)
     pub ponto: [f64; 3],
+    /// peso, torques, atrito e contato (ver [`crate::asm_dinamica`])
+    pub forcas: crate::asm_dinamica::Forcas,
     /// análise do mecanismo e do que falta, com a chave da montagem de quando foi feita
     analise: Option<(String, (usize, usize), FaltaComandar)>,
 }
@@ -61,7 +63,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     ui.label(RichText::new(format!("{} {sem} {} · {com} {}", tr("Mecanismo:"), tr("GDL sem comandos"), tr("com os comandos"))).strong());
     if com == 0 {
         ui.label(RichText::new(tr("✔ cada grau de liberdade tem comando: pode simular")).color(crate::theme::st_ok()));
-    } else {
+    } else if !st.estudo.forcas.tem_resultado() {
         ui.label(RichText::new(tr("Falta comandar (também marcado no 3D):")).color(crate::theme::st_warn()));
         for (j, g) in &falta.graus {
             ui.label(RichText::new(format!("  • {}", rotulo_falta(st, *j, *g))).small());
@@ -74,6 +76,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     cursores(st, ui);
     crate::asm_posicoes::secao(st, ui);
     tempo(st, ui);
+    crate::asm_dinamica::secao(st, ui);
     acompanhar(st, ui);
 }
 
@@ -177,7 +180,7 @@ fn tempo(st: &mut AsmState, ui: &mut egui::Ui) {
     let extra = if falhas > 0 { format!(" · {falhas} {}", tr("sem solução (trava ou fim de curso)")) } else { String::new() };
     ui.label(RichText::new(format!("{} {}{extra}", st.sim_frames.len(), tr("quadros"))).small());
     let mut repor = false;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         if ui.button(if st.sim_play { "⏸" } else { "▶" }).on_hover_text(tr("Tocar ou pausar")).clicked() {
             st.sim_play = !st.sim_play;
         }
@@ -247,7 +250,7 @@ pub fn marcas(lo: f64, hi: f64, alvo: usize) -> Vec<f64> {
 }
 
 /// Gráfico de uma grandeza no tempo, com eixos, marcas, unidade e o cursor de tempo.
-fn grafico(ui: &mut egui::Ui, titulo: &str, unidade: &str, pts: &[(f64, f64)], t1: f64, t: f64, cor: Color32) {
+pub fn grafico(ui: &mut egui::Ui, titulo: &str, unidade: &str, pts: &[(f64, f64)], t1: f64, t: f64, cor: Color32) {
     let agora = pts.iter().min_by(|a, b| (a.0 - t).abs().total_cmp(&(b.0 - t).abs())).map(|p| p.1);
     ui.label(RichText::new(format!("{titulo} ({unidade}){}", agora.map(|v| format!(" · {} {unidade} {} t = {} s", fmt(v), tr("em"), fmt(t))).unwrap_or_default())).small());
     // o que cabe à vista: a coluna corta o que passa da borda, e a barra de rolagem toma a direita
@@ -362,6 +365,14 @@ fn demo(st: &mut AsmState) {
         st.solve();
         return;
     }
+    // `forcas`: solta o mecanismo com o peso das peças e mostra os gráficos de reação
+    // `tensao`: o mesmo, e depois a tensão na peça que se move
+    if modo == "forcas" || modo == "tensao" {
+        st.sim_t1 = 1.;
+        st.estudo.forcas.tensao.pedir = modo == "tensao";
+        st.estudo.forcas.pedir = true;
+        return;
+    }
     for (giro, nome, t) in [(0., "Fechada", 0.), (90., "Meia", 2.), (180., "Aberta", 3.)] {
         kin::levar_a(&mut st.asm, j, Grau::Giro, giro);
         let i = st.asm.nova_posicao(nome);
@@ -391,6 +402,7 @@ pub fn no_3d(st: &mut AsmState, ui: &egui::Ui, rect: egui::Rect, cam: &crate::re
     let v3 = |p: [f64; 3]| glam::Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32);
     let vis = ui.visuals();
     let acento = crate::theme::accent(vis);
+    crate::asm_tensao::overlay(ui, st, rect, cam);
     // trajetória do ponto, com o lugar do tempo atual
     if let Some(c) = st.sim_track.filter(|_| !st.sim_frames.is_empty()) {
         let k = kin::kinematics_of(&st.sim_frames, c, st.estudo.ponto);
@@ -405,8 +417,9 @@ pub fn no_3d(st: &mut AsmState, ui: &egui::Ui, rect: egui::Rect, cam: &crate::re
         }
     }
     // o que falta comandar: etiqueta em cada junta e a lista no canto
+    // com as forças calculadas o grau solto é o que se quer ver andar
     let ((_, com), falta) = analise(st);
-    if com == 0 {
+    if com == 0 || st.estudo.forcas.tem_resultado() {
         return;
     }
     let aviso = crate::theme::st_warn();

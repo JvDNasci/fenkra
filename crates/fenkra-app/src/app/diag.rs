@@ -119,7 +119,7 @@ impl App {
                                 ui.label(RichText::new(tr("causa")).small());
                             }
                         });
-                        ui.label(RichText::new(&f.mensagem).small());
+                        ui.label(RichText::new(crate::i18n::tr_msg(&f.mensagem).to_string()).small());
                         // B601: uma ação principal (ir à causa ou corrigir); o resto fica recolhido
                         match f.causa {
                             Some(c) => {

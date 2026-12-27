@@ -25,9 +25,9 @@ const TOL_CHEGOU: f64 = 1e-3;
 /// Posições de uma varredura de interferência: cada uma é uma análise inteira.
 const POSICOES_MAX: usize = 200;
 
-const GRAUS: [(&str, Grau); 6] = [("giro", Grau::Giro), ("curso", Grau::Curso), ("curso_x", Grau::CursoX), ("curso_y", Grau::CursoY), ("inclinacao", Grau::Inclinacao), ("trajeto", Grau::Trajeto)];
+pub(super) const GRAUS: [(&str, Grau); 6] = [("giro", Grau::Giro), ("curso", Grau::Curso), ("curso_x", Grau::CursoX), ("curso_y", Grau::CursoY), ("inclinacao", Grau::Inclinacao), ("trajeto", Grau::Trajeto)];
 
-fn nome_do_grau(g: Grau) -> &'static str {
+pub(super) fn nome_do_grau(g: Grau) -> &'static str {
     GRAUS.iter().find(|(_, x)| *x == g).map_or("giro", |(n, _)| n)
 }
 
@@ -95,7 +95,7 @@ fn falta(g: Grau, alvo: f64, valor: f64) -> f64 {
 }
 
 impl Montagem {
-    fn junta(&self, args: &Value, chave: &str) -> Result<Id, ErroApi> {
+    pub(super) fn junta(&self, args: &Value, chave: &str) -> Result<Id, ErroApi> {
         let nome = args[chave].as_str().ok_or_else(|| ErroApi::argumento(format!("falta `{chave}` (id da junta)")))?;
         self.ids
             .iter()
@@ -389,13 +389,14 @@ impl Montagem {
     /// Lê os componentes de uma montagem gravada: os nomes viram ids para o agente.
     pub(crate) fn de_arquivo(asm: fenkra_montagem::Assembly) -> Montagem {
         let mut m = Montagem { asm, ids: vec![] };
+        let prendedores: Vec<Id> = m.asm.conjuntos.iter().map(|x| x.id).chain(m.asm.fileiras.iter().map(|x| x.id)).collect();
         let (comps, restricoes, juntas, acoplamentos): (Vec<Id>, Vec<Id>, Vec<Id>, Vec<Id>) = (
             m.asm.nodes.iter().map(|n| n.id).collect(),
             m.asm.mates.iter().map(|x| x.id).collect(),
             m.asm.joints.iter().map(|x| x.id).collect(),
             m.asm.couplings.iter().map(|x| x.id).collect(),
         );
-        for (base, lista) in [("c", comps), ("r", restricoes), ("j", juntas), ("a", acoplamentos)] {
+        for (base, lista) in [("c", comps), ("r", restricoes), ("j", juntas), ("a", acoplamentos), ("p", prendedores)] {
             for id in lista {
                 let n = m.id_livre(base);
                 m.ids.push((n, id));

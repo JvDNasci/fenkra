@@ -137,8 +137,8 @@ pub fn etiquetas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
                     return ui.add(egui::Label::new(RichText::new(format!("{marca} {n}")).color(cor).small()).sense(egui::Sense::click())).clicked();
                 }
                 ui.set_max_width(260.);
-                let topo = ui.add(egui::Label::new(RichText::new(format!("{marca} {}{mais}", tr(&a.aviso.msg))).color(cor).small()).sense(egui::Sense::click()));
-                let acao = (!a.aviso.acao.is_empty()).then(|| ui.add(egui::Label::new(RichText::new(format!("→ {}", tr(&a.aviso.acao))).small()).sense(egui::Sense::click())));
+                let topo = ui.add(egui::Label::new(RichText::new(format!("{marca} {}{mais}", crate::i18n::tr_msg(&a.aviso.msg).to_string())).color(cor).small()).sense(egui::Sense::click()));
+                let acao = (!a.aviso.acao.is_empty()).then(|| ui.add(egui::Label::new(RichText::new(format!("→ {}", crate::i18n::tr_msg(&a.aviso.acao).to_string())).small()).sense(egui::Sense::click())));
                 let mut clicou = topo.clicked() || acao.as_ref().is_some_and(|x| x.clicked());
                 if let Some(c) = &a.aviso.correcao {
                     if ui.small_button(format!("✔ {}", tr(&c.label()))).on_hover_text(tr("corrige o quadro com um clique (Ctrl+Z desfaz)")).clicked() {

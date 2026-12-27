@@ -17,7 +17,11 @@ use fenkra_montagem::{unit, Assembly, Geom, MateKind, MateRef, NodeKind, Placeme
 use serde_json::{json, Value};
 use std::collections::HashMap;
 
+pub(crate) mod barras;
 mod juntas;
+mod mecanismo;
+pub(crate) mod prendedores;
+pub(crate) mod pessoa;
 
 /// A montagem em edição e os nomes que o agente deu a componentes e restrições.
 #[derive(Clone)]
@@ -365,4 +369,24 @@ impl Montagem {
         let total: u32 = linhas.iter().filter_map(|l| l["quantidade"].as_u64()).sum::<u64>() as u32;
         Ok(json!({ "linhas": linhas, "itens": linhas.len(), "pecas": total }))
     }
+}
+
+/// Superfície deformada com a tensão em cores (azul baixa, vermelho alta), em PLY de texto: abre em
+/// visualizadores livres. O deslocamento é ampliado para aparecer.
+pub(crate) fn ply(r: &fenkra_simulacao::Resultado) -> String {
+    use std::fmt::Write;
+    let (lo, hi) = r.pos.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(a, b), p| (std::array::from_fn(|i| a[i].min(p[i])), std::array::from_fn(|i| b[i].max(p[i]))));
+    let tam = (0..3).map(|i| (hi[i] - lo[i]).powi(2)).sum::<f32>().sqrt();
+    let amplia = (0.04 * tam / (r.desloc_max as f32).max(1e-9)).max(1.);
+    let mut s = format!("ply\nformat ascii 1.0\ncomment tensao de Von Mises em MPa; deslocamento ampliado {amplia:.0} vezes\nelement vertex {}\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nproperty float tensao\nelement face {}\nproperty list uchar int vertex_indices\nend_header\n", r.pos.len(), r.tri.len());
+    for ((p, d), vm) in r.pos.iter().zip(&r.desloc).zip(&r.vm) {
+        let q: [f32; 3] = std::array::from_fn(|i| p[i] + d[i] * amplia);
+        let x = (vm / (r.vm_max as f32).max(1e-9)).clamp(0., 1.) * 4.;
+        let c = |centro: f32| ((1.5 - (x - centro).abs()).clamp(0., 1.) * 255.) as u8;
+        let _ = writeln!(s, "{} {} {} {} {} {} {vm}", q[0], q[1], q[2], c(3.), c(2.), c(1.));
+    }
+    for t in &r.tri {
+        let _ = writeln!(s, "3 {} {} {}", t[0], t[1], t[2]);
+    }
+    s
 }

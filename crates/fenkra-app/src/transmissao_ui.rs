@@ -625,7 +625,7 @@ fn editor_usinagens(ui: &mut egui::Ui, id: &str, lista: &mut Vec<Usinagem>, g: O
         }
     });
     if let Err(e) = fenkra_solidos::usinagens::validar(&g, lista) {
-        ui.label(RichText::new(format!("⚠ {}", tr(&e))).small().color(crate::theme::st_err()));
+        ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&e).to_string())).small().color(crate::theme::st_err()));
     }
 }
 
@@ -848,7 +848,7 @@ pub fn cadeia_na_simulacao(ui: &mut egui::Ui, st: &mut crate::asm_ui::AsmState) 
     let r = match cadeia {
         Ok(r) => r,
         Err(e) => {
-            ui.label(RichText::new(tr(&e)).color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_err()));
             return;
         }
     };

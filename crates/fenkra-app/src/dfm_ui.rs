@@ -163,7 +163,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.checkbox(&mut e.mapa_espessura, tr("Mapa de espessura")).on_hover_text(tr("Pinta pontos da superfície pela espessura local: fino em vermelho, grosso na cor de destaque."));
             });
             if let Some(m) = &e.erro {
-                ui.colored_label(crate::theme::st_err(), m);
+                ui.colored_label(crate::theme::st_err(), crate::i18n::tr_msg(&m).to_string());
             }
             let sel_atual = e.sel;
             let mut nova_sel = sel_atual;
@@ -173,7 +173,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 }
                 ui.label(RichText::new(format!("{} {}  ·  {} {}  ·  {} {}", r.contar(Severidade::Erro), tr("erros"), r.contar(Severidade::Aviso), tr("avisos"), r.contar(Severidade::Info), tr("informações"))).strong());
                 for a in &r.avisos {
-                    ui.label(RichText::new(a).small().weak());
+                    ui.label(RichText::new(crate::i18n::tr_msg(&a).to_string()).small().weak());
                 }
                 if !r.espessura.is_empty() && e.mapa_espessura {
                     let f = dfm_geo::faixas_principais(&r.espessura, dfm::TOL_FAIXA, 0.02);
@@ -231,7 +231,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 });
             });
             for x in &e.erros_perfis {
-                ui.label(RichText::new(x).small().color(crate::theme::st_warn()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&x).to_string()).small().color(crate::theme::st_warn()));
             }
         })
     });

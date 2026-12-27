@@ -13,19 +13,13 @@ gp_Pnt P3(rust::Slice<const double> p, size_t i) { return gp_Pnt(p[3 * i], p[3 *
 constexpr double kFaceLimit = 1.0;  // mm
 
 TopoDS_Face face_near(const TopoDS_Shape& s, const gp_Pnt& p, double limit = 1e300) {
-    TopoDS_Face best;
-    double bd = 1e300;
-    TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(p).Vertex();
-    for (TopExp_Explorer e(s, TopAbs_FACE); e.More(); e.Next()) {
-        BRepExtrema_DistShapeShape d(e.Current(), v);
-        if (d.IsDone() && d.Value() < bd) {
-            bd = d.Value();
-            best = TopoDS::Face(e.Current());
-        }
-    }
-    if (best.IsNull()) throw std::runtime_error("nenhuma face encontrada");
-    if (bd > limit) throw std::runtime_error("a face escolhida não existe mais");
-    return best;
+    TopTools_IndexedMapOfShape fmap;
+    TopExp::MapShapes(s, TopAbs_FACE, fmap);
+    if (fmap.IsEmpty()) throw std::runtime_error("nenhuma face encontrada");
+    double bd;
+    const int i = face_mais_perto(fmap, p, limit, bd);
+    if (i < 0) throw std::runtime_error(limit < 1e300 ? "a face escolhida não existe mais" : "nenhuma face encontrada");
+    return TopoDS::Face(fmap(i));
 }
 
 std::vector<TopoDS_Face> faces_near(const TopoDS_Shape& s, rust::Slice<const double> pts) {
@@ -786,8 +780,24 @@ std::unique_ptr<Shape> faces_offset_tool(const Shape& s, rust::Slice<const doubl
 // Verificação de sólido válido (B33): a análise de topologia e geometria do kernel aprova o corpo.
 bool shape_valid(const Shape& s) {
     if (s.s.IsNull()) return false;
-    BRepCheck_Analyzer an(s.s);
-    return an.IsValid();
+    // Uma estrutura cresce peça a peça, e cada comando confere o corpo todo: sem lembrar das peças já
+    // aprovadas, o tempo sobe com o quadrado do tamanho. A lista guarda a própria forma, então o endereço
+    // não é reusado; a posição não entra na conta, porque só há translação e giro. Reprovada não é guardada.
+    thread_local TopTools_MapOfShape aprovadas;
+    if (aprovadas.Extent() > 20000) aprovadas.Clear();
+    std::function<bool(const TopoDS_Shape&)> vale = [&](const TopoDS_Shape& x) {
+        if (x.ShapeType() == TopAbs_COMPOUND) {
+            for (TopoDS_Iterator it(x); it.More(); it.Next())
+                if (!vale(it.Value())) return false;
+            return true;
+        }
+        const TopoDS_Shape chave = x.Located(TopLoc_Location()).Oriented(TopAbs_FORWARD);
+        if (aprovadas.Contains(chave)) return true;
+        if (!BRepCheck_Analyzer(x).IsValid()) return false;
+        aprovadas.Add(chave);
+        return true;
+    };
+    return vale(s.s);
 }
 
 // B494: recursos que o filete alcançaria. Numa face plana vizinha da aresta, todo laço interno a menos

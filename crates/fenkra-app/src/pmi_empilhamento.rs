@@ -197,7 +197,7 @@ pub fn janela(app: &mut App, ctx: &egui::Context, area: Rect) {
         });
         for (id, m) in &fora {
             let nome = lista.iter().find(|p| p.id == *id).map(|p| p.name.clone()).unwrap_or_default();
-            ui.label(RichText::new(format!("{nome}: {} ({})", tr("fica fora"), tr(m))).weak().small());
+            ui.label(RichText::new(format!("{nome}: {} ({})", tr("fica fora"), crate::i18n::tr_msg(&m).to_string())).weak().small());
         }
         ui.separator();
         ui.label(RichText::new(format!("{} {}", tr("Nominal do resultado"), fmt(r.nominal))).strong());
@@ -219,7 +219,7 @@ pub fn janela(app: &mut App, ctx: &egui::Context, area: Rect) {
             ui.label(format!("{}: {} ± {} (σ)  ·  {} … {}", tr("Monte Carlo"), fmt(mc.media), fmt(mc.desvio), fmt(mc.min), fmt(mc.max)));
             if lim.is_some() {
                 let cor = if mc.fora > 0.0027 { crate::theme::st_err() } else { crate::theme::st_ok() };
-                ui.colored_label(cor, format!("{}: {:.2}%", tr("fora dos limites"), mc.fora * 100.));
+                ui.colored_label(cor, crate::app::loc(format!("{}: {:.2}%", tr("fora dos limites"), mc.fora * 100.)));
             }
         }
         if let Some((a, b)) = lim {

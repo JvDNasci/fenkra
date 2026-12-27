@@ -185,7 +185,7 @@ pub fn atender(app: &mut App, ui: &egui::Ui, rect: Rect, id: Id) {
         },
     }
     if let Some(e) = erro {
-        app.toast(tr(e).to_string(), true);
+        app.toast(crate::i18n::tr_msg(&e).to_string(), true);
     }
     app.scene_dirty = true;
 }

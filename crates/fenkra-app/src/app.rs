@@ -1448,6 +1448,11 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         }
     }
 
+    /// A vista ainda vai ser enquadrada pela abertura ou por um pedido anterior.
+    pub fn enquadrando(&self) -> bool {
+        self.viewport.is_none() || self.fit_pending || self.enquadrar_abertura.pendente()
+    }
+
     pub fn fit_now(&mut self) {
         self.fit_pending = true;
         self.enquadrar_abertura.depois_da_cena();
@@ -1803,6 +1808,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 let mut t = texto.as_str();
                 ui.add(egui::TextEdit::multiline(&mut t).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
             });
+            // B677: queda recuperada; só as linhas do erro e do local vão para o relato
+            let resumo: Vec<&str> = texto.lines().filter(|l| l.starts_with("Erro: ") || l.starts_with("Local: ")).collect();
+            crate::ajudar::botao_do_tipo(ui, crate::ajudar::Tipo::Queda, tr("fechamento inesperado"), &resumo.join("\n"));
             ui.add_space(6.);
             ui.horizontal_wrapped(|ui| {
                 if ui.button(tr("Copiar relatório")).on_hover_text(tr("copia o texto para você colar onde quiser, por sua conta")).clicked() {
@@ -3345,7 +3353,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             Cmd::Geo(k) => Sel::Ref(d.add_geometry(k.make(&seed))),
             // comandos de montagem são tratados em asm_ui::command
             Cmd::AsmNew | Cmd::AsmOpen | Cmd::AsmSave | Cmd::AsmInsert | Cmd::AsmSubAsm | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid
-            | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmVarrido | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom
+            | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmVarrido | Cmd::AsmBarras | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom
             | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo | Cmd::Medir => return,
             Cmd::Param => {
                 let n = (1..).map(|i| format!("P{i}")).find(|n| !d.params.iter().any(|p| &p.name == n)).unwrap();
@@ -4727,14 +4735,14 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                             ui.label(RichText::new(format!("{} {} kg", tr("massa"), fmt((m * 1000.).round() / 1000.))).small());
                         }
                         for msg in p.problemas() {
-                            ui.label(RichText::new(msg).small().color(ui.visuals().error_fg_color));
+                            ui.label(RichText::new(crate::i18n::tr_msg(&msg).to_string()).small().color(ui.visuals().error_fg_color));
                         }
                         if p.valida() {
                             ui.label(RichText::new(tr("Nenhum comando some e nada se sobrepõe.")).small().weak());
                         }
                     }
                     Some(Err(e)) => {
-                        ui.label(RichText::new(e).small().color(ui.visuals().error_fg_color));
+                        ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).small().color(ui.visuals().error_fg_color));
                     }
                     None => {}
                 }
@@ -4791,12 +4799,12 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         let mut errs: Vec<(Id, String, String, bool)> = vec![];
         for f in &doc.features {
             if let Some(Status::Error(m)) = r.status.get(&f.id) {
-                errs.push((f.id, f.name.clone(), m.clone(), true));
+                errs.push((f.id, f.name.clone(), crate::i18n::tr_msg(&m).to_string(), true));
             }
         }
         for x in &doc.references {
             if let Some(Status::Error(m)) = r.status.get(&x.id) {
-                errs.push((x.id, x.name.clone(), m.clone(), false));
+                errs.push((x.id, x.name.clone(), crate::i18n::tr_msg(&m).to_string(), false));
             }
         }
         // B507: o assistente só existe com erro; corrigido o último, fecha sozinho (não fica preso na tela)
@@ -4817,6 +4825,8 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         let ids_com_erro: Vec<Id> = errs.iter().map(|(id, ..)| *id).collect();
         let tipos = r.tipos_de_erro(doc);
         let diag: Vec<crate::erro_acao::Acionavel> = errs.iter().map(|(id, name, msg, _)| crate::erro_acao::diagnosticar(tipos.get(id).copied(), name, msg)).collect();
+        // B677: o tipo do comando, para o relato de falha não levar o nome que a pessoa deu ao item
+        let comandos: Vec<&str> = errs.iter().map(|(id, ..)| doc.feature(*id).map_or("Referência", |f| f.kind.type_name())).collect();
         let mut open = true;
         let mut act: Option<(Id, u8)> = None;
         let mut apagar_todos: Option<Vec<Id>> = None;
@@ -4831,7 +4841,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 }
                 ui.add_space(4.);
                 egui::ScrollArea::vertical().max_height(380.).show(ui, |ui| {
-                    for ((id, name, _msg, is_feat), d) in errs.iter().zip(&diag) {
+                    for (((id, name, msg, is_feat), d), comando) in errs.iter().zip(&diag).zip(&comandos) {
                         egui::Frame::group(ui.style()).show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             ui.horizontal_wrapped(|ui| {
@@ -4843,6 +4853,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                             });
                             ui.label(RichText::new(&d.causa).small());
                             ui.label(RichText::new(format!("💡 {}", tr(d.sugestao))).small().color(crate::theme::accent(ui.visuals())));
+                            crate::ajudar::botao(ui, comando, msg);
                             if let Some((_, l)) = lacunas.iter().find(|(x, _)| x == id) {
                                 crate::reparo_ui::linhas(ui, *id, l, &mut escolha_reparo);
                             }
@@ -5642,7 +5653,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
                 // B446: parâmetro solto sobre outro vai para o lugar dele
                 crate::arvore_soltura_ui::ligar(ui, &r, doc, crate::arvore_soltura_ui::Alvo::Parametro(p.id), actions);
                 if let Some(m) = aviso {
-                    r = r.on_hover_text(m);
+                    r = r.on_hover_text(crate::i18n::tr_msg(&m).to_string());
                 }
                 if r.clicked() {
                     *new_sel = Some(Sel::Params);
@@ -5926,7 +5937,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
             actions.push(TreeAction::EditSketch(r.id));
         }
         // B407: o `·N` e a origem do link ganham explicação; a mensagem de erro vem antes
-        let dica = [self.status_of(r.id).and_then(|s| s.message()).map(str::to_string), crate::rotulo_ligado::dica_da_linha(doc, r, users)].into_iter().flatten().collect::<Vec<_>>().join("
+        let dica = [self.status_of(r.id).and_then(|s| s.message()).map(|m| crate::i18n::tr_msg(&m).to_string()), crate::rotulo_ligado::dica_da_linha(doc, r, users)].into_iter().flatten().collect::<Vec<_>>().join("
 ");
         let resp = if dica.is_empty() { resp } else { resp.on_hover_text(dica) };
         resp.context_menu(|ui| {
@@ -6052,7 +6063,7 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
         crate::arvore_soltura_ui::ligar(ui, &resp, doc, crate::arvore_soltura_ui::Alvo::Depois(f.id), actions);
         crate::st_coletor_ui::alvo(ui, &resp, doc, Some(f.id), actions);
         let resp = match st.and_then(|s| s.message()) {
-            Some(m) => resp.on_hover_text(m),
+            Some(m) => resp.on_hover_text(crate::i18n::tr_msg(&m).to_string()),
             None => resp,
         };
         if resp.clicked() {
@@ -7699,7 +7710,9 @@ Todos os cantos".into(), size: 3.5, style: fenkra_core::pmi::PmiStyle { frame: P
     /// B608: anotação 3D, e comando que só escolhe peça e geometria, escondem os planos e eixos da
     /// origem; ao sair eles voltam sozinhos (a escolha gravada não muda).
     fn origem_sobra_no_comando(&self) -> bool {
-        if self.pmi_pending.is_some() {
+        // o mecanismo se move na frente deles; o fixador vai em furo, ponto ou face, nunca num plano
+        let mecanismo = self.in_asm() && self.asm.as_ref().is_some_and(|s| s.barras4.is_some() || s.conjunto.is_some() || s.estudo.forcas.tem_resultado());
+        if mecanismo || self.pmi_pending.is_some() {
             return true;
         }
         let Some(s) = &self.session else { return false };
@@ -8726,6 +8739,8 @@ pub enum Cmd {
     AsmInterf,
     /// B122: folga ao longo do curso e envelope do movimento
     AsmVarrido,
+    /// B674: mecanismo de quatro ou cinco barras, das medidas às peças
+    AsmBarras,
     AsmPattern,
     /// cópia espelhada: o mesmo arquivo ou a peça oposta
     AsmMirror,
@@ -9809,6 +9824,7 @@ impl eframe::App for App {
         crate::biblioteca_ui::painel(self, ctx, area);
         crate::asm_interf::painel(self, ctx, area);
         crate::asm_varrido::painel(self, ctx, area);
+        crate::asm_barras4::painel(self, ctx, area);
         crate::asm_repeticao::painel(self, ctx, area);
         crate::asm_espelho::painel(self, ctx, area);
         crate::asm_reuso::painel(self, ctx, area);
@@ -9903,6 +9919,7 @@ impl eframe::App for App {
         self.toasts(ctx);
         self.sugestao_leve_ui(ctx);
         self.relatorio_ui(ctx);
+        self.ajudar_ui(ctx);
 
         // edição não destrutiva + desfazer + bloqueio de revisão congelada. Documento trocado neste
         // quadro não é edição: sem isso ele nasceria modificado, com o anterior no desfazer (B362)
@@ -10166,6 +10183,7 @@ impl eframe::App for App {
                 crate::asm_cmd::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, ctx.input(|i| i.time), &mut s);
                 crate::asm_interf::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_varrido::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
+                crate::asm_barras4::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_sequencia_ui::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_repeticao::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);
                 crate::asm_espelho::na_cena(self.asm.as_ref().filter(|_| asm_view.is_some()), &ctx.global_style().visuals, &mut s);

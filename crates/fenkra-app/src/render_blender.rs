@@ -275,7 +275,7 @@ pub fn secao(ui: &mut egui::Ui, blender: Option<&Path>, exec: Option<&Execucao>,
                 ui.colored_label(crate::theme::st_ok(), format!("{} {}", tr("Render do Cycles gravado em"), e.pasta.display()));
             }
             Some(Err(m)) => {
-                ui.colored_label(crate::theme::st_warn(), format!("{}: {}", tr("Render do Cycles parado"), tr(&m)));
+                ui.colored_label(crate::theme::st_warn(), format!("{}: {}", tr("Render do Cycles parado"), crate::i18n::tr_msg(&m).to_string()));
             }
         }
     }

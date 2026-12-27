@@ -231,12 +231,12 @@ pub fn cartao(ui: &mut egui::Ui, app: &App, c: &Canto, novo: &mut Option<Box<dyn
                 ui.add_space(6.);
             }
         });
-        ui.label(format!("{} {:.2} mm · {} {:.2} mm", tr("Comprimento de corte:"), k.comprimento_corte(), tr("abertura máxima:"), k.folga_max()));
+        ui.label(crate::app::loc(format!("{} {:.2} mm · {} {:.2} mm", tr("Comprimento de corte:"), k.comprimento_corte(), tr("abertura máxima:"), k.folga_max())));
         // B574: vão, interferência e espessura da borda, conferidos contra o tubo que recebe
         let val = &ponta.validacao;
-        ui.label(format!("{} {:.2} mm · {} {:.2} mm · {} {:.2} mm", tr("Vão de raiz máximo:"), val.vao_max, tr("interferência:"), val.interferencia_max, tr("espessura da borda:"), val.espessura_borda)).on_hover_text(tr("Medidos na curva de corte contra o tubo que recebe. Vão e interferência vêm da normal dele; a espessura da borda é a parede inteira no corte normal."));
+        ui.label(crate::app::loc(format!("{} {:.2} mm · {} {:.2} mm · {} {:.2} mm", tr("Vão de raiz máximo:"), val.vao_max, tr("interferência:"), val.interferencia_max, tr("espessura da borda:"), val.espessura_borda))).on_hover_text(tr("Medidos na curva de corte contra o tubo que recebe. Vão e interferência vêm da normal dele; a espessura da borda é a parede inteira no corte normal."));
         for a in &val.avisos {
-            ui.label(RichText::new(format!("⚠ {}", tr(a))).color(theme::st_warn()).small());
+            ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&a).to_string())).color(theme::st_warn()).small());
         }
         if fit.cut == FitCut::Normal {
             ui.label(RichText::new(tr("Corte normal à parede: o vão acima da tolerância pede chanfro na solda (a tolerância é o orçamento ou a parede, o que for maior).")).weak().small());
@@ -249,10 +249,10 @@ pub fn cartao(ui: &mut egui::Ui, app: &App, c: &Canto, novo: &mut Option<Box<dyn
                 ui.label(RichText::new(format!("⚠ {} {} · {}", ac.len(), tr("trecho(s) acima do orçamento"), tr("use chanfro ou aumente o orçamento"))).color(theme::st_err()));
             }
             if k.invasao_max() > 1e-6 {
-                ui.label(RichText::new(format!("⛔ {} {:.2} mm", tr("A parede escolhida invade o outro tubo em até"), k.invasao_max())).color(theme::st_err()));
+                ui.label(RichText::new(crate::app::loc(format!("⛔ {} {:.2} mm", tr("A parede escolhida invade o outro tubo em até"), k.invasao_max()))).color(theme::st_err()));
             }
         } else {
-            ui.label(format!("{} {:.1}°", tr("Chanfro necessário, no máximo:"), k.bisel_max()));
+            ui.label(crate::app::loc(format!("{} {:.1}°", tr("Chanfro necessário, no máximo:"), k.bisel_max())));
         }
         let nome = m.designacao.replace(' ', "_");
         ui.horizontal_wrapped(|ui| {
@@ -265,7 +265,7 @@ pub fn cartao(ui: &mut egui::Ui, app: &App, c: &Canto, novo: &mut Option<Box<dyn
             }
         });
         if let Some(msg) = ctx.data(|d| d.get_temp::<String>(egui::Id::new("st_encaixe_msg"))) {
-            ui.label(RichText::new(msg).weak().small());
+            ui.label(RichText::new(crate::i18n::tr_msg(&msg).to_string()).weak().small());
         }
         ui.label(RichText::new(format!("⚠ {}", tr("Sem protótipo: o corte normal e o vão aceito vêm de hipótese de trabalho; confira em peça real."))).weak().small());
 

@@ -171,9 +171,24 @@ fn quadro_do_plano(r: &RecomputeResult, p: &PlaneRef) -> Option<[Vec3; 4]> {
     Some([v(f.origin), v(f.x), v(f.y()), v(f.normal)])
 }
 
-/// Metade do lado do retângulo do plano: cobre a peça com folga.
-fn meia_largura(r: &RecomputeResult) -> f32 {
-    r.bodies.iter().flat_map(|b| b.mesh.positions.chunks_exact(3)).fold(20f32, |a, q| a.max(q[0].abs()).max(q[1].abs()).max(q[2].abs())) * 1.3
+/// Cantos do retângulo do plano: a sombra da peça nele, com 12% de folga. Do tamanho da peça, e não da
+/// vista, o plano marca o lugar sem pintar a tela.
+fn cantos_do_plano(r: &RecomputeResult, [o, x, y, _]: [Vec3; 4]) -> [Vec3; 4] {
+    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for q in r.bodies.iter().flat_map(|b| b.mesh.positions.chunks_exact(3)) {
+        let p = Vec3::new(q[0], q[1], q[2]) - o;
+        for (i, e) in [x, y].into_iter().enumerate() {
+            lo[i] = lo[i].min(p.dot(e));
+            hi[i] = hi[i].max(p.dot(e));
+        }
+    }
+    if lo[0] > hi[0] {
+        (lo, hi) = ([-20.; 2], [20.; 2]);
+    }
+    let folga = ((hi[0] - lo[0]).max(hi[1] - lo[1]) * 0.12).max(4.);
+    let p = |a: f32, b: f32| o + x * a + y * b;
+    let (x0, x1, y0, y1) = (lo[0] - folga, hi[0] + folga, lo[1] - folga, hi[1] + folga);
+    [p(x1, y1), p(x1, y0), p(x0, y0), p(x0, y1)]
 }
 
 /// Retângulo translúcido do plano de referência do comando aberto, com borda: o mesmo desenho do
@@ -185,10 +200,12 @@ pub fn plano_referenciado(doc: &Document, r: &RecomputeResult, f: &Fantasma, s: 
     desenhar_plano(r, [o, x, y, n], cor, s);
 }
 
-fn desenhar_plano(r: &RecomputeResult, [o, x, y, n]: [Vec3; 4], cor: [u8; 3], s: &mut crate::render::Scene) {
-    let h = meia_largura(r);
-    let c = [o + (x + y) * h, o + (x - y) * h, o + (-x - y) * h, o + (-x + y) * h];
-    retangulo_fantasma(&mut s.ghost, c, n, cor);
+fn desenhar_plano(r: &RecomputeResult, q: [Vec3; 4], cor: [u8; 3], s: &mut crate::render::Scene) {
+    let c = cantos_do_plano(r, q);
+    let de = s.ghost.len();
+    retangulo_fantasma(&mut s.ghost, c, q[3], cor);
+    // véu leve: a borda já diz onde o plano está, e a prévia do comando precisa se destacar dele
+    s.ghost[de..].iter_mut().for_each(|v| v.col[3] *= 0.3);
     let col = cor_linha(cor);
     for i in 0..4 {
         s.overlay.push(LineVertex { pos: c[i].into(), col });
@@ -206,10 +223,12 @@ pub fn retangulo_do_plano(r: &RecomputeResult, p: &PlaneRef, cor: [u8; 3], s: &m
 /// Texto e posição do rótulo do plano: papel, nome do plano e distância assinada até a origem.
 pub fn rotulo_do_plano(doc: &Document, r: &RecomputeResult, id: Id) -> Option<(Vec3, String)> {
     let (p, papel) = plano_do_comando(&doc.feature(id)?.kind)?;
-    let [o, x, _, n] = quadro_do_plano(r, p)?;
+    let q = quadro_do_plano(r, p)?;
+    let (o, n) = (q[0], q[3]);
     let dist = o.dot(n) as f64;
     let texto = format!("{} · {} · {} mm", crate::i18n::tr(papel), crate::scene::plane_ref_name(doc, p), crate::app::fmt(dist));
-    Some((o + x * meia_largura(r) * 0.8, texto))
+    let c = cantos_do_plano(r, q);
+    Some(((c[0] + c[1]) / 2., texto))
 }
 
 /// Base perpendicular a um eixo unitário.
@@ -579,8 +598,8 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: egui::Rect, cam: &crate::rend
     }
     use crate::faixa_instrucao::Prioridade;
     let (texto, cor, p) = match &a {
-        Aviso::Erro(e) => (format!("{}: {e}", crate::i18n::tr("Prévia inválida")), crate::theme::st_err(), Prioridade::Erro),
-        Aviso::Atencao(w) => (w.clone(), crate::theme::st_warn(), Prioridade::Atencao),
+        Aviso::Erro(e) => (format!("{}: {}", crate::i18n::tr("Prévia inválida"), crate::i18n::tr_msg(&e)), crate::theme::st_err(), Prioridade::Erro),
+        Aviso::Atencao(w) => (crate::i18n::tr_msg(&w).to_string(), crate::theme::st_warn(), Prioridade::Atencao),
         Aviso::Calculando => (crate::i18n::tr("Atualizando a prévia…").to_string(), crate::theme::accent(ui.visuals()), Prioridade::Calculando),
     };
     crate::faixa_instrucao::propor(ui.ctx(), p, texto, Some(cor));

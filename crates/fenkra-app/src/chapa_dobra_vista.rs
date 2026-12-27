@@ -167,7 +167,7 @@ fn desenhar(ui: &mut egui::Ui, v: &mut Vista, plana: &Planificada, sim: &Simulac
     let modelo = match &d.modelo {
         Ok(m) => m,
         Err(e) => {
-            ui.label(RichText::new(tr(e)).color(crate::theme::st_warn()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_warn()));
             return;
         }
     };
@@ -237,7 +237,10 @@ fn desenhar(ui: &mut egui::Ui, v: &mut Vista, plana: &Planificada, sim: &Simulac
                 ui.label(RichText::new(tr("Choque não conferido.")).color(crate::theme::st_warn()));
                 ui.button(tr("Conferir")).clicked()
             }).inner,
-            Some(Err(e)) => drop(ui.label(RichText::new(e).color(crate::theme::st_err()))),
+            Some(Err(e)) => {
+                ui.label(RichText::new(e).color(crate::theme::st_err()));
+                crate::ajudar::botao(ui, "Sequência de dobras", e);
+            }
             Some(Ok(r)) => resumo(ui, d, r),
         }
     }
@@ -259,7 +262,7 @@ fn resumo(ui: &mut egui::Ui, d: &Dados, r: &[ResultadoPasso]) {
         let onde = format!("{} {} · {} {}", tr("passo"), n + 1, tr("dobra"), p.ordem_dobra);
         if let Some(e) = &x.nao_conferido {
             limpo = false;
-            ui.label(RichText::new(format!("? {onde}: {}", tr(e))).small().color(crate::theme::st_warn()));
+            ui.label(RichText::new(format!("? {onde}: {}", crate::i18n::tr_msg(&e).to_string())).small().color(crate::theme::st_warn()));
         }
         for c in Corpo::TODOS {
             // o menor ângulo entre as abas que batem neste corpo
@@ -270,7 +273,7 @@ fn resumo(ui: &mut egui::Ui, d: &Dados, r: &[ResultadoPasso]) {
         }
         if p.aba < p.aba_minima {
             limpo = false;
-            ui.label(RichText::new(format!("✖ {onde}: {} {:.1} < {:.1} mm", tr("aba menor que a mínima"), p.aba, p.aba_minima)).small().color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::app::loc(format!("✖ {onde}: {} {:.1} < {:.1} mm", tr("aba menor que a mínima"), p.aba, p.aba_minima))).small().color(crate::theme::st_err()));
         }
     }
     if limpo {

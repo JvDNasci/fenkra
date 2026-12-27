@@ -214,7 +214,19 @@ impl App {
                 atualizar = ui.button(tr("⟳ Atualizar prévia")).clicked();
             }
             if self.tem_previa_leve(id) && self.leve_da_sessao().is_some() {
-                inteiro = ui.button(tr("Ver resultado completo")).on_hover_text(tr("Calcula a peça pronta sem fechar o comando")).clicked();
+                // a prévia leve só mostra a caixa do comando; parado, e se a peça calcula rápido, o resultado
+                // de verdade entra sozinho no lugar dela
+                let rapida = self.result.as_ref().is_some_and(|r| r.elapsed_ms < 400. && r.previas.iter().any(|x| x.feature == id));
+                if rapida && self.settings.previa_automatica && !self.calculando() && !self.needs_recompute() {
+                    const PARADO: std::time::Duration = std::time::Duration::from_millis(350);
+                    let ha = self.polir.parado_ha();
+                    if ha >= PARADO && !ui.input(|i| i.pointer.any_down()) {
+                        inteiro = true;
+                    } else {
+                        ui.ctx().request_repaint_after(PARADO.saturating_sub(ha).max(std::time::Duration::from_millis(30)));
+                    }
+                }
+                inteiro |= ui.button(tr("Ver resultado completo")).on_hover_text(tr("Calcula a peça pronta sem fechar o comando")).clicked();
             }
         });
         if inteiro {

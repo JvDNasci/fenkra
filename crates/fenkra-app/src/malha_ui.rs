@@ -154,7 +154,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, me: Id, m: &mut MeshOp, vars: &
             section(ui, "Alinhar malha");
             ui.label(RichText::new(nota.as_str()).small());
             let giro = ((m[0] + m[5] + m[10] - 1.) / 2.).clamp(-1., 1.).acos().to_degrees();
-            ui.label(RichText::new(format!("{}: {:.3}°", tr("Giro"), giro)).small());
+            ui.label(RichText::new(crate::app::loc(format!("{}: {:.3}°", tr("Giro"), giro))).small());
             dica(ui, "Suprima ou apague este comando para voltar à posição de origem.");
             return;
         }

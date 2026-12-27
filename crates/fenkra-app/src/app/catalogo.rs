@@ -709,6 +709,9 @@ mod tests {
 
     #[test]
     fn documento_de_partida_recalcula() {
+        if !fenkra_kernel::AVAILABLE {
+            return;
+        }
         for sup in [false, true] {
             let r = fenkra_solidos::recompute(&peca(sup));
             assert!(r.bodies.len() >= 2, "a booleana precisa de dois corpos: {}", r.bodies.len());

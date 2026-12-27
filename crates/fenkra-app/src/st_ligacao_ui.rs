@@ -198,7 +198,7 @@ pub fn painel(ui: &mut egui::Ui, doc: &Document, l: &mut Ligacao, picked_faces: 
                 quebrado(ui, RichText::new(t).weak().small());
             }
         }
-        Err(e) => quebrado(ui, RichText::new(tr(&e)).color(ui.visuals().error_fg_color)),
+        Err(e) => quebrado(ui, RichText::new(crate::i18n::tr_msg(&e).to_string()).color(ui.visuals().error_fg_color)),
     }
     quebrado(ui, RichText::new(tr("Cálculo de pré-dimensionamento: confira com o projeto estrutural.")).weak().small());
 }

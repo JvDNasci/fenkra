@@ -307,3 +307,67 @@ fn cor_da_peca_e_do_item_ficam_no_arquivo_e_se_desfazem() {
     assert_eq!(codigo(&mut s, "colorir", json!({})), "argumento");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+/// Braço solto na horizontal: pesa, cai até o batente, e o torque que o segura é o peso vezes a distância.
+#[test]
+fn mecanismo_com_peso_torque_e_batente() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let d = pasta_limpa("mecanismo");
+    let mut s = sessao(&d);
+    bloco(&mut s, "base.fkp", [-20., -5., 0., 5.], -5., 10.);
+    bloco(&mut s, "braco.fkp", [0., -5., 200., 5.], -5., 10.);
+    faz(&mut s, "nova_montagem", json!({ "nome": "Braço" }));
+    faz(&mut s, "inserir_componente", json!({ "arquivo": "base.fkp", "id": "base", "fixo": true }));
+    faz(&mut s, "inserir_componente", json!({ "arquivo": "braco.fkp", "id": "braco", "fixo": false }));
+    faz(&mut s, "criar_junta", json!({ "id": "pino", "tipo": "revolucao", "a": { "componente": "base", "eixo": "Y" }, "b": { "componente": "braco", "eixo": "Y" }, "limites": { "giro": [-60, 60] } }));
+
+    let r = faz(&mut s, "simular_mecanismo", json!({ "segurar": [{ "junta": "pino" }] }));
+    let kg = r["massa_kg"]["braco"].as_f64().unwrap();
+    assert!((0.12..0.2).contains(&kg), "200 × 10 × 10 mm de aço: {kg} kg");
+    let torque = kg * 9.80665 * 0.1;
+    assert!((r["segurar"][0]["esforco"].as_f64().unwrap().abs() - torque).abs() < 0.01 * torque + 5e-4, "{r}");
+
+    let antes = faz(&mut s, "montagem", json!({}));
+    let r = faz(&mut s, "simular_mecanismo", json!({ "duracao": 1, "quadros": 5 }));
+    let fim = &r["instantes"][5]["juntas"]["pino"];
+    assert!((fim["giro"].as_f64().unwrap().abs() - 60.).abs() < 0.05, "{fim}");
+    assert!(fim["batente"].as_f64().unwrap().abs() > 0.3 * torque, "{fim}");
+    assert_eq!(faz(&mut s, "montagem", json!({})), antes, "simular não muda a montagem");
+
+    // o motor gira o braço e a resposta diz o torque dele
+    let r = faz(&mut s, "simular_mecanismo", json!({ "comandos": [{ "junta": "pino", "lei": "-30*t" }], "quadros": 4 }));
+    assert!((r["maximos"]["pino"]["comando"]["valor"].as_f64().unwrap().abs() - torque).abs() < 0.05 * torque, "{}", r["maximos"]);
+    assert_eq!(codigo(&mut s, "simular_mecanismo", json!({ "esforcos": [{ "junta": "x", "valor": 1 }] })), "junta");
+    assert_eq!(codigo(&mut s, "simular_mecanismo", json!({ "segurar": [] })), "mecanismo");
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+/// Braço que cai e bate num apoio: a tensão sai do próprio mecanismo e a reação das duas contas é a mesma.
+#[test]
+fn tensao_sai_do_mecanismo_e_a_batida_pesa_mais_que_o_movimento() {
+    if !fenkra_kernel::AVAILABLE {
+        return;
+    }
+    let d = pasta_limpa("tensao");
+    let mut s = sessao(&d);
+    // o apoio fica 20 mm abaixo da ponta do braço
+    bloco(&mut s, "base.fkp", [150., -20., 200., 20.], -45., 20.);
+    bloco(&mut s, "braco.fkp", [0., -5., 200., 5.], -5., 10.);
+    faz(&mut s, "nova_montagem", json!({ "nome": "Braço" }));
+    faz(&mut s, "inserir_componente", json!({ "arquivo": "base.fkp", "id": "base", "fixo": true }));
+    faz(&mut s, "inserir_componente", json!({ "arquivo": "braco.fkp", "id": "braco", "fixo": false }));
+    faz(&mut s, "criar_junta", json!({ "id": "pino", "tipo": "revolucao", "a": { "componente": "base", "eixo": "Y" }, "b": { "componente": "braco", "eixo": "Y" } }));
+    let r = faz(&mut s, "tensao_no_mecanismo", json!({ "componente": "braco", "duracao": 0.2, "elementos": 1500, "contatos": [{ "a": "base", "b": "braco" }], "arquivo": "braco.ply" }));
+    let c = r["casos"].as_array().unwrap();
+    assert_eq!(c.len(), 2, "{r}");
+    let v = |i: usize, k: &str| c[i][k].as_f64().unwrap();
+    assert!(v(0, "diferenca") < 0.02 && v(1, "diferenca") < 0.02, "{r}");
+    assert!(v(1, "tensao_maxima_mpa") > 3. * v(0, "tensao_maxima_mpa"), "{r}");
+    // a energia da batida é a da queda: m·g·15 mm no centro do braço, menos o que o giro guarda
+    assert!((0.005..0.03).contains(&v(1, "energia_da_batida_j")), "{r}");
+    assert!(d.join("braco.ply").exists() && d.join("braco_2.ply").exists());
+    assert_eq!(codigo(&mut s, "tensao_no_mecanismo", json!({ "componente": "base" })), "mecanismo");
+    let _ = std::fs::remove_dir_all(&d);
+}

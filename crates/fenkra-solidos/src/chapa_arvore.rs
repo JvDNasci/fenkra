@@ -180,8 +180,16 @@ impl Ctx<'_> {
                     let reg = m.region(false)?;
                     let leg = rest.boolean(&reg, Bool::Common).map_err(k)?;
                     if viva(&leg) {
-                        rest = rest.boolean(&reg, Bool::Cut).map_err(k)?;
-                        girados.push(forma_planifica(m, &leg)?);
+                        let sobra = rest.boolean(&reg, Bool::Cut).map_err(k)?;
+                        // material no plano da aba que passa da ponta ou da lateral dela (orelha, prolongamento)
+                        // é da aba inteiro: só a parte perto dela girava, e o resto sumia do plano
+                        if viva(&sobra) && m.no_plano_da_perna(&rest)? {
+                            girados.push(forma_planifica(m, &rest)?);
+                            rest = Shape::empty();
+                        } else {
+                            rest = sobra;
+                            girados.push(forma_planifica(m, &leg)?);
+                        }
                     }
                 }
                 for s in girados {
@@ -193,68 +201,75 @@ impl Ctx<'_> {
                 }
             }
         } else {
-            // primeiro as abas filhas, cuja faixa planificada passa da perna de baixo
-            let mut prontos = vec![];
-            for i in (0..maps.len()).rev() {
-                let Some(j) = pai(maps, i) else { continue };
-                if !viva(&rest) {
-                    break;
-                }
-                let mut reg = maps[i].region(true)?;
-                for a in cadeia(maps, j) {
-                    reg = forma_planifica(&maps[a], &reg)?;
-                }
-                let mut leg = rest.boolean(&reg, Bool::Common).map_err(k)?;
-                if viva(&leg) {
-                    rest = rest.boolean(&reg, Bool::Cut).map_err(k)?;
-                    for a in cadeia(maps, i).into_iter().rev() {
-                        leg = forma_dobra(&maps[a], &leg)?;
-                    }
-                    prontos.push(leg);
-                }
-            }
-            for m in maps.iter() {
-                if !viva(&rest) {
-                    break;
-                }
-                // perna reta da aba: gira junto com ela
-                let reg = m.region(true)?;
-                let leg = rest.boolean(&reg, Bool::Common).map_err(k)?;
-                let mut perna = None;
-                if viva(&leg) {
-                    rest = rest.boolean(&reg, Bool::Cut).map_err(k)?;
-                    perna = Some(forma_dobra(m, &leg)?);
-                }
-                // zona da dobra (planificado -> dobrado): cada fatia vai pelo arco, e o contorno atravessa
-                // o raio da dobra. O que a ferramenta tem sobre a zona fora das lajes é descartado: é ar
-                // dentro da dobra no planificado e cairia sobre a aba no dobrado.
-                if viva(&rest) {
-                    let mut moved: Vec<Shape> = vec![];
-                    for (um, phi, slab) in m.bend_slices()? {
-                        let part = rest.boolean(&slab, Bool::Common).map_err(k)?;
-                        if viva(&part) {
-                            moved.push(m.move_slice(part, um, phi, false)?);
-                        }
-                    }
-                    if !moved.is_empty() {
-                        let outside = rest.boolean(&m.slab(0., m.ba, Some(1e4))?, Bool::Cut).map_err(k)?;
-                        // as fatias se sobrepõem de propósito (sem frestas na face externa): funde tudo
-                        // numa peça só, senão a ferramenta teria sólidos que se cruzam
-                        if viva(&outside) {
-                            moved.push(outside);
-                        }
-                        rest = Shape::unir(&moved).map_err(k)?;
-                    }
-                }
-                if let Some(p) = perna {
-                    // a perna já girada ainda pode cair na região de uma dobra seguinte (dobra por linha)
-                    rest = if viva(&rest) { rest.compound(&p) } else { p };
-                }
-            }
-            for s in prontos {
-                rest = if viva(&rest) { rest.compound(&s) } else { s };
-            }
+            return self.dobra_ferramenta(rest);
         }
         Ok(rest)
+    }
+
+    /// Planificado -> dobrado. Cada pedaço é tirado do planificado uma vez só, pela aba que o leva, e não
+    /// volta a ser recortado pelas outras: a faixa de cada aba é mais larga que ela, e um pedaço já
+    /// dobrado de uma aba caía na faixa da vizinha e era dobrado de novo. A exceção é a dobra por linha
+    /// feita depois, que leva junto a aba inteira que estava sobre a perna dela.
+    fn dobra_ferramenta(&self, tool: Shape) -> Result<Shape, String> {
+        let k = |e: KernelError| e.0;
+        let maps = &self.sheet_maps;
+        let mut rest = tool;
+        // (pedaço dobrado, dobra da raiz que o leva, dobra a partir da qual ainda pode ser levado)
+        let mut prontos: Vec<(Shape, usize, usize)> = vec![];
+        // primeiro as abas filhas, cuja faixa planificada passa da perna de baixo; depois as da base
+        let filhas = (0..maps.len()).rev().filter(|i| pai(maps, *i).is_some());
+        let da_base = (0..maps.len()).filter(|i| pai(maps, *i).is_none());
+        for i in filhas.chain(da_base) {
+            if !viva(&rest) {
+                break;
+            }
+            let m = &maps[i];
+            let c = cadeia(maps, i);
+            let raiz = c[c.len() - 1];
+            let no_plano = |mut s: Shape| -> Result<Shape, String> {
+                for a in &c[1..] {
+                    s = forma_planifica(&maps[*a], &s)?;
+                }
+                Ok(s)
+            };
+            // dobra os pais primeiro: a dobra `i` trabalha no referencial da perna onde ela nasceu
+            let nos_pais = |mut s: Shape| -> Result<Shape, String> {
+                for a in c[1..].iter().rev() {
+                    s = forma_dobra(&maps[*a], &s)?;
+                }
+                Ok(s)
+            };
+            // perna reta da aba: gira junto com ela
+            let (perna, fora) = rest.dividir(&no_plano(m.region(true)?)?).map_err(k)?;
+            if viva(&perna) {
+                rest = fora;
+                prontos.push((forma_dobra(m, &nos_pais(perna)?)?, raiz, i + 1));
+            }
+            // zona da dobra: o contorno segue o arco. O que a ferramenta tem sobre a zona fora da faixa é
+            // descartado: é ar dentro da dobra no planificado e cairia sobre a aba no dobrado
+            if m.ba > 1e-9 && m.a > 1e-9 && viva(&rest) {
+                let zona = rest.boolean(&no_plano(m.zona()?)?, Bool::Common).map_err(k)?;
+                if viva(&zona) {
+                    prontos.push((m.enrola(&nos_pais(zona)?)?, raiz, i + 1));
+                }
+                rest = rest.boolean(&no_plano(m.slab(0., m.ba, Some(1e4))?)?, Bool::Cut).map_err(k)?;
+            }
+        }
+        // dobra por linha feita depois: leva a aba que nasceu do lado que gira
+        for (s, raiz, desde) in prontos.iter_mut() {
+            let d = &maps[*raiz];
+            let meio = geo3d::add(d.c0, geo3d::mul(d.ev, d.l / 2.));
+            for m in &maps[*desde..] {
+                let (su, se, sn) = m.local(meio);
+                if su >= m.ba - SOBRE && su <= m.ba + m.length + SOBRE && se >= -SOBRE && se <= m.l + SOBRE && sn >= -m.t - SOBRE && sn <= SOBRE {
+                    *s = forma_dobra(m, s)?;
+                }
+            }
+        }
+        let mut partes: Vec<Shape> = prontos.into_iter().map(|p| p.0).collect();
+        if viva(&rest) {
+            partes.push(rest);
+        }
+        Shape::unir(&partes).map_err(k)
     }
 }

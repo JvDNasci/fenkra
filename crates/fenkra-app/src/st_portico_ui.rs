@@ -302,8 +302,8 @@ fn soldas_ui(ui: &mut egui::Ui, e: &mut Estado) {
                 if ui.selectable_label(e.solda == Some(i), s.nome.clone()).on_hover_text(dica.as_str()).clicked() {
                     e.solda = (e.solda != Some(i)).then_some(i);
                 }
-                ui.label(format!("{:.1} mm", s.perna));
-                ui.label(s.perna_necessaria.map_or("-".into(), |p| format!("{p:.1} mm")));
+                ui.label(crate::app::loc(format!("{:.1} mm", s.perna)));
+                ui.label(s.perna_necessaria.map_or("-".into(), |p| crate::app::loc(format!("{p:.1} mm"))));
                 let t = match (&s.estado, s.aproveitamento) {
                     (vs::Estado::NaoVerificada(_), _) | (_, None) => tr("NÃO VERIFICADA").to_string(),
                     (_, Some(u)) => format!("{:.0} %{}", (100. * u).ceil(), if s.avisos.is_empty() { "" } else { " ⚠" }),

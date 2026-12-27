@@ -200,6 +200,45 @@ bool forma_mesma(const Shape& a, const Shape& b) {
     return a.s.IsSame(b.s);
 }
 
+// Laços da seção da forma pelo plano (o, n), aresta por aresta, na ordem do laço. Cada aresta: tipo (0 reta,
+// 1 arco, 2 círculo inteiro, 3 outra curva), ponto de apoio (meio do arco ou centro do círculo), quantos
+// pontos e os pontos amostrados. `ends`: fim de cada laço, em números.
+rust::Vec<double> section_edges(const Shape& s, double ox, double oy, double oz, double nx, double ny, double nz, double half, rust::Vec<uint32_t>& ends) {
+    return guard("seção", [&] {
+        gp_Pln pl(gp_Pnt(ox, oy, oz), gp_Dir(nx, ny, nz));
+        TopoDS_Face f = BRepBuilderAPI_MakeFace(pl, -half, half, -half, half).Face();
+        TopoDS_Shape c = unify(BRepAlgoAPI_Common(s.s, f).Shape());
+        rust::Vec<double> out;
+        const auto poe = [&](const gp_Pnt& p) { out.push_back(p.X()), out.push_back(p.Y()), out.push_back(p.Z()); };
+        for (TopExp_Explorer fe(c, TopAbs_FACE); fe.More(); fe.Next()) {
+            const TopoDS_Face fc = TopoDS::Face(fe.Current().Oriented(TopAbs_FORWARD));
+            for (TopExp_Explorer we(fc, TopAbs_WIRE); we.More(); we.Next()) {
+                bool any = false;
+                for (BRepTools_WireExplorer ex(TopoDS::Wire(we.Current()), fc); ex.More(); ex.Next()) {
+                    BRepAdaptor_Curve cv(ex.Current());
+                    const double a = cv.FirstParameter(), b = cv.LastParameter();
+                    const bool rev = ex.Current().Orientation() == TopAbs_REVERSED;
+                    int tipo = cv.GetType() == GeomAbs_Line ? 0 : cv.GetType() == GeomAbs_Circle ? 1 : 3;
+                    gp_Pnt apoio = cv.Value((a + b) / 2.);
+                    if (tipo == 1 && b - a > 2. * M_PI - 1e-9) {
+                        tipo = 2;
+                        apoio = cv.Circle().Location();
+                    }
+                    GCPnts_TangentialDeflection td(cv, 0.05, 0.1, 2);
+                    const int m = td.NbPoints();
+                    out.push_back(tipo);
+                    poe(apoio);
+                    out.push_back(m);
+                    for (int i = 1; i <= m; ++i) poe(td.Value(rev ? m + 1 - i : i));
+                    any = true;
+                }
+                if (any) ends.push_back(static_cast<uint32_t>(out.size()));
+            }
+        }
+        return out;
+    });
+}
+
 // Contornos da seção da forma pelo plano (o, n): polilinhas 3D fechadas (para a hachura).
 rust::Vec<double> section_loops(const Shape& s, double ox, double oy, double oz, double nx, double ny, double nz, double half, rust::Vec<uint32_t>& ends) {
     return guard("seção", [&] {

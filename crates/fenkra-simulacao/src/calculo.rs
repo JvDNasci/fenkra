@@ -11,7 +11,8 @@
 use crate::elemento::{forma, rigidez, tensao, von_mises, G3, NOS};
 use crate::grade::{area_vet, caixa, cruz, dot, norma, sub, Celula, Grade, V3};
 use crate::sistema::{em_paralelo, resolver, Matriz, Solucao};
-use crate::{Carga, Controle, ErroSim, MalhaFechada, Modelo, Resolvedor, Resultado};
+use crate::cargas::Cargas;
+use crate::{Controle, ErroSim, MalhaFechada, Modelo, Resolvedor, Resultado};
 use std::collections::{HashMap, HashSet};
 use std::time::Instant;
 
@@ -452,12 +453,12 @@ impl Interno {
             }
             soma_abs += norma(f);
         };
-        let areas: Vec<f64> = m.cargas.iter().map(|c| if let Carga::Forca { faces, .. } = c { malha.area(faces) } else { 0. }).collect();
+        let cargas = Cargas::novas(&m.cargas, &malha, &g.rot);
         for p in &g.pecas {
             let face = malha.face[p.tri as usize];
             let presa = presa(face);
             let fixa = presa != LIVRE;
-            let com: Vec<usize> = (0..m.cargas.len()).filter(|i| matches!(&m.cargas[*i], Carga::Forca { faces, .. } | Carga::Pressao { faces, .. } if faces.contains(&face))).collect();
+            let com = cargas.na_face(face);
             if !fixa && com.is_empty() {
                 continue;
             }
@@ -465,12 +466,7 @@ impl Interno {
             let pts = pontos_da_peca(&g, &malha, p);
             for &i in &com {
                 for (x, n, w) in &pts {
-                    let f = match &m.cargas[i] {
-                        Carga::Forca { vetor, .. } => g.rot.ida(*vetor).map(|v| v * w / areas[i]),
-                        Carga::Pressao { valor, .. } => n.map(|v| -v * valor * w),
-                        Carga::Volume { .. } => [0.; 3],
-                    };
-                    por(el, *x, f);
+                    por(el, *x, cargas.tracao(i, *x, *n).map(|v| v * w));
                 }
             }
             if fixa {
@@ -478,15 +474,13 @@ impl Interno {
             }
         }
         let ro = m.material.densidade * 1e-9; // g/cm³ → t/mm³ (N = t·mm/s²)
-        let acel = m.cargas.iter().fold([0.; 3], |a, c| if let Carga::Volume { aceleracao } = c { [a[0] + aceleracao[0], a[1] + aceleracao[1], a[2] + aceleracao[2]] } else { a });
-        let acel = g.rot.ida(acel);
         let volume_de = |c: usize| pontos_da_celula(&g, c);
-        if norma(acel) > 0. && ro > 0. {
+        if cargas.no_corpo() && ro > 0. {
             for (i, el) in mt.elems.iter().enumerate() {
                 let (d, c) = (g.dim(el.celula), g.ijk(el.celula));
                 for (x, w) in volume_de(el.celula) {
                     let p = [0, 1, 2].map(|k| g.linhas[k][c[k]] + (x[k] + 1.) / 2. * d[k]);
-                    por(i as u32, p, acel.map(|a| a * ro * w));
+                    por(i as u32, p, cargas.aceleracao(p).map(|a| a * ro * w));
                 }
             }
         }
@@ -604,6 +598,7 @@ impl Interno {
             passos: s.passos,
             residuo: s.residuo,
             erro_volume: (g.volume_grade - g.volume_malha) / g.volume_malha,
+            energia: b.iter().zip(&s.x).map(|(f, u)| dot(*f, *u)).sum::<f64>() / 2.,
             ..Default::default()
         };
         na_superficie(&g, &malha, &mt, &s.x, m, (lambda, mu), &mut r);

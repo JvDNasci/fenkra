@@ -161,7 +161,7 @@ pub fn etiquetas(ui: &mut egui::Ui, painter: &egui::Painter, tela: &dyn Fn([f64;
             }
             let ok = quantidade(texto, vars);
             if let Err(m) = &ok {
-                ui.label(RichText::new(tr(m)).small().color(ui.visuals().error_fg_color));
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).small().color(ui.visuals().error_fg_color));
             }
             let (enter, esc) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.key_pressed(egui::Key::Escape)));
             if enter && ok.is_ok() {

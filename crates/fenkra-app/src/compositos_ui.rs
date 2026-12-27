@@ -313,11 +313,11 @@ fn atualizar(app: &mut App, ctx: &egui::Context, st: &mut Estado) {
 // ------------------------------------------------------------------ painel
 
 fn aviso(ui: &mut egui::Ui, t: impl std::fmt::Display) {
-    ui.label(RichText::new(format!("⚠ {t}")).small().color(crate::theme::st_warn()));
+    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&t.to_string()))).small().color(crate::theme::st_warn()));
 }
 
 fn erro(ui: &mut egui::Ui, t: impl std::fmt::Display) {
-    ui.label(RichText::new(format!("✖ {t}")).small().color(crate::theme::st_err()));
+    ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&t.to_string()))).small().color(crate::theme::st_err()));
 }
 
 /// Cor da camada pelo ângulo: vai de uma cor do tema a outra; o sentido fica por conta do risco.
@@ -1050,7 +1050,7 @@ fn exportar(app: &mut App, st: &Estado, a: Arquivo) {
                 let r = std::fs::write(&p, &texto);
                 gravado(&p, r)
             }),
-            Err(e) => Some((tr(e).to_string(), true)),
+            Err(e) => Some((crate::i18n::tr_msg(&e).to_string(), true)),
         },
     };
     if let Some((t, ruim)) = msg {

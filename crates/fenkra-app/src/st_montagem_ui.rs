@@ -77,7 +77,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
         ui.label(RichText::new(format!("{}: {}", tr("Peça"), r.nome_peca)).strong());
         match &r.plano {
             Err(e) => {
-                ui.label(RichText::new(tr(e)).color(theme::st_err()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(theme::st_err()));
             }
             Ok(p) => {
                 egui::Grid::new("st_resumo_grid").num_columns(2).spacing([12., 4.]).show(ui, |ui| {

@@ -209,10 +209,10 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     for (i, (_, q)) in seq.iter().enumerate().take(400) {
                         let txt = |v: String| if i == atual { RichText::new(v).color(crate::theme::st_warn()) } else { RichText::new(v) };
                         ui.label(txt(format!("{}", i + 1)));
-                        ui.label(txt(format!("{:.2}", q.x)));
-                        ui.label(txt(format!("{:.2}°", q.a)));
-                        ui.label(txt(format!("{:.2}", q.s)));
-                        ui.label(txt(format!("{:.1}°", q.bisel)));
+                        ui.label(txt(crate::app::loc(format!("{:.2}", q.x))));
+                        ui.label(txt(crate::app::loc(format!("{:.2}°", q.a))));
+                        ui.label(txt(crate::app::loc(format!("{:.2}", q.s))));
+                        ui.label(txt(crate::app::loc(format!("{:.1}°", q.bisel))));
                         ui.label(txt(if q.corta { "1".into() } else { "0".into() }));
                         ui.end_row();
                     }

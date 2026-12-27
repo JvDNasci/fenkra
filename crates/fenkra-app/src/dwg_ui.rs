@@ -1725,7 +1725,7 @@ fn click(app: &mut App, m: V2, snap: &SnapFn, view_at: &ViewAt) {
         }
         c::CENTER => match centros_ui::clicar(st, m) {
             Ok(_) => {}
-            Err(e) => app.toast(tr(e), true),
+            Err(e) => app.toast(crate::i18n::tr_msg(&e).to_string(), true),
         },
         c::NOTE => {
             let id = st.d.alloc();
@@ -2345,7 +2345,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             });
             let p = st.models.proj(&st.d, id);
             if let Some(e) = &p.error {
-                ui.colored_label(Color32::from_rgb(230, 90, 70), e);
+                ui.colored_label(Color32::from_rgb(230, 90, 70), crate::i18n::tr_msg(&e).to_string());
             }
             ui.label(RichText::new(format!("{} {}", p.lines.len(), tr("arestas projetadas"))).weak().small());
             ui.add_space(6.);

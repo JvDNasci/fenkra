@@ -69,7 +69,7 @@ pub fn aplicar(app: &mut App, sketch: Id, cota: Id, valor: &str, nome: &str) {
     let antes = app.open.doc.clone();
     let feito = match app.open.doc.configura_cota(sketch, cota, valor, nome) {
         Ok(f) => f,
-        Err(m) => return app.toast(tr(m).to_string(), true),
+        Err(m) => return app.toast(crate::i18n::tr_msg(&m).to_string(), true),
     };
     let mut vars = app.vars();
     match app.open.doc.efetivo().ok().and_then(|d| d.eval_params().ok()) {

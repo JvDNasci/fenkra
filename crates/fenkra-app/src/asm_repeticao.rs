@@ -277,7 +277,7 @@ pub fn apos_viewport(app: &mut App) -> bool {
     }
     st.repeticao = Some(e);
     if let Some(m) = aviso {
-        app.toast(tr(&m).to_string(), true);
+        app.toast(crate::i18n::tr_msg(&m).to_string(), true);
     }
     true
 }

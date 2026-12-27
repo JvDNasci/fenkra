@@ -246,7 +246,7 @@ pub fn barra(ctx: &egui::Context, st: &mut DwgState, _folha: Rect) -> Option<(St
             ui.add(crate::ui_ext::dv(&mut a.passo).range(4.0..=40.).speed(0.5)).on_hover_text(tr("Espaço mínimo entre dois balões vizinhos na mesma fila."));
         });
         if let Some(e) = erro_de_origem {
-            ui.colored_label(ui.visuals().warn_fg_color, format!("⚠ {}", tr(e)));
+            ui.colored_label(ui.visuals().warn_fg_color, format!("⚠ {}", crate::i18n::tr_msg(&e).to_string()));
         }
         ui.label(if a.janela.len() < 2 { tr("Janela: a vista toda (dois cliques na folha limitam)") } else { tr("Janela: só as peças com a ponta dentro") }).on_hover_text(tr("Clique dois cantos na folha para escolher as peças. Shift+clique num balão da prévia tira ou devolve."));
         if !a.fora.is_empty() {
@@ -269,7 +269,7 @@ pub fn barra(ctx: &egui::Context, st: &mut DwgState, _folha: Rect) -> Option<(St
         if ui.button(tr("Atualizar números")).on_hover_text(tr("Renumera os balões pela ordem atual da lista de materiais.")).clicked() {
             aviso = Some(match atualizar(st) {
                 Ok(k) => (format!("{}: {k}", tr("Balões renumerados")), false),
-                Err(e) => (tr(e).to_string(), true),
+                Err(e) => (crate::i18n::tr_msg(&e).to_string(), true),
             });
         }
         ui.separator();
@@ -298,7 +298,7 @@ pub fn terminar(st: &mut DwgState) -> (String, bool) {
             st.baloes.fora.clear();
             (format!("{}: {n}", tr("Balões criados")), false)
         }
-        Err(e) => (tr(e).to_string(), true),
+        Err(e) => (crate::i18n::tr_msg(&e).to_string(), true),
     }
 }
 

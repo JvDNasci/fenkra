@@ -108,7 +108,7 @@ pub fn terminar(st: &mut DwgState) -> bool {
         return false;
     }
     if let Err(e) = finalizar(st) {
-        st.toast = Some((tr(e).to_string(), true));
+        st.toast = Some((crate::i18n::tr_msg(&e).to_string(), true));
     }
     true
 }
@@ -174,7 +174,7 @@ pub fn barra(ui: &mut egui::Ui, st: &mut DwgState) {
     ui.add(crate::ui_ext::dv(&mut st.centro.extra).range(0.0..=10.).speed(0.1));
     if st.centro.modo == ModoCentro::Circular && !st.clicks.is_empty() && ui.button(tr("Concluir (Enter)")).clicked() {
         if let Err(e) = finalizar(st) {
-            st.toast = Some((tr(e).to_string(), true));
+            st.toast = Some((crate::i18n::tr_msg(&e).to_string(), true));
         }
     }
 }

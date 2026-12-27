@@ -378,7 +378,7 @@ fn iniciar(st: &mut Estado, e: &EstudoEscoamento, ctx: &egui::Context) {
 }
 
 fn aviso(ui: &mut egui::Ui, t: impl std::fmt::Display) {
-    ui.label(RichText::new(format!("⚠ {t}")).small().color(crate::theme::st_warn()));
+    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&t.to_string()))).small().color(crate::theme::st_warn()));
 }
 
 fn painel_fluido(ui: &mut egui::Ui, e: &mut EstudoEscoamento) {
@@ -719,6 +719,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         passo(ui, 4, "Calcular", Some(cabe));
         if let Some(m) = &st.erro {
             aviso(ui, m);
+            crate::ajudar::botao(ui, "Escoamento", m);
         }
         painel_resultado(ui, &mut st);
         if let Some((h, sup)) = st.corpo.as_ref().and_then(|c| c.dados.clone()) {

@@ -404,7 +404,7 @@ fn blender_secao(app: &mut App, ui: &mut egui::Ui, c: &ConfigRender, st: &mut Es
     match r {
         Ok(Some(p)) => app.toast(format!("{} {}", tr("Cena gravada em"), p.display()), false),
         Ok(None) => {}
-        Err(e) => st.mensagem = Some(tr(&e).to_string()),
+        Err(e) => st.mensagem = Some(crate::i18n::tr_msg(&e).to_string()),
     }
 }
 
@@ -872,7 +872,7 @@ fn filme_secao(app: &App, ui: &mut egui::Ui, c: &mut ConfigRender, st: &mut Esta
                 ui.colored_label(crate::theme::st_ok(), format!("{} {}", tr("Filme gravado em"), pasta.display()));
             }
             Some(Err(e)) => {
-                ui.colored_label(crate::theme::st_warn(), format!("{} ({feitos}/{total}): {}", tr("Gravação parada"), tr(e)));
+                ui.colored_label(crate::theme::st_warn(), format!("{} ({feitos}/{total}): {}", tr("Gravação parada"), crate::i18n::tr_msg(&e).to_string()));
             }
         }
     }
@@ -1079,7 +1079,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 }
                 secao(ui, "6. Blender (Cycles)", false, |ui| blender_secao(app, ui, &c, &mut st));
                 if let Some(m) = &st.mensagem {
-                    ui.colored_label(crate::theme::st_warn(), m);
+                    ui.colored_label(crate::theme::st_warn(), crate::i18n::tr_msg(&m).to_string());
                 }
         });
         if let Some(p) = saida.movido {

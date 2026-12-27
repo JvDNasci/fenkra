@@ -565,11 +565,11 @@ fn barra_do_relatorio(app: &mut App, ui: &mut egui::Ui, rect: Rect, id: Id) {
         crate::paineis::quadro(ui.style()).show(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 4.;
             if let Some(m) = status.as_ref().and_then(|s| s.message()) {
-                ui.label(RichText::new(m).color(crate::theme::st_warn()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_warn()));
             }
             if let Some(r) = &rel {
                 let tipo = if r.solido { tr("sólido") } else { tr("superfície aberta") };
-                ui.label(format!("{} {} mm · {} {} ({} {}) · {} {} · {tipo} · {:.1} s", tr("Desvio máximo"), fmt(r.desvio_max), r.faces, tr("faces"), r.exatos, tr("remendos exatos"), r.regioes.len(), tr("regiões"), r.tempo_ms / 1000.));
+                ui.label(crate::app::loc(format!("{} {} mm · {} {} ({} {}) · {} {} · {tipo} · {:.1} s", tr("Desvio máximo"), fmt(r.desvio_max), r.faces, tr("faces"), r.exatos, tr("remendos exatos"), r.regioes.len(), tr("regiões"), r.tempo_ms / 1000.)));
                 if r.faces > FACES_DEMAIS && !lisas {
                     ui.label(RichText::new(tr("Muitas faces deixam os próximos comandos lentos: ligue Faces lisas.")).color(crate::theme::st_warn()));
                 }

@@ -35,6 +35,11 @@ pub struct Polidor {
 }
 
 impl Polidor {
+    /// Há quanto tempo o último resultado chegou.
+    pub(super) fn parado_ha(&self) -> Duration {
+        self.ultimo_resultado.map_or(Duration::ZERO, |t| t.elapsed())
+    }
+
     /// Pedido de quem edita: não tessela, e o corpo que não mudou segue com a malha que tem.
     pub fn pedido_de_edicao(&self) -> Pedido {
         Pedido { alvo: self.alvo, agora: false, leve: None, aquecer: false }

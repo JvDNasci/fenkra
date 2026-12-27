@@ -127,7 +127,7 @@ pub fn window(app: &mut App, ctx: &egui::Context) {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new(format!("{} × {}", g.len(), perfil)).strong());
                         if let Some(a) = c.angulo {
-                            ui.label(format!("{a:.1}°"));
+                            ui.label(crate::app::loc(format!("{a:.1}°")));
                         }
                         let mut pick: Option<Option<CornerMode>> = None;
                         egui::ComboBox::from_id_salt(("st_cantos_g", gi)).selected_text(tr(nome_do_modo(c.modo))).width(110.).show_ui(ui, |ui| {
@@ -217,7 +217,7 @@ fn cartao(ui: &mut egui::Ui, app: &App, c: &Canto, novo: &mut Option<Box<dyn FnO
     let (a, b) = (c.linhas[0], c.linhas[1]);
     ui.label(format!("{}  ↔  {}", nome_da_linha(app, a), nome_da_linha(app, b)));
     if let Some(ang) = c.angulo {
-        ui.label(format!("{} {ang:.1}°", tr("Ângulo entre os membros:"))).on_hover_text(tr("Lido da direção das duas linhas guia no canto."));
+        ui.label(crate::app::loc(format!("{} {ang:.1}°", tr("Ângulo entre os membros:")))).on_hover_text(tr("Lido da direção das duas linhas guia no canto."));
     }
     ui.horizontal(|ui| {
         ui.label(tr("Tratamento"));

@@ -431,5 +431,18 @@
     "FENKRA_DEMO_PLANA": "1"
    }
   ]
+ },
+ "mec_barras": {
+  "estados": [
+   {
+    "FENKRA_DEMO_ASM": "barras"
+   },
+   {
+    "FENKRA_DEMO_ASM": "barras_cruzado"
+   },
+   {
+    "FENKRA_DEMO_ASM": "barras_cinco"
+   }
+  ]
  }
 }

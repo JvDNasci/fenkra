@@ -57,6 +57,7 @@
 #include <Geom_ToroidalSurface.hxx>
 #include <TopTools_HSequenceOfShape.hxx>
 #include <TopoDS_Iterator.hxx>
+#include <TopTools_MapOfShape.hxx>
 #include <Geom_RectangularTrimmedSurface.hxx>
 #include <Precision.hxx>
 #include <gp_Pln.hxx>
@@ -1243,22 +1244,42 @@ void topology(const Shape& s, rust::Vec<double>& face_info, rust::Vec<double>& e
     });
 }
 
+// Índice da face de `fmap` mais próxima do ponto e a distância até ela; -1 se nenhuma está a menos de
+// `limit`. A caixa de cada face dá o mínimo possível, e a conta exata só é feita em quem ainda pode ganhar:
+// numa estrutura com 800 faces sobram duas ou três. No empate fica a primeira da lista.
+static int face_mais_perto(const TopTools_IndexedMapOfShape& fmap, const gp_Pnt& p, double limit, double& bd) {
+    std::vector<std::pair<double, int>> fila;
+    fila.reserve(fmap.Extent());
+    const Bnd_Box ponto(p, p);
+    for (int i = 1; i <= fmap.Extent(); ++i) {
+        Bnd_Box c;
+        BRepBndLib::Add(fmap(i), c, Standard_False);
+        // sem caixa não há mínimo: a face entra na conta exata
+        fila.emplace_back(c.IsVoid() ? 0. : c.Distance(ponto), i);
+    }
+    std::sort(fila.begin(), fila.end());
+    const TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(p).Vertex();
+    int best = -1;
+    bd = 1e300;
+    for (const auto& [minimo, i] : fila) {
+        if (minimo > bd || minimo > limit) break;
+        BRepExtrema_DistShapeShape d(fmap(i), v);
+        if (d.IsDone() && (d.Value() < bd || (d.Value() == bd && i < best))) {
+            bd = d.Value();
+            best = i;
+        }
+    }
+    return bd <= limit ? best : -1;
+}
+
 // Índice (na ordem de faces da malha) da face mais próxima do ponto; -1 se nenhuma está a menos de `limit`.
 int32_t face_index(const Shape& s, double px, double py, double pz, double limit) {
     return guard("face", [&] {
         TopTools_IndexedMapOfShape fmap;
         TopExp::MapShapes(s.s, TopAbs_FACE, fmap);
-        TopoDS_Vertex v = BRepBuilderAPI_MakeVertex(gp_Pnt(px, py, pz)).Vertex();
-        int best = -1;
-        double bd = 1e300;
-        for (int i = 1; i <= fmap.Extent(); ++i) {
-            BRepExtrema_DistShapeShape d(fmap(i), v);
-            if (d.IsDone() && d.Value() < bd) {
-                bd = d.Value();
-                best = i - 1;
-            }
-        }
-        return bd <= limit ? best : -1;
+        double bd;
+        const int i = face_mais_perto(fmap, gp_Pnt(px, py, pz), limit, bd);
+        return i < 0 ? -1 : i - 1;
     });
 }
 

@@ -6,7 +6,7 @@ use super::*;
 use crate::ErroConv;
 use fenkra_core::formato::{aviso_futuro, preparar, Tipo};
 use fenkra_core::sketch::{Constraint, Curve, Kind, SkCurve, SkPoint, SketchPos, SplineTan};
-use fenkra_core::{CondicaoPonta, Fixacao, Ligacao, Loft, PontaLoft, PontaRef, Sweep, SweepMode, TipoLigacao, Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
+use fenkra_core::{CondicaoPonta, Fixacao, Ligacao, Loft, PontaLoft, PontaRef, Sweep, SweepMode, TipoLigacao, Appearance, AxisRef, BeadMode, BeadPattern, BeadShape, BoolOp, CornerMode, CurveRef, Document, EdgeMode, EdgeOp, EdgeSel, Extent, Extrude, Feature, FeatureKind, Finish, GussetPos, GussetProfile, GussetRepeat, GussetSide, Hole, HoleKind, Id, MarginMode, Mirror, OriginAxis, OriginPlane, Pattern, PatternKind, PlaneRef, PlateHoles, PlateSide, PointRef, PrimKind, Primitive, RefElement, RefKind, Revolve, SectionKind, SheetParams, Shell, Sketch, SketchData, SmBend, SmCornerClose, SmCornerRelief, SmCut, SmFlange, SmHem, SmWall, StructGusset, StructMember, StructPlate, StructWeld, Unit};
 use std::collections::HashMap;
 
 /// Documento remontado e o que a reancoragem achou.
@@ -104,7 +104,8 @@ impl<'a> Tabela<'a> {
     fn definicao(&self, d: &Definicao) -> Result<RefKind, ErroConv> {
         Ok(match d {
             Definicao::PlanoDeslocado { base, deslocamento } => RefKind::OffsetPlane { base: self.plano(base)?, offset: deslocamento.clone() },
-            Definicao::PlanoFixo { origem, x, normal } => RefKind::FacePlane { origin: *origem, x: *x, normal: *normal, owner: None, key: None },
+            Definicao::PlanoFixo { origem, x, normal } | Definicao::PlanoDeFace { origem, x, normal } => RefKind::FacePlane { origin: *origem, x: *x, normal: *normal, owner: None, key: None },
+            Definicao::PlanoAngulo { base, eixo, angulo } => RefKind::AnglePlane { base: self.plano(base)?, axis: self.eixo(eixo)?, angle: angulo.clone() },
             Definicao::Ponto { x, y, z, sistema } => RefKind::PointCoords { x: x.clone(), y: y.clone(), z: z.clone(), frame: sistema.as_ref().map(|s| self.plano(s)).transpose()? },
             Definicao::Reta { ponto, direcao, inicio, fim } => RefKind::LineDir { point: self.ponto(ponto)?, dir: self.eixo(direcao)?, start: inicio.clone(), end: fim.clone() },
             Definicao::RetaPontos { a, b, inicio, fim } => RefKind::LinePoints { a: self.ponto(a)?, b: self.ponto(b)?, start: inicio.clone(), end: fim.clone() },
@@ -364,6 +365,38 @@ impl<'a> Tabela<'a> {
                 down: *para_baixo,
                 sketch: esboco.as_deref().map(|e| self.achar(e)).transpose()?,
                 position: *posicao as u8, cega: None,
+            }),
+            Comando::CantoFechado { em, encontro, folga, cobertura, estreito, todos, inverter, alivio, alivio_tamanho } => FeatureKind::SmCornerClose(SmCornerClose {
+                at: *em,
+                kind: *encontro as u8,
+                gap: folga.clone(),
+                ratio: cobertura.clone(),
+                narrow: *estreito,
+                propagate: *todos,
+                invert: *inverter,
+                relief_kind: *alivio as u8,
+                relief_size: alivio_tamanho.clone().unwrap_or_default(),
+            }),
+            Comando::AlivioCanto { em, tamanho, forma } => FeatureKind::SmCornerRelief(SmCornerRelief {
+                at: *em,
+                size: tamanho.clone(),
+                kind: match forma {
+                    FormaAlivioCanto::Redondo => 0,
+                    FormaAlivioCanto::Quadrado => 1,
+                    FormaAlivioCanto::Gota => 2,
+                    FormaAlivioCanto::Aeronautico => 3,
+                    FormaAlivioCanto::Rasgo => 4,
+                },
+            }),
+            Comando::RecorteChapa { esboco, folga, inverter, reto, .. } => FeatureKind::SmCut(SmCut {
+                sketch: self.achar(esboco)?,
+                mode: 0,
+                offset: sem_zero(folga),
+                draft: String::new(),
+                height: String::new(),
+                flip: *inverter,
+                normal_face: *reto,
+                passagem: None,
             }),
             Comando::DobraConica { r1, r2, altura, centro, k } => FeatureKind::SmCone(fenkra_core::SmCone { r1: r1.clone(), r2: r2.clone(), height: altura.clone(), center: *centro, k: k.clone() }),
             Comando::Membro(m) => FeatureKind::StructMember(StructMember {
@@ -662,7 +695,7 @@ fn montar(peca: &Peca) -> Result<Document, ErroConv> {
         }
         let appearance = i.cor.map(|color| Appearance { color, finish: Finish::default(), texture: None });
         let name = nome_livre(&d, &i.nome);
-        d.features.push(Feature { id, name, kind, suppressed: i.suprimido, suppress_if: i.suprimir_se.clone(), folder: None, target, hidden: i.oculto, appearance, flat_space: false, ancoras: vec![] });
+        d.features.push(Feature { id, name, kind, suppressed: i.suprimido, suppress_if: i.suprimir_se.clone(), folder: None, target, hidden: i.oculto, appearance, flat_space: matches!(i.comando, Comando::RecorteChapa { na_planificada: true, .. }), ancoras: vec![] });
     }
     d.rollback = peca.ativos.unwrap_or(d.features.len()).min(d.features.len());
     // o que vier depois (no programa ou na sessão) não cai dentro de bloco nenhum
@@ -675,9 +708,50 @@ pub fn ler_peca(peca: &Peca) -> Result<Remontada, ErroConv> {
     ler_peca_com(peca, &mut fenkra_solidos::Cache::default())
 }
 
+/// `nova` é `antiga` com outros valores (parâmetro, chapa): devolve `nova` com os pontos de aba, bainha,
+/// filete, chanfro, casca e plano de face onde a aresta ou a face de cada um está agora.
+pub fn seguir_mudanca(antiga: &Peca, nova: &Peca, cache: &mut fenkra_solidos::Cache) -> Result<Peca, ErroConv> {
+    let antes = ler_peca_com(antiga, cache)?.doc;
+    let mut doc = montar(nova)?;
+    super::reancorar::seguir(&antes, &mut doc, cache);
+    let mut peca = nova.clone();
+    // `montar` põe referências e comandos na mesma ordem do arquivo
+    for (i, f) in peca.arvore.iter_mut().zip(&doc.features) {
+        match (&mut i.comando, &f.kind) {
+            (Comando::Aba { aresta, .. }, FeatureKind::SmFlange(a)) => *aresta = a.edge,
+            (Comando::Bainha { aresta, .. }, FeatureKind::SmHem(a)) => *aresta = a.edge,
+            (Comando::Filete { arestas, .. }, FeatureKind::Fillet(o)) | (Comando::Chanfro { arestas, .. }, FeatureKind::Chamfer(o)) => {
+                if let EdgeSel::Edges(p) = &o.edges {
+                    if !p.is_empty() && matches!(arestas, Arestas::Pontos(_)) {
+                        *arestas = Arestas::Pontos(p.clone());
+                    }
+                }
+            }
+            (Comando::CantoFechado { em, .. }, FeatureKind::SmCornerClose(c)) => *em = c.at,
+            (Comando::AlivioCanto { em, .. }, FeatureKind::SmCornerRelief(c)) => *em = c.at,
+            (Comando::Casca { faces, .. }, FeatureKind::Shell(s)) => *faces = s.faces.clone(),
+            _ => {}
+        }
+    }
+    for (r, d) in peca.referencias.iter_mut().zip(&doc.references) {
+        if let (Definicao::PlanoDeFace { origem, .. }, RefKind::FacePlane { origin, .. }) = (&mut r.definicao, &d.kind) {
+            *origem = *origin;
+        }
+    }
+    // a peça nova já está com as chaves: a próxima leitura dela não começa do zero
+    cache.remontada = Some(Box::new((montar(&peca)?, doc, 0)));
+    Ok(peca)
+}
+
 /// `ler_peca` com o cache de cálculo de quem chama.
 pub fn ler_peca_com(peca: &Peca, cache: &mut fenkra_solidos::Cache) -> Result<Remontada, ErroConv> {
     let mut doc = montar(peca)?;
     let reancoragem = reancorar_com(&mut doc, cache);
+    // o plano fixo fica parado, mesmo quando nasce encostado numa face
+    for (r, d) in peca.referencias.iter().zip(&mut doc.references) {
+        if let (Definicao::PlanoFixo { .. }, RefKind::FacePlane { key, .. }) = (&r.definicao, &mut d.kind) {
+            *key = None;
+        }
+    }
     Ok(Remontada { doc, reancoragem })
 }

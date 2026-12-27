@@ -1405,7 +1405,7 @@ fn note_ui(ui: &mut egui::Ui, n: &fenkra_solidos::RefNote) {
         }
     }
     if let Some(g) = n.g1_deg {
-        ui.label(RichText::new(format!("{}: {g:.3}°", tr("Erro de tangência"))).small());
+        ui.label(RichText::new(crate::app::loc(format!("{}: {g:.3}°", tr("Erro de tangência")))).small());
     }
     if let Some(j) = &n.join {
         ui.label(RichText::new(format!("{}: {}", tr("Domínios conexos"), j.domains)).small());
@@ -1476,7 +1476,7 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
     match &mut r.kind {
         R::FacePlane { owner, .. } => {
             let o = owner.map(|o| doc.name_of(o)).unwrap_or_default();
-            ui.label(RichText::new(format!("Plano da face clicada em {o} (fixo nesta versão)")).weak());
+            ui.label(RichText::new(format!("{} {o} {}", tr("Plano da face clicada em"), tr("(fixo nesta versão)"))).weak());
         }
         R::OffsetPlane { base, offset } => {
             plane_slot(ui, "g_base", "Plano base", doc, me, base, seed);
@@ -2455,8 +2455,8 @@ pub fn panel(ui: &mut egui::Ui, doc: &Document, r: &mut RefElement, vars: &HashM
             let ext = *ext;
             match doc.external.iter().find(|e| e.id == ext) {
                 Some(e) => {
-                    ui.label(format!("Vem de {} · publicação '{}'", e.source, e.publication));
-                    ui.label(RichText::new(format!("caminho: {}", e.path)).weak().small());
+                    ui.label(format!("{} {} · {} '{}'", tr("Vem de"), e.source, tr("publicação"), e.publication));
+                    ui.label(RichText::new(format!("{} {}", tr("caminho:"), e.path)).weak().small());
                     let st = link_state_label(e.state);
                     ui.label(RichText::new(st.0).color(st.1));
                     ui.horizontal_wrapped(|ui| link_actions(ui, ext, e.state));

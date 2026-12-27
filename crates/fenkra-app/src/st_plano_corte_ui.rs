@@ -38,19 +38,19 @@ pub fn secao(app: &mut App, ui: &mut egui::Ui, linhas: &[CutRow]) {
                 }
             }
             Err(e) => {
-                ui.colored_label(theme::st_warn(), tr(&e));
+                ui.colored_label(theme::st_warn(), crate::i18n::tr_msg(&e).to_string());
             }
         }
     });
 }
 
 fn perfil(ui: &mut egui::Ui, p: &PlanoDoPerfil, aj: Ajustes) {
-    ui.label(RichText::new(format!("{} · {} · {} {} · {} {:.1}%", p.perfil, p.material, p.barras.len(), tr("barra(s)"), tr("perda"), p.perda)).strong());
+    ui.label(RichText::new(crate::app::loc(format!("{} · {} · {} {} · {} {:.1}%", p.perfil, p.material, p.barras.len(), tr("barra(s)"), tr("perda"), p.perda))).strong());
     if !p.minimo {
         ui.label(RichText::new(tr("Muitas peças: o plano é bom, mas não há garantia de que use o mínimo de barras.")).weak().small());
     }
     for (item, len) in &p.fora {
-        ui.colored_label(theme::st_warn(), format!("{} {item}: {len:.1} mm {}", tr("Item"), tr("é maior que a barra e precisa de emenda")));
+        ui.colored_label(theme::st_warn(), crate::app::loc(format!("{} {item}: {len:.1} mm {}", tr("Item"), tr("é maior que a barra e precisa de emenda"))));
     }
     let (traco, fundo, texto) = (ui.visuals().widgets.noninteractive.fg_stroke.color, ui.visuals().extreme_bg_color, ui.visuals().text_color());
     let cheio = theme::accent(ui.visuals()).gamma_multiply(0.35);
@@ -72,7 +72,7 @@ fn perfil(ui: &mut egui::Ui, p: &PlanoDoPerfil, aj: Ajustes) {
         }
         pintor.line_segment([r.left_bottom(), r.right_bottom()], egui::Stroke::new(1., traco));
         let lista = b.pecas.iter().map(|(n, l)| format!("{n}: {l:.1}")).collect::<Vec<_>>().join(" · ");
-        resp.on_hover_text(format!("{} {}: {lista} · {} {:.1} mm", tr("Barra"), i + 1, tr("sobra"), b.sobra));
+        resp.on_hover_text(crate::app::loc(format!("{} {}: {lista} · {} {:.1} mm", tr("Barra"), i + 1, tr("sobra"), b.sobra)));
     }
 }
 
@@ -108,8 +108,8 @@ pub fn resumo_de_solda(app: &App, ui: &mut egui::Ui) {
             for l in &linhas {
                 ui.label(format!("z{}", fenkra_solidos::st_solda::num_curto(l.perna)));
                 ui.label(format!("{:.0} mm", l.comprimento));
-                ui.label(format!("{:.3} kg", l.massa));
-                ui.label(format!("{:.1} min", l.minutos));
+                ui.label(crate::app::loc(format!("{:.3} kg", l.massa)));
+                ui.label(crate::app::loc(format!("{:.1} min", l.minutos)));
                 ui.end_row();
             }
         });
@@ -126,7 +126,7 @@ pub fn desenhos_dos_membros(app: &mut App, ui: &mut egui::Ui) {
     let pecas = fenkra_solidos::st_dstv::pecas_nc(app.doc());
     match fenkra_solidos::st_desenho_membro::gravar(&pecas, &pasta) {
         Ok(v) => app.toast(format!("{}: {} {}", tr("Desenhos gravados"), v.len(), tr("arquivos")), false),
-        Err(e) => app.toast(tr(&e).to_string(), true),
+        Err(e) => app.toast(crate::i18n::tr_msg(&e).to_string(), true),
     }
 }
 
@@ -151,7 +151,7 @@ pub fn conferencia_de_pares(app: &App, ui: &mut egui::Ui) {
             }
         }
         Err(e) => {
-            ui.colored_label(theme::st_warn(), e);
+            ui.colored_label(theme::st_warn(), crate::i18n::tr_msg(&e).to_string());
         }
     }
 }

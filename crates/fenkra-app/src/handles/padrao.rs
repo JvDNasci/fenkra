@@ -153,6 +153,7 @@ pub(super) fn pontos(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera,
     let mut clicada = None;
     let (ok, err) = (crate::theme::accent(ui.visuals()), crate::theme::st_err());
     let painter = ui.painter_at(rect);
+    let mut numeros: Vec<Rect> = vec![];
     for (n, inst) in lista.iter().enumerate() {
         if inst.chave == (0, 0) {
             continue;
@@ -172,7 +173,13 @@ pub(super) fn pontos(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera,
             painter.circle_filled(q, raio, cor);
             painter.circle_stroke(q, raio, Stroke::new(1.5, ui.visuals().extreme_bg_color));
         }
-        painter.text(q + egui::vec2(0., -raio - 8.), egui::Align2::CENTER_CENTER, format!("{}", n + 1), egui::FontId::proportional(11.), cor);
+        // instâncias juntas na tela: número que cairia sobre outro só aparece com o mouse em cima
+        let g = painter.layout_no_wrap(format!("{}", n + 1), egui::FontId::proportional(11.), cor);
+        let lr = Rect::from_center_size(q + egui::vec2(0., -raio - 8.), g.size());
+        if resp.hovered() || !numeros.iter().any(|x| x.expand(1.).intersects(lr)) {
+            painter.galley(lr.min, g, cor);
+            numeros.push(lr);
+        }
         let dica = if inst.pulada { tr("Instância pulada: clique para restaurar") } else { tr("Clique para pular esta instância") };
         let resp = resp.on_hover_text(dica);
         if resp.hovered() {

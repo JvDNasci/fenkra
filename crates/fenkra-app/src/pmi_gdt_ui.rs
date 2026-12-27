@@ -61,10 +61,10 @@ pub fn mensagens(ui: &mut egui::Ui, avisos: &[Aviso], max: usize) {
             Gravidade::Aviso => (crate::theme::st_warn(), "⚠"),
             Gravidade::Info => (ui.visuals().weak_text_color(), "ℹ"),
         };
-        ui.label(RichText::new(format!("{marca} {}", tr(&a.msg))).color(cor).small());
+        ui.label(RichText::new(format!("{marca} {}", crate::i18n::tr_msg(&a.msg).to_string())).color(cor).small());
         // B38: o que fazer, logo abaixo do diagnóstico
         if !a.acao.is_empty() {
-            ui.label(RichText::new(format!("→ {}", tr(&a.acao))).weak().small());
+            ui.label(RichText::new(format!("→ {}", crate::i18n::tr_msg(&a.acao).to_string())).weak().small());
         }
     }
     if ord.len() > max {
@@ -90,7 +90,7 @@ fn menu_modificadores(ui: &mut egui::Ui, ch: GdtChar, x: &mut GdtExtra, mudou: &
             let texto = format!("{} {}", m.texto(), tr(m.label()));
             let r = ui.add_enabled(c.admite() || on, egui::Checkbox::new(&mut on, texto));
             let r = match c {
-                Compat::Nao(msg) | Compat::Aviso(msg) => r.on_hover_text(tr(msg)),
+                Compat::Nao(msg) | Compat::Aviso(msg) => r.on_hover_text(crate::i18n::tr_msg(&msg).to_string()),
                 Compat::Ok => r,
             };
             if r.changed() {
@@ -193,7 +193,7 @@ pub fn editor(ui: &mut egui::Ui, salt: &str, ch: &mut GdtChar, tol: &mut String,
                     let c = compat_aqui(m, *ch, x, PosMod::Datum);
                     let b = ui.add_enabled(c.admite() || on, egui::Button::selectable(on, m.texto()));
                     let b = match c {
-                        Compat::Nao(msg) | Compat::Aviso(msg) => b.on_hover_text(tr(msg)),
+                        Compat::Nao(msg) | Compat::Aviso(msg) => b.on_hover_text(crate::i18n::tr_msg(&msg).to_string()),
                         Compat::Ok => b.on_hover_text(tr(m.label())),
                     };
                     if b.clicked() {

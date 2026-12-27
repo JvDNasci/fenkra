@@ -313,7 +313,7 @@ pub fn generate_assembly(app: &mut App) {
             app.toast(format!("{}: {} {}, {} {}", tr("Montagem gerada"), g.grupos.len(), tr("peças"), inst, tr("instâncias")), false);
             app.open_path(&g.montagem);
         }
-        Err(e) => app.toast(tr(&e).to_string(), true),
+        Err(e) => app.toast(crate::i18n::tr_msg(&e).to_string(), true),
     }
 }
 
@@ -407,7 +407,7 @@ fn library(app: &mut App, ctx: &egui::Context) {
                                     }
                                 }
                                 if let Some(e) = &erro {
-                                    ui.label(RichText::new("⚠").color(crate::theme::st_err())).on_hover_text(e.clone());
+                                    ui.label(RichText::new("⚠").color(crate::theme::st_err())).on_hover_text(crate::i18n::tr_msg(&e).to_string());
                                 } else {
                                     ui.label(if escolhida { "◀" } else { "" });
                                 }
@@ -660,7 +660,7 @@ fn cut_list(app: &mut App, ctx: &egui::Context) {
                 ui.label(RichText::new(tr("Defina o comprimento máximo da barra nas propriedades da peça para ver as emendas.")).weak().small());
             }
             let total: f64 = rows.iter().map(|r| r.length * r.count as f64).sum();
-            ui.label(RichText::new(format!("total de barras: {} mm", fmt(total))).weak());
+            ui.label(RichText::new(format!("{} {} mm", tr("total de barras:"), fmt(total))).weak());
             crate::st_plano_corte_ui::secao(app, ui, &rows);
             crate::st_plano_corte_ui::resumo_de_solda(app, ui);
             crate::st_plano_corte_ui::desenhos_dos_membros(app, ui);
@@ -790,7 +790,7 @@ fn exportar_nc(app: &mut App) {
     let Some(pasta) = crate::dialogo_dono::novo().pick_folder() else { return };
     match fenkra_solidos::st_dstv::gravar_saidas(app.doc(), &pasta) {
         Ok(v) => app.toast(format!("{}: {} {}", tr("NC1 e STEP gravados"), v.len(), tr("arquivos")), false),
-        Err(e) => app.toast(format!("{}: {}", tr("Erro"), tr(&e)), true),
+        Err(e) => app.toast(format!("{}: {}", tr("Erro"), crate::i18n::tr_msg(&e).to_string()), true),
     }
 }
 
@@ -800,7 +800,7 @@ fn exportar_ifc(app: &mut App) {
     let Some(p) = crate::dialogo_dono::novo().add_filter("IFC", &["ifc"]).set_file_name(nome).save_file() else { return };
     match fenkra_solidos::st_ifc::ifc_da_estrutura(app.doc()).and_then(|r| std::fs::write(&p, &r.texto).map(|_| r).map_err(|e| e.to_string())) {
         Ok(r) => app.toast(format!("{}: {} {}, {} {}, {} {}", tr("IFC exportado"), r.membros, tr("membros"), r.placas, tr("placas"), r.soldas, tr("soldas")), false),
-        Err(e) => app.toast(format!("{}: {}", tr("Erro"), tr(&e)), true),
+        Err(e) => app.toast(format!("{}: {}", tr("Erro"), crate::i18n::tr_msg(&e).to_string()), true),
     }
 }
 

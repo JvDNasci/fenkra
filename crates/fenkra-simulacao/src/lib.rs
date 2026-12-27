@@ -14,6 +14,7 @@ pub mod elemento;
 pub mod grade;
 pub mod leitura;
 mod calculo;
+mod cargas;
 pub mod fadiga;
 pub mod materiais;
 pub mod medidas;
@@ -23,7 +24,7 @@ mod validacao_fisica;
 pub mod verificar;
 
 pub use calculo::{contato, externo, flambagem, modal, termica, topologia, Apoio, Interno};
-pub use materiais::{mecanica, Mecanica};
+pub use materiais::{mecanica, ruptura, Mecanica};
 pub use verificar::{verificar, Aviso, Problema};
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -71,6 +72,31 @@ pub enum Carga {
     Pressao { faces: Vec<u32>, valor: f64 },
     /// aceleração em toda a peça (mm/s²): o peso próprio é a gravidade
     Volume { aceleracao: [f64; 3] },
+    /// pino que empurra um furo (N): a pressão fica só no lado encostado e cai com o cosseno
+    Mancal { faces: Vec<u32>, vetor: [f64; 3] },
+    /// torque ou momento puro nas faces (N·mm)
+    Momento { faces: Vec<u32>, vetor: [f64; 3] },
+    /// inércia da peça que gira: o corpo inteiro sente −ρ(α×r + ω×(ω×r)), em rad/s² e rad/s
+    Rotacao { centro: [f64; 3], velocidade: [f64; 3], aceleracao: [f64; 3] },
+}
+
+impl Carga {
+    /// Faces em que a carga age; `None` se ela pega o corpo inteiro.
+    pub fn faces(&self) -> Option<&[u32]> {
+        match self {
+            Carga::Forca { faces, .. } | Carga::Pressao { faces, .. } | Carga::Mancal { faces, .. } | Carga::Momento { faces, .. } => Some(faces),
+            Carga::Volume { .. } | Carga::Rotacao { .. } => None,
+        }
+    }
+    /// Os números da carga, na ordem em que foram escritos.
+    pub fn numeros(&self) -> Vec<f64> {
+        match self {
+            Carga::Forca { vetor, .. } | Carga::Mancal { vetor, .. } | Carga::Momento { vetor, .. } => vetor.to_vec(),
+            Carga::Pressao { valor, .. } => vec![*valor],
+            Carga::Volume { aceleracao } => aceleracao.to_vec(),
+            Carga::Rotacao { centro, velocidade, aceleracao } => [*centro, *velocidade, *aceleracao].concat(),
+        }
+    }
 }
 
 /// Material isotrópico; o que falta fica em `None`, e o verificador explica.
@@ -124,6 +150,8 @@ pub struct Resultado {
     pub residuo: f64,
     /// volume integrado pelos elementos contra o volume da superfície (diferença relativa)
     pub erro_volume: f64,
+    /// energia elástica guardada na peça (N·mm)
+    pub energia: f64,
     pub segundos: f64,
 }
 

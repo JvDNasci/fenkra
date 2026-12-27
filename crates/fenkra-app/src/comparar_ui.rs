@@ -234,7 +234,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             });
             ui.checkbox(&mut e.mapa, tr("Mapa de distância no 3D")).on_hover_text(tr("Pinta a peça pela distância até o alvo: perto na cor de destaque, longe na cor de erro."));
             if let Some(m) = &e.erro {
-                ui.colored_label(crate::theme::st_err(), m);
+                ui.colored_label(crate::theme::st_err(), crate::i18n::tr_msg(&m).to_string());
             }
             let Some(c) = &e.res else { return };
             egui::ScrollArea::vertical().max_height(220.).show(ui, |ui| {

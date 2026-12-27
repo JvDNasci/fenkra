@@ -647,6 +647,16 @@
       "altura": 220
     },
     {
+      "id": "mec_barras",
+      "hash_roteiro": "1bc61a9b86a6e5ee",
+      "gif": "saida/mec_barras.gif",
+      "bytes_gif": 69667,
+      "hash_gif": "b1393c199f048304",
+      "quadros": 48,
+      "largura": 360,
+      "altura": 220
+    },
+    {
       "id": "molde",
       "hash_roteiro": "afc5dc1e52f7fe89",
       "gif": "saida/molde.gif",

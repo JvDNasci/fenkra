@@ -463,11 +463,11 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     let mut erro = None;
     let segurando = ctx.input(|i| i.pointer.any_down()) || ctx.egui_wants_keyboard_input();
     match acao {
-        Some(Acao::Inserir) => erro = inserir(st, &mut e).err().map(|m| tr(&m).to_string()),
+        Some(Acao::Inserir) => erro = inserir(st, &mut e).err().map(|m| crate::i18n::tr_msg(&m).to_string()),
         // a caixa da fileira toma o lugar desta
         Some(Acao::Posicoes(id)) => match crate::asm_fileira::abrir(st, Some(id)) {
             Ok(()) => return,
-            Err(m) => erro = Some(tr(&m).to_string()),
+            Err(m) => erro = Some(crate::i18n::tr_msg(&m).to_string()),
         },
         Some(a) => aplicar_junto(st, &mut e, a, segurando),
         None => e.arrastando &= segurando,
@@ -659,7 +659,7 @@ pub fn apos_viewport(app: &mut App) -> bool {
     let aviso = picks.into_iter().next_back().and_then(|p| adicionar(st, &mut e, p).err());
     st.fixadores = Some(e);
     if let Some(m) = aviso {
-        app.toast(tr(&m).to_string(), true);
+        app.toast(crate::i18n::tr_msg(&m).to_string(), true);
     }
     true
 }
@@ -676,7 +676,10 @@ pub fn overlay(app: &App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         let (_, c) = sinal(d);
         painter.circle_filled(s, 5., c);
         if let Some(d) = d.filter(|d| d.nivel == Nivel::Erro) {
-            painter.text(s + egui::vec2(10., -10.), egui::Align2::LEFT_BOTTOM, crate::textos_fileira::mensagem(&d.texto), egui::FontId::proportional(12.), c);
+            // furos vizinhos com problema: cada aviso acha o lugar dele, sem cobrir o do lado
+            let g = painter.layout_no_wrap(crate::textos_fileira::mensagem(&d.texto).to_string(), egui::FontId::proportional(12.), c);
+            let lr = Rect::from_min_size(s + egui::vec2(10., -10. - g.size().y), g.size());
+            painter.galley(crate::chapa_manip_ui::reserva_rotulo_em(ui.ctx(), lr, rect).min, g, c);
         }
     }
     // a caixa da fileira aberta já desenha as marcas dela

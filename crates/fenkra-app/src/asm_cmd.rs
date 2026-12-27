@@ -295,7 +295,7 @@ pub fn aceitar(app: &mut App, continuar: bool) {
     let previa = match pen.c.resolver(&st.asm) {
         Ok(p) if !p.falhou() => p,
         Ok(_) => return app.toast(tr("Sem solução: a montagem não mudou. Ajuste a proposta ou cancele."), true),
-        Err(e) => return app.toast(tr(&e).to_string(), true),
+        Err(e) => return app.toast(crate::i18n::tr_msg(&e).to_string(), true),
     };
     st.push_undo();
     let antes = std::mem::replace(&mut st.asm, previa.copia);
@@ -463,7 +463,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
     // ---- resultado da prévia: no topo, porque é a primeira coisa a ler quando não fecha
     match &pen.resultado {
         Some(Err(e)) => {
-            ui.label(RichText::new(tr(e)).color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_err()));
         }
         Some(Ok(p)) if p.falhou() => {
             quadro_de_conflito(ui, p, &nomes_conflito, &mut pen.conflito_sob_mouse);
@@ -548,7 +548,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
         pen.picks.swap(0, 1);
     }
     if let Some(a) = &pen.aviso {
-        ui.label(RichText::new(tr(a)).color(crate::theme::st_warn()).small());
+        ui.label(RichText::new(crate::i18n::tr_msg(&a).to_string()).color(crate::theme::st_warn()).small());
     }
     // ---- modo: trocar atualiza a prévia, sem repetir a seleção
     crate::editor::section(ui, "Modo");
@@ -753,7 +753,7 @@ fn alternar_animacao(app: &mut App, agora: f64) {
             pen.animacao = Some((q, agora));
             st.fantasma_novo = true;
         }
-        Err(e) => app.toast(tr(&e).to_string(), true),
+        Err(e) => app.toast(crate::i18n::tr_msg(&e).to_string(), true),
     }
 }
 
@@ -995,6 +995,10 @@ pub fn demo(st: &mut AsmState, nome: &str) {
     }
     if nome.starts_with("varrido") {
         crate::asm_varrido::demo(st, nome);
+        return;
+    }
+    if nome.starts_with("barras") {
+        crate::asm_barras4::demo(st, nome);
         return;
     }
     if nome.starts_with("inserir") {

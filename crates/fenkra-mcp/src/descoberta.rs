@@ -14,7 +14,7 @@ pub const NOME: &str = "listar_comandos";
 /// (B420); daqui só sai o que falta dentro de cada uma.
 const FORA: [(&str, &str); 3] = [
     ("mecanismos: came, trajetória e subconjuntos", "came, ponto em curva, movimento no tempo, subconjuntos e repetição de componentes: daqui saem as juntas com limites, os acoplamentos por engrenagem, cremalheira e cabo e a conferência de interferência"),
-    ("chapa: comandos avançados", "aba por perfil ou por superfície, recorte, estampo, veneziana, furo flangeado, fechamento e alívio de canto, desdobrar parcial: daqui saem parede, aba, bainha, dobra por linha e planificação"),
+    ("chapa: comandos avançados", "aba por perfil ou por superfície, estampo, veneziana, furo flangeado, recorte com saída ou colar, desdobrar parcial: daqui saem parede, aba, bainha, dobra por linha, fechamento e alívio de canto, recorte que acompanha a dobra e planificação"),
     ("estrutural: solda e regras de canto", "cordão de solda, dobra de tubo no nó e regra própria por canto: daqui saem membro (com os cortes de canto: meia-esquadria, aparar, encaixe), placa de extremidade, reforço e lista de corte"),
 ];
 

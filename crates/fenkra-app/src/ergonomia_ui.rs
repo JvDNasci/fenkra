@@ -14,15 +14,18 @@ use crate::simulacao_ui::{balao, fraco, passo};
 use crate::ui_ext::{dv, largura_lista, slider};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Vec2};
 use fenkra_core::Id;
-use fenkra_montagem::ergonomia::animacao::{self, Amostra};
+use fenkra_montagem::ergonomia::animacao::{self, Amostra, Trilha};
 use fenkra_montagem::ergonomia::corpo::{self, Apoio, Postura, Seg, BRACO, DIR, ESQ, GDL, TRONCO};
 use fenkra_montagem::ergonomia::medidas::{Medidas, Percentil, Sexo};
 use fenkra_montagem::ergonomia::metodos::{self, Duracao, Pega, Pontos};
+use fenkra_montagem::ergonomia::pecas::{self, Pecas};
 use fenkra_montagem::ergonomia::relatorio::{self, Idioma};
 use fenkra_montagem::ergonomia::{Ajuste, Alvo, Cor, Lugar, Manequim, PosturaSalva};
-use fenkra_montagem::Assembly;
+use fenkra_montagem::{Assembly, Placement};
 use glam::Vec3;
 use std::cell::RefCell;
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, TryRecvError};
 
 /// Comandos da bancada, na ordem do trabalho.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -77,6 +80,32 @@ struct Estado {
     destino: [f64; 2],
     nome_postura: String,
     demo_feita: bool,
+    movidas: Option<Movidas>,
+    /// a conta das peças que se movem, em outra thread
+    calculo: Option<Calculo>,
+    /// gravando os quadros da sequência em imagens: quem manda no tempo é a exportação
+    exportando: bool,
+}
+
+/// Peças que a sequência move junto com a pessoa (a porta que ela abre), calculadas uma vez.
+struct Movidas {
+    doc: String,
+    manequim: Id,
+    trilhas: Vec<Trilha>,
+    /// lugar de cada peça com a sequência parada: é para onde tudo volta
+    base: Vec<(Id, Placement)>,
+    pecas: Pecas,
+    /// as peças estão fora do lugar agora
+    fora: bool,
+}
+
+/// Resolver a montagem em cada instante da trilha leva segundos: a tela segue enquanto isso.
+struct Calculo {
+    doc: String,
+    manequim: Id,
+    trilhas: Vec<Trilha>,
+    base: Vec<(Id, Placement)>,
+    chega: Receiver<Result<Pecas, String>>,
 }
 
 thread_local! {
@@ -145,6 +174,121 @@ impl Estado {
     }
 }
 
+/// Devolve as peças ao lugar de antes da sequência. Quem grava ou desfaz chama antes.
+pub fn repor(app: &mut App) {
+    let mut est = ST.with(|s| s.take());
+    repor_em(app, &mut est);
+    ST.with(|s| s.replace(est));
+}
+
+fn repor_em(app: &mut App, est: &mut Estado) {
+    let Some(st) = app.asm.as_mut() else { return };
+    let Some(x) = est.movidas.as_mut().filter(|x| x.fora && x.doc == st.asm.uid.0) else { return };
+    for (id, p) in &x.base {
+        if let Some(n) = st.asm.node_mut(*id) {
+            n.placement = *p;
+        }
+    }
+    x.fora = false;
+    st.dirty = true;
+}
+
+/// Põe as peças onde a sequência as leva no instante mostrado; sem sequência à mostra, repõe.
+fn mover_pecas(ctx: &egui::Context, app: &mut App, est: &mut Estado) {
+    let Some(st) = app.asm.as_ref() else {
+        (est.movidas, est.calculo) = (None, None);
+        return;
+    };
+    if est.movidas.as_ref().is_some_and(|x| x.doc != st.asm.uid.0) {
+        est.movidas = None;
+    }
+    let animado = est.mostrado.and_then(|x| st.asm.manequim(x.0)).filter(|m| !m.animacao.trilhas.is_empty());
+    let Some(m) = animado else {
+        est.calculo = None;
+        repor_em(app, est);
+        return;
+    };
+    let base: Vec<(Id, Placement)> = st.asm.nodes.iter().map(|n| (n.id, n.placement)).collect();
+    let serve = |x: &Movidas| x.manequim == m.id && x.trilhas == m.animacao.trilhas && (x.fora || x.base == base);
+    if !est.movidas.as_ref().is_some_and(serve) {
+        let (manequim, sequencia) = (m.id, m.animacao.clone());
+        // conta sempre a partir da montagem parada
+        repor_em(app, est);
+        let Some(st) = app.asm.as_ref() else { return };
+        let base: Vec<(Id, Placement)> = st.asm.nodes.iter().map(|n| (n.id, n.placement)).collect();
+        let doc = st.asm.uid.0.clone();
+        if !est.calculo.as_ref().is_some_and(|c| c.doc == doc && c.manequim == manequim && c.trilhas == sequencia.trilhas && c.base == base) {
+            let (manda, chega) = channel();
+            let (asm, an, ctx) = (st.asm.clone(), sequencia.clone(), ctx.clone());
+            std::thread::spawn(move || {
+                // quem pediu pode ter fechado o painel: aí ninguém recebe
+                let _ = manda.send(pecas::no_tempo(&asm, &an));
+                ctx.request_repaint();
+            });
+            est.movidas = None;
+            est.calculo = Some(Calculo { doc: doc.clone(), manequim, trilhas: sequencia.trilhas.clone(), base: base.clone(), chega });
+        }
+        let Some(c) = est.calculo.as_ref() else { return };
+        // a imagem gravada não pode sair com a peça parada: a exportação espera a conta
+        let chegou = if est.exportando { c.chega.recv().map_err(|_| TryRecvError::Disconnected) } else { c.chega.try_recv() };
+        let r = match chegou {
+            Ok(r) => r,
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => Err("a conta das peças parou no meio".into()),
+        };
+        est.calculo = None;
+        let (pecas, erro) = match r {
+            Ok(p) => (p, None),
+            Err(e) => (Pecas::default(), Some(e)),
+        };
+        est.movidas = Some(Movidas { doc, manequim, trilhas: sequencia.trilhas, base, pecas, fora: false });
+        if let Some(e) = erro {
+            app.toast(format!("{}: {}", tr("As peças da sequência não se movem"), crate::i18n::tr_msg(&e)), true);
+        }
+    }
+    let (Some(st), Some(x)) = (app.asm.as_mut(), est.movidas.as_mut()) else { return };
+    let Some(lugares) = x.pecas.em(est.t) else { return };
+    let mut mudou = false;
+    for n in &mut st.asm.nodes {
+        if let Some(p) = lugares.get(&n.id).filter(|p| n.placement != **p) {
+            n.placement = *p;
+            mudou = true;
+        }
+    }
+    x.fora |= mudou;
+    st.dirty |= mudou;
+}
+
+/// Grava a sequência em imagens da área 3D, uma por quadro de vídeo.
+fn exportar(app: &mut App, est: &mut Estado, m: &Manequim, pasta: PathBuf) {
+    let Some(st) = app.asm.as_mut() else { return };
+    let taxa = crate::asm_posicoes::QUADROS_POR_SEGUNDO;
+    let fim = m.animacao.duracao();
+    let tempos = (0..=(fim * taxa).ceil() as usize).map(|k| (k as f64 / taxa).min(fim));
+    match crate::asm_posicoes::exportar_tempos(st, pasta, tempos) {
+        Ok(()) => (est.exportando, est.tocando, est.t) = (true, false, 0.),
+        Err(e) => app.toast(e, true),
+    }
+}
+
+/// Durante a exportação, o instante mostrado é o do quadro que está sendo gravado.
+fn acompanhar_exportacao(app: &App, est: &mut Estado) {
+    if !est.exportando {
+        return;
+    }
+    let agora = app.asm.as_ref().filter(|st| st.posicoes_ui.exportando.is_some()).map(|st| st.sim_t);
+    match (agora, escolhido(app, est)) {
+        (Some(t), Some(m)) => {
+            est.t = t;
+            est.mostrado = m.animacao.em(t).map(|(p, l)| (m.id, p, l));
+        }
+        _ => {
+            est.exportando = false;
+            est.parar();
+        }
+    }
+}
+
 fn escolhido(app: &App, est: &Estado) -> Option<Manequim> {
     let a = &app.asm.as_ref()?.asm;
     est.sel.and_then(|i| a.manequim(i)).or(a.manequins.first()).cloned()
@@ -152,6 +296,7 @@ fn escolhido(app: &App, est: &Estado) -> Option<Manequim> {
 
 /// Manequim novo no piso, na frente do que já existe, olhando para as peças.
 fn novo(app: &mut App, est: &mut Estado) {
+    repor_em(app, est);
     let Some(st) = app.asm.as_mut() else { return };
     let x = st.caixas.iter().map(|c| c.0[0]).fold(f32::INFINITY, f32::min);
     let y = st.asm.manequins.len() as f64 * 700.;
@@ -182,6 +327,20 @@ fn neutra(v: &egui::Visuals) -> Color32 {
     crate::theme::cor_de([m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b())])
 }
 
+/// Sem o mapa de cores, pele, camisa, calça e sapato em tons do mesmo cinza do tema: dá para ler a postura
+/// de longe sem confundir com uma nota.
+fn roupa(s: Seg, v: &egui::Visuals) -> Color32 {
+    let (a, b) = (neutra(v), v.text_color());
+    let (f, k) = match s {
+        Seg::Cabeca | Seg::MaoE | Seg::MaoD => (v.panel_fill, 0.3),
+        Seg::Tronco | Seg::BracoE | Seg::BracoD | Seg::AntebracoE | Seg::AntebracoD => (b, 0.),
+        Seg::CoxaE | Seg::CoxaD | Seg::PernaE | Seg::PernaD => (b, 0.35),
+        Seg::PeE | Seg::PeD => (b, 0.75),
+    };
+    let m = |x: u8, y: u8| (x as f32 * (1. - k) + y as f32 * k) as u8;
+    crate::theme::cor_de([m(a.r(), f.r()), m(a.g(), f.g()), m(a.b(), f.b())])
+}
+
 fn nome_da_cor(c: Cor) -> &'static str {
     match c {
         Cor::Neutra => "sem faixa",
@@ -201,12 +360,17 @@ enum Pedido {
     Alcancar,
     Pagina,
     Tabela,
+    Imagens,
 }
 
 pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     use crate::paineis::{self, Parte};
     let mut est = ST.with(|s| s.take());
     demo(app, &mut est);
+    let mostrado_antes = est.mostrado;
+    if app.settings.bench != Bench::Ergonomia || !est.aberto {
+        est.cancelar_exportacao(app);
+    }
     if app.settings.bench != Bench::Ergonomia {
         // fora da bancada o manequim continua na cena, sem cores nem reprodução
         if est.mostrado.is_some() || est.conforto {
@@ -215,12 +379,17 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
             app.scene_dirty = true;
         }
         est.pegar = None;
+        mover_pecas(ctx, app, &mut est);
         seguir(app, &mut est);
         ST.with(|s| s.replace(est));
         return;
     }
-    seguir(app, &mut est);
+    // com a porta fora do lugar pela sequência, a mão presa nela não puxa a postura gravada
+    if !est.movidas.as_ref().is_some_and(|x| x.fora) {
+        seguir(app, &mut est);
+    }
     if !est.aberto {
+        mover_pecas(ctx, app, &mut est);
         ST.with(|s| s.replace(est));
         return;
     }
@@ -229,6 +398,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
     est.sel = m.as_ref().map(|m| m.id);
     if let Some(m) = &m {
         tocar(ctx, m, &mut est);
+        acompanhar_exportacao(app, &mut est);
         clique(app, m, &mut est);
     }
     // o clique no 3D pode ter mudado o manequim
@@ -275,7 +445,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         ir(ui, 5);
         passo_animar(ui, m, &mut est);
         ir(ui, 6);
-        passo_relatorio(ui, &mut pedido);
+        passo_relatorio(ui, m.animacao.quadros.len() > 1 && !est.exportando, &mut pedido);
     });
     if let Some(p) = saida.movido {
         app.settings.guardar_painel("ergonomia", p);
@@ -308,6 +478,7 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
         }
         Some(Pedido::Novo) => novo(app, &mut est),
         Some(Pedido::Excluir) => {
+            repor_em(app, &mut est);
             if let (Some(st), Some(id)) = (app.asm.as_mut(), est.sel.take()) {
                 st.push_undo();
                 st.asm.manequins.retain(|m| m.id != id);
@@ -327,18 +498,32 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 gravar(app, &m, matches!(p, Pedido::Tabela));
             }
         }
+        Some(Pedido::Imagens) => {
+            if let (Some(m), Some(pasta)) = (escolhido(app, &est), crate::dialogo_dono::novo().set_title(tr("Pasta para a animação")).pick_folder()) {
+                exportar(app, &mut est, &m, pasta);
+            }
+        }
         None => {}
     }
     if fechar {
         est.fechar();
     }
-    if fechar || foto_antes != foto(&est) {
+    if fechar || foto_antes != foto(&est) || mostrado_antes != est.mostrado {
         app.scene_dirty = true;
     }
+    mover_pecas(ctx, app, &mut est);
     ST.with(|s| s.replace(est));
 }
 
 impl Estado {
+    fn cancelar_exportacao(&mut self, app: &mut App) {
+        if std::mem::take(&mut self.exportando) {
+            if let Some(st) = app.asm.as_mut() {
+                st.posicoes_ui.exportando = None;
+            }
+        }
+    }
+
     /// Mexer na postura gravada com a animação à mostra volta para a gravada, para a pessoa ver o que muda.
     fn parar_se_mudou(&mut self, novo: &Manequim, antes: &Manequim) {
         if novo.postura != antes.postura || novo.lugar != antes.lugar {
@@ -349,6 +534,8 @@ impl Estado {
 
 /// Grava a mudança do painel ou da alça, com um passo só no desfazer por gesto.
 fn aplicar(app: &mut App, ctx: &egui::Context, est: &mut Estado, novo: Manequim) {
+    // o desfazer guarda as peças no lugar delas, e não onde a sequência as levou
+    repor_em(app, est);
     let Some(st) = app.asm.as_mut() else { return };
     if !est.mudando {
         st.push_undo();
@@ -404,6 +591,13 @@ fn clique(app: &mut App, m: &Manequim, est: &mut Estado) {
         _ => return,
     };
     let ponto = ponto.map(|x| x as f64);
+    // a peça clicada volta ao lugar, e o ponto vai com ela
+    let peca = app.asm.as_ref().and_then(|st| body.and_then(|b| st.comp_of_body(b)));
+    let onde = |app: &App| peca.and_then(|c| app.asm.as_ref()?.asm.lugar(c));
+    let preso = onde(app).map(|l| l.to_local(ponto));
+    repor_em(app, est);
+    let ponto = onde(app).zip(preso).map_or(ponto, |(l, p)| l.point(p));
+    est.parar();
     let Some(st) = app.asm.as_mut() else { return };
     let comp = body.and_then(|b| st.comp_of_body(b));
     st.push_undo();
@@ -524,7 +718,7 @@ fn passo_corpo(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado, nomes: &[(
         }
     });
     if let Some(e) = m.medidas.erro() {
-        ui.label(RichText::new(tr(e)).color(crate::theme::st_err()));
+        ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_err()));
     }
     ui.horizontal_wrapped(|ui| {
         for (i, eixo) in ["X", "Y", "Z"].into_iter().enumerate() {
@@ -815,7 +1009,13 @@ fn tocar(ctx: &egui::Context, m: &Manequim, est: &mut Estado) {
         est.parar();
         return;
     }
-    est.t += ctx.input(|i| i.stable_dt) as f64;
+    if est.calculo.is_some() {
+        // sem a porta calculada a pessoa abriria uma porta parada
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        return;
+    }
+    // um quadro demorado atrasa a sequência; sem o teto, ele a faria pular
+    est.t += (ctx.input(|i| i.stable_dt) as f64).min(0.1);
     if est.t >= fim {
         est.t = 0.;
     }
@@ -840,7 +1040,23 @@ fn corpo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
     });
     let mut tira = None;
     let mut mexeu = false;
-    for i in 0..m.animacao.quadros.len() {
+    // sequência simulada tem centenas de quadros: quem lê quer as ações
+    const LISTA: usize = 40;
+    let quadros = m.animacao.quadros.len();
+    if !m.animacao.marcas.is_empty() {
+        acoes(ui, m, est);
+    }
+    if quadros > LISTA {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("{quadros} {}", tr("instantes guardados")));
+            if ui.button(tr("Limpar a sequência")).on_hover_text(tr("Apaga os instantes, as ações e o movimento das peças. A postura gravada fica.")).clicked() {
+                m.animacao = Default::default();
+                est.parar();
+            }
+        });
+    }
+    let na_lista = if quadros > LISTA { 0 } else { quadros };
+    for i in 0..na_lista {
         let mut volta = None;
         ui.horizontal(|ui| {
             let q = &mut m.animacao.quadros[i];
@@ -882,7 +1098,7 @@ fn corpo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
             }
         }
         if let Some(e) = ui.ctx().data(|d| d.get_temp::<&'static str>(egui::Id::new("erg_caminhar_erro"))) {
-            ui.label(RichText::new(tr(e)).color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_err()));
         }
     });
     if m.animacao.quadros.len() < 2 {
@@ -918,6 +1134,22 @@ fn corpo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
     if let Some(t) = novo {
         est.tocando = false;
         est.t = t;
+        est.mostrado = m.animacao.em(t).map(|(p, l)| (m.id, p, l));
+    }
+}
+
+/// Ações da sequência simulada, com o começo de cada uma. Clicar mostra esse instante.
+fn acoes(ui: &mut egui::Ui, m: &Manequim, est: &mut Estado) {
+    let agora = est.mostrado.and_then(|_| m.animacao.marca_em(est.t)).map(|x| x.t);
+    let mut vai = None;
+    for x in &m.animacao.marcas {
+        let texto = format!("{} s  {}", fmt((x.t * 10.).round() / 10.), x.nome);
+        if ui.selectable_label(agora == Some(x.t), texto).clicked() {
+            vai = Some(x.t);
+        }
+    }
+    if let Some(t) = vai {
+        (est.tocando, est.t) = (false, t);
         est.mostrado = m.animacao.em(t).map(|(p, l)| (m.id, p, l));
     }
 }
@@ -967,7 +1199,7 @@ fn grafico(ui: &mut egui::Ui, s: &[Amostra], t: f64) -> Option<f64> {
 
 // ------------------------------------------------------------------ saída
 
-fn passo_relatorio(ui: &mut egui::Ui, pedido: &mut Option<Pedido>) {
+fn passo_relatorio(ui: &mut egui::Ui, sequencia: bool, pedido: &mut Option<Pedido>) {
     passo(ui, 6, "Saída", None);
     ui.horizontal_wrapped(|ui| {
         if ui.button(tr("Página para imprimir")).on_hover_text(tr("Postura, notas, levantamento, gráfico e campos em branco para o profissional.")).clicked() {
@@ -975,6 +1207,9 @@ fn passo_relatorio(ui: &mut egui::Ui, pedido: &mut Option<Pedido>) {
         }
         if ui.button(tr("Tabela da sequência (CSV)")).clicked() {
             *pedido = Some(Pedido::Tabela);
+        }
+        if ui.add_enabled(sequencia, egui::Button::new(tr("Quadros para vídeo"))).on_hover_text(tr("Grava uma imagem da área 3D por quadro da sequência, para juntar num vídeo.")).clicked() {
+            *pedido = Some(Pedido::Imagens);
         }
     });
     aviso(ui);
@@ -991,7 +1226,7 @@ fn nome_de_arquivo(t: &str) -> String {
 
 fn gravar(app: &mut App, m: &Manequim, csv: bool) {
     if let Some(e) = m.medidas.erro() {
-        app.toast(tr(e), true);
+        app.toast(crate::i18n::tr_msg(&e).to_string(), true);
         return;
     }
     if csv && m.animacao.quadros.len() < 2 {
@@ -1042,7 +1277,7 @@ fn corpo_na_cena(m: &Manequim, p: &Postura, l: &Lugar, cores: Option<[Cor; corpo
     let e = corpo::esqueleto(&m.medidas, p).no_mundo(&l.placement());
     let (mut lo, mut hi) = cena.bounds.unwrap_or((Vec3::INFINITY, Vec3::NEG_INFINITY));
     for f in corpo::formas(&m.medidas, &e) {
-        let col = cor4(cor_da(cores.map_or(Cor::Neutra, |c| c[f.seg as usize]), v));
+        let col = cor4(cores.map_or_else(|| roupa(f.seg, v), |c| cor_da(c[f.seg as usize], v)));
         for (pos, nrm) in f.malha().into_iter().flatten() {
             let pos = p3(pos);
             lo = lo.min(Vec3::from(pos));
@@ -1053,6 +1288,7 @@ fn corpo_na_cena(m: &Manequim, p: &Postura, l: &Lugar, cores: Option<[Cor; corpo
         }
     }
     cena.bounds = Some((lo, hi));
+    cena.sem_corpos = false;
 }
 
 fn linhas_na_cena(m: &Manequim, p: &Postura, l: &Lugar, est: &Estado, v: &egui::Visuals, cena: &mut Scene) {
@@ -1090,12 +1326,28 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera) {
         return;
     }
     let mut est = ST.with(|s| s.take());
+    let acao = est.mostrado.and_then(|x| app.asm.as_ref()?.asm.manequim(x.0)?.animacao.marca_em(est.t));
+    if est.calculo.is_some() {
+        nome_da_acao(ui, rect, tr("Calculando as peças que se movem…"));
+    } else if let Some(x) = acao {
+        nome_da_acao(ui, rect, &x.nome);
+    }
     if est.aberto && !est.tocando && est.mostrado.is_none() {
         if let Some(m) = escolhido(app, &est).filter(|m| m.visivel && m.medidas.erro().is_none()) {
             alcas(app, ui, rect, cam, &mut est, m);
         }
     }
     ST.with(|s| s.replace(est));
+}
+
+/// Nome da ação que está acontecendo, no alto da área 3D.
+fn nome_da_acao(ui: &egui::Ui, rect: Rect, nome: &str) {
+    let v = ui.visuals();
+    let p = ui.painter_at(rect);
+    let g = p.layout_no_wrap(nome.to_string(), egui::FontId::proportional(18.), v.strong_text_color());
+    let caixa = Rect::from_center_size(Pos2::new(rect.center().x, rect.top() + 34.), g.size() + egui::vec2(24., 12.));
+    p.rect(caixa, 6., v.panel_fill.gamma_multiply(0.88), v.widgets.noninteractive.bg_stroke, egui::StrokeKind::Inside);
+    p.galley(caixa.center() - g.size() / 2., g, v.strong_text_color());
 }
 
 fn alcas(app: &mut App, ui: &mut egui::Ui, rect: Rect, cam: &Camera, est: &mut Estado, mut m: Manequim) {
@@ -1225,6 +1477,19 @@ fn demo(app: &mut App, est: &mut Estado) {
     if est.demo_feita {
         return;
     }
+    // FENKRA_DEMO_PESSOA: a sequência do primeiro manequim da montagem aberta, tocando ou em imagens
+    if let Ok(q) = std::env::var("FENKRA_DEMO_PESSOA") {
+        let com_sequencia = |st: &crate::asm_ui::AsmState| st.vista_em_dia().then(|| st.asm.manequins.iter().find(|m| m.animacao.quadros.len() > 1).cloned())?;
+        let Some(m) = app.asm.as_ref().and_then(com_sequencia) else { return };
+        (est.demo_feita, est.aberto, est.sel, est.rolar) = (true, true, Some(m.id), Some(5));
+        app.settings.bench = Bench::Ergonomia;
+        if q == "tocar" {
+            est.tocando = true;
+        } else {
+            exportar(app, est, &m, PathBuf::from(q));
+        }
+        return;
+    }
     est.demo_feita = true;
     let Ok(q) = std::env::var("FENKRA_DEMO_ERGONOMIA") else { return };
     est.aberto = true;
@@ -1347,6 +1612,49 @@ mod testes {
             assert!((d.x - 30.).abs() < 1. && (d.y - 20.).abs() < 1., "{d:?}");
             assert!(!piso || q[2] == 0.);
         }
+    }
+
+    /// A porta da sequência anda com o instante mostrado e volta ao lugar quando ele some.
+    #[test]
+    fn a_porta_anda_com_a_sequencia_e_volta() {
+        use fenkra_montagem::kin::{Grau, JFrame, JRef, JointKind};
+        use fenkra_montagem::NodeKind;
+        ST.with(|s| s.take());
+        let mut a = Assembly::new("Porta");
+        // peças, e não grupos: grupo é pasta da árvore e o solucionador não o move; a primeira entra fixa
+        let batente = a.add_component("Batente", NodeKind::Part { path: "batente.fkp".into() }, Placement::default(), None);
+        let folha = a.add_component("Folha", NodeKind::Part { path: "folha.fkp".into() }, Placement::default(), None);
+        let frame = JFrame::from_axis([0.; 3], [0., 0., 1.]);
+        let junta = a.add_joint(JointKind::Revolute, JRef { comp: batente, frame }, JRef { comp: folha, frame });
+        let id = a.novo_manequim("Ana", Sexo::Feminino, Percentil::P5, [0.; 3]);
+        let m = a.manequim_mut(id).unwrap();
+        let (p, l) = (m.postura, m.lugar);
+        m.animacao.guardar(0., p, l);
+        m.animacao.guardar(2., p, l);
+        m.animacao.trilhas = vec![Trilha { junta, grau: Grau::Giro, pontos: vec![(0., 0.), (1., 30.), (2., 60.)] }];
+        let m = a.manequim(id).unwrap().clone();
+        let parada = a.lugar(folha).unwrap();
+        let mut app = app_com(a);
+        let ponta = |app: &App| app.asm.as_ref().unwrap().asm.lugar(folha).unwrap().point([900., 0., 0.]);
+        let mut est = Estado { t: 1., mostrado: Some((id, p, l)), ..Default::default() };
+        let ctx = egui::Context::default();
+        mover_pecas(&ctx, &mut app, &mut est);
+        est.tocando = true;
+        while est.calculo.is_some() {
+            // o relógio espera a conta: a pessoa não anda com a porta parada
+            tocar(&ctx, &m, &mut est);
+            assert_eq!(est.t, 1.);
+            std::thread::yield_now();
+            mover_pecas(&ctx, &mut app, &mut est);
+        }
+        assert!((ponta(&app)[0] - 900. * 30f64.to_radians().cos()).abs() < 0.1, "{:?}", ponta(&app));
+        est.tocando = false;
+        est.t = 2.;
+        mover_pecas(&ctx, &mut app, &mut est);
+        assert!((ponta(&app)[0] - 450.).abs() < 0.1, "{:?}", ponta(&app));
+        est.parar();
+        mover_pecas(&ctx, &mut app, &mut est);
+        assert_eq!(app.asm.as_ref().unwrap().asm.lugar(folha).unwrap(), parada);
     }
 
     /// O corpo entra na cena como malha fechada nos índices e cresce a caixa; escondido, não entra.

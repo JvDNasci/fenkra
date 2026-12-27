@@ -25,7 +25,7 @@ pub(crate) fn conferir(doc: &Document, perfil: Option<&fenkra_project::qualidade
     let r = fenkra_solidos::recompute(doc);
     let mut p = vec![];
     if let Some(e) = &r.param_error {
-        p.push(format!("parâmetro com erro: {e}"));
+        p.push(format!("{}: {}", crate::i18n::tr("parâmetro com erro"), crate::i18n::tr_msg(&e)));
     }
     let tipos = r.tipos_de_erro(doc);
     for f in doc.features.iter().filter(|f| !f.suppressed) {
@@ -35,7 +35,7 @@ pub(crate) fn conferir(doc: &Document, perfil: Option<&fenkra_project::qualidade
                 Some(ErrorKind::PaiFalhou { .. }) => "depende de um comando que falhou",
                 _ => "erro",
             };
-            p.push(format!("{} ({causa}): {msg}", f.name));
+            p.push(format!("{} ({}): {}", f.name, crate::i18n::tr(causa), crate::i18n::tr_msg(msg)));
         }
     }
     for b in &r.bodies {
@@ -374,7 +374,7 @@ impl App {
             ui.separator();
             match &previa {
                 Err(e) => {
-                    ui.label(RichText::new(e).color(ui.visuals().error_fg_color));
+                    ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(ui.visuals().error_fg_color));
                 }
                 Ok(m) if m.limpa() => {
                     ui.label(RichText::new(tr("Sem conflitos: as mudanças entram sozinhas.")).color(ui.visuals().hyperlink_color));

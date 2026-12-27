@@ -855,7 +855,7 @@ pub(super) fn painel(ui: &mut egui::Ui, st: &mut DwgState) -> bool {
         );
     }
     if let Some(a) = &st.esb.aviso {
-        ui.colored_label(theme::st_warn(), tr(a));
+        ui.colored_label(theme::st_warn(), crate::i18n::tr_msg(&a).to_string());
     }
     true
 }

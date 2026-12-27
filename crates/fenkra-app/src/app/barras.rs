@@ -353,12 +353,12 @@ impl App {
                     ui.label(RichText::new(t).small().monospace()).on_hover_text(tr("Quadros por segundo que o Fenkra está desenhando. Parado, mostra \"em repouso\". Desligue em Configurações, Desempenho."));
                 }
                 let errs = self.errors_prev;
-                if errs > 0 && ui.small_button(RichText::new(format!("✖ {errs} com erro — reparar")).color(crate::theme::st_err())).clicked() {
+                if errs > 0 && ui.small_button(RichText::new(format!("✖ {errs} {}", tr("com erro — reparar"))).color(crate::theme::st_err())).clicked() {
                     self.wizard_open = true;
                     self.wizard_recolhido = false;
                 }
                 if let Some(e) = self.result.as_ref().and_then(|r| r.param_error.clone()) {
-                    ui.label(RichText::new(format!("Parâmetros: {e}")).small().color(crate::theme::st_err()));
+                    ui.label(RichText::new(format!("{}: {}", tr("Parâmetros"), crate::i18n::tr_msg(&e))).small().color(crate::theme::st_err()));
                 }
                 // B441: próximos comandos do fluxo, depois do comando que acabou
                 if self.settings.acabamento.proximo {

@@ -3,6 +3,8 @@
 
 use super::corpo::{self, Apoio, Postura, Seg, BRACO, DIR, ESQ, N_SEG, PERNA};
 use super::{metodos, Cor, Lugar, Manequim};
+use crate::kin::Grau;
+use fenkra_core::Id;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
@@ -18,6 +20,47 @@ pub struct Animacao {
     /// em ordem de tempo
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub quadros: Vec<Quadro>,
+    /// juntas da montagem que se movem junto com a pessoa: a porta que ela abre
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trilhas: Vec<Trilha>,
+    /// onde cada ação do roteiro começa
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marcas: Vec<Marca>,
+}
+
+/// Valor de uma junta ao longo do tempo, em graus ou mm a partir da posição em que ela foi criada.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Trilha {
+    pub junta: Id,
+    pub grau: Grau,
+    /// tempo e valor, em ordem; entre dois pontos, em linha reta
+    pub pontos: Vec<(f64, f64)>,
+}
+
+impl Trilha {
+    /// Valor no instante; antes do primeiro ponto e depois do último, eles mesmos.
+    pub fn valor(&self, t: f64) -> Option<f64> {
+        let i = self.pontos.partition_point(|p| p.0 <= t);
+        let Some(b) = self.pontos.get(i) else { return self.pontos.last().map(|p| p.1) };
+        let Some(a) = i.checked_sub(1).map(|i| self.pontos[i]) else { return Some(b.1) };
+        Some(a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0).max(1e-12))
+    }
+
+    /// Acrescenta pontos; o que já havia dali para a frente sai.
+    pub(super) fn juntar(&mut self, novos: impl IntoIterator<Item = (f64, f64)>) {
+        let mut novos = novos.into_iter().peekable();
+        if let Some((t, _)) = novos.peek().copied() {
+            self.pontos.retain(|p| p.0 < t - 1e-9);
+        }
+        self.pontos.extend(novos);
+    }
+}
+
+/// Começo de uma ação, com o nome que a pessoa deu.
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct Marca {
+    pub t: f64,
+    pub nome: String,
 }
 
 /// Dois quadros mais perto que isto são o mesmo.
@@ -34,6 +77,11 @@ impl Animacao {
         self.quadros.retain(|q| (q.t - t).abs() > JUNTO);
         self.quadros.push(Quadro { t, postura, lugar });
         self.ordenar();
+    }
+
+    /// Nome da ação que está acontecendo no instante.
+    pub fn marca_em(&self, t: f64) -> Option<&Marca> {
+        self.marcas[..self.marcas.partition_point(|m| m.t <= t + 1e-9)].last()
     }
 
     pub fn ordenar(&mut self) {

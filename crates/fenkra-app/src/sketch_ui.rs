@@ -3539,7 +3539,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             if let Some(h) = hover {
                 let (hint, col) = match (fora, recusa) {
                     (true, _) => (tr(crate::sketch_fluxo::FORA_DA_SELECAO).to_string(), tinta.erro),
-                    (_, Some(m)) => (tr(m).to_string(), tinta.erro),
+                    (_, Some(m)) => (crate::i18n::tr_msg(&m).to_string(), tinta.erro),
                     _ => (crate::sketch_fluxo::dica(modo, 0, None, false, !edit.sel.is_empty()), tinta.livre),
                 };
                 dica_no_cursor(&painter, h + egui::vec2(14., 14.), hint, col);
@@ -3612,7 +3612,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
             // o passo já está no painel; junto do cursor, por cima da curva a cortar, só a recusa
             let porque = if fora { Some(crate::sketch_fluxo::FORA_DA_SELECAO) } else { recusa };
             if let (Some(h), Some(m)) = (hover, porque) {
-                dica_no_cursor(&painter, h + egui::vec2(14., 14.), tr(m).to_string(), tinta.erro);
+                dica_no_cursor(&painter, h + egui::vec2(14., 14.), crate::i18n::tr_msg(&m).to_string(), tinta.erro);
             }
         }
 
@@ -4374,7 +4374,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
     // ---------- padrões: a quantidade sobre o desenho, e as cópias de acordo com ela
     if !sk.padroes.is_empty() {
         if let Err(m) = sk.sincronizar_padroes(&mut al, &vars) {
-            crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, tr(&m).to_string(), Some(tinta.erro));
+            crate::faixa_instrucao::propor(ui.ctx(), crate::faixa_instrucao::Prioridade::Instrucao, crate::i18n::tr_msg(&m).to_string(), Some(tinta.erro));
         } else if sk.curves.len() != original.curves.len() {
             edit.report = sk.solve(&vars, &[]);
         }
@@ -4428,7 +4428,7 @@ pub fn overlay(app: &mut App, ui: &mut egui::Ui, rect: Rect, resp: &egui::Respon
         crate::cota_config::aplicar(app, f, cota, &valor, &nome);
     }
     if let Some((m, e)) = toast {
-        app.toast(tr(&m).to_string(), e);
+        app.toast(crate::i18n::tr_msg(&m).to_string(), e);
     }
 }
 
@@ -4586,7 +4586,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             .collect();
         if !related.is_empty() {
             ui.add_space(4.);
-            ui.label(RichText::new(format!("Restrições deste elemento ({})", related.len())).weak());
+            ui.label(RichText::new(format!("{} ({})", tr("Restrições deste elemento"), related.len())).weak());
         }
         for i in related {
             let c = &mut d.constraints[i];

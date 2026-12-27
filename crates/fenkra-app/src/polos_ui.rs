@@ -69,7 +69,7 @@ fn botao_inserir(ui: &mut egui::Ui, rotulo: &str, dica: &str, impede: Option<&st
     let r = ui.add_enabled(impede.is_none(), egui::Button::new(tr(rotulo)));
     match impede {
         Some(m) => {
-            r.on_disabled_hover_text(tr(m));
+            r.on_disabled_hover_text(crate::i18n::tr_msg(&m).to_string());
             false
         }
         None => r.on_hover_text(tr(dica)).clicked(),
@@ -110,7 +110,7 @@ pub fn curva(ui: &mut egui::Ui, id: Id, points: &mut Vec<PointRef>, fechada: boo
                 guardar(ui.ctx(), id, e);
             }
             Err(m) => {
-                ui.label(RichText::new(tr(&m)).color(crate::theme::st_warn()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_warn()));
             }
         }
     }
@@ -152,7 +152,7 @@ pub fn superficie(ui: &mut egui::Ui, id: Id, points: &mut Vec<PointRef>, g: &mut
                     e.ponto = None;
                 }
                 Err(m) => {
-                    ui.label(RichText::new(tr(&m)).color(crate::theme::st_warn()));
+                    ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_warn()));
                 }
             }
         }

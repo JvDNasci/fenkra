@@ -164,10 +164,23 @@ pub fn exportar(st: &mut AsmState, pasta: PathBuf) -> Result<(), String> {
     let lista = st.asm.posicoes.clone();
     let quadros = posicoes::percorrer(&mut st.asm, &lista, QUADROS_POR_SEGUNDO);
     std::fs::write(pasta.join("animacao.csv"), posicoes::tabela(&st.asm, &quadros)).map_err(|e| e.to_string())?;
+    comecar(st, pasta, quadros);
+    Ok(())
+}
+
+/// Exporta uma imagem por instante, para quem move a cena por conta própria e segue `sim_t`: a pessoa da
+/// bancada Ergonomia.
+pub fn exportar_tempos(st: &mut AsmState, pasta: PathBuf, tempos: impl Iterator<Item = f64>) -> Result<(), String> {
+    std::fs::create_dir_all(&pasta).map_err(|e| format!("{}: {e}", pasta.display()))?;
+    comecar(st, pasta, tempos.map(|t| Frame { t, placements: Default::default(), ok: true }).collect());
+    st.sim_t = 0.;
+    Ok(())
+}
+
+fn comecar(st: &mut AsmState, pasta: PathBuf, quadros: Vec<Frame>) {
     st.sim_play = false;
     let antes = st.asm.nodes.iter().map(|n| (n.id, n.placement)).collect();
     st.posicoes_ui.exportando = Some(Exportacao { pasta, quadros, k: 0, espera: 0, pedida: false, captura: Default::default(), antes });
-    Ok(())
 }
 
 /// Um passo da exportação por quadro da interface: põe o quadro, espera a vista assentar, pede a
@@ -185,7 +198,7 @@ pub fn passo(app: &mut App, ctx: &egui::Context) {
         st.dirty = true;
         let msg = format!("{} {} → {}", e.quadros.len(), tr("quadros exportados"), e.pasta.display());
         app.toast(msg, false);
-        if std::env::var("FENKRA_DEMO_EXPORTAR_ANIMACAO").is_ok() {
+        if ["FENKRA_DEMO_EXPORTAR_ANIMACAO", "FENKRA_DEMO_PESSOA"].iter().any(|v| std::env::var_os(v).is_some()) {
             let _ = std::fs::write(e.pasta.join("pronto.txt"), format!("{}\n", e.quadros.len()));
         }
         return;

@@ -39,8 +39,8 @@ fn perto(a: f32, b: f32) -> bool {
 
 #[test]
 fn placa_com_furo_e_superficie_livre_vao_e_voltam_com_camadas_e_cores() {
-    if !fenkra_3dm::disponivel() {
-        eprintln!("3DM IGNORADO: compilado sem o openNURBS (scripts/baixar_opennurbs.py)");
+    if !fenkra_3dm::disponivel() || !fenkra_kernel::AVAILABLE {
+        eprintln!("3DM IGNORADO: compilado sem o openNURBS ou sem o OpenCASCADE (scripts/baixar_opennurbs.py)");
         return;
     }
     let dir = pasta("ida e volta");
@@ -85,8 +85,8 @@ fn placa_com_furo_e_superficie_livre_vao_e_voltam_com_camadas_e_cores() {
 
 #[test]
 fn importar_3dm_da_um_corpo_por_objeto_com_a_camada_no_nome_e_a_cor() {
-    if !fenkra_3dm::disponivel() {
-        eprintln!("3DM IGNORADO: compilado sem o openNURBS");
+    if !fenkra_3dm::disponivel() || !fenkra_kernel::AVAILABLE {
+        eprintln!("3DM IGNORADO: compilado sem o openNURBS ou sem o OpenCASCADE");
         return;
     }
     let dir = pasta("importar");

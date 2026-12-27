@@ -168,10 +168,10 @@ pub fn entrada(m: &Modelo, o: &Opcoes) -> Result<Entrada, ErroSim> {
             *v = [0, 1, 2].map(|k| v[k] + w * f[k]);
         }
     };
-    let areas: Vec<f64> = m.cargas.iter().map(|c| if let Carga::Forca { faces, .. } = c { malha.area(faces) } else { 0. }).collect();
+    let espalhadas = Cargas::novas(&m.cargas, &malha, &g.rot);
     for p in &g.pecas {
         let face = malha.face[p.tri as usize];
-        let com: Vec<usize> = (0..m.cargas.len()).filter(|i| matches!(&m.cargas[*i], Carga::Forca { faces, .. } | Carga::Pressao { faces, .. } if faces.contains(&face))).collect();
+        let com = espalhadas.na_face(face);
         let fixa = m.fixas.contains(&face);
         if !fixa && com.is_empty() {
             continue;
@@ -180,12 +180,7 @@ pub fn entrada(m: &Modelo, o: &Opcoes) -> Result<Entrada, ErroSim> {
         let pts = pontos_da_peca(&g, &malha, p);
         for &i in &com {
             for (x, nn, w) in &pts {
-                let f = match &m.cargas[i] {
-                    Carga::Forca { vetor, .. } => g.rot.ida(*vetor).map(|v| v * w / areas[i]),
-                    Carga::Pressao { valor, .. } => nn.map(|v| -v * valor * w),
-                    Carga::Volume { .. } => [0.; 3],
-                };
-                por(c, *x, f);
+                por(c, *x, espalhadas.tracao(i, *x, *nn).map(|v| v * w));
             }
         }
         if let (true, Some((_, nn, _))) = (fixa, pts.first()) {
@@ -203,9 +198,7 @@ pub fn entrada(m: &Modelo, o: &Opcoes) -> Result<Entrada, ErroSim> {
         }
     }
     let ro = m.material.densidade * 1e-9;
-    let acel = m.cargas.iter().fold([0.; 3], |a, c| if let Carga::Volume { aceleracao } = c { [0, 1, 2].map(|k| a[k] + aceleracao[k]) } else { a });
-    let acel = g.rot.ida(acel);
-    if norma(acel) > 0. && ro > 0. {
+    if espalhadas.no_corpo() && ro > 0. {
         for c in (0..g.celulas.len()).filter(|c| fica(*c)) {
             let (d, p) = (g.dim(c), g.ijk(c));
             // 27 pontos do bloco inteiro
@@ -213,7 +206,7 @@ pub fn entrada(m: &Modelo, o: &Opcoes) -> Result<Entrada, ErroSim> {
             for i in 0..27 {
                 let q = [G3[i % 3], G3[i / 3 % 3], G3[i / 9]];
                 let x = [0, 1, 2].map(|k| g.linhas[k][p[k]] + (q[k].0 + 1.) / 2. * d[k]);
-                por(c, x, acel.map(|a| a * ro * v * q[0].1 * q[1].1 * q[2].1));
+                por(c, x, espalhadas.aceleracao(x).map(|a| a * ro * v * q[0].1 * q[1].1 * q[2].1));
             }
         }
     }

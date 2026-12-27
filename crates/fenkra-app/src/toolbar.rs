@@ -577,6 +577,7 @@ pub fn entries(g: Group) -> Vec<Entry> {
                 One(it("exibicao", "Exibição", "Estados de exibição, explosão e animação", "Salve o que aparece (cores, ocultos, explosão, câmera), exploda a montagem e anime por quadros-chave — os estados alimentam o detalhamento.", Cmd(C::AsmDisplay))),
                 One(it("mec_simular", "Simular", "Simulação cinemática", "Comandos por cursor ou por leis no tempo (t), quadros, velocidade e aceleração; análise de graus de liberdade.", Cmd(C::AsmSimulate))),
                 One(it("mec_varrido", "Folga e envelope", "Folga ao longo do curso e envelope do movimento", "Percorre uma junta e mostra a menor folga em cada posição: clique no gráfico para levar o mecanismo até lá. Também une as posições num corpo leve, o espaço que o mecanismo ocupa.", Cmd(C::AsmVarrido))),
+                One(it("mec_barras", "Mecanismo de barras", "Mecanismo de quatro ou cinco barras", "Diga quanto a saída precisa balançar: o programa sorteia milhares de proporções, mostra a estatística e as melhores, mexe a escolhida no 3D e cria as peças com olhais, pinos e juntas.", Cmd(C::AsmBarras))),
             ]
         }
         // B505: Ponto, Linha, Plano e Curva com os tipos no painel; interseção e projeção à parte

@@ -1245,7 +1245,8 @@ pub fn painel(app: &mut App, ctx: &egui::Context, area: Rect) {
                 ui.label(RichText::new(format!("✖ {}", sim::texto_da_falta(f))).small().color(crate::theme::st_err()));
             }
             if let Some(m) = &st.erro {
-                ui.label(RichText::new(m).small().color(crate::theme::st_warn()));
+                ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).small().color(crate::theme::st_warn()));
+                crate::ajudar::botao(ui, "Simulação", m);
             }
             painel_resultado(ui, &mut st, e, &mut refinar, &mut gravar);
             let mut fis = std::mem::take(&mut st.fisica);

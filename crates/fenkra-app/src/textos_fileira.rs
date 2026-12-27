@@ -259,7 +259,7 @@ fn com_virgula(t: &str) -> String {
 
 /// Aviso do motor no idioma da interface.
 pub fn mensagem(t: &str) -> String {
-    let inteira = crate::i18n::tr(t);
+    let inteira = crate::i18n::tr_msg(t);
     if inteira != t {
         return inteira.to_string();
     }

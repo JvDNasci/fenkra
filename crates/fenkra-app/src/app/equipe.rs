@@ -185,7 +185,7 @@ impl App {
         egui::Window::new(tr("Equipe")).open(&mut aberta).default_pos([360., 120.]).default_width(520.).show(ctx, |ui| {
             if let Some((m, erro)) = &eq.mensagem {
                 let cor = if *erro { ui.visuals().error_fg_color } else { ui.visuals().text_color() };
-                ui.colored_label(cor, m);
+                ui.colored_label(cor, crate::i18n::tr_msg(&m).to_string());
             }
             if !eq.entrou {
                 egui::Grid::new("equipe_entrada").num_columns(2).show(ui, |ui| {

@@ -108,7 +108,7 @@ pub fn painel(ui: &mut egui::Ui, id: Id, k: &mut RefKind) {
             ui.label(RichText::new(format!("{n} {}", tr("pontos carregados"))).weak().small());
         }
         Some(Err(e)) => {
-            ui.label(RichText::new(e).small().color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).small().color(crate::theme::st_err()));
         }
         None => {}
     }

@@ -25,6 +25,7 @@ const SINONIMOS: &[(&str, &str)] = &[
     ("ranhura", "ranhura groove"),
     ("nervura", "nervura sweep rib varredura"),
     ("rasgo_varrido", "rasgo slot sweep cut"),
+    ("mec_barras", "quatro cinco barras four bar linkage manivela balancim biela alavanca crank rocker lever"),
     ("multisecoes", "multissecoes loft transicao"),
     ("prim_caixa", "caixa box cubo bloco"),
     ("prim_cilindro", "cilindro cylinder tubo"),

@@ -20,11 +20,11 @@ mod recurso;
 
 pub use esquema::{numeros_em_texto, validar, ErroEsquema};
 pub use exportar::{exportar_peca, nome_da_secao, Exportado, Fora};
-pub use ler::{ler_peca, ler_peca_com, ler_texto, Remontada};
+pub use ler::{ler_peca, ler_peca_com, ler_texto, seguir_mudanca, Remontada};
 pub(crate) use montagem::nome_de_arquivo;
 pub use montagem::{exportar_montagem, gravar_em_pasta, remontar, Conjunto};
 pub use recurso::{DefinicaoRecurso, Entrada, PedidoEntrada, PublicadoRecurso, TipoEntrada, FORMATO_RECURSO, VERSAO_RECURSO};
-pub use reancorar::{atualizar_pontos, reancorar, reancorar_com, Reancoragem};
+pub use reancorar::{atualizar_pontos, reancorar, reancorar_com, seguir, Reancoragem};
 
 pub(crate) use importar::importar;
 
@@ -138,6 +138,14 @@ fn e_padrao<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }
 
+fn um() -> String {
+    "1".into()
+}
+
+fn e_um(s: &str) -> bool {
+    s.trim() == "1"
+}
+
 fn e_zero(s: &str) -> bool {
     s.trim().is_empty() || s.trim() == "0"
 }
@@ -187,6 +195,44 @@ pub enum FormaBainha {
     Fechada,
     Gota,
     Enrolada,
+}
+
+/// Como as duas abas se encontram no canto.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EncontroCanto {
+    /// as duas pontas se encontram numa diagonal
+    #[default]
+    Topo,
+    /// a primeira aba cobre a ponta da segunda
+    Sobreposto,
+    /// a segunda aba cobre a ponta da primeira
+    Sob,
+    /// nenhuma avança: só o alívio
+    Aberto,
+}
+
+/// Alívio feito junto com o fechamento do canto.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AlivioDoCanto {
+    #[default]
+    Nenhum,
+    Redondo,
+    Quadrado,
+    Rasgo,
+}
+
+/// Forma do alívio de canto.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FormaAlivioCanto {
+    #[default]
+    Redondo,
+    Quadrado,
+    Gota,
+    Aeronautico,
+    Rasgo,
 }
 
 /// O que a linha da dobra marca na zona dobrada.
@@ -426,6 +472,18 @@ pub enum Definicao {
         origem: [f64; 3],
         x: [f64; 3],
         normal: [f64; 3],
+    },
+    /// plano sobre uma face plana, com a origem num ponto dela: anda com a face na direção da normal
+    PlanoDeFace {
+        origem: [f64; 3],
+        x: [f64; 3],
+        normal: [f64; 3],
+    },
+    /// plano que passa por um eixo, girado de outro plano: serve à aba inclinada
+    PlanoAngulo {
+        base: Plano,
+        eixo: Eixo,
+        angulo: String,
     },
     Ponto {
         x: String,
@@ -801,6 +859,53 @@ pub enum Comando {
         centro: [f64; 3],
         #[serde(default, skip_serializing_if = "Option::is_none")]
         k: Option<String>,
+    },
+    /// chapa: fecha o canto entre duas abas de 90°
+    CantoFechado {
+        /// ponto no vértice da chapa
+        em: [f64; 3],
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        encontro: EncontroCanto,
+        /// entre as faces que se encontram
+        folga: String,
+        /// quanto da espessura a aba de cima cobre, de 0 a 1
+        #[serde(default = "um", skip_serializing_if = "e_um")]
+        cobertura: String,
+        /// a cobertura não passa de metade da espessura
+        #[serde(default, skip_serializing_if = "falso")]
+        estreito: bool,
+        /// repete em todos os cantos entre abas de 90°
+        #[serde(default, skip_serializing_if = "falso")]
+        todos: bool,
+        /// troca qual aba é a primeira
+        #[serde(default, skip_serializing_if = "falso")]
+        inverter: bool,
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        alivio: AlivioDoCanto,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        alivio_tamanho: Option<String>,
+    },
+    /// chapa: corte no pé de duas abas
+    AlivioCanto {
+        em: [f64; 3],
+        tamanho: String,
+        #[serde(default, skip_serializing_if = "e_padrao")]
+        forma: FormaAlivioCanto,
+    },
+    /// chapa: recorte por um esboço, que acompanha a chapa pelas dobras
+    RecorteChapa {
+        esboco: String,
+        /// o contorno cresce (+) ou encolhe (-)
+        #[serde(default = "zero", skip_serializing_if = "e_zero")]
+        folga: String,
+        #[serde(default, skip_serializing_if = "falso")]
+        inverter: bool,
+        /// corta reto do plano do esboço, sem seguir as dobras
+        #[serde(default, skip_serializing_if = "falso")]
+        reto: bool,
+        /// o esboço foi feito sobre a chapa planificada
+        #[serde(default, skip_serializing_if = "falso")]
+        na_planificada: bool,
     },
     /// estrutural: perfis ao longo das linhas guia
     Membro(Box<Membro>),

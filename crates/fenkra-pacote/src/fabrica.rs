@@ -341,7 +341,9 @@ fn examinar(p: &PecaFabrica, o: &OpcoesFabrica) -> Exame {
     if p.revisao.trim().is_empty() {
         falta(Grau::Falta, "sem revisão: o nome sai sem ela", String::new());
     }
-    let r = fenkra_solidos::recompute(&p.doc);
+    // um cache só para a peça: a forma, a planificada e a conferência saem do mesmo cálculo
+    let mut cache = fenkra_solidos::Cache::default();
+    let r = fenkra_solidos::recompute_cached(&p.doc, &mut cache);
     if let Some(e) = &r.param_error {
         falta(Grau::Impede, "parâmetro inválido", e.clone());
     }
@@ -353,14 +355,14 @@ fn examinar(p: &PecaFabrica, o: &OpcoesFabrica) -> Exame {
             _ => {}
         }
     }
-    let tem_solido = fenkra_solidos::final_shape(&p.doc).is_some_and(|s| s.mass().volume > 1e-9);
+    let tem_solido = cache.forma_final(&p.doc).is_some_and(|s| s.mass().volume > 1e-9);
     if !tem_solido {
         falta(Grau::Impede, "a peça não tem sólido: nenhum arquivo de fabricação sai dela", String::new());
         return Exame { pendencias: l, tem_solido, plana: None, perfis: vec![] };
     }
     let mut plana = None;
     if e_chapa(p) {
-        match fenkra_solidos::planificada::planificar(&p.doc) {
+        match fenkra_solidos::planificada::planificar_com(&p.doc, &mut cache) {
             Ok(x) if x.valida() => plana = Some(x),
             Ok(x) => falta(Grau::Impede, "a planificada não serve para cortar: sem DXF", x.problemas().join("; ")),
             Err(e) => falta(Grau::Impede, "a chapa não planifica: sem DXF", e),

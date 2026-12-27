@@ -18,7 +18,7 @@ pub struct Idioma<'a> {
 }
 
 impl Idioma<'_> {
-    fn n(&self, v: f64, casas: usize) -> String {
+    pub(super) fn n(&self, v: f64, casas: usize) -> String {
         let s = format!("{v:.casas$}");
         if self.virgula {
             s.replace('.', ",")
@@ -28,7 +28,7 @@ impl Idioma<'_> {
     }
 
     /// Traduzido e pronto para HTML.
-    fn h(&self, s: &str) -> String {
+    pub(super) fn h(&self, s: &str) -> String {
         escapar(&(self.t)(s))
     }
 }
@@ -47,7 +47,7 @@ fn classe(c: Cor) -> &'static str {
 }
 
 /// Contorno convexo (cadeia monótona), sem repetir o primeiro ponto.
-fn casco(mut p: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
+pub(super) fn casco(mut p: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     p.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
     p.dedup();
     if p.len() < 3 {
@@ -72,17 +72,14 @@ fn casco(mut p: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
 
 fn pontos_da_forma(f: &Forma) -> Vec<V3> {
     let mut v = vec![];
-    for [z, cx, rx, ry] in &f.aneis {
-        for j in 0..20 {
-            let (s, c) = (j as f64 / 20. * std::f64::consts::TAU).sin_cos();
-            v.push(f.lugar.point([cx + rx * c, ry * s, *z]));
-        }
+    for a in &f.aneis {
+        v.extend((0..20).map(|j| f.lugar.point(f.no_anel(a, j as f64 / 20.))));
     }
     v
 }
 
 /// Figura da postura com as cores do mapa, vista de lado (`frente` falso) ou de frente.
-fn figura(m: &Manequim, p: &Postura, c: &Conforto, frente: bool) -> String {
+pub(super) fn figura(m: &Manequim, p: &Postura, c: &Conforto, frente: bool) -> String {
     let e = corpo::esqueleto(&m.medidas, p);
     // de lado, a frente do corpo aponta para a direita da folha; de frente, a esquerda dele fica à direita
     let proj = |q: V3| if frente { ([q[1], -q[2]], q[0]) } else { ([q[0], -q[2]], -q[1]) };
@@ -168,7 +165,7 @@ fn grafico(id: &Idioma, s: &[Amostra]) -> String {
     o
 }
 
-const CSS: &str = "body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#1d2329;background:#fff}h1{font-size:1.6rem;margin-bottom:.2rem}h2{margin-top:2rem;border-bottom:1px solid #cfd6dd}table{border-collapse:collapse;width:100%;margin:.5rem 0}td,th{border:1px solid #cfd6dd;padding:.25rem .5rem;text-align:left}th{background:#f1f4f7}.total td{background:#f7f9fb}.aviso{border:2px solid #b45309;padding:.6rem .8rem;font-weight:600}.fig{display:flex;gap:2rem;justify-content:center}.fig svg{height:22rem;max-width:45%}.piso,.grade{stroke:#aab4be;stroke-width:1}.piso{stroke-width:6}polygon{stroke:#fff;stroke-width:5}.cn{fill:#a7b0ba}.cg{fill:#3f9d63}.ca{fill:#e0b02c}.cv{fill:#c8402f}.s0{color:#2c7a4b}.s1{color:#8a6500}.s2,.s3{color:#b0301f}.graf{width:100%}.graf text{font-size:11px;fill:#4a5561}polyline{fill:none;stroke-width:2}polyline.li{stroke:#1f6fb2}polyline.lr{stroke:#c8402f;stroke-dasharray:8 4}polyline.lb{stroke:#7a4fb0;stroke-dasharray:2 3}span.li{color:#1f6fb2}span.lr{color:#c8402f}span.lb{color:#7a4fb0}.linha{border-bottom:1px solid #8b96a1;min-height:1.6rem}small{color:#4a5561}@media print{body{margin:0}h2{break-after:avoid}table,.fig{break-inside:avoid}}";
+pub(super) const CSS: &str = "body{font:15px/1.5 system-ui,sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;color:#1d2329;background:#fff}h1{font-size:1.6rem;margin-bottom:.2rem}h2{margin-top:2rem;border-bottom:1px solid #cfd6dd}table{border-collapse:collapse;width:100%;margin:.5rem 0}td,th{border:1px solid #cfd6dd;padding:.25rem .5rem;text-align:left}th{background:#f1f4f7}.total td{background:#f7f9fb}.aviso{border:2px solid #b45309;padding:.6rem .8rem;font-weight:600}.fig{display:flex;gap:2rem;justify-content:center}.fig svg{height:22rem;max-width:45%}.piso,.grade{stroke:#aab4be;stroke-width:1}.piso{stroke-width:6}polygon{stroke:#fff;stroke-width:5}.cn{fill:#a7b0ba}.cg{fill:#3f9d63}.ca{fill:#e0b02c}.cv{fill:#c8402f}.s0{color:#2c7a4b}.s1{color:#8a6500}.s2,.s3{color:#b0301f}.graf{width:100%}.graf text{font-size:11px;fill:#4a5561}polyline{fill:none;stroke-width:2}polyline.li{stroke:#1f6fb2}polyline.lr{stroke:#c8402f;stroke-dasharray:8 4}polyline.lb{stroke:#7a4fb0;stroke-dasharray:2 3}span.li{color:#1f6fb2}span.lr{color:#c8402f}span.lb{color:#7a4fb0}.linha{border-bottom:1px solid #8b96a1;min-height:1.6rem}small{color:#4a5561}@media print{body{margin:0}h2{break-after:avoid}table,.fig{break-inside:avoid}}";
 
 /// Página completa de um manequim: postura, notas, levantamento e, se houver, a sequência no tempo.
 pub fn pagina(m: &Manequim, montagem: &str, id: &Idioma) -> String {

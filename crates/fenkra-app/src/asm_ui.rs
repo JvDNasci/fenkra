@@ -272,6 +272,8 @@ pub struct AsmState {
     pub isolar: crate::asm_isolar::Isolamento,
     /// painel Folga e envelope aberto (B122)
     pub varrido: Option<crate::asm_varrido::Estado>,
+    /// painel Mecanismo de barras aberto (B674)
+    pub barras4: Option<crate::asm_barras4::Estado>,
     /// mover respeitando as restrições (resolve ao soltar)
     pub respect: bool,
     /// parar o movimento no primeiro contato entre sólidos
@@ -442,6 +444,7 @@ impl AsmState {
             interf: None,
             isolar: Default::default(),
             varrido: None,
+            barras4: None,
             respect: true,
             stop_collision: false,
             editing_part: None,
@@ -929,7 +932,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
         _ => {
             let is_asm = matches!(
                 c,
-                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmVarrido | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
+                Cmd::AsmInsert | Cmd::AsmNewPart | Cmd::AsmGroup | Cmd::AsmReplace | Cmd::AsmMate(_) | Cmd::AsmFix | Cmd::AsmRigid | Cmd::AsmSolve | Cmd::AsmNumber | Cmd::AsmInterf | Cmd::AsmVarrido | Cmd::AsmBarras | Cmd::AsmSubAsm | Cmd::AsmPattern | Cmd::AsmMirror | Cmd::AsmReuse | Cmd::AsmDeferred
                     | Cmd::AsmJoint(_) | Cmd::AsmAutoJoints | Cmd::AsmSimulate | Cmd::AsmDisplay | Cmd::AsmBom | Cmd::AsmSubFromSel | Cmd::AsmFeat(_) | Cmd::AsmLink | Cmd::AsmFasteners | Cmd::AsmConjunto | Cmd::AsmFileira | Cmd::AsmRegrasCor | Cmd::AsmCatalogo | Cmd::AsmGears | Cmd::AsmChaveta | Cmd::AsmCalculo
             );
             let Some(st) = app.asm.as_mut() else {
@@ -1046,7 +1049,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                 Cmd::AsmConjunto => {
                     if st.conjunto.is_none() {
                         if let Err(m) = crate::asm_conjunto::abrir(st, None) {
-                            app.toast(tr(&m).to_string(), true);
+                            app.toast(crate::i18n::tr_msg(&m).to_string(), true);
                             return true;
                         }
                     }
@@ -1054,7 +1057,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                 Cmd::AsmFileira => {
                     if st.fileira.is_none() {
                         if let Err(m) = crate::asm_fileira::abrir(st, None) {
-                            app.toast(tr(&m).to_string(), true);
+                            app.toast(crate::i18n::tr_msg(&m).to_string(), true);
                             return true;
                         }
                     }
@@ -1144,7 +1147,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                         let eixo = match eixo_do_suporte(st, suporte) {
                             Ok(e) => e,
                             Err(e) => {
-                                app.toast(tr(&e).to_string(), true);
+                                app.toast(crate::i18n::tr_msg(&e).to_string(), true);
                                 return true;
                             }
                         };
@@ -1155,7 +1158,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                                 id
                             }
                             Err(e) => {
-                                app.toast(tr(&e).to_string(), true);
+                                app.toast(crate::i18n::tr_msg(&e).to_string(), true);
                                 return true;
                             }
                         }
@@ -1187,6 +1190,7 @@ pub fn command(app: &mut App, c: Cmd) -> bool {
                 }
                 Cmd::AsmInterf => crate::asm_interf::abrir(st),
                 Cmd::AsmVarrido => crate::asm_varrido::abrir(st),
+                Cmd::AsmBarras => crate::asm_barras4::abrir(st),
                 _ => return false,
             }
         }
@@ -1582,6 +1586,7 @@ pub fn contexto_na_cena(st: Option<&AsmState>, cena: &mut crate::render::Scene) 
 }
 
 pub fn save(app: &mut App) {
+    crate::ergonomia_ui::repor(app);
     let Some(st) = app.asm.as_mut() else { return };
     crate::asm_varrido::antes_de_salvar(st);
     let path = match &st.file {
@@ -1920,7 +1925,7 @@ pub fn tree(app: &mut App, ui: &mut egui::Ui) {
                 *act = Some((n.id, if matches!(n.kind, NodeKind::Group) { 9 } else { 2 }));
             }
             let r = match &err {
-                Some(e) => r.on_hover_text(e),
+                Some(e) => r.on_hover_text(crate::i18n::tr_msg(&e).to_string()),
                 None => r,
             };
             r.context_menu(|ui| {
@@ -2939,10 +2944,10 @@ fn serie_ui(ui: &mut egui::Ui, s: &mut SerieFuros, alvos: &mut Vec<Id>, names: &
 
     crate::editor::section(ui, "Verificação");
     for m in rel.erros.iter().chain(&rel.faltas) {
-        ui.label(RichText::new(format!("⚠ {m}")).color(crate::theme::st_err()).small());
+        ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&m))).color(crate::theme::st_err()).small());
     }
     for m in &rel.avisos {
-        ui.label(RichText::new(format!("⚠ {m}")).color(crate::theme::st_warn()).small());
+        ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&m))).color(crate::theme::st_warn()).small());
     }
     if s.gravar && ui.button(tr("✔ Verificar peças")).on_hover_text(tr("Confere na tabela de furos se toda peça do escopo recebeu o furo.")).clicked() {
         acao = Some(AcaoSerie::Verificar);
@@ -2950,7 +2955,7 @@ fn serie_ui(ui: &mut egui::Ui, s: &mut SerieFuros, alvos: &mut Vec<Id>, names: &
     for v in verif.into_iter().flatten() {
         match &v.motivo {
             None => ui.label(RichText::new(format!("✔ {} ({})", v.nome, v.furos)).color(crate::theme::st_ok()).small()),
-            Some(m) => ui.label(RichText::new(format!("⚠ {}: {m}", v.nome)).color(crate::theme::st_err()).small()),
+            Some(m) => ui.label(RichText::new(format!("⚠ {}: {}", v.nome, crate::i18n::tr_msg(&m))).color(crate::theme::st_err()).small()),
         };
     }
     acao
@@ -3417,7 +3422,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
                         ui.text_edit_singleline(&mut st.asm.name);
                     });
                     let parts = st.asm.nodes.iter().filter(|n| !matches!(n.kind, NodeKind::Group)).count();
-                    ui.label(format!("{parts} componente(s) · {} restrição(ões) · {} GDL livres", st.asm.mates.len(), st.report.dof));
+                    ui.label(format!("{parts} {} · {} {} · {} {}", tr("componente(s)"), st.asm.mates.len(), tr("restrição(ões)"), st.report.dof, tr("GDL livres")));
                     crate::editor::check(ui, &mut st.asm.relational, "projeto relacional (peças novas fixas na origem; forma por links entre peças)");
                     crate::editor::check(ui, &mut st.view_only, "modo visualização (sem mover nem restringir)");
                     crate::editor::section(ui, "Parâmetros da montagem");
@@ -3486,7 +3491,7 @@ pub fn panel(app: &mut App, ui: &mut egui::Ui) {
             Ok(()) => {
                 aviso_links = Some((tr("Restrição reancorada").to_string(), false));
             }
-            Err(e) => aviso_links = Some((format!("{}: {}", tr("Não deu para reancorar"), tr(&e)), true)),
+            Err(e) => aviso_links = Some((format!("{}: {}", tr("Não deu para reancorar"), crate::i18n::tr_msg(&e).to_string()), true)),
         }
     }
     if let Some(id) = reinit {
@@ -4044,7 +4049,7 @@ fn publicacoes_panel(st: &mut AsmState, ui: &mut egui::Ui, comp: Id) -> Option<(
         _ => return None,
     };
     if let Err(e) = r {
-        return Some((tr(&e).to_string(), true));
+        return Some((crate::i18n::tr_msg(&e).to_string(), true));
     }
     match links::gravar_peca(&full, &d, &mut st.cache) {
         Ok(()) => {
@@ -4146,7 +4151,7 @@ pub fn contexto_window(app: &mut App, ctx: &egui::Context) {
         let nota = if produto { tr("O produto nasce vazio e abre como a montagem ativa; se voltar sem nada dentro, ele some com o arquivo.") } else { tr("O arquivo só é gravado no Salvar da montagem: cancelar não deixa nada para trás.") };
         ui.label(RichText::new(nota).weak().small());
         if let Some(m) = &nova.msg {
-            ui.label(RichText::new(tr(m)).color(crate::theme::st_err()));
+            ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_err()));
         }
         ui.horizontal(|ui| {
             criar = ui.button(RichText::new(tr("Criar")).strong()).clicked();
@@ -4473,7 +4478,7 @@ pub fn bom_window(app: &mut App, ctx: &egui::Context) {
                     ui.label(format!("{}{}{}{}", "    ".repeat(r.depth), if r.sub { "▣ " } else { "" }, r.name, cfg));
                     match &r.erro {
                         Some(e) => {
-                            ui.label(RichText::new(tr("configuração inexistente")).color(crate::theme::st_err())).on_hover_text(e);
+                            ui.label(RichText::new(tr("configuração inexistente")).color(crate::theme::st_err())).on_hover_text(crate::i18n::tr_msg(&e).to_string());
                         }
                         None => {
                             ui.label(&r.pn);
@@ -4671,7 +4676,7 @@ pub fn fasteners_window(app: &mut App, ctx: &egui::Context) {
             crate::editor::section(ui, "Avisos");
             egui::ScrollArea::vertical().max_height(140.).show(ui, |ui| {
                 for w in &f.warnings {
-                    ui.label(RichText::new(format!("⚠ {w}")).small());
+                    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&w))).small());
                 }
             });
         }
@@ -4925,7 +4930,7 @@ pub fn gears_window(app: &mut App, ctx: &egui::Context) {
                     ui.label(format!("{}: {} ({})", tr("Razão (giro da coroa por giro do pinhão)"), fmt(c.razao), crate::i18n::tr(if c.razao < 0. { "sentido contrário" } else { "mesmo sentido" })));
                 }
                 for a in &c.avisos {
-                    ui.label(RichText::new(format!("⚠ {a}")).small());
+                    ui.label(RichText::new(format!("⚠ {}", crate::i18n::tr_msg(&a))).small());
                 }
             }
         }

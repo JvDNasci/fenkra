@@ -277,11 +277,7 @@ pub fn hash_do_modelo(b: &BodyResult, m: &Modelo) -> u64 {
     }
     h.bytes(format!("{:?}", m.fixas).as_bytes());
     for c in &m.cargas {
-        let (faces, v): (&[u32], Vec<f64>) = match c {
-            Carga::Forca { faces, vetor } => (faces, vetor.to_vec()),
-            Carga::Pressao { faces, valor } => (faces, vec![*valor]),
-            Carga::Volume { aceleracao } => (&[], aceleracao.to_vec()),
-        };
+        let (faces, v) = (c.faces().unwrap_or_default(), c.numeros());
         h.bytes(format!("{faces:?}").as_bytes());
         v.iter().for_each(|x| h.num(*x));
     }

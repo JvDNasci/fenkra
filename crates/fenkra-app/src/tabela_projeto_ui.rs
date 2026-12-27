@@ -158,7 +158,7 @@ pub fn tabela_projeto(ui: &mut egui::Ui, doc: &mut Document) {
     });
     if let Some((ok, m)) = &msg {
         let cor = if *ok { crate::theme::st_ok() } else { crate::theme::st_err() };
-        ui.label(RichText::new(m).color(cor).small());
+        ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(cor).small());
     }
     let chave_aviso = aviso(ui);
     ui.ctx().data_mut(|d| {

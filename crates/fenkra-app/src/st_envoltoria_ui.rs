@@ -325,7 +325,7 @@ fn membros_ui(app: &App, ui: &mut egui::Ui, st: &mut Estado) {
     let mut recusa = None;
     c.trav.retain(|id| match env::recusa_no_travessao(&doc.name_of(*id)) {
         Some(m) if !trav_antes.contains(id) => {
-            recusa = Some(format!("{}: {}", doc.name_of(*id), tr(m)));
+            recusa = Some(format!("{}: {}", doc.name_of(*id), crate::i18n::tr_msg(&m).to_string()));
             false
         }
         Some(_) => false,
@@ -337,7 +337,7 @@ fn membros_ui(app: &App, ui: &mut egui::Ui, st: &mut Estado) {
         st.recusa = None;
     }
     if let Some(m) = &st.recusa {
-        ui.label(RichText::new(m).color(crate::theme::st_warn()).small());
+        ui.label(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_warn()).small());
     }
     if recebe {
         st.consumiu = crate::campos::fim(&ctx);
@@ -356,7 +356,7 @@ fn cargas_ui(doc: &Document, ui: &mut egui::Ui, st: &mut Estado) {
                 Ok(None) => ui.label(RichText::new(tr("não considerada")).color(crate::theme::st_warn()).small()),
                 Ok(Some(v)) if v == 0. => ui.label(RichText::new(tr("zero: não aplicada")).color(crate::theme::st_warn()).small()),
                 Ok(Some(v)) => ui.label(RichText::new(format!("{} {unidade}", crate::simulacao_ui::n3(v))).small()),
-                Err(e) => ui.label(RichText::new(e).color(crate::theme::st_err()).small()),
+                Err(e) => ui.label(RichText::new(crate::i18n::tr_msg(&e).to_string()).color(crate::theme::st_err()).small()),
             };
             ui.end_row();
         }

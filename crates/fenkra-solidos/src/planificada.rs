@@ -10,9 +10,10 @@
 
 use crate::chapa;
 use crate::geo3d::{self, V3};
-use crate::{final_shape, passos_planificados, recompute, tabela_dobras, BendRow, Status};
+use crate::{chapa_desdobra, recompute_cached, tabela_dobras, BendRow, Cache, Status};
 use fenkra_core::{BoolOp, Document, FeatureKind, Id};
-use fenkra_kernel::{Bool, Seg2};
+use fenkra_kernel::{ArestaSecao, Bool, FormaAresta, Seg2, Shape};
+use std::collections::HashMap;
 
 /// Volume comum (mm³) acima do qual duas partes da planificada contam como sobrepostas.
 pub const VOLUME_SOBREPOSTO: f64 = 0.01;
@@ -193,7 +194,7 @@ pub fn densidade(material: &str) -> Option<f64> {
     Some(d)
 }
 
-fn eh_comando_de_chapa(k: &FeatureKind) -> bool {
+pub(crate) fn eh_comando_de_chapa(k: &FeatureKind) -> bool {
     matches!(
         k,
         FeatureKind::SmWall(_)
@@ -293,6 +294,102 @@ fn giro_em(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
 /// máximo ~6° por vértice, então arco nunca passa disso.
 const CANTO: f64 = 0.35;
 
+/// Aresta da seção no plano do desenho.
+struct Aresta2 {
+    forma: FormaAresta,
+    /// meio do arco ou centro do círculo
+    apoio: [f64; 2],
+    pontos: Vec<[f64; 2]>,
+}
+
+/// Laço da seção em entidades. Arco e círculo do sólido saem como são; retas e curvas livres seguidas
+/// passam por `chapa::chain_segs`, que junta as retas alinhadas e reconhece o arco amostrado (contorno de
+/// aba curva). Antes tudo era amostrado e o arco tangente a uma reta saía em retalhos.
+fn arestas_em_entidades(l: &[Aresta2]) -> Vec<Entidade> {
+    let dist = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]);
+    if let [Aresta2 { forma: FormaAresta::Circulo(_), apoio, pontos }] = l {
+        return vec![Entidade::Circulo { centro: *apoio, raio: dist(*apoio, pontos[0]) }];
+    }
+    let arco_ = |a: &Aresta2| matches!(a.forma, FormaAresta::Arco(_));
+    // emenda de menos de 1 µm não é aresta
+    let uteis: Vec<&Aresta2> = l.iter().filter(|a| a.pontos.windows(2).map(|w| dist(w[0], w[1])).sum::<f64>() > 1e-3).collect();
+    let Some(inicio) = uteis.iter().position(|a| arco_(a)) else {
+        let mut p: Vec<[f64; 2]> = vec![];
+        for a in l {
+            p.extend(a.pontos.iter().skip(usize::from(!p.is_empty())));
+        }
+        return laco_em_entidades(&p);
+    };
+    let n = uteis.len();
+    let mut out: Vec<Entidade> = vec![];
+    let mut solto: Vec<[f64; 2]> = vec![];
+    for k in 0..n {
+        let a = uteis[(inicio + k) % n];
+        if arco_(a) {
+            trecho_aberto(&std::mem::take(&mut solto), &mut out);
+            let (p, q) = (a.pontos[0], a.pontos[a.pontos.len() - 1]);
+            out.push(arco(p, a.apoio, q).unwrap_or(Entidade::Linha(p, q)));
+        } else {
+            solto.extend(a.pontos.iter().skip(usize::from(!solto.is_empty())));
+        }
+    }
+    trecho_aberto(&solto, &mut out);
+    // círculo que o sólido guarda em pedaços
+    if let Some(Entidade::Arco { centro, raio, .. }) = out.first().cloned() {
+        if out.iter().all(|e| matches!(e, Entidade::Arco { centro: c, raio: r, .. } if dist(*c, centro) < 1e-6 && (r - raio).abs() < 1e-6)) {
+            return vec![Entidade::Circulo { centro, raio }];
+        }
+    }
+    out
+}
+
+/// Trecho aberto de retas e curvas livres, cortado nos cantos vivos.
+fn trecho_aberto(p: &[[f64; 2]], out: &mut Vec<Entidade>) {
+    let mut v: Vec<[f64; 2]> = vec![];
+    for q in p {
+        if v.last().is_none_or(|l| (l[0] - q[0]).hypot(l[1] - q[1]) > 1e-3) {
+            v.push(*q);
+        }
+    }
+    // a ponta certa é a do fim: ela encosta no arco seguinte
+    if let (Some(l), Some(q)) = (v.last_mut(), p.last()) {
+        *l = *q;
+    }
+    if v.len() < 2 {
+        return;
+    }
+    let mut de = 0;
+    for i in 1..v.len() {
+        if i + 1 == v.len() || giro_em(v[i - 1], v[i], v[i + 1]) > CANTO {
+            segmentos(&v[de..=i], out);
+            de = i;
+        }
+    }
+}
+
+/// Trecho liso em entidades exatas.
+fn segmentos(pts: &[[f64; 2]], out: &mut Vec<Entidade>) {
+    for s in chapa::chain_segs(pts) {
+        match s {
+            Seg2::Line(a, b) => out.push(Entidade::Linha(a, b)),
+            Seg2::Arc(a, m, b) => out.push(arco(a, m, b).unwrap_or(Entidade::Linha(a, b))),
+            Seg2::Spline(q) => out.push(Entidade::Polilinha(q, false)),
+            Seg2::Circle(c, r) => out.push(Entidade::Circulo { centro: c, raio: r }),
+            Seg2::Ellipse(c, m, r, t0, t1) => {
+                // o DXF da planificada não tem elipse: sai como polilinha fina
+                let maior = m[0].hypot(m[1]).max(1e-12);
+                let (ux, uy) = (m[0] / maior, m[1] / maior);
+                let q = (0..=64).map(|i| {
+                    let t = t0 + (t1 - t0) * i as f64 / 64.;
+                    let (a, b) = (maior * t.cos(), r * t.sin());
+                    [c[0] + a * ux - b * uy, c[1] + a * uy + b * ux]
+                }).collect();
+                out.push(Entidade::Polilinha(q, false));
+            }
+        }
+    }
+}
+
 /// Laço fechado (polilinha 2D amostrada) em entidades exatas. O laço é cortado nos cantos vivos;
 /// cada trecho liso (retas e arcos tangentes) vira linhas e arcos por `chapa::chain_segs`.
 fn laco_em_entidades(p: &[[f64; 2]]) -> Vec<Entidade> {
@@ -316,27 +413,7 @@ fn laco_em_entidades(p: &[[f64; 2]]) -> Vec<Entidade> {
     let giro = |i: usize| giro_em(v[(i + n - 1) % n], v[i], v[(i + 1) % n]);
     let cantos: Vec<usize> = (0..n).filter(|i| giro(*i) > CANTO).collect();
     let mut out = vec![];
-    let mut trecho = |pts: &[[f64; 2]]| {
-        for s in chapa::chain_segs(pts) {
-            match s {
-                Seg2::Line(a, b) => out.push(Entidade::Linha(a, b)),
-                Seg2::Arc(a, m, b) => out.push(arco(a, m, b).unwrap_or(Entidade::Linha(a, b))),
-                Seg2::Spline(q) => out.push(Entidade::Polilinha(q, false)),
-                Seg2::Circle(c, r) => out.push(Entidade::Circulo { centro: c, raio: r }),
-                Seg2::Ellipse(c, m, r, t0, t1) => {
-                    // o DXF da planificada não tem elipse: sai como polilinha fina
-                    let maior = m[0].hypot(m[1]).max(1e-12);
-                    let (ux, uy) = (m[0] / maior, m[1] / maior);
-                    let q = (0..=64).map(|i| {
-                        let t = t0 + (t1 - t0) * i as f64 / 64.;
-                        let (a, b) = (maior * t.cos(), r * t.sin());
-                        [c[0] + a * ux - b * uy, c[1] + a * uy + b * ux]
-                    }).collect();
-                    out.push(Entidade::Polilinha(q, false));
-                }
-            }
-        }
-    };
+    let mut trecho = |pts: &[[f64; 2]]| segmentos(pts, &mut out);
     if cantos.is_empty() {
         let mut fechado = v.clone();
         fechado.push(v[0]);
@@ -359,16 +436,39 @@ fn laco_em_entidades(p: &[[f64; 2]]) -> Vec<Entidade> {
     out
 }
 
+/// Volume comum de duas ferramentas; as que nem se tocam pela caixa saem sem booleana.
+fn volume_comum(a: &Shape, b: &Shape) -> f64 {
+    let longe = match (a.bbox(), b.bbox()) {
+        (Some((la, ha)), Some((lb, hb))) => (0..3).any(|k| ha[k] < lb[k] || hb[k] < la[k]),
+        _ => true,
+    };
+    if longe {
+        return 0.;
+    }
+    a.boolean(b, Bool::Common).ok().filter(|c| !c.is_null()).map_or(0., |c| c.mass().volume)
+}
+
 /// Planifica a peça de chapa do documento (planificada exata).
 pub fn planificar(doc: &Document) -> Result<Planificada, String> {
+    crate::com_cache_lembrado(|c| planificar_com(doc, c))
+}
+
+/// O contorno levado às entidades e às coordenadas do blank.
+type LacoPlano = Vec<Aresta2>;
+
+/// `planificar` com o cache de quem chama: o que o cálculo já fez da planificada não é refeito. O cache
+/// fica no estado planificado; quem precisa da forma dobrada guarda a dela antes.
+pub fn planificar_com(doc: &Document, cache: &mut Cache) -> Result<Planificada, String> {
+    let efetivo = doc.efetivo().map_err(|e| e.to_string())?;
+    let doc: &Document = &efetivo;
     let sheet = doc.sheet.as_ref().ok_or("a peça não é de chapa: defina os parâmetros de chapa")?;
     let mut flat = doc.clone();
     flat.sheet.as_mut().unwrap().flat = true;
-    let r = recompute(&flat);
+    let r = recompute_cached(&flat, cache);
     if let Some(e) = &r.param_error {
         return Err(format!("parâmetros inválidos: {e}"));
     }
-    let shape = final_shape(&flat).ok_or("a chapa não gerou corpo na planificada")?;
+    let shape = cache.forma_final(&flat).ok_or("a chapa não gerou corpo na planificada")?;
     let vars = flat.eval_params().map_err(|e| e.to_string())?;
     let t = fenkra_core::expr::eval_str(&sheet.thickness, &vars).map_err(|e| format!("espessura: {e}"))?;
 
@@ -394,8 +494,33 @@ pub fn planificar(doc: &Document) -> Result<Planificada, String> {
     // laços da seção: o que está dentro de outro laço é furo
     let (lo, hi) = shape.bbox().ok_or("corpo sem dimensões")?;
     let meia = geo3d::dist(lo, hi) + 10.;
-    let lacos3 = shape.section_loops(origem, n, meia).map_err(|e| e.0)?;
-    let mut lacos: Vec<Vec<[f64; 2]>> = lacos3.iter().map(|l| l.iter().map(|p| p2(*p)).collect::<Vec<_>>()).filter(|l| l.len() >= 3).collect();
+    let lacos3: Vec<Vec<ArestaSecao>> = shape.section_edges(origem, n, meia).map_err(|e| e.0)?;
+    let mut arestas: Vec<LacoPlano> = lacos3
+        .iter()
+        .map(|l| {
+            l.iter()
+                .map(|a| Aresta2 {
+                    forma: a.forma,
+                    apoio: match a.forma {
+                        FormaAresta::Arco(p) | FormaAresta::Circulo(p) => p2(p),
+                        _ => [0.; 2],
+                    },
+                    pontos: a.pontos.iter().map(|p| p2(*p)).collect(),
+                })
+                .collect::<LacoPlano>()
+        })
+        .filter(|l: &LacoPlano| l.iter().map(|a| a.pontos.len().saturating_sub(1)).sum::<usize>() >= 3)
+        .collect();
+    let mut lacos: Vec<Vec<[f64; 2]>> = arestas
+        .iter()
+        .map(|l| {
+            let mut v: Vec<[f64; 2]> = vec![];
+            for a in l {
+                v.extend(a.pontos.iter().skip(usize::from(!v.is_empty())));
+            }
+            v
+        })
+        .collect();
     let mut contorno = vec![];
     let mut furos = vec![];
     let mut externo = vec![false; lacos.len()];
@@ -425,11 +550,16 @@ pub fn planificar(doc: &Document) -> Result<Planificada, String> {
             *q = [q[0] - mn[0], q[1] - mn[1]];
         }
     }
-    for (l, ext) in lacos.iter().zip(&externo) {
+    for a in arestas.iter_mut().flatten() {
+        for q in a.pontos.iter_mut().chain([&mut a.apoio]) {
+            *q = [q[0] - mn[0], q[1] - mn[1]];
+        }
+    }
+    for (l, ext) in arestas.iter().zip(&externo) {
         if *ext {
-            contorno.extend(laco_em_entidades(l));
+            contorno.extend(arestas_em_entidades(l));
         } else {
-            furos.extend(laco_em_entidades(l));
+            furos.extend(arestas_em_entidades(l));
         }
     }
 
@@ -459,33 +589,80 @@ pub fn planificar(doc: &Document) -> Result<Planificada, String> {
         .collect();
 
     // sobreposição: duas ferramentas que somam material no mesmo lugar da chapa plana
-    let passos = passos_planificados(doc);
-    let nome = |id: Id| flat.feature(id).map(|f| f.name.clone()).unwrap_or_default();
-    let somas: Vec<_> = passos.iter().filter(|p| p.op == BoolOp::Add && !p.ferramenta.is_null()).collect();
-    let mut sobreposicoes = vec![];
-    for i in 0..somas.len() {
-        for j in i + 1..somas.len() {
-            if somas[i].feature == somas[j].feature {
-                continue;
-            }
-            let Ok(comum) = somas[i].ferramenta.boolean(&somas[j].ferramenta, Bool::Common) else { continue };
-            if comum.is_null() {
-                continue;
-            }
-            let v = comum.mass().volume;
-            if v > VOLUME_SOBREPOSTO && !sobreposicoes.iter().any(|s: &Sobreposicao| s.a == somas[i].feature && s.b == somas[j].feature) {
-                sobreposicoes.push(Sobreposicao { a: somas[i].feature, b: somas[j].feature, nome_a: nome(somas[i].feature), nome_b: nome(somas[j].feature), volume: v });
+    let passos = cache.passos(&flat);
+    let mut pares: Vec<(Id, Id, f64)> = vec![];
+    {
+        let somas: Vec<_> = passos.iter().filter(|p| p.op == BoolOp::Add && !p.ferramenta.is_null()).collect();
+        for i in 0..somas.len() {
+            for j in i + 1..somas.len() {
+                let (a, b) = (somas[i].feature, somas[j].feature);
+                if a == b || pares.iter().any(|p| p.0 == a && p.1 == b) {
+                    continue;
+                }
+                let v = volume_comum(&somas[i].ferramenta, &somas[j].ferramenta);
+                if v > VOLUME_SOBREPOSTO {
+                    pares.push((a, b, v));
+                }
             }
         }
+    }
+
+    // o mesmo documento dobrado: diz o que já era assim na peça e o que só acontece ao planificar
+    let dobra = |id: Id| flat.feature(id).is_none_or(|f| matches!(f.kind, FeatureKind::SmBend(_)) || chapa_desdobra::e_dobra(&f.kind));
+    let sem_corte: Vec<Id> = flat.active_features().map(|(_, f)| f).filter(|f| !eh_comando_de_chapa(&f.kind)).filter(|f| matches!(r.status.get(&f.id), Some(Status::Error(_) | Status::Warning(_)))).map(|f| f.id).collect();
+    let mut dobrado = None;
+    let ha_corte_comum = flat.active_features().any(|(_, f)| !eh_comando_de_chapa(&f.kind) && (matches!(f.kind, FeatureKind::Hole(_)) || passos.iter().any(|p| p.feature == f.id && p.op != BoolOp::Add)));
+    let no_plano = if ha_corte_comum { cache.variacoes(&flat) } else { HashMap::new() };
+    let mut na_peca = HashMap::new();
+    if ha_corte_comum || pares.iter().any(|p| !(dobra(p.0) && dobra(p.1))) || !sem_corte.is_empty() {
+        let mut d = flat.clone();
+        d.sheet.as_mut().unwrap().flat = false;
+        let rd = recompute_cached(&d, cache);
+        dobrado = Some((rd, cache.passos(&d)));
+        if ha_corte_comum {
+            na_peca = cache.variacoes(&d);
+        }
+    }
+
+    // Material posto de propósito sobre a aba (extrusão que a prolonga, canto fechado com o seu solape de
+    // emenda) já se cruza com ela na peça dobrada. Colisão é a que aparece ao planificar, ou a de duas abas.
+    let nome = |id: Id| flat.feature(id).map(|f| f.name.clone()).unwrap_or_default();
+    let mut sobreposicoes = vec![];
+    for (a, b, volume) in pares {
+        if let Some((_, pd)) = dobrado.as_ref().filter(|_| !(dobra(a) && dobra(b))) {
+            let de = |id: Id| pd.iter().filter(move |p| p.feature == id && p.op == BoolOp::Add && !p.ferramenta.is_null());
+            let na_peca: f64 = de(a).flat_map(|x| de(b).map(move |y| volume_comum(&x.ferramenta, &y.ferramenta))).sum();
+            // no arco da dobra o volume dobrado e o plano diferem pela posição da fibra neutra
+            if volume <= na_peca * 1.5 + VOLUME_SOBREPOSTO {
+                continue;
+            }
+        }
+        sobreposicoes.push(Sobreposicao { a, b, nome_a: nome(a), nome_b: nome(b), volume });
     }
 
     // comando ausente: erro na planificada, ou nenhum rastro (corpo, marca de ferramenta ou dobra)
     let mut ausentes = vec![];
     for (_, f) in flat.active_features() {
+        let status = r.status.get(&f.id);
         if !eh_comando_de_chapa(&f.kind) {
+            // furo, extrusão, filete: o que vale na peça dobrada e falha no plano sumiria do corte sem aviso
+            let na_dobrada = dobrado.as_ref().and_then(|(rd, _)| rd.status.get(&f.id));
+            match status {
+                Some(Status::Error(m)) => ausentes.push(Ausente { feature: f.id, nome: f.name.clone(), motivo: m.clone() }),
+                Some(Status::Warning(m)) if matches!(na_dobrada, Some(Status::Ok)) => ausentes.push(Ausente { feature: f.id, nome: f.name.clone(), motivo: m.clone() }),
+                _ => {
+                    // corte que tira material num estado e não tira nada no outro
+                    let v = |m: &HashMap<Id, f64>| m.get(&f.id).copied().unwrap_or(0.).min(0.).abs();
+                    let (p, d) = (v(&no_plano), v(&na_peca));
+                    if p.max(d) > VOLUME_SOBREPOSTO && p.min(d) < 1e-3 * p.max(d) {
+                        let motivo = if p < d { "o corte aparece na peça dobrada e não na planificada" } else { "o corte aparece na planificada e não na peça dobrada" };
+                        ausentes.push(Ausente { feature: f.id, nome: f.name.clone(), motivo: motivo.into() });
+                    }
+                }
+            }
             continue;
         }
-        if let Some(Status::Error(m)) = r.status.get(&f.id) {
+        if let Some(Status::Error(m)) = status {
             ausentes.push(Ausente { feature: f.id, nome: f.name.clone(), motivo: m.clone() });
             continue;
         }

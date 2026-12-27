@@ -166,13 +166,14 @@ mod testes {
         let mut pedidos = vec![];
         for _ in 0..4 {
             visiveis = 0;
-            let saida = ctx.run_ui(Default::default(), |ui| {
+            let mut saida = ctx.run_ui(Default::default(), |ui| {
                 for k in 0..7u8 {
                     if visivel(ui, Id::unique(("t", k)), egui::pos2(40. * k as f32, 10.), false, false, if k == 3 { 2 } else { 1 }) {
                         visiveis += 1;
                     }
                 }
             });
+            saida.textures_delta.clear();
             pedidos.push(saida.viewport_output.values().map(|v| v.repaint_delay).min().unwrap_or_default());
         }
         assert_eq!(visiveis, 1);

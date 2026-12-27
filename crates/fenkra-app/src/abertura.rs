@@ -75,6 +75,11 @@ impl Enquadrar {
         self.apos_cena = true;
     }
 
+    /// Ainda vai enquadrar o que abriu: outro enquadramento pedido agora seria desfeito.
+    pub fn pendente(&self) -> bool {
+        self.ao_resultar || self.apos_cena
+    }
+
     /// A cena subiu: devolve true uma vez se é hora de enquadrar.
     pub fn cena_subiu(&mut self) -> bool {
         std::mem::take(&mut self.apos_cena)

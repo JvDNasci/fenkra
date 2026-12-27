@@ -691,13 +691,24 @@ pub(crate) fn residuals(a: &Assembly, pl: &HashMap<Id, Placement>, vars: &HashMa
                 let q = pa.to_local(ob);
                 let n = profile.len();
                 let mut best = f64::MAX;
+                // seguidor de ponta (raio zero): a distância precisa de lado, senão a derivada some no contato
+                let raio = num(radius);
+                let area = if raio.abs() < 1e-9 { (0..n).fold([0.; 3], |s, i| {
+                        let c = cross(profile[i], profile[(i + 1) % n]);
+                        [s[0] + c[0], s[1] + c[1], s[2] + c[2]]
+                    }) } else { [0.; 3] };
+                let mut lado = 1.;
                 for i in 0..n {
                     let (p0, p1) = (profile[i], profile[(i + 1) % n]);
                     let e = sub(p1, p0);
                     let t = (dot(sub(q, p0), e) / dot(e, e).max(1e-18)).clamp(0., 1.);
-                    best = best.min(norm(sub(q, [p0[0] + e[0] * t, p0[1] + e[1] * t, p0[2] + e[2] * t])));
+                    let d = norm(sub(q, [p0[0] + e[0] * t, p0[1] + e[1] * t, p0[2] + e[2] * t]));
+                    if d < best {
+                        best = d;
+                        lado = if dot(cross(e, sub(q, p0)), area) > 0. { -1. } else { 1. };
+                    }
                 }
-                r.push(best - num(radius));
+                r.push(best * lado - raio);
             }
         }
         if drives {

@@ -596,7 +596,9 @@ SO_INTERFACE |= {"sm_dobra_conica"}
 ic("molde", B=Z((6, 44), (42, 44), (42, 34), (32, 34), (32, 26), (16, 26), (16, 34), (6, 34)), R=Z((6, 4), (42, 4), (42, 22), (36, 22), (36, 13), (12, 13), (12, 22), (6, 22)))
 # B122: o braço no começo e no fim do giro e o arco que ele varre
 ic("mec_varrido", B=L((9, 39), (40, 39)) + L((9, 39), (9, 8)) + C(9, 39, 4), R="M40 33A31 31 0 0 0 15 8M31 33A22 22 0 0 0 15 17")
-SO_INTERFACE |= {"molde", "mec_varrido"}
+# B674: a base com os dois apoios e as três barras que se movem, com os pinos nas pontas
+ic("mec_barras", B=L((12, 38), (38, 38)) + C(8, 38, 3.5) + C(42, 38, 3.5), R=L((9.5, 34.5), (14.5, 22)) + L((18.8, 17), (33, 11.2)) + L((37.5, 13.5), (41.2, 34.3)) + C(16, 18.5, 3.5) + C(36.5, 10, 3.5))
+SO_INTERFACE |= {"molde", "mec_varrido", "mec_barras"}
 
 # B506: barra de vistas. A face tracejada é a de trás (ou de baixo) que a vista mostra; vista normal é
 # a seta perpendicular ao plano; zoom na seleção é a lupa sobre a peça.

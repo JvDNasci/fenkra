@@ -33,7 +33,7 @@ pub(super) fn executar(st: &mut DwgState) -> (String, bool) {
     st.invalidate();
     let mut msg = format!("{}: {} {}, {} {}{}", tr("Desenho automático"), r.cotas, tr("cotas"), r.centros, tr("marcas de centro"), if r.tabela { format!(", {}", tr("tabela de furos")) } else { String::new() });
     for a in &r.avisos {
-        msg.push_str(&format!(" · {}", tr(a)));
+        msg.push_str(&format!(" · {}", crate::i18n::tr_msg(&a).to_string()));
     }
     (msg, !r.avisos.is_empty() && r.cotas == 0)
 }

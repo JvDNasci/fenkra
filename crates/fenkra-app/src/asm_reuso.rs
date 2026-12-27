@@ -90,7 +90,7 @@ fn concluir(app: &mut App) {
     match aceitar(st) {
         Ok(r) if r.nao_herdadas.is_empty() => app.toast(format!("{} {} · {} {}", r.criados.len(), tr("componentes montados"), r.restricoes, tr("restrições herdadas")), false),
         Ok(r) => app.toast(format!("{} {}. {} {}", r.criados.len(), tr("componentes montados"), tr("Sem face correspondente em algum furo, ficou de fora:"), r.nao_herdadas.join(", ")), true),
-        Err(m) => app.toast(tr(&m).to_string(), true),
+        Err(m) => app.toast(crate::i18n::tr_msg(&m).to_string(), true),
     }
 }
 
@@ -143,7 +143,7 @@ fn conteudo(ui: &mut egui::Ui, st: &AsmState, e: &mut Estado) -> bool {
     crate::editor::section(ui, "Furos do padrão");
     match e.plano.as_ref() {
         Some(Err(m)) => {
-            ui.add(egui::Label::new(RichText::new(tr(m)).color(crate::theme::st_err())).wrap());
+            ui.add(egui::Label::new(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(crate::theme::st_err())).wrap());
         }
         Some(Ok(p)) => {
             ui.label(format!("{} · {}", p.padrao, st.asm.name_of(p.base)));

@@ -43,7 +43,7 @@ pub fn desenhar(ctx: &egui::Context, avisos: &[(String, f64, bool)]) {
             moldura.show(ui, |ui| {
                 ui.set_max_width(w);
                 let cor = if *err { crate::theme::st_err() } else { crate::theme::st_ok() };
-                ui.add(egui::Label::new(RichText::new(m).color(cor)).wrap());
+                ui.add(egui::Label::new(RichText::new(crate::i18n::tr_msg(&m).to_string()).color(cor)).wrap());
             });
         }
     });

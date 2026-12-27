@@ -61,6 +61,25 @@ pub const CHAPAS: [Chapa; 7] = [
     chapa("7075-T6", 83e3, 73e3, 48e3, (101e3, 123e3), (115e3, 156e3)),
 ];
 
+/// Chapa da tabela pelo nome.
+pub fn chapa_de(nome: &str) -> Option<&'static Chapa> {
+    CHAPAS.iter().find(|c| c.nome.eq_ignore_ascii_case(nome.trim()))
+}
+
+impl Chapa {
+    /// Tensão de esmagamento (escoamento, ruptura) em MPa para a borda `ed`, em diâmetros; `None` abaixo de
+    /// 1,5, onde a tabela começa.
+    pub fn esmagamento(&self, ed: f64) -> Option<(f64, f64)> {
+        let k = ((ed - 1.5) / 0.5).clamp(0., 1.);
+        let entre = |a: f64, b: f64| (a + (b - a) * k) * PSI;
+        (ed >= 1.5 - 1e-9).then(|| (entre(self.e15.0, self.e20.0), entre(self.e15.1, self.e20.1)))
+    }
+    /// Força que rasga a chapa de espessura `t` do furo até a borda, com `livre` mm de material no caminho.
+    pub fn rasgo(&self, t: f64, livre: f64) -> f64 {
+        2. * t * livre.max(0.) * self.fsu * PSI
+    }
+}
+
 /// (espessura em pol, fator) por diâmetro; da última linha para cima o fator é 1.
 type Fatores = [&'static [(f64, f64)]; 8];
 
@@ -164,7 +183,7 @@ fn conferir(j: &Junta, r: &mut Verificacao, faltou: &mut Vec<String>) -> Result<
     let i = indice(j.d)?;
     let dh = FUROS[i] * POL;
     let ultima = FATOR_ULTIMO * j.carga / j.n as f64;
-    let mut usar = |r: &mut Verificacao, nome: &str, carga: f64, resiste: f64| {
+    let usar = |r: &mut Verificacao, nome: &str, carga: f64, resiste: f64| {
         let u = carga / resiste;
         r.contas.push(format!("{nome}: {carga:.0} N de {resiste:.0} N por rebite ({:.0} %)", 100. * u));
         if r.aproveitamento.is_none_or(|x| u > x) {
@@ -179,14 +198,14 @@ fn conferir(j: &Junta, r: &mut Verificacao, faltou: &mut Vec<String>) -> Result<
         Ok(v) => usar(r, "corte do rebite", ultima, v),
         Err(e) => faltou.push(e),
     }
-    let c = CHAPAS.iter().find(|c| c.nome.eq_ignore_ascii_case(&j.chapa)).ok_or_else(|| format!("chapa '{}' sem tabela: {}", j.chapa, CHAPAS.iter().map(|c| c.nome).collect::<Vec<_>>().join(", ")))?;
+    let c = chapa_de(&j.chapa).ok_or_else(|| format!("chapa '{}' sem tabela: {}", j.chapa, CHAPAS.iter().map(|c| c.nome).collect::<Vec<_>>().join(", ")))?;
     // seção líquida: a primeira fila leva a carga inteira
     let fila = if j.na_fila == 0 { j.n } else { j.na_fila.min(j.n) };
     let livre = (j.passo - dh).max(0.) * j.t;
     let por_fila = j.carga / fila as f64;
     usar(r, "seção líquida entre furos (ruptura)", FATOR_ULTIMO * por_fila, livre * c.ftu * PSI);
     usar(r, "seção líquida entre furos (escoamento)", por_fila, livre * c.fty * PSI);
-    usar(r, "rasgamento até a borda", ultima, 2. * j.t * (j.borda - dh / 2.).max(0.) * c.fsu * PSI);
+    usar(r, "rasgamento até a borda", ultima, c.rasgo(j.t, j.borda - dh / 2.));
     if let Some(dk) = j.cabeca_escareada {
         let k = altura_escareada(dk, j.d);
         if k >= j.t {
@@ -199,14 +218,12 @@ fn conferir(j: &Junta, r: &mut Verificacao, faltou: &mut Vec<String>) -> Result<
         return Ok(());
     }
     let ed = j.borda / j.d;
-    if ed < 1.5 - 1e-9 {
+    let Some((escoa, rompe)) = c.esmagamento(ed) else {
         faltou.push(format!("borda de {ed:.2}·D: a tabela de esmagamento começa em 1,5·D"));
         return Ok(());
-    }
-    let k = ((ed - 1.5) / 0.5).clamp(0., 1.);
-    let entre = |a: f64, b: f64| (a + (b - a) * k) * PSI * dh * j.t;
-    usar(r, "esmagamento da chapa (ruptura)", ultima, entre(c.e15.1, c.e20.1));
-    usar(r, "esmagamento da chapa (escoamento)", j.carga / j.n as f64, entre(c.e15.0, c.e20.0));
+    };
+    usar(r, "esmagamento da chapa (ruptura)", ultima, rompe * dh * j.t);
+    usar(r, "esmagamento da chapa (escoamento)", j.carga / j.n as f64, escoa * dh * j.t);
     Ok(())
 }
 

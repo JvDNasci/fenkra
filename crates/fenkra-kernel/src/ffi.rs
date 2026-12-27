@@ -362,6 +362,9 @@ pub mod bridge {
         fn box_tool(
             ox: f64, oy: f64, oz: f64, xx: f64, xy: f64, xz: f64, zx: f64, zy: f64, zz: f64, lx: f64, ly: f64, lz: f64,
         ) -> Result<UniquePtr<Shape>>;
+        fn section_edges(s: &Shape, ox: f64, oy: f64, oz: f64, nx: f64, ny: f64, nz: f64, half: f64, ends: &mut Vec<u32>) -> Result<Vec<f64>>;
+        fn enchimento_de_fresta(peca: &Shape, corpo: &Shape, max: f64) -> Result<UniquePtr<Shape>>;
+        fn enrola_dobra(s: &Shape, d: &[f64]) -> Result<UniquePtr<Shape>>;
         fn poly_prism(pts: &[f64], dx: f64, dy: f64, dz: f64) -> Result<UniquePtr<Shape>>;
         fn sm_flange(
             body: &Shape, px: f64, py: f64, pz: f64, t: f64, r: f64, angle_deg: f64, length: f64,

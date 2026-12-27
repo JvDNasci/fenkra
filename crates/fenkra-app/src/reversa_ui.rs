@@ -494,7 +494,7 @@ fn painel_ajuste(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>
     match st.ajustes.get(i).and_then(|a| a.as_ref()) {
         None => fraco(ui, tr("calculando…")),
         Some(Err(e)) => {
-            ui.colored_label(crate::theme::st_warn(), e);
+            ui.colored_label(crate::theme::st_warn(), crate::i18n::tr_msg(&e).to_string());
         }
         Some(Ok(a)) => {
             if let Some(r) = a.raio() {
@@ -608,7 +608,7 @@ fn corpo_mapa(ui: &mut egui::Ui, st: &mut Estado, pedido: &mut Option<Pedido>) {
                     let (rc, _) = ui.allocate_exact_size(egui::vec2(14., 10.), egui::Sense::hover());
                     ui.painter().rect_filled(rc, 2., crate::theme::cor_da_escala(rampa(&pal, k as f32 / 4.)));
                 }
-                ui.label(RichText::new(format!("0 → {max:.4} mm")).small());
+                ui.label(RichText::new(crate::app::loc(format!("0 → {max:.4} mm"))).small());
             });
         }
         None => fraco(ui, tr("Sem desvio para mostrar: escolha uma região com forma ajustada.")),

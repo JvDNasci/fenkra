@@ -144,7 +144,7 @@ pub fn aba_rolamento(ui: &mut egui::Ui, e: &mut EstadoRotativos) -> bool {
     });
     match calcular_rolamento(&e.rolamento) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(res) => {
             ui.separator();
@@ -188,7 +188,7 @@ pub fn aba_engrenagem(ui: &mut egui::Ui, e: &mut EstadoRotativos) {
     let coroa = ParamEngrenagem { dentes: e.dentes_coroa, ..e.pinhao.clone() };
     match verificar_par(&e.pinhao, &coroa, &e.engrenagem) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(r) => {
             ui.separator();
@@ -230,7 +230,7 @@ pub fn aba_estriado(ui: &mut egui::Ui, e: &mut EstadoRotativos) {
     });
     match calcular_estriado(&e.estriado) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(r) => {
             ui.separator();
@@ -274,7 +274,7 @@ pub fn aba_laco(ui: &mut egui::Ui, e: &mut EstadoRotativos) {
     });
     match calcular_laco(&e.laco) {
         Err(m) => {
-            ui.label(RichText::new(format!("✖ {}", tr(&m))).color(crate::theme::st_err()));
+            ui.label(RichText::new(format!("✖ {}", crate::i18n::tr_msg(&m).to_string())).color(crate::theme::st_err()));
         }
         Ok(r) => {
             ui.separator();

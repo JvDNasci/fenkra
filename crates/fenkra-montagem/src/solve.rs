@@ -218,15 +218,15 @@ fn formula_invalida(m: &Mate, vars: &HashMap<String, f64>) -> bool {
 }
 
 /// Sistema montado: quais componentes se movem juntos e as incógnitas de cada corpo.
-struct Bodies {
+pub(crate) struct Bodies {
     /// componente → corpo (None = fixo)
-    of: HashMap<Id, Option<usize>>,
+    pub of: HashMap<Id, Option<usize>>,
     /// corpo → (componente de referência, posição relativa de cada componente do corpo)
-    rel: Vec<Vec<(Id, Placement)>>,
-    base: Vec<Placement>,
+    pub rel: Vec<Vec<(Id, Placement)>>,
+    pub base: Vec<Placement>,
 }
 
-fn bodies(a: &Assembly) -> Bodies {
+pub(crate) fn bodies(a: &Assembly) -> Bodies {
     let mut of: HashMap<Id, Option<usize>> = HashMap::new();
     let mut rel: Vec<Vec<(Id, Placement)>> = vec![];
     let mut base = vec![];
@@ -268,7 +268,7 @@ fn bodies(a: &Assembly) -> Bodies {
     Bodies { of, rel, base }
 }
 
-fn place(b: &Bodies, a: &Assembly, x: &[f64]) -> HashMap<Id, Placement> {
+pub(crate) fn place(b: &Bodies, a: &Assembly, x: &[f64]) -> HashMap<Id, Placement> {
     let mut out: HashMap<Id, Placement> = HashMap::new();
     for n in a.nodes.iter().filter(|n| !matches!(n.kind, NodeKind::Group)) {
         let p = match b.of.get(&n.id).copied().flatten() {
@@ -312,7 +312,7 @@ fn axis_dir(w: World) -> V3 {
     }
 }
 
-fn all_residuals(a: &Assembly, pl: &HashMap<Id, Placement>, vars: &HashMap<String, f64>, drives: bool, per: &mut Vec<(Id, usize, usize)>, e: &Escopo) -> Vec<f64> {
+pub(crate) fn all_residuals(a: &Assembly, pl: &HashMap<Id, Placement>, vars: &HashMap<String, f64>, drives: bool, per: &mut Vec<(Id, usize, usize)>, e: &Escopo) -> Vec<f64> {
     let mut r = vec![];
     per.clear();
     let num = |e: &String| expr::eval_str(e, vars).unwrap_or(0.);
@@ -557,7 +557,7 @@ fn resolver_uma_vez(a: &mut Assembly, extra: &HashMap<String, f64>, pull: Option
     novos.remove(&ORIGEM);
     for nd in a.nodes.iter_mut() {
         if let Some(p) = novos.get(&nd.id) {
-            nd.placement = *p;
+            nd.placement = p.endireitado();
         }
     }
     // a conferência vê a montagem inteira: o que o sistema reduzido deixou de fora entra aqui
@@ -612,7 +612,7 @@ pub fn conferir(a: &mut Assembly) -> (SolveReport, Vec<Id>) {
 
 /// Guarda as voltas de A em engrenagem e cremalheira. A restrição não tem comando que diga a volta,
 /// então a referência é a posição anterior: entre duas soluções o giro precisa ficar abaixo de 180°.
-fn guardar_giros_mates(a: &mut Assembly, pl: &HashMap<Id, Placement>, vars: &HashMap<String, f64>) {
+pub(crate) fn guardar_giros_mates(a: &mut Assembly, pl: &HashMap<Id, Placement>, vars: &HashMap<String, f64>) {
     for m in a.mates.iter_mut().filter(|m| !m.suppressed) {
         let (MateKind::Gear { refs, .. } | MateKind::RackPinion { refs, .. }) = &m.kind else { continue };
         let (r0, r1) = (refs[0], refs[1]);
