@@ -83,6 +83,7 @@ pub fn painel(app: &mut App, ui: &mut egui::Ui) {
 /// Cursor direto por grau de liberdade: mexe no mecanismo pelo solucionador, sem quadros.
 fn cursores(st: &mut AsmState, ui: &mut egui::Ui) {
     crate::editor::section(ui, "Juntas");
+    crate::asm_dinamica::sugerir(st);
     let pl: std::collections::HashMap<Id, fenkra_montagem::Placement> = st.asm.nodes.iter().map(|n| (n.id, n.placement)).collect();
     let mut pedido = None;
     let mut comecou = false;
@@ -115,9 +116,14 @@ fn cursores(st: &mut AsmState, ui: &mut egui::Ui) {
         st.sim_play = false;
         st.sim_frames.clear();
         st.sim_rest = None;
-        st.report = kin::levar_a(&mut st.asm, id, g, v);
+        st.report = crate::asm_dinamica::levar(st, id, g, v);
         st.dirty = true;
     }
+}
+
+/// 1 → "1×"; 0,25 → "0,25×".
+fn rotulo_vel(v: f64) -> String {
+    crate::ui_ext::dec(format!("{}×", crate::app::fmt(v)))
 }
 
 /// Leis em `t`, cálculo dos quadros e reprodução.
@@ -191,6 +197,11 @@ fn tempo(st: &mut AsmState, ui: &mut egui::Ui) {
         if ui.add(crate::ui_ext::slider(&mut st.sim_t, 0.0..=t1).text("t (s)")).on_hover_text(tr("Cursor de tempo: arraste para percorrer os quadros")).changed() {
             st.sim_play = false;
         }
+        egui::ComboBox::from_id_salt("sim_vel").width(64.).selected_text(rotulo_vel(st.sim_vel)).show_ui(ui, |ui| {
+            for v in [1., 0.5, 0.25, 0.1] {
+                ui.selectable_value(&mut st.sim_vel, v, rotulo_vel(v));
+            }
+        }).response.on_hover_text(tr("Velocidade da reprodução. Devagar, dá para ver a trava subir e cair."));
         if ui.button(tr("Repor")).on_hover_text(tr("volta às posições de antes da simulação")).clicked() {
             repor = true;
         }
@@ -323,7 +334,7 @@ pub fn reproducao(app: &mut App, ctx: &egui::Context) {
         return;
     }
     if st.sim_play {
-        st.sim_t += ctx.input(|i| i.stable_dt) as f64;
+        st.sim_t += ctx.input(|i| i.stable_dt) as f64 * st.sim_vel;
         if st.sim_t > st.sim_t1 {
             st.sim_t = 0.;
         }

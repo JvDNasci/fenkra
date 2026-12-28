@@ -7,6 +7,7 @@
 //!   uma fixação conjunta faz várias peças se moverem como um corpo só).
 //! - [`load`]: carrega e calcula as peças referenciadas (com cache por arquivo).
 
+pub mod acompanha;
 pub mod avulso;
 pub mod barras4;
 pub mod barras4_pecas;

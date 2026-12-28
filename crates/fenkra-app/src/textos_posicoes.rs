@@ -22,6 +22,9 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("início", "start"),
     ("quadros exportados", "frames exported"),
     ("▶ Tocar posições", "▶ Play positions"),
+    ("Velocidade da reprodução. Devagar, dá para ver a trava subir e cair.", "Playback speed. Slow lets you see the latch rise and drop."),
+    ("No fim do tempo o mecanismo ainda estava andando.", "The mechanism was still moving when the time ended."),
+    ("Calcular o dobro do tempo", "Compute twice the time"),
     ("+ Gravar posição", "+ Record position"),
     // estudo de movimento (B121)
     ("Estudo de movimento", "Motion study"),

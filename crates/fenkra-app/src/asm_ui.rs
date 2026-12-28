@@ -327,6 +327,8 @@ pub struct AsmState {
     pub sim_t: f64,
     pub sim_t1: f64,
     pub sim_steps: usize,
+    /// velocidade da reprodução: 1 é o tempo real
+    pub sim_vel: f64,
     pub sim_play: bool,
     /// componente cuja velocidade/aceleração é mostrada
     pub sim_track: Option<Id>,
@@ -471,8 +473,9 @@ impl AsmState {
             estudo: Default::default(),
             sim_frames: vec![],
             sim_t: 0.,
-            sim_t1: 2.,
-            sim_steps: 60,
+            sim_t1: 5.,
+            sim_steps: 150,
+            sim_vel: 1.,
             sim_play: false,
             sim_track: None,
             sim_rest: None,

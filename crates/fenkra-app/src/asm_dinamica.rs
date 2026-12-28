@@ -33,6 +33,10 @@ pub struct Forcas {
     /// coeficiente e raio (mm)
     atrito: HashMap<Id, [f64; 2]>,
     contatos: Vec<(Id, Id, f64)>,
+    /// juntas para as quais os pares já foram sugeridos: tirar um par não o traz de volta
+    sugerido: Option<Vec<Id>>,
+    /// massas e malhas dos pares, para arrastar o cursor sem refazer a conta
+    ao_arrastar: Option<(Vec<(Id, Id)>, Result<Cenario, String>)>,
     novo: [Option<Id>; 2],
     /// calcula assim que o painel aparecer (captura sem mouse)
     pub pedir: bool,
@@ -48,6 +52,46 @@ impl Forcas {
     /// O movimento na tela veio das forças, e não de comandos.
     pub fn tem_resultado(&self) -> bool {
         self.pronto.is_some()
+    }
+}
+
+/// Na primeira vez, junta sozinho os pares que se encostam: a trava e o batente dela, por exemplo.
+pub fn sugerir(st: &mut AsmState) {
+    let juntas: Vec<Id> = st.asm.joints.iter().filter(|j| !j.suppressed).map(|j| j.id).collect();
+    if juntas.is_empty() || st.estudo.forcas.sugerido.as_ref() == Some(&juntas) {
+        return;
+    }
+    let dir = st.dir();
+    let mut caixas = HashMap::new();
+    for n in &st.asm.nodes {
+        let NodeKind::Part { path } = &n.kind else { continue };
+        let p = st.cache.get_config(&fenkra_montagem::load::full_path(dir.as_deref(), path), true, st.asm.config_de(n.id));
+        if let Some(c) = p.ok().and_then(|p| p.shape.as_ref().and_then(|s| s.bbox())) {
+            caixas.insert(n.id, c);
+        }
+    }
+    let f = &mut st.estudo.forcas;
+    for (a, b) in fenkra_montagem::acompanha::sugerir_pares(&st.asm, &caixas) {
+        if !f.contatos.iter().any(|c| (c.0 == a && c.1 == b) || (c.0 == b && c.1 == a)) {
+            f.contatos.push((a, b, 0.15));
+        }
+    }
+    f.sugerido = Some(juntas);
+}
+
+/// O cursor leva a junta, e as peças dos pares que se empurram saem do caminho.
+pub fn levar(st: &mut AsmState, id: Id, g: Grau, v: f64) -> fenkra_montagem::solve::SolveReport {
+    let pares: Vec<(Id, Id)> = st.estudo.forcas.contatos.iter().map(|c| (c.0, c.1)).collect();
+    if pares.is_empty() {
+        return fenkra_montagem::kin::levar_a(&mut st.asm, id, g, v);
+    }
+    if st.estudo.forcas.ao_arrastar.as_ref().is_none_or(|x| x.0 != pares) {
+        let c = cenario(st);
+        st.estudo.forcas.ao_arrastar = Some((pares, c));
+    }
+    match &st.estudo.forcas.ao_arrastar {
+        Some((_, Ok(ce))) => fenkra_montagem::acompanha::levar_com_contato(&mut st.asm, id, g, v, ce),
+        _ => fenkra_montagem::kin::levar_a(&mut st.asm, id, g, v),
     }
 }
 
@@ -202,6 +246,16 @@ pub fn secao(st: &mut AsmState, ui: &mut egui::Ui) {
     if let Some(e) = &st.estudo.forcas.erro {
         ui.label(RichText::new(crate::i18n::tr_msg(e)).small().color(crate::theme::st_warn()));
         crate::ajudar::botao(ui, "Peso e forças", e);
+    }
+    let andando = st.estudo.forcas.pronto.as_ref().and_then(|r| r.instantes.last()).is_some_and(|i| i.cinetica > 1e-4);
+    if andando && st.estudo.forcas.calculo.is_none() {
+        ui.label(RichText::new(tr("No fim do tempo o mecanismo ainda estava andando.")).small().color(crate::theme::st_warn()));
+        if ui.button(tr("Calcular o dobro do tempo")).clicked() {
+            st.sim_t1 = (st.sim_t1 * 2.).min(600.);
+            st.sim_steps = (st.sim_steps * 2).min(2000);
+            let ctx = ui.ctx().clone();
+            calcular(st, &ctx);
+        }
     }
     graficos(st, ui);
     if let Some(r) = st.estudo.forcas.pronto.clone() {

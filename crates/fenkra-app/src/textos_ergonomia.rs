@@ -114,6 +114,8 @@ pub static TEXTOS: &[(&str, &str)] = &[
     ("Acrescentar a caminhada", "Add the walk"),
     ("Com dois instantes guardados aparecem a reprodução e o gráfico.", "With two instants kept, playback and the chart appear."),
     ("Tocar", "Play"),
+    ("▶ Tocar a simulação", "▶ Play the simulation"),
+    ("⏸ Parar a simulação", "⏸ Stop the simulation"),
     ("Voltar à postura de trabalho", "Back to the working posture"),
     ("Nenhuma parte passa pelo vermelho.", "No part goes through red."),
     ("Tempo no vermelho", "Time in red"),

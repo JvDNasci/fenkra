@@ -1025,6 +1025,21 @@ fn tocar(ctx: &egui::Context, m: &Manequim, est: &mut Estado) {
 
 fn passo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
     passo(ui, 5, "Sequência no tempo", None);
+    // sequência pronta: tocar e ver as ações não pode ficar escondido nas opções
+    if m.animacao.quadros.len() > 1 {
+        let texto = if est.tocando { tr("⏸ Parar a simulação") } else { tr("▶ Tocar a simulação") };
+        if crate::barra_comando::botao_principal(ui, texto.to_string(), 180.).clicked() {
+            if est.tocando {
+                est.parar();
+            } else {
+                est.tocando = true;
+            }
+        }
+        if est.calculo.is_some() {
+            fraco(ui, tr("Calculando as peças que se movem…"));
+        }
+        acoes(ui, m, est);
+    }
     crate::simulacao_ui::recolhido(ui, "erg_sequencia", |ui| corpo_animar(ui, m, est));
 }
 
@@ -1043,9 +1058,6 @@ fn corpo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
     // sequência simulada tem centenas de quadros: quem lê quer as ações
     const LISTA: usize = 40;
     let quadros = m.animacao.quadros.len();
-    if !m.animacao.marcas.is_empty() {
-        acoes(ui, m, est);
-    }
     if quadros > LISTA {
         ui.horizontal_wrapped(|ui| {
             ui.label(format!("{quadros} {}", tr("instantes guardados")));
@@ -1106,14 +1118,6 @@ fn corpo_animar(ui: &mut egui::Ui, m: &mut Manequim, est: &mut Estado) {
         return;
     }
     ui.horizontal(|ui| {
-        let texto = if est.tocando { tr("Parar") } else { tr("Tocar") };
-        if ui.button(texto).clicked() {
-            if est.tocando {
-                est.parar();
-            } else {
-                est.tocando = true;
-            }
-        }
         if est.mostrado.is_some() && !est.tocando && ui.button(tr("Voltar à postura de trabalho")).clicked() {
             est.parar();
         }
